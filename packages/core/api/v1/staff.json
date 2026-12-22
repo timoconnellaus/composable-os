@@ -119858,6 +119858,10 @@
               "staffOnly": {
                 "type": "boolean",
                 "description": "Its class type is booked by staff only"
+              },
+              "weekly": {
+                "type": "boolean",
+                "description": "Made by a weekly class: it can be moved for every week"
               }
             },
             "required": [
@@ -119876,7 +119880,8 @@
               "held",
               "available",
               "state",
-              "staffOnly"
+              "staffOnly",
+              "weekly"
             ],
             "additionalProperties": false
           },
@@ -119988,6 +119993,582 @@
       },
       "live": true,
       "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.classMove",
+      "description": "Move a scheduled class that has not started to another day or time, or make it longer or shorter: this one class (every false), or its weekly class from this date on (every true: that weekday's class every week takes the new day, start and minutes, and each week's class keeps its bookings when only the day or only this weekday's own time changes; when the weekly class is on other days too and the time or minutes change, this weekday becomes a weekly class of its own and its booked classes from the date are cancelled). When people are booked or waiting, nothing is changed and the answer is confirm with how many classes and bookings move and are cancelled: call again with confirm set to that number of classes. They are then emailed the new time, or that the class is cancelled. A person's act: called by anyone else it waits for a person to approve it. Refused for a class that is not scheduled or has started (not_scheduled, started), and for every on a class that is not weekly (not_weekly). (Extension tool from Bookings 0.1.0.)",
+      "risk": "destructive",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "classId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The local date it moves to, YYYY-MM-DD, in the class's own zone"
+          },
+          "time": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "description": "When it starts, HH:MM local time"
+          },
+          "length": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 1440,
+            "description": "In minutes"
+          },
+          "every": {
+            "type": "boolean",
+            "description": "Every week from this class's date on, not this class alone"
+          },
+          "confirm": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "How many booked classes move or are cancelled, as the confirm answer said"
+          }
+        },
+        "required": [
+          "classId",
+          "date",
+          "time",
+          "length",
+          "every"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "confirm"
+              },
+              "classes": {
+                "type": "number",
+                "description": "The number to confirm with"
+              },
+              "moved": {
+                "type": "object",
+                "properties": {
+                  "classes": {
+                    "type": "number",
+                    "description": "Classes with someone booked or waiting"
+                  },
+                  "bookings": {
+                    "type": "number",
+                    "description": "Their bookings, waiting ones too"
+                  }
+                },
+                "required": [
+                  "classes",
+                  "bookings"
+                ],
+                "additionalProperties": false
+              },
+              "cancelled": {
+                "type": "object",
+                "properties": {
+                  "classes": {
+                    "type": "number",
+                    "description": "Classes with someone booked or waiting"
+                  },
+                  "bookings": {
+                    "type": "number",
+                    "description": "Their bookings, waiting ones too"
+                  }
+                },
+                "required": [
+                  "classes",
+                  "bookings"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "result",
+              "classes",
+              "moved",
+              "cancelled"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "changed"
+              },
+              "added": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "A weekly class made for this weekday alone"
+              },
+              "moved": {
+                "type": "object",
+                "properties": {
+                  "classes": {
+                    "type": "number",
+                    "description": "Classes with someone booked or waiting"
+                  },
+                  "bookings": {
+                    "type": "number",
+                    "description": "Their bookings, waiting ones too"
+                  }
+                },
+                "required": [
+                  "classes",
+                  "bookings"
+                ],
+                "additionalProperties": false
+              },
+              "cancelled": {
+                "type": "object",
+                "properties": {
+                  "classes": {
+                    "type": "number",
+                    "description": "Classes with someone booked or waiting"
+                  },
+                  "bookings": {
+                    "type": "number",
+                    "description": "Their bookings, waiting ones too"
+                  }
+                },
+                "required": [
+                  "classes",
+                  "bookings"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "result",
+              "added",
+              "moved",
+              "cancelled"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "x.bookings.classList",
+        "x.bookings.day",
+        "x.bookings.findPeople",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.classTimes",
+      "description": "Change when a class is on, from a date: give every weekly time it is to have from then (each with its days, start and minutes; one it has now by its id, a new one without). A time left out ends the day before the date; a time changed moves its classes from the date, and a day swapped for another moves each week's class to the new day with its bookings; earlier classes stay as they were. roomId and places, when given, are set on every time. When classes with people booked or waiting would move or be cancelled, nothing is changed and the answer is confirm with how many classes and bookings move and how many are cancelled: call again with confirm set to that total of classes. The people booked are then emailed the new time, or that their class is cancelled, as when one class is changed. A person's act: called by anyone else it waits for a person to approve it. Refused when two times share a day and start (same_time) or a time is not this class's (not_found). (Extension tool from Bookings 0.1.0.)",
+      "risk": "destructive",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "classTypeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The class"
+          },
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The local date the change applies from, YYYY-MM-DD"
+          },
+          "times": {
+            "maxItems": 14,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "The weekly class it is now"
+                },
+                "weekdays": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "mon",
+                      "tue",
+                      "wed",
+                      "thu",
+                      "fri",
+                      "sat",
+                      "sun"
+                    ]
+                  }
+                },
+                "time": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                  "description": "When it starts, HH:MM local time"
+                },
+                "length": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 1440,
+                  "description": "In minutes"
+                }
+              },
+              "required": [
+                "weekdays",
+                "time",
+                "length"
+              ],
+              "additionalProperties": {}
+            },
+            "description": "Every time it is on from the date; none ends the class"
+          },
+          "roomId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it is on; null: nowhere"
+          },
+          "places": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "Its class capacity"
+          },
+          "confirm": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "How many booked classes move or are cancelled, as the confirm answer said"
+          }
+        },
+        "required": [
+          "classTypeId",
+          "from",
+          "times"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "confirm"
+              },
+              "classes": {
+                "type": "number",
+                "description": "The number to confirm with"
+              },
+              "moved": {
+                "type": "object",
+                "properties": {
+                  "classes": {
+                    "type": "number",
+                    "description": "Classes with someone booked or waiting"
+                  },
+                  "bookings": {
+                    "type": "number",
+                    "description": "Their bookings, waiting ones too"
+                  }
+                },
+                "required": [
+                  "classes",
+                  "bookings"
+                ],
+                "additionalProperties": false
+              },
+              "cancelled": {
+                "type": "object",
+                "properties": {
+                  "classes": {
+                    "type": "number",
+                    "description": "Classes with someone booked or waiting"
+                  },
+                  "bookings": {
+                    "type": "number",
+                    "description": "Their bookings, waiting ones too"
+                  }
+                },
+                "required": [
+                  "classes",
+                  "bookings"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "result",
+              "classes",
+              "moved",
+              "cancelled"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "changed"
+              },
+              "changed": {
+                "type": "number",
+                "description": "Weekly times changed"
+              },
+              "ended": {
+                "type": "number",
+                "description": "Weekly times ended"
+              },
+              "added": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The weekly classes made"
+              },
+              "moved": {
+                "type": "object",
+                "properties": {
+                  "classes": {
+                    "type": "number",
+                    "description": "Classes with someone booked or waiting"
+                  },
+                  "bookings": {
+                    "type": "number",
+                    "description": "Their bookings, waiting ones too"
+                  }
+                },
+                "required": [
+                  "classes",
+                  "bookings"
+                ],
+                "additionalProperties": false
+              },
+              "cancelled": {
+                "type": "object",
+                "properties": {
+                  "classes": {
+                    "type": "number",
+                    "description": "Classes with someone booked or waiting"
+                  },
+                  "bookings": {
+                    "type": "number",
+                    "description": "Their bookings, waiting ones too"
+                  }
+                },
+                "required": [
+                  "classes",
+                  "bookings"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "result",
+              "changed",
+              "ended",
+              "added",
+              "moved",
+              "cancelled"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "x.bookings.classList",
+        "x.bookings.day",
+        "x.bookings.findPeople",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams"
+      ],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.closeGym",
+      "description": "Close the gym for a day or a run of days (a holiday): no class is held or made on them, and every class already on them is cancelled. When classes with people booked or waiting would be cancelled, nothing is changed and the answer is confirm with how many classes and bookings: call again with confirm set to that number of classes. The people booked are then emailed that their class is cancelled, as when one class is cancelled. A person's act: called by anyone else it waits for a person to approve it. Refused when until is before from (dates) or the last day has passed (past). (Extension tool from Bookings 0.1.0.)",
+      "risk": "destructive",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The first day closed, YYYY-MM-DD"
+          },
+          "until": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The last day closed, YYYY-MM-DD; the same as from for one day"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Why, as staff read it"
+          },
+          "today": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Today's local date, YYYY-MM-DD"
+          },
+          "confirm": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "The classes count a confirm answered"
+          }
+        },
+        "required": [
+          "from",
+          "until",
+          "today"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "closed"
+              },
+              "id": {
+                "type": "string"
+              },
+              "cancelled": {
+                "type": "object",
+                "properties": {
+                  "classes": {
+                    "type": "number",
+                    "description": "Classes with someone booked or waiting"
+                  },
+                  "bookings": {
+                    "type": "number",
+                    "description": "Their bookings, waiting ones too"
+                  }
+                },
+                "required": [
+                  "classes",
+                  "bookings"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "result",
+              "id",
+              "cancelled"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "confirm"
+              },
+              "classes": {
+                "type": "number"
+              },
+              "cancelled": {
+                "type": "object",
+                "properties": {
+                  "classes": {
+                    "type": "number",
+                    "description": "Classes with someone booked or waiting"
+                  },
+                  "bookings": {
+                    "type": "number",
+                    "description": "Their bookings, waiting ones too"
+                  }
+                },
+                "required": [
+                  "classes",
+                  "bookings"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "result",
+              "classes",
+              "cancelled"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "dates",
+                  "past"
+                ]
+              }
+            },
+            "required": [
+              "result",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "x.bookings.classList",
+        "x.bookings.day",
+        "x.bookings.findPeople",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams"
+      ],
       "pack": "bookings"
     },
     {
@@ -120174,6 +120755,10 @@
                 "staffOnly": {
                   "type": "boolean",
                   "description": "Its class type is booked by staff only"
+                },
+                "weekly": {
+                  "type": "boolean",
+                  "description": "Made by a weekly class: it can be moved for every week"
                 }
               },
               "required": [
@@ -120192,15 +120777,53 @@
                 "held",
                 "available",
                 "state",
-                "staffOnly"
+                "staffOnly",
+                "weekly"
               ],
               "additionalProperties": false
             }
+          },
+          "closed": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "The closure"
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "from": {
+                    "type": "string"
+                  },
+                  "until": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "reason",
+                  "from",
+                  "until"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The closure the date is in, when the gym is closed that day"
           }
         },
         "required": [
           "date",
-          "classes"
+          "classes",
+          "closed"
         ],
         "additionalProperties": false
       },
@@ -121353,6 +121976,74 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.openGym",
+      "description": "Open the gym again on days it was closed: the closure is removed, and the weekly classes of its days that were never made are made by the next run. A class the closure cancelled stays cancelled. A person's act: called by anyone else it waits for a person to approve it. Refused when the closure is not found (not_found). (Extension tool from Bookings 0.1.0.)",
+      "risk": "destructive",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "closureId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The closure"
+          }
+        },
+        "required": [
+          "closureId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "opened"
+              }
+            },
+            "required": [
+              "result"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string",
+                "const": "refused"
+              },
+              "reason": {
+                "type": "string",
+                "const": "not_found"
+              }
+            },
+            "required": [
+              "result",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "x.bookings.classList",
+        "x.bookings.day",
+        "x.bookings.findPeople",
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay",
+        "x.bookings.streams"
+      ],
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.reassignAppointment",
       "description": "Give an appointment still to come to another coach (decision 7: the coach is off or away), keeping its time, room and how it was paid. The host refuses it when that coach is on anything else then (buffers included) or has no staff account, and says what it was made with (warnings: not qualified for the service, away, outside their open hours). (The client's email comes in a later release.) (Extension tool from Bookings 0.1.0.)",
       "risk": "write",
@@ -121852,6 +122543,10 @@
               "staffOnly": {
                 "type": "boolean",
                 "description": "Its class type is booked by staff only"
+              },
+              "weekly": {
+                "type": "boolean",
+                "description": "Made by a weekly class: it can be moved for every week"
               }
             },
             "required": [
@@ -121870,7 +122565,8 @@
               "held",
               "available",
               "state",
-              "staffOnly"
+              "staffOnly",
+              "weekly"
             ],
             "additionalProperties": false
           },
@@ -122137,7 +122833,7 @@
     },
     {
       "name": "x.bookings.streams",
-      "description": "Staff's set-up view of classes: every stream in its order with its colour and icon and the classes (class types) in it, each with the weekly times it is on (days, start, minutes, room, class capacity); then the classes in no stream; and the rooms a new class can be put in. A class whose stream was deleted is among those in no stream. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "Staff's set-up view of classes: every stream in its order with its colour and icon and the classes (class types) in it, each with the weekly times it is on (days, start, minutes, room, class capacity); then the classes in no stream; and the rooms a new class can be put in. A class whose stream was deleted is among those in no stream. A weekly time whose last date has passed is left out. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -122229,10 +122925,24 @@
                                 "null"
                               ]
                             },
+                            "roomId": {
+                              "description": "Where it is on (the room)",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "places": {
                               "description": "Its class capacity",
                               "type": [
                                 "number",
+                                "null"
+                              ]
+                            },
+                            "until": {
+                              "description": "The last date it is on, when it is ending",
+                              "type": [
+                                "string",
                                 "null"
                               ]
                             }
@@ -122243,7 +122953,9 @@
                             "time",
                             "length",
                             "room",
-                            "places"
+                            "roomId",
+                            "places",
+                            "until"
                           ],
                           "additionalProperties": false
                         },
@@ -122321,10 +123033,24 @@
                           "null"
                         ]
                       },
+                      "roomId": {
+                        "description": "Where it is on (the room)",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "places": {
                         "description": "Its class capacity",
                         "type": [
                           "number",
+                          "null"
+                        ]
+                      },
+                      "until": {
+                        "description": "The last date it is on, when it is ending",
+                        "type": [
+                          "string",
                           "null"
                         ]
                       }
@@ -122335,7 +123061,9 @@
                       "time",
                       "length",
                       "room",
-                      "places"
+                      "roomId",
+                      "places",
+                      "until"
                     ],
                     "additionalProperties": false
                   },
