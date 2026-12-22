@@ -48,6 +48,7 @@ import {
   type Session,
   type SetTarget,
   savedToLibrary,
+  type TableColumn,
   typeLabel,
   type Warmup,
   type WarmupContent,
@@ -170,6 +171,8 @@ interface Services {
   library: LibraryActions;
   /** A new card's item for an exercise: its last-used sets, here or in the gym's programs. */
   cardOf: (exercise: ExerciseInfo) => Item;
+  /** Sets carry kilograms: a person's program. A class's never do (ADR 1300). */
+  loads: boolean;
 }
 const ServicesContext = createContext<Services | null>(null);
 function useServices(): Services {
@@ -416,6 +419,7 @@ export function SessionBody({
   gaps,
   blockTools,
   single = false,
+  loads = false,
 }: {
   session: Session;
   layout: Layout;
@@ -442,6 +446,8 @@ export function SessionBody({
   blockTools?: BlockTools | undefined;
   /** It is one block (the library's): once there is one, no other is offered. */
   single?: boolean;
+  /** Sets carry kilograms (a client's and an online program's, stage 101). */
+  loads?: boolean | undefined;
 }) {
   const start = useShown();
   const [coachNotes, setCoachNotes] = useState<Set<string>>(new Set());
@@ -488,6 +494,7 @@ export function SessionBody({
     lookup,
     library,
     cardOf: (e) => cardFor(layout, e, others),
+    loads,
   };
 
   return (
@@ -1672,11 +1679,12 @@ function LevelTable({
 
 // --- An open card ----------------------------------------------------------------------------------
 
-/** A column's name in the set table: Load, % of best, RPE, Tempo. */
+/** A column's name in the set table: Weight (kg), % of best, RPE, Tempo. */
 const columnWord = (k: Extra) => t(`gym.programs.column.${k}`);
 
-/** A set's columns beside what is counted: a class program carries no load (ADR 1300). */
-type Extra = "percent" | "rpe" | "tempo";
+/** A set's columns beside what is counted; a class program has no weight column (ADR 1300). */
+type Extra = TableColumn;
+const EXTRAS = ["load", "percent", "rpe", "tempo"] as const;
 
 function OpenCard({
   columnMenu,
@@ -1738,8 +1746,8 @@ function OpenCard({
 
 /**
  * A set table (a card's, a level's): the counted column picked by its name (reps, time or
- * distance), "+" for % of best, RPE or tempo, each typed value filled down, and "+ Set". A class
- * program carries no load (ADR 1300), so there is no load column.
+ * distance), "+" for weight, % of best, RPE or tempo, each typed value filled down, and "+ Set".
+ * A class program carries no load (ADR 1300), so its table offers no weight column.
  */
 function SetTable({
   columnMenu,
@@ -1752,12 +1760,13 @@ function SetTable({
   byRound: boolean;
   onSets: (next: SetTarget[]) => void;
 }) {
+  const { loads } = useServices();
   const [added, setAdded] = useState<Extra[]>([]);
   const counted = countedOf(list[0]);
   const has = (k: Extra) =>
     list.some((s) => (s as unknown as Record<string, unknown>)[k] !== undefined);
-  const extras = (["percent", "rpe", "tempo"] as const).filter((k) => has(k) || added.includes(k));
-  const offer = columnsToOffer(list, extras);
+  const extras = EXTRAS.filter((k) => has(k) || added.includes(k));
+  const offer = columnsToOffer(list, extras, loads);
   return (
     <div className="flex flex-col gap-1 self-stretch">
       <Table data-testid="set-table">

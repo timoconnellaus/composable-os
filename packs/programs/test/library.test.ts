@@ -13,6 +13,7 @@ import {
   MAX_SESSION_BLOCKS,
   removeBlocks,
   sameAs,
+  sessionSaveName,
   setsApart,
   undoDelete,
   withAdded,
@@ -626,5 +627,15 @@ describe("Undo of a library item's delete (review 2, finding 6)", () => {
       undoDelete(() => Promise.reject(Object.assign(new Error(taken), { code: "conflict" }))),
     ).resolves.toBe(taken);
     await expect(undoDelete(() => Promise.reject({}))).resolves.toBe("Couldn't bring it back.");
+  });
+});
+
+describe("the name a session is saved under (stage 101)", () => {
+  it("is its own name when it has one, else the program's name and its number", () => {
+    expect(sessionSaveName("Strength at home", { name: "Chest and shoulders" }, 1)).toBe(
+      "Chest and shoulders",
+    );
+    expect(sessionSaveName("Strength at home", {}, 2)).toBe("Strength at home 2");
+    expect(sessionSaveName("Strength at home", { name: "  " }, 3)).toBe("Strength at home 3");
   });
 });

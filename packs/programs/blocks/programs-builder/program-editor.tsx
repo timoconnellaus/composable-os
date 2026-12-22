@@ -92,8 +92,10 @@ import {
 } from "./builder-parts.tsx";
 import { BuilderView } from "./builder-view.tsx";
 import { ClassBuilder, type ClassBuilderHooks } from "./class-builder.tsx";
+import { ClientBuilder, type ClientBuilderHooks } from "./client-builder.tsx";
 import { HistoryView } from "./history-view.tsx";
 import { NewProgram, type NewProgramHooks } from "./new-program.tsx";
+import { OnlineBuilder } from "./online-builder.tsx";
 import { type ListHooks, ProgramList } from "./program-list.tsx";
 import { WeeksView } from "./weeks-view.tsx";
 
@@ -133,6 +135,7 @@ function levelCountsOf(programs: BuilderHooks, programId: string): UseLevelCount
 export type BuilderHooks = ListHooks &
   NewProgramHooks &
   ClassBuilderHooks &
+  ClientBuilderHooks &
   Pick<
     ProgramsHooks,
     | "useAssign"
@@ -197,8 +200,75 @@ export function ProgramWorkspace({
 
 type View = "sessions" | "weeks" | "history";
 
-/** The open program: the working copy, saved as the coach goes, its versions, publishing and assigning. */
+/**
+ * The open program, in the one builder every kind of program has (stage 101, ADR 1350): the
+ * working copy is read here and handed to the edge its kind has (a class's, a client's or an
+ * online program's), which draws the shared page (program-page.tsx).
+ */
 export function ProgramEditor({
+  programs,
+  programId,
+  backHref,
+  onBack,
+}: {
+  programs: BuilderHooks;
+  programId: string;
+  /** Where "Programs" goes (the list). */
+  backHref?: string;
+  onBack?: () => void;
+}) {
+  const copy = programs.useWorkingCopy(programId);
+  const bankPage = programs.useBank();
+  const remove = programs.useRemoveProgram();
+  const access = programs.useProgramAccess([programId]);
+  const [problem, setProblem] = useState<string | null>(null);
+  if (copy.isPending || bankPage.isPending)
+    return <p aria-busy="true">{t("gym.programs.loadingTheProgram")}</p>;
+  if (copy.error || !copy.layout)
+    return (
+      <Alert variant="destructive">
+        <AlertTitle>{t("gym.programs.weCouldNotLoadThisProgram")}</AlertTitle>
+      </Alert>
+    );
+  const kind = String(copy.program?.values.kind ?? "");
+  const onTrash = access.change.has(programId)
+    ? () =>
+        void remove
+          .mutateAsync({ object: "programs.program", id: programId })
+          .then(() => onBack?.())
+          .catch((error: { message?: string }) =>
+            setProblem(error.message ?? t("gym.programs.notMovedToTrash")),
+          )
+    : undefined;
+  const shared = { programs, programId, copy, backHref, onBack };
+  return (
+    <>
+      {kind === "class" ? (
+        <ClassBuilder {...shared} />
+      ) : kind === "course" ? (
+        <OnlineBuilder {...shared} onTrash={onTrash} />
+      ) : (
+        <ClientBuilder {...shared} onTrash={onTrash} />
+      )}
+      {problem ? (
+        <Alert
+          variant="destructive"
+          className="fixed bottom-6 left-6 z-50 w-auto max-w-md shadow-lg phone:inset-x-4 phone:left-4"
+          data-cos="part:programs.notMoved"
+        >
+          <AlertTitle>{problem}</AlertTitle>
+        </Alert>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The sheet (stage 96 step 11): the builder a client's and an online program had before stage 101.
+ * The app no longer opens it; it is kept while its agreed frames (gym.figcraft, "Session",
+ * "Weeks", "History") are still drawn from it.
+ */
+export function SheetEditor({
   programs,
   programId,
   backHref,
@@ -313,19 +383,6 @@ export function ProgramEditor({
       </Alert>
     );
   const layout = copy.layout;
-  // A class program is built in the class builder (stage 93 step 21, ADR 1300); one person's and
-  // online programs keep the sheet.
-  if (kind === "class")
-    return (
-      <ClassBuilder
-        programs={programs}
-        programId={programId}
-        copy={copy}
-        backHref={backHref}
-        onBack={onBack}
-      />
-    );
-
   // The bank's names, once the program's own exercises are read (else a missing one is unknown).
   const entries: BankEntry[] = [...(bankPage.data?.items ?? []), ...(own.data?.items ?? [])].map(
     (e) => ({

@@ -214,8 +214,9 @@ export function sameAs(here: readonly Block[], there: readonly Block[]): SameAs 
 
 /** The name a session is saved to the library under, until the coach changes it. */
 export function sessionSaveName(program: string, session: Pick<Session, "name">, number: number) {
+  // Its own name when it has one (stage 101), else the program's name and its number.
   const own = session.name?.trim();
-  return [program.trim(), own || String(number)].filter(Boolean).join(" ");
+  return own || [program.trim(), String(number)].filter(Boolean).join(" ");
 }
 
 /** What the "Save to library" dialog does when a button is pressed. */
