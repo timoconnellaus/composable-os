@@ -102,7 +102,12 @@ import {
 import { FieldError } from "../ui-field/field.tsx";
 import { useIsMobile } from "../ui-hooks/use-mobile.ts";
 import { Input } from "../ui-input/input.tsx";
-import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
+import {
+  PageBack,
+  PageBackMark,
+  PageHeader,
+  pageWidthStyle,
+} from "../ui-page-layout/page-layout.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui-popover/popover.tsx";
 import { Pressable } from "../ui-pressable/pressable.tsx";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from "../ui-sheet/sheet.tsx";
@@ -1250,6 +1255,7 @@ export function ProgramPage({
     <TooltipProvider delayDuration={300}>
       <div
         ref={root}
+        style={pageWidthStyle("wide")}
         // Full screen (stage 100): the program is all there is to look at while it is written.
         className={cn(
           "fixed inset-0 z-40 flex min-w-0 flex-col overflow-y-auto bg-background [overflow-anchor:none]",

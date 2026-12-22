@@ -436,6 +436,34 @@ const PROGRESSION_LIST = {
 // --- Reading a session ---------------------------------------------------------------------------
 
 /** "3 × 8–12 @ 20 kg, 32X1, rest 90 s": a set target as a person reads it. */
+/**
+ * The programs a phaseDelete refusal names when published versions still use the phase (ADR
+ * 1340; reason `published`): those to change and publish again, and those whose classes or people
+ * run an earlier version, by title (null when the caller may not read it). Null for any other
+ * error. The staff client keeps a tool's inner details at some depth: they are looked for.
+ */
+export function phasePublishedHolders(
+  error: unknown,
+): { publishAgain: (string | null)[]; running: (string | null)[] } | null {
+  type Held = { reason?: unknown; publishAgain?: unknown; running?: unknown };
+  let found: Held | null = null;
+  const walk = (value: unknown, depth: number) => {
+    if (found || depth > 4 || typeof value !== "object" || value === null) return;
+    const v = value as Held & Record<string, unknown>;
+    if (v.reason === "published") found = v;
+    else for (const inner of Object.values(v)) walk(inner, depth + 1);
+  };
+  walk((error as { details?: unknown } | null)?.details, 0);
+  if (!found) return null;
+  const held: Held = found;
+  const titles = (list: unknown) =>
+    (Array.isArray(list) ? list : []).map((p) => {
+      const title = (p as { title?: unknown } | null)?.title;
+      return typeof title === "string" ? title : null;
+    });
+  return { publishAgain: titles(held.publishAgain), running: titles(held.running) };
+}
+
 export function describeSet(set: SetTarget): string {
   const parts: string[] = [];
   if (set.kind === "reps")

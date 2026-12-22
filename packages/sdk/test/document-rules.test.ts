@@ -197,3 +197,65 @@ describe("the walk the host runs", () => {
     ]);
   });
 });
+
+describe("pinnedBy: the records that run a publishable object's versions (ADR 1340, amended 2026-12-22)", () => {
+  const pack = (pinnedBy: Record<string, unknown>) => ({
+    id: "pins",
+    version: "1.0.0",
+    contractVersion: 1,
+    objects: {
+      plan: {
+        label: "Plan",
+        plural: "Plans",
+        titleField: "title",
+        fields: { title: { type: "text", label: "Title" } },
+        publishable: { content: ["title"], pinnedBy },
+      },
+      run: {
+        label: "Run",
+        plural: "Runs",
+        titleField: "name",
+        fields: {
+          name: { type: "text", label: "Name" },
+          plan: { type: "relation", label: "Plan", to: "pins.plan" },
+          planVersion: { type: "number", label: "Version" },
+          state: {
+            type: "select",
+            label: "State",
+            options: [
+              { value: "active", label: "Active" },
+              { value: "ended", label: "Ended" },
+            ],
+          },
+        },
+      },
+    },
+  });
+  const issues = (pin: Record<string, unknown>) =>
+    validateManifest(pack(pin))
+      .issues.filter((i) => i.path.includes("pinnedBy"))
+      .map((i) => i.path);
+  const good = {
+    object: "run",
+    field: "plan",
+    version: "planVersion",
+    live: { field: "state", in: ["active"] },
+  };
+
+  it("names an object of the extension, its relation here, a number field and live values", () => {
+    expect(issues(good)).toEqual([]);
+  });
+
+  it("refuses anything else, each at its own path", () => {
+    expect(issues({ ...good, object: "nope" })).toEqual([
+      "objects.plan.publishable.pinnedBy.object",
+    ]);
+    expect(issues({ ...good, field: "name" })).toEqual(["objects.plan.publishable.pinnedBy.field"]);
+    expect(issues({ ...good, version: "name" })).toEqual([
+      "objects.plan.publishable.pinnedBy.version",
+    ]);
+    expect(issues({ ...good, live: { field: "state", in: ["gone"] } })).toEqual([
+      "objects.plan.publishable.pinnedBy.live",
+    ]);
+  });
+});

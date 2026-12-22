@@ -1,8 +1,10 @@
-# ADR 1320: Every element names what it shows
+# ADR 1331: Every element names what it shows
+
+Renumbered 2026-12-22 from ADR 1320, and its stage from 98 to 105: the text chat line keeps ADRs 1320 to 1329 and stage 98.
 
 Status: accepted, 2026-12-16 (the owner's interview "Our own review tool and element ids",
 `.kim/plans/2026-12-15-our-own-review-tool-and-element-ids.md`, and his agreement to the review
-mode screens the same day). Designed in [stage 98](../stages/98-review-on-the-real-screen.md).
+mode screens the same day). Designed in [stage 105](../stages/105-review-on-the-real-screen.md).
 
 ## Context
 
@@ -16,7 +18,7 @@ written by hand, named as each author chose.
 ## Decision
 
 1. **An element that means something carries a name**: `data-cos` on the web (on the phone, from
-   stage 98 step 6, `testID`). A name is `kind:key`:
+   stage 105 step 6, `testID`). A name is `kind:key`:
    `screen:<slice>/<place>`, `form:`, `dialog:`, `list:` or `record:` and the object
    (`dialog:bookings.series.new`), `field:<object>.<field>`, `action:<operation>`,
    `row:<object>/<record id>`, `block:<block>`, and `part:<screen>.<element>` for a hand-written
@@ -41,7 +43,7 @@ written by hand, named as each author chose.
 
 ## Consequences
 
-- A review comment (stage 98's Feedback pack) arrives saying which object, field, operation or
+- A review comment (stage 105's Feedback pack) arrives saying which object, field, operation or
   place it is about, so the agent goes to the definition, not the generic part.
 - New screens are reviewable and testable without anyone remembering to add an id.
 - The DOM grows by a few attributes per element, in every build.

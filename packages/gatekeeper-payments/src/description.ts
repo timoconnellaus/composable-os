@@ -77,6 +77,18 @@ export class DescriptionBuilder {
     return this;
   }
 
+  /**
+   * Several values under one label (an entry's lines), one on each line. An item with a line break
+   * or an invisible character would not show exactly, so such a list is shown as JSON.
+   */
+  list(label: string, items: readonly string[]): this {
+    if (items.some((item) => /[\r\n]/.test(item) || INVISIBLE.test(item))) {
+      return this.json(label, items);
+    }
+    this.#fields.push({ label, kind: "text", value: items.join("\n") });
+    return this;
+  }
+
   finish(): RenderedDescription {
     return {
       description: this.#prose.join("\n\n"),

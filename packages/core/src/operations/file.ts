@@ -489,7 +489,7 @@ export const fileRead = defineOperation({
     bytes: output.bytes,
   }),
   async handler(input, ctx) {
-    // On a test environment only, whoever asks (ADR 1325): on a live host no agent reads a file.
+    // On a test environment only, whoever asks (ADR 1332): on a live host no agent reads a file.
     if (!onTestEnvironment()) {
       throw new ForbiddenError("file.read runs only on a test environment, not on a live one", {
         rule: "test_environment_only",

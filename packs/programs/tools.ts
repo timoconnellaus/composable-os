@@ -4078,10 +4078,12 @@ export const phaseDelete = defineTool({
     "the phase that replaces it (replacementId): every working copy using it then names the " +
     "replacement. It deletes nothing itself: delete the phase it names (deletePhaseId) with " +
     "record.delete on programs.phase, which puts it in the Trash; the host refuses that delete " +
-    "while a program's working copy still names it. Published versions keep what they were " +
-    "published with, and the phase keeps its replacement: restoring a version that names it " +
-    "names the replacement. Refused, naming the programs, when it is in use and no " +
-    "replacement is given.",
+    "while a program's working copy, or a published version still in use, names it. Refused " +
+    "before it writes anything, naming the programs, when a published version in use names " +
+    "it (reason `published`: programs to change and publish again, `publishAgain`, and " +
+    "programs whose classes or people still run an older version, `running`), and when it is " +
+    "in use and no replacement is given. The phase keeps its replacement: restoring an old " +
+    "version that names it names the replacement.",
   input: z.object({
     phaseId: id,
     replacementId: id.optional().describe("The phase that takes its place in every program"),
@@ -4102,13 +4104,44 @@ export const phaseDelete = defineTool({
       throw new OpsCallError("invalid_input", "A phase cannot replace itself");
     }
     await ctx.ops.call<RecordShape>("record.get", { object: PHASE, id: input.phaseId });
+    // A published version still in use holds the phase too (ADR 1340 amended 2026-12-22): the
+    // delete would be refused after the working copies were rewritten, so it is refused first.
+    const held = await ctx.ops.call<{
+      usedBy: { id: string; title: string | null; where: string[] }[];
+    }>("record.usedBy", { object: PHASE, id: input.phaseId });
+    const named = (where: string) =>
+      held.usedBy
+        .filter((u) => u.where.includes(where))
+        .map((u) => ({ programId: u.id, title: u.title }));
+    const publishAgain = named("current");
+    const running = named("running").filter(
+      (r) => !publishAgain.some((p) => p.programId === r.programId),
+    );
+    if (publishAgain.length || running.length) {
+      const titles = (list: { title: string | null }[]) =>
+        list.map((p) => p.title ?? "a program").join(", ");
+      throw new OpsCallError(
+        "invalid_input",
+        [
+          publishAgain.length
+            ? `Published programs use this phase: ${titles(publishAgain)}. Change the phase in each and publish it again, then delete it.`
+            : "",
+          running.length
+            ? `Classes or people still run an earlier version of ${titles(running)}: delete the phase when it ends.`
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
+        { reason: "published", publishAgain, running },
+      );
+    }
     const using = await programsUsing(ctx, input.phaseId);
-    const named = using.map((p) => ({ programId: p.id, title: text(p.values.title) }));
+    const inWorkingCopies = using.map((p) => ({ programId: p.id, title: text(p.values.title) }));
     if (using.length && !input.replacementId) {
       throw new OpsCallError(
         "invalid_input",
         `${using.length === 1 ? "A program uses" : `${using.length} programs use`} this phase: name the phase that replaces it`,
-        { programs: named },
+        { programs: inWorkingCopies },
       );
     }
     if (input.replacementId) {
@@ -4137,7 +4170,7 @@ export const phaseDelete = defineTool({
     }
     return {
       deletePhaseId: input.phaseId,
-      programs: named,
+      programs: inWorkingCopies,
       replacementId: input.replacementId ?? null,
     };
   },

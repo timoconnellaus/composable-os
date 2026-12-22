@@ -133,7 +133,8 @@ classes and a service's appointments are tabs of their own (`classes`, `appointm
 
 **On Today** the pack's Today's classes screen (`bookings-today`, stage 96) leads the page for
 whoever may read the day: today's classes still to run and done, each with its coach and how many
-are booked, from the day view. It is placed in no menu.
+are booked, from the day view. It is placed in no menu: the screen says it leads Today
+(`onToday`, ADR 1410) and the host puts it there.
 
 ## Main flows
 

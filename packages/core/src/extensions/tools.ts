@@ -32,7 +32,7 @@ function schemaFrom(json: Record<string, unknown>, fallback: z.ZodType): z.ZodTy
 
 const cache = new Map<string, AnyOperation>();
 
-/** Whether a waited-on read's answer has nothing yet (ADR 1325): its key empty, false or missing. */
+/** Whether a waited-on read's answer has nothing yet (ADR 1332): its key empty, false or missing. */
 export function isEmptyAnswer(value: unknown, key: string): boolean {
   const v =
     value && typeof value === "object" ? (value as Record<string, unknown>)[key] : undefined;
@@ -180,7 +180,7 @@ export function toolOperation(
       // No pack's tool is open to a practitioner (ADR 0581: the SDK's tool audiences do not name
       // them yet), so none runs for one; this holds if a call got this far.
       if (ctx.principal.kind === "practitioner") throw new UnknownOperationError(opName);
-      // Only on a test environment (ADR 1325): local development or a staging client. Refused
+      // Only on a test environment (ADR 1332): local development or a staging client. Refused
       // before the tool runs, whoever calls, from any extension.
       if (tool.testOnly && !onTestEnvironment()) {
         throw new ForbiddenError(`${opName} runs only on a test environment, not on a live one`, {
@@ -267,7 +267,7 @@ export function toolOperation(
         }
         return result.value as never;
       };
-      // A read the host waits on (ADR 1325): run again until the answer has something or the
+      // A read the host waits on (ADR 1332): run again until the answer has something or the
       // time is up. The waiting is here, between ordinary short runs, never in the sandbox.
       const waits = tool.waits && tool.risk === "read" ? tool.waits : undefined;
       if (!waits) return runOnce();

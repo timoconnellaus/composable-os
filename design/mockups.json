@@ -1,5 +1,5 @@
 {
-  "$comment": "Screens designed with no frame in a FigCraft file: design/tools/mockups.mjs draws each from its view and a state of its fixture, in the shell given, into .kim/mockups/<folder>/<name>.html (stage 98 on).",
+  "$comment": "Screens designed with no frame in a FigCraft file: design/tools/mockups.mjs draws each from its view and a state of its fixture, in the shell given, into .kim/mockups/<folder>/<name>.html (stage 105 on).",
   "mockups": [
     {
       "folder": "platform/review",

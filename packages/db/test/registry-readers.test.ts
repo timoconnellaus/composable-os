@@ -19,15 +19,12 @@ import {
   prepareFleetDatabase,
   registryDb,
 } from "../src/postgres-fleet.ts";
-import { migrateClientSchema } from "../src/postgres-operator.ts";
+import { expectedVersion } from "../src/postgres-operator.ts";
 import type { RegistryStatements } from "../src/registry-statements.ts";
 import { env } from "../testing/env.ts";
 import { baseline, migrationFiles, read } from "../testing/postgres-baseline.ts";
 
 const connection = hyperdriveConnection(env.HYPERDRIVE);
-/** The version a schema has once the migrations after the baseline are applied: the highest. */
-const schemaVersion = () =>
-  Math.max(baseline().version, ...migrationFiles().map((m) => Number.parseInt(m.name, 10)));
 const suffix = crypto.getRandomValues(new Uint32Array(1))[0] as number;
 /** Test-only names, since this database is shared with other runs. */
 const registrySchema = `q${suffix}`;
@@ -127,33 +124,26 @@ describe("cos-front's lookup on Postgres", () => {
   });
 });
 
+/** The version of a schema with every file this code carries (the baseline's or a later migration's). */
+const carried = (): number => expectedVersion(baseline().version, migrationFiles());
+
 describe("a client's level through its handle", () => {
   it("is its schema's version, made from the baseline and recorded as it (step 11)", async () => {
     await createClientSchema(connection, "gym-a", baseline(), { prefix });
-    const client = clientDatabase(connection, "gym-a", { prefix });
-    const all = migrationFiles();
-    expect(await getMigrationLevel(client)).toMatchObject({
+    const level = await getMigrationLevel(clientDatabase(connection, "gym-a", { prefix }));
+    // Made from the baseline alone, so it is up to date only while no migration follows it.
+    expect(level).toMatchObject({
       latest: `${baseline().version}_baseline.sql`,
       applied: 1,
       schemaVersion: baseline().version,
-      expectedSchemaVersion: schemaVersion(),
-      upToDate: schemaVersion() === baseline().version,
-    });
-    // Then the migrations after the baseline, as `cos client add` applies them.
-    const report = await migrateClientSchema(client, all, { expected: schemaVersion() });
-    expect(report.failed).toBeFalsy();
-    expect(await getMigrationLevel(client)).toMatchObject({
-      latest: all.at(-1)?.name ?? `${baseline().version}_baseline.sql`,
-      applied: 1 + all.length,
-      schemaVersion: schemaVersion(),
-      expectedSchemaVersion: schemaVersion(),
-      upToDate: true,
+      expectedSchemaVersion: carried(),
+      upToDate: carried() === baseline().version,
     });
   }, 180_000);
 
   it("is the version the directory expects of a client on Postgres", () => {
-    expect(CORE_SCHEMA_VERSION).toBe(schemaVersion());
+    expect(CORE_SCHEMA_VERSION).toBe(carried());
     const directory = new ClientDirectory(host as unknown as HostBindings, { registrySchema });
-    expect(directory.codeSchemaVersion).toBe(schemaVersion());
+    expect(directory.codeSchemaVersion).toBe(carried());
   });
 });

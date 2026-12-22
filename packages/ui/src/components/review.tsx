@@ -1,4 +1,4 @@
-// Review mode's parts (stage 98, ADR 1320; the mockups in .kim/mockups/platform/review/): the
+// Review mode's parts (stage 105, ADR 1331; the mockups in .kim/mockups/platform/review/): the
 // toggle in the top bar, the outline and name over a hovered element, a numbered pin, the comment
 // box, a comment in the side panel and its thread. The app's review mode
 // (apps/app/src/components/review/) draws them over the running screen.

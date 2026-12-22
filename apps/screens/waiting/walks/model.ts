@@ -1,5 +1,5 @@
 // What the click-through holds (set-up-a-class.tsx), in memory (the owner, 2026-12-17). A class
-// ("Hips and Hammies") is on some weekdays at some times, and what it trains changes in stretches of
+// ("Morning Mobility") is on some weekdays at some times, and what it trains changes in stretches of
 // weeks (`Block`). A stream ("Mobility") groups classes and gives them their colour and icon; a class
 // need not be in one. What is written for a week carries on to the weeks after it until something else is
 // written. Programs for people and online (`copies`) are apart: a stretch can start as one.
@@ -681,7 +681,7 @@ export const GYMS: { key: string; label: string; business: string; gym: Gym }[] 
         },
         {
           id: "hips",
-          name: "Hips and Hammies",
+          name: "Morning Mobility",
           stream: "mobility",
           days: [day("a", 0)],
           blocks: [

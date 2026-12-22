@@ -1229,7 +1229,7 @@ No fields.
 
 ### phaseDelete
 
-Make ready to delete one of the gym's phases (decision 47). One that programs use needs the phase that replaces it (replacementId): every working copy using it then names the replacement. It deletes nothing itself: delete the phase it names (deletePhaseId) with record.delete on programs.phase, which puts it in the Trash; the host refuses that delete while a program's working copy still names it. Published versions keep what they were published with, and the phase keeps its replacement: restoring a version that names it names the replacement. Refused, naming the programs, when it is in use and no replacement is given.
+Make ready to delete one of the gym's phases (decision 47). One that programs use needs the phase that replaces it (replacementId): every working copy using it then names the replacement. It deletes nothing itself: delete the phase it names (deletePhaseId) with record.delete on programs.phase, which puts it in the Trash; the host refuses that delete while a program's working copy, or a published version still in use, names it. Refused before it writes anything, naming the programs, when a published version in use names it (reason `published`: programs to change and publish again, `publishAgain`, and programs whose classes or people still run an older version, `running`), and when it is in use and no replacement is given. The phase keeps its replacement: restoring an old version that names it names the replacement.
 
 |  |  |
 | --- | --- |
@@ -1794,5 +1794,6 @@ No fields.
 The operations its code may call through `ctx.ops`, as its manifest asks for them.
 
 - [`settings.timezone`](/reference/operations/settings/#settingstimezone)
+- [`record.usedBy`](/reference/operations/record/#recordusedby)
 
 Host modules it asks for: `ops`, `ai`.

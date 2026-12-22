@@ -1,7 +1,9 @@
-# ADR 1325: Tools for test environments only, and reads the host waits on
+# ADR 1332: Tools for test environments only, and reads the host waits on
 
-Status: accepted, 2026-12-16 (stage 98 step 2, the Feedback pack). Designed in
-[stage 98](../stages/98-review-on-the-real-screen.md), decisions 6, 9 and 17. Builds on
+Renumbered 2026-12-22 from ADR 1325, and its stage from 98 to 105: the text chat line keeps ADRs 1320 to 1329 and stage 98.
+
+Status: accepted, 2026-12-16 (stage 105 step 2, the Feedback pack). Designed in
+[stage 105](../stages/105-review-on-the-real-screen.md), decisions 6, 9 and 17. Builds on
 [ADR 1060](1060-a-clock-an-invocation-carries-into-a-tool-run.md) (`onTestEnvironment()`), [ADR 0436](0436-pack-roles-and-the-door-role.md)
 (`ctx.caller`) and [ADR 0512](0512-one-per-person-and-tools-only-a-person-may-call.md) (`humanOnly`).
 
@@ -50,7 +52,7 @@ an MCP tool that waits for one (decision 9), as `cos review wait` and the Stop h
 - `humanOnly` is now held by the test host too (`runTool(…, { actor })`), so a pack's test shows
   that an agent is refused a person's tool.
 
-## Amended 2026-12-16 (stage 98 step 4): `cos review` is an MCP client
+## Amended 2026-12-16 (stage 105 step 4): `cos review` is an MCP client
 
 `cos review` and its hooks call the Feedback tools as an agent, so a reply is recorded as the
 agent's and `commentDone` is refused it. A call over the HTTP surface (`/api/v1/op`) with a device
@@ -64,7 +66,7 @@ that can be revoked. No platform change was needed. The tokens are kept in the c
 and cannot ask anyone to sign in.
 
 
-## Amended 2026-12-16 (stage 98): an agent reads a comment's picture
+## Amended 2026-12-16 (stage 105): an agent reads a comment's picture
 
 A comment's picture is a record file attached to the comment (ADR 0834, amended the same day):
 Feedback's `screenshot` field of type `file`, `readOnly`, declaring `agentReads: "testEnvironment"`.

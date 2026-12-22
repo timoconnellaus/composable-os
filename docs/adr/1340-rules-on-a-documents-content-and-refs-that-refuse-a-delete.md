@@ -180,3 +180,50 @@ the pack's tools. An empty block is saved and refused only at publish, and a cli
 its weekdays and loads. A phase in use is refused on delete, naming its programs. With a
 replacement it is deleted, and a restore of a version naming it writes the replacement.
 `packages/sdk/test/document-rules.test.ts` holds the contract's checks and the walk.
+
+## Amended 2026-12-22: published versions in use hold the delete too (#908, the owner)
+
+The owner: "also refuse it when a published program still uses that phase." "Published versions do
+not hold it" (section 2) no longer holds for the versions still in use:
+
+- **A live record's current published version** holds it, as its working copy does.
+- **A version a live record still runs** holds it. A publishable object says which records run its
+  versions with **`publishable.pinnedBy: { object, field, version, live: { field, in } }`**: a
+  record of `object` (the same extension's) that points to it through the relation `field`, names
+  the version in the number field `version`, and whose select `live.field` is one of `live.in`.
+- **Every other version is history** and holds nothing: one a later version replaced and nothing
+  live runs. `replacedBy` still maps it on restore.
+
+Programs declares `pinnedBy: { object: "assignment", field: "program", version: "programVersion",
+live: { field: "state", in: ["generating", "active"] } }`. That covers a class's running program,
+one queued to start (an active assignment whose start week is ahead) and a person's program. An
+ended or cancelled assignment, and a queue entry taken back (`classUnqueue`), hold nothing.
+
+The refusal is the same: `in_use`, naming the programs by title. A program counts once, whether its
+working copy, its current version or a version an assignment runs names the phase. To delete a
+phase whose programs are published, the person replaces it (`phaseDelete`), publishes each program
+again, and waits for any assignment still running an older version to end, or takes it out of the
+queue.
+
+The cost: one more read per guarded field of a publishable object, the versions whose text holds
+the id, joined to the live record and, through `pinnedBy`, to the live records that run them.
+`apps/runner/test/document-rules.test.ts` holds the proof: a current version, a queued class's
+version and a person's running version each refuse the delete, and history does not.
+
+## Amended 2026-12-23: after the class builder's review
+
+- **Asked before any write.** `record.usedBy { object, id }` (staff, `records:read`) answers the
+  live records that hold one out of the Trash and where: `working`, `current` or `running`. The
+  delete's guard and this read are one function. `phaseDelete` asks it first: when a published
+  version in use names the phase it refuses, writing nothing, with reason `published`, the
+  programs to change and publish again (`publishAgain`) and those whose classes or people run an
+  earlier version (`running`). The phase editor says so in its own words. Before, the tool
+  rewrote every working copy and the person's delete was then refused.
+- **Back from the Trash.** `record.restore` of a record whose document names, by a `refuseDelete`
+  ref, a record put in the Trash meanwhile writes the replacement in, as a restored version does,
+  and with no replacement is refused naming the path. Before, the record came back naming a phase
+  in the Trash, and every later save of it was refused.
+- **Not changed: nothing holds the delete at commit.** A save naming the phase and its delete in
+  the same instant can both pass (Consequences, above). A guard in the delete's batch needs a new
+  kind of `core_write_guard` (a migration) and its words; left for an issue. A scheduled publish
+  whose snapshot names a phase deleted before it goes live is not mapped either.

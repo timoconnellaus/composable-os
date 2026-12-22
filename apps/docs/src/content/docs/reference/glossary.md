@@ -490,7 +490,7 @@ _Avoid_: type (an activity's type: note, email, call), category, template (a kin
 ### Record file
 
 A photo (JPEG, PNG or WebP, at most 10 MB) or a PDF (at most 20 MB) attached to a note (stage 56,
-ADR 0834) or to a pack's record through a file field (a review comment's picture, stage 98), typed from its bytes, kept privately in R2 under `files/` with a picture's location,
+ADR 0834) or to a pack's record through a file field (a review comment's picture, stage 105), typed from its bytes, kept privately in R2 under `files/` with a picture's location,
 camera and other metadata removed, and served only to its note's or record's readers at that moment (the one
 not-found to anyone else; serves of a level 2 or 3 note's file audited). Never in the media
 library. An upload waits for its note or record for a day, then is purged; at most 20 a note; a
@@ -557,7 +557,7 @@ _Avoid_: section, module, area, app (a slice is not installed; packs are)
 
 ### Element name
 
-(ADR 1320, stage 98)
+(ADR 1331, stage 105)
 
 What an element that means something is called on the screen, written as `data-cos="kind:key"`:
 `screen:<slice>/<place>` (the page, from the menu place), `form:`, `dialog:`, `list:` or `record:`
@@ -1172,15 +1172,14 @@ _Avoid_: operation (an outbound action is not in the registry)
 
 ### Accounting contract
 
-The typed session an accounting gatekeeper served (`AccountingSession`, ADR 0880). No gatekeeper
-serves it since stage 73 step 9 deleted the package and its fake books (ADR 1310 decision 29), so
-**accounting sync** is dormant: no books can be chosen. A later product that needs it ports it from
-git history. It was: read the books' accounts, tax rates, lock date and
-contacts; post a contact, a summary, a transfer, an invoice, a credit note, a payment or a refund,
-each with the host's **reference** (`cos:…`) so it is found again and never written twice; void
-only a document the host posted, always approved by a person. No delete, no edit of a posted
-entry. Each accounting system was its own gatekeeper that passed the contract's **conformance
-suite**; the fake books (`accounting-fake`) were for development and tests only.
+The typed session an accounting gatekeeper serves (`AccountingSession`, ADR 0880): read the
+books' accounts, tax rates, lock date and contacts; post a contact, a summary, a transfer, an
+invoice, a credit note, a payment or a refund, each with the host's **reference** (`cos:…`) so it
+is found again and never written twice; void only a document the host posted, always approved by
+a person. No delete, no edit of a posted entry. It is a library the connections process serves
+(ADR 1660), and each accounting system passes its **conformance suite**. The only system so far
+is the fake books (`accounting-fake`), for development and tests, so on a released host
+**accounting sync** has no books to choose yet.
 The connection is **the host's alone** (ADR 0881): only the host's own call (`callAsHost`,
 purpose `accounting`) reaches it, never a person, an AI, Code Mode or an extension
 (`accounting_host_only`).
@@ -2217,6 +2216,17 @@ and record screens each name the key of the tab they are a section of; those nam
 are one tab, as packs naming the same role key add parts to one role (ADR 0990). The preset orders
 and labels the keys; with none, a tab is labelled by its key's words (`RECORD_TAB_KEYS`).
 _Avoid_: tab id, tab name (the label is the preset's or the client's word)
+
+### Today part
+
+A pack screen shown inside Today's page (ADR 1410): today's classes above the day's numbers,
+today's checklists at the end. A screen suggests it (`onToday: { lead, order }` on its
+declaration; never a record screen), as it suggests a place; a product's menu that mentions the
+screen decides instead. The host adds the suggested screens a person may open to the tab holding
+Today's page (`places.mine`), the leading ones first, and the app draws that tab's parts and names
+no pack.
+_Avoid_: Today screen (every screen opened today), widget, section (Today's own sections are the
+numbers, tasks and what waits)
 
 ### Today item
 
@@ -4038,6 +4048,7 @@ once sent it has its number and nothing it says changes (a new quote replaces it
 holds the link accepts it as its customer by agreeing to the business's quote terms (an
 **Acceptance** at the platform's `quote` point, channel `link`, with the quote as shown as its
 context) or declines it. A quote asking for a deposit issues its deposit invoice as it is accepted.
+Sending also emails it to the bill-to as printed, with its PDF and the link (ADR 1630).
 States: draft, sent, then accepted, declined, expired (past valid-until) or withdrawn (by staff, or
 by sending the quote that revises it). ADR 0736.
 _Avoid_: estimate (Jobs' estimate lines are what a quote is made from)
@@ -4051,6 +4062,8 @@ and snapshot, and a mistake is put right with a credit note (ADR 0730). Its orde
 it) is due on the invoice's due date and never expires, takes no deal, keeps the document's tax,
 and is moved only through the invoice: paid online or by `invoice.recordPayment`, credited or
 voided (ADR 0731). Its state follows its order: issued, part paid, paid; or credited, void.
+Sending it (`invoice.send`) issues a draft if need be, emails it to the bill-to as printed with its
+PDF, and marks it sent (ADR 1630).
 _Avoid_: bill, the provider's invoice (`core_order.invoice_ref`, a subscription period's, is not
 one of these)
 
@@ -5122,13 +5135,13 @@ is recorded with its reason in `design/parts-checks.json` (a part's `intended`).
 
 ### Review comment
 
-What someone reviewing the running app said is wrong with one element of a screen (stage 98, the
+What someone reviewing the running app said is wrong with one element of a screen (stage 105, the
 Feedback pack's `feedback.comment`): the words, the element's chain of names from the screen down
-(ADR 1320), the screen's address, width, theme and platform, who made it and the role they were
+(ADR 1331), the screen's address, width, theme and platform, who made it and the role they were
 signed in with, the console errors and failed requests just before, and a picture of the screen.
 It is open, seen, working on it, fixed (saying what changed) or done; only a person marks it done,
 and reopening sends it back to open. Its **replies** are its thread. Made and read only on a test
-environment (local development, a staging client; ADR 1325), by staff holding `feedback:review`.
+environment (local development, a staging client; ADR 1332), by staff holding `feedback:review`.
 _Avoid_: feedback (Forms' answers after a class), review (the adjudicator's), issue, ticket, pin
 (the mark review mode draws for it)
 

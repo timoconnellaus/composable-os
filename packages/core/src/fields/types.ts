@@ -388,6 +388,17 @@ export interface PublishableDefinition {
    * section), so a pack-role account need not read that object.
    */
   readonly staffNames?: readonly (string | { readonly field: string; readonly order: string })[];
+  /**
+   * The records that run its versions (ADR 1340, amended 2026-12-22): `object` (a registry name)
+   * points here through `field` and names the version in `version` while `live.field` is one of
+   * `live.in`. Those versions, and a live record's current one, are in use.
+   */
+  readonly pinnedBy?: {
+    readonly object: string;
+    readonly field: string;
+    readonly version: string;
+    readonly live: { readonly field: string; readonly in: readonly string[] };
+  };
 }
 
 /**

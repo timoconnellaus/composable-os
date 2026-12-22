@@ -123,7 +123,7 @@ to 43) and stage 99 are amended once the owner has tried the click-through, not 
   the day and time filled in. Pressing a class opens the same form, and a day is added there.
 - **Days and times:** each row is a start and length on the weekdays ticked, so "Mon to Fri, 6:00 am" is
   one row and a day with its own time is another.
-- **A day can have a name** ("Hips and Hammies"), which stays while the programming changes, so
+- **A day can have a name** ("Morning Mobility"), which stays while the programming changes, so
   someone can book nine weeks ahead.
 - **Programming is written on the class's own days:** weeks down, days across, in blocks that follow one
   another (8 weeks, then 12), or with no end date. A new block is empty, the last one again, or a
@@ -173,7 +173,7 @@ Built as the click-through "Set up a class", with idea 3's way of writing: what 
 
 After trying the one above, the owner set out the structure again. This is the one the click-through has now.
 
-- A **class** is what runs: "Hips and Hammies". It has its days and times, and its training in stretches of weeks. A day no longer has a name of its own.
+- A **class** is what runs: "Morning Mobility". It has its days and times, and its training in stretches of weeks. A day no longer has a name of its own.
 - A **stream** groups classes: "Strength". It is optional. The colour, icon and picture are the stream's, and its classes take them; a class in no stream is plain grey.
 - **Plan** and **Calendar** are two views to switch between. The plan has streams with their classes down the side and the weeks across. The calendar is a day, a week or a list.
 - A stream, a class and one date of a class each open in a sheet. The class's sheet is where its days are set. What is changed shows behind the sheet at once and is kept however it is closed, with Undo. A new class or stream with no name is dropped.

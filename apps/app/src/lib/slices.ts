@@ -38,7 +38,7 @@ export function sliceAt(menu: SliceMenu, here: Where | null, pathname: string): 
 }
 
 /**
- * The page's element name (ADR 1320), from the menu place it is at: `screen:<slice>/<place>`, a
+ * The page's element name (ADR 1331), from the menu place it is at: `screen:<slice>/<place>`, a
  * slice's settings `screen:<slice>/settings`, Today `screen:landing/<place>` and a place across
  * `screen:across/<place>`. Null on a page no place holds.
  */

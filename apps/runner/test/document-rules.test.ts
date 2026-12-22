@@ -7,7 +7,9 @@ import type { Layout } from "../../../packs/programs/layout.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin } from "./helpers.ts";
 import {
+  CLASSTYPE,
   create,
+  createCustomer,
   EXERCISE,
   installPrograms,
   PROGRAM,
@@ -334,7 +336,9 @@ describe("deleting a phase (issue #908)", () => {
         .map((u) => u.id)
         .sort(),
     ).toEqual([one, two].sort());
-    // A program in the Trash holds it no longer; nor does a published version alone.
+    // A program in the Trash holds it no longer. Its current published version still does, until
+    // a later one replaces it: an older version nothing runs is history (ADR 1340, amended
+    // 2026-12-22).
     await run("record.delete", { object: PROGRAM, id: two }, staff(admin));
     await run("record.publish", { object: PROGRAM, id: one }, staff(admin));
     const other = await phase("Other");
@@ -343,23 +347,123 @@ describe("deleting a phase (issue #908)", () => {
       { object: PROGRAM, id: one, values: { layout: inPhase(other) } },
       staff(admin),
     );
+    expect((await refusal(del(base))).message).toBe(
+      "This phase is in use by 1 program: Strength term. Replace it there first.",
+    );
+    await run("record.publish", { object: PROGRAM, id: one }, staff(admin));
     await del(base);
   });
 
-  it("is allowed once the pack has replaced it, and a restored version names the replacement", async () => {
+  /** What the phase editor does (`useDeletePhase`): the tool, then the person's own delete. */
+  const screenDelete = async (phaseId: string, replacementId?: string) => {
+    const ready = await run<{ deletePhaseId: string }>(
+      "x.programs.phaseDelete",
+      { phaseId, ...(replacementId ? { replacementId } : {}) },
+      staff(admin),
+    );
+    return del(ready.deletePhaseId);
+  };
+  const phaseInVersion = async (id: string, version: number) =>
+    (
+      await run<{ values: { layout: Layout } }>(
+        "record.version",
+        { object: PROGRAM, id, version },
+        staff(admin),
+      )
+    ).values.layout.phases?.[0]?.phase;
+
+  it("from the screen: a phase only drafts use is replaced in them and deleted", async () => {
+    const base = await phase("Base");
+    const build = await phase("Build");
+    const id = await program("Draft term", base);
+    await screenDelete(base, build);
+    expect(await phaseOf(id)).toBe(build);
+  });
+
+  it("from the screen: a phase a published program uses is refused before anything is written", async () => {
+    const base = await phase("Base");
+    const build = await phase("Build");
+    const id = await program("Published term", base);
+    await run("record.publish", { object: PROGRAM, id }, staff(admin));
+    const refused = await refusal(screenDelete(base, build));
+    expect(refused.message).toBe(
+      "Published programs use this phase: Published term. Change the phase in each and publish it again, then delete it.",
+    );
+    expect(refused.details).toMatchObject({
+      reason: "published",
+      publishAgain: [{ programId: id, title: "Published term" }],
+      running: [],
+    });
+    // Nothing was written: the working copy still names it, and it has no replacement.
+    expect(await phaseOf(id)).toBe(base);
+    const kept = await run<{ values: { replacedBy: string | null } }>(
+      "record.get",
+      { object: PHASE, id: base },
+      staff(admin),
+    );
+    expect(kept.values.replacedBy ?? null).toBeNull();
+    // Named only in the published version (the working copy changed): still refused, the same way.
+    await run(
+      "record.update",
+      { object: PROGRAM, id, values: { layout: inPhase(build) } },
+      staff(admin),
+    );
+    expect((await refusal(screenDelete(base))).details).toMatchObject({ reason: "published" });
+    // Published again, the screen's delete goes through.
+    await run("record.publish", { object: PROGRAM, id }, staff(admin));
+    await screenDelete(base);
+  });
+
+  it("from the screen: a version a person still runs is named as running", async () => {
+    const base = await phase("Base");
+    const other = await phase("Other");
+    const id = await create(admin, PROGRAM, {
+      title: "Ben's block",
+      kind: "client",
+      layout: { ...twoWeeks(bank), phases: [{ phase: base, from: 1, to: 2 }] },
+    });
+    await run("record.publish", { object: PROGRAM, id }, staff(admin));
+    const ben = await createCustomer(admin, `ben${n}`);
+    await run(
+      "x.programs.assign",
+      { programId: id, personId: ben.personId, startDate: "2099-03-02" },
+      staff(admin),
+    );
+    await run(
+      "record.update",
+      {
+        object: PROGRAM,
+        id,
+        values: { layout: { ...twoWeeks(bank), phases: [{ phase: other, from: 1, to: 2 }] } },
+      },
+      staff(admin),
+    );
+    await run("record.publish", { object: PROGRAM, id }, staff(admin));
+    const refused = await refusal(screenDelete(base));
+    expect(refused.message).toBe(
+      "Classes or people still run an earlier version of Ben's block: delete the phase when it ends.",
+    );
+    expect(refused.details).toMatchObject({
+      reason: "published",
+      publishAgain: [],
+      running: [{ programId: id }],
+    });
+  });
+
+  it("a restored version that names a deleted phase names its replacement, following each", async () => {
     const base = await phase("Base");
     const build = await phase("Build");
     const id = await program("Handstands", base);
     await run("record.publish", { object: PROGRAM, id }, staff(admin));
-    // The person's screen: the pack's tool puts the replacement in every working copy and keeps
-    // it on the phase; the person's own call deletes it.
-    const ready = await run<{ deletePhaseId: string }>(
-      "x.programs.phaseDelete",
-      { phaseId: base, replacementId: build },
+    // Moved to Build and published again, Base is history: the screen deletes it with Build.
+    await run(
+      "record.update",
+      { object: PROGRAM, id, values: { layout: inPhase(build) } },
       staff(admin),
     );
-    expect(await phaseOf(id)).toBe(build);
-    await del(ready.deletePhaseId);
+    await run("record.publish", { object: PROGRAM, id }, staff(admin));
+    await screenDelete(base, build);
+    expect(await phaseInVersion(id, 1)).toBe(base);
     // Version 1 names the deleted phase: restored, it names its replacement.
     const restored = await run<{ replaced: unknown[] }>(
       "record.restoreVersion",
@@ -370,10 +474,15 @@ describe("deleting a phase (issue #908)", () => {
       { field: "layout", path: ["phases", 0, "phase"], from: base, to: build },
     ]);
     expect(await phaseOf(id)).toBe(build);
-    // The replacement deleted in its turn, with its own: version 1 follows both.
+    // Build replaced in its turn by Peak: version 1 follows both.
     const peak = await phase("Peak");
-    await run("x.programs.phaseDelete", { phaseId: build, replacementId: peak }, staff(admin));
-    await del(build);
+    await run(
+      "record.update",
+      { object: PROGRAM, id, values: { layout: inPhase(peak) } },
+      staff(admin),
+    );
+    await run("record.publish", { object: PROGRAM, id }, staff(admin));
+    await screenDelete(build, peak);
     await run("record.restoreVersion", { object: PROGRAM, id, version: 1 }, staff(admin));
     expect(await phaseOf(id)).toBe(peak);
   });
@@ -387,9 +496,103 @@ describe("deleting a phase (issue #908)", () => {
       { object: PROGRAM, id, values: { layout: classWeeks() } },
       staff(admin),
     );
+    await run("record.publish", { object: PROGRAM, id }, staff(admin));
     await del(test);
     const refused = await refusal(
       run("record.restoreVersion", { object: PROGRAM, id, version: 1 }, staff(admin)),
+    );
+    expect(refused.message).toBe(`layout.phases.0.phase: no live programs.phase with id ${test}`);
+  });
+
+  it("is refused while a live assignment runs a published version that names it, whatever is current", async () => {
+    const base = await phase("Base");
+    const other = await phase("Other");
+    const classType = await create(admin, CLASSTYPE, { name: `Phased ${n}`, order: 9 });
+    const draft = await program("Queued term", base);
+    // Queued to start in a later week, it runs version 1 (the one published).
+    const queued = await run<{ assignmentId: string; programId: string }>(
+      "x.programs.classNext",
+      { classTypeId: classType, startDate: "2099-01-05", programId: draft },
+      staff(admin),
+    );
+    await run("record.publish", { object: PROGRAM, id: queued.programId }, staff(admin));
+    await run("x.programs.classRefresh", { programId: queued.programId }, staff(admin));
+    // Version 2, current, names another phase: the queued class still runs version 1.
+    await run(
+      "record.update",
+      { object: PROGRAM, id: queued.programId, values: { layout: inPhase(other) } },
+      staff(admin),
+    );
+    await run("record.publish", { object: PROGRAM, id: queued.programId }, staff(admin));
+    // The program it was queued from, when classNext made a copy for the class, holds it no longer.
+    if (queued.programId !== draft) {
+      await run("record.delete", { object: PROGRAM, id: draft }, staff(admin));
+    }
+    const refused = await refusal(del(base));
+    expect(refused.message).toMatch(
+      /^This phase is in use by 1 program: .+\. Replace it there first\.$/,
+    );
+    expect((refused.details as { usedBy: { id: string }[] }).usedBy.map((u) => u.id)).toEqual([
+      queued.programId,
+    ]);
+    // Taken out of the queue, version 1 is history.
+    await run("x.programs.classUnqueue", { assignmentId: queued.assignmentId }, staff(admin));
+    await del(base);
+  });
+
+  it("is refused while a person's program runs that version, and not once it has ended", async () => {
+    const base = await phase("Base");
+    const other = await phase("Other");
+    const id = await create(admin, PROGRAM, {
+      title: "Ada's block",
+      kind: "client",
+      layout: { ...twoWeeks(bank), phases: [{ phase: base, from: 1, to: 2 }] },
+    });
+    await run("record.publish", { object: PROGRAM, id }, staff(admin));
+    const ada = await createCustomer(admin, `ada${n}`);
+    const assigned = await run<{ assignmentId: string }>(
+      "x.programs.assign",
+      { programId: id, personId: ada.personId, startDate: "2099-02-02" },
+      staff(admin),
+    );
+    await run(
+      "record.update",
+      {
+        object: PROGRAM,
+        id,
+        values: { layout: { ...twoWeeks(bank), phases: [{ phase: other, from: 1, to: 2 }] } },
+      },
+      staff(admin),
+    );
+    await run("record.publish", { object: PROGRAM, id }, staff(admin));
+    expect((await refusal(del(base))).message).toBe(
+      "This phase is in use by 1 program: Ada's block. Replace it there first.",
+    );
+    await run(
+      "record.update",
+      { object: "programs.assignment", id: assigned.assignmentId, values: { state: "ended" } },
+      staff(admin),
+    );
+    await del(base);
+  });
+
+  it("a program back from the Trash names its deleted phase's replacement, or is refused with none", async () => {
+    // The finding: a program in the Trash holds nothing, so its phase could be deleted, and the
+    // program came back naming a phase in the Trash.
+    const base = await phase("Base");
+    const build = await phase("Build");
+    const id = await program("Trashed term", base);
+    await run("record.delete", { object: PROGRAM, id }, staff(admin));
+    await screenDelete(base, build);
+    await run("record.restore", { object: PROGRAM, id }, staff(admin));
+    expect(await phaseOf(id)).toBe(build);
+    // Deleted with no replacement: the program stays in the Trash, and says why.
+    const test = await phase("Test");
+    const other = await program("Trashed again", test);
+    await run("record.delete", { object: PROGRAM, id: other }, staff(admin));
+    await del(test);
+    const refused = await refusal(
+      run("record.restore", { object: PROGRAM, id: other }, staff(admin)),
     );
     expect(refused.message).toBe(`layout.phases.0.phase: no live programs.phase with id ${test}`);
   });

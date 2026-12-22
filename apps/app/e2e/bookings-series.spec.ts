@@ -113,7 +113,7 @@ test("staff swap the coach on one class, then move the series: the class moves a
   await open(page, "/x/bookings.series");
   await page.getByRole("button", { name: "New weekly class" }).click();
   await expect(page.getByRole("dialog").getByLabel("Starts")).toHaveAttribute("type", "time");
-  // The form names what it draws from the object (ADR 1320): the dialog and the Coach field.
+  // The form names what it draws from the object (ADR 1331): the dialog and the Coach field.
   const dialog = byName(page, "dialog:bookings.series.new");
   await expect(dialog).toBeVisible();
   await expect(byName(dialog, "field:bookings.series.staffMember")).toContainText("Coach");

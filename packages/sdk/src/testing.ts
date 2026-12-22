@@ -84,13 +84,13 @@ export interface TestHostOptions {
    */
   routineMail?: (send: RoutineSendInput) => RoutineSendResult | Promise<RoutineSendResult>;
   /**
-   * Whether this host is a test environment (local development, a staging client: ADR 1325).
+   * Whether this host is a test environment (local development, a staging client: ADR 1332).
    * Default true; false refuses every `testOnly` tool, as a live host does.
    */
   testEnvironment?: boolean;
 }
 
-/** Who at a staff account calls a tool in `runTool` (ADR 1325); default `human`. */
+/** Who at a staff account calls a tool in `runTool` (ADR 1332); default `human`. */
 export type TestActor = "human" | "assistant" | "mcp" | "automation" | "extension";
 
 /** A routine email an automation asked the host to send (`ctx.routineMail.send`). */
@@ -1214,7 +1214,7 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
     ): Promise<T> {
       const actor = options.actor ?? "human";
       const given = options.caller ?? { kind: "staff", userId: "usr_admin", name: "Admin" };
-      // Who at the account asked, as the host passes it (ADR 1325); none for code.
+      // Who at the account asked, as the host passes it (ADR 1332); none for code.
       const caller: StartedBy =
         given.kind === "staff" &&
         given.actor === undefined &&
@@ -1225,7 +1225,7 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
       offPart("tools", tool);
       const declared = manifest.tools[tool];
       // As the host refuses them, before the tool runs: a person's own tool (ADR 0512) called by
-      // anyone else, and a test environment's tool on a live host (ADR 1325).
+      // anyone else, and a test environment's tool on a live host (ADR 1332).
       if (declared?.humanOnly && caller.kind === "staff" && actor !== "human") {
         throw new ExtensionToolError(
           "forbidden",
@@ -1273,7 +1273,7 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
         }
         return response.value as T;
       };
-      // A read the host waits on (ADR 1325): run again until the answer has something or the
+      // A read the host waits on (ADR 1332): run again until the answer has something or the
       // time is up, as the host does.
       const waits = declared?.waits && declared.risk === "read" ? declared.waits : undefined;
       if (!waits) return once();

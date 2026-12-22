@@ -3,11 +3,13 @@
 //
 //   assertDocumentRules   a document field's `rules`, on create and update (on: write) and at
 //                         publish (every rule), each only where its `when` holds
-//   assertNotInUse        record.delete of a record a live working copy names by a `refuseDelete`
-//                         ref is refused, naming those records
+//   assertNotInUse        record.delete of a record a live working copy, or a published version
+//                         still in use (current, or pinned by a live record), names by a
+//                         `refuseDelete` ref is refused, naming those records
 //   replacedRefs          record.restoreVersion: a ref to a deleted record of an object that
 //                         declares `replacedBy` is written as its replacement
 
+import { jsonColumn } from "@composable-os/db";
 import {
   type DocumentRuleFault,
   type DocumentRuleSpec,
@@ -119,18 +121,40 @@ function guardingFields(to: string): { object: ObjectDefinition; field: FieldDef
 /** How many records an in-use refusal names by title, at most. */
 const IN_USE_NAMED = 5;
 
+/** Where a record that names another holds it: its working copy, its current version, or a
+ * published version a live `pinnedBy` record still runs. */
+export type UsedWhere = "working" | "current" | "running";
+
+/** A record that holds another out of the Trash, by title when the caller may read it. */
+export interface RecordUser {
+  object: string;
+  id: string;
+  title: string | null;
+  where: UsedWhere[];
+}
+
 /**
- * Refuses putting `id` in the Trash while the working copy of a live record names it by a ref
- * that declares `refuseDelete` (ADR 1340). The live rows whose document text holds the id are read
- * (whoever the caller is: what they cannot see still holds it), then confirmed against the
- * schema's refs. The refusal names, by title, the records the caller may read.
+ * The live records that name `id` by a ref that declares `refuseDelete` (ADR 1340, amended
+ * 2026-12-22): in their working copy, or in a published version still in use (the current one,
+ * or one a live `pinnedBy` record runs). Older versions are history and hold nothing. The live
+ * rows whose document text holds the id are read (whoever the caller is: what they cannot see
+ * still holds it), then confirmed against the schema's refs; titles are given only for the
+ * records the caller may read.
  */
-export async function assertNotInUse(
+export async function recordUsers(
   ctx: HandlerContext,
   object: ObjectDefinition,
   id: string,
-): Promise<void> {
-  const users: { object: ObjectDefinition; id: string }[] = [];
+): Promise<RecordUser[]> {
+  const users: { object: ObjectDefinition; id: string; where: Set<UsedWhere> }[] = [];
+  const add = (holder: ObjectDefinition, user: string, where: UsedWhere) => {
+    if (holder.name === object.name && user === id) return;
+    const found = users.find((u) => u.object === holder && u.id === user);
+    if (found) found.where.add(where);
+    else users.push({ object: holder, id: user, where: new Set([where]) });
+  };
+  const names = (schema: DocumentSchema, doc: unknown) =>
+    documentRefs(schema, doc).some((r) => r.to === object.name && r.id === id && r.refuseDelete);
   for (const { object: holder, field } of guardingFields(object.name)) {
     const table = objectTableOf(holder.name);
     const storage = fieldStorage(holder.name, field.name);
@@ -146,17 +170,44 @@ export async function assertNotInUse(
       WHERE ${live} AND strpos(CAST(${column} AS text), ${JSON.stringify(id)}) > 0
     `.execute(ctx.db);
     for (const row of rows.rows) {
-      const doc = typeof row.doc === "string" ? JSON.parse(row.doc) : row.doc;
-      const named = documentRefs(schema, doc).some(
-        (r) => r.to === object.name && r.id === id && r.refuseDelete,
-      );
-      if (named && !(holder.name === object.name && row.id === id)) {
-        users.push({ object: holder, id: String(row.id) });
-      }
+      if (names(schema, jsonColumn(row.doc))) add(holder, String(row.id), "working");
+    }
+    // The published versions still in use: a live record's current version, and those its
+    // `pinnedBy` records run while live (a class running or queued, a person's program).
+    if (!holder.publishable?.content.includes(field.name)) continue;
+    const pin = holder.publishable.pinnedBy;
+    const pinner = pin ? getObject(pin.object) : undefined;
+    const columnOf = (name: string) => {
+      const f = pinner?.fields.find((x) => x.name === name);
+      return f ? viewColumnOf(f) : null;
+    };
+    const link = pin ? columnOf(pin.field) : null;
+    const version = pin ? columnOf(pin.version) : null;
+    const state = pin ? columnOf(pin.live.field) : null;
+    const running =
+      pin && pinner && link && version && state
+        ? sql`EXISTS (SELECT 1 FROM ${sql.table(pinner.source)} AS p WHERE ${sql.ref(`p.${link}`)} = v.record_id AND ${sql.ref(`p.${version}`)} = v.version AND ${sql.ref(`p.${state}`)} IN (${sql.join(pin.live.in)}))`
+        : sql`false`;
+    const versions = await sql<{
+      id: string;
+      content: unknown;
+      current: boolean;
+      running: boolean;
+    }>`
+      SELECT v.record_id AS id, v.content AS content, v.current AS current, ${running} AS running
+      FROM core_publish_version AS v JOIN ${sql.table(holder.source)} AS r ON r.id = v.record_id
+      WHERE v.object_type = ${holder.name}
+        AND strpos(CAST(v.content AS text), ${JSON.stringify(id)}) > 0
+        AND (v.current OR ${running})
+    `.execute(ctx.db);
+    for (const row of versions.rows) {
+      const content = jsonColumn<Record<string, unknown> | null>(row.content);
+      if (!names(schema, content?.[field.name])) continue;
+      if (row.current) add(holder, String(row.id), "current");
+      if (row.running) add(holder, String(row.id), "running");
     }
   }
-  if (!users.length) return;
-  const usedBy: { object: string; id: string; title: string | null }[] = [];
+  const out: RecordUser[] = [];
   for (const holder of new Set(users.map((u) => u.object))) {
     const ids = users.filter((u) => u.object === holder).map((u) => u.id);
     const titleField = holder.fields.find((f) => f.name === holder.titleField);
@@ -172,10 +223,26 @@ export async function assertNotInUse(
         seen.set(String(r.id), r.title == null ? null : String(r.title));
       }
     }
-    for (const user of ids) {
-      usedBy.push({ object: holder.name, id: user, title: seen.get(user) ?? null });
+    for (const u of users.filter((x) => x.object === holder)) {
+      const where = (["working", "current", "running"] as const).filter((w) => u.where.has(w));
+      out.push({ object: holder.name, id: u.id, title: seen.get(u.id) ?? null, where });
     }
   }
+  return out;
+}
+
+/**
+ * Refuses putting `id` in the Trash while a live record names it by a ref that declares
+ * `refuseDelete`, in its working copy or a published version still in use (`recordUsers`, ADR
+ * 1340 amended 2026-12-22). The refusal names, by title, the records the caller may read.
+ */
+export async function assertNotInUse(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  id: string,
+): Promise<void> {
+  const usedBy = await recordUsers(ctx, object, id);
+  if (!usedBy.length) return;
   const shown = usedBy.flatMap((u) => (u.title ? [u.title] : [])).slice(0, IN_USE_NAMED);
   const rest = usedBy.length - shown.length;
   const kinds = new Set(usedBy.map((u) => u.object));

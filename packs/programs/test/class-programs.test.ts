@@ -102,7 +102,12 @@ const series = (
   ...(sessionNumber ? { "programs.sessionNumber": sessionNumber } : {}),
 });
 
-function hostWith(extra: Record<string, ({ id: string } & Record<string, unknown>)[]> = {}) {
+type UsedBy = { id: string; title: string | null; where: string[] }[];
+
+function hostWith(
+  extra: Record<string, ({ id: string } & Record<string, unknown>)[]> = {},
+  usedBy: UsedBy = [],
+) {
   return createTestHost(programs, {
     validate: BOOKINGS,
     records: {
@@ -134,7 +139,11 @@ function hostWith(extra: Record<string, ({ id: string } & Record<string, unknown
       person: [{ id: "per_ada", displayName: "Ada" }],
       ...extra,
     },
-    operations: { "person.get": (input) => ({ id: input.id, displayName: "Ada" }) },
+    operations: {
+      "person.get": (input) => ({ id: input.id, displayName: "Ada" }),
+      // What holds a record, as the host reads it (ADR 1340): here only what a test says.
+      "record.usedBy": () => ({ usedBy }),
+    },
   });
 }
 
@@ -735,6 +744,33 @@ describe("the gym's phases and saved warm-ups (step 21)", () => {
     expect(out.deletePhaseId).toBe("rec_base");
     expect(host.calls.map((c) => c.operation)).not.toContain("record.delete");
     expect(host.records.get("programs.phase")?.has("rec_base")).toBe(true);
+  });
+
+  it("deleting a phase a published version in use names is refused before anything is written", async () => {
+    const host = hostWith({}, [
+      { id: "rec_hs", title: "Handstands, term 1", where: ["working", "current"] },
+      { id: "rec_bw", title: "Bodyweight A", where: ["running"] },
+    ]);
+    await expect(
+      host.runTool(
+        "phaseDelete",
+        { phaseId: "rec_base", replacementId: "rec_build" },
+        { caller: STAFF },
+      ),
+    ).rejects.toMatchObject({
+      code: "invalid_input",
+      details: {
+        reason: "published",
+        publishAgain: [{ programId: "rec_hs", title: "Handstands, term 1" }],
+        running: [{ programId: "rec_bw", title: "Bodyweight A" }],
+      },
+    });
+    // Nothing written: the working copy still names the phase, and the phase names no replacement.
+    const layout = (
+      (host.records.get("programs.program")?.get("rec_hs") ?? {}) as unknown as { layout: Layout }
+    ).layout;
+    expect(layout.phases?.map((p) => p.phase)).toContain("rec_base");
+    expect(host.calls.map((c) => c.operation)).not.toContain("record.update");
   });
 
   it("a saved warm-up is reused by reference, and copied into each session assigned", async () => {

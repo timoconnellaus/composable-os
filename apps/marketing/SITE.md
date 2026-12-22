@@ -93,9 +93,9 @@ and nothing stronger than the repository shows:
   (stage 39 step 7), texts and pushes (stage 30 step 7) and outside practitioners (stage 43). The member's
   contact preferences in My account (stage 30 step 5) go on G4's "Members' own account" once an
   e2e journey drives them (stage 30 step 7).
-- Feedback (stage 98) is not on the site: review comments made while building a product, its
+- Feedback (stage 105) is not on the site: review comments made while building a product, its
   tools refused on a live client. It is no piece a business runs. Review mode and `cos review`
-  (stage 98 steps 3 and 4) are developer tools. `cos review` is built (step 4: its commands and
+  (stage 105 steps 3 and 4) are developer tools. `cos review` is built (step 4: its commands and
   Claude Code hooks, tested against a fake host and its connection against the real /mcp); row 9
   does not name it until review mode is built and the gym's review (step 5) has used both, and
   then only as a developer command.

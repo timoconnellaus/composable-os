@@ -30,7 +30,7 @@ unchanged) or **domain** (serves one kind of business); see
 | `courses` | general | Video courses sold singly or in bundles, watched lesson by lesson |
 | `dailychecks` | general | Opening, closing and cleaning checklists, ticked off each day |
 | `equipment` | general | A register of the gym's equipment and the faults reported on it |
-| `feedback` | general | Review comments on the running app, for building it: on local development and staging only, never used by a live gym (stage 98) |
+| `feedback` | general | Review comments on the running app, for building it: on local development and staging only, never used by a live gym (stage 105) |
 | `forms` | general | Enquiry, sign-up and feedback forms and their answers |
 | `knowledge` | general | Staff procedures read and confirmed, and help pages for members |
 | `memberships` | general | Membership plans paid monthly and class passes bought once |

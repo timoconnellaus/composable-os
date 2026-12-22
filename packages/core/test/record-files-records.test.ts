@@ -1,4 +1,4 @@
-// Stage 98 (ADR 0834, amended 2026-12-16): a record file that belongs to an extension's record
+// Stage 105 (ADR 0834, amended 2026-12-16): a record file that belongs to an extension's record
 // through a field of type `file` (a review comment's screenshot). The file is the caller's own
 // upload, attached once; its readers are exactly the record's, now (the Trash keeps it unserved);
 // a new value replaces and deletes the old one; erase, a dropped field and a dropped object delete
