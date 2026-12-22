@@ -8,7 +8,10 @@
 //   - one pool of 500 pending sends: full, a send is refused (the host's row waits), and there is
 //     room again once one is decided (criterion 12);
 //   - verified receipts carry the host's key back; STOP stops every text to the number here too,
-//     START lifts it, HELP is answered once a day; other replies are not stored (criterion 9);
+//     START lifts it, HELP is answered once a day; every other reply is passed to the host with
+//     its words, for the person's history (ADR 1320);
+//   - a staff member's text (`person-text`) is sent at once, once per key, never to a number
+//     that replied STOP, and from no other queue (ADR 1320 decision 12);
 //   - the fake is refused without its own secret off localhost, and no provider is no text; a
 //     second provider module behind the same interface gives the host the same events (criterion 8).
 import { beforeEach, describe, expect, it } from "vitest";
@@ -120,6 +123,7 @@ function resource(journal: Journal = memoryJournal()): ResourceContext {
     journal,
     fireHook: async () => {},
     async storeEvent(event) {
+      if (failStore) throw new Error("the host's database did not take it");
       if (stored.has(event.id)) return { duplicate: true };
       stored.set(event.id, event.payload as TextEvent);
       received.push(event.payload as TextEvent);
@@ -129,7 +133,11 @@ function resource(journal: Journal = memoryJournal()): ResourceContext {
   };
 }
 
+/** Makes the next stores fail, as a host whose database is away would. */
+let failStore = false;
+
 function resetFakes(): void {
+  failStore = false;
   received.length = 0;
   submissions.length = 0;
 }
@@ -233,7 +241,11 @@ describe("who may use it", () => {
       await expect(h.call("startCheck", [{ to }])).rejects.toThrow(REFUSED);
       await expect(h.call("check", [{ to, code: "123456" }])).rejects.toThrow(REFUSED);
       await expect(h.call("subscribe", [{}])).rejects.toThrow(REFUSED);
+      await expect(
+        h.call("sendPerson", [{ to, text: "See you at 6.", idempotencyKey: "staff:txm_1" }]),
+      ).rejects.toThrow(REFUSED);
       expect(submissions).toEqual([]);
+      expect((await control.sent()).filter((s) => s.to === to)).toEqual([]);
       expect(await control.codeFor(to)).toBeNull();
     });
   }
@@ -247,6 +259,74 @@ describe("who may use it", () => {
     ).rejects.toThrow(REFUSED);
     const events = await host("text-events");
     await expect(events.call("check", [{ to: number(), code: "1" }])).rejects.toThrow(REFUSED);
+    // A staff member's text goes from its own queue only, and that queue does nothing else.
+    for (const other of [routine, check, events]) {
+      await expect(
+        other.call("sendPerson", [{ to: number(), text: "Hi", idempotencyKey: "staff:txm_2" }]),
+      ).rejects.toThrow(REFUSED);
+    }
+    const person = await host("person-text");
+    await expect(
+      person.call("send", [{ to: number(), text: words(), business: "Example Gym" }]),
+    ).rejects.toThrow(REFUSED);
+    await expect(person.call("startCheck", [{ to: number() }])).rejects.toThrow(REFUSED);
+  });
+});
+
+describe("a staff member's text", () => {
+  it("is sent at once from the business's number, with no name and no stop line added", async () => {
+    const h = await host("person-text");
+    const to = number();
+    const out = await h.call("sendPerson", [
+      { to, text: "Hi Aroha, 9 am Thursday works. See you then.", idempotencyKey: "staff:txm_a" },
+    ]);
+    expect(out).toEqual({ status: "sent", segments: 1 });
+    expect(submissions).toEqual([]);
+    const sent = (await control.sent()).filter((s) => s.to === to);
+    expect(sent.map((s) => [s.from, s.text])).toEqual([
+      ["+61400000999", "Hi Aroha, 9 am Thursday works. See you then."],
+    ]);
+  });
+
+  it("the same key never sends twice", async () => {
+    const h = await host("person-text");
+    const to = number();
+    const message = { to, text: "On my way.", idempotencyKey: "staff:txm_b" };
+    await h.call("sendPerson", [message]);
+    expect(await h.call("sendPerson", [message])).toEqual({ status: "sent", segments: 1 });
+    expect((await control.sent()).filter((s) => s.to === to)).toHaveLength(1);
+  });
+
+  it("refuses a number that replied STOP, a long text, no key, and a business name", async () => {
+    const h = await host("person-text");
+    const to = number();
+    await webhook([{ type: "reply", from: to, text: "STOP" }]);
+    await expect(
+      h.call("sendPerson", [{ to, text: "Hello again", idempotencyKey: "staff:txm_c" }]),
+    ).rejects.toThrow(/replied STOP/);
+    const other = number();
+    await expect(
+      h.call("sendPerson", [{ to: other, text: "x".repeat(400), idempotencyKey: "staff:txm_d" }]),
+    ).rejects.toThrow(/Invalid text/);
+    await expect(h.call("sendPerson", [{ to: other, text: "Hello" }])).rejects.toThrow(
+      /idempotencyKey/,
+    );
+    await expect(
+      h.call("sendPerson", [
+        { to: other, text: "Hello", business: "Example Gym", idempotencyKey: "staff:txm_e" },
+      ]),
+    ).rejects.toThrow(/Invalid text/);
+    expect((await control.sent()).filter((s) => s.to === to || s.to === other)).toEqual([]);
+  });
+
+  it("its receipt names the host's key", async () => {
+    const h = await host("person-text");
+    const to = number();
+    await h.call("sendPerson", [{ to, text: "Hello", idempotencyKey: "staff:txm_f" }]);
+    const sent = (await control.sent()).filter((s) => s.to === to);
+    const providerRef = sent[0]?.providerRef as string;
+    await webhook([{ type: "receipt", ref: providerRef, status: "delivered" }]);
+    expect(received[0]).toMatchObject({ kind: "receipt", ref: "staff:txm_f", status: "delivered" });
   });
 });
 
@@ -397,10 +477,10 @@ describe("receipts and replies", () => {
     await webhook([{ type: "reply", from: to, text: "START" }]);
     expect(await isStopped(to)).toBe(false);
     expect(received.map((e) => e.kind === "reply" && e.keyword)).toEqual(["stop", "start"]);
-    expect(received[0]).toMatchObject({ kind: "reply", from: to, keyword: "stop" });
+    expect(received[0]).toMatchObject({ kind: "reply", from: to, keyword: "stop", body: " Stop " });
   });
 
-  it("HELP is answered with the business's name, once a day; other replies are not passed on", async () => {
+  it("HELP is answered with the business's name, once a day; any other reply is passed on with its words", async () => {
     const events = await host("text-events");
     await events.bindAndEnable();
     const h = await host("routine-mail", { siteOrigin: SITE });
@@ -414,10 +494,57 @@ describe("receipts and replies", () => {
     await webhook([{ type: "reply", from: to, text: "Can I bring a friend?" }]);
     const answers = (await control.sent()).filter((s) => s.to === to);
     expect(answers.map((a) => a.text)).toEqual([helpAnswer("Example Gym")]);
-    expect(received).toHaveLength(2);
+    expect(received).toHaveLength(3);
     expect(received[0]).toMatchObject({ kind: "reply", keyword: "help", answeredSegments: 1 });
     expect(received[1]).toMatchObject({ kind: "reply", keyword: "help" });
     expect(received[1]).not.toHaveProperty("answeredSegments");
+    // Not a keyword: kept for the person's history, answered by nobody, and stops nothing.
+    expect(received[2]).toMatchObject({
+      kind: "reply",
+      from: to,
+      keyword: null,
+      body: "Can I bring a friend?",
+    });
+    expect(await isStopped(to)).toBe(false);
+  });
+
+  it("a NUL in a reply is dropped, and a delivery that was not stored is taken on the retry", async () => {
+    const to = number();
+    await webhook([{ type: "reply", from: to, text: "Yes\u0000 please" }]);
+    expect(received).toHaveLength(1);
+    expect(received[0]).toMatchObject({ kind: "reply", from: to, body: "Yes please" });
+
+    // The store fails: the delivery is not marked seen, so the provider's retry is stored.
+    const id = "evt_store_failed";
+    failStore = true;
+    await expect(webhook([{ type: "reply", from: to, text: "Second try" }], id)).rejects.toThrow();
+    failStore = false;
+    expect(received).toHaveLength(1);
+    const again = await webhook([{ type: "reply", from: to, text: "Second try" }], id);
+    expect(again.status).toBe(200);
+    expect(await again.json()).toMatchObject({ duplicate: false });
+    expect(received).toHaveLength(2);
+    expect(received[1]).toMatchObject({ body: "Second try" });
+  });
+
+  it("half of an emoji in a reply is replaced, and a whole one is kept", async () => {
+    const to = number();
+    await webhook([{ type: "reply", from: to, text: "Yes \ud83d please \ud83d\udc4b \udc4b" }]);
+    expect(received).toHaveLength(1);
+    expect(received[0]).toMatchObject({ body: "Yes \ufffd please \ud83d\udc4b \ufffd" });
+    // A cut that leaves half of one (the stand-in keeps 1600 characters) is mended too.
+    await webhook([{ type: "reply", from: to, text: `${"a".repeat(1599)}\ud83d\udc4b` }]);
+    expect((received[1] as { body: string }).body).toBe(`${"a".repeat(1599)}\ufffd`);
+  });
+
+  it("a reply delivered twice is passed on once; one with no words is not passed on", async () => {
+    const to = number();
+    const id = "evt_reply_twice";
+    await webhook([{ type: "reply", from: to, text: "Yes please" }], id);
+    await webhook([{ type: "reply", from: to, text: "Yes please" }], id);
+    await webhook([{ type: "reply", from: to, text: "   " }]);
+    expect(received).toHaveLength(1);
+    expect(received[0]).toMatchObject({ eventId: id, body: "Yes please" });
   });
 });
 

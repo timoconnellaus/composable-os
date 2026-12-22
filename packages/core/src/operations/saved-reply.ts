@@ -77,22 +77,27 @@ function managesShared(ctx: HandlerContext): boolean {
 
 /** The saved replies the caller may read: the shared ones and their own. */
 function readable(ctx: HandlerContext) {
-  return ctx.db
-    .selectFrom("core_saved_reply as r")
-    .leftJoin("core_user as u", "u.id", "r.owner_id")
-    .select([
-      "r.id",
-      "r.title",
-      "r.body",
-      "r.channels",
-      "r.owner_id",
-      "u.name as owner_name",
-      "r.slots",
-      "r.archived_at",
-      "r.updated_at",
-      "r.version",
-    ])
-    .where(sql<boolean>`(r.owner_id IS NULL OR r.owner_id = ${ctx.user.id})`);
+  return (
+    ctx.db
+      .selectFrom("core_saved_reply as r")
+      .leftJoin("core_user as u", "u.id", "r.owner_id")
+      .select([
+        "r.id",
+        "r.title",
+        "r.body",
+        "r.channels",
+        "r.owner_id",
+        "u.name as owner_name",
+        "r.slots",
+        "r.archived_at",
+        "r.updated_at",
+        "r.version",
+      ])
+      .where(sql<boolean>`(r.owner_id IS NULL OR r.owner_id = ${ctx.user.id})`)
+      // A saved message for texts is the message writer's (`text.saved.*`, stage 98): another
+      // syntax and another permission, so it is never a reply here.
+      .where(sql<boolean>`NOT jsonb_exists(r.channels, 'text')`)
+  );
 }
 
 function toSavedReply(ctx: HandlerContext, row: Row): SavedReply {

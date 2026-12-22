@@ -105,6 +105,8 @@ describe("the screens registry (ADR 0660)", () => {
       "dailychecks/history",
       "dailychecks/today",
       "invoicing/invoices",
+      "jobs/savedMessages",
+      "jobs/texts",
       "jobs/workOrders",
       "knowledge/procedures",
       "knowledge/reader",

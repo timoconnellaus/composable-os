@@ -8,8 +8,10 @@
 // - `routine`: the host's routine messages (`routine-mail`), one row of core_routine_mail.
 // - `check`: the host's phone check (`phone-check`), a code to a member's own number.
 // - `events`: the host's text events hook (`text-events`), receipts and replies.
+// - `person`: a staff member's text to one person (`person-text`, ADR 1320 decision 12), which
+//   the host's `text.send` has already decided (consent, quiet hours, limits).
 
-export type TextQueueClass = "routine" | "check" | "events" | "caller";
+export type TextQueueClass = "routine" | "check" | "events" | "person" | "caller";
 
 async function answer(queue: unknown, method: string): Promise<unknown> {
   try {
@@ -28,6 +30,7 @@ export async function queueClassOf(queue: unknown): Promise<TextQueueClass> {
   if (purpose === "routine-mail") return "routine";
   if (purpose === "phone-check") return "check";
   if (purpose === "text-events") return "events";
+  if (purpose === "person-text") return "person";
   return "caller";
 }
 
@@ -44,4 +47,4 @@ export async function hostRoutine(queue: unknown): Promise<{ siteOrigin: string 
 
 /** Why a caller is refused: the same words for every one. */
 export const REFUSED =
-  "Refused: a text goes only from the host's own routine messages and phone checks (ADR 0672).";
+  "Refused: a text goes only from the host's own routine messages, phone checks and a staff member's text to one person (ADRs 0672 and 1320).";

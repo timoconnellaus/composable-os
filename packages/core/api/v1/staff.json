@@ -111282,6 +111282,1437 @@
       "invalidates": []
     },
     {
+      "name": "text.assign",
+      "description": "Gives the replies from one unmatched number to a person: the reply named and every other unmatched reply from the same number move to that person's texts. Admins only, people only. Returns how many moved.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^txm_.*",
+            "description": "An unmatched reply (txm_…)"
+          },
+          "personId": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^per_.*",
+            "description": "Person id (per_…)"
+          }
+        },
+        "required": [
+          "id",
+          "personId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "moved": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "moved"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "text.people",
+        "text.preview",
+        "text.saved.list",
+        "text.thread",
+        "text.unmatched"
+      ]
+    },
+    {
+      "name": "text.people",
+      "description": "The people the business has texts with, the one with the newest text first, each with that text and whether it is a reply nobody has answered (needsReply). needsReply: true lists only those. Up to 200. People only. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "needsReply": {
+            "default": false,
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 100,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "person": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "last": {
+                  "type": "object",
+                  "properties": {
+                    "direction": {
+                      "type": "string",
+                      "enum": [
+                        "in",
+                        "out"
+                      ]
+                    },
+                    "body": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "person",
+                        "staff",
+                        "campaign",
+                        "follow_up",
+                        "program"
+                      ],
+                      "description": "What sent it: the person (a reply), a staff member, a campaign, a follow-up the business set up, or an automatic message of the product"
+                    },
+                    "sourceLabel": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "authorName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "occurredAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "direction",
+                    "body",
+                    "source",
+                    "sourceLabel",
+                    "authorName",
+                    "occurredAt"
+                  ],
+                  "additionalProperties": false
+                },
+                "needsReply": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "person",
+                "last",
+                "needsReply"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "waiting": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "How many of those listed need a reply"
+          }
+        },
+        "required": [
+          "items",
+          "waiting"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "text.preview",
+      "description": "What one text written for many people would be for each of them, before anything is sent: the words with that person's details filled in, how many texts long it is, whether they would be left out and why, and what was last said between them and the business (lastSaid: 'replied_not_answered', 'texted' or 'none'). People in a conversation with the business in the last two days come first. leaveOut names people the sender leaves out: they stay listed and are not counted. campaign: true asks as a campaign does (the person's yes to news and offers) and adds the business's name and 'Reply STOP to stop'. Sends nothing. People only. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "personIds": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "format": "starts_with",
+              "pattern": "^per_.*",
+              "description": "Person id (per_…)"
+            }
+          },
+          "campaign": {
+            "default": true,
+            "type": "boolean"
+          },
+          "leaveOut": {
+            "default": [],
+            "description": "People the sender chose to leave out: listed, and not counted",
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "format": "starts_with",
+              "pattern": "^per_.*",
+              "description": "Person id (per_…)"
+            }
+          }
+        },
+        "required": [
+          "words",
+          "personIds"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "person": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "text": {
+                  "type": "string",
+                  "description": "As this person would get it"
+                },
+                "texts": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "How many texts long"
+                },
+                "leftOut": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "no_number",
+                            "not_textable",
+                            "stopped",
+                            "texts_off",
+                            "too_long",
+                            "missing_detail",
+                            "quiet_hours",
+                            "day_limit",
+                            "month_limit",
+                            "not_set_up"
+                          ]
+                        },
+                        "detail": {
+                          "type": "string",
+                          "description": "Why, in words"
+                        },
+                        "sendAt": {
+                          "description": "quiet_hours: when it may go",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "detail"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Why they would not get it, or null"
+                },
+                "lastSaid": {
+                  "type": "string",
+                  "enum": [
+                    "replied_not_answered",
+                    "texted",
+                    "none"
+                  ]
+                },
+                "last": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "direction": {
+                          "type": "string",
+                          "enum": [
+                            "in",
+                            "out"
+                          ]
+                        },
+                        "body": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "person",
+                            "staff",
+                            "campaign",
+                            "follow_up",
+                            "program"
+                          ],
+                          "description": "What sent it: the person (a reply), a staff member, a campaign, a follow-up the business set up, or an automatic message of the product"
+                        },
+                        "sourceLabel": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "authorName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "occurredAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "direction",
+                        "body",
+                        "source",
+                        "sourceLabel",
+                        "authorName",
+                        "occurredAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "inConversation": {
+                  "type": "boolean",
+                  "description": "A text either way in the last two days"
+                }
+              },
+              "required": [
+                "person",
+                "text",
+                "texts",
+                "leftOut",
+                "lastSaid",
+                "last",
+                "inConversation"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "going": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "How many would get it"
+          },
+          "each": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "How many texts long it is for the person it is longest for"
+          },
+          "texts": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "How many texts in all, for those who would get it"
+          },
+          "priceMinor": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The price of one text, when it is set"
+          },
+          "costMinor": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What sending it would cost, when a price is set"
+          }
+        },
+        "required": [
+          "items",
+          "going",
+          "each",
+          "texts",
+          "priceMinor",
+          "costMinor"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "text.saved.list",
+      "description": "The business's saved messages for texts, by name: its own and the ones its product ships (starter: true), each with its words as written (details unfilled) and the moment a screen starts with it, if any. People only. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                },
+                "starter": {
+                  "type": "boolean",
+                  "description": "The product ships it: it can be reworded, never removed"
+                },
+                "reworded": {
+                  "type": "boolean",
+                  "description": "A starter whose name or words the business changed"
+                },
+                "readyWhen": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "words",
+                "starter",
+                "reworded",
+                "readyWhen",
+                "version",
+                "updatedAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "enum": [
+                    "first name",
+                    "business name",
+                    "my first name"
+                  ]
+                },
+                "value": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "value"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The details a message may hold, with the business's name and the caller's first name for a sample (the person's first name has no value here)"
+          }
+        },
+        "required": [
+          "items",
+          "details"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "text.saved.remove",
+      "description": "Removes one of the business's own saved messages for texts: it is no longer offered. A starter the product ships is refused (reword it, or put its original back). People only.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^svr_.*",
+            "description": "Saved message id (svr_…)"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "text.people",
+        "text.preview",
+        "text.saved.list",
+        "text.thread",
+        "text.unmatched"
+      ]
+    },
+    {
+      "name": "text.saved.restore",
+      "description": "Puts a reworded starter's original name and words back. Refused for a message that is not a starter. People only. Returns the saved message.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^svr_.*",
+            "description": "Saved message id (svr_…)"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "words": {
+            "type": "string"
+          },
+          "starter": {
+            "type": "boolean",
+            "description": "The product ships it: it can be reworded, never removed"
+          },
+          "reworded": {
+            "type": "boolean",
+            "description": "A starter whose name or words the business changed"
+          },
+          "readyWhen": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "words",
+          "starter",
+          "reworded",
+          "readyWhen",
+          "version",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "text.people",
+        "text.preview",
+        "text.saved.list",
+        "text.thread",
+        "text.unmatched"
+      ]
+    },
+    {
+      "name": "text.saved.save",
+      "description": "Saves a message for texts, for everyone who sends them: without id a new one, with id that one reworded (a starter too). name and words are required; readyWhen is optional (null clears it). Refused when it is more than two texts long with each name at its longest. People only. Returns the saved message.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^svr_.*",
+            "description": "Saved message id (svr_…)"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "Its name"
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "The message, plain text. Details: {first name}, {business name}, {my first name}"
+          },
+          "readyWhen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60,
+                "pattern": "^[a-z][a-z0-9_.]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The moment a screen starts the box with it, such as visit.running_late"
+          },
+          "version": {
+            "description": "The version you read",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "name",
+          "words"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "words": {
+            "type": "string"
+          },
+          "starter": {
+            "type": "boolean",
+            "description": "The product ships it: it can be reworded, never removed"
+          },
+          "reworded": {
+            "type": "boolean",
+            "description": "A starter whose name or words the business changed"
+          },
+          "readyWhen": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "words",
+          "starter",
+          "reworded",
+          "readyWhen",
+          "version",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "text.people",
+        "text.preview",
+        "text.saved.list",
+        "text.thread",
+        "text.unmatched"
+      ]
+    },
+    {
+      "name": "text.saved.starter",
+      "description": "A saved message the product ships, made once under its key: a second call with the same key changes nothing, so the business's own wording is never overwritten. For a product's setup. Admins only, people only. Returns its id.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[a-z][a-z0-9_.:-]*$",
+            "description": "Unique for ever, such as jobs:running_late"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "Its name"
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "The message, plain text. Details: {first name}, {business name}, {my first name}"
+          },
+          "readyWhen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60,
+                "pattern": "^[a-z][a-z0-9_.]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The moment a screen starts the box with it, such as visit.running_late"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "words"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "made": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "made"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "text.people",
+        "text.preview",
+        "text.saved.list",
+        "text.thread",
+        "text.unmatched"
+      ]
+    },
+    {
+      "name": "text.send",
+      "description": "Sends one text to one person from the business's number, as the staff member calling. words may hold the details {first name}, {business name} and {my first name}, filled by the host. The host checks the number can be texted, that it has not replied STOP, that the person has not turned texts off, that it is at most two texts long, quiet hours, and the day's and the month's limits; a refusal says which (code) and sends nothing. In quiet hours it is refused with the time it may go: pass when 'after_quiet_hours' to send it then. No business name or STOP line is added. People only. Returns the text.",
+      "risk": "outbound",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^per_.*",
+            "description": "Person id (per_…)"
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "The words, plain text"
+          },
+          "when": {
+            "default": "now",
+            "type": "string",
+            "enum": [
+              "now",
+              "after_quiet_hours"
+            ]
+          }
+        },
+        "required": [
+          "personId",
+          "words"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "in",
+              "out"
+            ],
+            "description": "in: from the person; out: from the business"
+          },
+          "body": {
+            "type": "string",
+            "description": "The words as sent or received"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "person",
+              "staff",
+              "campaign",
+              "follow_up",
+              "program"
+            ],
+            "description": "What sent it: the person (a reply), a staff member, a campaign, a follow-up the business set up, or an automatic message of the product"
+          },
+          "sourceLabel": {
+            "description": "The campaign's, follow-up's or automatic message's name",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "author": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The staff member who wrote it"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "sending",
+              "sent",
+              "delivered",
+              "failed",
+              "received"
+            ]
+          },
+          "error": {
+            "description": "Why it did not go",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "keyword": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "stop",
+                  "start",
+                  "help"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "segments": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "How many texts long it is"
+          },
+          "sendAfter": {
+            "description": "When a scheduled text will go",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "deliveredAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "direction",
+          "body",
+          "source",
+          "sourceLabel",
+          "author",
+          "status",
+          "error",
+          "keyword",
+          "segments",
+          "sendAfter",
+          "occurredAt",
+          "deliveredAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "text.people",
+        "text.preview",
+        "text.saved.list",
+        "text.thread",
+        "text.unmatched"
+      ]
+    },
+    {
+      "name": "text.thread",
+      "description": "Every text to and from one person, oldest first: the business's texts (each with what sent it: a staff member, a campaign, a follow-up or an automatic message) and the person's replies, with where each stands (scheduled, sent, delivered, failed and why). Returns the latest page; pass earlierCursor back as cursor for the texts before it. People only. An account with a pack role (a coach) reads only the people it looks after, and never writes one (writer is null). Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^per_.*",
+            "description": "Person id (per_…)"
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "limit": {
+            "default": 100,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "required": [
+          "personId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "firstName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "number": {
+                "description": "Their first phone number as it was typed, to show and to call; null: none, or the caller holds a pack role",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "firstName",
+              "number"
+            ],
+            "additionalProperties": false
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "direction": {
+                  "type": "string",
+                  "enum": [
+                    "in",
+                    "out"
+                  ],
+                  "description": "in: from the person; out: from the business"
+                },
+                "body": {
+                  "type": "string",
+                  "description": "The words as sent or received"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "person",
+                    "staff",
+                    "campaign",
+                    "follow_up",
+                    "program"
+                  ],
+                  "description": "What sent it: the person (a reply), a staff member, a campaign, a follow-up the business set up, or an automatic message of the product"
+                },
+                "sourceLabel": {
+                  "description": "The campaign's, follow-up's or automatic message's name",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "author": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The staff member who wrote it"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "scheduled",
+                    "sending",
+                    "sent",
+                    "delivered",
+                    "failed",
+                    "received"
+                  ]
+                },
+                "error": {
+                  "description": "Why it did not go",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "keyword": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "stop",
+                        "start",
+                        "help"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "segments": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "How many texts long it is"
+                },
+                "sendAfter": {
+                  "description": "When a scheduled text will go",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "occurredAt": {
+                  "type": "string"
+                },
+                "deliveredAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "direction",
+                "body",
+                "source",
+                "sourceLabel",
+                "author",
+                "status",
+                "error",
+                "keyword",
+                "segments",
+                "sendAfter",
+                "occurredAt",
+                "deliveredAt"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Oldest first"
+          },
+          "earlierCursor": {
+            "description": "Set when there are earlier texts",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "writer": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "canText": {
+                    "type": "boolean"
+                  },
+                  "refusal": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "no_number",
+                              "not_textable",
+                              "stopped",
+                              "texts_off",
+                              "too_long",
+                              "missing_detail",
+                              "quiet_hours",
+                              "day_limit",
+                              "month_limit",
+                              "not_set_up"
+                            ]
+                          },
+                          "detail": {
+                            "type": "string",
+                            "description": "Why, in words"
+                          },
+                          "sendAt": {
+                            "description": "quiet_hours: when it may go",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "detail"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Why not, when canText is false"
+                  },
+                  "quietUntil": {
+                    "description": "Inside quiet hours: when they end",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mayAnswerNow": {
+                    "type": "boolean",
+                    "description": "The person texted in the last hour, so a text may go inside quiet hours"
+                  },
+                  "details": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "enum": [
+                            "first name",
+                            "business name",
+                            "my first name"
+                          ]
+                        },
+                        "value": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "The details a text may hold, written {first name}, with this person's values"
+                  }
+                },
+                "required": [
+                  "canText",
+                  "refusal",
+                  "quietUntil",
+                  "mayAnswerNow",
+                  "details"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the caller may text this person now; null when they may not send texts"
+          }
+        },
+        "required": [
+          "person",
+          "items",
+          "earlierCursor",
+          "writer"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "text.unmatched",
+      "description": "Replies that came from a number no person could be matched to (nobody holds it, or several people do and none was texted), newest first, with the number. Admins only, people only. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string",
+                  "description": "The number it came from"
+                },
+                "body": {
+                  "type": "string"
+                },
+                "occurredAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "from",
+                "body",
+                "occurredAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "thread.deleteMessage",
       "description": "Delete a message from your assistant chat: one of yours, or a whole reply (its text, tool calls and results). It leaves the chat and its search, and the assistant no longer sees it. Memory lines saved from it are deleted too. Changes it made or proposed are not undone.",
       "risk": "write",

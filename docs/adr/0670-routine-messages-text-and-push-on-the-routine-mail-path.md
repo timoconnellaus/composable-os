@@ -177,3 +177,10 @@ hour, the zone and the name a human's, the host kind's retry and key);
 `apps/runner/test/routine-messages.test.ts` (an MCP client's rename and time zone reach no text; a
 held text and push are `held`).
 
+## Amended 2026-12-22 (stage 98, ADR 1320)
+
+A routine text that is sent, or held for a person to approve, is also written to the person's text
+history (`core_text_message`) with what sent it: `program` for an account kind, `follow_up` for
+the rest. The routine row still clears its words once it settles; the history keeps them until the
+person is erased. A text refused before its claim (no consent, no number, texts off) is not in the
+history.

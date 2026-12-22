@@ -1,0 +1,92 @@
+[
+  {
+    "name": "Text many people",
+    "description": "One text for seven people: Dana writes it once from a saved message and steps through how it lands at the end of each person's own chat.",
+    "steps": [
+      {
+        "wait": 2000
+      },
+      {
+        "type": "Free intro class",
+        "into": "css:#camp-name",
+        "pause": 1500
+      },
+      {
+        "click": "css:[data-name='next']",
+        "pause": 1500
+      },
+      {
+        "click": "css:[data-name='saved messages']",
+        "pause": 2000
+      },
+      {
+        "click": "css:.mw-saved .mw-scroll .c-opt:nth-child(1)",
+        "pause": 3500
+      },
+      {
+        "click": "css:[data-name='next person']",
+        "pause": 2500
+      },
+      {
+        "click": "css:[data-name='next person']",
+        "pause": 2000
+      },
+      {
+        "click": "css:[data-name='next person']",
+        "pause": 3000
+      }
+    ]
+  },
+  {
+    "name": "Check each chat before sending",
+    "description": "The check lists who is mid-conversation with the gym. Dana opens Leila's chat, sees she is already booked that morning, leaves her out, sends to six, and opens the first reply.",
+    "before": [
+      {
+        "click": "css:[data-jump='check']"
+      }
+    ],
+    "steps": [
+      {
+        "wait": 4000
+      },
+      {
+        "click": "css:[data-name='Leila Haddad']",
+        "pause": 4500
+      },
+      {
+        "click": "css:[data-name='leave out']",
+        "pause": 2500
+      },
+      {
+        "click": "css:[data-name='send']",
+        "pause": 4000
+      },
+      {
+        "click": "css:[data-name='Hannah Weiss']",
+        "pause": 4500
+      }
+    ]
+  },
+  {
+    "name": "The same box for an email",
+    "description": "Switching a campaign from text to email keeps the box, the details and the saved messages; the count goes and a subject comes.",
+    "before": [
+      {
+        "click": "css:[data-jump='message']"
+      }
+    ],
+    "steps": [
+      {
+        "wait": 3500
+      },
+      {
+        "click": "css:[data-jump='email']",
+        "pause": 5000
+      },
+      {
+        "click": "css:[data-name='add a detail']",
+        "pause": 3500
+      }
+    ]
+  }
+]

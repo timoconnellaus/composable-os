@@ -91,6 +91,8 @@ export const COMPONENTS = [
   "option-card",
   "popover",
   "search-select",
+  "conversation",
+  "message-writer",
 ];
 
 /** The hooks of packages/ui a block may use (no part of a screen): one block, `ui-hooks`. */

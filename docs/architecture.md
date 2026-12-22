@@ -1057,6 +1057,27 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   texts over (one pool of 500 pending at the gatekeeper; a full pool leaves them ready). Verified
   receipts settle a row `delivered` or `failed`; STOP and START, read at the gatekeeper, keep the
   number on the suppression list (`core_contact_suppression`: salted hashes, kept after erase).
+- **A person's texts as one history** ([ADR 1320](adr/1320-a-persons-texts-as-one-history.md),
+  stage 98): every text to and from a person is a row of `core_text_message`, its own table and
+  not an Activity, with what sent it (the person, staff, a campaign, a follow-up, a program) and
+  an `external_key` that makes a second delivery of the same event a no-op. Routine texts are
+  written when they settle; every reply is kept with its words and matched, among the people who
+  hold that number now, to the one last texted at it, else the only one who holds it, else left
+  unmatched for an admin (`text.unmatched`, `text.assign`) and deleted after 30 days
+  (`UNMATCHED_TEXT_KEEP_DAYS`). A text's words are kept in the history only: the audit log and a
+  reply's delivered event hold neither the words nor the number. `text.thread` reads one person's history (`texts:read`) and
+  `text.send` sends one text a staff member wrote (`texts:send`), through `contactDecision`,
+  quiet hours, 20 a day to a number and the month's limit, then the gatekeeper's `person-text`
+  purpose; a text written in quiet hours is refused with the time it may go, or scheduled and
+  sent by the minute's step. Admins and members hold both permissions; no other role can be given
+  them and no AI caller has them. Screens draw a text only with the shared `Conversation`
+  and write one only in the shared `MessageWriter` (`packages/ui`), joined to the host by the
+  `web-conversation` block: the Inbox's Texts tab lists the people the business has texts with
+  (`text.people`), `text.preview` answers one text for many before anything is sent, and saved
+  messages are saved replies that fit the `text` channel (`text.saved.*`, migration 1891), a
+  product's starters among them. A coach (a pack role that reads people's basics under a
+  looks-after limit) reads the texts of the people they look after through `text.thread`, which
+  holds that limit itself, and writes none.
 - **Consent to be contacted** ([ADR 0675](adr/0675-consent-to-be-contacted.md), stage 30 step
   5): one register (`core_contact_choice`, append-only: the latest row per Person, channel and
   scope is in force), one suppression list, and one question every sender asks at the moment of

@@ -52,6 +52,17 @@ app, a hand-written `<select>`, `<textarea>`, `<table>`, `<input>` or `<button>`
 error line (`role="alert"`, or words in the destructive colour) or an `aria-pressed` button
 (`scripts/check-shared-parts.mjs`), and a block whose `dependsOn` does not match its imports (`scripts/check-blocks.mjs`).
 
+## Texts
+
+A text is drawn only by `conversation` (`Conversation`, with `MessageBubble`, `ConversationHead`
+and `Chat`) and written only in `message-writer` (`MessageWriter`: emoji, details, saved messages,
+the count, and the line that replaces the box when the person cannot be texted), stage 98,
+ADR 1320. Both draw what they are given: the caller counts with the typed client's `measureText`
+and the host decides every send. A screen places the `web-conversation` block (`PersonTexts`,
+`TextsInbox`, `SavedTexts`, `TextCheck`), which joins them to the host. They were agreed as HTML
+mock-ups and have no part in the design library (`design/parts-checks.json`, `codeOnly`).
+`FieldNeed` (in `field`) is the grey "Required" or "Optional" after a label (screen standard E2).
+
 ## Page widths
 
 A page is wide, standard or narrow by its kind ([`docs/screen-standards.md`](../../docs/screen-standards.md),

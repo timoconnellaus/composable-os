@@ -3937,6 +3937,10 @@ export interface CoreSavedReplyTable {
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   version: ColumnType<number, number | undefined, number>;
+  starter_key: ColumnType<string | null, string | null | undefined, string | null>;
+  starter_title: ColumnType<string | null, string | null | undefined, string | null>;
+  starter_body: ColumnType<string | null, string | null | undefined, string | null>;
+  ready_when: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface CoreScreenBlobTable {
@@ -4546,6 +4550,40 @@ export interface CoreTaskLinksTable {
   record_id: string;
 }
 
+export interface CoreTextMessageTable {
+  seq: ColumnType<number, number | undefined, number>;
+  id: string;
+  person_id: ColumnType<string | null, string | null | undefined, string | null>;
+  direction: "in" | "out";
+  body: string;
+  source: "person" | "staff" | "campaign" | "follow_up" | "program";
+  source_ref: ColumnType<string | null, string | null | undefined, string | null>;
+  source_label: ColumnType<string | null, string | null | undefined, string | null>;
+  author_user_id: ColumnType<string | null, string | null | undefined, string | null>;
+  status: "scheduled" | "sending" | "sent" | "delivered" | "failed" | "received";
+  error: ColumnType<string | null, string | null | undefined, string | null>;
+  keyword: ColumnType<
+    "stop" | "start" | "help" | null,
+    "stop" | "start" | "help" | null | undefined,
+    "stop" | "start" | "help" | null
+  >;
+  segments: ColumnType<number, number | undefined, number>;
+  cost_minor: ColumnType<number | null, number | null | undefined, number | null>;
+  number_hash: string;
+  from_number: ColumnType<string | null, string | null | undefined, string | null>;
+  external_key: string;
+  provider_ref: ColumnType<string | null, string | null | undefined, string | null>;
+  send_after: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  occurred_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  delivered_at: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
 export interface CoreTextSpendTable {
   month: string;
   segments: ColumnType<number, number | undefined, number>;
@@ -5060,6 +5098,7 @@ export interface PostgresCoreDatabase {
   core_tags: CoreTagsTable;
   core_task: CoreTaskTable;
   core_task_links: CoreTaskLinksTable;
+  core_text_message: CoreTextMessageTable;
   core_text_spend: CoreTextSpendTable;
   core_thing_time: CoreThingTimeTable;
   core_time_entry: CoreTimeEntryTable;

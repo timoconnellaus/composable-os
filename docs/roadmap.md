@@ -246,6 +246,7 @@ Each spec still needs the owner's agreement before it is built.
 | 73 | Connections on AWS | A connections process, the only one holding provider credentials; gatekeepers as modules: payments, text messages, mail, calendar ([spec](stages/73-connections-on-aws.md)) | spec agreed (2026-12-14) |
 | 74 | Live screens | `LiveRoom` moved onto Postgres NOTIFY and sockets in the web process; more staff screens made live ([spec](stages/74-live-screens.md)) | spec agreed (2026-12-14) |
 | 97 | Live on AWS, and Cloudflare removed | The live fleet up on AWS, the gym installed again, its domain moved, the Cloudflare fleets and Neon shut down after the owner confirms, the Cloudflare code deleted ([spec](stages/97-live-on-aws.md)) | spec agreed (2026-12-14) |
+| 98 | Text history and the message writer | Every text to and from a person kept on the person with what sent it (`core_text_message`), replies read and matched by number, a staff member's text through consent, quiet hours and limits (`text.thread`, `text.send`), one shared conversation and message writer in every product, saved messages for texts ([spec](stages/98-text-history-and-the-message-writer.md)) | spec agreed (owner, 2026-12-22) |
 
 ### Dependencies
 
