@@ -306,7 +306,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
   );
   // And Rostering (stage 45), which requires nothing, the same way, for its e2e spec.
   const rostering = Object.fromEntries(
-    ["index.ts", "tools.ts"].map((file) => [
+    ["index.ts", "tools.ts", "hours.ts", "hours-tools.ts"].map((file) => [
       file,
       readFileSync(join(root, "packs/rostering", file), "utf8"),
     ]),
@@ -379,7 +379,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
   // And Jobs (stage 39), which requires nothing, the same way, for its e2e specs (the customer's
   // approval and sign-off on the business's phone).
   const jobs = Object.fromEntries(
-    ["index.ts", "tools.ts"].map((file) => [
+    ["index.ts", "tools.ts", "pricing.ts", "settings.ts", "trades.ts"].map((file) => [
       file,
       readFileSync(join(root, "packs/jobs", file), "utf8"),
     ]),

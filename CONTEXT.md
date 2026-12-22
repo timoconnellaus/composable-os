@@ -1782,7 +1782,9 @@ built into the admin and shown to whoever could call every tool in its gate (`sc
 Runtime extensions declare none. A fixed-role account's admin shows its places (`places.mine`),
 holding only the screens and core pages it may open and no record list; a record's link (a
 notice's) opens the record screen it is listed on that object, if any (ADR 0708: a procedure's
-reader, a class's list). Not a **Paired screen** (the TV on a wall).
+reader, a class's list). A screen that reads another pack names it (`uses`), is given that pack's
+hooks too, and is listed only where that pack is installed (ADR 1385: Jobs' Schedule reads the
+roster). Not a **Paired screen** (the TV on a wall).
 _Avoid_: page (an admin page is the host's own), view (a view is a saved spec), app screen (the
 app's screens are native blocks, not declared screens)
 
@@ -2927,6 +2929,15 @@ never part of the session's own times or of pay. Classes keep none: two classes 
 fine. A session's provider must have an account; a profile with none is never booked for one.
 _Avoid_: margin (the code's word), padding, slot
 
+**Usual hours** (the Rostering pack; stage 104 step 8, ADR 1389)
+When a person works each week, for a business whose people work the same hours every week: lines
+of some weekdays, a start, a length and an unpaid break, changed from a date. Kept as the
+person's weekly **open hours** in the host, so they say when someone is at work and claim
+nobody's time: a visit or a shift is booked inside them. An **exception** is one day with hours
+of its own in place of the usual ones, that day only. A **day not worked** can
+carry a reason (TAFE, training, RDO); hours on it warn first and can go ahead. Not a **Roster**,
+which is the shifts themselves, and not **time off**, which is dated.
+
 **Roster** (stage 45, built in step 4: ADR 0626)
 Every shift in a range, with who works each (`staffing.week`, through Rostering's `week` and
 `mine`): never a class's bookings, places or members. A **rosterer** may roster others: an admin,
@@ -3802,7 +3813,10 @@ A piece of work for a customer, or an internal project (`jobs.job`), moving thro
 its pipeline (seeded Trades and Projects). Charged at a **fixed price** (its accepted estimate and
 approved variations) or by **time and materials** (the labour and materials used). Its
 **accepted**, **signed off** and **invoiced** facts are the host's: the Accepted, Signed off and
-Invoiced stages need them, and only the act they record sets them (ADR 0750). A plain project is a
+Invoiced stages need them, and only the act they record sets them (ADR 0750). A trade's job also
+says how it is priced, one of three ways (the call-out fee then by the hour, its type of work's
+fixed price, or a quote first; ADR 1383), and may be marked urgent, which puts it first in its
+group in a list. A plain project is a
 job with no site or visits. Not an **agent**'s job (`core_agent_job` in code).
 _Avoid_: ticket, work order, project record (say job)
 
@@ -3813,6 +3827,20 @@ missed or cancelled, each move a tool's. A crew place is one person's place on i
 crew moves with its visit and nobody is in two places at once; cancelled with its visit.
 _Avoid_: appointment (Bookings'), booking, job (the visit is part of one)
 
+**Work order** (the Jobs pack; stage 104, ADR 1382)
+What another business sent when it ordered a job (`jobs.order`, one for a job): its own number
+for the work and its spending limit, the most that may be spent before it is asked. The business
+is the job's organisation and its people are the job's parties. A job with none is a customer's
+own job. The crew does not read it.
+_Avoid_: purchase order (the business's own order to a supplier), ticket
+
+**Crew** (the Jobs pack; stage 104, ADR 1381)
+The people who usually go out together (`jobs.crewteam`, each person a `jobs.crewmember`), named
+for their vehicle or, for someone who works alone, for the person. The schedule has a row for
+each. A visit is still booked to people: booking a crew puts its usual people on the visit as
+crew places. A job booked for **whole days** is one visit a day sharing a span, drawn as one bar.
+_Avoid_: team (stage 14's, and Rostering's), van (a crew may have none), gang
+
 **Line** and **variation** (the Jobs pack; stage 39, ADR 0756)
 A line is something quoted, added, used or owed on a job (`jobs.line`): an estimate, variation,
 material or labour line with a quantity and a unit price. Its words and numbers never change once
@@ -3821,6 +3849,24 @@ written (a draft is corrected by a replacement); it is draft, approved, billed o
 lines are approved or voided with it. The job's customer approves it (on the business's phone, or
 by the office recording their word), and what they approved is then **held**.
 _Avoid_: invoice line (stage 35's), item (the Shop's or Equipment's)
+
+**Time on a job** and **labour from time** (the Jobs pack; stage 104 step 10, ADR 1384)
+Time on a job is stage 58's time entries recorded against the job, or against a person's place
+on one of its visits; the job keeps no hours of its own. Labour from time is a draft labour line
+made from one person's approved time (`draftLabour`), in hours at their rate: the rate named,
+else their usual rate, else the job's default. Each entry is on one live labour line
+(`jobs.labourtime`); voiding the line frees it.
+_Avoid_: timesheet line, billable hours, cover (stage 39's word for the same link)
+
+**Trade**, **type of work** and **fixed price** (the Jobs pack; stage 104 step 1, ADR 1380)
+A business's trade is what it does (plumbing and gas, electrical, painting), chosen in Jobs'
+settings; it gives the word for the people who do the work and the types of work a new business
+starts with (`packs/jobs/trades.ts`). A type of work is a visit type (`jobs.visittype`) read as a
+row of the **price list**: its usual length, who does it, and how it is priced: **call-out, then
+by the hour**, a **fixed price**, or **quote first**. A fixed price is its own record
+(`jobs.price`), one for each type of work, which a crew account does not read. Hourly prices are
+the **rates** (`jobs.rate`).
+_Avoid_: service, job type, product (say type of work); price book (say price list)
 
 **Sign-off** and **work done** (the Jobs pack; stage 39 step 4, ADR 0753)
 A customer's, or someone's present for them, acceptance that a job's work is finished, on the

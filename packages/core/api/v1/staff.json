@@ -103927,11 +103927,16 @@
               ],
               "additionalProperties": false
             }
+          },
+          "now": {
+            "type": "string",
+            "description": "The host's time: a timer started or paused from here is timed by it, as a screen's is"
           }
         },
         "required": [
           "screens",
-          "views"
+          "views",
+          "now"
         ],
         "additionalProperties": false
       },
@@ -130827,7 +130832,7 @@
     },
     {
       "name": "x.courses.stats",
-      "description": "For staff: enrolments by course (active, ended, void), how many students completed it (every lesson that counts done), and lessons marked done by week. All courses, or one. Read-only. (Extension tool from Courses 0.1.0.)",
+      "description": "For staff: enrolments by course (active, ended, void), how many students completed it (every lesson that counts done), and lessons marked done by week, each week the Monday it starts on in the business's time zone. All courses, or one. Read-only. (Extension tool from Courses 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -137653,11 +137658,17 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -137726,11 +137737,110 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
+      ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.addPriceListLine",
+      "description": "Adds a type of work from the price list to what a job quotes, as a draft estimate line: the type's name and its fixed price, times how many. A type with no fixed price takes the price given, and is refused (price_needed) with neither. Prices are in the base currency, before tax. quoteFor then says the quote from the job's estimate lines. Pass requestId to make it safe to send again. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "workTypeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The type of work (a visit type)"
+          },
+          "quantity": {
+            "default": 1,
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000
+          },
+          "unitPrice": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000000,
+            "description": "A price for this job, in place of the price list's"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "What the line says, in place of the type's name"
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "description": "A key the caller makes once per action and sends again on a retry (a phone with poor signal): the same request finds what the first made instead of making it twice"
+          }
+        },
+        "required": [
+          "jobId",
+          "workTypeId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "existing": {
+            "type": "boolean"
+          },
+          "unitPrice": {
+            "type": "number",
+            "description": "The price taken, in the base currency before tax"
+          },
+          "fromPriceList": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "lineId",
+          "existing",
+          "unitPrice",
+          "fromPriceList"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.crewDays",
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
+        "x.jobs.jobSummary",
+        "x.jobs.jobTime",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -137852,11 +137962,17 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -137926,11 +138042,17 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -138009,17 +138131,350 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
+      ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.assignCrewTeam",
+      "description": "Puts a crew on a visit: its people who work that day by their usual hours, its lead leading (as `bookVisit` with a crew does). `notWorking` names anyone left off; a crew nobody works that day, or with nobody on it, is refused. All of them or none: if anyone would be in two places at once, nobody is put on and the refusal names them. An assistant's call waits for a person. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "visitId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "crewTeamId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "visitId",
+          "crewTeamId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "crew": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "staff": {
+                  "type": "string"
+                },
+                "warnings": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "account": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "message": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "account",
+                      "message"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "staff",
+                "warnings"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "notWorking": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The crew's people who do not work that day"
+          }
+        },
+        "required": [
+          "crew",
+          "notWorking"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.crewDays",
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
+        "x.jobs.jobSummary",
+        "x.jobs.jobTime",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
+      ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.bookDays",
+      "description": "Books a job for whole days (a painter on one site for a week): one visit for each day given, each with the same crew, drawn on the schedule as one bar. Give each day's start and end (the working day). Name the people, or a crew (crewTeamId), or both. Of a crew, only those who work a day go on it (by their usual hours): each visit's `notWorking` names anyone left off, and a day nobody on the crew works refuses the booking (`crew_not_working`) unless someone is named. If anyone would be in two places at once on any of the days, nothing is booked and the refusal names them. A day can be moved or cancelled alone afterwards. An assistant's booking waits for a person. Pass requestId to make it safe to send again. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "visitTypeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "days": {
+            "minItems": 1,
+            "maxItems": 31,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "starts": {
+                  "type": "string",
+                  "allOf": [
+                    {
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    {
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    }
+                  ]
+                },
+                "ends": {
+                  "type": "string",
+                  "allOf": [
+                    {
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    {
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "starts",
+                "ends"
+              ],
+              "additionalProperties": {}
+            },
+            "description": "Each working day's start and end, in date order"
+          },
+          "zone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "An IANA time zone; the deployment's if left out"
+          },
+          "crewNotes": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "crew": {
+            "default": [],
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "staffId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "lead": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "staffId"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "crewTeamId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A crew: the people usually on it go on each day"
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "jobId",
+          "visitTypeId",
+          "days",
+          "requestId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "span": {
+            "type": "string"
+          },
+          "existing": {
+            "type": "boolean"
+          },
+          "visits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "visitId": {
+                  "type": "string"
+                },
+                "starts": {
+                  "type": "string"
+                },
+                "crew": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "staff": {
+                        "type": "string"
+                      },
+                      "warnings": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "account": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "message": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "account",
+                            "message"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "staff",
+                      "warnings"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "notWorking": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The crew's people who do not work that day"
+                },
+                "existing": {
+                  "type": "boolean",
+                  "description": "True when this day's visit was already there"
+                }
+              },
+              "required": [
+                "visitId",
+                "starts",
+                "crew",
+                "notWorking",
+                "existing"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "span",
+          "existing",
+          "visits"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.crewDays",
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
+        "x.jobs.jobSummary",
+        "x.jobs.jobTime",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
     {
       "name": "x.jobs.bookVisit",
-      "description": "Books a visit to a job's site at a time, with its crew (each person a crew place, a shift on the roster). The end defaults to the visit type's usual length. Answers each crew member's warnings (away, not qualified for the visit type); if anyone would be in two places at once, nothing is booked and the refusal names them. An assistant's booking waits for a person. Pass requestId to make it safe to send again. (Extension tool from Jobs 0.1.0.)",
+      "description": "Books a visit to a job's site at a time, with its crew (each person a crew place, a shift on the roster). Name the people, or a crew (crewTeamId) for the people usually on it, or both. Of a crew, only those who work that day go (by their usual hours): `notWorking` names anyone left off, and a crew with nobody working that day is refused (`crew_not_working`) unless someone is named, and so is a crew with nobody on it (`crew_empty`). The end defaults to the visit type's usual length. Answers each crew member's warnings (away, not qualified for the visit type); if anyone would be in two places at once, nothing is booked and the refusal names them. An assistant's booking waits for a person. Pass requestId to make it safe to send again. (Extension tool from Jobs 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -138095,6 +138550,12 @@
               "additionalProperties": {}
             }
           },
+          "crewTeamId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A crew: the people usually on it go on the visit"
+          },
           "requestId": {
             "type": "string",
             "minLength": 8,
@@ -138164,6 +138625,13 @@
               "additionalProperties": false
             }
           },
+          "notWorking": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The crew's people who do not work that day"
+          },
           "open": {
             "type": "object",
             "properties": {
@@ -138186,16 +138654,23 @@
           "visitId",
           "existing",
           "crew",
+          "notWorking",
           "open"
         ],
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -138243,12 +138718,231 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.clockIn",
+      "description": "Starts recording the time you work, from now: on a visit you have a place on (it counts to the visit's job), or on a job itself (workshop or project work with no visit). One started entry at a time. Your own act, never an assistant's. Pass requestId to make it safe to send again. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "visitId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "description": "A key the caller makes once per action and sends again on a retry (a phone with poor signal): the same request finds what the first made instead of making it twice"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string"
+          },
+          "existing": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "entryId",
+          "existing"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.crewDays",
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
+        "x.jobs.jobSummary",
+        "x.jobs.jobTime",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
+      ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.clockOut",
+      "description": "Finishes the time entry you started, now, with the unpaid break minutes you took. It is approved by the host when it matches your visit's times, and otherwise waits for whoever approves time. Your own act, never an assistant's. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "breakMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 600
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "entryId"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.crewDays",
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
+        "x.jobs.jobSummary",
+        "x.jobs.jobTime",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
+      ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.crewDays",
+      "description": "Who of each crew does not work each day asked about, by their usual hours, before anything is booked: the people `bookVisit` and `bookDays` would leave off a visit that starts then. Someone with no hours set works every day. Reads only. (Extension tool from Jobs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "crewTeamIds": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "starts": {
+            "minItems": 1,
+            "maxItems": 31,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "allOf": [
+                {
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                {
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                }
+              ]
+            },
+            "description": "When each day's visit would start"
+          },
+          "zone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "An IANA time zone; the deployment's if left out"
+          }
+        },
+        "required": [
+          "crewTeamIds",
+          "starts"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "crews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "crewTeamId": {
+                  "type": "string"
+                },
+                "days": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "starts": {
+                        "type": "string"
+                      },
+                      "notWorking": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Staff accounts not working that day"
+                      },
+                      "nobody": {
+                        "type": "boolean",
+                        "description": "Nobody on the crew works that day"
+                      }
+                    },
+                    "required": [
+                      "starts",
+                      "notWorking",
+                      "nobody"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "crewTeamId",
+                "days"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "crews"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "jobs"
     },
     {
@@ -138317,11 +139011,176 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
+      ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.draftLabour",
+      "description": "Drafts labour lines from a job's approved time that is not yet on a line: one draft line for each person, in hours at their rate (the rate named here for them, else their usual rate, else the job's default rate; with none of these the line has no price until the office voids it and drafts again with a rate). notCharged drafts the time at a price of zero, so it is accounted for and not billed. On a job priced by call-out, each person's first minutes on the job are what the call-out fee includes (the business's own number): they are left out of the hours charged, and coveredMinutes says how many. Each entry goes on one line only. Approve a line with approveLine; voiding it frees its time. For a person who sees prices, never an assistant. Pass requestId to make it safe to send again. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "rates": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "staffId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "rateId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "staffId",
+                "rateId"
+              ],
+              "additionalProperties": {}
+            },
+            "description": "A rate for one person's time on this draft (After hours), in place of their usual"
+          },
+          "staffIds": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "description": "Only these people's time"
+          },
+          "notCharged": {
+            "type": "boolean"
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "description": "A key the caller makes once per action and sends again on a retry (a phone with poor signal): the same request finds what the first made instead of making it twice"
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "lineId": {
+                  "type": "string"
+                },
+                "staff": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "minutes": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "coveredMinutes": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Minutes the call-out includes for this person, not charged"
+                },
+                "hours": {
+                  "type": "number",
+                  "description": "The hours charged: the time less what the call-out covers"
+                },
+                "rateId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "rate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "priced": {
+                  "type": "boolean"
+                },
+                "existing": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "lineId",
+                "staff",
+                "name",
+                "minutes",
+                "coveredMinutes",
+                "hours",
+                "rateId",
+                "rate",
+                "priced",
+                "existing"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "lines",
+          "minutes"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.crewDays",
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
+        "x.jobs.jobSummary",
+        "x.jobs.jobTime",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -138510,17 +139369,23 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
     {
       "name": "x.jobs.enquire",
-      "description": "Takes an enquiry: a new job at the first stage of its pipeline (Trades unless another is named), for a customer (a Person id) and at a site (an existing site's id, or a new site's address, made for the same customer). A plain project names no site and the Projects pipeline. Pass requestId to make it safe to send again. Opens the new job. (Extension tool from Jobs 0.1.0.)",
+      "description": "Takes an enquiry: a new job at the first stage of its pipeline (Trades unless another is named), for a customer (a Person id, or a new customer's name with a mobile or an email) and at a site (an existing site's id, or a new site's address, made for the same customer). A new customer who may already be on file is refused (conflict, rule `possible_duplicates` or `person_exists`, naming who): send it again with that person's id as customerId, or with confirmNew for someone new. A plain project names no site and the Projects pipeline. When another business ordered the work, name it (organisationId) and give its order: its own number and its spending limit. Pass requestId to make it safe to send again. Opens the new job. (Extension tool from Jobs 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -138539,6 +139404,37 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "The Person the work is for"
+          },
+          "customer": {
+            "type": "object",
+            "properties": {
+              "firstName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "lastName": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "mobile": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "email": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "firstName"
+            ],
+            "additionalProperties": {},
+            "description": "A new customer, when customerId is not given"
+          },
+          "confirmNew": {
+            "type": "boolean",
+            "description": "The new customer is someone new, whoever else has that name or number"
           },
           "organisationId": {
             "type": "string",
@@ -138607,9 +139503,57 @@
               "time_and_materials"
             ]
           },
+          "workTypeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The type of work (a visit type): it gives the way the job is priced"
+          },
+          "pricing": {
+            "type": "string",
+            "enum": [
+              "callout",
+              "fixed",
+              "quote"
+            ],
+            "description": "The way this job is priced, where it is not the type of work's own"
+          },
+          "outOfHours": {
+            "type": "boolean",
+            "description": "The work is done out of hours"
+          },
+          "urgent": {
+            "type": "boolean",
+            "description": "First in its group in every list of jobs"
+          },
           "description": {
             "type": "string",
             "maxLength": 5000
+          },
+          "order": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "spendingLimit": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000000,
+                "description": "In the base currency, before tax"
+              },
+              "received": {
+                "type": "string",
+                "enum": [
+                  "typed",
+                  "phone",
+                  "email"
+                ]
+              }
+            },
+            "additionalProperties": {},
+            "description": "The ordering business's work order; needs organisationId"
           },
           "requestId": {
             "type": "string",
@@ -138628,6 +139572,12 @@
         "properties": {
           "jobId": {
             "type": "string"
+          },
+          "orderId": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "siteId": {
             "type": [
@@ -138665,6 +139615,7 @@
         },
         "required": [
           "jobId",
+          "orderId",
           "siteId",
           "stageId",
           "existing",
@@ -138673,11 +139624,17 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -138728,6 +139685,556 @@
           "csv",
           "lines",
           "truncated"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.followQuote",
+      "description": "Brings a job in step with its quote once the customer has accepted it: sets the job's Accepted fact as the quote's (when the customer accepted, and the quote's number), approves the draft estimate lines the quote carries, and moves the job to the stage named, or to the next stage of its pipeline that needs the job accepted. It records what the customer did on the quote's own page and takes nobody's word, so it does nothing while the quote is not accepted, and nothing on a decline: whether a declined job is lost is the office's to say. Lines the accepted quote does not carry stay drafts and are counted, for the office to put right. Safe to send again. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "stageId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A stage to move the job to, in place of the usual one"
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "quoteId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quoteState": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "draft",
+                  "sent",
+                  "accepted",
+                  "declined",
+                  "expired",
+                  "withdrawn"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "followed": {
+            "type": "boolean",
+            "description": "True when this call set the job's Accepted fact"
+          },
+          "acceptedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notMoved": {
+            "description": "Why the job stayed in its stage, where it did",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approvedLines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "linesNotOnQuote": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Draft estimate lines the quote does not carry"
+          }
+        },
+        "required": [
+          "jobId",
+          "quoteId",
+          "quoteState",
+          "followed",
+          "acceptedAt",
+          "stage",
+          "notMoved",
+          "approvedLines",
+          "linesNotOnQuote"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.crewDays",
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
+        "x.jobs.jobSummary",
+        "x.jobs.jobTime",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
+      ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.jobPrice",
+      "description": "What a job comes to so far, by the way it is priced. Call-out then by the hour: its labour and material lines, with the call-out fee and the minutes of labour it includes. Fixed price and quote first: its estimate and variation lines, with the price list's price for its type of work. Agreed is what is approved or billed, draft what is not yet approved; unpriced counts lines with no price (a material the crew recorded). Amounts are integers in minor units (cents), before tax. At most 200 lines counted. Read-only. (Extension tool from Jobs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "pricing": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "callout",
+                  "fixed",
+                  "quote"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "billing": {
+            "type": "string",
+            "enum": [
+              "fixed",
+              "time_and_materials"
+            ]
+          },
+          "outOfHours": {
+            "type": "boolean"
+          },
+          "callOut": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "fee": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "includesMinutes": {
+                    "type": "number"
+                  },
+                  "outOfHours": {
+                    "type": "boolean"
+                  },
+                  "lineId": {
+                    "description": "The job's call-out line, once priceJob wrote it",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "fee",
+                  "includesMinutes",
+                  "outOfHours",
+                  "lineId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fixed": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "priceList": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The type of work's price, if it has one"
+                  },
+                  "lineId": {
+                    "description": "The job's fixed price line, once written",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "priceList",
+                  "lineId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agreed": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "draft": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "total": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Agreed and draft together"
+          },
+          "unpriced": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "jobId",
+          "pricing",
+          "billing",
+          "outOfHours",
+          "callOut",
+          "fixed",
+          "agreed",
+          "draft",
+          "total",
+          "unpriced",
+          "truncated"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.jobQuote",
+      "description": "A job's quote as it stands: the accepted one, else the draft being written, else the one the customer holds, else the newest. Its number, state, totals, valid-until and deposit, with a warning where the deposit is over the state's limit for home building work at this price, and whether the job has caught up with an accepted quote (followQuote does that). Give a deposit to see what it would come to on this quote and whether it is over the limit, with the value to hand to quote.update: nothing is changed here. Null where the job has no quote. Amounts are integers in minor units (cents). Read-only. (Extension tool from Jobs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "deposit": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "percent",
+                  "amount"
+                ]
+              },
+              "value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000000,
+                "description": "A percent of the quote (10 is 10%), or an amount in the base currency"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": {},
+            "description": "The deposit this quote asks for, in place of the business's usual one"
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "quoteId": {
+                    "type": "string"
+                  },
+                  "number": {
+                    "description": "Given when the quote is sent",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "sent",
+                      "accepted",
+                      "declined",
+                      "expired",
+                      "withdrawn"
+                    ]
+                  },
+                  "replaces": {
+                    "description": "The sent quote this draft revises",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "lines": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "netTotal": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "taxTotal": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "validUntil": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "deposit": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "none",
+                          "percent",
+                          "amount"
+                        ]
+                      },
+                      "percent": {
+                        "description": "The share of the quote, where it is a share",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "What it comes to on this quote, in minor units"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "percent",
+                      "amount"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "depositWarning": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "const": "over_deposit_limit"
+                          },
+                          "limitPercent": {
+                            "type": "number"
+                          },
+                          "limitAmount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "limitPercent",
+                          "limitAmount",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Set where the deposit is more than the state's limit for home building work at this price. For a person to read: the quote is still written"
+                  }
+                },
+                "required": [
+                  "quoteId",
+                  "number",
+                  "state",
+                  "replaces",
+                  "lines",
+                  "netTotal",
+                  "taxTotal",
+                  "total",
+                  "validUntil",
+                  "deposit",
+                  "depositWarning"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "depositToSet": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "percent",
+                      "amount"
+                    ]
+                  },
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The deposit asked about, as quote.update takes it; null where none was given"
+          },
+          "jobAccepted": {
+            "type": "boolean",
+            "description": "True once the job holds its Accepted fact"
+          },
+          "toFollow": {
+            "type": "boolean",
+            "description": "True when the customer accepted the quote and the job does not say so yet"
+          }
+        },
+        "required": [
+          "jobId",
+          "quote",
+          "depositToSet",
+          "jobAccepted",
+          "toFollow"
         ],
         "additionalProperties": false
       },
@@ -138809,6 +140316,35 @@
               "string",
               "null"
             ]
+          },
+          "pricing": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "callout",
+                  "fixed",
+                  "quote"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The way it is priced, where one is set"
+          },
+          "workType": {
+            "description": "Its type of work (a visit type's id)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outOfHours": {
+            "type": "boolean"
+          },
+          "urgent": {
+            "type": "boolean"
           },
           "site": {
             "anyOf": [
@@ -139054,6 +140590,10 @@
           "organisation",
           "owner",
           "billing",
+          "pricing",
+          "workType",
+          "outOfHours",
+          "urgent",
           "site",
           "acceptedAt",
           "acceptedBy",
@@ -139064,6 +140604,120 @@
           "variations",
           "moreVariations",
           "lines"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.jobTime",
+      "description": "The time recorded against a job and its visits: each entry's person, day, minutes and state, whether it is already on a labour line, and the totals of approved minutes and of approved minutes not yet on a line. No prices. For a person in the office, never an assistant; every read is in the audit log. (Extension tool from Jobs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "staff": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "minutes": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "waiting",
+                    "approved",
+                    "rejected"
+                  ]
+                },
+                "visitPlace": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lineId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "staff",
+                "name",
+                "date",
+                "minutes",
+                "state",
+                "visitPlace",
+                "lineId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "approvedMinutes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "notOnALineMinutes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "jobId",
+          "entries",
+          "approvedMinutes",
+          "notOnALineMinutes"
         ],
         "additionalProperties": false
       },
@@ -139114,11 +140768,17 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -139166,11 +140826,17 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -139218,11 +140884,17 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -139270,11 +140942,17 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -139385,11 +141063,17 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -139778,11 +141462,15 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "urgent": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
                         "id",
-                        "title"
+                        "title",
+                        "urgent"
                       ],
                       "additionalProperties": false
                     },
@@ -139907,6 +141595,108 @@
       "pack": "jobs"
     },
     {
+      "name": "x.jobs.priceJob",
+      "description": "Writes a job's starting price from the way it is priced, as one draft line. Call-out then by the hour: the business's call-out fee (the out-of-hours one for a job out of hours), as a labour line that says what it includes. Fixed price: the type of work's price from the price list, or the amount given for this job, as an estimate line; refused (fixed_price_needed) where there is neither. Quote first: nothing is written, since the quote carries the price. A job has one such line: sent again, this answers the one it has. The amount is an integer in minor units (cents), before tax. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000000,
+            "description": "A fixed price for this job alone, in the base currency before tax"
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "pricing": {
+            "type": "string",
+            "enum": [
+              "callout",
+              "fixed",
+              "quote"
+            ]
+          },
+          "lineId": {
+            "description": "The line holding the price; null where none is",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "existing": {
+            "type": "boolean",
+            "description": "True when the job already had the line"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "includesMinutes": {
+            "description": "The minutes of labour a call-out includes; null for the other ways",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "outOfHours": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "jobId",
+          "pricing",
+          "lineId",
+          "existing",
+          "amount",
+          "includesMinutes",
+          "outOfHours"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.crewDays",
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
+        "x.jobs.jobSummary",
+        "x.jobs.jobTime",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
+      ],
+      "pack": "jobs"
+    },
+    {
       "name": "x.jobs.proposeVariation",
       "description": "Proposes extra work on a job (a variation): what, why and who asked, with its lines (what and how many; the office prices them). It is approved before the work is done. By someone with a place on the job, or the office. Pass requestId to make it safe to send again. (Extension tool from Jobs 0.1.0.)",
       "risk": "write",
@@ -140008,12 +141798,220 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.quoteFor",
+      "description": "What a quote for a job says, from its estimate lines, ready to hand to quote.create as it stands: whom it is for (the job's organisation with its customer as contact, else the customer), the site, the job it is about, its title, each line's words, quantity and price in minor units before tax, and the business's usual deposit. Also the job's draft or sent quote if it has one, and whether that quote still says what the job's lines say. This writes nothing and sends nothing: a person who may write quotes makes the draft with quote.create, changes it with the quote operations, and sends it. Refused for a job charged by the hour, one the customer has accepted, one with no estimate lines, a line with no price, or no customer. Read-only. (Extension tool from Jobs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "create": {
+            "type": "object",
+            "properties": {
+              "billTo": {
+                "type": "object",
+                "properties": {
+                  "personId": {
+                    "type": "string"
+                  },
+                  "organisationId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "personId"
+                ],
+                "additionalProperties": false
+              },
+              "siteAddress": {
+                "type": "string"
+              },
+              "about": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "title": {
+                "type": "string"
+              },
+              "taxMode": {
+                "type": "string",
+                "const": "exclusive"
+              },
+              "deposit": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "percent",
+                      "amount"
+                    ]
+                  },
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "description": {
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": "number"
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitPrice": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "taxRate": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "description",
+                    "quantity",
+                    "unitPrice"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "billTo",
+              "about",
+              "taxMode",
+              "deposit",
+              "lines"
+            ],
+            "additionalProperties": false,
+            "description": "The input of quote.create for this job"
+          },
+          "netTotal": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The lines' sum before tax, in minor units"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "quoteId": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "sent",
+                      "accepted",
+                      "declined",
+                      "expired",
+                      "withdrawn"
+                    ]
+                  }
+                },
+                "required": [
+                  "quoteId",
+                  "state"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The job's draft, else the quote its customer holds; null where it has neither"
+          },
+          "inStep": {
+            "description": "Whether the current quote's lines are the job's lines; null with no quote",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "jobId",
+          "create",
+          "netTotal",
+          "current",
+          "inStep"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "jobs"
     },
     {
@@ -140096,11 +142094,17 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -140143,11 +142147,117 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
+      ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.setPricing",
+      "description": "Says how a job is priced: by the call-out fee then the hourly rate, at its type of work's fixed price, or by a quote first. Naming a type of work takes that type's own way unless another is named; out of hours takes the out-of-hours call-out where the business has one. Keeps how the job is charged in step (call-out: time and materials; fixed price and quote: fixed). Refused once the customer has accepted the work. Writes no price and shows none: priceJob does that. Safe to send again. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "workTypeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The type of work (a visit type)"
+          },
+          "pricing": {
+            "type": "string",
+            "enum": [
+              "callout",
+              "fixed",
+              "quote"
+            ]
+          },
+          "outOfHours": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "pricing": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "callout",
+                  "fixed",
+                  "quote"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "billing": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outOfHours": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "jobId",
+          "pricing",
+          "billing",
+          "workType",
+          "outOfHours"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.crewDays",
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
+        "x.jobs.jobSummary",
+        "x.jobs.jobTime",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -140196,11 +142306,17 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -140245,11 +142361,17 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -140410,6 +142532,156 @@
       "pack": "jobs"
     },
     {
+      "name": "x.jobs.visitsToArrange",
+      "description": "What the office still has to book. toMove: booked visits in the next 60 days with nobody on them (their crew was taken off, or is away), soonest first. toArrange: open jobs at a site with no visit booked, on the way, on site or done, oldest first; missed says the last visit was missed, accepted that the customer has accepted the work. Every open job and upcoming visit is read; at most 199 of each are answered (truncated says when there were more, or when something could not be read to its end). Read-only. (Extension tool from Jobs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "toMove": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "visitId": {
+                  "type": "string"
+                },
+                "jobId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "starts": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ends": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "arrivalWindow": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "wholeDay": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "visitId",
+                "jobId",
+                "title",
+                "starts",
+                "ends",
+                "arrivalWindow",
+                "wholeDay"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "toArrange": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "jobId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "site": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "customer": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "organisation": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "stage": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "accepted": {
+                  "type": "boolean"
+                },
+                "missed": {
+                  "type": "boolean"
+                },
+                "since": {
+                  "description": "When the job was made",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "jobId",
+                "title",
+                "site",
+                "customer",
+                "organisation",
+                "stage",
+                "accepted",
+                "missed",
+                "since"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "toMove",
+          "toArrange",
+          "truncated"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "jobs"
+    },
+    {
       "name": "x.jobs.voidLine",
       "description": "Voids a draft or approved line: it no longer counts. A line on an invoice is refused (on_invoice, naming it) until it is taken off the draft; a billed line is given back only when its invoice is voided. An assistant's call waits for a person. (Extension tool from Jobs 0.1.0.)",
       "risk": "write",
@@ -140527,11 +142799,17 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -140594,11 +142872,17 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -140650,11 +142934,17 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -141993,7 +144283,7 @@
               {
                 "type": "string",
                 "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-                "description": "First day it applies (UTC)"
+                "description": "First day it applies, in the business's time zone"
               },
               {
                 "type": "null"
@@ -142005,7 +144295,7 @@
               {
                 "type": "string",
                 "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-                "description": "Last day it applies (UTC)"
+                "description": "Last day it applies, in the business's time zone"
               },
               {
                 "type": "null"
@@ -142529,12 +144819,12 @@
           "from": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-            "description": "First day it applies (UTC)"
+            "description": "First day it applies, in the business's time zone"
           },
           "until": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-            "description": "Last day it applies (UTC)"
+            "description": "Last day it applies, in the business's time zone"
           },
           "totalUses": {
             "type": "integer",
@@ -149182,7 +151472,7 @@
     },
     {
       "name": "x.programs.logRemove",
-      "description": "Take back a set logged by mistake (un-tick it): the set with this number of a session's item and exercise. A member takes back their own; a coach a client's (on a class session, naming them). A set that is not logged changes nothing, so a retried call is safe. The row goes to the Trash, where staff can restore it. For staff the Trash is an extension's delete, so the org's approval policy may hold it for a person: `waiting` counts those. Returns how many rows were taken back. (Extension tool from Programs 0.1.0.)",
+      "description": "Take back a set logged by mistake (un-tick it): the set with this number of a session's item and exercise. A member takes back their own; a coach a client's (on a class session, naming them). A set that is not logged changes nothing, so a retried call is safe. The row goes to the Trash, where staff can restore it. A queued class session runs on several days of its week, each day's class its own set: only one day's is taken back (the date given, else the latest day the set was logged), and another day's is kept. For staff the Trash is an extension's delete, so the org's approval policy may hold it for a person: `waiting` counts those. Returns how many rows were taken back. (Extension tool from Programs 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -149216,6 +151506,11 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "Staff: the person. A member is always themselves."
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "A queued class session (weekly): the class's date; left out, the latest day it was logged"
           }
         },
         "required": [
@@ -155655,6 +157950,167 @@
       "pack": "reviews"
     },
     {
+      "name": "x.rostering.addException",
+      "description": "Give one person different hours on one day, that day only: a late start, an early finish, a Saturday. The day's hours stand in place of what they usually work then; their usual hours stay as they are. On a weekday marked not worked with a reason (TAFE) it is refused once, saying why (`usually_off`), and goes ahead with `anyway`. Hours say when someone is at work: what they are booked on is not changed. Answers what the day had, for `undoException`. Whoever rosters; an assistant may ask, and a person applies it. (Extension tool from Rostering 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The local date the hours start on"
+          },
+          "startsAt": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              }
+            ]
+          },
+          "endsAt": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              }
+            ]
+          },
+          "breakMinutes": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 600
+          },
+          "anyway": {
+            "type": "boolean",
+            "description": "Go ahead on a day marked not worked"
+          }
+        },
+        "required": [
+          "account",
+          "date",
+          "startsAt",
+          "endsAt"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "was": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "startsAt": {
+                    "type": "string",
+                    "allOf": [
+                      {
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                      },
+                      {
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                      }
+                    ]
+                  },
+                  "endsAt": {
+                    "type": "string",
+                    "allOf": [
+                      {
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                      },
+                      {
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                      }
+                    ]
+                  },
+                  "breakMinutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 600
+                  }
+                },
+                "required": [
+                  "startsAt",
+                  "endsAt",
+                  "breakMinutes"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day's own hours before the exception; null when it had none"
+          }
+        },
+        "required": [
+          "account",
+          "date",
+          "was"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.rostering.awayList",
+        "x.rostering.candidates",
+        "x.rostering.check",
+        "x.rostering.checklist",
+        "x.rostering.checklistRuns",
+        "x.rostering.differences",
+        "x.rostering.export",
+        "x.rostering.feed",
+        "x.rostering.hoursWeek",
+        "x.rostering.leaveBalances",
+        "x.rostering.leavePending",
+        "x.rostering.leaveTypes",
+        "x.rostering.me",
+        "x.rostering.mine",
+        "x.rostering.myAway",
+        "x.rostering.myBalances",
+        "x.rostering.myLeave",
+        "x.rostering.myPay",
+        "x.rostering.myPayPeriods",
+        "x.rostering.myTime",
+        "x.rostering.offers",
+        "x.rostering.patterns",
+        "x.rostering.payBases",
+        "x.rostering.people",
+        "x.rostering.periodTotals",
+        "x.rostering.periods",
+        "x.rostering.planCheck",
+        "x.rostering.qualifications",
+        "x.rostering.timeWaiting",
+        "x.rostering.uncovered",
+        "x.rostering.usualHours",
+        "x.rostering.week"
+      ],
+      "pack": "rostering"
+    },
+    {
       "name": "x.rostering.adjustBalance",
       "description": "Add to or take from someone's balance of a leave type (a signed amount in the type's unit, such as what the business worked out for a fortnight), with a note: an entry of the ledger. Nothing accrues. They are told, never the amount. Whoever handles pay, a person only. (Extension tool from Rostering 0.1.0.)",
       "risk": "write",
@@ -155723,6 +158179,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -155744,6 +158201,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -156059,6 +158517,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -156080,6 +158539,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -156353,6 +158813,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -156374,6 +158835,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -156513,6 +158975,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -156534,6 +158997,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -156684,6 +159148,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -156705,6 +159170,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -156861,6 +159327,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -156882,6 +159349,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -157060,6 +159528,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -157081,6 +159550,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -157295,6 +159765,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -157316,6 +159787,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -157524,6 +159996,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -157545,6 +160018,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -158436,6 +160910,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -158457,6 +160932,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -158519,6 +160995,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -158540,6 +161017,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -158958,6 +161436,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -158979,6 +161458,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -159213,6 +161693,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -159234,6 +161715,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -159448,6 +161930,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -159469,6 +161952,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -160077,6 +162561,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -160098,6 +162583,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -160376,6 +162862,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -160397,6 +162884,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -160687,6 +163175,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -160708,6 +163197,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -160854,6 +163344,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -160875,6 +163366,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -160918,6 +163410,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -160939,6 +163432,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -161038,6 +163532,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -161059,8 +163554,257 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
+      "pack": "rostering"
+    },
+    {
+      "name": "x.rostering.hoursWeek",
+      "description": "Seven days of everyone's hours from a date: for each person with usual hours, their usual lines and paid minutes a week, and for each day what they usually work, why not when a reason was given, and the hours they are down for that day, marked when they differ from the usual (an exception), with the week's paid minutes. Whoever rosters. (Extension tool from Rostering 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": [
+          "from"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string"
+          },
+          "dates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "account": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "days": {
+                        "minItems": 1,
+                        "maxItems": 7,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "mon",
+                            "tue",
+                            "wed",
+                            "thu",
+                            "fri",
+                            "sat",
+                            "sun"
+                          ]
+                        }
+                      },
+                      "starts": {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                      },
+                      "length": {
+                        "type": "integer",
+                        "minimum": 5,
+                        "maximum": 1440,
+                        "description": "Minutes from start to finish"
+                      },
+                      "breakMinutes": {
+                        "default": 0,
+                        "description": "Unpaid",
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 600
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "firstDate": {
+                        "type": "string"
+                      },
+                      "lastDate": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "days",
+                      "starts",
+                      "length",
+                      "breakMinutes",
+                      "id",
+                      "firstDate",
+                      "lastDate"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "usualMinutes": {
+                  "type": "number"
+                },
+                "weekMinutes": {
+                  "type": "number"
+                },
+                "days": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string"
+                      },
+                      "weekday": {
+                        "type": "string",
+                        "enum": [
+                          "mon",
+                          "tue",
+                          "wed",
+                          "thu",
+                          "fri",
+                          "sat",
+                          "sun"
+                        ]
+                      },
+                      "usual": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "starts": {
+                                "type": "string"
+                              },
+                              "length": {
+                                "type": "number"
+                              },
+                              "breakMinutes": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "starts",
+                              "length",
+                              "breakMinutes"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "What they usually work that day; null on a day not usually worked"
+                      },
+                      "off": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "tafe",
+                              "training",
+                              "rdo",
+                              "other"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Why the day is not usually worked, when a reason was given"
+                      },
+                      "hours": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "startsAt": {
+                              "type": "string"
+                            },
+                            "endsAt": {
+                              "type": "string"
+                            },
+                            "breakMinutes": {
+                              "type": "number"
+                            },
+                            "paidMinutes": {
+                              "type": "number"
+                            },
+                            "asUsual": {
+                              "type": "boolean",
+                              "description": "False: an exception, that day only"
+                            }
+                          },
+                          "required": [
+                            "startsAt",
+                            "endsAt",
+                            "breakMinutes",
+                            "paidMinutes",
+                            "asUsual"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "weekday",
+                      "usual",
+                      "off",
+                      "hours"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "account",
+                "name",
+                "lines",
+                "usualMinutes",
+                "weekMinutes",
+                "days"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "zone",
+          "dates",
+          "people"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "rostering"
     },
     {
@@ -161578,6 +164322,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -161599,6 +164344,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -161673,6 +164419,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -161694,6 +164441,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -163466,6 +166214,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -163487,6 +166236,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -164045,6 +166795,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -164066,6 +166817,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -165090,6 +167842,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -165111,6 +167864,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -165346,6 +168100,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -165367,6 +168122,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -165427,6 +168183,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -165448,6 +168205,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -165683,6 +168441,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -165704,6 +168463,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -166062,6 +168822,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -166083,6 +168844,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -166512,6 +169274,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -166533,6 +169296,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -166667,6 +169431,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -166688,6 +169453,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -166761,6 +169527,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -166782,6 +169549,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -166868,6 +169636,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -166889,6 +169658,340 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
+        "x.rostering.week"
+      ],
+      "pack": "rostering"
+    },
+    {
+      "name": "x.rostering.setUsualHours",
+      "description": "Set one person's usual hours from a date (today when left out, never earlier): every set of days with its start, length and unpaid break, and the weekdays not worked that carry a reason. Hours that do not change are left as they are, and so is a day given hours of its own. No lines: the person has no usual hours from then. Refused if two sets overlap on a day or a day is both worked and not worked. Hours say when someone is at work: what they are booked on is not changed. Whoever rosters; an assistant may ask, and a person applies it. (Extension tool from Rostering 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "lines": {
+            "maxItems": 14,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "days": {
+                  "minItems": 1,
+                  "maxItems": 7,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "mon",
+                      "tue",
+                      "wed",
+                      "thu",
+                      "fri",
+                      "sat",
+                      "sun"
+                    ]
+                  }
+                },
+                "starts": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "length": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 1440,
+                  "description": "Minutes from start to finish"
+                },
+                "breakMinutes": {
+                  "default": 0,
+                  "description": "Unpaid",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 600
+                }
+              },
+              "required": [
+                "days",
+                "starts",
+                "length"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "daysOff": {
+            "default": [],
+            "maxItems": 7,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "weekday": {
+                  "type": "string",
+                  "enum": [
+                    "mon",
+                    "tue",
+                    "wed",
+                    "thu",
+                    "fri",
+                    "sat",
+                    "sun"
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "tafe",
+                    "training",
+                    "rdo",
+                    "other"
+                  ]
+                }
+              },
+              "required": [
+                "weekday",
+                "reason"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": [
+          "account",
+          "lines"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "days": {
+                  "minItems": 1,
+                  "maxItems": 7,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "mon",
+                      "tue",
+                      "wed",
+                      "thu",
+                      "fri",
+                      "sat",
+                      "sun"
+                    ]
+                  }
+                },
+                "starts": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "length": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 1440,
+                  "description": "Minutes from start to finish"
+                },
+                "breakMinutes": {
+                  "default": 0,
+                  "description": "Unpaid",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 600
+                },
+                "id": {
+                  "type": "string"
+                },
+                "firstDate": {
+                  "type": "string"
+                },
+                "lastDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "days",
+                "starts",
+                "length",
+                "breakMinutes",
+                "id",
+                "firstDate",
+                "lastDate"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The hours that apply today"
+          },
+          "later": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "days": {
+                  "minItems": 1,
+                  "maxItems": 7,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "mon",
+                      "tue",
+                      "wed",
+                      "thu",
+                      "fri",
+                      "sat",
+                      "sun"
+                    ]
+                  }
+                },
+                "starts": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "length": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 1440,
+                  "description": "Minutes from start to finish"
+                },
+                "breakMinutes": {
+                  "default": 0,
+                  "description": "Unpaid",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 600
+                },
+                "id": {
+                  "type": "string"
+                },
+                "firstDate": {
+                  "type": "string"
+                },
+                "lastDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "days",
+                "starts",
+                "length",
+                "breakMinutes",
+                "id",
+                "firstDate",
+                "lastDate"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Hours set to start on a later date"
+          },
+          "daysOff": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "weekday": {
+                  "type": "string",
+                  "enum": [
+                    "mon",
+                    "tue",
+                    "wed",
+                    "thu",
+                    "fri",
+                    "sat",
+                    "sun"
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "tafe",
+                    "training",
+                    "rdo",
+                    "other"
+                  ]
+                }
+              },
+              "required": [
+                "weekday",
+                "reason"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Weekdays not worked that carry a reason"
+          },
+          "paidMinutes": {
+            "type": "number",
+            "description": "Paid minutes in a usual week"
+          }
+        },
+        "required": [
+          "account",
+          "lines",
+          "later",
+          "daysOff",
+          "paidMinutes"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.rostering.awayList",
+        "x.rostering.candidates",
+        "x.rostering.check",
+        "x.rostering.checklist",
+        "x.rostering.checklistRuns",
+        "x.rostering.differences",
+        "x.rostering.export",
+        "x.rostering.feed",
+        "x.rostering.hoursWeek",
+        "x.rostering.leaveBalances",
+        "x.rostering.leavePending",
+        "x.rostering.leaveTypes",
+        "x.rostering.me",
+        "x.rostering.mine",
+        "x.rostering.myAway",
+        "x.rostering.myBalances",
+        "x.rostering.myLeave",
+        "x.rostering.myPay",
+        "x.rostering.myPayPeriods",
+        "x.rostering.myTime",
+        "x.rostering.offers",
+        "x.rostering.patterns",
+        "x.rostering.payBases",
+        "x.rostering.people",
+        "x.rostering.periodTotals",
+        "x.rostering.periods",
+        "x.rostering.planCheck",
+        "x.rostering.qualifications",
+        "x.rostering.timeWaiting",
+        "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -167016,6 +170119,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -167037,6 +170141,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -167138,6 +170243,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -167159,6 +170265,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -167566,6 +170673,338 @@
         },
         "required": [
           "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "rostering"
+    },
+    {
+      "name": "x.rostering.undoException",
+      "description": "Take back an exception just added: the day goes back to the hours of its own it had (`was`, as addException answered), or to what the person usually works when it had none. Refused when the day has no hours of its own (`not_hours`). Whoever rosters; an assistant may ask, and a person applies it. (Extension tool from Rostering 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "was": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "startsAt": {
+                    "type": "string",
+                    "allOf": [
+                      {
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                      },
+                      {
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                      }
+                    ]
+                  },
+                  "endsAt": {
+                    "type": "string",
+                    "allOf": [
+                      {
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                      },
+                      {
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                      }
+                    ]
+                  },
+                  "breakMinutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 600
+                  }
+                },
+                "required": [
+                  "startsAt",
+                  "endsAt",
+                  "breakMinutes"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day's own hours before the exception; null when it had none"
+          }
+        },
+        "required": [
+          "account",
+          "date",
+          "was"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "removed"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.rostering.awayList",
+        "x.rostering.candidates",
+        "x.rostering.check",
+        "x.rostering.checklist",
+        "x.rostering.checklistRuns",
+        "x.rostering.differences",
+        "x.rostering.export",
+        "x.rostering.feed",
+        "x.rostering.hoursWeek",
+        "x.rostering.leaveBalances",
+        "x.rostering.leavePending",
+        "x.rostering.leaveTypes",
+        "x.rostering.me",
+        "x.rostering.mine",
+        "x.rostering.myAway",
+        "x.rostering.myBalances",
+        "x.rostering.myLeave",
+        "x.rostering.myPay",
+        "x.rostering.myPayPeriods",
+        "x.rostering.myTime",
+        "x.rostering.offers",
+        "x.rostering.patterns",
+        "x.rostering.payBases",
+        "x.rostering.people",
+        "x.rostering.periodTotals",
+        "x.rostering.periods",
+        "x.rostering.planCheck",
+        "x.rostering.qualifications",
+        "x.rostering.timeWaiting",
+        "x.rostering.uncovered",
+        "x.rostering.usualHours",
+        "x.rostering.week"
+      ],
+      "pack": "rostering"
+    },
+    {
+      "name": "x.rostering.usualHours",
+      "description": "One person's usual hours: the days they work each week, when each starts, its length and its unpaid break, hours set to start on a later date, and the weekdays they do not work that carry a reason (TAFE, training, a rostered day off). Whoever rosters. (Extension tool from Rostering 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "account"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "days": {
+                  "minItems": 1,
+                  "maxItems": 7,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "mon",
+                      "tue",
+                      "wed",
+                      "thu",
+                      "fri",
+                      "sat",
+                      "sun"
+                    ]
+                  }
+                },
+                "starts": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "length": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 1440,
+                  "description": "Minutes from start to finish"
+                },
+                "breakMinutes": {
+                  "default": 0,
+                  "description": "Unpaid",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 600
+                },
+                "id": {
+                  "type": "string"
+                },
+                "firstDate": {
+                  "type": "string"
+                },
+                "lastDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "days",
+                "starts",
+                "length",
+                "breakMinutes",
+                "id",
+                "firstDate",
+                "lastDate"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The hours that apply today"
+          },
+          "later": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "days": {
+                  "minItems": 1,
+                  "maxItems": 7,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "mon",
+                      "tue",
+                      "wed",
+                      "thu",
+                      "fri",
+                      "sat",
+                      "sun"
+                    ]
+                  }
+                },
+                "starts": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "length": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 1440,
+                  "description": "Minutes from start to finish"
+                },
+                "breakMinutes": {
+                  "default": 0,
+                  "description": "Unpaid",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 600
+                },
+                "id": {
+                  "type": "string"
+                },
+                "firstDate": {
+                  "type": "string"
+                },
+                "lastDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "days",
+                "starts",
+                "length",
+                "breakMinutes",
+                "id",
+                "firstDate",
+                "lastDate"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Hours set to start on a later date"
+          },
+          "daysOff": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "weekday": {
+                  "type": "string",
+                  "enum": [
+                    "mon",
+                    "tue",
+                    "wed",
+                    "thu",
+                    "fri",
+                    "sat",
+                    "sun"
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "tafe",
+                    "training",
+                    "rdo",
+                    "other"
+                  ]
+                }
+              },
+              "required": [
+                "weekday",
+                "reason"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Weekdays not worked that carry a reason"
+          },
+          "paidMinutes": {
+            "type": "number",
+            "description": "Paid minutes in a usual week"
+          }
+        },
+        "required": [
+          "account",
+          "lines",
+          "later",
+          "daysOff",
+          "paidMinutes"
         ],
         "additionalProperties": false
       },
@@ -168013,6 +171452,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -168034,6 +171474,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -168081,6 +171522,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -168102,6 +171544,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"

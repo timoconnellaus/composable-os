@@ -225,11 +225,13 @@ Working in parallel).
 
 - **Step 8** — not built — needs: a host rule for a free place (see Deviations) — Free trial booking
 
-- **Step 11** — in progress — branch `timoconnellaus/gym-crm-build` — The security review's seven fixes (ADR 1370 as amended after the review): who gets the first text without a yes, the Trash, a deleted card, the limit held as the text is written, sends left half done, consent answers read by people only, a guarded card move
+- **Step 11** — built — PR #1045 — The security review's seven fixes (ADR 1370 as amended after the review): who gets the first text without a yes, the Trash, a deleted card, the limit held as the text is written, sends left half done, consent answers read by people only, a guarded card move
 
-- **Step 9** — in progress — branch `timoconnellaus/gym-crm-build` — Docs, e2e and the site: the pack's overview and docs pages, the glossary, the site's card and `SITE.md`, and the three screens looked at 390 wide (a step's selects take the full row there). Not done: an end-to-end test of the journey in the running app
+- **Step 9** — built — PR #1045 — Docs, e2e and the site: the pack's overview and docs pages, the glossary, the site's card and `SITE.md`, and the three screens looked at 390 wide (a step's selects take the full row there). Not done: an end-to-end test of the journey in the running app
 
 - **Step 10** — built — commit 92cc73750 — One pack for every product (ADR 1370 as amended 2026-12-22): what moves a card is a record (`pipelines.move`) naming journey signals, followed by one automation on the new `signal` trigger; `journey.signals` lists what installed packs declare; Bookings declares `appointmentBooked`. The pack ships no board, source or starter: the gym's are setup entries in `products/gym/setup.ts` (six moves, four pipelines to start from, six sources), and its words are `products/gym/product.ts`'s. A plan is marked marketing or not by a person (migration 1952). `apps/runner/test/pipelines-second-product.test.ts` sets up a second product with its own pack's signal and no change to the pack
+
+- **Step 12** — built — PR #1049 — The six Pipelines screens follow the one rule for a form's fields (ADR 1317): only an optional field is marked, a required one carries its missing words inside a `Form`, and no button waits for a missing field. One way to reach a new enquiry is asked at Mobile. `packs/pipelines/test/blocks.dom.test.tsx` presses the source and enquiry forms
 
 ## Deviations
 

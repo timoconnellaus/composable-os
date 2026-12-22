@@ -256,8 +256,10 @@ on the public timetable under its own title, with no stream.
 - Undoing a move that made a day its own weekly class puts its time back; it stays its own row.
 - Opening the gym again leaves the classes the closure cancelled as cancelled.
 - A change from a date past the 57 days classes are made ahead is not previewed past them.
-- The form marks (`FieldNeed`) say required and optional; the shared rule that marks only
-  optional fields is not applied here yet.
+- The class, stream and closing forms follow the shared rule for a form's fields (ADR 1317):
+  only an optional field is marked, the button is never held back for a missing field, and each
+  missed field says what it needs. Their forms switch the browser's own check off, because the
+  weekly times' start time is still `required` for the browser in the shared part.
 
 **Next, in the order the click-through gives.** The list under "Not built" above: the filter by
 coach, dragging on a phone, the plan's bars and its link to the calendar, Undo after adding.

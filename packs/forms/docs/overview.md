@@ -141,7 +141,8 @@ Submissions, suggest the place `website`, which its settings are about too. Wher
 9. **A form on the website or in the app.** The client app draws `forms-form`'s `FormBlock` (or
    `forms-native-form`'s `FormScreen`) with the form's address and its hooks
    (`createFormsHooks` from `@composable-os/pack-forms/client`), and passes its Turnstile widget
-   for a public form.
+   for a public form. The host uses a Turnstile token up when it checks it, so after a send
+   that was not taken the block draws the widget afresh and sends only a token it got since.
 
 ## What is built
 

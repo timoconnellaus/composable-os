@@ -31,7 +31,6 @@ What a screen is built from, and the hand-written element each replaces:
 | `button` (`variant="link"`, `ghost`, `size="icon"`) | `<button>` |
 | `table` (`scroll={false}`, ours, in a scroller of its own) | `<table>` |
 | `field` (`Field`, `FieldLabel`, `FieldDescription`, `FieldError`, and `Form`) | a label, its control and its error line in a `div`; a `<form>` that checks its fields; "(optional)", an asterisk or `required` written by hand |
-| `field-need` (`FieldNeed`, ours: the grey word "required" or "optional" inside a `FieldLabel`, after its words) | "(optional)" typed into a label, or an asterisk |
 | `weekly-times` (`WeeklyTimes`, ours: one row per time with its days as buttons; `WeekdayButtons` for the days alone) | a select of days, or a list of days with a time each |
 | `side-dock` (`SideDock` around the page, `DockPanel` in it, ours; an `item-sheet` inside one docks too) | a sheet that hides the list, week or plan it is about: the page narrows instead, and a page under 960px wide gets the sheet |
 | `toggle-group` (`type="single"` or `"multiple"`), `toggle` | a row of buttons whose variant follows what is chosen |

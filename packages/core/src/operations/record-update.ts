@@ -29,6 +29,7 @@ import { leavingPublishWrites } from "../records/publish.ts";
 import { recordFileWrites } from "../records/record-files.ts";
 import { assertSlugsFree, redirectWrites } from "../records/slug.ts";
 import { resolveStateRequest } from "../records/states.ts";
+import { queueStillInState } from "../records/still-in-state.ts";
 import { type Mover, type TransitionOutcome, transitionTimeline } from "../records/transitions.ts";
 import { guardedStateTools } from "../records/trash-states.ts";
 import { assertUnique, foldUniqueValues } from "../records/unique.ts";
@@ -557,6 +558,8 @@ async function assertStillIn(
     .where("record_id", "=", id)
     .executeTakeFirst();
   ctx.write(guardStatement("unmoved", object.name, id, Number(row?.n ?? 0)));
+  // And a move that committed between the read of `stored` and that count.
+  queueStillInState(ctx, object, id, current);
 }
 
 /**
@@ -638,6 +641,8 @@ async function assertUnlocked(
     .where("record_id", "=", id)
     .executeTakeFirst();
   ctx.write(guardStatement("unmoved", object.name, id, Number(row?.n ?? 0)));
+  // And a move that committed between the read of `stored` and that count.
+  queueStillInState(ctx, object, id, stored[object.states.field]);
 }
 
 /**

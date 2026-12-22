@@ -935,6 +935,8 @@ export const screenManifestSchema = z
       .optional(),
     opens: z.array(z.string().max(80)).max(10).default([]),
     writes: z.array(z.string().max(81)).max(10).optional(),
+    // Other packs whose hooks the screen is given (ADR 1385).
+    uses: z.array(z.string().max(30)).max(5).optional(),
     record: z
       .object({
         object: z.string().min(1).max(81),
@@ -1465,6 +1467,7 @@ export function toManifest(extension: Extension): ExtensionManifest {
                   : {}),
                 opens: [...(screen.opens ?? [])],
                 ...(screen.writes?.length ? { writes: [...screen.writes] } : {}),
+                ...(screen.uses?.length ? { uses: [...screen.uses] } : {}),
                 ...(screen.page ? { page: { object: screen.page.object } } : {}),
                 ...(screen.record
                   ? {
@@ -1848,6 +1851,14 @@ export function screenIssues(m: ExtensionManifest): { path: string; message: str
       if (local === null || !Object.hasOwn(m.objects, local)) {
         add(`${path}.writes.${i}`, `"${object}" must be an object of this pack (${m.id}.<object>)`);
       }
+    });
+    const used = new Set<string>();
+    (screen.uses ?? []).forEach((pack, i) => {
+      const at = `${path}.uses.${i}`;
+      if (!EXTENSION_ID_RE.test(pack)) add(at, `"${pack}" is not a pack's id`);
+      else if (pack === m.id) add(at, "A screen is always given its own pack's hooks");
+      else if (used.has(pack)) add(at, `"${pack}" is named twice`);
+      used.add(pack);
     });
     if (screen.width === undefined) {
       add(

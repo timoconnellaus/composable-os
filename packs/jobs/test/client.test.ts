@@ -12,6 +12,7 @@ import {
   type ScheduleShift,
   VISIT_OBJECT,
   visitAt,
+  visitIsDone,
   visitLengths,
   visitOf,
   visitsBetween,
@@ -60,8 +61,13 @@ describe("the schedule's plain functions", () => {
       id: "vt_1",
       name: "Plumbing",
       minutes: 240,
+      pricing: null,
     });
     expect(visitTypeOf({ id: "vt_2", values: { name: "Quote" } }).minutes).toBeNull();
+    // The way it is priced, where Jobs settings gave it one.
+    expect(visitTypeOf({ id: "vt_3", values: { name: "Service", pricing: "fixed" } }).pricing).toBe(
+      "fixed",
+    );
   });
 
   it("offers two-hour windows on a date in the zone, and the lengths with the type's own", () => {
@@ -87,6 +93,18 @@ describe("the schedule's plain functions", () => {
     expect(visitAt({ ...at, title: "Leaking tap" }, visits)?.id).toBe("vis_2");
     expect(visitAt({ ...at, title: "Other" }, visits)?.id).toBe("vis_1");
     expect(visitAt({ ...at, startsAt: "2026-12-09T21:00:00Z" }, visits)).toBeNull();
+  });
+
+  it("draws a visit done when the crew marked it, and goes by the clock only with no record", () => {
+    const ended = "2026-12-09T22:00:00Z";
+    const now = "2026-12-10T00:00:00Z";
+    expect(visitIsDone({ state: "done" }, "2026-12-11T00:00:00Z", now)).toBe(true);
+    // Late and not marked: still to do.
+    expect(visitIsDone({ state: "booked" }, ended, now)).toBe(false);
+    expect(visitIsDone({ state: "on_site" }, ended, now)).toBe(false);
+    expect(visitIsDone(null, ended, now)).toBe(true);
+    expect(visitIsDone(null, ended, "2026-12-09T21:00:00Z")).toBe(false);
+    expect(visitIsDone(null, ended, null)).toBe(false);
   });
 
   it("makes a day's runs: one visit for its crew's places, one run a person, a shared visit in each", () => {
@@ -153,6 +171,8 @@ describe("the schedule's plain functions", () => {
       arrivalWindow: null,
       state: "booked",
       job: "job_1",
+      wholeDay: false,
+      span: null,
     });
   });
 
@@ -250,10 +270,16 @@ describe("hooks", () => {
   it("a client that reads but cannot schedule gets no booking or moving hooks", () => {
     const reader = ["record.list", "x.jobs.jobSummary"];
     const hooks = createJobsHooks(react, clientWith(reader)) as Record<string, unknown>;
+    // The rates and the fixed prices are lists too (stage 104 step 1).
     expect(Object.keys(hooks).sort()).toEqual([
+      "useCrewMembers",
+      "useCrews",
+      "useFixedPrices",
       "useJobStages",
       "useJobSummary",
       "useOpenJobs",
+      "useOrders",
+      "useRates",
       "useVisitTypes",
       "useVisits",
     ]);

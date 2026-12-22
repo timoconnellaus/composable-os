@@ -359,6 +359,9 @@ export const gym = defineProduct({
       // Team settings is the trades' page for Rostering's settings and duties; a gym sets them on
       // Settings, under Team.
       "rostering/settings",
+      // Hours is for a business whose people work the same hours every week (ADR 1389); a gym
+      // fills shifts on the Roster.
+      "rostering/hours",
     ],
     // A member's page (ADR 1000, U26): what they hold and what needs sorting, what they are booked
     // into (classes, appointments, event tickets), their training (programs, sessions, courses and

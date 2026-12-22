@@ -321,7 +321,11 @@ export function FormFields({
   Turnstile?: TurnstileWidget | undefined;
   sendLabel?: string;
 }) {
-  const [token, setToken] = useState<string | null>(null);
+  // The spam check's token, and the send count it was given at: the host uses a token up when it
+  // checks it, so after a send that was not taken the widget is drawn afresh (its `key`) and the
+  // old token is never sent again.
+  const [check, setCheck] = useState<{ at: number; token: string | null } | null>(null);
+  const token = check?.at === filler.refused ? check.token : null;
   const honeypot = useRef<HTMLInputElement>(null);
   const summary = useRef<HTMLDivElement>(null);
   const [tried, setTried] = useState(0);
@@ -395,7 +399,10 @@ export function FormFields({
       ))}
       {needsCheck ? (
         Turnstile ? (
-          <Turnstile onToken={setToken} />
+          <Turnstile
+            key={filler.refused}
+            onToken={(next) => setCheck({ at: filler.refused, token: next })}
+          />
         ) : (
           <p className="text-sm text-muted-foreground" role="note">
             This form cannot be sent from this page just now. Please try again later.

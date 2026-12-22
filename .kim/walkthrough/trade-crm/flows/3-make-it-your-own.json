@@ -1,0 +1,131 @@
+[
+  {
+    "name": "Make the board your own",
+    "description": "Jo renames a step on Quotes, adds one, removes one and says where its card goes, then makes the first follow-up text go out a day sooner, and saves.",
+    "steps": [
+      {
+        "wait": 2000
+      },
+      {
+        "click": "css:[data-jump='quotes']",
+        "pause": 2500
+      },
+      {
+        "type": "Called",
+        "into": "css:#steps-1",
+        "pause": 1500
+      },
+      {
+        "click": "Add step",
+        "pause": 1200
+      },
+      {
+        "type": "Final reminder",
+        "into": "css:#steps-3",
+        "pause": 1800
+      },
+      {
+        "click": "css:[aria-label='Remove Wants changes']",
+        "pause": 3000
+      },
+      {
+        "click": "css:[data-name='move cards to']",
+        "pause": 1200
+      },
+      {
+        "click": "css:[role='option'][data-arg='Called']",
+        "pause": 1500
+      },
+      {
+        "click": "css:[data-name='remove step']",
+        "pause": 3000
+      },
+      {
+        "click": "Follow-ups",
+        "pause": 2500
+      },
+      {
+        "click": "css:[data-name='when 1']",
+        "pause": 1500
+      },
+      {
+        "click": "css:[role='option'][data-arg='2d']",
+        "pause": 2500
+      },
+      {
+        "click": "Save pipeline",
+        "pause": 5000
+      }
+    ]
+  },
+  {
+    "name": "Start another board",
+    "description": "Jo starts a pipeline for winning agency and builder work from a template, then starts a blank one, names it and its steps, and saves.",
+    "steps": [
+      {
+        "wait": 2000
+      },
+      {
+        "click": "css:[data-jump='new']",
+        "pause": 2500
+      },
+      {
+        "click": "css:[data-name='template Agencies and builders']",
+        "pause": 2500
+      },
+      {
+        "click": "Follow-ups",
+        "pause": 2500
+      },
+      {
+        "click": "Save pipeline",
+        "pause": 2500
+      },
+      {
+        "click": "New pipeline",
+        "pause": 2000
+      },
+      {
+        "click": "css:[data-name='template Blank']",
+        "pause": 2000
+      },
+      {
+        "type": "Bathroom renovations",
+        "into": "css:#pipe-name",
+        "pause": 800
+      },
+      {
+        "type": "Site visit",
+        "into": "css:#steps-0",
+        "pause": 800
+      },
+      {
+        "click": "Add step",
+        "pause": 800
+      },
+      {
+        "type": "Quote sent",
+        "into": "css:#steps-1",
+        "pause": 800
+      },
+      {
+        "type": "Won",
+        "into": "css:#ends-0",
+        "pause": 800
+      },
+      {
+        "click": "Add ending",
+        "pause": 800
+      },
+      {
+        "type": "Lost",
+        "into": "css:#ends-1",
+        "pause": 1500
+      },
+      {
+        "click": "Save pipeline",
+        "pause": 4000
+      }
+    ]
+  }
+]

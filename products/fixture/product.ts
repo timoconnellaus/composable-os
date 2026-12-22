@@ -77,6 +77,7 @@ export const fixture = defineProduct({
         label: "Jobs",
         icon: "wrench",
         holds: [
+          { screen: "jobs/schedule" },
           { screen: "jobs/workOrders" },
           { screen: "jobs/texts" },
           { screen: "jobs/savedMessages" },
@@ -148,7 +149,15 @@ export const fixture = defineProduct({
       sales: { packs: ["deals", "leads"], lists: ["deals.pipeline", "deals.stage"] },
       jobs: {
         packs: ["jobs"],
-        lists: ["jobs.pipeline", "jobs.stage", "jobs.visittype", "jobs.rate"],
+        lists: [
+          "jobs.pipeline",
+          "jobs.stage",
+          "jobs.visittype",
+          "jobs.rate",
+          "jobs.price",
+          "jobs.crewteam",
+          "jobs.crewmember",
+        ],
       },
       bookings: {
         packs: ["bookings"],

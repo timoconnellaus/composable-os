@@ -19,6 +19,7 @@ import { jsonColumn } from "@composable-os/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import {
+  accountIsSupport,
   accountManages,
   accountMayDo,
   accountsOf,
@@ -109,6 +110,8 @@ function itemOf(args: {
   scheduled: Scheduled | undefined;
   mayDo: boolean;
   manages: boolean;
+  /** An account opened for support: it reads, and ticks nothing. */
+  support: boolean;
 }): DayItem {
   const { run, scheduled } = args;
   // A run keeps the due time it was made with; before it is made, the template's.
@@ -154,7 +157,7 @@ function itemOf(args: {
       args.isToday &&
       args.now < w.closes &&
       args.now >= w.opens &&
-      (args.mayDo || args.manages),
+      (args.mayDo || (args.manages && !args.support)),
   };
 }
 
@@ -248,6 +251,7 @@ export const checklistToday = defineOperation({
           scheduled: scheduled.get(run.checklist_id),
           mayDo: accountMayDo(me, doersOfRun(run)),
           manages,
+          support: accountIsSupport(me),
         }),
       ),
       ...pending.map((s) =>
@@ -261,6 +265,7 @@ export const checklistToday = defineOperation({
           scheduled: s,
           mayDo: accountMayDo(me, s.schedule.doers),
           manages,
+          support: accountIsSupport(me),
         }),
       ),
     ].sort(
@@ -285,6 +290,8 @@ interface DayStanding {
   doers: Doers;
   mayDo: boolean;
   manages: boolean;
+  /** The caller is an account opened for support: it reads, and ticks nothing. */
+  support: boolean;
 }
 
 /**
@@ -311,7 +318,18 @@ async function dayStanding(
   const doers = run ? doersOfRun(run) : (scheduled as Scheduled).schedule.doers;
   const mayDo = accountMayDo(me, doers);
   if (!manages && !(mayDo && isToday)) throw notThere(template, date);
-  return { account, zone: timezone, date, isToday, run, scheduled, doers, mayDo, manages };
+  return {
+    account,
+    zone: timezone,
+    date,
+    isToday,
+    run,
+    scheduled,
+    doers,
+    mayDo,
+    manages,
+    support: accountIsSupport(me),
+  };
 }
 
 const dayInput = {
@@ -361,6 +379,7 @@ export const checklistDay = defineOperation({
         scheduled: s.scheduled,
         mayDo: s.mayDo,
         manages: s.manages,
+        support: s.support,
       }),
       zone: s.zone,
       doers: s.manages ? await doersOf(ctx.db, s.doers) : null,
@@ -384,6 +403,13 @@ async function prepareDayTick(
 ) {
   const account = await personAtScreen(ctx, name);
   const s = await dayStanding(ctx, account, input.template, input.date);
+  // An account opened for support reads; every tick is the business's own staff's.
+  if (s.support) {
+    throw new ForbiddenError(
+      "An account opened for support reads checklists and does not tick them.",
+      { rule: "checklist_support_reads" },
+    );
+  }
   if (s.run && s.run.state !== "open") {
     throw new ConflictError(
       `This checklist is ${s.run.state === "done" ? "done" : "missed"}, so it does not change.`,

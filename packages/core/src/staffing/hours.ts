@@ -1,7 +1,9 @@
 // Open hours (stage 49 step 3, ADR 0762): when someone takes appointments, in core_staff_hours.
 // A weekly rule is read by wall clock in its zone, on the fly, as a regular time off is
 // (`regularOverlaps`), so 09:00 to 17:00 is eight hours on both sides of a clock change and 22:00
-// to 06:00 runs into the next day. Extra hours are a range of instants. What a range is open for
+// to 06:00 runs into the next day. Extra hours are a range of instants. Hours for one day (kind
+// `day`, ADR 1389) are a range of instants that stands in place of the weekly hours starting on
+// its local date. What a range is open for
 // is every kind of work, or the kinds it lists. Free times (step 4) subtract time off, claims and
 // rooms from these ranges; nothing here reads them.
 import { type CoreStaffHoursTable, jsonColumn } from "@composable-os/db";
@@ -60,9 +62,12 @@ function openFor(row: Pick<CoreStaffHoursTable, "only_for">, kind?: KindRef): bo
   return !only || !kind || only.some((k) => k.object === kind.object && k.id === kind.id);
 }
 
-/** One entry's open ranges that overlap `from`..`to` (unix seconds), unclipped. */
-function rangesOf(row: HoursRow, from: number, to: number): Range[] {
-  if (row.kind === "extra") {
+/**
+ * One entry's open ranges that overlap `from`..`to` (unix seconds), unclipped. A weekly entry
+ * open for every kind gives nothing for a local date in `replaced`: that day has hours of its own.
+ */
+function rangesOf(row: HoursRow, from: number, to: number, replaced: ReadonlySet<string>): Range[] {
+  if (row.kind === "extra" || row.kind === "day") {
     if (!row.starts_at || !row.ends_at) return [];
     const starts = Date.parse(row.starts_at) / 1000;
     const ends = Date.parse(row.ends_at) / 1000;
@@ -85,6 +90,9 @@ function rangesOf(row: HoursRow, from: number, to: number): Range[] {
     if (!days.has(isoWeekday(date))) continue;
     if (row.from_date && date < row.from_date) continue;
     if (row.until_date && date > row.until_date) continue;
+    // Hours for some kinds of work only (an appointment book's) are not a day's usual hours:
+    // a day's own hours leave them as they are.
+    if (replaced.has(date) && !row.only_for) continue;
     const starts = wallClockToInstant(wallClockOf(date, open), row.zone) / 1000;
     const ends =
       wallClockToInstant(
@@ -109,9 +117,13 @@ export function openRanges(
   kind?: KindRef,
 ): Range[] {
   if (!(to > from)) return [];
+  // A day with hours of its own: the person's weekly hours that start on it do not apply.
+  const replaced = new Set(
+    rows.flatMap((row) => (row.kind === "day" && row.from_date ? [row.from_date] : [])),
+  );
   const all = rows
     .filter((row) => openFor(row, kind))
-    .flatMap((row) => rangesOf(row, from, to))
+    .flatMap((row) => rangesOf(row, from, to, replaced))
     .map((r) => ({ starts: Math.max(r.starts, from), ends: Math.min(r.ends, to) }))
     .filter((r) => r.ends > r.starts)
     .sort((a, b) => a.starts - b.starts);

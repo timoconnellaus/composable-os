@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Classes set up in their streams, on the built staff timetable (stage 102): the Calendar and
-// Classes views, a class added inside its stream with no stream asked for, one row per time, every
-// field marked required or optional, the panel beside the page on a laptop with the title on one
+// Classes views, a class added inside its stream with no stream asked for, one row per time, only
+// an optional field marked and each missed field saying what it needs, the panel beside the page on a laptop with the title on one
 // line, and a sheet on a phone. Drawn from the block's preview, at the width a 1280 laptop leaves
 // the page beside the admin's menu, and at a phone's.
 //
@@ -156,12 +156,12 @@ try {
       await closure.getByText("Closed Sun 8 Mar").waitFor();
       await closure.getByRole("button", { name: "Open again" }).click();
       await sunday.waitFor({ state: "detached" });
-      // The gym closed for two days: every field says whether it is needed, and it asks first.
+      // The gym closed for two days: only the optional field is marked, and it asks first.
       await page.getByRole("button", { name: "Close the gym" }).click();
       await closure.getByRole("heading", { name: "Close the gym" }).waitFor();
       assert.deepEqual(
         (await closure.locator("label").allInnerTexts()).map((l) => l.replace(/\s+/g, " ").trim()),
-        ["From required", "Until required", "Reason optional"],
+        ["From", "Until", "Reason (optional)"],
         `the close form's fields ${at}`,
       );
       await closure.getByLabel("From").fill("2026-03-05");
@@ -291,16 +291,28 @@ try {
     await panel.getByRole("heading", { name: "New class" }).waitFor();
     await panel.getByText("Mobility", { exact: true }).waitFor();
     assert.equal(await panel.getByLabel("Stream").count(), 0, `a stream picker ${at}`);
-    // Every field says whether it must be filled, in the same grey words.
-    const needs = await panel.locator("[data-slot=field-need]").allTextContents();
+    // Only an optional field is marked (ADR 1317): Location, of the five.
     assert.deepEqual(
-      needs,
-      ["required", "required", "optional", "required", "required"],
-      `the fields' required and optional words ${at}`,
+      (await panel.locator("[data-slot=field-label]").allInnerTexts()).map((l) =>
+        l.replace(/\s+/g, " ").trim(),
+      ),
+      ["Name", "Days and times", "Location (optional)", "Class capacity", "First date"],
+      `the fields and their marks ${at}`,
     );
+    // The button is never held back: pressed with nothing filled, each missed field says what
+    // it needs, the caret goes to the first, and nothing is added.
     const addClass = panel.getByRole("button", { name: "Add class", exact: true });
-    assert.ok(await addClass.isDisabled(), `Add class with nothing filled ${at}`);
+    assert.ok(await addClass.isEnabled(), `Add class held back with nothing filled ${at}`);
+    await addClass.click();
+    await panel.getByText("Add a name").waitFor();
+    await panel.getByText("Choose the days", { exact: true }).waitFor();
+    await panel.getByText("Enter the class capacity").waitFor();
+    assert.ok(
+      await panel.getByLabel("Name").evaluate((el) => el === document.activeElement),
+      `the caret is not in the first missed field ${at}`,
+    );
     await panel.getByLabel("Name").fill("Deep stretch");
+    await panel.getByText("Add a name").waitFor({ state: "detached" });
     // A name a class that is on already has is refused before it is sent.
     await panel.getByLabel("Name").fill("morning mobility");
     await panel.getByText("Another class has this name").waitFor();
@@ -312,9 +324,17 @@ try {
     await panel.getByRole("button", { name: "Add a time" }).click();
     await panel.getByLabel("Starts 2").fill("18:00");
     await panel.getByRole("button", { name: "Wednesday" }).nth(1).click();
-    assert.ok(await addClass.isDisabled(), `Add class with no capacity ${at}`);
+    // Its times are filled, so their words have gone; the capacity's are still there.
+    await panel.getByText("Choose the days", { exact: true }).waitFor({ state: "detached" });
+    await panel.getByText("Enter the class capacity").waitFor();
+    // A number that is not whole says so, and is not sent.
+    await panel.getByLabel("Class capacity").fill("2.5");
+    await panel.getByText("Enter a whole number").waitFor();
+    await addClass.click();
+    await panel.getByLabel("Name").waitFor();
     await panel.getByLabel("Class capacity").fill("14");
-    assert.ok(await addClass.isEnabled(), `Add class once it is filled ${at}`);
+    await panel.getByText("Enter a whole number").waitFor({ state: "detached" });
+    await panel.getByText("Enter the class capacity").waitFor({ state: "detached" });
     await shot("3-new-class");
 
     if (!phone) {
@@ -354,12 +374,15 @@ try {
     await panel.getByRole("button", { name: "Close" }).first().click();
     await page.getByRole("button", { name: "Add stream" }).click();
     const addStream = panel.getByRole("button", { name: "Add stream" });
-    assert.ok(await addStream.isDisabled(), `Add stream with no name ${at}`);
+    await addStream.click();
+    await panel.getByText("Add a name").waitFor();
     await panel.getByLabel("Name").fill("mobility");
     await panel.getByText("Another stream has this name").waitFor();
+    // A name another stream has adds nothing.
+    await addStream.click();
+    await panel.getByLabel("Name").waitFor();
     await panel.getByLabel("Name").fill("Gymnastics");
     await panel.getByRole("radio", { name: "Sky blue" }).click();
-    assert.ok(await addStream.isEnabled(), `Add stream with a name ${at}`);
     await shot("5-new-stream");
     await addStream.click();
     await page.getByRole("status").getByText("Gymnastics added").waitFor();
@@ -379,7 +402,9 @@ try {
     await panel.getByLabel("Starts 1").fill("18:00");
     await panel.getByLabel("Change from").fill("2026-03-01");
     await panel.getByText("Choose today or later").waitFor();
-    assert.ok(await save.isDisabled(), `Save with a date that has passed ${at}`);
+    // A date that has passed changes nothing: no question is asked.
+    await save.click();
+    assert.equal(await page.getByRole("alertdialog").count(), 0, `a passed date was sent ${at}`);
     await panel.getByLabel("Change from").fill("2026-03-16");
     await save.click();
     const ask = page.getByRole("alertdialog");

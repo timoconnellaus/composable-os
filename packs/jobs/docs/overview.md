@@ -3,7 +3,7 @@ title: Jobs
 summary: Jobs and projects moving through pipelines of stages, with sites, visits booked with a crew who are never in two places at once, lines of what is quoted, added and used, variations, charge-out rates and a download of what is unbilled.
 stage: 39
 spec: docs/stages/39-jobs.md
-adrs: [0100, 0507, 0513, 0621, 0626, 0641, 0642, 0649, 0650, 0750, 0751, 0753, 0755, 0756, 0757, 0863]
+adrs: [0100, 0507, 0513, 0621, 0626, 0641, 0642, 0649, 0650, 0750, 0751, 0753, 0755, 0756, 0757, 0863, 1380, 1381, 1382, 1383]
 ---
 
 ## What it is for
@@ -56,6 +56,30 @@ roster as everyone's shifts.
   then approved, declined or withdrawn.
 - **Rate** (`jobs.rate`): a charge-out rate per hour (seeded Standard, After hours, Apprentice,
   with no price until the business sets one).
+- **Type of work**: a visit type, read as a row of the price list: its usual length, how it is
+  priced (**call-out, then by the hour**, a **fixed price** or **quote first**) and who does it
+  where it takes a licence. It holds no price, because a crew account reads visit types.
+- **How a job is priced**: a job says its type of work and how it is priced, which starts as the
+  type's own way and the office changes on one job (`setPricing`) until the customer accepts. The
+  way decides how the job is charged: call-out then by the hour is time and materials, a fixed
+  price and a quote are fixed price. `priceJob` writes the starting price as one draft line: the
+  business's call-out fee as a labour line that says what it includes (the out-of-hours fee for a
+  job **out of hours**), or the type of work's fixed price as an estimate line. The call-out
+  includes each person's first minutes on site, which labour drafted from time then leaves out. A quoted job gets
+  no line, since its quote carries the price. `jobPrice` says what the job comes to so far. Every
+  sum is in the pack (`packs/jobs/pricing.ts`); no screen does one (ADR 1383).
+- **Urgent**: a switch on a job. An urgent job is first in its group in the lists of jobs, and its
+  visits say so on the crew's day.
+- **Fixed price** (`jobs.price`): the price of a type of work charged at a fixed price, one for
+  each visit type. A crew account does not read it.
+- **Trade**: what the business does (plumbing and gas, electrical, painting and the rest), chosen
+  in the settings. Each trade has a word for its people and a list of the types of work a new
+  business of that trade starts with (`packs/jobs/trades.ts`).
+- **The trade settings** (`packs/jobs/settings.ts`): whether other businesses order work and which
+  kinds (agencies, strata managers, builders, insurers, facilities managers); how a time is first
+  asked for and a visit's window; how long a quote is valid, the usual deposit, payment in stages
+  and whether work off the quote waits for the customer; the call-out fee, the labour it includes
+  and the out-of-hours prices.
 
 ## How the pieces fit
 
@@ -66,6 +90,14 @@ roster as everyone's shifts.
   by an admin in person. Until quotes are built, the office records an acceptance with
   `recordAcceptance`: a person's own act, recorded as the office's, approving exactly the estimate
   lines the customer accepted.
+- **A crew follows its people's hours.** Booking a crew (`bookVisit`, `bookDays` with
+  `crewTeamId`) puts on its people who work that day, by the hours the host keeps for each
+  (`staffing.hours.list`): someone with usual hours and none that day is left off, and the answer
+  names them (`notWorking`). Someone with no hours set works every day; a person named by hand goes
+  whatever their hours; a crew nobody works that day is refused (`crew_not_working`).
+  `assignCrewTeam` puts a crew on a visit already booked by the same rule, all of them or none.
+  `crewDays` answers the same before anything is booked: who of each crew does not work each day
+  asked about, which the Book sheet shows on the crew's line.
 - **A crew moves with its visit.** Each crew place takes its visit's start, end, time zone and type
   from the host, in the visit's own write ([staffed](/reference/behaviours/#staffed)): moving a
   visit, by any path, moves its whole crew, and a move that would put anyone in two places at once
@@ -136,7 +168,10 @@ roster as everyone's shifts.
 
 1. **Take an enquiry.** `enquire` with a title, the customer and a site (an existing one, or a new
    address), on Trades unless another pipeline is named. A project names the Projects pipeline and
-   no site; its tasks are ordinary tasks linked to the job.
+   no site; its tasks are ordinary tasks linked to the job. The customer is a person on file, or a
+   new one (a first name with a mobile or an email): the host checks for someone already on file
+   and refuses with who (`possible_duplicates`, `person_exists`), and the call is sent again with
+   that person or with `confirmNew`. The office does this on the Schedule's New job form.
 2. **Estimate and accept.** Someone with prices adds estimate lines with `addLine`; when the
    customer agrees, the office calls `recordAcceptance` with how they agreed and the lines they
    accepted, and the job may move to Accepted in the same call.
@@ -167,18 +202,23 @@ lines, variations and rates; the Crew role; `jobs:manage`, `jobs:schedule`, `job
 `jobs:prices`; the jobs board, open jobs, my jobs, the schedule, upcoming visits and variations
 waiting views (the schedule a calendar of visits); tabs on a job, a visit, a site, a Person and an
 Organisation; New buttons for sites, visit types, rates, pipelines and stages, while jobs, visits,
-crew places, lines and variations are made by the tools; the default pipeline setting; and the
-tools `enquire`, `jobSummary`, `recordAcceptance`, `bookVisit`, `moveVisit`,
+crew places, lines and variations are made by the tools; the default pipeline setting and the
+trade settings; the price list's fields on a visit type and the fixed price record; a work order's number and spending limit
+beside its job; crews and
+their members, and a job booked for whole days (one visit a day, one bar); and the
+tools `enquire`, `jobSummary`, `recordAcceptance`, `bookVisit`, `bookDays`, `visitsToArrange`, `moveVisit`,
 `cancelVisit`, `assignCrew`, `removeCrew`, `myVisits`, `myJob`, `markOnTheWay`, `markOnSite`,
 `markDone`, `markMissed`, `addMaterial`, `addLine`, `editLine`, `approveLine`, `voidLine`,
 `proposeVariation`, `approveVariation`, `declineVariation`, `withdrawVariation`, `writeWorkDone`,
-`startApproval`, `startSignOff`, `unbilled` and `exportUnbilled`; the `variation` and `signoff`
+`startApproval`, `startSignOff`, `unbilled` and `exportUnbilled`; time on a job (ADR 1384): a job
+and a crew place declare stage 58's `workedOn`, `clockIn` and `clockOut` start and finish the
+caller's own time on a visit or a job, `jobTime` reads a job's time, and `draftLabour` turns its
+approved time into a draft labour line for each person at their rate, each entry on one line; the `variation` and `signoff`
 record points, their hold and copy, and the phone page on the desk address; its lines billable
 by stage 35's invoices; and the office's Work orders screen (stage 96): the open jobs by stage.
 
-Not in the code yet: clocking in and out, time on a job and labour lines from it; the customer's
+Not in the code yet: Start and Finish on the phone, a job's time on a screen; the customer's
 private link and approving or signing off in My account; access notes; notices to the customer
 and staff; photos and files; the office's other screens (a work order, properties, agencies, job
 reports, invoices, Jobs settings: generated and waiting on their wiring), the crew and My account
-screens; quotes made from a job; and
-labour lines covering time.
+screens; and quotes made from a job.

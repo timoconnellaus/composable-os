@@ -82,6 +82,9 @@ export default defineExtension({
       "media.list",
       "order.settings.get",
       "query.sql",
+      // The organisation's time zone: the weeks staff read lessons done by (`stats`), and the
+      // day a student's sessions start from.
+      "settings.get",
       // A review is shown under its writer's first name (reviewWrite), and read by everyone as
       // a person published it.
       "me.get",

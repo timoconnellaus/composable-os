@@ -183,6 +183,15 @@ describe("a set is logged once per person", () => {
   });
 });
 
+describe("who programs a member", () => {
+  it("a member's Today names who gave them their program", async () => {
+    const date = "2027-03-01";
+    await sessionFor(a, date);
+    const today = await run<{ coachName?: string }>("x.programs.today", { date }, as(a));
+    expect(today.coachName).toBe(admin.name);
+  });
+});
+
 describe("taking a set back", () => {
   it("its person takes it back, a retry changes nothing, and nobody else can", async () => {
     const sessionId = await sessionFor(a, "2027-10-11");

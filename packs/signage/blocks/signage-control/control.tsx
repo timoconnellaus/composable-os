@@ -8,6 +8,7 @@ import { formatClock, formatDay } from "@composable-os/client";
 import {
   computeTimer,
   configOf,
+  hostClock,
   type ScreenRow,
   type SignageHooks,
   setByLabel,
@@ -19,7 +20,7 @@ import {
   timerToggle,
   type ViewSummary,
 } from "@composable-os/pack-signage/client";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useMemo, useState } from "react";
 import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui-card/card.tsx";
@@ -57,6 +58,10 @@ export function ScreenControl({ signage }: { signage: ControlHooks }) {
   const screens = signage.useScreens();
   const data = screens.data;
   const now = Date.now();
+  // The host's time, from its last answer: a timer is started and paused by it, as a screen's is.
+  const hostNow = data?.now;
+  const hostAt = useMemo(() => hostClock(hostNow, Date.now()), [hostNow]);
+  const clock = () => hostAt(Date.now());
   const on =
     data?.screens.filter((s) => s.lastSeenAt && now - Date.parse(s.lastSeenAt) < ON_MS) ?? [];
   return (
@@ -82,7 +87,13 @@ export function ScreenControl({ signage }: { signage: ControlHooks }) {
       ) : null}
       <div className="grid gap-4 lg:grid-cols-2">
         {data?.screens.map((screen) => (
-          <ScreenCard key={screen.id} screen={screen} views={data.views} signage={signage} />
+          <ScreenCard
+            key={screen.id}
+            screen={screen}
+            views={data.views}
+            signage={signage}
+            clock={clock}
+          />
         ))}
       </div>
       {signage.usePair ? <PairForm usePair={signage.usePair} /> : null}
@@ -94,10 +105,13 @@ function ScreenCard({
   screen,
   views,
   signage,
+  clock,
 }: {
   screen: ScreenRow;
   views: ViewSummary[];
   signage: ControlHooks;
+  /** The host's time now, in milliseconds. */
+  clock: () => number;
 }) {
   const show = signage.useShow();
   const [error, setError] = useState<string | null>(null);
@@ -171,14 +185,23 @@ function ScreenCard({
           ))}
         </ToggleGroup>
         {showing?.view === TIMER ? (
-          <TimerControls args={showing.args as TimerArgs} put={(args) => put(TIMER, args)} />
+          <TimerControls
+            args={showing.args as TimerArgs}
+            put={(args) => put(TIMER, args)}
+            clock={clock}
+          />
         ) : null}
         {over?.view === TIMER ? (
           <div className="grid gap-2">
             <p className="text-sm">
               Timer running over it: <strong>{timerTitle(configOf(over.args))}</strong>
             </p>
-            <TimerControls args={over.args as TimerArgs} put={putOver} stop={() => putOver(null)} />
+            <TimerControls
+              args={over.args as TimerArgs}
+              put={putOver}
+              stop={() => putOver(null)}
+              clock={clock}
+            />
           </div>
         ) : null}
         {showing && typeof showing.args.page === "number" && showing.args.classTypeId ? (
@@ -252,14 +275,17 @@ function TimerControls({
   args,
   put,
   stop,
+  clock,
 }: {
+  /** The host's time now, in milliseconds: what a screen counts the timer against. */
+  clock: () => number;
   args: TimerArgs;
   put: (args: Record<string, unknown>) => void;
   /** Stopping one running over a view puts it away; on the screen itself, back to its setup. */
   stop?: () => void;
 }) {
-  const status = computeTimer(args, Date.now()).status;
-  const at = () => new Date().toISOString();
+  const status = computeTimer(args, clock()).status;
+  const at = () => new Date(clock()).toISOString();
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button

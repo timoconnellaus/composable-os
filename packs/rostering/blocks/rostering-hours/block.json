@@ -1,0 +1,30 @@
+{
+  "name": "rostering-hours",
+  "pack": "rostering",
+  "skin": "web",
+  "operations": [
+    "x.rostering.me",
+    "x.rostering.people",
+    "x.rostering.hoursWeek",
+    "x.rostering.usualHours",
+    "x.rostering.setUsualHours",
+    "x.rostering.addException",
+    "x.rostering.undoException"
+  ],
+  "files": ["hours.tsx", "forms.tsx", "LICENSE"],
+  "dependsOn": [
+    "ui-alert",
+    "ui-button",
+    "ui-field",
+    "ui-input",
+    "ui-item",
+    "ui-select",
+    "ui-side-dock",
+    "ui-table",
+    "ui-weekly-times"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-rostering": "*"
+  }
+}

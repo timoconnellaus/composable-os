@@ -308,7 +308,7 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
   const [hours, away, claims] = await Promise.all([
     sql<{
       account_id: string;
-      kind: "weekly" | "extra";
+      kind: "weekly" | "extra" | "day";
       weekdays: string | null;
       start_time: string | null;
       end_time: string | null;

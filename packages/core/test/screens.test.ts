@@ -92,6 +92,7 @@ const ROSTERERS = [
   "rostering/checklists",
   // Team home (stage 96 step 4): what waits on whoever approves.
   "rostering/home",
+  "rostering/hours",
   "rostering/patterns",
   "rostering/qualifications",
   "rostering/timeOff",
@@ -300,6 +301,21 @@ describe("screens.mine (ADR 0660)", () => {
         invokeByName("screens.mine", {}, { principal, db } as never),
       ).rejects.toMatchObject({ code: "unknown_operation" });
     }
+  });
+
+  it("a screen that reads another pack is listed only where that pack is installed (ADR 1385)", async () => {
+    const admin = await createUser("admin");
+    await install("jobs");
+    // Jobs' schedule reads the roster: Rostering is installed here.
+    expect(await mine(admin)).toContain("jobs/schedule");
+    await install("rostering", "disabled");
+    const without = await mine(admin);
+    expect(without).not.toContain("jobs/schedule");
+    // Its other screens need no other pack.
+    expect(without).toContain("jobs/workOrders");
+    await install("rostering");
+    expect(await mine(admin)).toContain("jobs/schedule");
+    await rawSql.run("DELETE FROM core_extensions WHERE id = 'jobs'");
   });
 
   it("a pack disabled, not installed or not shipped contributes nothing", async () => {

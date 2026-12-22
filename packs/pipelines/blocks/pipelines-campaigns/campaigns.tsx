@@ -23,8 +23,7 @@ import { useId, useState } from "react";
 import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
-import { FieldNeed } from "../ui-field-need/field-need.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { MessageWriter } from "../ui-message-writer/message-writer.tsx";
@@ -152,6 +151,7 @@ function NewCampaign({
   const [refused, setRefused] = useState<string | null>(null);
   const nameId = useId();
   const wordsId = useId();
+  const formId = useId();
 
   const list = pipelines.usePipelines();
   const boards = list.data?.items ?? [];
@@ -185,17 +185,13 @@ function NewCampaign({
 
   const why =
     step === "who"
-      ? !name.trim()
-        ? "Name the campaign"
-        : !named.length
-          ? "No one is on this step"
-          : ""
+      ? !named.length
+        ? "No one is on this step"
+        : ""
       : step === "message"
-        ? !words.trim()
-          ? "Write the message"
-          : preview.data?.tooLong
-            ? "Shorten the text"
-            : ""
+        ? preview.data?.tooLong
+          ? "Shorten the text"
+          : ""
         : !check.data
           ? ""
           : quietUntil
@@ -250,11 +246,16 @@ function NewCampaign({
         />
         {step === "who" && (
           <div className="grid gap-5 lg:grid-cols-2">
-            <div className="grid content-start gap-4">
-              <Field>
-                <FieldLabel htmlFor={nameId}>
-                  Campaign name <FieldNeed need="required" />
-                </FieldLabel>
+            <Form
+              id={formId}
+              className="grid content-start gap-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                setStep("message");
+              }}
+            >
+              <Field need="required" missing="Name the campaign">
+                <FieldLabel htmlFor={nameId}>Campaign name</FieldLabel>
                 <Input
                   id={nameId}
                   value={name}
@@ -264,9 +265,7 @@ function NewCampaign({
                 />
               </Field>
               <Field>
-                <FieldLabel>
-                  Send to <FieldNeed need="required" />
-                </FieldLabel>
+                <FieldLabel>Send to</FieldLabel>
                 <div className="flex flex-wrap gap-2">
                   <Select
                     value={pipeline?.id ?? ""}
@@ -310,7 +309,7 @@ function NewCampaign({
                   </Select>
                 </div>
               </Field>
-            </div>
+            </Form>
             <section className="grid content-start gap-2">
               <h2 className="flex items-center gap-2 text-sm font-medium">
                 On it now
@@ -339,29 +338,35 @@ function NewCampaign({
         )}
         {step === "message" && (
           <div className="grid gap-5 lg:grid-cols-2">
-            <Field>
-              <FieldLabel htmlFor={wordsId}>
-                Text <FieldNeed need="required" />
-              </FieldLabel>
-              <MessageWriter
-                alone
-                fieldId={wordsId}
-                value={words}
-                onValueChange={setWords}
-                label="Text"
-                placeholder="Write the text"
-                count={measureText(preview.data?.text ?? words)}
-                most={TEXTS_MOST}
-                many
-                onTakeOut={() => setWords(withoutOddCharacters(words))}
-                details={saved?.data?.details ?? [{ key: "first name" }]}
-                saved={(saved?.data?.items ?? []).map((s) => ({
-                  id: s.id,
-                  name: s.name,
-                  words: s.words,
-                }))}
-              />
-            </Field>
+            <Form
+              id={formId}
+              onSubmit={(event) => {
+                event.preventDefault();
+                setStep("check");
+              }}
+            >
+              <Field need="required" missing="Write the text" empty={!words.trim()}>
+                <FieldLabel htmlFor={wordsId}>Text</FieldLabel>
+                <MessageWriter
+                  alone
+                  fieldId={wordsId}
+                  value={words}
+                  onValueChange={setWords}
+                  label="Text"
+                  placeholder="Write the text"
+                  count={measureText(preview.data?.text ?? words)}
+                  most={TEXTS_MOST}
+                  many
+                  onTakeOut={() => setWords(withoutOddCharacters(words))}
+                  details={saved?.data?.details ?? [{ key: "first name" }]}
+                  saved={(saved?.data?.items ?? []).map((s) => ({
+                    id: s.id,
+                    name: s.name,
+                    words: s.words,
+                  }))}
+                />
+              </Field>
+            </Form>
             {shown && (
               <section className="grid content-start gap-2">
                 <div className="flex items-center gap-2">
@@ -475,7 +480,7 @@ function NewCampaign({
               Send text to {people(going.length)}
             </Button>
           ) : (
-            <Button disabled={!!why} onClick={() => setStep(step === "who" ? "message" : "check")}>
+            <Button type="submit" form={formId} disabled={!!why}>
               {step === "who" ? "Next: message" : "Next: check"}
             </Button>
           )}

@@ -539,3 +539,19 @@ export function durationStep(seconds: number, dir: 1 | -1): number {
   if (v < 600) return 30;
   return 60;
 }
+
+/**
+ * The host's time on a staff computer: its own clock, set right by the time the host gave
+ * (`hostNow`) when the computer's clock read `readAt`. A timer's start and pause are instants
+ * every screen counts from against the host's time, so the staff screen stamps them with this,
+ * never its own clock: a computer 30 seconds fast would start a timer 30 seconds in. Without a
+ * host time (an older host), the computer's clock as it is.
+ */
+export function hostClock(
+  hostNow: string | null | undefined,
+  readAt: number,
+): (localNow: number) => number {
+  const host = hostNow ? Date.parse(hostNow) : Number.NaN;
+  const offset = Number.isFinite(host) ? host - readAt : 0;
+  return (localNow) => localNow + offset;
+}

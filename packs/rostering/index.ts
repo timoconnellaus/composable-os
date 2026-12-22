@@ -59,6 +59,13 @@
 // the host's (the `checklists` declaration below); every checklist tool is a person's own.
 import { defineExtension } from "@composable-os/sdk";
 import {
+  addException,
+  hoursWeek,
+  setUsualHours,
+  undoException,
+  usualHours,
+} from "./hours-tools.ts";
+import {
   adjustBalance,
   approveLeave,
   approveTime,
@@ -138,6 +145,14 @@ const WEEKDAYS = [
   { value: "sun", label: "Sunday" },
 ];
 
+/** Why someone does not work a weekday, when a reason was given (stage 104 step 8). */
+const DAY_OFF_REASONS = [
+  { value: "tafe", label: "TAFE" },
+  { value: "training", label: "Training" },
+  { value: "rdo", label: "RDO" },
+  { value: "other", label: "Other" },
+];
+
 const COLOURS = ["slate", "red", "orange", "amber", "green", "teal", "blue", "violet", "pink"].map(
   (value) => ({ value, label: value[0]?.toUpperCase() + value.slice(1) }),
 );
@@ -177,6 +192,9 @@ export default defineExtension({
       "staffing.myPay.periods",
       "staffing.myPay",
       "staffing.me",
+      "staffing.hours.set",
+      "staffing.hours.clear",
+      "staffing.hours.list",
       "staffing.candidates",
       "staffing.people",
       "staffing.patterns",
@@ -428,6 +446,28 @@ export default defineExtension({
       },
       indexes: [["startsAt"], ["staff"], ["state", "startsAt"], ["series"]],
     },
+    // A day of the week someone does not work, with why (stage 104 step 8, ADR 1389): Liam's
+    // Thursdays at TAFE. Part of a person's usual hours and set with them. The reason is one
+    // of four plain kinds, not private words: staff who read records can read it, and nobody
+    // held to a role can (issue #1048: an object only its pack's tools write).
+    dayoff: {
+      label: "Day not worked",
+      plural: "Days not worked",
+      icon: "calendar-off",
+      titleField: "title",
+      description:
+        "A weekday someone does not usually work, and the reason when one was given (TAFE, " +
+        "training, a rostered day off). Set in the person's usual hours.",
+      navigation: "none",
+      fields: {
+        title: { type: "text", label: "Title" },
+        staff: { type: "user", label: "Person", required: true },
+        weekday: { type: "select", label: "Day", options: WEEKDAYS, required: true },
+        reason: { type: "select", label: "Reason", options: DAY_OFF_REASONS, required: true },
+      },
+      unique: [{ fields: ["staff", "weekday"] }],
+      indexes: [["staff"]],
+    },
   },
   views: {
     shifts: {
@@ -630,6 +670,11 @@ export default defineExtension({
   restricted: ["rostering:manage", "rostering:pay"],
   tools: {
     me,
+    usualHours,
+    setUsualHours,
+    hoursWeek,
+    addException,
+    undoException,
     week,
     mine,
     offers,
@@ -753,6 +798,16 @@ export default defineExtension({
       width: "narrow",
       place: { key: "team", order: 50 },
       opens: ["feed", "feedRotate"],
+    },
+    // Usual hours (stage 104 step 8, ADR 1389): for a business whose people work the same hours
+    // every week. A product shows it in place of the roster.
+    hours: {
+      label: "Hours",
+      block: "rostering-hours",
+      export: "Hours",
+      width: "wide",
+      place: { key: "team", order: 11 },
+      opens: ["hoursWeek", "usualHours", "setUsualHours", "addException", "undoException"],
     },
     patterns: {
       label: "Patterns",

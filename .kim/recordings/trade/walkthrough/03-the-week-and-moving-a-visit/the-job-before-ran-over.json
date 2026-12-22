@@ -1,0 +1,36 @@
+{
+  "name": "The job before ran over",
+  "description": "Sam is stuck at Enmore, so his next visit goes to Priya inside the same window.",
+  "before": [
+    {
+      "click": "css:[data-jump=\"day\"]"
+    }
+  ],
+  "steps": [
+    {
+      "wait": 2500
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 7000
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 2000
+    }
+  ],
+  "video": {
+    "seconds": 16.4,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-22T06:40:18.078Z",
+    "flow": "a19b3681b7e351624aa5ef4e77f8290d1458b717c1d5c17413a580522f70c242",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/241e05cde678e630.css": "241e05cde678e63095dd02276effd65fcc96611ab4193f878bd58e322da5d5fe",
+      "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/walkthrough/03-the-week-and-moving-a-visit.html": "64c89d6e004c86c10e4cf3cd4715b40167adabe0a97b66e049f67a45780cf579"
+    }
+  }
+}

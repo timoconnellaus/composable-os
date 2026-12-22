@@ -3092,6 +3092,29 @@ every call (`auditReads` on a read tool). It adds no rule. Its lines are `billab
 draft invoice. Time (stage 58 step 7), the customer's acceptance and link (steps 4 and 6) and
 screens (step 7) are to come.
 
+**A trade's settings and price list** (stage 104 step 1,
+[ADR 1380](adr/1380-a-trades-settings-and-price-list-in-jobs.md)). Jobs' typed settings
+(`packs/jobs/settings.ts`) say how a trade business works: its trade, whether other businesses
+order work and which kinds, how a time is asked for and a visit's window, quotes and deposits,
+the call-out fee and the out-of-hours prices. A type of work is a visit type with how it is
+priced (`pricing`) and the words for who does it (`doneBy`); a fixed price is its own record
+(`jobs.price`), because a crew account reads visit types and no price. The trades, with the word
+for their people and a starter list each, are data in the pack (`packs/jobs/trades.ts`) that the
+pack does not seed. The settings are stored and shown; what prices a job from them is step 2.
+
+**Crews and whole days** (stage 104 step 7, ADR 1381). A crew (`jobs.crewteam` and its
+`jobs.crewmember`s) records who usually goes out together; it grants nothing and a visit keeps no
+link to it. `bookVisit` and `bookDays` put a crew's usual people on a visit as crew places, so the
+host's rules on places are the only rules. The schedule's rows by crew and the bar of a job booked
+for whole days (one visit a day under one span) are worked out in the pack's client.
+
+**Time on a job** (stage 104 step 10, ADR 1384). A job and a crew place declare stage 58's
+`workedOn` (the place `partOf: "visit.job"`), so time is the host's time entries and Jobs holds no
+hours. `clockIn` and `clockOut` are the caller's own act; `draftLabour` turns a job's approved
+time into a draft labour line for each person at their rate (named, else their usual rate on
+`jobs.crewmember`, else the job's default). Each entry on a line is a `jobs.labourtime` record,
+unique while counted, so the database refuses an hour charged twice; voiding the line frees it.
+
 **Media** ([ADR 0444](adr/0444-media-the-editor-and-the-content-pack.md),
 `packages/core/src/operations/media.ts`, `packages/core/src/http/media.ts`). A base record,
 `media` (`core_media`, migration 0461): one original in R2 (`BLOBS`, `media/<id>`), its type read

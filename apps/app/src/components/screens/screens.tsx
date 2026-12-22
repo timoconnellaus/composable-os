@@ -38,6 +38,7 @@ import { EmptyState } from "#/components/empty-state";
 export { NotFoundPage } from "#/components/not-found";
 
 import type { CoreOutput } from "@composable-os/core";
+import { ADDRESS_RULES, addressLookup } from "#/lib/address-lookup";
 import { useLiveRefresh } from "#/lib/live";
 import { callOp } from "#/lib/operations";
 import { pointAt } from "#/lib/point";
@@ -121,6 +122,8 @@ type Loaded = {
   Component: ComponentType<Record<string, unknown>>;
   createHooks: (react: unknown, client: unknown) => unknown;
   calls: Readonly<Record<string, readonly string[]>>;
+  /** The other packs the screen reads (`uses`, ADR 1385): each one's hooks, by pack id. */
+  uses?: Readonly<Record<string, Pick<Loaded, "createHooks" | "calls">>>;
 };
 
 /**
@@ -147,6 +150,7 @@ function loadScreenCode(pack: string, key: string): Promise<Loaded | ComponentTy
                 Component: module.Component as Loaded["Component"],
                 createHooks: module.createHooks as Loaded["createHooks"],
                 calls: module.calls,
+                ...(module.uses ? { uses: module.uses as NonNullable<Loaded["uses"]> } : {}),
               }
             : null,
         )
@@ -168,6 +172,9 @@ export function preloadScreen(pack: string, key: string): Promise<void> {
     () => undefined,
   );
 }
+
+/** What a screen is given to ask for an address: the host's rules and its lookup (ADR 1690). */
+const ADDRESSES = { rules: ADDRESS_RULES, lookup: addressLookup };
 
 /**
  * Core's own staff screens (`pack: "core"`, `CORE_SCREENS` in screens.mine): the admin's own
@@ -366,24 +373,28 @@ function PackScreenView({
   }, [scope, screen.pack, screen.key]);
   // What the screen read and sent is held no longer than it is open.
   useEffect(() => () => forgetScreen(queryClient, scope), [queryClient, scope]);
-  const hooks = useMemo(
-    () =>
-      loaded
-        ? loaded.createHooks(
-            { useQuery: useScreenQuery, useMutation, useState, useEffect },
-            staffClient(loaded.calls as Record<string, HookCalls>, scope, () => {
-              // A refusal can mean a right was taken away: ask the host again at once, so a
-              // screen that is no longer theirs goes now, not when the cached list goes stale.
-              // Refusals that keep coming (retries, polling) ask at most once in a while.
-              const now = Date.now();
-              if (now - lastRefusalAsk < REFUSAL_ASK_MS) return;
-              lastRefusalAsk = now;
-              void queryClient.invalidateQueries({ queryKey: MY_SCREENS_KEY });
-            }),
-          )
-        : null,
-    [loaded, scope, queryClient],
-  );
+  const hooks = useMemo(() => {
+    if (!loaded) return null;
+    const react = { useQuery: useScreenQuery, useMutation, useState, useEffect };
+    const refused = () => {
+      // A refusal can mean a right was taken away: ask the host again at once, so a
+      // screen that is no longer theirs goes now, not when the cached list goes stale.
+      // Refusals that keep coming (retries, polling) ask at most once in a while.
+      const now = Date.now();
+      if (now - lastRefusalAsk < REFUSAL_ASK_MS) return;
+      lastRefusalAsk = now;
+      void queryClient.invalidateQueries({ queryKey: MY_SCREENS_KEY });
+    };
+    const make = (of: Pick<Loaded, "createHooks" | "calls">) =>
+      of.createHooks(react, staffClient(of.calls as Record<string, HookCalls>, scope, refused));
+    return {
+      own: make(loaded),
+      // The other packs the screen reads (`uses`, ADR 1385), over the same client and scope.
+      used: Object.fromEntries(
+        Object.entries(loaded.uses ?? {}).map(([pack, theirs]) => [pack, make(theirs)]),
+      ),
+    };
+  }, [loaded, scope, queryClient]);
   if (failed) {
     return (
       <EmptyState
@@ -396,7 +407,7 @@ function PackScreenView({
   }
   if (!loaded || !hooks) return <Skeleton className="h-48" aria-busy="true" />;
   const Screen = loaded.Component;
-  const props: Record<string, unknown> = { [screen.pack]: hooks };
+  const props: Record<string, unknown> = { ...hooks.used, [screen.pack]: hooks.own };
   // A record screen takes its record as the prop it declares; another screen, the one of its own
   // records it has open (`?record=`, the builder's program), as `recordId`.
   if (recordId) props[screen.record?.as ?? "recordId"] = recordId;
@@ -406,6 +417,8 @@ function PackScreenView({
   // pack places: the host decides each call, whatever the screen.
   props.texts = textsHooks;
   props.words = words;
+  // The host's rules and lookup for an address (ADR 1690), for a screen that asks for one.
+  props.addresses = ADDRESSES;
   return (
     <ScreenBoundary label={screen.label}>
       <div

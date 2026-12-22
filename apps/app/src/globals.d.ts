@@ -12,6 +12,13 @@ declare module "virtual:cos-screens" {
         Component: unknown;
         createHooks: unknown;
         calls: Readonly<Record<string, readonly string[]>>;
+        /** The other packs the screen reads (`uses`, ADR 1385): each one's hooks, by pack id. */
+        uses?: Readonly<
+          Record<
+            string,
+            { createHooks: unknown; calls: Readonly<Record<string, readonly string[]>> }
+          >
+        >;
       }>
     >
   >;
