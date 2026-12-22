@@ -361,7 +361,7 @@ describe("streams (test host)", () => {
     /** The host's recurring.change: a preview refusal per series, then the change. */
     function changing(
       booked: Record<string, { action: string; followers: number }[]>,
-      records: typeof RECORDS = RECORDS,
+      records: Record<string, Row[]> = RECORDS,
     ) {
       return createTestHost(bookings, {
         records,
