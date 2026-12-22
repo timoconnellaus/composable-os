@@ -13,6 +13,25 @@ pack the work of the stage that builds the operations. No such stage is specced.
 Nothing else is building them: no open pull request or branch touches these files, and
 `cloud/review-memberships` (PR 992) changes the staff dashboard only.
 
+## Since this note (22 December, later)
+
+- Step 1 below is built on branch `cloud/member-payments` (PR 1007): `subscription.payments`, a
+  read for a payer and staff of one subscription's paid periods and a failing payment (since when,
+  one period's price, when access stops). The provider's next try is still not held.
+- Working defaults, taken to keep the work moving and written in ADR 1750 (proposed, on that
+  branch). Each is the owner's to change:
+  - Notice on cancel is a product's setting in whole weeks, 0 by default; the gym sets 4. The
+    notice a member is held to is the one written on their subscription when they joined, so a
+    change never reaches people who joined under other terms.
+  - A member does not pause by themselves. The drawn Pause button is left out.
+  - The card is not stored or shown. The row is a "Change my card" button.
+- The generated views cannot be edited by hand (`design/tools/gen.mjs --check`), and FigCraft does
+  not run in a cloud thread. So before the blocks are wired, the gym file needs My membership
+  without Pause and without the card's details, and failed-payment words without a retry day.
+- The pack's hook for the new read is kept as a patch, not merged: a change to
+  `packs/memberships/client/` makes 26 docs pictures stale, so it goes in with the block change
+  that redraws them.
+
 ## Screen by screen
 
 | Screen (waiting file) | Drawn fact or action | The host today |
