@@ -662,6 +662,12 @@
       "hostInternal": true
     },
     {
+      "name": "subscription.cancelTerms",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
       "name": "subscription.change",
       "audiences": ["staff", "customer"],
       "risk": "write",
