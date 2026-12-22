@@ -82755,6 +82755,28 @@
               "additionalProperties": false
             }
           },
+          "glossary": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "one": {
+                  "type": "string"
+                },
+                "other": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "one",
+                "other"
+              ],
+              "additionalProperties": false
+            }
+          },
           "landing": {
             "type": [
               "string",
@@ -82880,6 +82902,7 @@
           "preset",
           "role",
           "places",
+          "glossary",
           "landing",
           "slices",
           "across",

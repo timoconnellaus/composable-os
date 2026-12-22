@@ -11,6 +11,7 @@ import {
   currentGlossary,
   type ObjectInfo,
   PRODUCT_VAR,
+  parseBespokeProduct,
   setDeployedProduct,
 } from "../src/index.ts";
 import type { MyPlaces } from "../src/operations/places.ts";
@@ -59,7 +60,9 @@ const describeVisit = async () => {
     label: object.label,
     plural: object.plural,
     host: field("host")?.label,
-    who: field("who")?.options?.choices?.map((choice) => choice.label),
+    who: (field("who")?.options?.choices as { label: string }[] | undefined)?.map(
+      (choice) => choice.label,
+    ),
   };
 };
 
@@ -135,5 +138,29 @@ describe("a pack's labels in the product's words", () => {
     expect(told).toContain('- "coach" (plural "coaches") for staff member (staff members).');
     setDeployedProduct({ [PRODUCT_VAR]: "fixture" });
     expect(assistantInstructions(input)).not.toContain("This business's words");
+  });
+});
+
+describe("a client's own product (bespoke)", () => {
+  const own = (glossary: unknown) => ({
+    id: "studio",
+    label: "Studio",
+    packs: [],
+    menu: {
+      places: [{ key: "today", label: "Today", icon: "sun", holds: [] }],
+      menus: { admin: ["today"] },
+    },
+    glossary,
+  });
+
+  it("keeps its own words for the platform's terms", () => {
+    const product = parseBespokeProduct(own({ customer: { one: "client", other: "clients" } }));
+    expect(product).toMatchObject({ glossary: { customer: { one: "client", other: "clients" } } });
+  });
+
+  it("is refused a word for something that is not a term", () => {
+    expect(parseBespokeProduct(own({ coach: { one: "coach", other: "coaches" } }))).toContain(
+      'its glossary is refused: "coach" is not a term',
+    );
   });
 });
