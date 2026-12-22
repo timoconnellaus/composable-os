@@ -2990,6 +2990,8 @@ export interface ProgramSetup {
   copiedFrom: string | null;
   /** A class program: every class of the week runs session 1 (stage 100). */
   sameSession: boolean;
+  /** A class program: its sessions are one list, each class taking the next (ADR 1680). */
+  inTurn: boolean;
 }
 
 export function programSetupOf(values: Record<string, unknown>): ProgramSetup {
@@ -3003,6 +3005,7 @@ export function programSetupOf(values: Record<string, unknown>): ProgramSetup {
     library: values.library === true,
     copiedFrom: typeof values.copiedFrom === "string" ? values.copiedFrom : null,
     sameSession: values.sameSession === true,
+    inTurn: values.inTurn === true,
   };
 }
 

@@ -35,6 +35,7 @@ import {
   ladderOf,
   lastUsedSets,
   levelExercises,
+  levelRx,
   levelSets,
   libraryState,
   newPrescription,
@@ -46,6 +47,7 @@ import {
   relettered,
   restText,
   roundsOf,
+  rxAfter,
   type Session,
   type SetTarget,
   savedToLibrary,
@@ -55,6 +57,7 @@ import {
   type WarmupContent,
   withItemRest,
   withLevelExercise,
+  withLevelRx,
   withLevelSets,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
@@ -75,6 +78,7 @@ import {
   MinusIcon,
   PlayIcon,
   PlusIcon,
+  QuoteIcon,
   RotateCwIcon,
   TimerIcon,
   TrendingUpIcon,
@@ -1571,6 +1575,7 @@ function LevelTable({
       exercise: ids[0] ?? "",
       name: ids.map((id) => lookup.exercise(id)?.name ?? "").join(joiner),
       sets: levelSets(item, l.level),
+      rx: levelRx(item, l.level),
     };
   });
   const pick = (level: number, exercise: ExerciseInfo) => {
@@ -1636,7 +1641,7 @@ function LevelTable({
                   {r.level}
                 </span>
               </TableCell>
-              <TableCell>
+              <TableCell className="whitespace-normal">
                 <Pressable
                   className="text-left text-base hover:underline"
                   press={{
@@ -1659,7 +1664,12 @@ function LevelTable({
                     "aria-label": t("gym.programs.builder.levelSets", { n: r.level }),
                   }}
                 >
-                  {cardSummary({ exercise: "", sets: r.sets }, inRounds).text}
+                  {
+                    cardSummary(
+                      { exercise: "", sets: r.sets, ...(r.rx ? { rx: r.rx } : {}) },
+                      inRounds,
+                    ).text
+                  }
                 </Pressable>
               </TableCell>
             </TableRow>
@@ -1699,6 +1709,18 @@ function LevelTable({
             {openLevel === r.level ? (
               <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={3}>
+                  <NoteLine
+                    icon={<QuoteIcon className="size-4" aria-hidden />}
+                    label={t("gym.programs.builder.rx")}
+                    value={r.rx}
+                    maxLength={160}
+                    onCommit={(text) =>
+                      onChange(
+                        withLevelRx(item, r.level, text),
+                        t("gym.programs.builder.levelRxChanged", { name, n: r.level }),
+                      )
+                    }
+                  />
                   <SetTable
                     sets={r.sets}
                     byRound={false}
@@ -1744,14 +1766,16 @@ function OpenCard({
   coachNote: boolean;
   onChange: (next: Prescription, label: string) => void;
 }) {
-  const setNote = (key: "note" | "coachNote", text: string) => {
+  const setNote = (key: "note" | "coachNote" | "rx", text: string) => {
     const { [key]: _was, ...rest } = p;
-    const words = text.trim();
-    const next: Prescription = words
-      ? key === "note"
-        ? { ...rest, note: words }
-        : { ...rest, coachNote: { text: words } }
-      : rest;
+    // An empty target saved as empty stays (no target shown); see rxAfter.
+    const words = key === "rx" ? rxAfter(p.rx, text) : text.trim() || undefined;
+    const next: Prescription =
+      words === undefined
+        ? rest
+        : key === "coachNote"
+          ? { ...rest, coachNote: { text: words } }
+          : { ...rest, [key]: words };
     onChange(next, t(`gym.programs.builder.${key}Changed`, { name }));
   };
   return (
@@ -1761,6 +1785,14 @@ function OpenCard({
         label={t("gym.programs.builder.note")}
         value={p.note ?? ""}
         onCommit={(text) => setNote("note", text)}
+      />
+      {/* The target in the coach's own words, shown on the gym's TV in place of the sets. */}
+      <NoteLine
+        icon={<QuoteIcon className="size-4" aria-hidden />}
+        label={t("gym.programs.builder.rx")}
+        value={p.rx ?? ""}
+        onCommit={(text) => setNote("rx", text)}
+        maxLength={160}
       />
       {coachNote || p.coachNote ? (
         <NoteLine
@@ -1989,12 +2021,14 @@ function NoteLine({
   value,
   onCommit,
   autoFocus,
+  maxLength,
 }: {
   icon: ReactNode;
   label: string;
   value: string;
   onCommit: (text: string) => void;
   autoFocus?: boolean;
+  maxLength?: number;
 }) {
   return (
     <div className="flex items-center gap-2 self-stretch text-muted-foreground">
@@ -2002,6 +2036,7 @@ function NoteLine({
       <Input
         key={value}
         autoFocus={autoFocus}
+        maxLength={maxLength}
         className="h-9 flex-1 border-transparent bg-transparent shadow-none"
         placeholder={label}
         aria-label={label}
