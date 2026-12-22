@@ -284,7 +284,7 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "operations/quote.ts": [1, WHY.documents],
   // A record coming back from the Trash (ADR 1340): its own document, read to write a deleted
   // record's replacement into it, after the restore's own checks of the caller.
-  "operations/record.ts": [1, WHY.write],
+  "operations/record-references.ts": [1, WHY.write],
   // Stage 79 step 12: a coach's basics read a note's link to its one Person, a part of the note
   // read through the seam's note scope (`visibleTable(ctx, "activity")`).
   "operations/person-basics.ts": [1, WHY.part],
