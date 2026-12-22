@@ -11,8 +11,9 @@ estate work), ADRs [0730](../adr/0730-quotes-invoices-and-credit-notes-as-core-r
 [1490](../adr/1490-one-quote-and-invoice-model-a-product-configures.md) (proposed with this spec).
 
 Status: **draft, not agreed** (2026-12-22). Design only: this spec changes no code. It was written
-from the code and the specs on `main`, with no interview. The five choices under "Choices for the
-owner" are open; each has a recommended answer the rest of the spec assumes. Build nothing from it
+from the code and the specs on `main`, with no interview. The five choices under "Choices for the owner" have not been answered by the owner. On 2026-12-22
+the recommended answer to each was taken as a **working default**, so the work can go to review;
+they are not the owner's decisions, and the owner can change any of them. Build nothing from it
 until the status says "spec agreed".
 
 ## Status
@@ -316,7 +317,9 @@ statements stay out of scope as stage 35 left them.
 
 ## Choices for the owner
 
-Each has a recommended answer, which the spec above assumes.
+Each has a recommended answer, which the spec above assumes. Working defaults (2026-12-22): the
+recommended answer to all five, taken to keep the work moving. None is the owner's decision. An
+answer from the owner replaces a default with a dated note here and in ADR 1490.
 
 1. **Who is the bill-to on agency work?**
    - **(Recommended) The agency, with the landlord named "on behalf of".** It matches trades.md
@@ -393,7 +396,7 @@ are amended). ADR 1490 with this spec; ADRs 1491 to 1499 are free for the build.
 
 - Written in one cloud session from the code and specs on `main` at `52f9f61`, with no interview.
   Nothing here is agreed, and no code, migration, `CONTEXT.md` entry or product skill was changed.
-- Next: the owner answers the five choices; the spec is corrected to the answers and its status
+- Next: the owner confirms or changes the five working defaults; the spec is corrected to the answers and its status
   set to "spec agreed"; ADR 1490 is accepted or amended; then `CONTEXT.md` gains "Customer's
   reference" and "On behalf of", and `skills/product-tradies` and `docs/domains/trades.md` point
   here for "Invoice to the agency on the landlord's behalf".

@@ -46,5 +46,6 @@ copy of the quote's lines, and the job's estimate lines taken as billable record
 
 ## Open
 
-The five choices in stage 129, "Choices for the owner". This ADR is amended, with a dated note,
+The five choices in stage 129, "Choices for the owner". Their recommended answers are working
+defaults from 2026-12-22, not the owner's decisions. This ADR is amended, with a dated note,
 when they are answered.
