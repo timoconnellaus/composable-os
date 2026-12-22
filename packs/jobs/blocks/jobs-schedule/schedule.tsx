@@ -147,7 +147,9 @@ export function Schedule({
       )}
       {refusal && <FieldError>{refusal}</FieldError>}
       <ScheduleWeek
-        key={shown.turn}
+        // A booking in another week opens that week; in the week shown, it is read again.
+        key={shown.from ?? "today"}
+        turn={shown.turn}
         rostering={rostering}
         jobs={jobs}
         {...(shown.from ? { from: shown.from } : {})}

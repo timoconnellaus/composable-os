@@ -143,16 +143,16 @@ missing. A screen counts as done only once it has been used in the running app.
 | A visit booked for a window or for whole days, refused where the crew is already booked (`bookVisit`, `bookDays`) | Done | |
 | Crews: a name, a vehicle, their people and who leads | Done | |
 | A visit moved, cancelled, its crew changed (`moveVisit`, `cancelVisit`, `assignCrew`) | Done | |
-| The tradie's own visits, and on the way, on site, done (`myVisits`, `markOnTheWay`, `markOnSite`, `markDone`) | Done | |
-| The week by crew, the day by crew, the Book sheet and the Move sheet, as blocks | Part | Seen as pictures only, never in the running app |
-| The schedule as a place in the office's menu | Part | Built: Jobs declares the Schedule screen, and a screen can now name the other packs it reads (ADR 1385). Not yet opened in the running app |
-| One Schedule page that joins them: the week, "Book a visit" choosing the job and the day, a visit pressed to move it, what was just booked or moved with its undo | Part | Built (`Schedule`, `jobs-schedule/schedule.tsx`) and looked at as a picture. The day by crew is not on it. Not yet used in the running app. The block's docs picture still shows the day: the Book sheet's generated view has an unused value the preview app's type check refuses, which is the generator's to fix |
+| The tradie's own visits, and on the way, on site, done (`myVisits`, `markOnTheWay`, `markOnSite`, `markDone`) | Done | Run against the app with the tradie's own sign-in (`jobs-crew-day`) |
+| The week by crew, the day by crew, the Book sheet and the Move sheet, as blocks | Part | The week and the Book sheet have run in the app (journey tests: a booking with its undo, a person taken off a visit). The Move sheet and the day by crew have been seen as pictures only |
+| The schedule as a place in the office's menu | Done | Schedule is the first tab of Jobs in the staff app, where Rostering is installed too (a screen names the other packs it reads, ADR 1385) |
+| One Schedule page that joins them: the week, "Book a visit" choosing the job and the day, a visit pressed to move it, what was just booked or moved with its undo | Part | Booking a waiting job and undoing it runs in the app (`apps/app/e2e/jobs-schedule.spec.ts`). Moving a visit from it has not been run there. The day by crew is not on it. On a week with nothing booked the button reads "Open Visits to arrange" and opens the same sheet, which is the drawn view's wording and wants the owner's eye |
 | A new customer and job typed in by the office | Not done | `enquire` makes all three and no screen calls it: the pack's client has no hook for it. The designed form (beside the page, with the shared name part) waits on pull request 964 |
 | The jobs waiting to be booked, where the office picks one | Part | "Book a visit" on the Schedule lists them. The "To arrange" screen of its own is not built |
 | The tradie's day on the phone (`jobs-native-my-day`) | Part | The block is built and pictured. It has never run in a phone app |
 | A Tradies phone app a tradie signs in to | Not done | A client's phone app is made from the template in the product's repository; none exists for Tradies |
 | A tradie moving their own visit from the phone | Not done | Moving is the office's (`jobs:schedule`). A one-person business holds every permission, so the tools allow it; the phone has no Move |
-| The office seeing a visit marked done on the week | Not done | Not checked |
+| The office seeing a visit marked done on the week | Part | The office's read of the visit says done (journey test `jobs-crew-day`). The week greys a visit by the clock, not by what the tradie marked |
 | Usual hours for each person (who works which days) | Not done | Step 8; waits on pull request 964. The Book sheet says who is already booked, not who is at work |
 | A text to the customer when a visit is booked or moved | Not done | Waits on the blanks a pack declares; not needed to start |
 

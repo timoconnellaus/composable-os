@@ -28,7 +28,7 @@ import {
   visitOf,
 } from "@composable-os/pack-jobs/client";
 import { type RosteringHooks, rosterRefusal } from "@composable-os/pack-rostering/client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FieldError } from "../ui-field/field.tsx";
 import { type Moved, MoveVisit, type MovingVisit } from "./move.tsx";
 import { WeekByPersonView } from "./week-view.tsx";
@@ -112,6 +112,7 @@ export function ScheduleWeek({
   rostering,
   jobs,
   from,
+  turn,
   choosing,
   onBook,
   onArrange,
@@ -125,6 +126,8 @@ export function ScheduleWeek({
   jobs?: Jobs;
   /** A date in the week to open on; this week in the business's zone by default. */
   from?: string;
+  /** Counts what the page did to the week (a booking, an undo): the week is read again on each. */
+  turn?: number;
   /** A visit to give its crew: a person pressed goes on it. */
   choosing?: Choosing | null;
   /** Book a visit (the Book a visit sheet). */
@@ -156,6 +159,14 @@ export function ScheduleWeek({
     { from: first, to: last ? addDays(last, 1) : last, zone: zoneNow },
     date !== "",
   );
+  const readAgain = () => {
+    void week.refetch?.();
+    void visits?.refetch?.();
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read again when the page says so, not when the queries change
+  useEffect(() => {
+    if (turn) readAgain();
+  }, [turn]);
   const listed = (visits?.data?.items ?? []).map(visitOf);
   const openVisit = opened ? visitAt(opened, listed) : null;
   const summary = jobs?.useJobSummary(openVisit?.job ?? null);
