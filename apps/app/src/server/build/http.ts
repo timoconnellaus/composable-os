@@ -5,7 +5,7 @@
 // operations (build.*), called like any other from the page. Framework-free so they are tested
 // directly.
 import type { Principal } from "@composable-os/auth";
-import { resolveActingUser } from "@composable-os/core";
+import { BUILD_OFF_MESSAGE, productHasBuild, resolveActingUser } from "@composable-os/core";
 import { z } from "zod";
 import { MAX_POINTED, pointedSchema } from "../../lib/point.ts";
 import { type BuildChat, type BuilderEnv, buildChat } from "./chat.ts";
@@ -42,6 +42,8 @@ async function caller(
 ): Promise<{ user: { id: string }; chat: BuildChat } | Response> {
   if (!principal) return problem(401, "Sign in to continue");
   if (!env.BUILDER) return problem(503, "The builder is not available on this deployment");
+  // The product's to turn off (ADR 1420): the address answers as one that does not exist.
+  if (!productHasBuild()) return problem(404, BUILD_OFF_MESSAGE);
   const user = await resolveActingUser(env.DB, principal);
   return { user, chat: buildChat(env) };
 }
