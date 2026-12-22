@@ -28,6 +28,7 @@ import {
   runAccountingDue,
   runAckDue,
   runAgreementsDue,
+  runCampaignsDue,
   runChecklistDue,
   runDuplicateCron,
   runFollowUpsDue,
@@ -572,6 +573,7 @@ export async function minuteTick(env: Env, at: Date) {
       deferredRuns: null,
       routineMessages: null,
       followUps: null,
+      campaigns: null,
       accounting: null,
     };
   }
@@ -721,6 +723,11 @@ export async function minuteTick(env: Env, at: Date) {
   const followUps = await minuteStep("follow-ups", () =>
     runFollowUpsDue({ db: env.DB, integrations: integrationRuntime(env) }, at.toISOString()),
   );
+  // Campaigns (stage 103 step 7, ADR 1370): what a campaign's own request did not send, a bounded
+  // number a minute, each person decided again at this moment. A quiet minute is one indexed read.
+  const campaigns = await minuteStep("campaigns", () =>
+    runCampaignsDue({ db: env.DB.query, integrations: integrationRuntime(env) }, at.toISOString()),
+  );
   // Accounting (stage 61 step 4, ADR 0882): the outbox's entries go to the books as the host, a
   // bounded number a minute, each once; from 02:00 in the business's zone the daily pass builds
   // the settled days. A quiet minute is one indexed read.
@@ -756,6 +763,7 @@ export async function minuteTick(env: Env, at: Date) {
     deferredRuns,
     routineMessages,
     followUps,
+    campaigns,
     accounting,
   };
 }

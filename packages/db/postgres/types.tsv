@@ -3135,3 +3135,17 @@ core_follow_up	settled_at	-	timestamptz	judgment	migration 1950 (stage 103 step 
 core_follow_up	settled_by	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
 core_follow_up	created_at	-	timestamptz	judgment	migration 1950 (stage 103 step 2): no SQLite column
 core_follow_up	updated_at	-	timestamptz	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_campaign	seq	-	bigint identity	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign	id	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign	name	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign	words	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign	sent_by	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign	sent_at	-	timestamptz	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign	created_at	-	timestamptz	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign_recipient	campaign_id	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign_recipient	person_id	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign_recipient	outcome	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign_recipient	reason	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign_recipient	detail	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign_recipient	text_id	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign_recipient	settled_at	-	timestamptz	judgment	migration 1953 (stage 103 step 7): no SQLite column

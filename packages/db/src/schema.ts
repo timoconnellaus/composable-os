@@ -2265,6 +2265,28 @@ export interface CoreFollowUpTable {
   updated_at: string;
 }
 
+/** Migration 1953 (stage 103 step 7, ADR 1370): one text written once for many people. */
+export interface CoreCampaignTable {
+  seq: Generated<number>;
+  id: string;
+  name: string;
+  words: string;
+  sent_by: string;
+  sent_at: string;
+  created_at: string;
+}
+
+/** Migration 1953: one person a campaign named, and what became of their text. */
+export interface CoreCampaignRecipientTable {
+  campaign_id: string;
+  person_id: string;
+  outcome: "pending" | "sending" | "sent" | "left_out" | "failed";
+  reason: Defaulted<string | null>;
+  detail: Defaulted<string | null>;
+  text_id: Defaulted<string | null>;
+  settled_at: Defaulted<string | null>;
+}
+
 /** Migration 1890 (stage 98 step 1, ADR 1320): one text to or from a person, whatever sent it. */
 export interface CoreTextMessageTable {
   seq: Generated<number>;
@@ -5598,6 +5620,8 @@ export interface CoreDatabase {
   core_text_message: CoreTextMessageTable;
   core_follow_up_plan: CoreFollowUpPlanTable;
   core_follow_up: CoreFollowUpTable;
+  core_campaign: CoreCampaignTable;
+  core_campaign_recipient: CoreCampaignRecipientTable;
   core_text_spend: CoreTextSpendTable;
   core_phone_check: CorePhoneCheckTable;
   core_contact_choice: CoreContactChoiceTable;

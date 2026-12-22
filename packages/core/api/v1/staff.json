@@ -24959,6 +24959,512 @@
       "invalidates": []
     },
     {
+      "name": "campaign.check",
+      "description": "Says, for each person a campaign names, whether its text would go to them now and as what words, or why they are left out: no mobile number, they asked for no texts, they have not said yes to offers by text, they have had this week's texts from follow-ups and campaigns, or the text is too long. Also each person's latest text, so someone already in a conversation is seen before sending. Sends nothing. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "people": {
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "format": "starts_with",
+              "pattern": "^per_.*"
+            }
+          },
+          "leaveOut": {
+            "default": [],
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "format": "starts_with",
+              "pattern": "^per_.*"
+            }
+          }
+        },
+        "required": [
+          "words",
+          "people"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "goes": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "left_out",
+                        "no_consent",
+                        "said_no",
+                        "stopped_texts",
+                        "no_number",
+                        "texts_off",
+                        "not_set_up",
+                        "too_long",
+                        "missing_detail",
+                        "child",
+                        "over_limit",
+                        "failed"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "why": {
+                  "description": "Why they are left out, in words",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "text": {
+                  "description": "The text as they would get it",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "texts": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "How many texts long it is for them"
+                },
+                "lastTextAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "recent": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "replied",
+                        "texted"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A text in the last two days: they replied last, or the business texted last"
+                }
+              },
+              "required": [
+                "personId",
+                "name",
+                "goes",
+                "reason",
+                "why",
+                "text",
+                "texts",
+                "lastTextAt",
+                "recent"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "goesTo": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "texts": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The most texts it is long for anyone"
+          },
+          "quietUntil": {
+            "description": "Quiet hours for texts: nothing goes until then",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "people",
+          "goesTo",
+          "texts",
+          "quietUntil"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "campaign.get",
+      "description": "One campaign: its name, words, who sent it and when, each person it named with whether the text went or why they were left out, and how many have replied or asked for no texts since. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^cmp_.*"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "words": {
+            "type": "string"
+          },
+          "sentAt": {
+            "type": "string"
+          },
+          "sentBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sent": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "pending": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "leftOut": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "replied": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "stopped": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Asked for no texts after it"
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "outcome": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "sent",
+                    "left_out",
+                    "failed"
+                  ]
+                },
+                "reason": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "left_out",
+                        "no_consent",
+                        "said_no",
+                        "stopped_texts",
+                        "no_number",
+                        "texts_off",
+                        "not_set_up",
+                        "too_long",
+                        "missing_detail",
+                        "child",
+                        "over_limit",
+                        "failed"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "why": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "replied": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "personId",
+                "name",
+                "outcome",
+                "reason",
+                "why",
+                "replied"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "words",
+          "sentAt",
+          "sentBy",
+          "sent",
+          "pending",
+          "leftOut",
+          "failed",
+          "replied",
+          "stopped",
+          "people"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "campaign.list",
+      "description": "Lists the campaigns sent, newest first: each one's name, words, who sent it and when, and how many people it went to, is still going to, left out and failed for. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                },
+                "sentAt": {
+                  "type": "string"
+                },
+                "sentBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sent": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "pending": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "leftOut": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "failed": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "words",
+                "sentAt",
+                "sentBy",
+                "sent",
+                "pending",
+                "leftOut",
+                "failed"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "campaign.send",
+      "description": "Sends a campaign: one text to each person named, as the staff member calling. Every person is decided at this moment (the number, a STOP, their yes to offers by text, two texts at most, the weekly limit shared with follow-ups); who cannot get it is left out and listed with why. Refused in quiet hours. It cannot be taken back. People only.",
+      "risk": "outbound",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "people": {
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "format": "starts_with",
+              "pattern": "^per_.*"
+            }
+          },
+          "leaveOut": {
+            "default": [],
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "format": "starts_with",
+              "pattern": "^per_.*"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "words",
+          "people"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sent": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "pending": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Still going: sent over the next minutes"
+          },
+          "leftOut": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "sent",
+          "pending",
+          "leftOut",
+          "failed"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "campaign.check",
+        "campaign.get",
+        "campaign.list"
+      ]
+    },
+    {
       "name": "capacity.get",
       "description": "How many places a record of an object with a capacity has left (a ticket type, a class). Staff get places, held (while someone pays), taken (paid), available, and the pool's numbers when the record draws on a parent's places. Customers and the public get only what the object shows: the number left, a low-stock warning, or available / sold out. A record something can wait for (a class) also says how many wait, never who, and when its waitlist stops moving people in, and until when a place taken now may be cancelled in time. With show exact, outsiders are also told how many places it has. Read-only; claims nothing.",
       "risk": "read",

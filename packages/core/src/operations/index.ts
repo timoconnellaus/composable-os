@@ -31,6 +31,7 @@ import { buildOperations } from "./build.ts";
 import { buildExtensionOperations } from "./build-extension.ts";
 import { buildPreviewOperations } from "./build-preview.ts";
 import { buildUsageOperations } from "./build-usage.ts";
+import { campaignOperations } from "./campaign.ts";
 import { capacityOperations } from "./capacity.ts";
 import { carerOperations } from "./carer.ts";
 import { checklistOperations } from "./checklist.ts";
@@ -172,6 +173,7 @@ export const coreOperations = [
   ...savedReplyOperations,
   ...textOperations,
   ...followUpOperations,
+  ...campaignOperations,
   ...textSavedOperations,
   ...exportOperations,
   ...recordOperations,

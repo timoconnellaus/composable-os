@@ -67,6 +67,7 @@ describe("the minute cron and the kill switch", () => {
       deferredRuns: null,
       routineMessages: null,
       followUps: null,
+      campaigns: null,
       accounting: null,
     });
     expect(await state(ids)).toEqual({ eventConsumed: false });
