@@ -194,6 +194,8 @@ export interface ProgramEdge {
   saved?: (() => void) | undefined;
   /** More of the ⋯ menu, under the program's name. */
   menu?: ReactNode;
+  /** False where the person may not read the gym's phases (a coach): none are asked for. */
+  phases?: boolean | undefined;
   /** Where "back" goes when it is not the list of programs: `Clients`, `Online`. */
   back?: string | undefined;
   /** The week and session it opens on (each from 0); left out, the first. */
@@ -263,7 +265,7 @@ export function ProgramPage({
 
   // --- What it reads ---
   const { progressions, warmups, library, lookup } = useSessionReads(programs, exercisesIn(layout));
-  const phases = usePhaseList(programs);
+  const phases = usePhaseList(programs, edge.phases !== false);
   const versions = programs.useVersions(programId);
   const offered = programs.usePublishOffered(programId);
   const publish = programs.usePublish();

@@ -125,8 +125,12 @@ const programsWords = (n: number) =>
   t(n === 1 ? "gym.classBuilder.oneProgram" : "gym.classBuilder.manyPrograms", { n });
 
 /** The phases, as `x.programs.phaseList` gives them. */
-export function usePhaseList(programs: Pick<ProgramsHooks, "usePhases">): PhaseInfo[] {
-  return programs.usePhases().data?.phases ?? [];
+export function usePhaseList(
+  programs: Pick<ProgramsHooks, "usePhases">,
+  /** Asked only of whoever may read them: a coach, who writes one person's programs, reads none. */
+  enabled = true,
+): PhaseInfo[] {
+  return programs.usePhases(enabled).data?.phases ?? [];
 }
 
 // --- PhaseLabel --------------------------------------------------------------------------------------

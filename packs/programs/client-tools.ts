@@ -6,6 +6,9 @@
 // numbered and done in order. A small group is one client: each person has an assignment of the
 // one program, and the tools write them together.
 //
+// They ask for `programs:clients`, which the coach role does not hold yet: whether a coach sees
+// this screen, and whose clients, is the owner's to decide (stage 101, choices left).
+//
 // Like the class tools, these delete nothing themselves: the host holds a tool's delete for a
 // person's approval, so each names what is left to delete and the person's own call deletes it.
 import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
@@ -245,7 +248,7 @@ export const clientProgram = defineTool({
       .describe("Sessions of the program cut short that will not be done: delete each"),
   }),
   risk: "bulk-write",
-  permission: "programs:assign",
+  permission: "programs:clients",
   async handler(input, ctx) {
     const client = await clientGet(ctx, input.clientId);
     if (!client.people.length) {
@@ -427,7 +430,7 @@ export const clientRefresh = defineTool({
     staleSessionIds: z.array(z.string()),
   }),
   risk: "bulk-write",
-  permission: "programs:assign",
+  permission: "programs:clients",
   async handler(input, ctx) {
     const entries = input.clientId
       ? await liveOf(ctx, input.clientId)
@@ -545,7 +548,7 @@ export const clientUndo = defineTool({
     removableProgramId: z.string().nullable(),
   }),
   risk: "write",
-  permission: "programs:assign",
+  permission: "programs:clients",
   async handler(input, ctx) {
     const mine = (await liveOf(ctx, input.clientId)).filter(
       (a) => text(a.values.program) === input.programId,
@@ -724,7 +727,7 @@ export const clients = defineTool({
     clients: z.array(clientOut.extend({ sessions: z.array(clientSession).optional() })),
   }),
   risk: "read",
-  permission: "programs:assign",
+  permission: "programs:clients",
   async handler(input, ctx) {
     const zone = await gymZone(ctx);
     const today = dateInZone(new Date(), zone);
@@ -805,7 +808,7 @@ export const clientDid = defineTool({
     ),
   }),
   risk: "read",
-  permission: "programs:coach",
+  permission: "programs:clients",
   async handler(input, ctx) {
     const client = await clientGet(ctx, input.clientId);
     const zone = await gymZone(ctx);

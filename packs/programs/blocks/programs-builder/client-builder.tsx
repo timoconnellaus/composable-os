@@ -33,7 +33,7 @@ import {
 
 export type ClientBuilderHooks = ProgramPageHooks &
   GiveHooks &
-  Pick<ProgramsHooks, "useClient" | "useClientDid" | "useClientRefresh">;
+  Pick<ProgramsHooks, "useClient" | "useClientDid" | "useClientRefresh" | "useProgramAccess">;
 
 const firstName = (name: string | null) => (name ?? "").trim().split(/\s+/)[0] ?? "";
 
@@ -93,6 +93,9 @@ export function ClientBuilder({
     }
   };
   const published = (programs.useVersions(programId).data?.items ?? []).some((v) => v.current);
+  // The gym's phases are staff's to read: a coach (who may not draft a program) reads none.
+  const access = programs.useProgramAccess([programId]);
+  const phases = access.isPending ? false : access.draft;
   const people = client?.people ?? [];
   const who = people.some((p) => p.id === chosen) ? chosen : (people[0]?.id ?? "");
   const theirs = did.data?.people.find((p) => p.personId === who) ?? null;
@@ -110,6 +113,7 @@ export function ClientBuilder({
         kind: "client",
         subtitle: client ? `${client.name} · ${length}` : length,
         loads: true,
+        phases,
         publish: false,
         back,
         startAt,
@@ -166,6 +170,7 @@ export function ClientBuilder({
         kind: "client",
         subtitle: `${kindWords("client")} · ${length}`,
         loads: true,
+        phases,
         publish: true,
         back,
         startAt,

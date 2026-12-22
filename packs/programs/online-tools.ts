@@ -81,7 +81,7 @@ export const onlineList = defineTool({
     ),
   }),
   risk: "read",
-  permission: "programs:assign",
+  permission: "programs:online",
   async handler(input, ctx) {
     const today = await gymToday(ctx);
     const records = input.programId
@@ -192,7 +192,7 @@ export const onlineStartWaiting = defineTool({
     waiting: z.number().describe("Still waiting"),
   }),
   risk: "bulk-write",
-  permission: "programs:assign",
+  permission: "programs:online",
   async handler(input, ctx) {
     const today = await gymToday(ctx);
     const held = await all(
@@ -260,7 +260,7 @@ export const keyDateSet = defineTool({
     started: z.number().describe("Programs this person was waiting to start, now started"),
   }),
   risk: "write",
-  permission: "programs:assign",
+  permission: "programs:online",
   async handler(input, ctx) {
     const kept = await list(ctx, KEYDATE, {
       filter: and(
