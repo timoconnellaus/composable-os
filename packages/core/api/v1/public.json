@@ -2,6 +2,160 @@
   "version": "v1",
   "operations": [
     {
+      "name": "address.pick",
+      "description": "The parts of an address a person picked from address.suggest: its lines, city, region, postcode and country, in the shape every address is stored in. Give the same session as the suggest calls. A null address with a status other than ok means the parts are typed by hand. Read-only: it saves nothing.",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{8,300}$",
+            "description": "A suggestion's id"
+          },
+          "session": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]{8,300}$",
+            "description": "A random id for this one address (a version 4 UUID), made where it is typed: the same for every suggest call and the pick that ends them, and a new one for the next address."
+          },
+          "language": {
+            "description": "The language for a suggestion's words (BCP-47): en-AU",
+            "type": "string",
+            "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$"
+          }
+        },
+        "required": ["id", "session"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["ok", "off", "limited", "unavailable"],
+            "description": "ok: the provider answered. off: this host has no address lookup. limited: too many lookups for now. unavailable: the provider could not answer. For all but ok, type the address."
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "line1": {
+                    "type": ["string", "null"]
+                  },
+                  "line2": {
+                    "type": ["string", "null"]
+                  },
+                  "city": {
+                    "type": ["string", "null"]
+                  },
+                  "region": {
+                    "description": "The region's code where the host has the country's list (NSW), else its name",
+                    "type": ["string", "null"]
+                  },
+                  "postalCode": {
+                    "type": ["string", "null"]
+                  },
+                  "country": {
+                    "description": "ISO 3166-1 alpha-2: AU",
+                    "type": ["string", "null"]
+                  }
+                },
+                "required": ["line1", "line2", "city", "region", "postalCode", "country"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["status", "address"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "address.suggest",
+      "description": "Addresses that match what a person has typed so far, for an address field: up to five, each with an id to give address.pick. An empty list with a status other than ok means the address is typed by hand (no lookup on this host, too many lookups for now, or the provider could not answer); it is never an error. Suggestions are for showing while the person types and are not to be kept. Read-only.",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200,
+            "description": "What is typed so far"
+          },
+          "session": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]{8,300}$",
+            "description": "A random id for this one address (a version 4 UUID), made where it is typed: the same for every suggest call and the pick that ends them, and a new one for the next address."
+          },
+          "countries": {
+            "description": "Look only in these countries (ISO codes): the business's own, or a delivery's",
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 2
+            }
+          },
+          "language": {
+            "description": "The language for a suggestion's words (BCP-47): en-AU",
+            "type": "string",
+            "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$"
+          }
+        },
+        "required": ["input", "session"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["ok", "off", "limited", "unavailable"],
+            "description": "ok: the provider answered. off: this host has no address lookup. limited: too many lookups for now. unavailable: the provider could not answer. For all but ok, type the address."
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "main": {
+                  "type": "string",
+                  "description": "12 Smith Street"
+                },
+                "detail": {
+                  "type": "string",
+                  "description": "Richmond VIC, Australia"
+                }
+              },
+              "required": ["id", "main", "detail"],
+              "additionalProperties": false
+            }
+          },
+          "attribution": {
+            "description": "Whose suggestions these are, shown with the list as it is: Google Maps",
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["status", "suggestions", "attribution"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "agreement.guestVersions",
       "description": "The words a visitor buying without an account is asked to agree to: each version named (by the versionId of an agreements_due refusal from a buying call), as it will be recorded: its title, body, tick label, health questions and how it is agreed to. Only the version in effect of a live document attached somewhere and asked of everyone; any other id (an older version, one scheduled for later) is left out. The business's text, never anyone's personal data. Read-only.",
       "risk": "read",

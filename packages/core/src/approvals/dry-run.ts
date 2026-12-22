@@ -131,6 +131,8 @@ const CONTEXT_KEYS = {
   personCodes: "data",
   // Outside calls only (stage 29, ADRs 0722 and 0725): never on a staff call a dry run makes.
   intake: "runtime",
+  // The address lookup (ADR 1690): an outside call that can cost money, refused in a dry run.
+  addresses: "runtime",
   callingTool: "data",
   anonymise: "data",
   // Outside calls only (ADR 0940): a code check's wrong-guess count (it writes the database: every method is
@@ -175,6 +177,7 @@ const RUNTIMES = {
   hostMail: { label: "the host's mail", reads: ["signInMailProblem"] },
   widgetCache: { label: "the dashboard cache", reads: ["get"] },
   intake: { label: "the spam check", reads: [] },
+  addresses: { label: "the address lookup", reads: [] },
   guesses: { label: "the wrong-code count", reads: [] },
 } as const satisfies Record<RuntimeKey, { label: string; reads: readonly string[] }>;
 

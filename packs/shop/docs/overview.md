@@ -90,7 +90,8 @@ about too. Where they sit is the client's preset's (the gym's Shop), each place 
    client, the shop page (`shop-items`) shows the items as tiles linked to their pages; the item
    page (`shop-item`) has a choice for each option, how many, and "Add to basket", which keeps the
    variant on the buyer's device; the basket (`shop-basket`) is priced with `order.quote`; checkout
-   (`shop-checkout`) asks how it gets to them (posted or collected), the address for post, their
+   (`shop-checkout`) asks how it gets to them (posted or collected), the address for post (the one
+   address field, which suggests addresses as they are typed when the app passes the host's lookup), their
    email when they are not signed in and anything to agree to first, then `order.start` holds the
    stock and `order.checkout` opens the provider's page. Paying there sells it and makes the
    shipment; the page they come back to (`OrderPlaced`) shows the order's real state and empties

@@ -219,7 +219,11 @@ export const addressSuggest = defineOperation({
     const lookup = ctx.addresses;
     const admitted = await admitLookup(ctx, lookup);
     if (admitted !== "ok" || !lookup) {
-      return { status: admitted === "ok" ? "off" : admitted, suggestions: [], attribution: null };
+      return {
+        status: admitted === "ok" ? ("off" as const) : admitted,
+        suggestions: [],
+        attribution: null,
+      };
     }
     const suggestions = await lookup.provider.suggest({
       input: input.input,
@@ -227,8 +231,10 @@ export const addressSuggest = defineOperation({
       countries: input.countries ?? [],
       language: input.language,
     });
-    if (!suggestions) return { status: "unavailable", suggestions: [], attribution: null };
-    return { status: "ok", suggestions, attribution: lookup.provider.attribution };
+    if (!suggestions) {
+      return { status: "unavailable" as const, suggestions: [], attribution: null };
+    }
+    return { status: "ok" as const, suggestions, attribution: lookup.provider.attribution };
   },
 });
 
@@ -262,10 +268,12 @@ export const addressPick = defineOperation({
     const lookup = ctx.addresses;
     const admitted = await admitLookup(ctx, lookup);
     if (admitted !== "ok" || !lookup) {
-      return { status: admitted === "ok" ? "off" : admitted, address: null };
+      return { status: admitted === "ok" ? ("off" as const) : admitted, address: null };
     }
     const address = await lookup.provider.pick(input.id, input.session, input.language);
-    return address ? { status: "ok", address } : { status: "unavailable", address: null };
+    return address
+      ? { status: "ok" as const, address }
+      : { status: "unavailable" as const, address: null };
   },
 });
 

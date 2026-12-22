@@ -933,6 +933,13 @@ and the vendored interface, kit and the gatekeepers no product used (Slack, Slac
 ZoomInfo, web search, accounting, the booking system) are deleted (ADR 1310 decision 29). Extension
 code never reaches the network directly.
 
+A few calls are the host's own and not a connection's, each with a key only the host holds and a
+fake for local work: the Turnstile check, Cloudflare Stream, the models, and the **address
+lookup** ([ADR 1690](adr/1690-one-address-field-completed-by-a-lookup.md)). The address lookup is
+Google Places asked by `address.suggest` and `address.pick` for the one address field, behind a
+per-caller limit and a day limit per business, with `GOOGLE_MAPS_API_KEY` set as described in
+[`address-lookup-runbook.md`](address-lookup-runbook.md). No extension code is given it.
+
 Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
 [ADR 0114](adr/0114-own-gatekeepers-pickers-and-host-modules.md)):
 

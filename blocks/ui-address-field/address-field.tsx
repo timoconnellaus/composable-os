@@ -302,10 +302,7 @@ function AddressField({
         </FieldLegend>
       ) : null}
       <FieldGroup className="gap-3">
-        <Field
-          className="gap-1"
-          {...(required ? { need: "required", missing: "Add an address" } : {})}
-        >
+        <Field className="gap-1" need={required ? "required" : undefined} missing="Add an address">
           <FieldLabel>Address</FieldLabel>
           <div className="relative">
             <Input
@@ -428,7 +425,8 @@ function AddressField({
         {without.includes("country") ? null : (
           <Field
             className="gap-1"
-            {...(required ? { need: "required", missing: "Choose a country" } : {})}
+            need={required ? "required" : undefined}
+            missing="Choose a country"
           >
             <FieldLabel>Country</FieldLabel>
             <CountryPicker
