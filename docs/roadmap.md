@@ -387,3 +387,12 @@ Every part in the design library gets its code part, in `packages/ui` or `blocks
 | --- | --- | --- | --- |
 | 95 | The shared parts, from the design library | Each library part linked to its code part (FigCraft's Code Connect; the repository's `figcraft.connect.json` until the design files are free), its variants checked against the part's props; the styles check (fills, strokes, corners, padding, gap, sizes, fonts, by variable name); the pictures check (FigCraft's `inspect.compare` against the part drawn, within a tolerance); a generator from the design to code in the house style; the charts, the slice shell, the Tradies queue, record and schedule parts, the gym's builder parts and the phone's parts built; the app's parts moved to `packages/ui`; the list of known differences emptied ([ADR 1210](adr/1210-design-and-code-kept-in-step-by-three-checks.md); [spec](stages/95-the-shared-parts-from-the-design-library.md)) | spec agreed (owner, 2026-12-09) |
 | 96 | The screens, from the designs | Every chosen frame of the Tradies and gym files (593 frames, 49 screens) generated into its pack's block from the frame's page, its data named in the design by the operation's field and its rows mapped over data, wired to the operations that exist, and checked against each frame at 5% or less; a screen whose operations do not exist generated with fixtures into `apps/screens/waiting/` until its pack's stage; words regenerated when stage 94 lands ([ADR 1220](adr/1220-screens-generated-from-their-frames.md); [spec](stages/96-the-screens-from-the-designs.md), [inventory](stages/assets/96/screens.md)) | spec agreed (owner, 2026-12-10) |
+
+## Stage 105: review on the real screen
+
+The owner reviews the running app by pointing at what is wrong; each comment reaches the agent with
+the names of what it is about ([ADR 1331](adr/1331-every-element-names-what-it-shows.md)).
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 105 | Review on the real screen | Every element named from metadata (`data-cos`: screen, form, field, action, row, block), replacing `data-testid`; a general Feedback pack (comments with their names, picture, width, theme, role, errors and address; open, seen, working on it, fixed, done; threads, a reply that asks waiting for the owner; wait over MCP); review mode in the web app on local development and staging; `cos review` with hooks as kim's; then the phone ([spec](stages/105-review-on-the-real-screen.md)) | spec agreed (owner, 2026-12-16) |

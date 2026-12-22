@@ -1,0 +1,66 @@
+{
+  "name": "Add a class at two times",
+  "description": "From inside the Mobility stream, adds Morning Mobility on Mondays at 6am and 6pm, then finds both on the calendar.",
+  "before": [
+    {
+      "click": "Morning Mobility Mon 9:30 am"
+    },
+    {
+      "type": "Morning mobility",
+      "into": "Name"
+    },
+    {
+      "click": "Done"
+    },
+    {
+      "wait": 5500
+    }
+  ],
+  "steps": [
+    {
+      "click": "Add a class to Mobility",
+      "pause": 1200
+    },
+    {
+      "type": "Morning Mobility",
+      "into": "Name"
+    },
+    {
+      "click": "Add a time"
+    },
+    {
+      "type": "18:00",
+      "into": "Starts",
+      "nth": 2,
+      "pause": 1400
+    },
+    {
+      "click": "Add class",
+      "in": "Morning Mobility",
+      "pause": 1200
+    },
+    {
+      "click": "Calendar",
+      "pause": 1800
+    },
+    {
+      "click": "2 later on Monday",
+      "pause": 700
+    },
+    {
+      "scroll": "Morning Mobility Mobility 6:00 pm",
+      "pause": 1000
+    }
+  ],
+  "video": {
+    "seconds": 18.9,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-17T21:21:38.545Z",
+    "flow": "bffac3ac7920762459b00bdd03e5d3f4b9454213082ff1d7c21e077c7ea24f68",
+    "files": {
+      "mockups/gym/classes-changes/set-up-a-class-click-through.html": "381062f668d93a96746e70d776a9c2199174a09e9d6fc98794163b01415a758c",
+      "mockups/gym/classes-changes/set-up-a-class-click-through.js": "2731b4a6837c7bdd21cd14c57f82732973d9490d3828875703e86d7b7b07f4d7"
+    }
+  }
+}

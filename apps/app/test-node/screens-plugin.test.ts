@@ -117,6 +117,8 @@ describe("the screens registry (ADR 0660)", () => {
       "programs/bank",
       "programs/builder",
       "programs/client",
+      "programs/library",
+      "programs/plan",
       "rostering/checklists",
       "rostering/home",
       "rostering/myCalendar",
@@ -140,6 +142,8 @@ describe("the screens registry (ADR 0660)", () => {
     const source = registrySource(screens);
     expect(source.match(/import\(/g)).toHaveLength(screens.length * 2);
     expect(source).not.toMatch(/^import /m);
+    // Each screen's block folder, which names the screen's root (`block:<block>`, ADR 1331).
+    expect(source).toContain('"bookings/timetable":"bookings-staff-timetable"');
   });
 
   it("names the screens that draw their own page header, so the page draws none (one title)", async () => {

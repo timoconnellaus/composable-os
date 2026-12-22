@@ -9,10 +9,12 @@
 // Nothing leaves this machine: the fake provider keeps what it "sent" in memory. Rules and edge
 // cases (order, duplicate deliveries, limits, quiet hours, roles, two organisations) are in core's
 // vitest (text-history, text-send, text-saved).
+
 import { createHmac } from "node:crypto";
 import { type APIRequestContext, expect, test } from "@playwright/test";
 import { isPhone, open, unique } from "./helpers.ts";
 import { runMinuteCron } from "./integration-helpers.ts";
+import { byName } from "./names.ts";
 
 // The fake text provider's signing secret on localhost (gatekeeper-text, provider.ts). Not a secret.
 const FAKE_SECRET = "fake-text-dev-secret";
@@ -85,7 +87,7 @@ test("a staff member texts a person, reads their reply, and uses a saved message
 
   // A first text: nothing in the chat yet, and the box under it.
   await open(page, `/inbox/texts?person=${person.id}`);
-  const chat = page.getByTestId("person-texts");
+  const chat = byName(page, "block:texts.person");
   const log = chat.getByRole("log", { name: `Texts with ${given}` });
   await expect(log).toBeVisible();
   await expect(chat.getByRole("link", { name: `Call ${given}` })).toHaveAttribute(
@@ -121,14 +123,14 @@ test("a staff member texts a person, reads their reply, and uses a saved message
     await chat.getByRole("button", { name: "Back" }).click();
     await expect(chat).toHaveCount(0);
   }
-  const inbox = page.getByTestId("texts-inbox");
+  const inbox = byName(page, "list:texts.people");
   await inbox.getByRole("radio", { name: "Needs a reply" }).click();
-  const row = inbox.getByTestId("text-person").filter({ hasText: given });
+  const row = byName(inbox, "row:texts.person").filter({ hasText: given });
   await expect(row).toContainText(`Thanks ${token}, see you then`);
 
   // A saved message, made when it is not there yet, then reworded.
   await page.getByRole("link", { name: "Saved messages" }).click();
-  const saved = page.getByTestId("saved-texts");
+  const saved = byName(page, "block:texts.saved");
   await expect(saved).toBeVisible();
   const item = saved.getByRole("button").filter({ hasText: savedName });
   if ((await item.count()) === 0) {

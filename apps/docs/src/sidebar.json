@@ -210,6 +210,36 @@
         ]
       },
       {
+        "label": "Feedback",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "packs/feedback"
+          },
+          {
+            "slug": "packs/feedback/data-model"
+          },
+          {
+            "slug": "packs/feedback/tools"
+          },
+          {
+            "slug": "packs/feedback/permissions"
+          },
+          {
+            "slug": "packs/feedback/screens"
+          },
+          {
+            "slug": "packs/feedback/messages"
+          },
+          {
+            "slug": "packs/feedback/settings"
+          },
+          {
+            "slug": "packs/feedback/decisions"
+          }
+        ]
+      },
+      {
         "label": "Forms",
         "collapsed": true,
         "items": [

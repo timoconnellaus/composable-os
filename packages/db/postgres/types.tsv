@@ -2320,6 +2320,9 @@ core_record_file	sha256	TEXT	text	kysely-text
 core_record_file	uploaded_by	TEXT	text	kysely-text	
 core_record_file	created_at	TEXT	timestamptz	name-instant	
 core_record_file	attached_at	TEXT	timestamptz	name-instant	
+core_record_file	object_type	TEXT	text	kysely-text	
+core_record_file	record_id	TEXT	text	kysely-text	
+core_record_file	field	TEXT	text	kysely-text	
 core_record_file_guard	rule	TEXT	text	kysely-text	
 core_record_file_guard	ok	INTEGER	boolean	judgment	a guard row's verdict, tested NEW.ok = 1 by its trigger (1233)
 core_record_handover	id	TEXT	text	kysely-text	

@@ -11,8 +11,10 @@
     "record.versions",
     "record.version",
     "record.publish",
+    "record.restore",
     "record.restoreVersion",
     "access.mine",
+    "settings.timezone",
     "person.find",
     "x.programs.assign",
     "x.programs.draft",
@@ -21,7 +23,13 @@
     "x.programs.phaseList",
     "x.programs.exercisesUpsert",
     "x.programs.phaseDelete",
-    "x.programs.progressionWrite"
+    "x.programs.progressionWrite",
+    "x.programs.libraryFind",
+    "x.programs.classRefresh",
+    "x.programs.classQueue",
+    "x.programs.classNext",
+    "x.programs.classUnqueue",
+    "x.programs.librarySave"
   ],
   "files": [
     "program-editor.tsx",
@@ -38,6 +46,14 @@
     "class-reorder.tsx",
     "whole-program.tsx",
     "phase-labels.tsx",
+    "palette-box.tsx",
+    "add-palette.tsx",
+    "class-plan.tsx",
+    "next-program-palette.tsx",
+    "save-to-library.tsx",
+    "session-reads.tsx",
+    "library-screen.tsx",
+    "use-add-box.ts",
     "LICENSE"
   ],
   "dependsOn": [
@@ -71,7 +87,8 @@
     "ui-tooltip",
     "ui-checkbox",
     "ui-table",
-    "ui-pressable"
+    "ui-pressable",
+    "ui-kbd"
   ],
   "packages": {
     "@composable-os/pack-programs": "*"

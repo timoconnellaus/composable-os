@@ -485,6 +485,8 @@ describe("the team role (criterion 7)", () => {
         ...TEAM_TOOLS,
         "screens.mine",
         "places.mine",
+        // The organisation's time zone alone (ADR 0402 amended 2026-12-22).
+        "settings.timezone",
         // What it may do, for a screen to offer only that (ADR 1001).
         "access.mine",
         "ack.confirm",

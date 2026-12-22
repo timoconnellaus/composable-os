@@ -46071,13 +46071,107 @@
       },
       "invalidates": [
         "file.checkUpload",
+        "file.read",
         "file.serve",
         "file.storage.get"
       ]
     },
     {
+      "name": "file.read",
+      "description": "The bytes of a picture attached to a record, for an agent (the assistant or an MCP client) on a test environment only (local development, a staging client): a JPEG, PNG or WebP whose file field declares agentReads (a review comment's screenshot), on a record you may read now. Refused on a live host; anything else is not found. Every read is in the audit log, ids only. Returns the type, size and the bytes as base64. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^fil_.*",
+            "description": "A record file's id (fil_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ]
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "object": {
+            "type": "string",
+            "description": "The record's object"
+          },
+          "record": {
+            "type": "string",
+            "description": "The record's id"
+          },
+          "base64": {
+            "type": "string",
+            "description": "The picture's bytes, base64"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "bytes",
+          "width",
+          "height",
+          "object",
+          "record",
+          "base64"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "file.serve",
-      "description": "Whether the caller may be served one record file now, and how: only a person who may read the note it is attached to, at this moment (its level, a private note's owner), and never a note in the Trash. Anything else is not found. Serves of a file on a note kept from the whole staff are recorded in the audit log. The file route (`/api/files/<id>`) streams it. Read-only.",
+      "description": "Whether the caller may be served one record file now, and how: only a person who may read the note or the record it is attached to, at this moment (a note's level, a private note's owner), and never one in the Trash. Anything else is not found. Serves of a file on a note kept from the whole staff are recorded in the audit log. The file route (`/api/files/<id>`) streams it. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -46236,13 +46330,14 @@
       },
       "invalidates": [
         "file.checkUpload",
+        "file.read",
         "file.serve",
         "file.storage.get"
       ]
     },
     {
       "name": "file.upload",
-      "description": "Store a photo or PDF a person uploaded to attach to a note: a JPEG, PNG or WebP picture (at most 10 MB) or a PDF (at most 20 MB), typed from its bytes, never its name; location, camera and other metadata are removed from a picture before it is kept. With a note, it is attached to that note at once (its author or someone allowed to manage notes; a kind that takes files; at most 20 a note). Without one, it waits for the note it goes with (activity.log's files) and is deleted if no note takes it within a day. The file comes from the upload route, not from this input. A person only.",
+      "description": "Store a photo or PDF a person uploaded to attach to a note or a record: a JPEG, PNG or WebP picture (at most 10 MB) or a PDF (at most 20 MB), typed from its bytes, never its name; location, camera and other metadata are removed from a picture before it is kept. With a note, it is attached to that note at once (its author or someone allowed to manage notes; a kind that takes files; at most 20 a note). Without one, it waits for the note it goes with (activity.log's files) or the record whose file field is set to its id, and is deleted if nothing takes it within a day. The file comes from the upload route, not from this input. A person only.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -46341,6 +46436,7 @@
       },
       "invalidates": [
         "file.checkUpload",
+        "file.read",
         "file.serve",
         "file.storage.get"
       ]
@@ -91182,6 +91278,7 @@
         "record.list",
         "record.readRestricted",
         "record.similar",
+        "record.usedBy",
         "record.version",
         "record.versions",
         "recurring.exceptions"
@@ -91614,6 +91711,7 @@
         "record.list",
         "record.readRestricted",
         "record.similar",
+        "record.usedBy",
         "record.version",
         "record.versions",
         "recurring.exceptions"
@@ -91681,6 +91779,7 @@
         "record.list",
         "record.readRestricted",
         "record.similar",
+        "record.usedBy",
         "record.version",
         "record.versions",
         "recurring.exceptions"
@@ -91741,6 +91840,7 @@
         "record.list",
         "record.readRestricted",
         "record.similar",
+        "record.usedBy",
         "record.version",
         "record.versions",
         "recurring.exceptions"
@@ -92108,6 +92208,7 @@
         "record.list",
         "record.readRestricted",
         "record.similar",
+        "record.usedBy",
         "record.version",
         "record.versions",
         "recurring.exceptions"
@@ -92440,6 +92541,7 @@
         "record.list",
         "record.readRestricted",
         "record.similar",
+        "record.usedBy",
         "record.version",
         "record.versions",
         "recurring.exceptions"
@@ -92511,6 +92613,7 @@
         "record.list",
         "record.readRestricted",
         "record.similar",
+        "record.usedBy",
         "record.version",
         "record.versions",
         "recurring.exceptions"
@@ -92673,6 +92776,7 @@
         "record.list",
         "record.readRestricted",
         "record.similar",
+        "record.usedBy",
         "record.version",
         "record.versions",
         "recurring.exceptions"
@@ -92680,7 +92784,7 @@
     },
     {
       "name": "record.restoreVersion",
-      "description": "Copy a published version's content back into the record's working copy, as an ordinary edit (validated, audited, undoable by editing again). No version changes and nothing is published: publish afterwards to make it what readers are given. A content field the object no longer has is left out and listed in `skipped`. Returns the record.",
+      "description": "Copy a published version's content back into the record's working copy, as an ordinary edit (validated, audited, undoable by editing again). No version changes and nothing is published: publish afterwards to make it what readers are given. A content field the object no longer has is left out and listed in `skipped`. A record the version names that was deleted with a replacement (its object's replacedBy) is written as the replacement and listed in `replaced`. Returns the record.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -92767,11 +92871,48 @@
             "items": {
               "type": "string"
             }
+          },
+          "replaced": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "string",
+                      "number"
+                    ]
+                  }
+                },
+                "from": {
+                  "type": "string",
+                  "description": "The deleted record the version names"
+                },
+                "to": {
+                  "type": "string",
+                  "description": "Its replacement, written in its place"
+                }
+              },
+              "required": [
+                "field",
+                "path",
+                "from",
+                "to"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Refs to deleted records written as their replacements (ADR 1340)"
           }
         },
         "required": [
           "record",
-          "skipped"
+          "skipped",
+          "replaced"
         ],
         "additionalProperties": false
       },
@@ -92784,6 +92925,7 @@
         "record.list",
         "record.readRestricted",
         "record.similar",
+        "record.usedBy",
         "record.version",
         "record.versions",
         "recurring.exceptions"
@@ -92900,6 +93042,7 @@
         "record.list",
         "record.readRestricted",
         "record.similar",
+        "record.usedBy",
         "record.version",
         "record.versions",
         "recurring.exceptions"
@@ -93125,6 +93268,7 @@
         "record.list",
         "record.readRestricted",
         "record.similar",
+        "record.usedBy",
         "record.version",
         "record.versions",
         "recurring.exceptions"
@@ -93278,10 +93422,90 @@
         "record.list",
         "record.readRestricted",
         "record.similar",
+        "record.usedBy",
         "record.version",
         "record.versions",
         "recurring.exceptions"
       ]
+    },
+    {
+      "name": "record.usedBy",
+      "description": "The live records that hold one record out of the Trash (ADR 1340): those naming it by a document ref that refuses its delete, each with where it does: its working copy (working), its current published version (current) or a published version a live record still runs (running, a class's or a person's program). Titles are given for the records the caller may read. What record.delete would refuse, asked before any write. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)?$",
+            "description": "Object: an extension object (`<extension>.<object>`) or a core object"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Record id"
+          }
+        },
+        "required": [
+          "object",
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "usedBy": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "where": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "working",
+                      "current",
+                      "running"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "title",
+                "where"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "usedBy"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "record.version",
@@ -93591,6 +93815,7 @@
         "record.list",
         "record.readRestricted",
         "record.similar",
+        "record.usedBy",
         "record.version",
         "record.versions",
         "recurring.exceptions"
@@ -93666,6 +93891,7 @@
         "record.list",
         "record.readRestricted",
         "record.similar",
+        "record.usedBy",
         "record.version",
         "record.versions",
         "recurring.exceptions"
@@ -93841,6 +94067,7 @@
         "record.list",
         "record.readRestricted",
         "record.similar",
+        "record.usedBy",
         "record.version",
         "record.versions",
         "recurring.exceptions"
@@ -93906,6 +94133,7 @@
         "record.list",
         "record.readRestricted",
         "record.similar",
+        "record.usedBy",
         "record.version",
         "record.versions",
         "recurring.exceptions"
@@ -99936,6 +100164,33 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "times": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "weekdays": {
+                                  "type": "string"
+                                },
+                                "time": {
+                                  "type": "string"
+                                },
+                                "length": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "weekdays",
+                                "time",
+                                "length"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -99944,7 +100199,8 @@
                         "fields",
                         "narrow",
                         "set",
-                        "tool"
+                        "tool",
+                        "times"
                       ],
                       "additionalProperties": false
                     },
@@ -100786,7 +101042,7 @@
     },
     {
       "name": "screens.mine",
-      "description": "The staff screens of the installed packs the signed-in person may open in the admin: each one's pack, key, label, the place it is suggested for, its route, the object whose record page shows it as a tab, and the object whose records it is the page of. A screen is listed only when the person could call every tool that gates it. Empty for anyone but a person. Read-only.",
+      "description": "The staff screens of the installed packs the signed-in person may open in the admin: each one's pack, key, label, the place it is suggested for, whether it is suggested as a part of Today's page, its route, the object whose record page shows it as a tab, and the object whose records it is the page of. A screen is listed only when the person could call every tool that gates it. Empty for anyone but a person. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -100863,6 +101119,31 @@
                     }
                   ]
                 },
+                "onToday": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "lead": {
+                          "type": "boolean"
+                        },
+                        "order": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "lead",
+                        "order"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "route": {
                   "type": "string"
                 },
@@ -100921,6 +101202,7 @@
                 "label",
                 "place",
                 "nav",
+                "onToday",
                 "route",
                 "record",
                 "writes",
@@ -102064,6 +102346,39 @@
       "invalidates": []
     },
     {
+      "name": "settings.timezone",
+      "description": "Get the organisation's time zone (IANA, e.g. Australia/Sydney), the zone its days and weeks are counted in, and whether one was chosen: an organisation that never chose one counts in UTC. Nothing else from the settings. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "description": "The organisation's IANA time zone; UTC when none was chosen"
+          },
+          "chosen": {
+            "type": "boolean",
+            "description": "Whether the organisation chose its time zone"
+          }
+        },
+        "required": [
+          "timezone",
+          "chosen"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "settings.update",
       "description": "Change the org's general settings (admins). baseCurrency is the ISO 4217 code currency fields display in; changing it relabels amounts and does not convert them. orgName, logo (a data: URL), timezone and country describe the organisation; assistantName renames the in-app assistant. AI models are chosen in Settings → AI, not here.",
       "risk": "write",
@@ -102187,12 +102502,13 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "settings.get"
+        "settings.get",
+        "settings.timezone"
       ]
     },
     {
       "name": "setup.finish",
-      "description": "Close the setup wizard: completed (every step done) or skipped (the admin chose to set up later; Settings → General can reopen it). Human admins only.",
+      "description": "Close the setup wizard: completed (every step done) or skipped (the admin chose to set up later; Settings → General can reopen it). Refused while the product requires something not chosen yet (setup.status `needs`: the time zone). Human admins only.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -102251,6 +102567,16 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
             "description": "Records 'Install sample data' created that still exist"
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "timezone"
+              ]
+            },
+            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty"
           }
         },
         "required": [
@@ -102258,7 +102584,8 @@
           "step",
           "data",
           "open",
-          "sampleRecords"
+          "sampleRecords",
+          "needs"
         ],
         "additionalProperties": false
       },
@@ -102316,6 +102643,16 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
             "description": "Records 'Install sample data' created that still exist"
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "timezone"
+              ]
+            },
+            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty"
           }
         },
         "required": [
@@ -102323,7 +102660,8 @@
           "step",
           "data",
           "open",
-          "sampleRecords"
+          "sampleRecords",
+          "needs"
         ],
         "additionalProperties": false
       },
@@ -102403,6 +102741,16 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
             "description": "Records 'Install sample data' created that still exist"
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "timezone"
+              ]
+            },
+            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty"
           }
         },
         "required": [
@@ -102410,7 +102758,8 @@
           "step",
           "data",
           "open",
-          "sampleRecords"
+          "sampleRecords",
+          "needs"
         ],
         "additionalProperties": false
       },
@@ -102468,6 +102817,16 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
             "description": "Records 'Install sample data' created that still exist"
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "timezone"
+              ]
+            },
+            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty"
           }
         },
         "required": [
@@ -102475,7 +102834,8 @@
           "step",
           "data",
           "open",
-          "sampleRecords"
+          "sampleRecords",
+          "needs"
         ],
         "additionalProperties": false
       },
@@ -122585,6 +122945,13 @@
                   "null"
                 ]
               },
+              "staffMemberId": {
+                "description": "The coach's record; null when it has no coach",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "room": {
                 "type": [
                   "string",
@@ -122629,6 +122996,7 @@
               "endsAt",
               "timeZone",
               "staffMember",
+              "staffMemberId",
               "room",
               "places",
               "booked",
@@ -122849,6 +123217,13 @@
                     "null"
                   ]
                 },
+                "staffMemberId": {
+                  "description": "The coach's record; null when it has no coach",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "room": {
                   "type": [
                     "string",
@@ -122893,6 +123268,7 @@
                 "endsAt",
                 "timeZone",
                 "staffMember",
+                "staffMemberId",
                 "room",
                 "places",
                 "booked",
@@ -124466,6 +124842,13 @@
                   "null"
                 ]
               },
+              "staffMemberId": {
+                "description": "The coach's record; null when it has no coach",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "room": {
                 "type": [
                   "string",
@@ -124510,6 +124893,7 @@
               "endsAt",
               "timeZone",
               "staffMember",
+              "staffMemberId",
               "room",
               "places",
               "booked",
@@ -128153,6 +128537,2419 @@
         "x.equipment.register"
       ],
       "pack": "equipment"
+    },
+    {
+      "name": "x.feedback.commentAdd",
+      "description": "Add a review comment on an element of a screen of the running app, as review mode does: what is wrong (words), the element's chain of names from the screen down (ADR 1331: screen:…, dialog:…, field:…), where on the element the pin is, the screen's address, width, theme and platform, the role the reviewer is signed in with, the console errors and failed requests just before (the last 20 of each), and the picture of the screen (the id of a record file the caller uploaded, which the comment then keeps). It starts open. Only on a test environment. Returns the comment. (Extension tool from Feedback 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000,
+            "description": "What is wrong, in the reviewer's words"
+          },
+          "chain": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 200,
+              "pattern": "^[a-z]+:\\S"
+            },
+            "description": "The element's names from the screen down; the last is the pinned element"
+          },
+          "pin": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ],
+            "additionalProperties": {},
+            "description": "Where on the element the pin is, from its top left, 0 to 1"
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "The screen's URL"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "The screen's width in CSS pixels"
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "light",
+              "dark"
+            ]
+          },
+          "platform": {
+            "default": "web",
+            "type": "string",
+            "enum": [
+              "web",
+              "phone"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "The role the reviewer is signed in with (admin, member, a pack role)"
+          },
+          "consoleErrors": {
+            "default": [],
+            "description": "The last console errors before the comment, oldest first",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "message": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "at": {
+                  "type": "string",
+                  "maxLength": 40
+                }
+              },
+              "required": [
+                "message"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "failedRequests": {
+            "default": [],
+            "description": "The last failed requests before the comment, oldest first",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "method": {
+                  "type": "string",
+                  "maxLength": 10
+                },
+                "url": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "status": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 999,
+                  "description": "0: no answer at all"
+                },
+                "at": {
+                  "type": "string",
+                  "maxLength": 40
+                }
+              },
+              "required": [
+                "method",
+                "url",
+                "status"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "picture": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^fil_.*",
+            "description": "The picture of the screen with the pin: the id of the record file you uploaded (POST /api/files), not yet attached to anything. The host attaches it to the comment"
+          }
+        },
+        "required": [
+          "words",
+          "chain",
+          "address",
+          "width",
+          "theme"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "description": "The comment's number, its pin's: 1 up as they are made",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "words": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "seen",
+              "working",
+              "fixed",
+              "done"
+            ]
+          },
+          "screen": {
+            "description": "The screen's name, screen:<slice>/<place>",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "element": {
+            "description": "The pinned element's own name",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chain": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The element's names from the screen down (ADR 1331)"
+          },
+          "pin": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where on the element the pin is, from its top left, 0 to 1"
+          },
+          "address": {
+            "description": "The screen's URL",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "width": {
+            "description": "The screen's width in CSS pixels",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "light",
+                  "dark"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "web",
+                  "phone"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role": {
+            "description": "The role the reviewer was signed in with",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "madeBy": {
+            "description": "The staff account that made it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "madeByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "picture": {
+            "description": "The picture of the screen: a record file's id, served at /api/files/<id> to whoever may read the comment; an agent reads it with file.read, on a test environment only",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "whatChanged": {
+            "description": "What the fix changed, said when it was fixed",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "waiting": {
+            "type": "boolean",
+            "description": "Its latest reply asks the reviewer a question nobody has answered yet"
+          },
+          "lastReplyAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "changedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastChange": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "added",
+                  "moved",
+                  "replied",
+                  "answered"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What its last change was"
+          },
+          "changedByAgent": {
+            "type": "boolean",
+            "description": "Its last change was an agent's"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "words",
+          "state",
+          "screen",
+          "element",
+          "chain",
+          "pin",
+          "address",
+          "width",
+          "theme",
+          "platform",
+          "role",
+          "madeBy",
+          "madeByName",
+          "picture",
+          "whatChanged",
+          "waiting",
+          "lastReplyAt",
+          "changedAt",
+          "lastChange",
+          "changedByAgent"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.feedback.commentGet",
+        "x.feedback.commentList",
+        "x.feedback.commentWait"
+      ],
+      "pack": "feedback"
+    },
+    {
+      "name": "x.feedback.commentDone",
+      "description": "Mark a review comment done: the reviewer agrees it is right now. A person's own act: the assistant and MCP clients are refused. With words, they reply in its thread. Only on a test environment. Returns the comment and the reply, if any. (Extension tool from Feedback 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "commentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "from": {
+            "type": "string",
+            "enum": [
+              "open",
+              "seen",
+              "working",
+              "fixed",
+              "done"
+            ],
+            "description": "Move only from this state"
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "commentId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "comment": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The comment's number, its pin's: 1 up as they are made",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "words": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "seen",
+                  "working",
+                  "fixed",
+                  "done"
+                ]
+              },
+              "screen": {
+                "description": "The screen's name, screen:<slice>/<place>",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "element": {
+                "description": "The pinned element's own name",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "chain": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The element's names from the screen down (ADR 1331)"
+              },
+              "pin": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Where on the element the pin is, from its top left, 0 to 1"
+              },
+              "address": {
+                "description": "The screen's URL",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "width": {
+                "description": "The screen's width in CSS pixels",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "theme": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "light",
+                      "dark"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "platform": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "web",
+                      "phone"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "role": {
+                "description": "The role the reviewer was signed in with",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "madeBy": {
+                "description": "The staff account that made it",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "madeByName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "picture": {
+                "description": "The picture of the screen: a record file's id, served at /api/files/<id> to whoever may read the comment; an agent reads it with file.read, on a test environment only",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "whatChanged": {
+                "description": "What the fix changed, said when it was fixed",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "waiting": {
+                "type": "boolean",
+                "description": "Its latest reply asks the reviewer a question nobody has answered yet"
+              },
+              "lastReplyAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "changedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastChange": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "added",
+                      "moved",
+                      "replied",
+                      "answered"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What its last change was"
+              },
+              "changedByAgent": {
+                "type": "boolean",
+                "description": "Its last change was an agent's"
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "title",
+              "words",
+              "state",
+              "screen",
+              "element",
+              "chain",
+              "pin",
+              "address",
+              "width",
+              "theme",
+              "platform",
+              "role",
+              "madeBy",
+              "madeByName",
+              "picture",
+              "whatChanged",
+              "waiting",
+              "lastReplyAt",
+              "changedAt",
+              "lastChange",
+              "changedByAgent"
+            ],
+            "additionalProperties": false
+          },
+          "reply": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "words": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "asks": {
+                    "type": "boolean",
+                    "description": "A question the reviewer is asked to answer"
+                  },
+                  "answers": {
+                    "type": "boolean",
+                    "description": "A person's answer to a comment that was waiting for them"
+                  },
+                  "byAgent": {
+                    "type": "boolean",
+                    "description": "Said by an agent (the assistant or an MCP client)"
+                  },
+                  "author": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "authorName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "moved": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "open",
+                          "seen",
+                          "working",
+                          "fixed",
+                          "done"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The state it moved the comment to"
+                  },
+                  "at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "words",
+                  "asks",
+                  "answers",
+                  "byAgent",
+                  "author",
+                  "authorName",
+                  "moved",
+                  "at"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "comment",
+          "reply"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.feedback.commentGet",
+        "x.feedback.commentList",
+        "x.feedback.commentWait"
+      ],
+      "pack": "feedback"
+    },
+    {
+      "name": "x.feedback.commentGet",
+      "description": "One review comment with everything it keeps (the words, the element's chain of names, the pin, the screen's address, width, theme and platform, the reviewer's role, the console errors and failed requests, the picture's record file) and its thread of replies, oldest first: who said each, whether it asks or answers a question, and the move it made. Only on a test environment. Read-only. (Extension tool from Feedback 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "commentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "commentId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "description": "The comment's number, its pin's: 1 up as they are made",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "words": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "seen",
+              "working",
+              "fixed",
+              "done"
+            ]
+          },
+          "screen": {
+            "description": "The screen's name, screen:<slice>/<place>",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "element": {
+            "description": "The pinned element's own name",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chain": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The element's names from the screen down (ADR 1331)"
+          },
+          "pin": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where on the element the pin is, from its top left, 0 to 1"
+          },
+          "address": {
+            "description": "The screen's URL",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "width": {
+            "description": "The screen's width in CSS pixels",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "light",
+                  "dark"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "web",
+                  "phone"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role": {
+            "description": "The role the reviewer was signed in with",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "madeBy": {
+            "description": "The staff account that made it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "madeByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "picture": {
+            "description": "The picture of the screen: a record file's id, served at /api/files/<id> to whoever may read the comment; an agent reads it with file.read, on a test environment only",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "whatChanged": {
+            "description": "What the fix changed, said when it was fixed",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "waiting": {
+            "type": "boolean",
+            "description": "Its latest reply asks the reviewer a question nobody has answered yet"
+          },
+          "lastReplyAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "changedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastChange": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "added",
+                  "moved",
+                  "replied",
+                  "answered"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What its last change was"
+          },
+          "changedByAgent": {
+            "type": "boolean",
+            "description": "Its last change was an agent's"
+          },
+          "consoleErrors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "message": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "message",
+                "at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "failedRequests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "method": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "number"
+                },
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "method",
+                "url",
+                "status",
+                "at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "replies": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "asks": {
+                  "type": "boolean",
+                  "description": "A question the reviewer is asked to answer"
+                },
+                "answers": {
+                  "type": "boolean",
+                  "description": "A person's answer to a comment that was waiting for them"
+                },
+                "byAgent": {
+                  "type": "boolean",
+                  "description": "Said by an agent (the assistant or an MCP client)"
+                },
+                "author": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "authorName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "moved": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "open",
+                        "seen",
+                        "working",
+                        "fixed",
+                        "done"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The state it moved the comment to"
+                },
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "words",
+                "asks",
+                "answers",
+                "byAgent",
+                "author",
+                "authorName",
+                "moved",
+                "at"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "words",
+          "state",
+          "screen",
+          "element",
+          "chain",
+          "pin",
+          "address",
+          "width",
+          "theme",
+          "platform",
+          "role",
+          "madeBy",
+          "madeByName",
+          "picture",
+          "whatChanged",
+          "waiting",
+          "lastReplyAt",
+          "changedAt",
+          "lastChange",
+          "changedByAgent",
+          "consoleErrors",
+          "failedRequests",
+          "replies"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "feedback"
+    },
+    {
+      "name": "x.feedback.commentList",
+      "description": "Review comments, newest change first: by default every comment not done; narrow by state, by screen (its name, screen:<slice>/<place>) or to those waiting for the reviewer (the latest reply asks a question nobody has answered). The count waiting is the Review button's. Only on a test environment. Read-only. (Extension tool from Feedback 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "seen",
+              "working",
+              "fixed",
+              "done"
+            ],
+            "description": "Only this state; default every but done"
+          },
+          "screen": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "waiting": {
+            "type": "boolean",
+            "description": "Only those waiting for the reviewer"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "comments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "number": {
+                  "description": "The comment's number, its pin's: 1 up as they are made",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "words": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "seen",
+                    "working",
+                    "fixed",
+                    "done"
+                  ]
+                },
+                "screen": {
+                  "description": "The screen's name, screen:<slice>/<place>",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "element": {
+                  "description": "The pinned element's own name",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "chain": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The element's names from the screen down (ADR 1331)"
+                },
+                "pin": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Where on the element the pin is, from its top left, 0 to 1"
+                },
+                "address": {
+                  "description": "The screen's URL",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "width": {
+                  "description": "The screen's width in CSS pixels",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "theme": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "light",
+                        "dark"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "platform": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "web",
+                        "phone"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "role": {
+                  "description": "The role the reviewer was signed in with",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "madeBy": {
+                  "description": "The staff account that made it",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "madeByName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "picture": {
+                  "description": "The picture of the screen: a record file's id, served at /api/files/<id> to whoever may read the comment; an agent reads it with file.read, on a test environment only",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "whatChanged": {
+                  "description": "What the fix changed, said when it was fixed",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "waiting": {
+                  "type": "boolean",
+                  "description": "Its latest reply asks the reviewer a question nobody has answered yet"
+                },
+                "lastReplyAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "changedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lastChange": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "added",
+                        "moved",
+                        "replied",
+                        "answered"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What its last change was"
+                },
+                "changedByAgent": {
+                  "type": "boolean",
+                  "description": "Its last change was an agent's"
+                }
+              },
+              "required": [
+                "id",
+                "number",
+                "title",
+                "words",
+                "state",
+                "screen",
+                "element",
+                "chain",
+                "pin",
+                "address",
+                "width",
+                "theme",
+                "platform",
+                "role",
+                "madeBy",
+                "madeByName",
+                "picture",
+                "whatChanged",
+                "waiting",
+                "lastReplyAt",
+                "changedAt",
+                "lastChange",
+                "changedByAgent"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "waiting": {
+            "type": "number",
+            "description": "How many of them wait for the reviewer"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "comments",
+          "waiting",
+          "truncated"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "feedback"
+    },
+    {
+      "name": "x.feedback.commentMove",
+      "description": "Move a review comment: to seen (you have read it), working (on it now), fixed (with words saying what changed, which also reply in its thread) or back to open (reopened). Done is the reviewer's alone: commentDone, which no agent may call. Give `from`, the state you read, to move only from there: a comment moved meanwhile is refused as a conflict. Only on a test environment. Returns the comment and the reply, if words were given. (Extension tool from Feedback 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "commentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "to": {
+            "type": "string",
+            "enum": [
+              "seen",
+              "working",
+              "fixed",
+              "open"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "enum": [
+              "open",
+              "seen",
+              "working",
+              "fixed",
+              "done"
+            ],
+            "description": "Move only from this state"
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000,
+            "description": "What changed (needed for fixed), or anything else to say; a reply in its thread"
+          }
+        },
+        "required": [
+          "commentId",
+          "to"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "comment": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The comment's number, its pin's: 1 up as they are made",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "words": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "seen",
+                  "working",
+                  "fixed",
+                  "done"
+                ]
+              },
+              "screen": {
+                "description": "The screen's name, screen:<slice>/<place>",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "element": {
+                "description": "The pinned element's own name",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "chain": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The element's names from the screen down (ADR 1331)"
+              },
+              "pin": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Where on the element the pin is, from its top left, 0 to 1"
+              },
+              "address": {
+                "description": "The screen's URL",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "width": {
+                "description": "The screen's width in CSS pixels",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "theme": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "light",
+                      "dark"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "platform": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "web",
+                      "phone"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "role": {
+                "description": "The role the reviewer was signed in with",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "madeBy": {
+                "description": "The staff account that made it",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "madeByName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "picture": {
+                "description": "The picture of the screen: a record file's id, served at /api/files/<id> to whoever may read the comment; an agent reads it with file.read, on a test environment only",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "whatChanged": {
+                "description": "What the fix changed, said when it was fixed",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "waiting": {
+                "type": "boolean",
+                "description": "Its latest reply asks the reviewer a question nobody has answered yet"
+              },
+              "lastReplyAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "changedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastChange": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "added",
+                      "moved",
+                      "replied",
+                      "answered"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What its last change was"
+              },
+              "changedByAgent": {
+                "type": "boolean",
+                "description": "Its last change was an agent's"
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "title",
+              "words",
+              "state",
+              "screen",
+              "element",
+              "chain",
+              "pin",
+              "address",
+              "width",
+              "theme",
+              "platform",
+              "role",
+              "madeBy",
+              "madeByName",
+              "picture",
+              "whatChanged",
+              "waiting",
+              "lastReplyAt",
+              "changedAt",
+              "lastChange",
+              "changedByAgent"
+            ],
+            "additionalProperties": false
+          },
+          "reply": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "words": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "asks": {
+                    "type": "boolean",
+                    "description": "A question the reviewer is asked to answer"
+                  },
+                  "answers": {
+                    "type": "boolean",
+                    "description": "A person's answer to a comment that was waiting for them"
+                  },
+                  "byAgent": {
+                    "type": "boolean",
+                    "description": "Said by an agent (the assistant or an MCP client)"
+                  },
+                  "author": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "authorName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "moved": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "open",
+                          "seen",
+                          "working",
+                          "fixed",
+                          "done"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The state it moved the comment to"
+                  },
+                  "at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "words",
+                  "asks",
+                  "answers",
+                  "byAgent",
+                  "author",
+                  "authorName",
+                  "moved",
+                  "at"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "comment",
+          "reply"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.feedback.commentGet",
+        "x.feedback.commentList",
+        "x.feedback.commentWait"
+      ],
+      "pack": "feedback"
+    },
+    {
+      "name": "x.feedback.commentWait",
+      "description": "What changed in the review since `cursor`: comments added, moved, replied to or answered, each with what its last change was. By default only a person's changes (a new comment, an answer to your question, a reopened or done comment), not an agent's own. Without a cursor, every comment not done. When nothing has changed the host waits up to 60 seconds (`waitSeconds` to wait less) and answers as soon as something does. Call it again with the cursor it returns. Only on a test environment. Read-only. (Extension tool from Feedback 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "The cursor the last call returned"
+          },
+          "waitSeconds": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 60,
+            "description": "Wait at most this long for something new; default 60, 0 answers at once"
+          },
+          "by": {
+            "default": "person",
+            "description": "Whose changes: a person's (default), an agent's, or anyone's",
+            "type": "string",
+            "enum": [
+              "person",
+              "agent",
+              "anyone"
+            ]
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "number": {
+                  "description": "The comment's number, its pin's: 1 up as they are made",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "words": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "seen",
+                    "working",
+                    "fixed",
+                    "done"
+                  ]
+                },
+                "screen": {
+                  "description": "The screen's name, screen:<slice>/<place>",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "element": {
+                  "description": "The pinned element's own name",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "chain": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The element's names from the screen down (ADR 1331)"
+                },
+                "pin": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Where on the element the pin is, from its top left, 0 to 1"
+                },
+                "address": {
+                  "description": "The screen's URL",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "width": {
+                  "description": "The screen's width in CSS pixels",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "theme": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "light",
+                        "dark"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "platform": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "web",
+                        "phone"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "role": {
+                  "description": "The role the reviewer was signed in with",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "madeBy": {
+                  "description": "The staff account that made it",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "madeByName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "picture": {
+                  "description": "The picture of the screen: a record file's id, served at /api/files/<id> to whoever may read the comment; an agent reads it with file.read, on a test environment only",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "whatChanged": {
+                  "description": "What the fix changed, said when it was fixed",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "waiting": {
+                  "type": "boolean",
+                  "description": "Its latest reply asks the reviewer a question nobody has answered yet"
+                },
+                "lastReplyAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "changedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lastChange": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "added",
+                        "moved",
+                        "replied",
+                        "answered"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What its last change was"
+                },
+                "changedByAgent": {
+                  "type": "boolean",
+                  "description": "Its last change was an agent's"
+                }
+              },
+              "required": [
+                "id",
+                "number",
+                "title",
+                "words",
+                "state",
+                "screen",
+                "element",
+                "chain",
+                "pin",
+                "address",
+                "width",
+                "theme",
+                "platform",
+                "role",
+                "madeBy",
+                "madeByName",
+                "picture",
+                "whatChanged",
+                "waiting",
+                "lastReplyAt",
+                "changedAt",
+                "lastChange",
+                "changedByAgent"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Oldest change first; lastChange says what it was"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pass it to the next call"
+          },
+          "more": {
+            "type": "boolean",
+            "description": "More changed than one answer holds: call again at once"
+          }
+        },
+        "required": [
+          "changes",
+          "cursor",
+          "more"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "feedback"
+    },
+    {
+      "name": "x.feedback.replyAdd",
+      "description": "Reply in a review comment's thread. `asks: true` makes it a question for the reviewer: the comment then waits for them (a dot on its pin, first in the side panel, counted on the Review button) until a person replies. A person's reply to a waiting comment answers it. `moveTo` moves the comment in the same write (fixed: the words say what changed). Only on a test environment. Returns the comment and the reply. (Extension tool from Feedback 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "commentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000
+          },
+          "asks": {
+            "type": "boolean",
+            "description": "A question the reviewer is asked to answer"
+          },
+          "moveTo": {
+            "type": "string",
+            "enum": [
+              "seen",
+              "working",
+              "fixed",
+              "open"
+            ],
+            "description": "Also move the comment to this state"
+          },
+          "from": {
+            "type": "string",
+            "enum": [
+              "open",
+              "seen",
+              "working",
+              "fixed",
+              "done"
+            ],
+            "description": "With moveTo: move only from this state"
+          }
+        },
+        "required": [
+          "commentId",
+          "words"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "comment": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The comment's number, its pin's: 1 up as they are made",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "words": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "seen",
+                  "working",
+                  "fixed",
+                  "done"
+                ]
+              },
+              "screen": {
+                "description": "The screen's name, screen:<slice>/<place>",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "element": {
+                "description": "The pinned element's own name",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "chain": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The element's names from the screen down (ADR 1331)"
+              },
+              "pin": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Where on the element the pin is, from its top left, 0 to 1"
+              },
+              "address": {
+                "description": "The screen's URL",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "width": {
+                "description": "The screen's width in CSS pixels",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "theme": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "light",
+                      "dark"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "platform": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "web",
+                      "phone"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "role": {
+                "description": "The role the reviewer was signed in with",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "madeBy": {
+                "description": "The staff account that made it",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "madeByName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "picture": {
+                "description": "The picture of the screen: a record file's id, served at /api/files/<id> to whoever may read the comment; an agent reads it with file.read, on a test environment only",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "whatChanged": {
+                "description": "What the fix changed, said when it was fixed",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "waiting": {
+                "type": "boolean",
+                "description": "Its latest reply asks the reviewer a question nobody has answered yet"
+              },
+              "lastReplyAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "changedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastChange": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "added",
+                      "moved",
+                      "replied",
+                      "answered"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What its last change was"
+              },
+              "changedByAgent": {
+                "type": "boolean",
+                "description": "Its last change was an agent's"
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "title",
+              "words",
+              "state",
+              "screen",
+              "element",
+              "chain",
+              "pin",
+              "address",
+              "width",
+              "theme",
+              "platform",
+              "role",
+              "madeBy",
+              "madeByName",
+              "picture",
+              "whatChanged",
+              "waiting",
+              "lastReplyAt",
+              "changedAt",
+              "lastChange",
+              "changedByAgent"
+            ],
+            "additionalProperties": false
+          },
+          "reply": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "words": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "asks": {
+                "type": "boolean",
+                "description": "A question the reviewer is asked to answer"
+              },
+              "answers": {
+                "type": "boolean",
+                "description": "A person's answer to a comment that was waiting for them"
+              },
+              "byAgent": {
+                "type": "boolean",
+                "description": "Said by an agent (the assistant or an MCP client)"
+              },
+              "author": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "authorName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "moved": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "seen",
+                      "working",
+                      "fixed",
+                      "done"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The state it moved the comment to"
+              },
+              "at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "words",
+              "asks",
+              "answers",
+              "byAgent",
+              "author",
+              "authorName",
+              "moved",
+              "at"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "comment",
+          "reply"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.feedback.commentGet",
+        "x.feedback.commentList",
+        "x.feedback.commentWait"
+      ],
+      "pack": "feedback"
     },
     {
       "name": "x.forms.enter",
@@ -134480,6 +137277,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -134720,6 +137518,160 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.today"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.classNext",
+      "description": "Add a class's next program to its queue from a start week (a Monday): a new program with the name given (title; 8 weeks unless weeks says otherwise, in the gym's first phase, with as many sessions a week as the class's last program), or one already written (programId: used as it is when it is this class's own and in no queue, otherwise a copy made for this class of its published version (of its working copy when it was never published), which does not follow its original; refused when it has a weekday or a load). A class has one program at a time: one that starts the same week is refused, and so is one that starts before this week; one still running that week is ended the week before only with cutShort; and the new one ends the day before a later one starts. A program not yet published waits in the queue with no sessions, and its classes run none, until it is published and x.programs.classRefresh is called. Returns what x.programs.classUnqueue needs to take it back. (Extension tool from Programs 0.1.0.)",
+      "risk": "bulk-write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "classTypeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "startDate": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "programId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A class program already written"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "A new program's name"
+          },
+          "weeks": {
+            "default": 8,
+            "description": "A new program's length",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 52
+          },
+          "cutShort": {
+            "type": "boolean",
+            "description": "End the program running then the week before this one starts"
+          }
+        },
+        "required": [
+          "classTypeId",
+          "startDate"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "assignmentId": {
+            "type": "string"
+          },
+          "programId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "weeks": {
+            "type": "number"
+          },
+          "published": {
+            "type": "boolean",
+            "description": "It has a published version, and its sessions are made"
+          },
+          "sessions": {
+            "type": "number"
+          },
+          "madeProgram": {
+            "type": "boolean",
+            "description": "The program was made by this call: new, or a copy"
+          },
+          "shortened": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "assignmentId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "endDate": {
+                    "type": "string"
+                  },
+                  "was": {
+                    "description": "Its last day before",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "assignmentId",
+                  "title",
+                  "endDate",
+                  "was"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The program cutShort ended early"
+          }
+        },
+        "required": [
+          "assignmentId",
+          "programId",
+          "title",
+          "startDate",
+          "endDate",
+          "weeks",
+          "published",
+          "sessions",
+          "madeProgram",
+          "shortened"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -134748,7 +137700,7 @@
           "date": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-            "description": "The day the current program is read for; default today"
+            "description": "The day the current program is read for; default today, the gym's day"
           }
         },
         "required": [
@@ -135003,8 +137955,107 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.classRefresh",
+      "description": "Bring a class program's place in its class's queue up to its published version: called after publishing it. For each queue entry of the program that is running or to come, the sessions of this week and the weeks after are rewritten from the published version (made where there were none), the weeks already run are left as they were, and its last day follows the program's length, never past the day before the next program starts. An entry already on that version is not rewritten. Returns each entry it brought up to date, and the sessions of weeks to come that the new version no longer has (staleSessionIds), also for an entry already on it, so a call again finishes deletes that failed: it deletes nothing itself, so delete each with record.delete. (Extension tool from Programs 0.1.0.)",
+      "risk": "bulk-write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "programId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "programId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "programVersion": {
+            "description": "The published version; null when none",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "refreshed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "assignmentId": {
+                  "type": "string"
+                },
+                "classTypeId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "fromWeek": {
+                  "type": "number",
+                  "description": "The first week rewritten"
+                },
+                "sessions": {
+                  "type": "number"
+                },
+                "endDate": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "assignmentId",
+                "classTypeId",
+                "fromWeek",
+                "sessions",
+                "endDate"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "staleSessionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Sessions of weeks to come the new version no longer has: delete each"
+          }
+        },
+        "required": [
+          "programVersion",
+          "refreshed",
+          "staleSessionIds"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.today"
+      ],
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.classToday",
-      "description": "A class type's sessions on a date (default today, UTC), with their plans: every level of every item, typed targets, and the bank exercises. What a coach runs a class from and a member reads before it. A class program in the class type's queue (stage 93 step 20) answers from the week of the program running that day: the session each weekly class running that day names (seriesId: that one class's), with the classes whose number the week lacks in `missing`; a member, who does not read the timetable, gets every session of the week. Each session's `date` is the date asked. Notes for coaches only are left out for members. Read-only. (Extension tool from Programs 0.1.0.)",
+      "description": "A class type's sessions on a date (default today, the gym's day), with their plans: every level of every item, typed targets, and the bank exercises. What a coach runs a class from and a member reads before it. A class program in the class type's queue (stage 93 step 20) answers from the week of the program running that day: the session each weekly class running that day names (seriesId or classId: that one class's), with the classes whose number the week lacks in `missing`. A member gets the session of each class they booked that day (or of the class or weekly class named), read from its weekly class's session number, and none for a class they did not book. Each session's `date` is the date asked. Notes for coaches only are left out for members. Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -135027,6 +138078,12 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "One weekly class (bookings.series): the session it runs"
+          },
+          "classId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "One dated class (bookings.class): the session its weekly class runs that day"
           }
         },
         "required": [
@@ -135318,6 +138375,101 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.classUnqueue",
+      "description": "Take a program that has not started out of its class's queue: the way back from x.programs.classNext. Its queue entry is cancelled, so no class runs its sessions. With restore, the program that was cut short for it gets its last day back. It deletes nothing itself: it answers with the sessions to delete (staleSessionIds) and, with removeProgram, the program when it has never been published and is in no other queue (removableProgramId); delete each with record.delete. Refused once its first week has begun, unless it was never published (it has made no sessions): a program that has started is ended, not taken back. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "assignmentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "restore": {
+            "type": "object",
+            "properties": {
+              "assignmentId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "endDate": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              }
+            },
+            "required": [
+              "assignmentId",
+              "endDate"
+            ],
+            "additionalProperties": {},
+            "description": "The program cut short for it, and the last day it had"
+          },
+          "removeProgram": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "assignmentId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "removed": {
+            "type": "boolean"
+          },
+          "staleSessionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Its sessions, which no class runs any more: delete each"
+          },
+          "removableProgramId": {
+            "description": "The program, when removeProgram was asked and nothing else uses it: delete it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "restored": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "removed",
+          "staleSessionIds",
+          "removableProgramId",
+          "restored"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.today"
+      ],
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.draft",
       "description": "Draft a program from a brief (\"12 weeks of handstand strength, 3 sessions a week\") as a working copy for a coach to edit: weeks of sessions of blocks of exercises taken only from the bank, with default sets. The assistant reads the brief with the extract model role when the deployment has AI, and the numbers and words in it otherwise. It never publishes: a person with the publish permission does, after editing. Returns the new program. (Extension tool from Programs 0.1.0.)",
       "risk": "write",
@@ -135410,6 +138562,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -135623,6 +138776,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -136142,6 +139296,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -136242,6 +139397,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -136347,6 +139503,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -136516,6 +139673,363 @@
         "additionalProperties": false
       },
       "invalidates": [],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.libraryFind",
+      "description": "What can be added to a session of a program, found by what is typed: the library's blocks and sessions, the sessions written in programs (those of the program asked about first among what matches as well, its open session left out), and the bank's exercises. Matches a name that starts with the words, then a name (or, for a session, whose program it is) that has them, then one with such a block or exercise inside. With nothing typed: everything but the exercises. Each comes with the blocks adding it would put in; the caller adds them to its working copy, where they are that program's own. Read-only. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "default": "",
+            "type": "string",
+            "maxLength": 80
+          },
+          "programId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The program being written: its other sessions come first"
+          },
+          "week": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 52,
+            "description": "The open session's written week"
+          },
+          "session": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 14,
+            "description": "The open session's number"
+          },
+          "limit": {
+            "default": 40,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Unique in the answer"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "block",
+                    "session",
+                    "exercise"
+                  ]
+                },
+                "from": {
+                  "type": "string",
+                  "enum": [
+                    "library",
+                    "program",
+                    "bank"
+                  ],
+                  "description": "The library, a session written in a program, or the exercise bank"
+                },
+                "own": {
+                  "type": "boolean",
+                  "description": "A session of the program asked about"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "about": {
+                  "description": "A library item's exercises; whose program a session is from; null otherwise",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "blocks": {
+                  "type": "array",
+                  "items": {
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": {}
+                  },
+                  "description": "What adding it puts in the session; none for an exercise"
+                },
+                "exercise": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "measure": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "measure"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The bank exercise, for an exercise"
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "from",
+                "own",
+                "name",
+                "about",
+                "blocks",
+                "exercise"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.librarySave",
+      "description": "Save a block or a whole session of a program to the gym's library, to add to any program later. With no answer, when the library already has one of that kind with the same name (or, failing that, the same exercises), nothing is saved and it is returned as `same` with `identical` saying whether it is written the same: the caller then uses that one (adds its blocks to the program; no call needed), updates it (answer \"update\" with its itemId: its blocks are replaced, its name kept), or saves beside it (answer \"new\", under a name the library does not have; a taken name is returned as `nameTaken`). Changing the library changes no program: what was added from it is that program's own. Kilograms are kept as written. Example: { kind: \"block\", name: \"Core finisher\", blocks: [{ label: \"A\", items: [...] }] } (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "block",
+              "session"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "blocks": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
+            },
+            "description": "One block for a block; a session's blocks for a session"
+          },
+          "answer": {
+            "type": "string",
+            "enum": [
+              "update",
+              "new"
+            ],
+            "description": "What to do when the library already has it; left out, it is asked"
+          },
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The library item to update (answer \"update\")"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "blocks"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "saved",
+              "updated",
+              "same",
+              "nameTaken"
+            ]
+          },
+          "item": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "block",
+                      "session"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "blocks": {
+                    "type": "array",
+                    "items": {
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": {}
+                    },
+                    "description": "Its blocks, written as a program's"
+                  },
+                  "savedByName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "name",
+                  "blocks",
+                  "savedByName"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item saved or updated"
+          },
+          "same": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "block",
+                      "session"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "blocks": {
+                    "type": "array",
+                    "items": {
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": {}
+                    },
+                    "description": "Its blocks, written as a program's"
+                  },
+                  "savedByName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "name",
+                  "blocks",
+                  "savedByName"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The library's item it already is"
+          },
+          "identical": {
+            "type": "boolean",
+            "description": "`same` is written the same, set for set"
+          }
+        },
+        "required": [
+          "outcome",
+          "item",
+          "same",
+          "identical"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.today"
+      ],
       "pack": "programs"
     },
     {
@@ -136771,6 +140285,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -136854,6 +140369,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -137083,6 +140599,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -137094,7 +140611,7 @@
     },
     {
       "name": "x.programs.phaseDelete",
-      "description": "Delete one of the gym's phases (decision 47). One that programs use needs the phase that replaces it (replacementId): every working copy using it then names the replacement, and the phase goes to the Trash. Published versions keep what they were published with. Refused, naming the programs, when it is in use and no replacement is given. (Extension tool from Programs 0.1.0.)",
+      "description": "Make ready to delete one of the gym's phases (decision 47). One that programs use needs the phase that replaces it (replacementId): every working copy using it then names the replacement. It deletes nothing itself: delete the phase it names (deletePhaseId) with record.delete on programs.phase, which puts it in the Trash; the host refuses that delete while a program's working copy, or a published version still in use, names it. Refused before it writes anything, naming the programs, when a published version in use names it (reason `published`: programs to change and publish again, `publishAgain`, and programs whose classes or people still run an older version, `running`), and when it is in use and no replacement is given. The phase keeps its replacement: restoring an old version that names it names the replacement. (Extension tool from Programs 0.1.0.)",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -137123,8 +140640,9 @@
       "output": {
         "type": "object",
         "properties": {
-          "deleted": {
-            "type": "boolean"
+          "deletePhaseId": {
+            "type": "string",
+            "description": "The phase to delete now, with record.delete: no working copy names it"
           },
           "programs": {
             "type": "array",
@@ -137156,7 +140674,7 @@
           }
         },
         "required": [
-          "deleted",
+          "deletePhaseId",
           "programs",
           "replacementId"
         ],
@@ -137169,6 +140687,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -137243,7 +140762,7 @@
     },
     {
       "name": "x.programs.programCopy",
-      "description": "Start a program from another (decision 39): a working copy of it, with its layout and set-up, that names the program it was copied from. With library, the copy is put in the program library under its title. Returns the copy, never published: a person publishes it. (Extension tool from Programs 0.1.0.)",
+      "description": "Start a program from another (decision 39): a working copy of it, with its layout and set-up, that names the program it was copied from. With library, the copy is put in the program library under its title. A class program with a weekday or a load is refused. Returns the copy, never published: a person publishes it. (Extension tool from Programs 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -137302,6 +140821,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -141053,6 +144573,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -141308,6 +144829,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -141492,6 +145014,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
+        "x.programs.libraryFind",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -142227,7 +145750,7 @@
     },
     {
       "name": "x.programs.today",
-      "description": "A person's own sessions on a date (default today, UTC: pass the person's local date); for an online program, done in order on any day, its next session not yet done and any done that day. Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only. (Extension tool from Programs 0.1.0.)",
+      "description": "A person's own sessions on a date (default today, the gym's day); for an online program, done in order on any day, its next session not yet done and any done that day. Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"

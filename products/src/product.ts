@@ -150,6 +150,15 @@ export function isProductTheme(value: unknown): value is ProductTheme {
   return typeof value === "string" && (PRODUCT_THEMES as readonly string[]).includes(value);
 }
 
+/**
+ * What a product may require the owner to choose before setup closes (the setup wizard, ADR
+ * 0167): `timezone`, the organisation's time zone, which its days are counted in.
+ */
+export const SETUP_REQUIREMENTS = ["timezone"] as const;
+
+/** One of the setup requirements: `timezone`. */
+export type SetupRequirement = (typeof SETUP_REQUIREMENTS)[number];
+
 export interface Product {
   /** `gym`, `crm`: what a client names (its `COS_PRODUCT`, stage 81 step 3). */
   id: string;
@@ -161,6 +170,12 @@ export interface Product {
    * (Composable OS). A client's own brand never replaces it; its logo and accent sit over it.
    */
   theme?: ProductTheme;
+  /**
+   * What the owner must choose before the setup wizard closes, completed or skipped (stage 100,
+   * the gym's time zone): the host refuses `setup.finish` until each is chosen, and the wizard
+   * offers no Skip meanwhile. Left out: nothing.
+   */
+  setupRequires?: readonly SetupRequirement[];
   /**
    * The packs it runs, each with what it requires. For each, every screen and list that suggests a
    * place, every set-up list and the pack's settings must be held by the menu or named in
