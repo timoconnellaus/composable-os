@@ -121,8 +121,13 @@ export function pgvectorStore(db: CrmDb): VectorStore {
       const limit = Math.max(0, Math.min(Math.floor(topK), MAX_VECTOR_MATCHES));
       if (!limit) return [];
       const target = vectorText(vector);
+      // The objects are one array the planner reads, so it knows how many rows the filter keeps:
+      // a rare object's rows are read by the B-tree on the object and sorted exactly, and only a
+      // common one goes to the HNSW index. A list hidden in JSON looked like half the table, so
+      // every filtered query took the index, and a rare object past `hnsw.max_scan_tuples`
+      // (20,000) of nearer rows still found none.
       const filter = objects?.length
-        ? sql`WHERE object_type IN (SELECT jsonb_array_elements_text(CAST(${JSON.stringify(objects)} AS jsonb)))`
+        ? sql`WHERE object_type = ANY(CAST(${objects} AS text[]))`
         : sql``;
       const query = sql<VectorRow>`SELECT vector_id, object_type, record_id,
           embedding <=> CAST(${target} AS vector) AS distance

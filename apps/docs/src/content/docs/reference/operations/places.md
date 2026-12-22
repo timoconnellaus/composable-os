@@ -8,7 +8,7 @@ editUrl: false
 
 ## places.mine
 
-The signed-in person's menu in the admin: the places their role sees, in the business's order and words, each with its tabs (a pack screen, a list or a core page, with its route), how they group into the business's slices (the links across the top: each slice's places, its settings link and its packs; the landing place; the places across every slice), and Settings → Your business grouped by the same places. Only what is installed and the person may open is listed. Empty for anyone but a person. Read-only.
+The signed-in person's menu in the admin: the places their role sees, in the business's order and words, each with its tabs (a pack screen, a list or a core page, with its route), how they group into the business's slices (the links across the top: each slice's places, its settings link and its packs; the landing place; the places across every slice), Settings → Your business grouped by the same places, and for an admin the pages of Settings → Platform the product shows. Only what is installed and the person may open is listed. Empty for anyone but a person. Read-only.
 
 |  |  |
 | --- | --- |
@@ -60,3 +60,10 @@ No fields.
 | `settings[].entries[].label` | string | yes |   |   |
 | `settings[].entries[].route` | string | yes |   |   |
 | `settings[].entries[].mayChange` | boolean | yes |   |   |
+| `platform` | array of object | yes |   |   |
+| `platform[].id` | string | yes |   |   |
+| `platform[].label` | string | yes |   |   |
+| `platform[].description` | string | yes |   |   |
+| `platform[].icon` | string | yes |   |   |
+| `platform[].route` | string | yes |   |   |
+| `platformLeftOut` | array of string | yes |   |   |

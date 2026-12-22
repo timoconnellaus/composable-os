@@ -578,6 +578,39 @@ describe("a screen's settings and its remote (stage 83 step 5)", () => {
     expect(cleared.settings).toEqual({ home: null, idle: null, intervalSeconds: 15 });
   });
 
+  it("are staff's with screens:control: a member is refused by hand, through the assistant and over MCP, and nothing changes", async () => {
+    const { deviceId } = await paired();
+    const set = await invoke(
+      "screen.configure",
+      { deviceId, intervalSeconds: 30 },
+      context(controller),
+    );
+    for (const [who, ctx] of [
+      ["member", context(member)],
+      ["assistant", context(member, { actor: "assistant", origin: { surface: "assistant" } })],
+      ["mcp", context(member, { actor: "mcp", origin: { surface: "mcp" } })],
+    ] as const) {
+      expect(
+        (await refusal(invoke("screen.configure", { deviceId, intervalSeconds: 5 }, ctx))).code,
+        who,
+      ).toBe("forbidden");
+      expect((await refusal(invoke("screen.list", {}, ctx))).code, who).toBe("forbidden");
+    }
+    const listed = (await invoke("screen.list", {}, context(controller))).screens.find(
+      (s) => s.id === deviceId,
+    );
+    expect(listed?.settings).toEqual(set.settings);
+  });
+
+  it("configures a paired screen only: another id is not found", async () => {
+    for (const deviceId of ["dev_01NOSUCHSCREEN000000000000", admin.id]) {
+      expect(
+        (await refusal(invoke("screen.configure", { deviceId }, context(controller)))).code,
+        deviceId,
+      ).toBe("not_found");
+    }
+  });
+
   it("refuses arguments without a view, a home view that is not installed, and bad hours", async () => {
     const { deviceId } = await paired();
     const args = await refusal(

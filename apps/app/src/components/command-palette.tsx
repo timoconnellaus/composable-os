@@ -232,6 +232,8 @@ export function CommandPalette({
     ),
     ...placed.map((c) => splitRoute(c.route).path),
   ]);
+  // A Platform page the product leaves out of Settings is not offered here either (ADR 1430).
+  const leftOut = new Set<string>(mine.data?.platformLeftOut ?? []);
   /**
    * A core page's older words (`MAIN_NAV`'s keywords: "contacts" for People), and a settings
    * page's older name and words (`SETTINGS_NAV`: "Notes" for Kinds of note, step 11), so each is
@@ -266,7 +268,9 @@ export function CommandPalette({
       NOTIFICATIONS_NAV,
       ...SETTINGS_NAV.filter((item) => (isAdmin || !item.adminOnly) && !placedRoutes.has(item.to)),
       STATUS_NAV,
-    ].map(go),
+    ]
+      .filter((item) => !leftOut.has(item.to))
+      .map(go),
   ];
   const themeCommand = (theme: Theme, label: string, icon: LucideIcon): PaletteCommand => ({
     id: `theme:${theme}`,
