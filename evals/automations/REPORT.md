@@ -59,7 +59,7 @@ real model performance, and how well the judge agrees with a person.
 
     pnpm dev    # with Deals installed, approval policy Balanced
     node evals/automations/smoke.ts --base-url http://localhost:5173
-    export CLOUDFLARE_ACCOUNT_ID=…  CLOUDFLARE_API_TOKEN=…
+    export AWS_ACCESS_KEY_ID=…  AWS_SECRET_ACCESS_KEY=…  AWS_SESSION_TOKEN=…
     node evals/automations/runner.ts --base-url http://localhost:5173
     # approve the printed proposals at /approvals while the runner waits
 

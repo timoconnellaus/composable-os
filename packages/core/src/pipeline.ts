@@ -1446,7 +1446,7 @@ async function invokeOnce<O extends AnyOperation>(
   if (op.neverQueued && decision === "review" && !ctx.approval) {
     const error = new GateDeniedError(
       `${op.name} would have to wait for approval here, and it cannot: a waiting call keeps its ` +
-        "input, and this one's input (a file of people) is never kept. Ask an admin to let a " +
+        "input, and this one's input is never kept. Ask an admin to let a " +
         "person run it without approval, or run it as a person whose calls do not wait.",
       { rule: "never_queued", operation: op.name, source: reviewSource },
     );

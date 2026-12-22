@@ -68,7 +68,8 @@ export function myBookingsProps(
       buttonPress: {
         onClick: on ? () => on.ask(b) : undefined,
         disabled: !on || b.state === "pending" || b.classState === "cancelled",
-        "aria-label": `${b.state === "waiting" ? "Leave the waitlist for" : "Cancel"} ${b.title ?? "Class"}`,
+        // The name starts with the words the button shows (WCAG 2.5.3), then the class.
+        "aria-label": `${b.state === "waiting" ? "Leave the waitlist for" : "Cancel booking for"} ${b.title ?? "Class"}`,
       },
     },
   });

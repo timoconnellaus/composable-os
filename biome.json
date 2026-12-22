@@ -108,7 +108,8 @@
         "apps/screens/parts/**",
         "packs/jobs/blocks/jobs-native-parts/**",
         "packs/jobs/blocks/jobs-work-orders/**",
-        "apps/screens/waiting/**"
+        "apps/screens/waiting/**",
+        "blocks/test/return-focus.dom.test.tsx"
       ],
       "linter": { "rules": { "correctness": { "noReactNativeRawText": "off" } } }
     },
