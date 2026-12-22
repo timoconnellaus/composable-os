@@ -224,7 +224,7 @@ const EXERCISES = (min: number) =>
   ({
     type: "array",
     min,
-    max: 3,
+    max: 5,
     of: { type: "use", def: "prescription" },
   }) as const;
 

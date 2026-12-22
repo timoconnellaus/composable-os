@@ -71,9 +71,14 @@ its input schema with `describe_operations` and call it with `call_operation`:
 - **Sets:** one entry per set. An exercise in a block of 4 rounds has four sets: 4 rounds of 8
   reps is four `{"kind": "reps", "reps": 8}`. A range is `reps` and `repsMax` (8-12). A timed
   exercise is `time` with `seconds`; a static hold is `hold` (`holds` when a set is several).
+- **A target as written:** when the document says more than the sets can ("8-12 sec", "10 with a
+  10 sec hold on the last rep", "60 sec to settle, then 5 x 5 sec squeeze", "1+1"), give the
+  coach's words as the exercise's `rx` and keep the sets as the nearest numbers. The gym's TV and
+  the app show `rx` in place of the sets. At most 160 characters: a longer sentence is the target
+  in `rx` and the rest in `note`. `programGet` returns it; send it back when you save again.
 - **Rounds:** `rounds` is a number; when the document says more ("Approx 4-7 rounds", "EMOM 10
   min"), give that as `roundsText` too, as written. Members see it.
-- **Levels:** a level is one exercise, or two or three `together` (all of them) or
+- **Levels:** a level is one exercise, or two to five `together` (all of them) or
   `alternatives` (written "or" or "|": the member does one). An item with an exercise everyone
   does after the level they took has both `exercises` and `levels`.
 - **Notes:** a note is for coaches only unless `members: true`; only words meant for members (on

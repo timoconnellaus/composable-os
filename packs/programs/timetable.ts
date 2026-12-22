@@ -195,6 +195,37 @@ export function seriesRuns(
   });
 }
 
+// --- Sessions run in turn (ADR 1680) -------------------------------------------------------------
+
+/**
+ * The class slots a week has: the highest session number a live weekly class of the class type
+ * names (1 when none names one). Two classes that name the same number (a morning and an evening
+ * class on one day) share a slot, and so run the same session.
+ */
+export function turnSlots(series: readonly Pick<SeriesShape, "sessionNumber" | "state">[]): number {
+  return Math.max(1, ...series.filter((s) => s.state !== "ended").map((s) => sessionNumberOf(s)));
+}
+
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+
+/**
+ * A program whose sessions run in turn, as the weeks its classes run: the sessions it writes are
+ * one list in order (a repeating week adds none), and each slot of each week takes the next,
+ * starting again after the last. It runs the fewest weeks that end on the list's last session
+ * (four sessions over three slots: four weeks), so the same program queued again carries on
+ * without a break. The turn goes by the calendar: a class that does not run (cancelled, a public
+ * holiday) misses its session, and every later date keeps the session it had.
+ */
+export function weeksInTurn(layout: Layout, slots: number): Week[] {
+  const list = layout.weeks.filter((w) => !w.repeat).flatMap((w) => w.sessions);
+  const per = Math.max(1, Math.floor(slots));
+  if (!list.length) return [];
+  const weeks = list.length / gcd(list.length, per);
+  return Array.from({ length: weeks }, (_, w) => ({
+    sessions: Array.from({ length: per }, (_, n) => list[(w * per + n) % list.length] as Session),
+  }));
+}
+
 // --- Coverage: the sessions the timetable runs (chart F, stage 93 step 20) ------------------------
 
 /**
@@ -205,12 +236,20 @@ export function seriesRuns(
  * (stage 100) counts every class at session 1, whatever number the class names.
  */
 export function classSessionCounts(
-  program: { startDate: string; endDate: string | null; layout: Layout; sameSession?: boolean },
+  program: {
+    startDate: string;
+    endDate: string | null;
+    layout: Layout;
+    sameSession?: boolean;
+    inTurn?: boolean;
+  },
   series: readonly SeriesShape[],
   from: string,
   days = 28,
 ): { week: number; number: number; classes: number }[] {
-  const weeks = weeksAsRun(program.layout);
+  const weeks = program.inTurn
+    ? weeksInTurn(program.layout, turnSlots(series))
+    : weeksAsRun(program.layout);
   const counts = new Map<string, { week: number; number: number; classes: number }>();
   for (let d = 0; d < days; d += 1) {
     const date = addDays(from, d);

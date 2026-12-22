@@ -6,6 +6,7 @@
 // list of changes Publish shows. Each returns new values and leaves those given unchanged. None
 // holds a rule the host holds: what a layout may hold is the schema's, and a class program's
 // refusals (a weekday, a load) are `classProblems`, which `programSave` applies.
+import { displayRx } from "../display.ts";
 import {
   type Block,
   type BlockFormat,
@@ -826,7 +827,8 @@ export function cardSummary(p: Prescription, inRounds = false): CardSummary {
   if (tempo && allSame((s) => (s.kind === "reps" ? (s.tempo ?? null) : null)))
     tail.push(tempoWords(tempo));
   const rest = allSame((s) => s.rest ?? null) && first.rest ? restText(first.rest) : null;
-  return { text: [head, ...tail].join(" "), rest };
+  // The coach's own wording stands in for the sets, as on the gym's TV.
+  return { text: p.rx ? displayRx(p.rx) : [head, ...tail].join(" "), rest };
 }
 
 // --- What a person did, beside the plan (stage 101) ---------------------------------------------

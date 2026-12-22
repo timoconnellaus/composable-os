@@ -75,6 +75,7 @@ import {
   MinusIcon,
   PlayIcon,
   PlusIcon,
+  QuoteIcon,
   RotateCwIcon,
   TimerIcon,
   TrendingUpIcon,
@@ -1744,13 +1745,13 @@ function OpenCard({
   coachNote: boolean;
   onChange: (next: Prescription, label: string) => void;
 }) {
-  const setNote = (key: "note" | "coachNote", text: string) => {
+  const setNote = (key: "note" | "coachNote" | "rx", text: string) => {
     const { [key]: _was, ...rest } = p;
     const words = text.trim();
     const next: Prescription = words
-      ? key === "note"
-        ? { ...rest, note: words }
-        : { ...rest, coachNote: { text: words } }
+      ? key === "coachNote"
+        ? { ...rest, coachNote: { text: words } }
+        : { ...rest, [key]: words }
       : rest;
     onChange(next, t(`gym.programs.builder.${key}Changed`, { name }));
   };
@@ -1761,6 +1762,14 @@ function OpenCard({
         label={t("gym.programs.builder.note")}
         value={p.note ?? ""}
         onCommit={(text) => setNote("note", text)}
+      />
+      {/* The target in the coach's own words, shown on the gym's TV in place of the sets. */}
+      <NoteLine
+        icon={<QuoteIcon className="size-4" aria-hidden />}
+        label={t("gym.programs.builder.rx")}
+        value={p.rx ?? ""}
+        onCommit={(text) => setNote("rx", text)}
+        maxLength={160}
       />
       {coachNote || p.coachNote ? (
         <NoteLine
@@ -1989,12 +1998,14 @@ function NoteLine({
   value,
   onCommit,
   autoFocus,
+  maxLength,
 }: {
   icon: ReactNode;
   label: string;
   value: string;
   onCommit: (text: string) => void;
   autoFocus?: boolean;
+  maxLength?: number;
 }) {
   return (
     <div className="flex items-center gap-2 self-stretch text-muted-foreground">
@@ -2002,6 +2013,7 @@ function NoteLine({
       <Input
         key={value}
         autoFocus={autoFocus}
+        maxLength={maxLength}
         className="h-9 flex-1 border-transparent bg-transparent shadow-none"
         placeholder={label}
         aria-label={label}

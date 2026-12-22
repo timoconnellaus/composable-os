@@ -78,7 +78,7 @@ describe("a program as data", () => {
       if (Array.isArray(value)) value.forEach(walk);
       else if (value && typeof value === "object") {
         const o = value as Record<string, unknown>;
-        // A level of two or three says its mode when read back.
+        // A level of more than one says its mode when read back.
         if (typeof o.level === "number" && Array.isArray(o.exercises) && o.exercises.length > 1) {
           o.mode = o.mode ?? "together";
         }
@@ -94,6 +94,52 @@ describe("a program as data", () => {
     expect(back).toEqual(byId);
     // Saved again as read, it is the same layout.
     expect(layoutOf(back, bank).layout).toEqual(layout);
+  });
+
+  it("keeps a target as the coach wrote it, saved and read back, and five exercises in a level", () => {
+    const data = copy(PROGRAM) as ProgramData;
+    const block = data.weeks[0]?.sessions[0]?.blocks[0];
+    if (!block) throw new Error("the first block");
+    const names = ["L sit", "Planche lean", "Pike push throughs", "L-sit walk ups", "Tuck planche"];
+    block.items = [
+      {
+        label: "A1",
+        exercises: [
+          {
+            exercise: "Hollow hold",
+            sets: [{ kind: "time", seconds: 60 }],
+            rx: "60 sec to settle, then 5 x 5 sec squeeze",
+          },
+        ],
+        levels: [
+          {
+            level: 1,
+            mode: "alternatives",
+            exercises: names.map((exercise, i) => ({
+              exercise,
+              sets: [{ kind: "reps" as const, reps: 3 }],
+              // Empty is a target too: nothing shown at this choice.
+              ...(i === 0 ? { rx: "1+1" } : i === 1 ? { rx: "" } : {}),
+            })),
+          },
+        ],
+      },
+    ];
+    const { layout, problems } = layoutOf(data, bank);
+    expect(problems).toEqual([]);
+    const item = layout.weeks[0]?.sessions[0]?.blocks[0]?.items[0];
+    if (item?.kind !== "levels") throw new Error("A1 has levels");
+    expect(item.exercises?.[0]?.rx).toBe("60 sec to settle, then 5 x 5 sec squeeze");
+    const level = item.levels[0];
+    if (level?.mode !== "alternatives") throw new Error("alternatives");
+    expect(level.exercises.map((e) => e.rx)).toEqual(["1+1", "", undefined, undefined, undefined]);
+    // Read, then saved as read: nothing is dropped.
+    const back = dataOf(data, layout);
+    expect(layoutOf(back, bank).layout).toEqual(layout);
+    // A sixth is refused, with where it is.
+    const first = block.items[0]?.levels?.[0];
+    first?.exercises.push({ exercise: "Ring rows", sets: [{ kind: "reps", reps: 3 }] });
+    expect(layoutOf(data, bank).problems.length).toBeGreaterThan(0);
   });
 
   it("names every problem with where it is, and guesses nothing", () => {

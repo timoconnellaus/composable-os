@@ -146,6 +146,18 @@ const PRESCRIPTION = z.object({
     .describe(
       "The coach's words beside the numbers, kept as written and shown to members: legs as straight as possible, a video link",
     ),
+  rx: z
+    .string()
+    .trim()
+    .max(160)
+    .optional()
+    .describe(
+      "The target in the coach's own words, shown as written on the gym's TV and to members " +
+        "in place of the sets read out: 8-12 sec, 3 reps with a 5 sec hold each rep, 60 sec to " +
+        "settle then 5 x 5 sec squeeze. Give it whenever the document says more than the sets " +
+        "can (a range of seconds, a hold on the last rep, parts in a row, 1+1); the sets stay " +
+        "the nearest numbers. Empty text: no target shown (a level that is only a choice of set-up)",
+    ),
   eachSide: z.boolean().optional().describe("Done on each side: 8 each side"),
   byRound: z
     .boolean()
@@ -181,13 +193,13 @@ const LEVEL = z.object({
   exercises: z
     .array(PRESCRIPTION)
     .min(1)
-    .max(3)
-    .describe("The level's exercise; or two or three, done together or as alternatives (mode)"),
+    .max(5)
+    .describe("The level's exercise; or two to five, done together or as alternatives (mode)"),
   mode: z
     .enum(["together", "alternatives"])
     .optional()
     .describe(
-      "For two or three exercises: together (all of them, one after another; the default) or " +
+      "For two to five exercises: together (all of them, one after another; the default) or " +
         'alternatives (written "or" or "|": the member does one of them)',
     ),
 });
@@ -235,10 +247,10 @@ const ITEM = z
     exercises: z
       .array(PRESCRIPTION)
       .min(1)
-      .max(3)
+      .max(5)
       .optional()
       .describe(
-        "For everyone: one exercise, or two or three done together. Beside levels: what " +
+        "For everyone: one exercise, or two to five done together. Beside levels: what " +
           "everyone does whatever level they take",
       ),
     levels: z
@@ -536,6 +548,8 @@ export function layoutOf(
       exercise: typeof found === "string" ? p.exercise : found.id,
       sets: p.sets.map((s) => clean({ ...s }) as SetTarget),
       ...(p.note ? { note: p.note } : {}),
+      // Empty is kept: it says no target is shown here.
+      ...(p.rx !== undefined ? { rx: p.rx } : {}),
       ...(p.eachSide ? { eachSide: true } : {}),
       ...(p.byRound ? { byRound: true } : {}),
       ...(p.coachNote ? { coachNote: { text: p.coachNote } } : {}),
@@ -705,6 +719,7 @@ export function dataOf(
     exercise: x.exercise,
     sets: x.sets.map((s) => ({ ...s })),
     ...(x.note ? { note: x.note } : {}),
+    ...(x.rx !== undefined ? { rx: x.rx } : {}),
     ...(x.eachSide ? { eachSide: true } : {}),
     ...(x.byRound ? { byRound: true } : {}),
     ...(x.coachNote ? { coachNote: x.coachNote.text } : {}),
