@@ -866,14 +866,14 @@ describe("reviews and the sales page's words (stage 101, ADR 1360)", () => {
     return run<Page>("x.courses.course", { slug }, ctx);
   };
 
-  it("only someone who has done a third of it writes one, once, under their first name; the gym shows and hides it", async () => {
+  it("only someone who has done a third of it writes one, once, under their first name; it shows once a person publishes it, as written", async () => {
     const writer = await newCustomer(staff(admin), "reviewer", {
       domain: "students.test",
       givenName: "Priya",
     });
     const me = as(writer.principal);
     const mine = () =>
-      run<{ mayWrite: boolean; mine: { id: string; hidden: boolean } | null }>(
+      run<{ mayWrite: boolean; mine: { id: string; shown: boolean } | null }>(
         "x.courses.reviews",
         { courseId },
         me,
@@ -903,12 +903,11 @@ describe("reviews and the sales page's words (stage 101, ADR 1360)", () => {
 
     const made = await write();
     expect(made.by).toBe("Priya");
-    expect(await mine()).toMatchObject({ mayWrite: false, mine: { id: made.id, hidden: false } });
+    expect(await mine()).toMatchObject({ mayWrite: false, mine: { id: made.id, shown: false } });
     // One each.
     expect(await refusal(write())).toMatchObject({ inner: "conflict" });
 
-    // Nothing shows until the gym turns reviews on for the course: no heading, no samples.
-    expect((await page(guest)).reviews).toEqual([]);
+    // The gym turns reviews on for the course: still nothing, as nobody has published it.
     await run(
       "record.update",
       {
@@ -923,33 +922,52 @@ describe("reviews and the sales page's words (stage 101, ADR 1360)", () => {
       },
       staff(admin),
     );
+    expect((await page(guest)).reviews).toEqual([]);
+    // Nobody on the staff side changes a member's words (ADR 0810).
+    expect(
+      await refusal(
+        run(
+          "record.update",
+          { object: "courses.review", id: made.id, values: { words: "Brilliant" } },
+          staff(admin),
+        ),
+      ),
+    ).toMatchObject({ code: "forbidden" });
+
+    // A person publishes it: everyone reads it, as written, under the first name only.
+    await publish("courses.review", made.id);
     const shown = await page(guest);
     expect(shown.reviews).toEqual([
       { id: made.id, by: "Priya", stars: 4, words: "Six weeks and my first full lever." },
     ]);
+    expect((await mine()).mine).toMatchObject({ id: made.id, shown: true });
     // The page's words are read at once, by anyone.
     expect(shown.sale).toMatchObject({
       whoFor: "Anyone with a pull-up bar",
       byTheEnd: ["Hold a tuck lever", "Hang for a minute"],
       coachName: "Sam",
     });
-    // Another member reads it too, and cannot change it.
+    // Another member reads it too.
     const other = await createCustomer("review-reader");
     expect((await page(as(other.principal))).reviews).toHaveLength(1);
-    expect(
-      await refusal(
-        run("my.update", { object: "courses.review", id: made.id, values: { stars: 1 } }, me),
-      ),
-    ).toBeTruthy();
 
-    // The gym hides it: gone for everyone, and its writer still reads their own.
+    // With reviews turned off for the course, none show.
     await run(
       "record.update",
-      { object: "courses.review", id: made.id, values: { status: "hidden" } },
+      { object: COURSE, id: courseId, values: { showReviews: false } },
       staff(admin),
     );
     expect((await page(guest)).reviews).toEqual([]);
-    expect((await mine()).mine).toMatchObject({ id: made.id, hidden: true });
+    await run(
+      "record.update",
+      { object: COURSE, id: courseId, values: { showReviews: true } },
+      staff(admin),
+    );
+
+    // The gym hides it: gone for everyone, and its writer still reads their own.
+    await run("record.unpublish", { object: "courses.review", id: made.id }, staff(admin));
+    expect((await page(guest)).reviews).toEqual([]);
+    expect((await mine()).mine).toMatchObject({ id: made.id, shown: false });
   });
 
   it("a course whose sale has closed is not bought on its own; the host refuses the order", async () => {

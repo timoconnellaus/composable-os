@@ -58,4 +58,51 @@ then found under "Who has what". An online program always started on a person's 
   `assign` handler as code.
 - Not decided here, and not built: the sales page of an online program, reviews, a member setting
   their own date, and moving a person on to the next online program without staff. Stage 101's
-  Status says which steps these are.
+  Status says which steps these are. (Decided and built since: the amendment below.)
+
+## Amendment, 2026-12-22: the sales page, reviews, starts without staff, the library mark
+
+Built the same day, after the owner agreed the whole online design. It changes points 4 and 9 and
+decides what "Consequences" left open.
+
+- **A client keeps no coach of its own** (point 4). Who looks after a person is the coach on their
+  program (`assignment.coach`) and the team; a second field on the client said the same thing
+  twice. Adding a client makes the person and the client in one step (`person.createWith`, which
+  now fills a field that holds many people).
+- **A member keeps their own date** (point 9). `x.programs.keyDateSet` is open to a customer for
+  their own date, and `x.programs.startsMine` tells them what their program waits for.
+- **People start, and move on, without staff.** Two automations: a kept date starts whoever
+  waited for it, and a person's last session done starts what waited for that program and gives
+  them the program that follows it (`after`), from that day.
+- **A program is sold as a course, written from the program.** The course's outline is a section
+  for each week and a lesson for each session (`salesOutline`); Programs does not depend on
+  Courses, so the Online screen makes and changes the course with the person's own calls. The
+  page's words are fields of the course (who it is for, by the end, equipment, minutes, the coach,
+  whether reviews show), read by the public and changed at once; the summary, the banner and the
+  outline are the course's published content.
+- **One page for a course and a program** (`ui-sale-page`, shared parts): the banner, the facts,
+  who it is for, by the end, a session to try, the coach, what is inside, reviews and the offer.
+  The web page has the price and Buy (`x.courses.buy`, the host's order); the app's has neither.
+- **The session to try** is a session lesson marked a free preview that carries what it holds, an
+  exercise and its sets to a line (`sample`), which everyone who may read the course reads.
+- **Sold on its own, or only with a membership.** A course gained "On sale until", the end of its
+  sale window (the sellable behaviour refuses an order after it). Off, the page says it is
+  included with a membership and offers no Buy; a membership that includes online programs gives
+  it as before (ADR 1280).
+- **A review is its writer's record, published by a person** (`courses.review`, publishable with
+  an author, ADR 0810): one a person and course, stars and a few words under their first name,
+  written only by someone who holds the course and has done a third of it. Nobody on the staff
+  side changes its words. It is read by everyone once a person at the business publishes it
+  ("Show" on the Sales page) and not after they unpublish it ("Hide"), and only while the course
+  shows reviews. The write-up recommended showing a review at once; the host does not let what a
+  customer wrote reach the public without a person, and this keeps that rule rather than copying
+  reviews somewhere the public reads. No review is ever made up: sample data and pictures have
+  none.
+- **A block says when it came from the library.** A block added from the library, or saved to
+  it, carries a mark of how it was written then (`library` on the block; `writtenMark` leaves out
+  its letter and a person's kilograms). The builder reads "Library" while it is the same and
+  "Changed for Nina" once written over ("Changed" for a class, an online program and a group).
+  The library itself keeps no mark.
+- **The older sheet's Weeks view is not kept.** The agreed design has no such view: "The whole
+  program", "One session across the weeks" and a phase's repeating weeks do its job, and "Fill
+  later weeks" with them.

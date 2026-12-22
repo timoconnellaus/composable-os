@@ -57,6 +57,7 @@ import {
   matchRank,
   nameTaken,
   sameWritten,
+  withoutMark,
 } from "./library.ts";
 import { onlineStart, type PersonDates, type StartSettings, startSettingsOf } from "./online.ts";
 import { dataOf, layoutOf, PROGRAM_DATA, type ProgramData } from "./program-data.ts";
@@ -4153,7 +4154,8 @@ export const librarySave = defineTool({
   }),
   risk: "write",
   async handler(input, ctx) {
-    const blocks = lettered(input.blocks as unknown as Block[]);
+    // The library keeps no mark of itself.
+    const blocks = lettered(withoutMark(input.blocks as unknown as Block[]));
     const library = await libraryOf(ctx);
     if (input.answer === "update") {
       const target = library.find((item) => item.id === input.itemId);

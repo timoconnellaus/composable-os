@@ -48,21 +48,20 @@ export function SalesEditor({
   onDone: () => void;
 }) {
   const page = programs.useSalesPage(programId);
-  if (!page.data) {
+  // Read afresh on the way in: a page made a moment ago is changed, never made twice.
+  const [fresh, setFresh] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the page opens
+  useEffect(() => {
+    void page.refetch().finally(() => setFresh(true));
+  }, []);
+  if (!page.data || !fresh) {
     return (
       <p aria-busy="true" className="p-6 text-sm text-muted-foreground">
         {t("gym.programs.sales.title")}
       </p>
     );
   }
-  return (
-    <Editor
-      key={page.data.course?.id ?? "new"}
-      programs={programs}
-      page={page.data}
-      onDone={onDone}
-    />
-  );
+  return <Editor key={programId} programs={programs} page={page.data} onDone={onDone} />;
 }
 
 function Editor({
@@ -83,9 +82,37 @@ function Editor({
   const [problem, setProblem] = useState<string | null>(null);
   // Reviews hidden or shown here, ahead of the next read.
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
-  const latest = useRef({ page, words });
-  latest.current = { page, words };
+  const latest = useRef(words);
+  latest.current = words;
   const dirty = useRef(false);
+  // The course this page is, once it has been saved the first time: every later save changes
+  // that one. Saves go one after another, so a second never starts before the first made it.
+  const made = useRef<string | null>(page.course?.id ?? null);
+  const saves = useRef<Promise<unknown>>(Promise.resolve());
+  const write = (draft: boolean) => {
+    const next = saves.current
+      .catch(() => undefined)
+      .then(async () => {
+        const course = made.current
+          ? {
+              slug: null,
+              offered: false,
+              sold: false,
+              price: null,
+              ...page.course,
+              id: made.current,
+            }
+          : null;
+        const out = await save.mutateAsync({
+          page: { ...page, course },
+          words: latest.current,
+          ...(draft ? { draft: true } : {}),
+        });
+        made.current = out.courseId;
+      });
+    saves.current = next;
+    return next;
+  };
   const set = (to: Partial<SalesWords>) => {
     dirty.current = true;
     setState("saving");
@@ -97,8 +124,7 @@ function Editor({
     if (!dirty.current) return undefined;
     const wait = setTimeout(() => {
       dirty.current = false;
-      save
-        .mutateAsync({ ...latest.current, draft: true })
+      write(true)
         .then(() => {
           setProblem(null);
           if (!dirty.current) setState("saved");
@@ -113,7 +139,7 @@ function Editor({
   const done = async () => {
     try {
       dirty.current = false;
-      await save.mutateAsync({ page, words });
+      await write(false);
       onDone();
     } catch (error) {
       setProblem((error as { message?: string }).message ?? t("gym.programs.sales.notSaved"));

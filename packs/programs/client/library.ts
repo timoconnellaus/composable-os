@@ -20,12 +20,16 @@ export {
   type LibraryKind,
   type LibraryShape,
   lettered,
+  libraryState,
   MAX_LIBRARY_BLOCKS,
+  markedFromLibrary,
   matchRank,
   nameTaken,
   sameExercises,
   sameWritten,
   withoutLoads,
+  withoutMark,
+  writtenMark,
 } from "../library.ts";
 
 /** The most blocks a session holds (the layout's limit). */

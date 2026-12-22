@@ -1728,7 +1728,7 @@ export const PROGRAMS_HOOKS_CALL = {
   useSalesPage: ["record.get", "record.list"],
   useSaveSalesPage: ["record.create", "record.update", "record.publish", "record.unpublish"],
   useLibraryPictures: ["media.list"],
-  useReviewShown: ["record.update"],
+  useReviewShown: ["record.publish", "record.unpublish"],
 } as const;
 
 type ProgramsReact = {
@@ -2665,7 +2665,7 @@ function allProgramsHooks(
             by: str(r.values.by),
             stars: Number(r.values.stars) || 0,
             words: str(r.values.words) || null,
-            hidden: r.values.status === "hidden",
+            hidden: r.values.publishState !== "published",
           })),
         },
       };
@@ -2746,17 +2746,17 @@ function allProgramsHooks(
         }),
       );
     },
-    /** A member's review hidden from the page, or shown again. */
+    /**
+     * A member's review shown on the page (published as they wrote it, which the host lets only
+     * a person do) or hidden again.
+     */
     useReviewShown() {
-      const update = useMutation(api.mutation("record.update"));
+      const publish = useMutation(api.mutation("record.publish"));
+      const unpublish = useMutation(api.mutation("record.unpublish"));
       return {
         mutateAsync: (input: { reviewId: string; shown: boolean }) =>
-          update.mutateAsync({
-            object: REVIEW,
-            id: input.reviewId,
-            values: { status: input.shown ? "shown" : "hidden" },
-          }),
-        isPending: update.isPending,
+          (input.shown ? publish : unpublish).mutateAsync({ object: REVIEW, id: input.reviewId }),
+        isPending: publish.isPending || unpublish.isPending,
       };
     },
     /** The session number a weekly class runs (Programs' field on it); null runs 1. */

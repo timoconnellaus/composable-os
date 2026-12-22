@@ -4190,9 +4190,20 @@
                       },
                       "preview": {
                         "type": "boolean"
+                      },
+                      "about": {
+                        "description": "A line under the title: a session's exercises",
+                        "type": ["string", "null"]
+                      },
+                      "sample": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "A session to try before buying: an exercise and its sets to a line; else empty"
                       }
                     },
-                    "required": ["key", "title", "kind", "duration", "preview"],
+                    "required": ["key", "title", "kind", "duration", "preview", "about", "sample"],
                     "additionalProperties": false
                   }
                 }
@@ -4200,6 +4211,81 @@
               "required": ["key", "title", "lessons"],
               "additionalProperties": false
             }
+          },
+          "forSale": {
+            "type": "boolean",
+            "description": "Whether it is bought on its own now; false: only a membership or plan gives it"
+          },
+          "sale": {
+            "type": "object",
+            "properties": {
+              "whoFor": {
+                "type": ["string", "null"]
+              },
+              "byTheEnd": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "What they can do by the end, a line each"
+              },
+              "equipment": {
+                "type": ["string", "null"]
+              },
+              "minutes": {
+                "description": "Minutes a session",
+                "type": ["number", "null"]
+              },
+              "coachName": {
+                "type": ["string", "null"]
+              },
+              "coachAbout": {
+                "type": ["string", "null"]
+              },
+              "weeks": {
+                "description": "A program's length, where its lessons are sessions",
+                "type": ["number", "null"]
+              },
+              "sessionsPerWeek": {
+                "type": ["number", "null"]
+              }
+            },
+            "required": [
+              "whoFor",
+              "byTheEnd",
+              "equipment",
+              "minutes",
+              "coachName",
+              "coachAbout",
+              "weeks",
+              "sessionsPerWeek"
+            ],
+            "additionalProperties": false,
+            "description": "Its sales page's words, each empty until the business writes it"
+          },
+          "reviews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "by": {
+                  "type": "string",
+                  "description": "The first name it is shown under"
+                },
+                "stars": {
+                  "type": "number"
+                },
+                "words": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "by", "stars", "words"],
+              "additionalProperties": false
+            },
+            "description": "Members' reviews, newest first: empty unless the business shows them"
           },
           "currency": {
             "description": "The currency prices are in (ISO 4217), the deployment's one; null until it is set",
@@ -4233,6 +4319,9 @@
           "lessons",
           "description",
           "sections",
+          "forSale",
+          "sale",
+          "reviews",
           "currency",
           "holds",
           "done",

@@ -273,6 +273,9 @@ describe("the hooks against the host", () => {
         // programs:online, which it does not.
         "useCoursesOffering",
         "useOnlineSettings",
+        // A sales page's reads are operations the role holds; the host still refuses a coach
+        // the course itself.
+        "useSalesPage",
         "useCreateExercise",
         "useCreateProgram",
         "useExercises",

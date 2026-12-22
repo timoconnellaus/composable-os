@@ -88,31 +88,41 @@ reviewed. The decisions are [ADR 1360](../adr/1360-one-program-builder-clients-a
 
 - **Step 6** — built — commit 7867a3364 — Online, under Programs, and the start rules
 
-- **Step 7** — not built — needs: step 6 — The sales page
+- **Step 7** — built — commit a0228ee81 — The sales page
 
-- **Step 8** — not built — needs: step 1 — The member's side: session names, and Training for a program done in order
+- **Step 8** — in progress — branch `timoconnellaus/programs-build` — The member's side: session names, and Training for a program done in order
 
-- **Step 9** — not built — needs: step 7 — Reviews, and a person's own dates
+- **Step 9** — built — commit c0021f397 — Reviews, and a person's own dates
 
 - **Step 10** — in progress — branch `timoconnellaus/programs-build` — The journeys end to end, the docs pages and the pictures
 
 ### What the built steps leave out
 
-- Step 1: the older sheet's Weeks view and "Fill later weeks" are not in the shared builder. The
-  sheet's code is kept, on no route.
+- Step 1: the older sheet's Weeks view and "Fill later weeks" are not in the shared builder, and
+  the agreed design has neither: "The whole program" (every week in one grid), "One session across
+  the weeks" and a phase's repeating weeks do their jobs. The sheet's code is kept, on no route.
 - Step 3: the coach role does not hold `programs:clients`, so the Clients screen is the owner's and
   staff's; a coach keeps their own clients' screen from stage 41.
 - Step 4: a session keeps no length and no reason for a skip, so a done session reads "Done 14 Dec".
-  A block changed for one client carries no "Changed for" mark against the library.
-- Step 6: Offered is read from the course that sells the program and is not changed here: no price,
-  no memberships line and no "Sold on its own" switch. The next program is recorded; nothing moves a
-  person on to it. A person waiting for another program to be finished starts when staff open
-  Online. Staff set a person's own date; a member cannot.
-- Step 8: a session's name already shows on a member's screens; the "Session 3" line under it and
-  the Training screen for a program done in order are not built.
+  A block added from the library reads "Library", and "Changed for Nina" once written over (a
+  group's and a class's read "Changed"); Save to library does not yet show the library's sets
+  beside the person's.
+- Step 6: the memberships that give a program are not named or chosen on the Online panel (every
+  membership that includes online programs gives each one, ADR 1280); the panel says so in one line.
+- Step 7: the banner is chosen from the media library's pictures (no upload on the page itself);
+  the coach is a name and a line, not picked from the team, and has no photo; the session to try is
+  shown on the page as its exercises and sets, since a session has no video; the page in the app has
+  no banner picture; "Member's phone" (the preview of the member's side from the panel) is not built.
+- Step 8: a named session keeps "Session 3" under its name on the member's day (web and app). A
+  member's list of what comes after the next session ("Next" where a date would be) is not built.
+- Step 9: a review is its writer's record, which the public reads only as a person at the gym
+  published it (ADR 0810), so a new review waits for "Show" on the Sales page; nobody is told a
+  review is waiting, and a member is not asked for one. Reviews are in no menu: a course that is
+  not a program's has no screen to show or hide its reviews on yet.
 - Step 10: the journeys for a client's program and an online program's start are in
-  `apps/app/e2e/client-programs.spec.ts` and `online-programs.spec.ts`; the marketing site still
-  says the set-up screens for an online program are not built.
+  `apps/app/e2e/client-programs.spec.ts` and `online-programs.spec.ts`; the sales page, a review and
+  a member's own date are tested against the real host (`apps/runner/test/courses.test.ts`,
+  `programs-online-start.test.ts`) and have no browser journey yet.
 
 ### Choices left for the owner
 
@@ -128,4 +138,24 @@ Each is built as the write-up recommended, or as said here where it gave none.
 7. When a counted start leaves too few weeks, the program is fitted to the weeks there are.
 8. The Clients and Online screens have their own permissions, held by the owner and staff, not by
    the coach role.
-9. The next online program is chosen from a list, and nobody is moved on to it yet.
+9. The next online program is chosen from a list; a person is given it the day they finish.
+10. Adding a client makes the person and the client in one step (`person.createWith`); a group's
+    second and later new people are made one by one after it.
+11. A client keeps no coach of its own: who looks after them is the coach on their program.
+12. A member's own date starts them a few seconds after they keep it (an automation), not in the
+    same press.
+13. A sales page's words are fields of the course that sells the program, changed from the program
+    (the write-up's decision 19). Who it is for, by the end, the coach and whether reviews show
+    change at once; the summary, the banner and what is inside change when the page is done.
+14. The session to try before buying is one session, shown as its exercises and sets on the page.
+15. A review is allowed once a third of the program is done, one a person, under their first name.
+    It shows once someone at the gym presses Show, not at once: the host lets only a person publish
+    what a customer wrote, as written (ADR 0810). The write-up recommended "shown at once".
+16. "Sold on its own" off closes the course's sale (its "On sale until"); a membership that includes
+    online programs still gives it. A program is offered once its sales page is made and the program
+    is published.
+17. A course's page and a program's page are one shared page (`ui-sale-page`); a course gained the
+    same fields.
+18. Preview and docs pictures show no reviews, so nothing made up is drawn anywhere.
+19. The library mark is in all three builders: "Library", then "Changed" (a class, an online
+    program, a group) or "Changed for Nina" (one client).

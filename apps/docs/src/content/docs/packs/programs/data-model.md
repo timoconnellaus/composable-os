@@ -178,7 +178,6 @@ Someone a coach writes programs for: one person, or a small group that trains to
 | Plural | Clients |
 | Title field | `name` |
 | Listed in | no menu: reached by links and search |
-| Indexes | `coach` |
 
 ### Fields
 
@@ -188,7 +187,6 @@ Someone a coach writes programs for: one person, or a small group that trains to
 | `people` | `relation` | People | yes | to `person`, many | Who it is: one person, or each person of a small group. |
 | `days` | `multiSelect` | Training days |   | one of `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun` | The days they train. Their program's sessions fall on these days, in order. Empty: the sessions are numbered and done in order, whenever they train. |
 | `sessionsPerWeek` | `number` | Sessions a week |   | min 1; max 7 | How many sessions a week a new program of theirs starts with. |
-| `coach` | `user` | Coach |   |   | Who writes their programs. |
 
 ### Relations
 
@@ -203,7 +201,7 @@ A date kept for a person, by name: a competition, a holiday. An online program m
 | Plural | Dates |
 | Title field | `name` |
 | Listed in | no menu: reached by links and search |
-| Behaviours | [`unique`](/reference/behaviours/#unique) |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer) |
 | Indexes | `person` |
 
 ### Fields
@@ -232,7 +230,15 @@ A date kept for a person, by name: a competition, a holiday. An online program m
         "name"
       ]
     }
-  ]
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "name",
+      "date"
+    ],
+    "write": []
+  }
 }
 ```
 
@@ -272,6 +278,8 @@ A published version of a program given to a person or to a class type from a sta
 | `state` | `select` | State |   | one of `generating`, `waiting`, `active`, `ended`, `cancelled` |   |
 | `assignedBy` | `user` | Assigned by |   |   |   |
 | `assignedByName` | `text` | Assigned by |   |   |   |
+| `waitingOn` | `select` | Waiting for |   | one of `own`, `finish`, `gym`; read-only |   |
+| `waitingName` | `text` | Waiting for (name) |   | read-only | The date's name (Competition), or the other program's title. |
 | `coach` | `user` | Coach |   | a person's to change | Who looks after this client on it. With the coach role, they see and log this person's training while it is active, and no one else's. A person chooses it: anyone else's change waits for a person. |
 
 ### Relations
@@ -351,7 +359,9 @@ A published version of a program given to a person or to a class type from a sta
       "numbered",
       "startLevel",
       "weekly",
-      "sameSession"
+      "sameSession",
+      "waitingOn",
+      "waitingName"
     ],
     "write": []
   },

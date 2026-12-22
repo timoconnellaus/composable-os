@@ -28,6 +28,7 @@ import {
   exercisesIn,
   type Layout,
   makeWeekDifferent,
+  markedFromLibrary,
   moveBlock,
   moveCard,
   moveCardTo,
@@ -208,6 +209,8 @@ export interface ProgramEdge {
     | undefined;
   /** Beside the session tabs: whose log is beside the plan (a small group). */
   aside?: ReactNode;
+  /** Whose program it is, by first name: a library block written over reads "Changed for Nina". */
+  changedFor?: string | undefined;
 }
 
 /** What one undo puts back: the layout and the program's name. */
@@ -425,6 +428,12 @@ export function ProgramPage({
   };
   const blockTools: BlockTools = {
     lit,
+    libraryWords: (state) =>
+      state === "library"
+        ? t("gym.programs.block.library")
+        : edge.changedFor
+          ? t("gym.programs.block.changedFor", { name: edge.changedFor })
+          : t("gym.programs.block.changed"),
     undo: box.undoOn,
     onSave: (b) => {
       const block = session?.blocks[b];
@@ -1432,6 +1441,18 @@ export function ProgramPage({
             saving={saving}
             exerciseName={lookup.name}
             onSaved={(name, updated) => {
+              // The block that was saved is the library's from now on.
+              if (saving.kind === "block") {
+                const kept = session.blocks[saving.at];
+                if (kept) {
+                  editSession(
+                    replaceBlocks(session, saving.at, 1, markedFromLibrary([kept]), false),
+                    updated
+                      ? t("gym.programs.library.updated", { name })
+                      : t("gym.programs.library.saved", { name }),
+                  );
+                }
+              }
               setSaving(null);
               setNotice(
                 updated
@@ -1441,7 +1462,13 @@ export function ProgramPage({
             }}
             onUse={(item) => {
               editSession(
-                replaceBlocks(session, saving.at, saving.blocks.length, item.blocks, !edge.loads),
+                replaceBlocks(
+                  session,
+                  saving.at,
+                  saving.blocks.length,
+                  markedFromLibrary(item.blocks),
+                  !edge.loads,
+                ),
                 changeWords.added(item.name),
               );
               setSaving(null);

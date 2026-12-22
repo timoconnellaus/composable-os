@@ -114,6 +114,11 @@ export function ClientBuilder({
         kind: "client",
         subtitle: client ? `${client.name} · ${length}` : length,
         loads: true,
+        // One person's program names them; a group's block is just "Changed".
+        changedFor:
+          client && client.people.length === 1
+            ? (client.people[0]?.name?.split(/\s+/)[0] ?? undefined)
+            : undefined,
         phases,
         publish: false,
         back,

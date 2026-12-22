@@ -2394,6 +2394,39 @@
         "label": "Trailer",
         "type": "video"
       },
+      "whoFor": {
+        "label": "Who it's for",
+        "type": "longText"
+      },
+      "byTheEnd": {
+        "description": "What they will be able to do by the end, one to a line.",
+        "label": "By the end",
+        "type": "longText"
+      },
+      "equipment": {
+        "label": "Equipment",
+        "type": "text"
+      },
+      "minutes": {
+        "label": "Minutes a session",
+        "max": 600,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "coachName": {
+        "label": "Coach",
+        "type": "text"
+      },
+      "coachAbout": {
+        "label": "About the coach",
+        "type": "text"
+      },
+      "showReviews": {
+        "description": "On: the reviews members have written show on its page.",
+        "label": "Show members' reviews",
+        "type": "boolean"
+      },
       "price": {
         "label": "Price",
         "required": true,
@@ -2401,6 +2434,10 @@
       },
       "onSaleFrom": {
         "label": "On sale from",
+        "type": "datetime"
+      },
+      "onSaleUntil": {
+        "label": "On sale until",
         "type": "datetime"
       },
       "outline": {
@@ -2686,6 +2723,21 @@
                                 "optional": true,
                                 "type": "number"
                               },
+                              "about": {
+                                "description": "A line everyone who may read the course reads under the title: a session's exercises",
+                                "max": 400,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
+                              },
+                              "sample": {
+                                "description": "A session to try before buying, for everyone who may read the course: what it holds, an exercise and its sets to a line",
+                                "max": 2000,
+                                "multiline": true,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
+                              },
                               "preview": {
                                 "description": "A free preview: everyone who may read the course reads it, and plays its video",
                                 "optional": true,
@@ -2742,6 +2794,21 @@
                                 "min": 0,
                                 "optional": true,
                                 "type": "number"
+                              },
+                              "about": {
+                                "description": "A line everyone who may read the course reads under the title: a session's exercises",
+                                "max": 400,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
+                              },
+                              "sample": {
+                                "description": "A session to try before buying, for everyone who may read the course: what it holds, an exercise and its sets to a line",
+                                "max": 2000,
+                                "multiline": true,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
                               },
                               "preview": {
                                 "description": "A free preview: everyone who may read the course reads it, and plays its video",
@@ -2826,6 +2893,21 @@
                                 "optional": true,
                                 "type": "number"
                               },
+                              "about": {
+                                "description": "A line everyone who may read the course reads under the title: a session's exercises",
+                                "max": 400,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
+                              },
+                              "sample": {
+                                "description": "A session to try before buying, for everyone who may read the course: what it holds, an exercise and its sets to a line",
+                                "max": 2000,
+                                "multiline": true,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
+                              },
                               "preview": {
                                 "description": "A free preview: everyone who may read the course reads it, and plays its video",
                                 "optional": true,
@@ -2872,6 +2954,21 @@
                                 "min": 0,
                                 "optional": true,
                                 "type": "number"
+                              },
+                              "about": {
+                                "description": "A line everyone who may read the course reads under the title: a session's exercises",
+                                "max": 400,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
+                              },
+                              "sample": {
+                                "description": "A session to try before buying, for everyone who may read the course: what it holds, an exercise and its sets to a line",
+                                "max": 2000,
+                                "multiline": true,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
                               },
                               "preview": {
                                 "description": "A free preview: everyone who may read the course reads it, and plays its video",
@@ -2960,7 +3057,15 @@
         "trailer",
         "price",
         "onSaleFrom",
-        "outline"
+        "onSaleUntil",
+        "outline",
+        "whoFor",
+        "byTheEnd",
+        "equipment",
+        "minutes",
+        "coachName",
+        "coachAbout",
+        "showReviews"
       ]
     },
     "publishable": {
@@ -2997,7 +3102,8 @@
       },
       "price": "price",
       "saleWindow": {
-        "from": "onSaleFrom"
+        "from": "onSaleFrom",
+        "until": "onSaleUntil"
       },
       "tax": {
         "code": "txcd_20060158"
@@ -3394,6 +3500,92 @@
       ]
     },
     "titleField": "title"
+  },
+  "courses.review": {
+    "customer": {
+      "field": "holder",
+      "read": [
+        "by",
+        "course",
+        "stars",
+        "words"
+      ],
+      "write": [
+        "by",
+        "course",
+        "stars",
+        "words"
+      ]
+    },
+    "description": "What a member who has a course says of it: stars and a few words, under their first name. Shown on the course's page once someone at the business publishes it.",
+    "fields": {
+      "by": {
+        "description": "The first name it is shown under.",
+        "label": "By",
+        "type": "text"
+      },
+      "course": {
+        "label": "Course",
+        "to": "courses.course",
+        "type": "relation"
+      },
+      "holder": {
+        "label": "Member",
+        "to": "person",
+        "type": "relation"
+      },
+      "stars": {
+        "label": "Stars",
+        "max": 5,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "words": {
+        "label": "Review",
+        "type": "longText"
+      }
+    },
+    "icon": "star",
+    "indexes": [
+      [
+        "course"
+      ],
+      [
+        "holder"
+      ]
+    ],
+    "label": "Review",
+    "plural": "Reviews",
+    "public": {
+      "read": [
+        "by",
+        "course",
+        "stars",
+        "words",
+        "publishedAt"
+      ]
+    },
+    "publishable": {
+      "content": [
+        "by",
+        "course",
+        "stars",
+        "words"
+      ]
+    },
+    "timelineLinks": [
+      "holder"
+    ],
+    "titleField": "by",
+    "unique": [
+      {
+        "fields": [
+          "holder",
+          "course"
+        ]
+      }
+    ]
   },
   "courses.progress": {
     "customer": {
@@ -10957,6 +11149,12 @@
                   "optional": true,
                   "type": "text"
                 },
+                "library": {
+                  "description": "Set by the builder on a block added from the library or saved to it: a mark of how it was written then, so a block changed since says so. Never written by hand",
+                  "max": 40,
+                  "optional": true,
+                  "type": "text"
+                },
                 "rounds": {
                   "integer": true,
                   "max": 50,
@@ -11845,25 +12043,23 @@
         "min": 1,
         "step": 1,
         "type": "number"
-      },
-      "coach": {
-        "description": "Who writes their programs.",
-        "label": "Coach",
-        "type": "user"
       }
     },
     "icon": "user-round",
-    "indexes": [
-      [
-        "coach"
-      ]
-    ],
     "label": "Client",
     "navigation": "none",
     "plural": "Clients",
     "titleField": "name"
   },
   "programs.keydate": {
+    "customer": {
+      "field": "person",
+      "read": [
+        "name",
+        "date"
+      ],
+      "write": []
+    },
     "description": "A date kept for a person, by name: a competition, a holiday. An online program may start a number of days or weeks before or after it.",
     "fields": {
       "name": {
@@ -11920,7 +12116,9 @@
         "numbered",
         "startLevel",
         "weekly",
-        "sameSession"
+        "sameSession",
+        "waitingOn",
+        "waitingName"
       ],
       "write": []
     },
@@ -12061,6 +12259,31 @@
       "assignedByName": {
         "label": "Assigned by",
         "snapshotOf": "assignedBy",
+        "type": "text"
+      },
+      "waitingOn": {
+        "label": "Waiting for",
+        "options": [
+          {
+            "label": "A date of their own",
+            "value": "own"
+          },
+          {
+            "label": "Another program finished",
+            "value": "finish"
+          },
+          {
+            "label": "The day they joined",
+            "value": "gym"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "waitingName": {
+        "description": "The date's name (Competition), or the other program's title.",
+        "label": "Waiting for (name)",
+        "readOnly": true,
         "type": "text"
       },
       "coach": {
@@ -12495,6 +12718,12 @@
                 "name": {
                   "description": "What the block is, beside its letter: Strength, Skill, Core circuit",
                   "max": 60,
+                  "optional": true,
+                  "type": "text"
+                },
+                "library": {
+                  "description": "Set by the builder on a block added from the library or saved to it: a mark of how it was written then, so a block changed since says so. Never written by hand",
+                  "max": 40,
                   "optional": true,
                   "type": "text"
                 },
@@ -14304,6 +14533,12 @@
                 "name": {
                   "description": "What the block is, beside its letter: Strength, Skill, Core circuit",
                   "max": 60,
+                  "optional": true,
+                  "type": "text"
+                },
+                "library": {
+                  "description": "Set by the builder on a block added from the library or saved to it: a mark of how it was written then, so a block changed since says so. Never written by hand",
+                  "max": 40,
                   "optional": true,
                   "type": "text"
                 },

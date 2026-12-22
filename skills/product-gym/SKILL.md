@@ -78,7 +78,8 @@ the sidebar with its settings link, then the places across the business. The own
   exercise bank, Clients (`programs/clients`, stage 101: the people a coach writes programs for,
   each with training days, the program now and the next one; it replaces "who has what"), Online
   (`programs/online`, stage 101: the online programs, when each person starts and who is on which
-  week), and Progressions (their list until the library screen is drawn;
+  week, each one's sales page with "Sold on its own" and its price, and the members' reviews
+  shown or hidden there), and Progressions (their list until the library screen is drawn;
   each person's levels and level changes are left out of the menu, and so are the gym's phases and
   saved warm-ups, kept in the class program builder). The builder is "the sheet" (the owner,
   2026-12-12): a block is a letter in the margin with a line down it, an exercise a flat row whose
@@ -161,7 +162,11 @@ The reasons are written elsewhere; read them, do not copy them here.
 - [ADR 1360](../../docs/adr/1360-one-program-builder-clients-and-online-programs.md): one builder
   for a class's, a client's and an online program; a client record with training days, whose own
   program has no Publish; the next program lined up; when an online program starts (first day, one
-  date, or counted from a date of the person's), with people waiting for a date.
+  date, or counted from a date of the person's), with people waiting for a date. Amended the same
+  day: a program's sales page is its course's, written from the program, on one shared page for web
+  and app (no price or Buy in the app); a review is its writer's and shows once a person at the gym
+  publishes it; a member keeps their own date and people start and move on without staff; a block
+  from the library says "Library" or "Changed for Nina".
 - [Stage 79's spec](../../docs/stages/79-places-and-presets.md).
 - The mockups in [`.kim/mockups/`](../../.kim/mockups/).
 
@@ -174,9 +179,12 @@ A gym set up before 2026-12-22 that never chose a time zone counts in UTC until 
 in Settings → General: nothing asks for it yet (the app asks only while setup is open). A bespoke
 copy (`cos product copy gym`) does not carry `setupRequires` yet.
 
-Online programs (stage 101): the sales page and its editor, reviews, a member setting their own
-date and moving a person on to the next program are not built. The coach role does not hold the
-Clients screen's permission; a coach keeps "My clients".
+Online programs (stage 101): the Online panel does not name or change the memberships that give a
+program; a sales page's banner is picked from the gym's pictures (no upload there) and its coach is
+a name and a line; nobody is told a review waits to be shown; the member's phone preview from the
+panel and a member's list of what follows the next session are not built. The coach role does not
+hold the Clients screen's permission; a coach keeps "My clients". The site still says the online
+set-up screen is not built.
 
 ## Where things live
 

@@ -236,8 +236,84 @@ describe("tools the older tests left to the real host", () => {
 });
 
 describe("an online program started and followed without staff", () => {
-  // A member's own calls (startsMine, keyDateSet as themselves) read through the seam, which the
-  // real host answers: apps/runner/test/programs-online-start.test.ts.
+  // A member's own calls read through the seam, which the real host answers
+  // (apps/runner/test/programs-online-start.test.ts); here the seam's list is the host's records.
+  it("startsMine: what the member's program waits for, with the date they have kept", async () => {
+    const mine = (host: Host, input: Record<string, unknown>) => {
+      const filter = input.filter as
+        | { field?: string; op?: string; value?: unknown; and?: never[] }
+        | undefined;
+      const tests = (filter?.and ?? (filter?.field ? [filter] : [])) as {
+        field: string;
+        op: string;
+        value: unknown;
+      }[];
+      const items = rows(host, String(input.object))
+        .filter((r) =>
+          tests.every((c) =>
+            c.op === "in"
+              ? (c.value as unknown[]).includes((r as Record<string, unknown>)[c.field])
+              : (r as Record<string, unknown>)[c.field] === c.value,
+          ),
+        )
+        .map((r) => ({ object: String(input.object), id: String(r.id), values: r }));
+      return { items, nextCursor: null };
+    };
+    const host: Host = createTestHost(programs, {
+      operations: {
+        "settings.timezone": () => ({ timezone: "Australia/Sydney", chosen: true }),
+        "my.list": (input) => mine(host, input),
+      },
+      records: {
+        "programs.assignment": [
+          {
+            id: "rec_wait",
+            person: "per_ada",
+            title: "Peak for the day",
+            state: "waiting",
+            numbered: true,
+            waitingOn: "own",
+            waitingName: "Competition",
+          },
+          {
+            id: "rec_later",
+            person: "per_ada",
+            title: "Base, members for Ada",
+            state: "active",
+            numbered: true,
+            startDate: "2027-01-04",
+          },
+        ],
+        "programs.keydate": [
+          { id: "rec_date", person: "per_ada", name: "Competition", date: "2027-03-01" },
+        ],
+        "programs.session": [{ id: "rec_s1", assignment: "rec_later", programTitle: "Base" }],
+      },
+    });
+    at("2026-12-07");
+    const out = await host.runTool(
+      "startsMine",
+      {},
+      {
+        caller: { kind: "customer" },
+      },
+    );
+    expect(out).toEqual({
+      today: "2026-12-07",
+      waiting: [
+        {
+          assignmentId: "rec_wait",
+          title: "Peak for the day",
+          on: "own",
+          name: "Competition",
+          kept: "2027-03-01",
+        },
+      ],
+      // A program that starts later goes by its own name, as its sessions carry it.
+      later: [{ assignmentId: "rec_later", title: "Base", startDate: "2027-01-04" }],
+    });
+  });
+
   it("startOnDate starts the person who waited, once their date is kept", async () => {
     const host = hostWith();
     at("2026-12-07");

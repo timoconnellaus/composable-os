@@ -183,7 +183,7 @@ describe("the outline of the course that sells a program (stage 101)", () => {
     ]);
     expect(programsNamedIn(outline)).toEqual(["prog_1"]);
     expect(previewOf(outline)).toBeNull();
-    expect(exerciseIdsOf(layout)).toEqual(["ex_row", "ex_hang"]);
+    expect(exerciseIdsOf(layout)).toEqual(["ex_hang", "ex_row"]);
   });
 
   it("marks the session to try and writes what it holds, an exercise and its sets to a line", () => {

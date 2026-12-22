@@ -82,8 +82,10 @@ export default defineExtension({
       "media.list",
       "order.settings.get",
       "query.sql",
-      // A review is shown under its writer's first name (reviewWrite).
+      // A review is shown under its writer's first name (reviewWrite), and read by everyone as
+      // a person published it.
       "me.get",
+      "content.list",
       // A session lesson's program, assigned to its student on their first open (step 6).
       "x.programs.assign",
     ],
@@ -444,6 +446,9 @@ export default defineExtension({
     // A member's review of a course they hold (stage 101, ADR 1360). Only a member writes one
     // (`reviewWrite`: they hold the course and have done a third of it), one each; the gym hides
     // one, and a hidden one is nobody's but staff's and its writer's.
+    // A member's review (stage 101, ADR 1360): its author's record, which the public reads only
+    // as a person at the business published it (publishable with an author, ADR 0810). Nobody on
+    // the staff side changes its words; publishing shows it and unpublishing hides it.
     review: {
       label: "Review",
       plural: "Reviews",
@@ -451,42 +456,27 @@ export default defineExtension({
       titleField: "by",
       description:
         "What a member who has a course says of it: stars and a few words, under their first " +
-        "name. Shown on the course's page unless the gym hides it.",
-      place: { key: "courses", order: 18 },
+        "name. Shown on the course's page once someone at the business publishes it.",
+      // In no menu: a program's reviews are shown and hidden on its Sales page (Programs).
       fields: {
         by: {
           type: "text",
           label: "By",
-          required: true,
           description: "The first name it is shown under.",
         },
-        course: { type: "relation", label: "Course", to: "courses.course", required: true },
-        holder: { type: "relation", label: "Member", to: "person", required: true },
-        stars: { type: "number", label: "Stars", min: 1, max: 5, step: 1, required: true },
+        course: { type: "relation", label: "Course", to: "courses.course" },
+        holder: { type: "relation", label: "Member", to: "person" },
+        stars: { type: "number", label: "Stars", min: 1, max: 5, step: 1 },
         words: { type: "longText", label: "Review" },
-        status: {
-          type: "select",
-          label: "Status",
-          options: [
-            { value: "shown", label: "Shown" },
-            { value: "hidden", label: "Hidden" },
-          ],
-        },
-      },
-      states: {
-        field: "status",
-        initial: "shown",
-        moves: [
-          { from: "shown", to: "hidden", by: ["staff"] },
-          { from: "hidden", to: "shown", by: ["staff"] },
-        ],
       },
       unique: [{ fields: ["holder", "course"] }],
-      public: {
+      customer: {
+        field: "holder",
         read: ["by", "course", "stars", "words"],
-        when: { field: "status", in: ["shown"] },
+        write: ["by", "course", "stars", "words"],
       },
-      customer: { field: "holder", read: ["by", "course", "stars", "words", "status"], write: [] },
+      publishable: { content: ["by", "course", "stars", "words"] },
+      public: { read: ["by", "course", "stars", "words", "publishedAt"] },
       timelineLinks: ["holder"],
       indexes: [["course"], ["holder"]],
     },

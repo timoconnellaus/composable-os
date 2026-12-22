@@ -113,7 +113,8 @@
     "ui-radio-group",
     "ui-sale-page",
     "ui-textarea",
-    "ui-switch"
+    "ui-switch",
+    "ui-badge"
   ],
   "packages": {
     "@composable-os/pack-programs": "*"

@@ -389,9 +389,24 @@ the client record with training days; Clients under Programs with a client's pan
 each exercise; a small group; the next program; Online under Programs with a program's panel; the
 start rules in the host, with people waiting for a date.
 
-Not built: the sales page and its editor (decisions 19 to 22), the member's phone preview, reviews,
-a member setting their own date, the "Session 3" line under a session's name, the library mark
-"Changed for", and moving a person on to the next online program without staff.
+Built after the owner agreed the whole online design (the same day): the sales page and "Sales
+page" on the Online panel, with "Sold on its own" and its price; the same page in the member app
+with no price and no Buy; reviews; a member keeping their own date; people starting and moving on
+to the next program without staff; "Session 3" under a named session; the library mark ("Library",
+"Changed for Nina").
+
+Different from what is written above:
+
+- A review does not show at once (decision 20). The host lets only a person at the gym publish
+  what a member wrote, so a new review waits for "Show" on the Sales page; "Hide" takes it off.
+- The session to watch (decision 21) is a session to try: its exercises and sets on the page. A
+  session has no video.
+- The banner is chosen from the gym's pictures; there is no upload on the page.
+- The coach is a name and a line, with no photo and no pick from the team.
+- The Online panel does not name or change the memberships that give a program (decision 10).
+
+Not built: the member's phone preview from the Online panel, a member's list of what comes after
+the next session, and the library's sets shown beside a person's in Save to library.
 
 Where a decision above had no answer, its recommendation was built. The ones that shaped the build
 are listed in the spec under "Choices left for the owner".

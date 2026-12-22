@@ -79683,7 +79683,7 @@
     },
     {
       "name": "person.createWith",
-      "description": "Create a new person and one record of an extension object that points at them (its `field`, a relation to person), in one batch: if the record is refused (for example a booking into a full class), the person is not created either. The platform's duplicate check runs first: an email that already belongs to a live person is refused (conflict, rule person_exists, naming them), and possible duplicates (same name, same phone…) are refused (conflict, rule possible_duplicates, listing them) unless allowDuplicates is true because you checked they are different people. Returns both ids.",
+      "description": "Create a new person and one record of an extension object that points at them (its `field`, a relation to person; one that holds many keeps the ids given in values and adds the new person), in one batch: if the record is refused (for example a booking into a full class), the person is not created either. The platform's duplicate check runs first: an email that already belongs to a live person is refused (conflict, rule person_exists, naming them), and possible duplicates (same name, same phone…) are refused (conflict, rule possible_duplicates, listing them) unless allowDuplicates is true because you checked they are different people. Returns both ids.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -122766,6 +122766,20 @@
                   },
                   "preview": {
                     "type": "boolean"
+                  },
+                  "about": {
+                    "description": "A line under the title: a session's exercises",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sample": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "A session to try before buying: an exercise and its sets to a line; else empty"
                   }
                 },
                 "required": [
@@ -122773,7 +122787,9 @@
                   "title",
                   "kind",
                   "duration",
-                  "preview"
+                  "preview",
+                  "about",
+                  "sample"
                 ],
                 "additionalProperties": false
               },
@@ -136630,7 +136646,7 @@
     },
     {
       "name": "x.programs.keyDateSet",
-      "description": "Keep a date for a person by name (Competition, Holiday), or change the one kept: an online program may start so long before or after it. Anyone who was waiting for this date to start a program is started (x.programs.onlineStartWaiting). (Extension tool from Programs 0.1.0.)",
+      "description": "Keep a date for a person by name (Competition, Holiday), or change the one kept: an online program may start so long before or after it. Staff name the person, and anyone who was waiting for this date to start a program is started at once. A member keeps their own (never naming a person); the programs that waited start a few seconds later. (Extension tool from Programs 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -136642,7 +136658,8 @@
           "personId": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 64
+            "maxLength": 64,
+            "description": "Staff: the person. A member is always themselves."
           },
           "name": {
             "type": "string",
@@ -136655,7 +136672,6 @@
           }
         },
         "required": [
-          "personId",
           "name",
           "date"
         ],

@@ -433,11 +433,10 @@ export const course = defineTool({
 export const REVIEW_AFTER = 1 / 3;
 
 async function shownReviews(ctx: ExtensionContext, courseId: string) {
-  // The seam gives only the ones shown (`public.when`), to anyone.
-  const page = await ctx.ops.call<ListShape>("public.list", {
+  // Only what a person at the business published, as it was published (ADR 0810), newest first.
+  const page = await ctx.ops.call<ListShape>("content.list", {
     object: REVIEW,
     filter: { field: "course", op: "eq", value: courseId },
-    sort: { field: "createdAt", direction: "desc" },
     limit: 50,
   });
   return page.items.map((r) => ({
@@ -482,11 +481,14 @@ export const reviews = defineTool({
   description:
     "For a signed-in customer: whether they may review a published course (they hold it, have " +
     "done a third of it and have not reviewed it), and their own review if they wrote one, " +
-    "hidden or not. The reviews everyone reads come with x.courses.course. Read-only.",
+    "with whether the business shows it yet. The reviews everyone reads come with " +
+    "x.courses.course. Read-only.",
   input: z.object({ courseId: id }),
   output: z.object({
     mayWrite: z.boolean(),
-    mine: reviewOut.extend({ hidden: z.boolean() }).nullable(),
+    mine: reviewOut
+      .extend({ shown: z.boolean().describe("Published by the business, so everyone reads it") })
+      .nullable(),
   }),
   risk: "read",
   audiences: ["customer"],
@@ -498,6 +500,7 @@ export const reviews = defineTool({
     });
     const r = own.items[0];
     if (r) {
+      const shown = await shownReviews(ctx, input.courseId);
       return {
         mayWrite: false,
         mine: {
@@ -505,7 +508,7 @@ export const reviews = defineTool({
           by: text(r.values.by) ?? "",
           stars: num(r.values.stars) ?? 5,
           words: text(r.values.words),
-          hidden: r.values.status === "hidden",
+          shown: shown.some((x) => x.id === r.id),
         },
       };
     }
@@ -525,7 +528,8 @@ export const reviewWrite = defineTool({
   description:
     "Write the signed-in customer's review of a course: 1 to 5 stars and, if they like, a few " +
     "words, shown under their first name. Only someone who holds the course and has done a " +
-    "third of it, once: a second is refused. The business can hide it. Returns the review.",
+    "third of it, once: a second is refused. Everyone reads it once a person at the business " +
+    "publishes it, as it was written. Returns the review.",
   input: z.object({
     courseId: id,
     stars: z.number().int().min(1).max(5),

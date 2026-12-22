@@ -308,6 +308,9 @@ function MyReview({
         <h2 className="text-lg font-semibold">Your review</h2>
         <SalePageStars stars={own.stars} label={label(own.stars)} />
         {own.words ? <p className="text-base">{own.words}</p> : null}
+        {"shown" in own && own.shown ? null : (
+          <p className="text-sm text-muted-foreground">Not on the page yet</p>
+        )}
       </section>
     );
   }

@@ -214,6 +214,7 @@ describe("the client's words", () => {
 /** A test host whose host operations answer from its records, as the seam would for these tests. */
 function hostWith(options: { held?: string[]; enrolments?: Record<string, unknown>[] } = {}) {
   let host: TestHost;
+  let made = 0;
   const rows = (object: string) =>
     [...(host.records.get(object)?.values() ?? [])].map((v) => ({
       object,
@@ -265,6 +266,7 @@ function hostWith(options: { held?: string[]; enrolments?: Record<string, unknow
       ],
       "courses.enrolment": (options.enrolments ?? []) as never,
       "courses.progress": [],
+      "courses.review": [],
       "courses.plan": [{ id: "rec_plan", title: "Every course", price: 29, trialDays: 7 }],
       "programs.session": [
         { id: "rec_session", program: "rec_program", week: 1, position: 0, date: "2026-11-23" },
@@ -273,12 +275,21 @@ function hostWith(options: { held?: string[]; enrolments?: Record<string, unknow
     operations: {
       "public.list": page,
       "public.get": one,
+      // Published reviews: the ones a test marks `_published`.
+      "content.list": (input) => ({
+        items: filtered(input).filter((r) => (r.values as { _published?: boolean })._published),
+        nextCursor: null,
+      }),
+      "me.get": () => ({ givenName: "Priya", displayName: "Priya Nair" }),
       "my.list": page,
       "my.get": one,
-      "my.create": (input) =>
-        host.records
-          .get(String(input.object))
-          ?.set("rec_new", { id: "rec_new", ...(input.values as object) }) && { id: "rec_new" },
+      "my.create": (input) => {
+        // The first is rec_new, then rec_new2, rec_new3: a second record never replaces the first.
+        made += 1;
+        const id = made === 1 ? "rec_new" : `rec_new${made}`;
+        host.records.get(String(input.object))?.set(id, { id, ...(input.values as object) });
+        return { id };
+      },
       "my.update": (input) => {
         const store = host.records.get(String(input.object));
         const before = store?.get(String(input.id)) ?? {};
@@ -363,6 +374,8 @@ describe("the tools", () => {
       kind: "video",
       duration: 3,
       preview: true,
+      about: null,
+      sample: [],
     });
     const publicOut = await hostWith().runTool<{ holds: boolean }>(
       "course",
@@ -707,5 +720,85 @@ describe("the outline Programs writes for a program's sales page (stage 101)", (
     });
     expect(outline.sections[0]?.lessons[0]?.sample).toContain("Ring row");
     expect(validateDocument(OUTLINE_SCHEMA, outline, { maxBytes: 524_288 }).ok).toBe(true);
+  });
+});
+
+describe("a member's review (stage 101, ADR 1360)", () => {
+  const WRITE = { courseId: "rec_course", stars: 5, words: "Worth every session." };
+  const done = (host: TestHost, lessonKey: string) =>
+    host.runTool(
+      "progress",
+      { courseId: "rec_course", lessonKey, state: "done" },
+      {
+        caller: STUDENT,
+      },
+    );
+
+  it("reviews: nothing to write without the course or with under a third of it done", async () => {
+    const stranger = hostWith();
+    expect(
+      await stranger.runTool("reviews", { courseId: "rec_course" }, { caller: STUDENT }),
+    ).toEqual({ mayWrite: false, mine: null });
+    const host = hostWith({ held: ["rec_course"] });
+    expect(await host.runTool("reviews", { courseId: "rec_course" }, { caller: STUDENT })).toEqual({
+      mayWrite: false,
+      mine: null,
+    });
+    await expect(host.runTool("reviewWrite", WRITE, { caller: STUDENT })).rejects.toThrow(
+      /a third/,
+    );
+  });
+
+  it("reviewWrite: once, under the first name; reviews then reads it, shown only once published", async () => {
+    const host = hostWith({ held: ["rec_course"] });
+    await done(host, "wrists");
+    await done(host, "notes");
+    const may = await host.runTool<{ mayWrite: boolean }>(
+      "reviews",
+      { courseId: "rec_course" },
+      { caller: STUDENT },
+    );
+    expect(may.mayWrite).toBe(true);
+    const made = await host.runTool<{ id: string; by: string; stars: number }>(
+      "reviewWrite",
+      WRITE,
+      { caller: STUDENT },
+    );
+    expect(made).toMatchObject({ by: "Priya", stars: 5, words: "Worth every session." });
+    // It is the member's own record, written through the seam, with nothing but its fields.
+    const wrote = host.calls
+      .filter((c) => c.operation === "my.create")
+      .map((c) => c.input as { object: string; values: unknown })
+      .filter((input) => input.object === "courses.review");
+    expect(wrote.map((input) => input.values)).toEqual([
+      { by: "Priya", course: "rec_course", stars: 5, words: "Worth every session." },
+    ]);
+    expect(
+      await host.runTool("reviews", { courseId: "rec_course" }, { caller: STUDENT }),
+    ).toMatchObject({ mayWrite: false, mine: { id: made.id, shown: false } });
+    await expect(host.runTool("reviewWrite", WRITE, { caller: STUDENT })).rejects.toThrow(
+      /already reviewed/,
+    );
+
+    // The course's page: none until the business shows reviews and a person published this one.
+    const page = () =>
+      host.runTool<{ reviews: { id: string; by: string }[] }>(
+        "course",
+        { slug: "handstands-101" },
+        { caller: STUDENT },
+      );
+    const course = host.records.get("courses.course")?.get("rec_course");
+    const review = host.records.get("courses.review")?.get(made.id);
+    if (!course || !review) throw new Error("no course or review");
+    expect((await page()).reviews).toEqual([]);
+    Object.assign(course, { showReviews: true });
+    expect((await page()).reviews).toEqual([]);
+    Object.assign(review, { _published: true });
+    expect((await page()).reviews).toEqual([
+      { id: made.id, by: "Priya", stars: 5, words: "Worth every session." },
+    ]);
+    expect(
+      await host.runTool("reviews", { courseId: "rec_course" }, { caller: STUDENT }),
+    ).toMatchObject({ mine: { shown: true } });
   });
 });

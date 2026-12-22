@@ -666,6 +666,11 @@ function Offered({
 }) {
   const page = programs.useSalesPage(programId);
   const save = programs.useSaveSalesPage();
+  // Read afresh when the panel opens: the page may have been made or changed a moment ago.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the panel opens
+  useEffect(() => {
+    void page.refetch();
+  }, []);
   const data = page.data;
   const [sold, setSold] = useState<boolean | null>(null);
   const [price, setPrice] = useState<string | null>(null);

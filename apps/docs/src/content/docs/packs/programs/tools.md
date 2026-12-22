@@ -1707,19 +1707,19 @@ Start the people who were waiting for a date to start an online program, where t
 
 ### keyDateSet
 
-Keep a date for a person by name (Competition, Holiday), or change the one kept: an online program may start so long before or after it. Anyone who was waiting for this date to start a program is started (x.programs.onlineStartWaiting).
+Keep a date for a person by name (Competition, Holiday), or change the one kept: an online program may start so long before or after it. Staff name the person, and anyone who was waiting for this date to start a program is started at once. A member keeps their own (never naming a person); the programs that waited start a few seconds later.
 
 |  |  |
 | --- | --- |
 | Risk | `write` |
-| Audiences | `staff` |
+| Audiences | `staff`, `customer` |
 | Permission | `programs:online` |
 
 #### Input
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `personId` | string | yes | min length 1, max length 64 |   |
+| `personId` | string |   | min length 1, max length 64 | Staff: the person. A member is always themselves. |
 | `name` | string | yes | min length 1, max length 60 |   |
 | `date` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
 
@@ -1730,9 +1730,54 @@ Keep a date for a person by name (Competition, Holiday), or change the one kept:
 | `id` | string | yes |   |   |
 | `started` | number | yes |   | Programs this person was waiting to start, now started |
 
+### startsMine
+
+For the signed-in member: the online programs they have that have not started, each with what it waits for (a date of their own by its name, with the date kept if there is one; another program to be finished) or the day it starts. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `today` | string | yes |   |   |
+| `waiting` | array of object | yes |   |   |
+| `waiting[].assignmentId` | string | yes |   |   |
+| `waiting[].title` | string | yes |   |   |
+| `waiting[].on` | `"own"`, `"finish"`, `"gym"` or null | yes |   |   |
+| `waiting[].name` | string or null | yes |   | The date's name, or the other program's title |
+| `waiting[].kept` | string or null | yes |   | own: the date kept now, when there is one |
+| `later` | array of object | yes |   |   |
+| `later[].assignmentId` | string | yes |   |   |
+| `later[].title` | string | yes |   |   |
+| `later[].startDate` | string | yes |   |   |
+
 ## Automations
 
-None.
+### startOnDate
+
+**Start a program when its date is known.** When a date is kept for a person (a competition), starts the online programs they were waiting to start from it, on the day each program's start rule gives.
+
+|  |  |
+| --- | --- |
+| Trigger | record on programs.keydate (created, updated) |
+| Steps | `start` Start the programs that waited for the date |
+
+### afterTheLast
+
+**After a program's last session.** When a person finishes the last session of a program, starts the online programs they were waiting to start once it was finished, and gives them the program it names to go on to, from the day that program's start rule gives.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on programs.session, field state |
+| Steps | `finished` See whether that was the program's last session; `start` Start what waited for it; `next` Give them the next program |
 
 ## Dashboards
 

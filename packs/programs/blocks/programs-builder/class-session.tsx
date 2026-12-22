@@ -36,6 +36,7 @@ import {
   lastUsedSets,
   levelExercises,
   levelSets,
+  libraryState,
   newPrescription,
   type Prescription,
   type ProgramsHooks,
@@ -68,6 +69,7 @@ import {
   FlagIcon,
   FlameIcon,
   InfinityIcon,
+  LibraryIcon,
   LinkIcon,
   LockIcon,
   MinusIcon,
@@ -90,6 +92,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
 import {
@@ -729,6 +732,11 @@ export interface BlockTools {
   undo?: (block: number) => (() => void) | null;
   /** Saves the block to the library. */
   onSave?: (block: number) => void;
+  /**
+   * What a block that came from the library says beside its name: "Library", or once it is
+   * written over "Changed for Nina". Left out, no block says where it came from.
+   */
+  libraryWords?: (state: "library" | "changed") => string;
   onRemove?: (block: number) => void;
 }
 
@@ -784,6 +792,7 @@ function BlockHeader({
   const [naming, setNaming] = useState(false);
   const facts = blockFacts(block);
   const format = block.format;
+  const origin = libraryState(block);
   const undo = tools?.undo?.(index) ?? null;
   const empty = block.items.length === 0;
   return (
@@ -827,6 +836,17 @@ function BlockHeader({
           )}
         </Pressable>
       )}
+      {origin && tools?.libraryWords ? (
+        <Badge
+          variant="outline"
+          className="shrink-0 gap-1 font-normal text-muted-foreground max-md:hidden"
+          data-cos="part:programs.block.library"
+          data-state={origin}
+        >
+          <LibraryIcon aria-hidden className="size-3" />
+          {tools.libraryWords(origin)}
+        </Badge>
+      ) : null}
       {format ? (
         <Popover>
           <PopoverTrigger asChild>
