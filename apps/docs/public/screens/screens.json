@@ -699,43 +699,43 @@
     "skin": "web",
     "width": 560,
     "height": 561,
-    "fingerprint": "e02be7509addb7a8"
+    "fingerprint": "76203740726d36cf"
   },
   "ticketing-events": {
     "skin": "web",
     "width": 720,
     "height": 930,
-    "fingerprint": "a34a4457eec2e038"
+    "fingerprint": "cb41eedccff6f112"
   },
   "ticketing-my-tickets": {
     "skin": "web",
     "width": 640,
     "height": 532,
-    "fingerprint": "0a1961f310688b21"
+    "fingerprint": "b0a894ef21c58f9a"
   },
   "ticketing-native-my-tickets": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "0c3d0583d516544a"
+    "fingerprint": "57b1e5a09a990684"
   },
   "ticketing-native-scanner": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "27333d2a3dd83c6e"
+    "fingerprint": "f9d70ba83c83730b"
   },
   "ticketing-native-ticket": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "0a34e1e20190fd08"
+    "fingerprint": "27fff18adcc577ba"
   },
   "ticketing-order": {
     "skin": "web",
     "width": 640,
     "height": 240,
-    "fingerprint": "d0eaa0dd3eba15b1"
+    "fingerprint": "7721b7137befae40"
   },
   "ui-alert": {
     "skin": "web",
