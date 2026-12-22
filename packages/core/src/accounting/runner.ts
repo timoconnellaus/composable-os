@@ -519,6 +519,10 @@ function resolve(value: unknown, r: Resolving): unknown {
   return Object.fromEntries(Object.entries(object).map(([k, v]) => [k, resolve(v, r)]));
 }
 
+/** Why a customer's contact waits for a person (decision 8). */
+export const CONTACT_MATCH_TEXT =
+  "a customer like this one may already be in the books: choose the contact, or make a new one";
+
 /** The note an entry moved past the lock date carries (decision 7). */
 function lockNote(date: string, lockDate: string): string {
   return `dated ${longDate(date)}, the books are locked to ${longDate(lockDate)}`;
@@ -974,6 +978,21 @@ class Run {
       currency,
       lockDate,
     ).request;
+    if (post.kind === "contact" && request.ref === undefined) {
+      // A customer the books may already hold (decision 8): linked, asked of a person, or new.
+      let found: string | null | "held";
+      try {
+        found = await this.#contactInBooks(post, request);
+      } catch {
+        // The books could not be asked: nothing is written, and it is tried again next run.
+        return false;
+      }
+      if (found === "held") return true;
+      if (found) {
+        request.ref = found;
+        kept.ref = found;
+      }
+    }
     const claimed = await this.#exec<{ attempts: number }>(
       `UPDATE core_accounting_post SET state = 'sending', request = ?2, carries_date = ?3,
          attempts = attempts + 1, next_attempt_at = ?4, error_code = NULL, error_text = NULL,
@@ -989,6 +1008,94 @@ class Run {
     const outcome = await this.#write(post, request);
     await this.#fault?.("sent", post.id);
     return this.#record(post, attempts, outcome);
+  }
+
+  /**
+   * Finds a customer's contact in the books before one is made (stage 61 decision 8). The ref of
+   * the contact to link (a person chose it, or exactly one holds the same tax number or email);
+   * `null` to make a new one (nothing like it, or a person said so); `"held"` when a person must
+   * choose (several with the email, or only the name is alike), with the candidates kept for
+   * Match contacts. An archived contact is never linked by itself. A contact the host made
+   * earlier is found by its reference when it is written, and nothing is written twice.
+   */
+  async #contactInBooks(
+    post: PostRow,
+    request: Record<string, unknown>,
+  ): Promise<string | null | "held"> {
+    const [source] = await this.#exec<{ source_kind: string; source_id: string }>(
+      "SELECT source_kind, source_id FROM core_accounting_post WHERE id = ?1",
+      [post.id],
+    );
+    // A bill-to that is no person or organisation here has nothing to match again later.
+    if (!source || (source.source_kind !== "person" && source.source_kind !== "organisation")) {
+      return null;
+    }
+    const [decided] = await this.#exec<{ state: string; chosen_ref: string | null }>(
+      `SELECT state, chosen_ref FROM core_accounting_match
+       WHERE connection_id = ?1 AND reason = 'unsure' AND object = ?2 AND object_id = ?3
+       ORDER BY created_at DESC LIMIT 1`,
+      [this.#connectionId, source.source_kind, source.source_id],
+    );
+    if (decided?.state === "linked") return decided.chosen_ref;
+    if (decided?.state === "created") return null;
+    if (decided?.state === "open") {
+      await this.#hold(post, "contact_match", CONTACT_MATCH_TEXT);
+      return "held";
+    }
+    type Candidate = {
+      ref: string;
+      name: string;
+      email?: string | null;
+      taxNumber?: string | null;
+      archived?: boolean;
+      reference?: string | null;
+    };
+    const find = async (query: Record<string, unknown>) =>
+      (((await this.ask("findContacts", [query])).value ?? []) as Candidate[]).filter(
+        // One the host made for another customer is that customer's, never this one's.
+        (c) => !c.reference || c.reference === post.reference,
+      );
+    const exact = (list: Candidate[]) => {
+      const live = list.filter((c) => !c.archived);
+      return live.length === 1 && list.length === 1 ? (live[0] as Candidate).ref : null;
+    };
+    const candidates = new Map<string, Candidate>();
+    for (const key of ["taxNumber", "email"] as const) {
+      if (typeof request[key] !== "string" || !request[key]) continue;
+      const list = await find({ [key]: request[key] });
+      const one = exact(list);
+      if (one) return one;
+      for (const c of list) candidates.set(c.ref, c);
+    }
+    if (candidates.size === 0 && typeof request.name === "string" && request.name) {
+      for (const c of await find({ name: request.name })) candidates.set(c.ref, c);
+    }
+    if (candidates.size === 0) return null;
+    await this.#exec(
+      `INSERT INTO core_accounting_match (id, connection_id, reason, object, object_id, post_id,
+         candidates, state, created_at)
+       VALUES (?1, ?2, 'unsure', ?3, ?4, ?5, ?6, 'open', ?7)
+       ON CONFLICT DO NOTHING`,
+      [
+        newId("accountingMatch"),
+        this.#connectionId,
+        source.source_kind,
+        source.source_id,
+        post.id,
+        JSON.stringify(
+          [...candidates.values()].slice(0, 10).map((c) => ({
+            ref: c.ref,
+            name: c.name,
+            email: c.email ?? null,
+            taxNumber: c.taxNumber ?? null,
+            archived: c.archived === true,
+          })),
+        ),
+        this.#now,
+      ],
+    );
+    await this.#hold(post, "contact_match", CONTACT_MATCH_TEXT);
+    return "held";
   }
 
   async #write(post: PostRow, request: Record<string, unknown>): Promise<Outcome> {

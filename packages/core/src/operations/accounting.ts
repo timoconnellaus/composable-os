@@ -18,7 +18,7 @@
 // automation or extension changes where the business's money goes in its books. None is open to
 // customers or the public (ADR 0402), and none writes an order, a payment or a refund.
 
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { CompiledQuery, type Kysely } from "kysely";
 import { z } from "zod";
 import {
@@ -857,6 +857,152 @@ export const accountingPostSkip = defineOperation({
   },
 });
 
+const matchCandidate = z.object({
+  ref: z.string().describe("The contact's ref in the books"),
+  name: z.string(),
+  email: z.string().nullable(),
+  taxNumber: z.string().nullable(),
+  archived: z.boolean().describe("Archived in the books: chosen only by a person"),
+});
+
+export const accountingContactsPending = defineOperation({
+  name: "accounting.contacts.pending",
+  description:
+    "The customers whose contact in the books a person must choose: each has contacts in the " +
+    "books that may be the same customer (the same email on several, or only a name alike). " +
+    "Their invoices wait until one is chosen or a new contact is asked for. Candidates carry " +
+    "the books' own name, email and tax number.",
+  input: z.object({}),
+  output: z.object({
+    matches: z.array(
+      z.object({
+        id: z.string(),
+        object: z.enum(["person", "organisation"]),
+        objectId: z.string(),
+        name: z.string().describe("The customer's name as the invoice bills it"),
+        candidates: z.array(matchCandidate),
+        createdAt: z.string(),
+      }),
+    ),
+  }),
+  permission: "accounting:manage",
+  risk: "read",
+  mcp: { expose: false },
+  async handler(_input, ctx) {
+    const { connectionId } = await loadAccountingSettings(ctx.db);
+    if (!connectionId) return { matches: [] };
+    const rows = await ctx.db
+      .selectFrom("core_accounting_match as m")
+      .leftJoin("core_accounting_post as p", "p.id", "m.post_id")
+      .select(["m.id", "m.object", "m.object_id", "m.candidates", "m.created_at", "p.detail"])
+      .where("m.connection_id", "=", connectionId)
+      .where("m.state", "=", "open")
+      .where("m.reason", "=", "unsure")
+      .orderBy("m.created_at")
+      .limit(100)
+      .execute();
+    return {
+      matches: rows.map((row) => {
+        const detail = (row.detail === null ? {} : jsonColumn(row.detail)) as { name?: unknown };
+        return {
+          id: row.id,
+          object: row.object as "person" | "organisation",
+          objectId: row.object_id,
+          name: typeof detail.name === "string" ? detail.name : "",
+          candidates: z.array(matchCandidate).parse(jsonColumn(row.candidates)),
+          createdAt: String(row.created_at),
+        };
+      }),
+    };
+  },
+});
+
+export const accountingContactMatch = defineOperation({
+  name: "accounting.contact.match",
+  description:
+    "Decide which contact in the books a customer is (a person): one of the candidates listed " +
+    "by accounting.contacts.pending, or a new contact. The customer's invoices then go under " +
+    "it. A chosen contact takes the customer's name, email, address and tax number from here. " +
+    "Nothing is merged or deleted in the books.",
+  input: z.object({
+    id: z.string().min(1).max(64).describe("The match's id"),
+    choice: z
+      .discriminatedUnion("kind", [
+        z.object({ kind: z.literal("link"), ref: z.string().min(1).max(200) }),
+        z.object({ kind: z.literal("create") }),
+      ])
+      .describe("Link one of the candidates by its ref, or create a new contact"),
+  }),
+  output: z.object({ id: z.string(), state: z.enum(["linked", "created"]) }),
+  permission: "accounting:manage",
+  risk: "write",
+  actors: ["human"],
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    const match = await ctx.db
+      .selectFrom("core_accounting_match")
+      .select(["id", "state", "candidates", "post_id", "object", "object_id"])
+      .where("id", "=", input.id)
+      .executeTakeFirst();
+    if (!match) throw new NotFoundError("accounting match", input.id);
+    if (match.state !== "open") {
+      throw new ConflictError("This customer's contact was already chosen", {
+        rule: "accounting_match_decided",
+      });
+    }
+    const chosen = input.choice.kind === "link" ? input.choice.ref : null;
+    if (chosen !== null) {
+      const candidates = z.array(matchCandidate).parse(jsonColumn(match.candidates));
+      if (!candidates.some((candidate) => candidate.ref === chosen)) {
+        throw new ValidationError("Choose one of the contacts listed for this customer", {
+          field: "choice.ref",
+          rule: "accounting_match_candidate",
+        });
+      }
+    }
+    const state = chosen === null ? ("created" as const) : ("linked" as const);
+    ctx.write(
+      ctx.db
+        .updateTable("core_accounting_match")
+        .set({ state, chosen_ref: chosen, decided_by: ctx.user.id, decided_at: ctx.now })
+        .where("id", "=", match.id)
+        .where("state", "=", "open"),
+    );
+    if (match.post_id) {
+      // Its contact entry goes on the next run; the invoices waiting for it follow.
+      ctx.write(
+        ctx.db
+          .updateTable("core_accounting_post")
+          .set({
+            state: "queued",
+            attempts: 0,
+            next_attempt_at: null,
+            error_code: null,
+            error_text: null,
+            updated_at: ctx.now,
+          })
+          .where("id", "=", match.post_id)
+          .where("state", "=", "held")
+          .where("error_code", "=", "contact_match"),
+        CompiledQuery.raw(
+          `UPDATE core_accounting_post SET state = 'queued', next_attempt_at = NULL,
+             error_code = NULL, error_text = NULL, updated_at = ?2
+           WHERE depends_on = ?1 AND state = 'held' AND error_code = 'waits_for'`,
+          [match.post_id, ctx.now],
+        ),
+      );
+    }
+    ctx.recordChange({
+      object: "accounting_match",
+      id: match.id,
+      action: "update",
+      before: { state: "open", object: match.object, objectId: match.object_id },
+      after: { state, ...(chosen ? { booksRef: chosen } : {}) },
+    });
+    return { id: match.id, state };
+  },
+});
+
 export const accountingOperations = [
   accountingSettingsGet,
   accountingSettingsUpdate,
@@ -865,4 +1011,6 @@ export const accountingOperations = [
   accountingApproveDay,
   accountingPostRetry,
   accountingPostSkip,
+  accountingContactsPending,
+  accountingContactMatch,
 ] as const;

@@ -28,11 +28,11 @@ const versionOf = async (id: string) =>
   (await rawSql.first<{ version: number }>("SELECT version FROM core_invoice WHERE id = ?", id))
     ?.version ?? 0;
 
-async function issuedInvoice(): Promise<Invoice> {
+async function issuedInvoice(billTo = personId): Promise<Invoice> {
   const draft = await op<Invoice>(
     "invoice.create",
     {
-      billTo: { personId },
+      billTo: { personId: billTo },
       lines: [
         { description: "Replace a tap, fixture", quantity: 2, unitPrice: 5000, taxRate: "gst" },
         { description: "Call-out, fixture", quantity: 1, unitPrice: 8000, taxRate: "gst" },
@@ -44,14 +44,14 @@ async function issuedInvoice(): Promise<Invoice> {
 }
 
 /** The outbox's entries for one invoice and its customer, oldest first. */
-async function entries(invoiceId: string) {
+async function entries(invoiceId: string, billTo = personId) {
   return rawSql.all<{ id: string; kind: string; state: string; reference: string }>(
     `SELECT p.id, p.kind, p.state, p.reference FROM core_accounting_post p
      WHERE p.reference IN (?, ?) OR p.depends_on IN
        (SELECT id FROM core_accounting_post WHERE reference = ?)
      ORDER BY p.created_at, p.id`,
     `cos:invoice:${invoiceId}:1`,
-    `cos:contact:${personId}:1`,
+    `cos:contact:${billTo}:1`,
     `cos:invoice:${invoiceId}:1`,
   );
 }
@@ -187,5 +187,85 @@ describe("an invoice issued", () => {
     expect(
       await entries(invoice.id).then((rows) => rows.filter((r) => r.kind !== "contact")),
     ).toEqual([]);
+  });
+});
+
+describe("a customer the books may already hold", () => {
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) await runAt(new Date(Date.now() + (40 + i) * 60_000));
+  };
+  const inBooks = async (invoiceId: string) =>
+    (await books.state(b.name)).records.find((r) => r.reference === `cos:invoice:${invoiceId}:1`);
+
+  it("with the same email as one contact is linked to it, and no second contact is made", async () => {
+    const known = (
+      await op<{ id: string }>(
+        "person.create",
+        { givenName: unique("Known"), emails: [{ email: "accounts@example.com" }] },
+        b.admin,
+      )
+    ).id;
+    const invoice = await issuedInvoice(known);
+    await settle();
+    expect((await entries(invoice.id, known)).map((r) => [r.kind, r.state])).toEqual([
+      ["contact", "sent"],
+      ["invoice", "sent"],
+    ]);
+    // The bookkeeper's own contact, not a new one.
+    expect((await inBooks(invoice.id))?.input).toMatchObject({ contact: "con-example" });
+  });
+
+  it("with only a name like two contacts waits for a person, who chooses one", async () => {
+    const alike = (
+      await op<{ id: string }>(
+        "person.create",
+        {
+          givenName: "Sample",
+          familyName: "Trading",
+          emails: [{ email: `${unique("alike")}@example.com`.toLowerCase() }],
+        },
+        b.admin,
+      )
+    ).id;
+    const invoice = await issuedInvoice(alike);
+    await settle();
+    expect((await entries(invoice.id, alike)).map((r) => [r.kind, r.state])).toEqual([
+      ["contact", "held"],
+      ["invoice", "held"],
+    ]);
+    expect(await inBooks(invoice.id)).toBeUndefined();
+
+    const { matches } = await op<{
+      matches: { id: string; objectId: string; candidates: { ref: string }[] }[];
+    }>("accounting.contacts.pending", {}, b.admin);
+    const match = matches.find((m) => m.objectId === alike);
+    expect(match?.candidates.map((c) => c.ref).sort()).toEqual(["con-sample", "con-sample-2"]);
+    // Not one of the candidates: refused. An AI may not choose at all.
+    await expect(
+      op(
+        "accounting.contact.match",
+        { id: match?.id, choice: { kind: "link", ref: "con-example" } },
+        b.admin,
+      ),
+    ).rejects.toThrow();
+    await expect(
+      op(
+        "accounting.contact.match",
+        { id: match?.id, choice: { kind: "link", ref: "con-sample-2" } },
+        b.admin,
+        "assistant",
+      ),
+    ).rejects.toThrow();
+    await op(
+      "accounting.contact.match",
+      { id: match?.id, choice: { kind: "link", ref: "con-sample-2" } },
+      b.admin,
+    );
+    await settle();
+    expect((await entries(invoice.id, alike)).map((r) => [r.kind, r.state])).toEqual([
+      ["contact", "sent"],
+      ["invoice", "sent"],
+    ]);
+    expect((await inBooks(invoice.id))?.input).toMatchObject({ contact: "con-sample-2" });
   });
 });
