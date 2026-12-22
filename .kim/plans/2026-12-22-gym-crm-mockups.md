@@ -430,3 +430,9 @@ setup is a starting point a business changes, never a lock. What changed in the 
 
 Not built, waiting on the owner: follow-ups by email, to an organisation or later than a week;
 more than one card for a person on a board.
+
+### Settled by the owner, 22 Dec, 8:37 pm
+
+The offers question is answered with two buttons, Yes and No, neither chosen beforehand (the
+re-recorded "A customer says yes to marketing"): "Looks right". Use it wherever the question is
+asked, the free class page included.
