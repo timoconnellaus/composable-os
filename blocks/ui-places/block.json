@@ -1,0 +1,12 @@
+{
+  "name": "ui-places",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "places.ts",
+    "LICENSE"
+  ],
+  "dependsOn": [],
+  "packages": {}
+}
