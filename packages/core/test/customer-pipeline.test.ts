@@ -166,6 +166,8 @@ describe("default closed (criterion 1)", () => {
       // Stage 32a (ADR 0485): a payer starts, reads, cancels and resumes their own
       // subscriptions, and opens the provider's portal for their card.
       "subscription.cancel",
+      // ADR 1751: what cancelling now would mean, read by the payer.
+      "subscription.cancelTerms",
       // Stage 32b (ADR 0530): a member changes their own plan, an upgrade applied once paid.
       "subscription.change",
       // Stage 44 step 7 (ADR 0647): a payer ends their own in its cooling-off period, and asks
@@ -602,6 +604,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "state.resolve",
       // Stage 32a (ADR 0485): the host calls the payments gatekeeper for the payer.
       "subscription.cancel",
+      // ADR 1751: what cancelling now would mean, read by the payer.
+      "subscription.cancelTerms",
       // Stage 32b (ADR 0530): a member changes their own plan, an upgrade applied once paid.
       "subscription.change",
       // Stage 44 step 7 (ADR 0647): the host reads and writes the cooling off for the payer, and
