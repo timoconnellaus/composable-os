@@ -147,7 +147,7 @@ function layout(reps = 5, weeks = 2): Layout {
                       level: 1,
                       exercise: {
                         exercise: bank.pike,
-                        sets: [{ kind: "reps", reps, tempo: "5050" }],
+                        sets: [{ kind: "reps", reps, tempo: "4040" }],
                       },
                     },
                     {
@@ -1183,11 +1183,11 @@ describe("a class program on a wall screen (stage 83 step 5)", () => {
     // As an agent would put it in over MCP: the class type, the exercises, the program as data.
     const strength = await create(CLASSTYPE, { name: "Strength", order: 2 });
     const ex = {
-      lsit: await create(EXERCISE, { name: "L sit", measure: "time" }),
-      lean: await create(EXERCISE, { name: "Planche lean", measure: "reps" }),
-      pushThrough: await create(EXERCISE, { name: "Pike push through", measure: "reps" }),
-      walkUp: await create(EXERCISE, { name: "L-sit walk up", measure: "reps" }),
-      raise: await create(EXERCISE, { name: "Leg raise", measure: "reps" }),
+      lsit: await create(EXERCISE, { name: "Wall sit", measure: "time" }),
+      lean: await create(EXERCISE, { name: "Calf raise", measure: "reps" }),
+      pushThrough: await create(EXERCISE, { name: "Split squat", measure: "reps" }),
+      walkUp: await create(EXERCISE, { name: "Step-up", measure: "reps" }),
+      raise: await create(EXERCISE, { name: "Glute bridge", measure: "reps" }),
       dips: await create(EXERCISE, { name: "Dips", measure: "reps" }),
     };
     const reps = (n: number, tempo?: string) => [
@@ -1197,25 +1197,25 @@ describe("a class program on a wall screen (stage 83 step 5)", () => {
       name: "Monday",
       day: 1,
       warmup: {
-        text: "Wrists, shoulders and a light forward fold",
+        text: "Hips, ankles and five easy squats",
         exercises: [{ exercise: bank.hollow, sets: [{ kind: "time", seconds: 30 }] }],
       },
       blocks: [
         {
           label: "A",
-          roundsText: "Approx 4-7 rounds",
+          roundsText: "About 3-5 rounds",
           items: [
             {
               kind: "levels",
               label: "A1",
-              name: "L sit to planche",
+              name: "Squat to lunge",
               levels: [
                 {
                   mode: "together",
                   level: 1,
                   exercises: [
-                    { exercise: ex.lsit, sets: [{ kind: "time", seconds: 8 }], rx: "8-12 sec" },
-                    { exercise: ex.lean, sets: reps(3), rx: "3 reps with a 5 sec hold each rep" },
+                    { exercise: ex.lsit, sets: [{ kind: "time", seconds: 8 }], rx: "20-30 sec" },
+                    { exercise: ex.lean, sets: reps(3), rx: "4 reps with a 6 sec hold each rep" },
                   ],
                 },
                 { mode: "one", level: 2, exercise: { exercise: ex.lean, sets: reps(5) } },
@@ -1223,7 +1223,7 @@ describe("a class program on a wall screen (stage 83 step 5)", () => {
                   mode: "alternatives",
                   level: 3,
                   exercises: [
-                    { exercise: ex.pushThrough, sets: reps(3, "32X3"), rx: "3" },
+                    { exercise: ex.pushThrough, sets: reps(3, "31X2"), rx: "3" },
                     { exercise: ex.walkUp, sets: reps(1), rx: "" },
                   ],
                   notes: [{ text: "Coach: hips to shoulder height first" }],
@@ -1231,16 +1231,16 @@ describe("a class program on a wall screen (stage 83 step 5)", () => {
                 {
                   mode: "one",
                   level: 4,
-                  exercise: { exercise: ex.pushThrough, sets: reps(3, "32X3"), rx: "3" },
+                  exercise: { exercise: ex.pushThrough, sets: reps(3, "31X2"), rx: "3" },
                 },
                 {
                   mode: "one",
                   level: 5,
-                  exercise: { exercise: ex.pushThrough, sets: reps(5, "32X3"), rx: "5" },
+                  exercise: { exercise: ex.pushThrough, sets: reps(5, "31X2"), rx: "5" },
                 },
               ],
               notes: [
-                { text: "Coach: level 4 can go bigger" },
+                { text: "Coach: level 4 may add a jump" },
                 { text: "Stay tall", members: true },
               ],
             },
@@ -1248,14 +1248,14 @@ describe("a class program on a wall screen (stage 83 step 5)", () => {
         },
         {
           label: "B",
-          roundsText: "3 rounds, decent rest here",
+          roundsText: "3 rounds, take a full rest",
           items: [
             {
               // For everyone; its levels only a choice of set-up.
               kind: "levels",
               label: "B1",
               exercises: [
-                { exercise: ex.raise, sets: reps(7), rx: "7 to half way, then 7 full reps" },
+                { exercise: ex.raise, sets: reps(7), rx: "6 to the knee, then 6 full reps" },
               ],
               levels: [
                 {
@@ -1275,7 +1275,7 @@ describe("a class program on a wall screen (stage 83 step 5)", () => {
         {
           label: "C",
           loading:
-            "Pyramid loading: Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 8 reps\nHeavier as the reps drop",
+            "Wave loading: Round 1 = 10 reps, Round 2 = 6 reps, Round 3 = 10 reps\nHeavier as the reps drop",
           items: [
             {
               kind: "all",
@@ -1345,53 +1345,53 @@ describe("a class program on a wall screen (stage 83 step 5)", () => {
     expect(pages.map((p) => p.label)).toEqual(["Warm-up", "A", "B", "C"]);
     expect(pages[0]).toMatchObject({
       warmup: true,
-      text: "Wrists, shoulders and a light forward fold",
+      text: "Hips, ankles and five easy squats",
       drills: [{ name: "Hollow hold", rx: "30 sec" }],
     });
 
     // Every level, side by side: together, an alternative ("or"), the tempo; no coach's note.
     const a = (await read({ date: "2027-06-07", classTypeId: strength, page: 1 })).session
       ?.pages[1];
-    expect(a).toMatchObject({ rounds: "Approx 4-7 rounds", roundsNote: null });
+    expect(a).toMatchObject({ rounds: "About 3-5 rounds", roundsNote: null });
     const a1 = a?.groups[0]?.movements[0];
     expect(a1).toMatchObject({
       label: "A1",
-      name: "L sit to planche",
+      name: "Squat to lunge",
       kind: "levels",
       notes: ["Stay tall"],
     });
     expect(a1?.levels.map((l) => l.level)).toEqual([1, 2, 3, 4, 5]);
     expect(a1?.levels[0]?.exercises.map((e) => [e.name, e.rx])).toEqual([
-      ["L sit", "8–12 sec"],
-      ["Planche lean", "3 reps · 5 sec hold each"],
+      ["Wall sit", "20–30 sec"],
+      ["Calf raise", "4 reps · 6 sec hold each"],
     ]);
     expect(a1?.levels[2]).toEqual({
       level: 3,
-      exercises: [{ name: "Pike push through", rx: "× 3", tempo: "32X3", note: "" }],
-      alternatives: [{ name: "L-sit walk up", rx: "", tempo: "", note: "" }],
+      exercises: [{ name: "Split squat", rx: "× 3", tempo: "31X2", note: "" }],
+      alternatives: [{ name: "Step-up", rx: "", tempo: "", note: "" }],
       notes: [],
     });
 
     // For everyone, with a set-up per level; the rounds and the rest of the line apart.
     const b = (await read({ date: "2027-06-07", classTypeId: strength, page: 2 })).session
       ?.pages[2];
-    expect(b).toMatchObject({ rounds: "3 rounds", roundsNote: "decent rest here" });
+    expect(b).toMatchObject({ rounds: "3 rounds", roundsNote: "take a full rest" });
     expect(b?.groups.map((g) => [g.kind, g.movements.map((m) => m.kind)])).toEqual([
       ["all", ["setup"]],
     ]);
     expect(b?.groups[0]?.movements[0]?.everyone).toEqual([
-      { name: "Leg raise", rx: "7 to half way, then 7 full reps", tempo: "", note: "" },
+      { name: "Glute bridge", rx: "6 to the knee, then 6 full reps", tempo: "", note: "" },
     ]);
 
     // Loading across rounds, one box each.
     const c = (await read({ date: "2027-06-07", classTypeId: strength, page: 3 })).session
       ?.pages[3];
     expect(c?.loading).toEqual({
-      title: "Pyramid loading",
+      title: "Wave loading",
       rounds: [
-        { round: 1, count: "8", unit: "reps" },
-        { round: 2, count: "5", unit: "reps" },
-        { round: 3, count: "8", unit: "reps" },
+        { round: 1, count: "10", unit: "reps" },
+        { round: 2, count: "6", unit: "reps" },
+        { round: 3, count: "10", unit: "reps" },
       ],
       note: "Heavier as the reps drop",
     });
