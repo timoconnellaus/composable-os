@@ -131,14 +131,16 @@ describe("a client's level through its handle", () => {
       latest: `${baseline().version}_baseline.sql`,
       applied: 1,
       schemaVersion: baseline().version,
-      expectedSchemaVersion: baseline().version,
-      upToDate: true,
+      // The code's version is the baseline's or the highest migration after it: a schema made
+      // from the baseline alone is up to date only while no migration is numbered above it.
+      expectedSchemaVersion: CORE_SCHEMA_VERSION,
+      upToDate: CORE_SCHEMA_VERSION === baseline().version,
     });
   }, 180_000);
 
   it("is the version the directory expects of a client on Postgres", () => {
-    expect(CORE_SCHEMA_VERSION).toBe(baseline().version);
+    expect(CORE_SCHEMA_VERSION).toBeGreaterThanOrEqual(baseline().version);
     const directory = new ClientDirectory(host as unknown as HostBindings, { registrySchema });
-    expect(directory.codeSchemaVersion).toBe(baseline().version);
+    expect(directory.codeSchemaVersion).toBe(CORE_SCHEMA_VERSION);
   });
 });
