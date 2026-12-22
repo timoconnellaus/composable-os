@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Pack | the base layer |
 | Add it | `cos add ui-table` |
 | Files | `table.tsx`, `LICENSE` |
-| Depends on | [ui-utils](/reference/blocks/ui-utils/) |
+| Depends on | [ui-hooks](/reference/blocks/ui-hooks/), [ui-utils](/reference/blocks/ui-utils/) |
 | Packages | none |
 
 ## Operations it calls

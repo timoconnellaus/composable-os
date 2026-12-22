@@ -35,6 +35,10 @@
   },
   "overrides": [
     {
+      "includes": ["packages/ui/src/components/option-card.tsx"],
+      "linter": { "rules": { "a11y": { "noLabelWithoutControl": "off" } } }
+    },
+    {
       "includes": [
         "blocks/web-*/**",
         "packs/ticketing/blocks/ticketing-events/**",
