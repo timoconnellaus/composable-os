@@ -13,7 +13,7 @@ import { PaletteBox, type PaletteResult, type PaletteWords } from "./palette-box
 
 /** What the coach chose to add. */
 export type ToAdd =
-  | { kind: "blocks"; name: string; blocks: Block[] }
+  | { kind: "blocks"; name: string; blocks: Block[] /** The library's own. */; library?: boolean }
   | { kind: "exercise"; name: string; exercise: NonNullable<FoundToAdd["exercise"]> }
   | { kind: "blank"; name: string };
 
@@ -51,7 +51,12 @@ function rowOf(found: FoundToAdd, exerciseName: (id: string) => string): Row {
     about: found.about ?? "",
     icon: session ? CalendarDaysIcon : LibraryIcon,
     kind: session ? t("gym.programs.palette.session") : t("gym.programs.palette.libraryBlock"),
-    add: { kind: "blocks", name: found.name, blocks: found.blocks },
+    add: {
+      kind: "blocks",
+      name: found.name,
+      blocks: found.blocks,
+      library: found.from === "library",
+    },
     parts: session
       ? found.blocks.map((block, i) => {
           const first = block.items[0];
@@ -67,7 +72,12 @@ function rowOf(found: FoundToAdd, exerciseName: (id: string) => string): Row {
             about: "",
             icon: SquareIcon,
             kind: t("gym.programs.palette.block"),
-            add: { kind: "blocks" as const, name, blocks: [block] },
+            add: {
+              kind: "blocks" as const,
+              name,
+              blocks: [block],
+              library: found.from === "library",
+            },
             parts: [],
           };
         })

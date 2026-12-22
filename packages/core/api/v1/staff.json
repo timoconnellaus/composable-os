@@ -83089,7 +83089,7 @@
     },
     {
       "name": "person.createWith",
-      "description": "Create a new person and one record of an extension object that points at them (its `field`, a relation to person), in one batch: if the record is refused (for example a booking into a full class), the person is not created either. The platform's duplicate check runs first: an email that already belongs to a live person is refused (conflict, rule person_exists, naming them), and possible duplicates (same name, same phone…) are refused (conflict, rule possible_duplicates, listing them) unless allowDuplicates is true because you checked they are different people. Returns both ids.",
+      "description": "Create a new person and one record of an extension object that points at them (its `field`, a relation to person; one that holds many keeps the ids given in values and adds the new person), in one batch: if the record is refused (for example a booking into a full class), the person is not created either. The platform's duplicate check runs first: an email that already belongs to a live person is refused (conflict, rule person_exists, naming them), and possible duplicates (same name, same phone…) are refused (conflict, rule possible_duplicates, listing them) unless allowDuplicates is true because you checked they are different people. Returns both ids.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -130419,6 +130419,20 @@
                   },
                   "preview": {
                     "type": "boolean"
+                  },
+                  "about": {
+                    "description": "A line under the title: a session's exercises",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sample": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "A session to try before buying: an exercise and its sets to a line; else empty"
                   }
                 },
                 "required": [
@@ -130426,7 +130440,9 @@
                   "title",
                   "kind",
                   "duration",
-                  "preview"
+                  "preview",
+                  "about",
+                  "sample"
                 ],
                 "additionalProperties": false
               },
@@ -144725,6 +144741,22 @@
               }
             ],
             "description": "The queued program cutShort ended early, and its new last day"
+          },
+          "waiting": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "finish",
+                  "own",
+                  "gym"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An online program that starts from a date this person does not have yet (the other program not finished, no date of that name kept for them): no sessions are made until x.programs.onlineStartWaiting finds the date"
           }
         },
         "required": [
@@ -144742,10 +144774,13 @@
         "x.programs.bankUsage",
         "x.programs.classQueue",
         "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
         "x.programs.libraryFind",
+        "x.programs.onlineList",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -144983,10 +145018,13 @@
         "x.programs.bankUsage",
         "x.programs.classQueue",
         "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
         "x.programs.libraryFind",
+        "x.programs.onlineList",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -145136,10 +145174,13 @@
         "x.programs.bankUsage",
         "x.programs.classQueue",
         "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
         "x.programs.libraryFind",
+        "x.programs.onlineList",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -145508,10 +145549,13 @@
         "x.programs.bankUsage",
         "x.programs.classQueue",
         "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
         "x.programs.libraryFind",
+        "x.programs.onlineList",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -145924,10 +145968,13 @@
         "x.programs.bankUsage",
         "x.programs.classQueue",
         "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
         "x.programs.libraryFind",
+        "x.programs.onlineList",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -145935,6 +145982,925 @@
         "x.programs.standing",
         "x.programs.today"
       ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.clientDid",
+      "description": "What each person of a client did in one session of their program (its week and its place in the week), to read beside what was planned: for each person, whether it is done or skipped and when, and the sets they logged at each exercise. For a session not yet done, the sets of the last time they did that place in an earlier week of the same program (last). Read-only. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "programId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "clientId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "week": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 52
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 14
+          }
+        },
+        "required": [
+          "programId",
+          "clientId",
+          "week",
+          "position"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "state": {
+                  "description": "planned, done or skipped; null: no such session",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "on": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "did": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "exerciseId": {
+                        "type": "string"
+                      },
+                      "sets": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "setNumber": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "reps": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "seconds": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "load": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "rpe": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "setNumber",
+                            "reps",
+                            "seconds",
+                            "load",
+                            "rpe"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "exerciseId",
+                      "sets"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "last": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "week": {
+                          "type": "number"
+                        },
+                        "on": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "did": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "exerciseId": {
+                                "type": "string"
+                              },
+                              "sets": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "setNumber": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    },
+                                    "reps": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    },
+                                    "seconds": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    },
+                                    "load": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    },
+                                    "rpe": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "setNumber",
+                                    "reps",
+                                    "seconds",
+                                    "load",
+                                    "rpe"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "exerciseId",
+                              "sets"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "week",
+                        "on",
+                        "did"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "personId",
+                "name",
+                "state",
+                "on",
+                "did",
+                "last"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "people"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.clientProgram",
+      "description": "Start a client's program, or line up their next one, from the week of a start date: a new program with the name given (title; 6 weeks unless weeks says otherwise, with as many sessions a week as the client's days, or sessionsPerWeek), or one already written (programId: used as it is when it is this client's own and nobody is on it, otherwise a copy made for this client, which does not follow its original). Each person of the client gets its sessions, on the client's training days or, with none, numbered and done in order. It needs no publishing: the sessions follow the program as it is changed (x.programs.clientRefresh). Left out, the start is the Monday after the client's last program ends. A program of theirs still running that week ends the day before, and its sessions from then on that are not done are named (staleSessionIds): delete each with record.delete. One that starts the same week is refused. Returns what x.programs.clientUndo needs to take it back. (Extension tool from Programs 0.1.0.)",
+      "risk": "bulk-write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "startDate": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Any day of its first week; left out, after the last"
+          },
+          "programId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A program already written, to use or start from"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "A new program's name"
+          },
+          "weeks": {
+            "default": 6,
+            "description": "A new program's length",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 52
+          }
+        },
+        "required": [
+          "clientId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "programId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "weeks": {
+            "type": "number"
+          },
+          "madeProgram": {
+            "type": "boolean",
+            "description": "The program was made by this call: new, or a copy"
+          },
+          "assignmentIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "One for each person of the client"
+          },
+          "sessions": {
+            "type": "number",
+            "description": "Sessions made, for all its people"
+          },
+          "shortened": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "assignmentId": {
+                  "type": "string"
+                },
+                "endDate": {
+                  "type": "string"
+                },
+                "was": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "assignmentId",
+                "endDate",
+                "was"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The program each person was on, ended the day before this one starts"
+          },
+          "staleSessionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Sessions of the program cut short that will not be done: delete each"
+          }
+        },
+        "required": [
+          "programId",
+          "title",
+          "startDate",
+          "endDate",
+          "weeks",
+          "madeProgram",
+          "assignmentIds",
+          "sessions",
+          "shortened",
+          "staleSessionIds"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.onlineList",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.today"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.clientRefresh",
+      "description": "Bring a client's sessions up to their program as it is written now, and to their training days: called after the program is saved (programId) or the client's days are changed (clientId). For each person on it, the sessions not yet done take the program's plan, name and the client's day (numbered and done in order when the client has no set days); sessions the program gained are made; a session done or skipped is left as it was. The program's last day follows its length. Sessions the program no longer has are named (staleSessionIds): it deletes nothing itself, so delete each with record.delete. A program that is not a client's own is left alone. (Extension tool from Programs 0.1.0.)",
+      "risk": "bulk-write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "programId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "clientId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "refreshed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "assignmentId": {
+                  "type": "string"
+                },
+                "sessions": {
+                  "type": "number"
+                },
+                "endDate": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "assignmentId",
+                "sessions",
+                "endDate"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "staleSessionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "refreshed",
+          "staleSessionIds"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.onlineList",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.today"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.clientUndo",
+      "description": "Take back a client's program that has not started: the way back from x.programs.clientProgram. Each person's assignment of it is cancelled, and the program each was on gets its last day back (restore). It deletes nothing itself: it answers with the sessions to delete (staleSessionIds) and, with removeProgram, the program when nobody else is on it (removableProgramId); delete each with record.delete, then call x.programs.clientRefresh for the client so the sessions of the program given back are made again. Refused once any of its sessions is done or skipped. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "programId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "restore": {
+            "default": [],
+            "description": "The programs cut short for it, and the last day each had",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "assignmentId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "endDate": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "assignmentId",
+                "endDate"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "removeProgram": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "clientId",
+          "programId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "cancelled": {
+            "type": "number"
+          },
+          "staleSessionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "removableProgramId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "cancelled",
+          "staleSessionIds",
+          "removableProgramId"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.onlineList",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.today"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.clients",
+      "description": "The gym's clients as a coach reads them: each one's people, training days, the program they are on today with the week it is in, the programs lined up after it, and the first session nobody has done yet. With clientId, that client alone, with every session of the program they are on (sessions): each person's state, and the day it was marked. Read-only. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string"
+          },
+          "clients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "people": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "days": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "Training days, 1 Monday to 7 Sunday"
+                },
+                "sessionsPerWeek": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "now": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "programId": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "startDate": {
+                          "type": "string"
+                        },
+                        "endDate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "weeks": {
+                          "type": "number"
+                        },
+                        "week": {
+                          "description": "The week of it today is in; null before it starts",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "programId",
+                        "title",
+                        "startDate",
+                        "endDate",
+                        "weeks",
+                        "week"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The program they are on today"
+                },
+                "next": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "programId": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "startDate": {
+                        "type": "string"
+                      },
+                      "endDate": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "weeks": {
+                        "type": "number"
+                      },
+                      "week": {
+                        "description": "The week of it today is in; null before it starts",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "programId",
+                      "title",
+                      "startDate",
+                      "endDate",
+                      "weeks",
+                      "week"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Programs lined up after it, the earliest first"
+                },
+                "upNext": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "week": {
+                          "type": "number"
+                        },
+                        "position": {
+                          "type": "number",
+                          "description": "Its place in its week, from 0"
+                        },
+                        "number": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "name": {
+                          "description": "The session's own name, when it has one",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "date": {
+                          "description": "The day it falls on; null when done in order",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "people": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "personId": {
+                                "type": "string"
+                              },
+                              "state": {
+                                "type": "string",
+                                "description": "planned, done or skipped"
+                              },
+                              "on": {
+                                "description": "The day it was marked",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "personId",
+                              "state",
+                              "on"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Each person's, in the client's order"
+                        }
+                      },
+                      "required": [
+                        "week",
+                        "position",
+                        "number",
+                        "name",
+                        "date",
+                        "people"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The first session nobody has done yet"
+                },
+                "sessions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "week": {
+                        "type": "number"
+                      },
+                      "position": {
+                        "type": "number",
+                        "description": "Its place in its week, from 0"
+                      },
+                      "number": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "name": {
+                        "description": "The session's own name, when it has one",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "date": {
+                        "description": "The day it falls on; null when done in order",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "people": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "personId": {
+                              "type": "string"
+                            },
+                            "state": {
+                              "type": "string",
+                              "description": "planned, done or skipped"
+                            },
+                            "on": {
+                              "description": "The day it was marked",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "personId",
+                            "state",
+                            "on"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "Each person's, in the client's order"
+                      }
+                    },
+                    "required": [
+                      "week",
+                      "position",
+                      "number",
+                      "name",
+                      "date",
+                      "people"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "people",
+                "days",
+                "sessionsPerWeek",
+                "now",
+                "next",
+                "upNext"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "today",
+          "clients"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "programs"
     },
     {
@@ -146027,10 +146993,13 @@
         "x.programs.bankUsage",
         "x.programs.classQueue",
         "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
         "x.programs.libraryFind",
+        "x.programs.onlineList",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -146241,10 +147210,13 @@
         "x.programs.bankUsage",
         "x.programs.classQueue",
         "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
         "x.programs.libraryFind",
+        "x.programs.onlineList",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -146522,6 +147494,76 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.keyDateSet",
+      "description": "Keep a date for a person by name (Competition, Holiday), or change the one kept: an online program may start so long before or after it. Staff name the person, and anyone who was waiting for this date to start a program is started at once. A member keeps their own (never naming a person), and only a date one of their programs waits for; the programs that waited start a few seconds later. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Staff: the person. A member is always themselves."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": [
+          "name",
+          "date"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "started": {
+            "type": "number",
+            "description": "Programs this person was waiting to start, now started"
+          }
+        },
+        "required": [
+          "id",
+          "started"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.onlineList",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.today"
+      ],
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.levelCounts",
       "description": "For a program item that names a progression: where its people are. A class program: how many of the people of its class types (those who logged a set on one of their latest 400 sessions) are at each level, and how many have no level set. An online program: the same for the people it is assigned to. A person's program: each person it is assigned to or was written for, with their level and when they reached it. A class program counts the class it was written for too. Staff only. Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
@@ -146761,10 +147803,13 @@
         "x.programs.bankUsage",
         "x.programs.classQueue",
         "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
         "x.programs.libraryFind",
+        "x.programs.onlineList",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -146862,10 +147907,13 @@
         "x.programs.bankUsage",
         "x.programs.classQueue",
         "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
         "x.programs.libraryFind",
+        "x.programs.onlineList",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -146968,10 +148016,13 @@
         "x.programs.bankUsage",
         "x.programs.classQueue",
         "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
         "x.programs.libraryFind",
+        "x.programs.onlineList",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -147487,10 +148538,13 @@
         "x.programs.bankUsage",
         "x.programs.classQueue",
         "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
         "x.programs.libraryFind",
+        "x.programs.onlineList",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -147750,10 +148804,13 @@
         "x.programs.bankUsage",
         "x.programs.classQueue",
         "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
         "x.programs.libraryFind",
+        "x.programs.onlineList",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -147834,10 +148891,13 @@
         "x.programs.bankUsage",
         "x.programs.classQueue",
         "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
         "x.programs.libraryFind",
+        "x.programs.onlineList",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -148064,10 +149124,324 @@
         "x.programs.bankUsage",
         "x.programs.classQueue",
         "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
         "x.programs.libraryFind",
+        "x.programs.onlineList",
+        "x.programs.phaseList",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.standing",
+        "x.programs.today"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.onlineList",
+      "description": "The gym's online programs as a coach reads them: each one's length and sessions a week, whether it is published, when each person starts (their first day, one date, or so long before or after a date of theirs), the program people go on to, and its people: how many are in each week of it today, how many start later, and how many wait for a date. With programId, that program alone, with the people who wait, by name. Read-only. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "programId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string"
+          },
+          "programs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "weeks": {
+                  "type": "number"
+                },
+                "sessionsPerWeek": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "published": {
+                  "type": "boolean"
+                },
+                "starts": {
+                  "type": "string",
+                  "enum": [
+                    "join",
+                    "date",
+                    "rule"
+                  ]
+                },
+                "startsOn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "rule": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "n": {
+                          "type": "number"
+                        },
+                        "unit": {
+                          "type": "string",
+                          "enum": [
+                            "days",
+                            "weeks"
+                          ]
+                        },
+                        "side": {
+                          "type": "string",
+                          "enum": [
+                            "before",
+                            "after"
+                          ]
+                        },
+                        "from": {
+                          "type": "string",
+                          "enum": [
+                            "gym",
+                            "got",
+                            "finish",
+                            "own"
+                          ]
+                        },
+                        "program": {
+                          "type": "string"
+                        },
+                        "own": {
+                          "type": "string"
+                        },
+                        "late": {
+                          "type": "string",
+                          "enum": [
+                            "fit",
+                            "first"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "n",
+                        "unit",
+                        "side",
+                        "from"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "after": {
+                  "description": "The program people go on to",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "people": {
+                  "type": "number",
+                  "description": "Everyone on it or about to be"
+                },
+                "byWeek": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "People in each week today, week 1 first"
+                },
+                "later": {
+                  "type": "number",
+                  "description": "People whose first day is still to come"
+                },
+                "waiting": {
+                  "type": "number",
+                  "description": "People who wait for the date their start counts from"
+                },
+                "waitingPeople": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "personId": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "personId",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "ownDates": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The names of the dates the gym keeps for people"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "weeks",
+                "sessionsPerWeek",
+                "published",
+                "starts",
+                "startsOn",
+                "rule",
+                "after",
+                "people",
+                "byWeek",
+                "later",
+                "waiting",
+                "ownDates"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "today",
+          "programs"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.onlineStartWaiting",
+      "description": "Start the people who were waiting for a date to start an online program, where the date is now known: a person named (personId), the people of one program (programId), or everyone waiting. Each is given the program again from today's rules (x.programs.assign), and the entry that waited is cancelled. Someone whose date is still not known goes on waiting, and so does someone the program could not be given to (notStarted says why). Safe to run twice at once: a person is started by one run only. Called after a date is kept for a person (x.programs.keyDateSet) and when the Online screen is opened. (Extension tool from Programs 0.1.0.)",
+      "risk": "bulk-write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "programId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "started": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "assignmentId": {
+                  "type": "string"
+                },
+                "personId": {
+                  "type": "string"
+                },
+                "startDate": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "assignmentId",
+                "personId",
+                "startDate"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "waiting": {
+            "type": "number",
+            "description": "Still waiting"
+          },
+          "notStarted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "programId": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "personId",
+                "programId",
+                "reason"
+              ],
+              "additionalProperties": false
+            },
+            "description": "People whose date is known but who could not be given the program: they wait on"
+          }
+        },
+        "required": [
+          "started",
+          "waiting",
+          "notStarted"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classQueue",
+        "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.libraryFind",
+        "x.programs.onlineList",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -148152,10 +149526,13 @@
         "x.programs.bankUsage",
         "x.programs.classQueue",
         "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
         "x.programs.libraryFind",
+        "x.programs.onlineList",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -148286,10 +149663,13 @@
         "x.programs.bankUsage",
         "x.programs.classQueue",
         "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
         "x.programs.libraryFind",
+        "x.programs.onlineList",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -152038,10 +153418,13 @@
         "x.programs.bankUsage",
         "x.programs.classQueue",
         "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
         "x.programs.libraryFind",
+        "x.programs.onlineList",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -152294,10 +153677,13 @@
         "x.programs.bankUsage",
         "x.programs.classQueue",
         "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
         "x.programs.libraryFind",
+        "x.programs.onlineList",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",
@@ -152479,10 +153865,13 @@
         "x.programs.bankUsage",
         "x.programs.classQueue",
         "x.programs.classToday",
+        "x.programs.clientDid",
+        "x.programs.clients",
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levels",
         "x.programs.libraryFind",
+        "x.programs.onlineList",
         "x.programs.phaseList",
         "x.programs.programGet",
         "x.programs.progress",

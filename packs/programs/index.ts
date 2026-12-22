@@ -19,6 +19,8 @@
 // pack for a gym's training and requires Bookings, a general pack; Bookings never requires it.
 // The tools in tools.ts compose the host's operations and add no rules of their own.
 import { defineExtension } from "@composable-os/sdk";
+import { programsAutomations } from "./automations.ts";
+import { clientDid, clientProgram, clientRefresh, clients, clientUndo } from "./client-tools.ts";
 import { programsDashboards } from "./dashboards.ts";
 import { EXERCISE_OPTIONS } from "./exercise-options.ts";
 import {
@@ -29,6 +31,8 @@ import {
   SESSION_PLAN_SCHEMA,
   WARMUP_SCHEMA,
 } from "./layout.ts";
+import { START_RULE_SCHEMA } from "./online.ts";
+import { keyDateSet, onlineList, onlineStartWaiting, startsMine } from "./online-tools.ts";
 import { PHASE_COLOUR_OPTIONS, PHASE_SEEDS } from "./timetable.ts";
 import {
   assign,
@@ -290,6 +294,16 @@ export default defineExtension({
           to: "bookings.classtype",
           description: "The class a class program is written for.",
         },
+        // A client's own program (stage 101, ADR 1360): one person's or a small group's. It has no
+        // Publish: a change reaches the sessions its people have not done yet.
+        client: {
+          type: "relation",
+          label: "Client",
+          to: "programs.client",
+          description:
+            "The client it is written for: one person or a small group. Its sessions follow " +
+            "the working copy, with no Publish.",
+        },
         theme: { type: "text", label: "Theme" },
         // An online program's set-up (decision 36): how often, where, and how each person's
         // starting level on a progression is set.
@@ -330,6 +344,42 @@ export default defineExtension({
           description:
             "A class program: every class of the week runs session 1, whatever number its " +
             "timetable line names.",
+        },
+        // When each person starts an online program (stage 101, ADR 1360). Not part of what is
+        // published: it is a setting of how the program is run, changed on the Online screen.
+        starts: {
+          type: "select",
+          label: "Starts",
+          description:
+            "Online: when each person starts. Their first day (the day they get it), one date " +
+            "for everyone, or so long before or after a date of theirs.",
+          options: [
+            { value: "join", label: "Each person's first day" },
+            { value: "date", label: "On a date" },
+            { value: "rule", label: "Before or after a date" },
+          ],
+        },
+        startsOn: {
+          type: "date",
+          label: "Start date",
+          description: "Online, starting on a date: the day everyone starts.",
+        },
+        startRule: {
+          type: "document",
+          label: "Start rule",
+          description:
+            "Online, starting before or after a date: { n, unit: days|weeks, side: before|after, " +
+            "from: gym|got|finish|own, program?, own?, late: fit|first }. From the day they " +
+            "joined the gym, got the program, finished another program (program), or a date " +
+            "kept for them by name (own, such as Competition).",
+          schema: START_RULE_SCHEMA,
+          maxBytes: 2_048,
+        },
+        after: {
+          type: "relation",
+          label: "Next program",
+          to: "programs.program",
+          description: "Online: the program each person goes on to when they finish this one.",
         },
         // Reuse (decision 39): the program it was copied from, and whether it is in the library.
         copiedFrom: { type: "relation", label: "Copied from", to: "programs.program" },
@@ -397,7 +447,89 @@ export default defineExtension({
       },
       // `x.programs.programSave` with a key: one live program per key, however many run at once.
       unique: [{ fields: ["importKey"] }],
-      indexes: [["kind"], ["person"], ["classType"], ["library"]],
+      indexes: [["kind"], ["person"], ["classType"], ["library"], ["client"]],
+    },
+    // A coach's client (stage 101, ADR 1360): one person, or a small group that trains together
+    // on one program. The training days are the client's, never the program's: with none, their
+    // sessions are numbered and done in order.
+    client: {
+      label: "Client",
+      plural: "Clients",
+      icon: "user-round",
+      titleField: "name",
+      description:
+        "Someone a coach writes programs for: one person, or a small group that trains " +
+        "together on one program. Holds the days they train.",
+      navigation: "none",
+      fields: {
+        name: {
+          type: "text",
+          label: "Name",
+          required: true,
+          description: "The person's name, or the group's.",
+        },
+        people: {
+          type: "relation",
+          label: "People",
+          to: "person",
+          many: true,
+          required: true,
+          description: "Who it is: one person, or each person of a small group.",
+        },
+        days: {
+          type: "multiSelect",
+          label: "Training days",
+          description:
+            "The days they train. Their program's sessions fall on these days, in order. " +
+            "Empty: the sessions are numbered and done in order, whenever they train.",
+          options: [
+            { value: "mon", label: "Monday" },
+            { value: "tue", label: "Tuesday" },
+            { value: "wed", label: "Wednesday" },
+            { value: "thu", label: "Thursday" },
+            { value: "fri", label: "Friday" },
+            { value: "sat", label: "Saturday" },
+            { value: "sun", label: "Sunday" },
+          ],
+        },
+        sessionsPerWeek: {
+          type: "number",
+          label: "Sessions a week",
+          min: 1,
+          max: 7,
+          step: 1,
+          description: "How many sessions a week a new program of theirs starts with.",
+        },
+      },
+      // Who looks after a client is the host's link on their program (`assignment.coach`, its
+      // `team`, ADR 0831): the client record keeps no coach of its own.
+    },
+    // A date kept for a person (stage 101): a competition, a holiday. An online program may start
+    // so long before or after it.
+    keydate: {
+      label: "Date",
+      plural: "Dates",
+      icon: "calendar-heart",
+      titleField: "name",
+      description:
+        "A date kept for a person, by name: a competition, a holiday. An online program may " +
+        "start a number of days or weeks before or after it.",
+      navigation: "none",
+      fields: {
+        name: {
+          type: "text",
+          label: "Name",
+          required: true,
+          description: "What the date is: Competition.",
+        },
+        person: { type: "relation", label: "Person", to: "person", required: true },
+        date: { type: "date", label: "Date", required: true },
+      },
+      unique: [{ fields: ["person", "name"] }],
+      // A member reads and sets their own (x.programs.keyDateSet), never another person's.
+      customer: { field: "person", read: ["name", "date"], write: [] },
+      timelineLinks: ["person"],
+      indexes: [["person"]],
     },
     assignment: {
       label: "Assignment",
@@ -420,6 +552,17 @@ export default defineExtension({
         kind,
         person: { type: "relation", label: "Person", to: "person" },
         classType: { type: "relation", label: "Class type", to: "bookings.classtype" },
+        // A client's program (stage 101): the client it was given to, so the people of a small
+        // group are on one program together. Its sessions follow the program's working copy.
+        client: {
+          type: "relation",
+          label: "Client",
+          to: "programs.client",
+          readOnly: true,
+          description:
+            "The client whose program this is. Its sessions that are not done follow the " +
+            "program as it is changed, with no Publish.",
+        },
         startDate: { type: "date", label: "Starts", required: true },
         endDate: { type: "date", label: "Ends" },
         sessionCount: { type: "number", label: "Sessions", readOnly: true, min: 0, step: 1 },
@@ -455,6 +598,11 @@ export default defineExtension({
           track: "timeline",
           options: [
             { value: "generating", label: "Making sessions" },
+            // An online program that starts from a date the person does not have yet.
+            { value: "waiting", label: "Waiting for a date" },
+            // Its date is known and it is being started: still theirs to wait on until the
+            // program is given (a run that stops part-way leaves them here, never on nothing).
+            { value: "starting", label: "Starting" },
             { value: "active", label: "Active" },
             { value: "ended", label: "Ended" },
             { value: "cancelled", label: "Cancelled" },
@@ -462,6 +610,40 @@ export default defineExtension({
         },
         assignedBy: { type: "user", label: "Assigned by" },
         assignedByName: { type: "text", label: "Assigned by", snapshotOf: "assignedBy" },
+        // While it waits for a date (stage 101): which date, so the person can be told.
+        waitingOn: {
+          type: "select",
+          label: "Waiting for",
+          readOnly: true,
+          options: [
+            { value: "own", label: "A date of their own" },
+            { value: "finish", label: "Another program finished" },
+            { value: "gym", label: "The day they joined" },
+          ],
+        },
+        claimedOn: {
+          type: "date",
+          label: "Being started on",
+          readOnly: true,
+          internal: true,
+          description:
+            "The gym's day a run took this entry to start it; tried again from the next.",
+        },
+        startingFrom: {
+          type: "date",
+          label: "Started from",
+          readOnly: true,
+          internal: true,
+          description:
+            "The gym's day it was first taken to be started: a later try gives the program from " +
+            "the same day, so it is the same program given, not a second.",
+        },
+        waitingName: {
+          type: "text",
+          label: "Waiting for (name)",
+          readOnly: true,
+          description: "The date's name (Competition), or the other program's title.",
+        },
         coach: {
           type: "user",
           label: "Coach",
@@ -482,8 +664,16 @@ export default defineExtension({
         initial: "generating",
         moves: [
           { from: "generating", to: "active", by: ["staff"] },
+          { from: "generating", to: "waiting", by: ["staff"] },
+          { from: "waiting", to: "starting", by: ["staff"] },
+          { from: "starting", to: "waiting", by: ["staff"] },
           { from: "active", to: "ended", by: ["staff"], final: true },
-          { from: ["generating", "active"], to: "cancelled", by: ["staff"], final: true },
+          {
+            from: ["generating", "waiting", "starting", "active"],
+            to: "cancelled",
+            by: ["staff"],
+            final: true,
+          },
         ],
       },
       customer: {
@@ -500,6 +690,8 @@ export default defineExtension({
           "startLevel",
           "weekly",
           "sameSession",
+          "waitingOn",
+          "waitingName",
         ],
         write: [],
       },
@@ -526,6 +718,7 @@ export default defineExtension({
         ["classType", "state"],
         ["program"],
         ["coach", "state"],
+        ["client", "state"],
       ],
     },
     session: {
@@ -1207,6 +1400,7 @@ export default defineExtension({
       },
     },
   },
+  automations: programsAutomations,
   tools: {
     assign,
     today,
@@ -1241,6 +1435,16 @@ export default defineExtension({
     classNext,
     classRefresh,
     classUnqueue,
+    // A coach's clients (stage 101, ADR 1360).
+    clients,
+    clientProgram,
+    clientRefresh,
+    clientUndo,
+    clientDid,
+    onlineList,
+    onlineStartWaiting,
+    keyDateSet,
+    startsMine,
   },
   // Staff screens in the product's admin (stage 47, ADR 0660), each gated by what it writes or
   // calls: the bank its exercises and the builder its programs (core record writes: any member,
@@ -1289,6 +1493,26 @@ export default defineExtension({
       place: { key: "programs", order: 7 },
       writes: ["programs.libraryitem"],
       page: { object: "programs.libraryitem" },
+    },
+    // A coach's clients, one person or a small group, and each one's program (stage 101).
+    clients: {
+      label: "Clients",
+      block: "programs-builder",
+      export: "ClientsScreen",
+      width: "wide",
+      place: { key: "programs", order: 8 },
+      writes: ["programs.client"],
+      opens: ["clients", "clientProgram", "clientRefresh", "clientUndo", "clientDid"],
+    },
+    // The gym's online programs: how each is offered, when people start and who is on it.
+    online: {
+      label: "Online",
+      block: "programs-builder",
+      export: "OnlineScreen",
+      width: "wide",
+      place: { key: "programs", order: 9 },
+      writes: ["programs.program"],
+      opens: ["onlineList", "onlineStartWaiting", "keyDateSet"],
     },
     client: {
       label: "Programs",

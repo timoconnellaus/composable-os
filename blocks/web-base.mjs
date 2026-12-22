@@ -52,6 +52,7 @@ export const COMPONENTS = [
   "schedule",
   "picker",
   "radio-group",
+  "sale-page",
   "record",
   "select",
   "separator",

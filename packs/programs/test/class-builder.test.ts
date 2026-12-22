@@ -8,6 +8,7 @@ import {
   addWeek,
   blockFacts,
   cardSummary,
+  columnsToOffer,
   copyOfProgression,
   fillDown,
   ladderOf,
@@ -263,12 +264,31 @@ describe("blocks and cards", () => {
     ).toBe("5 · 4 · 3");
   });
 
-  it("never shows a load: a class program carries no weights (ADR 1300)", () => {
+  it("shows a person's kilograms: the same for every set after the count, else set by set (stage 101)", () => {
     const set = (load: number) => ({ kind: "reps", reps: 5, load }) as SetTarget;
-    const loaded = { exercise: "e", sets: [set(40), set(42.5), set(45)] };
-    expect(cardSummary(loaded).text).toBe("3 × 5");
-    expect(cardSummary(loaded, true).text).toBe("5");
-    expect(cardSummary(loaded).text).not.toMatch(/kg/);
+    const same = { exercise: "e", sets: [set(67.5), set(67.5), set(67.5), set(67.5)] };
+    expect(cardSummary(same).text).toBe("4 × 5 @ 67.5 kg");
+    expect(cardSummary(same, true).text).toBe("5 @ 67.5 kg");
+    const climbing = { exercise: "e", sets: [set(40), set(42.5), set(45)] };
+    expect(cardSummary(climbing).text).toBe("5 @ 40 kg · 5 @ 42.5 kg · 5 @ 45 kg");
+    // A class program has no load to show (ADR 1300).
+    const plain = { kind: "reps", reps: 5 } as SetTarget;
+    expect(cardSummary({ exercise: "e", sets: [plain, plain] }).text).not.toMatch(/kg/);
+  });
+
+  it("offers the weight column only where sets carry kilograms (stage 101)", () => {
+    const sets = [
+      { kind: "reps", reps: 5 },
+      { kind: "reps", reps: 5 },
+    ] as SetTarget[];
+    expect(columnsToOffer(sets, []).map((c) => c.key)).toEqual(["percent", "rpe", "tempo"]);
+    expect(columnsToOffer(sets, [], true).map((c) => c.key)).toEqual([
+      "load",
+      "percent",
+      "rpe",
+      "tempo",
+    ]);
+    expect(columnsToOffer(sets, ["load"], true).map((c) => c.key)).not.toContain("load");
   });
 });
 

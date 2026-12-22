@@ -707,19 +707,25 @@ export function addSet(sets: readonly SetTarget[]): SetTarget[] {
   return last ? [...sets.map(clone), clone(last)] : [{ kind: "reps", reps: 8 }];
 }
 
+/** A set's columns beside what it counts: weight in kilograms, % of best, RPE and tempo. */
+export type TableColumn = "load" | "percent" | "rpe" | "tempo";
+
 /** The columns a card may add with "+" in its header: % of best, RPE and tempo it does not show. */
 export function columnsToOffer(
   sets: readonly SetTarget[],
-  shown: readonly ("percent" | "rpe" | "tempo")[],
-): { key: "percent" | "rpe" | "tempo"; label: string }[] {
+  shown: readonly TableColumn[],
+  loads = false,
+): { key: TableColumn; label: string }[] {
   const reps = sets.some((s) => s.kind === "reps");
-  const has = (k: "percent" | "rpe" | "tempo") =>
+  const has = (k: TableColumn) =>
     shown.includes(k) ||
     sets.some((s) => (s as unknown as Record<string, unknown>)[k] !== undefined);
-  return (["percent", "rpe", "tempo"] as const)
+  return (["load", "percent", "rpe", "tempo"] as const)
     .filter(
       (k) =>
         !has(k) &&
+        // Kilograms are a person's: a class program's table never offers them (ADR 1300).
+        (k !== "load" || loads) &&
         (k !== "tempo" || reps) &&
         (k !== "percent" || !sets.every((s) => s.kind === "distance")),
     )
@@ -777,8 +783,9 @@ export interface CardSummary {
  * that change as their amounts in a row, `5 · 4 · 3 · 2`, each with its % of best when that
  * changes too (`5 @ 70% · 3 @ 78%`); then what is the same for every set: `each side`, its % of
  * best, `RPE 8` and its tempo. In a rounds block a card not changed by round is its one amount
- * (done every round), and sets that differ their amounts in order, round by round. It is a class
- * program's (ADR 1300), which carries no weights: a load, never saved by the builder, is not shown.
+ * (done every round), and sets that differ their amounts in order, round by round. A person's
+ * program carries kilograms (stage 101): `4 × 5 @ 67.5 kg`, or each set's when they differ. A class
+ * program has none to show (ADR 1300).
  */
 export function cardSummary(p: Prescription, inRounds = false): CardSummary {
   const sets = p.sets;
@@ -787,17 +794,25 @@ export function cardSummary(p: Prescription, inRounds = false): CardSummary {
   const allSame = <T>(f: (s: SetTarget) => T) => sets.every((s) => same(f(s), f(first)));
   const sameAmount = allSame(amountOf);
   const samePercent = allSame((s) => s.percent ?? null);
+  const sameLoad = allSame((s) => s.load ?? null);
+  const kilos = (s: SetTarget) => t("gym.programs.loadKg", { load: s.load ?? 0 });
   const each = (s: SetTarget) => {
     const a = amountOf(s);
-    return !samePercent && s.percent !== undefined ? `${a} @ ${s.percent}%` : a;
+    const at = [
+      !sameLoad && s.load !== undefined ? kilos(s) : null,
+      !samePercent && s.percent !== undefined ? `${s.percent}%` : null,
+    ].filter(Boolean);
+    return at.length ? `${a} @ ${at.join(" ")}` : a;
   };
   const head =
-    sameAmount && samePercent
+    sameAmount && samePercent && sameLoad
       ? inRounds || sets.length === 1
         ? amountOf(first)
         : `${sets.length} × ${amountOf(first)}`
       : sets.map(each).join(" · ");
   const tail: string[] = [];
+  // A person's kilograms, the same for every set: `4 × 5 @ 67.5 kg` (stage 101).
+  if (sameLoad && first.load !== undefined) tail.push(`@ ${kilos(first)}`);
   if (p.eachSide) tail.push(t("gym.programs.eachSide"));
   if (samePercent && first.percent !== undefined) tail.push(`${first.percent}%`);
   const rpes = sets.map((s) => s.rpe);
@@ -812,6 +827,52 @@ export function cardSummary(p: Prescription, inRounds = false): CardSummary {
     tail.push(tempoWords(tempo));
   const rest = allSame((s) => s.rest ?? null) && first.rest ? restText(first.rest) : null;
   return { text: [head, ...tail].join(" "), rest };
+}
+
+// --- What a person did, beside the plan (stage 101) ---------------------------------------------
+
+/** One set as it was logged. */
+export interface DidSet {
+  reps: number | null;
+  seconds: number | null;
+  load: number | null;
+}
+
+/** Logged sets as the plan words its own: `4 × 5 @ 67.5 kg`. Empty: nothing was logged. */
+export function didText(sets: readonly DidSet[]): string {
+  const targets: SetTarget[] = [];
+  for (const s of sets) {
+    const load = s.load === null ? {} : { load: s.load };
+    if (s.reps !== null) targets.push({ kind: "reps", reps: s.reps, ...load });
+    else if (s.seconds !== null) targets.push({ kind: "time", seconds: s.seconds, ...load });
+  }
+  return targets.length ? cardSummary({ exercise: "", sets: targets }).text : "";
+}
+
+/**
+ * What goes beside an exercise in a person's program: what they did in this session (`off` when
+ * it is not what was planned), or, before it is done, what they did the last time.
+ */
+export function didBeside(
+  planned: Prescription | null,
+  did: readonly DidSet[] | undefined,
+  last: readonly DidSet[] | undefined,
+): { words: string; off: boolean } | null {
+  const now = did ? didText(did) : "";
+  if (now) {
+    const plan = planned
+      ? cardSummary({
+          exercise: "",
+          sets: planned.sets.map((s) => {
+            const { rest: _rest, rpe: _rpe, percent: _percent, ...kept } = s;
+            return (kept.kind === "reps" ? { ...kept, tempo: undefined } : kept) as SetTarget;
+          }),
+        }).text
+      : "";
+    return { words: t("gym.programs.did", { sets: now }), off: now !== plan };
+  }
+  const then = last ? didText(last) : "";
+  return then ? { words: t("gym.programs.lastTime", { sets: then }), off: false } : null;
 }
 
 // --- Undo (decision 58) -----------------------------------------------------------------------------

@@ -10356,6 +10356,7 @@
         "x.courses.lesson",
         "x.courses.myCourses",
         "x.courses.plans",
+        "x.courses.reviews",
         "x.courses.startSession"
       ],
       "pack": "courses"
@@ -10695,9 +10696,20 @@
                       },
                       "preview": {
                         "type": "boolean"
+                      },
+                      "about": {
+                        "description": "A line under the title: a session's exercises",
+                        "type": ["string", "null"]
+                      },
+                      "sample": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "A session to try before buying: an exercise and its sets to a line; else empty"
                       }
                     },
-                    "required": ["key", "title", "kind", "duration", "preview"],
+                    "required": ["key", "title", "kind", "duration", "preview", "about", "sample"],
                     "additionalProperties": false
                   }
                 }
@@ -10705,6 +10717,81 @@
               "required": ["key", "title", "lessons"],
               "additionalProperties": false
             }
+          },
+          "forSale": {
+            "type": "boolean",
+            "description": "Whether it is bought on its own now; false: only a membership or plan gives it"
+          },
+          "sale": {
+            "type": "object",
+            "properties": {
+              "whoFor": {
+                "type": ["string", "null"]
+              },
+              "byTheEnd": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "What they can do by the end, a line each"
+              },
+              "equipment": {
+                "type": ["string", "null"]
+              },
+              "minutes": {
+                "description": "Minutes a session",
+                "type": ["number", "null"]
+              },
+              "coachName": {
+                "type": ["string", "null"]
+              },
+              "coachAbout": {
+                "type": ["string", "null"]
+              },
+              "weeks": {
+                "description": "A program's length, where its lessons are sessions",
+                "type": ["number", "null"]
+              },
+              "sessionsPerWeek": {
+                "type": ["number", "null"]
+              }
+            },
+            "required": [
+              "whoFor",
+              "byTheEnd",
+              "equipment",
+              "minutes",
+              "coachName",
+              "coachAbout",
+              "weeks",
+              "sessionsPerWeek"
+            ],
+            "additionalProperties": false,
+            "description": "Its sales page's words, each empty until the business writes it"
+          },
+          "reviews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "by": {
+                  "type": "string",
+                  "description": "The first name it is shown under"
+                },
+                "stars": {
+                  "type": "number"
+                },
+                "words": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["id", "by", "stars", "words"],
+              "additionalProperties": false
+            },
+            "description": "Members' reviews, newest first: empty unless the business shows them"
           },
           "currency": {
             "description": "The currency prices are in (ISO 4217), the deployment's one; null until it is set",
@@ -10738,6 +10825,9 @@
           "lessons",
           "description",
           "sections",
+          "forSale",
+          "sale",
+          "reviews",
           "currency",
           "holds",
           "done",
@@ -10858,9 +10948,20 @@
                   },
                   "preview": {
                     "type": "boolean"
+                  },
+                  "about": {
+                    "description": "A line under the title: a session's exercises",
+                    "type": ["string", "null"]
+                  },
+                  "sample": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "A session to try before buying: an exercise and its sets to a line; else empty"
                   }
                 },
-                "required": ["key", "title", "kind", "duration", "preview"],
+                "required": ["key", "title", "kind", "duration", "preview", "about", "sample"],
                 "additionalProperties": false
               },
               {
@@ -11141,8 +11242,143 @@
         "x.courses.lesson",
         "x.courses.myCourses",
         "x.courses.plans",
+        "x.courses.reviews",
         "x.courses.startSession"
       ],
+      "pack": "courses"
+    },
+    {
+      "name": "x.courses.reviewWrite",
+      "description": "Write the signed-in customer's review of a course: 1 to 5 stars and, if they like, a few words, shown under their first name. Only someone who holds the course and has done a third of it, once: a second is refused. Everyone reads it once a person at the business publishes it, as it was written. Returns the review. (Extension tool from Courses 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "stars": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "words": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": ["courseId", "stars"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string",
+            "description": "The first name it is shown under"
+          },
+          "stars": {
+            "type": "number"
+          },
+          "words": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["id", "by", "stars", "words"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.courses.catalogue",
+        "x.courses.course",
+        "x.courses.lesson",
+        "x.courses.myCourses",
+        "x.courses.plans",
+        "x.courses.reviews",
+        "x.courses.startSession"
+      ],
+      "pack": "courses"
+    },
+    {
+      "name": "x.courses.reviews",
+      "description": "For a signed-in customer: whether they may review a published course (they hold it, have done a third of it and have not reviewed it), and their own review if they wrote one, with whether the business shows it yet. The reviews everyone reads come with x.courses.course. Read-only. (Extension tool from Courses 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["courseId"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "mayWrite": {
+            "type": "boolean"
+          },
+          "mine": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "by": {
+                    "type": "string",
+                    "description": "The first name it is shown under"
+                  },
+                  "stars": {
+                    "type": "number"
+                  },
+                  "words": {
+                    "type": ["string", "null"]
+                  },
+                  "shown": {
+                    "type": "boolean",
+                    "description": "Published by the business, so everyone reads it"
+                  }
+                },
+                "required": ["id", "by", "stars", "words", "shown"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["mayWrite", "mine"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "courses"
     },
     {
@@ -12487,6 +12723,73 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.keyDateSet",
+      "description": "Keep a date for a person by name (Competition, Holiday), or change the one kept: an online program may start so long before or after it. Staff name the person, and anyone who was waiting for this date to start a program is started at once. A member keeps their own (never naming a person), and only a date one of their programs waits for; the programs that waited start a few seconds later. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Staff: the person. A member is always themselves."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": ["name", "date"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "started": {
+            "type": "number",
+            "description": "Programs this person was waiting to start, now started"
+          }
+        },
+        "required": ["id", "started"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.levels",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.startsMine",
+        "x.programs.today"
+      ],
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.levelMove",
       "description": "Move a person up one level on a progression, or down one. A member moves only their own: up one, or back down one to undo their own last move up. A coach moves anyone's up or down one (x.programs.levelSet sets any level). The starting level is the coach's to set: with none set, nobody moves it. Writes a move the coaches see. Returns the position. (Extension tool from Programs 0.1.0.)",
       "risk": "write",
@@ -12574,6 +12877,7 @@
         "x.programs.levels",
         "x.programs.progress",
         "x.programs.sessionGet",
+        "x.programs.startsMine",
         "x.programs.today"
       ],
       "pack": "programs"
@@ -12667,6 +12971,7 @@
         "x.programs.levels",
         "x.programs.progress",
         "x.programs.sessionGet",
+        "x.programs.startsMine",
         "x.programs.today"
       ],
       "pack": "programs"
@@ -12995,6 +13300,7 @@
         "x.programs.levels",
         "x.programs.progress",
         "x.programs.sessionGet",
+        "x.programs.startsMine",
         "x.programs.today"
       ],
       "pack": "programs"
@@ -13078,6 +13384,7 @@
         "x.programs.levels",
         "x.programs.progress",
         "x.programs.sessionGet",
+        "x.programs.startsMine",
         "x.programs.today"
       ],
       "pack": "programs"
@@ -13254,6 +13561,7 @@
         "x.programs.levels",
         "x.programs.progress",
         "x.programs.sessionGet",
+        "x.programs.startsMine",
         "x.programs.today"
       ],
       "pack": "programs"
@@ -13506,6 +13814,7 @@
         "x.programs.levels",
         "x.programs.progress",
         "x.programs.sessionGet",
+        "x.programs.startsMine",
         "x.programs.today"
       ],
       "pack": "programs"
@@ -13779,6 +14088,84 @@
           }
         },
         "required": ["session", "exercises", "logged"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.startsMine",
+      "description": "For the signed-in member: the online programs they have that have not started, each with what it waits for (a date of their own by its name, with the date kept if there is one; another program to be finished) or the day it starts. Read-only. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string"
+          },
+          "waiting": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "assignmentId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "on": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": ["own", "finish", "gym"]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "name": {
+                  "description": "The date's name, or the other program's title",
+                  "type": ["string", "null"]
+                },
+                "kept": {
+                  "description": "own: the date kept now, when there is one",
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["assignmentId", "title", "on", "name", "kept"],
+              "additionalProperties": false
+            }
+          },
+          "later": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "assignmentId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "startDate": {
+                  "type": "string"
+                }
+              },
+              "required": ["assignmentId", "title", "startDate"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["today", "waiting", "later"],
         "additionalProperties": false
       },
       "invalidates": [],

@@ -43,6 +43,7 @@ Give a published program to a person or to a class type from a start date: pins 
 | `shortened` | object or null | yes |   | The queued program cutShort ended early, and its new last day |
 | `shortened.assignmentId` | string | yes |   |   |
 | `shortened.endDate` | string | yes |   |   |
+| `waiting` | `"finish"`, `"own"`, `"gym"` or null |   |   | An online program that starts from a date this person does not have yet (the other program not finished, no date of that name kept for them): no sessions are made until x.programs.onlineStartWaiting finds the date |
 
 ### today
 
@@ -1424,9 +1425,363 @@ Take a program that has not started out of its class's queue: the way back from 
 | `removableProgramId` | string or null | yes |   | The program, when removeProgram was asked and nothing else uses it: delete it |
 | `restored` | boolean | yes |   |   |
 
+### clients
+
+The gym's clients as a coach reads them: each one's people, training days, the program they are on today with the week it is in, the programs lined up after it, and the first session nobody has done yet. With clientId, that client alone, with every session of the program they are on (sessions): each person's state, and the day it was marked. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `programs:clients` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `clientId` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `today` | string | yes |   |   |
+| `clients` | array of object | yes |   |   |
+| `clients[].id` | string | yes |   |   |
+| `clients[].name` | string | yes |   |   |
+| `clients[].people` | array of object | yes |   |   |
+| `clients[].people[].id` | string | yes |   |   |
+| `clients[].people[].name` | string or null | yes |   |   |
+| `clients[].days` | array of number | yes |   | Training days, 1 Monday to 7 Sunday |
+| `clients[].sessionsPerWeek` | number or null | yes |   |   |
+| `clients[].now` | object or null | yes |   | The program they are on today |
+| `clients[].now.programId` | string | yes |   |   |
+| `clients[].now.title` | string | yes |   |   |
+| `clients[].now.startDate` | string | yes |   |   |
+| `clients[].now.endDate` | string or null | yes |   |   |
+| `clients[].now.weeks` | number | yes |   |   |
+| `clients[].now.week` | number or null | yes |   | The week of it today is in; null before it starts |
+| `clients[].next` | array of object | yes |   | Programs lined up after it, the earliest first |
+| `clients[].next[].programId` | string | yes |   |   |
+| `clients[].next[].title` | string | yes |   |   |
+| `clients[].next[].startDate` | string | yes |   |   |
+| `clients[].next[].endDate` | string or null | yes |   |   |
+| `clients[].next[].weeks` | number | yes |   |   |
+| `clients[].next[].week` | number or null | yes |   | The week of it today is in; null before it starts |
+| `clients[].upNext` | object or null | yes |   | The first session nobody has done yet |
+| `clients[].upNext.week` | number | yes |   |   |
+| `clients[].upNext.position` | number | yes |   | Its place in its week, from 0 |
+| `clients[].upNext.number` | number or null | yes |   |   |
+| `clients[].upNext.name` | string or null | yes |   | The session's own name, when it has one |
+| `clients[].upNext.date` | string or null | yes |   | The day it falls on; null when done in order |
+| `clients[].upNext.people` | array of object | yes |   | Each person's, in the client's order |
+| `clients[].upNext.people[].personId` | string | yes |   |   |
+| `clients[].upNext.people[].state` | string | yes |   | planned, done or skipped |
+| `clients[].upNext.people[].on` | string or null | yes |   | The day it was marked |
+| `clients[].sessions` | array of object |   |   |   |
+| `clients[].sessions[].week` | number | yes |   |   |
+| `clients[].sessions[].position` | number | yes |   | Its place in its week, from 0 |
+| `clients[].sessions[].number` | number or null | yes |   |   |
+| `clients[].sessions[].name` | string or null | yes |   | The session's own name, when it has one |
+| `clients[].sessions[].date` | string or null | yes |   | The day it falls on; null when done in order |
+| `clients[].sessions[].people` | array of object | yes |   | Each person's, in the client's order |
+| `clients[].sessions[].people[].personId` | string | yes |   |   |
+| `clients[].sessions[].people[].state` | string | yes |   | planned, done or skipped |
+| `clients[].sessions[].people[].on` | string or null | yes |   | The day it was marked |
+
+### clientProgram
+
+Start a client's program, or line up their next one, from the week of a start date: a new program with the name given (title; 6 weeks unless weeks says otherwise, with as many sessions a week as the client's days, or sessionsPerWeek), or one already written (programId: used as it is when it is this client's own and nobody is on it, otherwise a copy made for this client, which does not follow its original). Each person of the client gets its sessions, on the client's training days or, with none, numbered and done in order. It needs no publishing: the sessions follow the program as it is changed (x.programs.clientRefresh). Left out, the start is the Monday after the client's last program ends. A program of theirs still running that week ends the day before, and its sessions from then on that are not done are named (staleSessionIds): delete each with record.delete. One that starts the same week is refused. Returns what x.programs.clientUndo needs to take it back.
+
+|  |  |
+| --- | --- |
+| Risk | `bulk-write` |
+| Audiences | `staff` |
+| Permission | `programs:clients` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `clientId` | string | yes | min length 1, max length 64 |   |
+| `startDate` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Any day of its first week; left out, after the last |
+| `programId` | string |   | min length 1, max length 64 | A program already written, to use or start from |
+| `title` | string |   | min length 1, max length 200 | A new program's name |
+| `weeks` | integer |   | ≥ 1, ≤ 52, default `6` | A new program's length |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `programId` | string | yes |   |   |
+| `title` | string | yes |   |   |
+| `startDate` | string | yes |   |   |
+| `endDate` | string | yes |   |   |
+| `weeks` | number | yes |   |   |
+| `madeProgram` | boolean | yes |   | The program was made by this call: new, or a copy |
+| `assignmentIds` | array of string | yes |   | One for each person of the client |
+| `sessions` | number | yes |   | Sessions made, for all its people |
+| `shortened` | array of object | yes |   | The program each person was on, ended the day before this one starts |
+| `shortened[].assignmentId` | string | yes |   |   |
+| `shortened[].endDate` | string | yes |   |   |
+| `shortened[].was` | string or null | yes |   |   |
+| `staleSessionIds` | array of string | yes |   | Sessions of the program cut short that will not be done: delete each |
+
+### clientRefresh
+
+Bring a client's sessions up to their program as it is written now, and to their training days: called after the program is saved (programId) or the client's days are changed (clientId). For each person on it, the sessions not yet done take the program's plan, name and the client's day (numbered and done in order when the client has no set days); sessions the program gained are made; a session done or skipped is left as it was. The program's last day follows its length. Sessions the program no longer has are named (staleSessionIds): it deletes nothing itself, so delete each with record.delete. A program that is not a client's own is left alone.
+
+|  |  |
+| --- | --- |
+| Risk | `bulk-write` |
+| Audiences | `staff` |
+| Permission | `programs:clients` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `programId` | string |   | min length 1, max length 64 |   |
+| `clientId` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `refreshed` | array of object | yes |   |   |
+| `refreshed[].assignmentId` | string | yes |   |   |
+| `refreshed[].sessions` | number | yes |   |   |
+| `refreshed[].endDate` | string | yes |   |   |
+| `staleSessionIds` | array of string | yes |   |   |
+
+### clientUndo
+
+Take back a client's program that has not started: the way back from x.programs.clientProgram. Each person's assignment of it is cancelled, and the program each was on gets its last day back (restore). It deletes nothing itself: it answers with the sessions to delete (staleSessionIds) and, with removeProgram, the program when nobody else is on it (removableProgramId); delete each with record.delete, then call x.programs.clientRefresh for the client so the sessions of the program given back are made again. Refused once any of its sessions is done or skipped.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `programs:clients` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `clientId` | string | yes | min length 1, max length 64 |   |
+| `programId` | string | yes | min length 1, max length 64 |   |
+| `restore` | array of object |   | at most 20, default `[]` | The programs cut short for it, and the last day each had |
+| `restore[].assignmentId` | string | yes | min length 1, max length 64 |   |
+| `restore[].endDate` | string or null | yes |   |   |
+| `removeProgram` | boolean |   | default `false` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `cancelled` | number | yes |   |   |
+| `staleSessionIds` | array of string | yes |   |   |
+| `removableProgramId` | string or null | yes |   |   |
+
+### clientDid
+
+What each person of a client did in one session of their program (its week and its place in the week), to read beside what was planned: for each person, whether it is done or skipped and when, and the sets they logged at each exercise. For a session not yet done, the sets of the last time they did that place in an earlier week of the same program (last). Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `programs:clients` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `programId` | string | yes | min length 1, max length 64 |   |
+| `clientId` | string | yes | min length 1, max length 64 |   |
+| `week` | integer | yes | ≥ 1, ≤ 52 |   |
+| `position` | integer | yes | ≥ 0, ≤ 14 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `people` | array of object | yes |   |   |
+| `people[].personId` | string | yes |   |   |
+| `people[].name` | string or null | yes |   |   |
+| `people[].state` | string or null | yes |   | planned, done or skipped; null: no such session |
+| `people[].on` | string or null | yes |   |   |
+| `people[].did` | array of object | yes |   |   |
+| `people[].did[].exerciseId` | string | yes |   |   |
+| `people[].did[].sets` | array of object | yes |   |   |
+| `people[].did[].sets[].setNumber` | number or null | yes |   |   |
+| `people[].did[].sets[].reps` | number or null | yes |   |   |
+| `people[].did[].sets[].seconds` | number or null | yes |   |   |
+| `people[].did[].sets[].load` | number or null | yes |   |   |
+| `people[].did[].sets[].rpe` | number or null | yes |   |   |
+| `people[].last` | object or null | yes |   |   |
+| `people[].last.week` | number | yes |   |   |
+| `people[].last.on` | string or null | yes |   |   |
+| `people[].last.did` | array of object | yes |   |   |
+| `people[].last.did[].exerciseId` | string | yes |   |   |
+| `people[].last.did[].sets` | array of object | yes |   |   |
+| `people[].last.did[].sets[].setNumber` | number or null | yes |   |   |
+| `people[].last.did[].sets[].reps` | number or null | yes |   |   |
+| `people[].last.did[].sets[].seconds` | number or null | yes |   |   |
+| `people[].last.did[].sets[].load` | number or null | yes |   |   |
+| `people[].last.did[].sets[].rpe` | number or null | yes |   |   |
+
+### onlineList
+
+The gym's online programs as a coach reads them: each one's length and sessions a week, whether it is published, when each person starts (their first day, one date, or so long before or after a date of theirs), the program people go on to, and its people: how many are in each week of it today, how many start later, and how many wait for a date. With programId, that program alone, with the people who wait, by name. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `programs:online` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `programId` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `today` | string | yes |   |   |
+| `programs` | array of object | yes |   |   |
+| `programs[].id` | string | yes |   |   |
+| `programs[].title` | string | yes |   |   |
+| `programs[].weeks` | number | yes |   |   |
+| `programs[].sessionsPerWeek` | number or null | yes |   |   |
+| `programs[].published` | boolean | yes |   |   |
+| `programs[].starts` | `"join"`, `"date"`, `"rule"` | yes |   |   |
+| `programs[].startsOn` | string or null | yes |   |   |
+| `programs[].rule` | object or null | yes |   |   |
+| `programs[].rule.n` | number | yes |   |   |
+| `programs[].rule.unit` | `"days"`, `"weeks"` | yes |   |   |
+| `programs[].rule.side` | `"before"`, `"after"` | yes |   |   |
+| `programs[].rule.from` | `"gym"`, `"got"`, `"finish"`, `"own"` | yes |   |   |
+| `programs[].rule.program` | string |   |   |   |
+| `programs[].rule.own` | string |   |   |   |
+| `programs[].rule.late` | `"fit"`, `"first"` |   |   |   |
+| `programs[].after` | string or null | yes |   | The program people go on to |
+| `programs[].people` | number | yes |   | Everyone on it or about to be |
+| `programs[].byWeek` | array of number | yes |   | People in each week today, week 1 first |
+| `programs[].later` | number | yes |   | People whose first day is still to come |
+| `programs[].waiting` | number | yes |   | People who wait for the date their start counts from |
+| `programs[].waitingPeople` | array of object |   |   |   |
+| `programs[].waitingPeople[].personId` | string | yes |   |   |
+| `programs[].waitingPeople[].name` | string or null | yes |   |   |
+| `programs[].ownDates` | array of string | yes |   | The names of the dates the gym keeps for people |
+
+### onlineStartWaiting
+
+Start the people who were waiting for a date to start an online program, where the date is now known: a person named (personId), the people of one program (programId), or everyone waiting. Each is given the program again from today's rules (x.programs.assign), and the entry that waited is cancelled. Someone whose date is still not known goes on waiting, and so does someone the program could not be given to (notStarted says why). Safe to run twice at once: a person is started by one run only. Called after a date is kept for a person (x.programs.keyDateSet) and when the Online screen is opened.
+
+|  |  |
+| --- | --- |
+| Risk | `bulk-write` |
+| Audiences | `staff` |
+| Permission | `programs:online` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 |   |
+| `programId` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `started` | array of object | yes |   |   |
+| `started[].assignmentId` | string | yes |   |   |
+| `started[].personId` | string | yes |   |   |
+| `started[].startDate` | string | yes |   |   |
+| `waiting` | number | yes |   | Still waiting |
+| `notStarted` | array of object | yes |   | People whose date is known but who could not be given the program: they wait on |
+| `notStarted[].personId` | string | yes |   |   |
+| `notStarted[].programId` | string | yes |   |   |
+| `notStarted[].reason` | string | yes |   |   |
+
+### keyDateSet
+
+Keep a date for a person by name (Competition, Holiday), or change the one kept: an online program may start so long before or after it. Staff name the person, and anyone who was waiting for this date to start a program is started at once. A member keeps their own (never naming a person), and only a date one of their programs waits for; the programs that waited start a few seconds later.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff`, `customer` |
+| Permission | `programs:online` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | Staff: the person. A member is always themselves. |
+| `name` | string | yes | min length 1, max length 60 |   |
+| `date` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `started` | number | yes |   | Programs this person was waiting to start, now started |
+
+### startsMine
+
+For the signed-in member: the online programs they have that have not started, each with what it waits for (a date of their own by its name, with the date kept if there is one; another program to be finished) or the day it starts. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `today` | string | yes |   |   |
+| `waiting` | array of object | yes |   |   |
+| `waiting[].assignmentId` | string | yes |   |   |
+| `waiting[].title` | string | yes |   |   |
+| `waiting[].on` | `"own"`, `"finish"`, `"gym"` or null | yes |   |   |
+| `waiting[].name` | string or null | yes |   | The date's name, or the other program's title |
+| `waiting[].kept` | string or null | yes |   | own: the date kept now, when there is one |
+| `later` | array of object | yes |   |   |
+| `later[].assignmentId` | string | yes |   |   |
+| `later[].title` | string | yes |   |   |
+| `later[].startDate` | string | yes |   |   |
+
 ## Automations
 
-None.
+### startOnDate
+
+**Start a program when its date is known.** When a date is kept for a person (a competition), starts the online programs they were waiting to start from it, on the day each program's start rule gives.
+
+|  |  |
+| --- | --- |
+| Trigger | record on programs.keydate (created, updated) |
+| Steps | `start` Start the programs that waited for the date |
+
+### afterTheLast
+
+**After a program's last session.** When a person finishes the last session of a program, starts the online programs they were waiting to start once it was finished, and gives them the program it names to go on to, from the day that program's start rule gives.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on programs.session, field state |
+| Steps | `finished` See whether that was the program's last session; `start` Start what waited for it; `next` Give them the next program |
 
 ## Dashboards
 

@@ -255,6 +255,11 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
       "exercise-options.ts",
       "timetable.ts",
       "library.ts",
+      "clients.ts",
+      "client-tools.ts",
+      "online.ts",
+      "online-tools.ts",
+      "automations.ts",
     ].map((file) => [file, readFileSync(join(root, "packs/programs", file), "utf8")]),
   );
   // And Courses (stage 42), which requires Programs, the same way, for its e2e specs.
@@ -387,7 +392,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
   const { loadCatalogue } = await import("../packages/product/src/node.ts");
   const catalogue = await loadCatalogue();
   // - Product-shaped (COS_DEV_PRODUCT=gym pnpm dev): the app and the runner run that product (its
-  //   COS_PRODUCT and label, vite.config.ts) and the runner installs its packs at boot, as a
+  //   COS_PRODUCT and label, apps/app/node/dev.mjs) and the runner installs its packs at boot, as a
   //   deployed client of it does. Remembered in .wrangler/cos-product, so a later plain `pnpm dev`
   //   in this checkout stays on it; COS_DEV_PRODUCT=none goes back to the fixture.
   const productFile = join(root, "apps/app/.wrangler/cos-product");

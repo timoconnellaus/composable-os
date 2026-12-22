@@ -9,10 +9,21 @@
     "media.play",
     "me.agreements.due",
     "me.agreements.accept",
-    "agreement.guestVersions"
+    "agreement.guestVersions",
+    "x.courses.reviews",
+    "x.courses.reviewWrite"
   ],
   "files": ["course-page.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-input", "web-agree", "ui-hooks", "ui-field"],
+  "dependsOn": [
+    "ui-button",
+    "ui-input",
+    "web-agree",
+    "ui-hooks",
+    "ui-field",
+    "ui-sale-page",
+    "ui-textarea",
+    "ui-toggle-group"
+  ],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-courses": "*"
