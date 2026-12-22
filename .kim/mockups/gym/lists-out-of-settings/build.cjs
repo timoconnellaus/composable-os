@@ -66,7 +66,9 @@ html,body{margin:0}
 .lo-sheet{width:420px;flex:none;border-left:1px solid var(--border);padding:20px 24px 32px;display:flex;flex-direction:column;gap:20px;box-sizing:border-box}
 .lo-sheet h2{margin:0;font-size:18px;font-weight:600;color:var(--foreground);display:flex;justify-content:space-between;align-items:center}
 .lo-sheet h3{margin:0 0 8px;font-size:14px;font-weight:500;color:var(--foreground)}
-.lo-sheet p{margin:0 0 8px;font-size:14px;line-height:36px;color:var(--foreground)}
+.lo-sheet p,.lo-says p{margin:0 0 8px;font-size:14px;line-height:36px;color:var(--foreground)}
+.lo-says h3{margin:0 0 4px;font-size:14px;font-weight:500;color:var(--foreground)}
+.lo-add{align-self:flex-start;margin-top:-4px}
 .lo-sel{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:1px solid var(--input);border-radius:var(--radius-md);font-size:14px;vertical-align:middle;margin:0 4px}
 .lo-sel::after{content:"";width:6px;height:6px;border-right:1.5px solid var(--muted-foreground);border-bottom:1.5px solid var(--muted-foreground);transform:rotate(45deg) translateY(-2px)}
 .lo-in{display:block;height:36px;line-height:36px;padding:0 12px;border:1px solid var(--input);border-radius:var(--radius-md);font-size:14px;color:var(--foreground)}
@@ -141,7 +143,7 @@ const classTypeSheet = `
 
 const ROOMS = [
   ["Main floor", "The rig, the racks and the open mat", { text: "More than one class at a time", quiet: true }, "14 places", "19 weekly classes"],
-  ["Studio", "Upstairs, with the mirrors", { text: "More than one class at a time", quiet: true }, "12 places", "7 weekly classes"],
+  ["Studio", "Upstairs. Mirrors on two walls.", { text: "More than one class at a time", quiet: true }, "12 places", "7 weekly classes"],
   ["PT room", "", "One booking at a time", "4 places", "5 weekly classes"],
 ];
 const rooms = `<div><div class="lo-count">${ROOMS.length} rooms</div>${ROOMS.map(([t, l, a, b, u]) => row("", t, l, a, b, u)).join("")}</div>`;
@@ -170,6 +172,22 @@ const group = (title, rows) =>
   `<div class="lo-group">${title}<span class="lo-badge">${rows.length}</span></div>
    <div class="lo-card">${rows.map(([t, l, a, b, u]) => row("", t, l, { text: a, quiet: a === "On sale" }, b, u)).join("")}</div>`;
 const plans = `${group("Membership plans", PLANS)}${group("Pass types", PASSES)}`;
+
+// The other way (the plan, choice 1): the lists on the slice's own settings page, as the trades'
+// Team settings holds its duties.
+const settingsPage = `
+  <div class="lo-says"><h3>Booking</h3>
+    <p>Booking opens <span class="lo-sel">7 days</span> before a class.</p>
+    <p>Booking closes <span class="lo-sel">when the class starts</span></p>
+    <p>A cancel is late from <span class="lo-sel">1 hour</span> before.</p>
+    <p>A drop-in costs <span class="lo-sel">$30</span></p>
+  </div>
+  <div class="lo-group">Class types<span class="lo-badge">${CLASS_TYPES.length}</span></div>
+  <div class="lo-card">${CLASS_TYPES.map(([c, t, a, b, u]) => row(dot(c), t, "", a, b, u)).join("")}</div>
+  <b class="lo-btn lo-out lo-add">New class type</b>
+  <div class="lo-group">Rooms<span class="lo-badge">${ROOMS.length}</span></div>
+  <div class="lo-card">${ROOMS.map(([t, l, a, b, u]) => row("", t, l, a, b, u)).join("")}</div>
+  <b class="lo-btn lo-out lo-add">New room</b>`;
 
 const CLASSES_MENU = {
   slice: "Classes",
@@ -207,6 +225,7 @@ const PAGES = [
     actions: ["New coach"],
     body: coaches,
   },
+  { file: "other-way-class-settings-page", title: "Class settings", ...CLASSES_MENU, at: "Class settings", tabs: [], actions: [], body: settingsPage },
   { file: "plans-and-passes", title: "Plans and passes", slice: "Members", sidebar: null, tabs: ["People", "Memberships", "Plans and passes"], tab: "Plans and passes", actions: ["New pass type", "New membership plan"], body: plans },
 ];
 
