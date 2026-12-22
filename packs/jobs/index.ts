@@ -38,6 +38,7 @@
 // notes wait for a field only some staff read (ADR 0756).
 // Lines are `billable` (step 8, ADR 0757): stage 35's invoices take approved lines, once.
 import { adopt, adoptAlongside, archetypes, defineExtension } from "@composable-os/sdk";
+import { SETTINGS } from "./settings.ts";
 import {
   addLine,
   addMaterial,
@@ -62,6 +63,7 @@ import {
   myJob,
   myVisits,
   PLACE,
+  PRICE,
   PRICES,
   proposeVariation,
   recordAcceptance,
@@ -557,6 +559,29 @@ export default defineExtension({
           description: "Ticked off by each person on a visit of this type (a safety check).",
           personApproves: true,
         },
+        // The price list (stage 104 step 1): how work of this type is priced. No price is kept
+        // here, because a crew account reads visit types; a fixed price is its own record
+        // (`price`), which a crew account does not read.
+        pricing: {
+          type: "select",
+          label: "Priced by",
+          default: "callout",
+          description:
+            "How a job of this type is priced unless the office changes it on the job: the " +
+            "call-out fee then the hourly rate, the type's fixed price, or a quote first.",
+          options: [
+            { value: "callout", label: "Call-out, then by the hour" },
+            { value: "fixed", label: "Fixed price" },
+            { value: "quote", label: "Quote first" },
+          ],
+        },
+        doneBy: {
+          type: "text",
+          label: "Done by",
+          description:
+            "Who does it, where it takes a licence or a ticket (Gasfitter). Words only: who is " +
+            "qualified for a visit type is kept with the roster.",
+        },
       },
       seed: {
         siteVisit: { name: "Site visit", defaultMinutes: 60 },
@@ -964,6 +989,44 @@ export default defineExtension({
         ],
       },
     },
+    // A type of work's fixed price (stage 104 step 1): one price a visit type, in the price list.
+    // Its own object and not a field of the visit type, which a crew account reads: the host
+    // hides by object, and no price reaches the crew.
+    price: {
+      label: "Fixed price",
+      plural: "Fixed prices",
+      icon: "tag",
+      titleField: "name",
+      byHand: { label: "New fixed price", fields: ["name", "visitType", "amount"] },
+      description:
+        "The price of a type of work that is charged at a fixed price (a gas appliance " +
+        "service, a ceiling fan install): one price for each visit type.",
+      navigation: "settings",
+      place: { key: "jobs" },
+      fields: {
+        name: {
+          type: "text",
+          label: "Name",
+          required: true,
+          description: "What is priced: usually the type of work's own name.",
+        },
+        visitType: {
+          type: "relation",
+          label: "Type of work",
+          to: "jobs.visittype",
+          required: true,
+        },
+        amount: {
+          type: "currency",
+          label: "Price",
+          required: true,
+          min: 0,
+          max: 10_000_000,
+          description: "In the base currency, before tax.",
+        },
+      },
+      unique: [{ fields: ["visitType"] }],
+    },
     rate: {
       label: "Rate",
       plural: "Rates",
@@ -1077,6 +1140,19 @@ export default defineExtension({
       },
       order: 10,
     },
+    visitTypePrice: {
+      label: "Fixed price",
+      on: VISIT_TYPE,
+      tab: "price",
+      view: {
+        type: "table",
+        object: PRICE,
+        relation: "visitType",
+        columns: ["name", "amount"],
+        sort: { field: "createdAt", direction: "asc" },
+      },
+      order: 10,
+    },
     siteJobs: {
       label: "Jobs",
       on: SITE,
@@ -1118,7 +1194,9 @@ export default defineExtension({
     },
   },
   settingsPlace: "jobs",
-  settings: setup.settings,
+  // The pipeline a new job goes in (the staged archetype's), then how a trade business works
+  // (stage 104 step 1, settings.ts).
+  settings: { ...setup.settings, ...SETTINGS },
   tools: {
     enquire,
     jobSummary,

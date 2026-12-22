@@ -32,6 +32,7 @@ export const VISIT = "jobs.visit";
 export const PLACE = "jobs.assignment";
 export const LINE = "jobs.line";
 export const VARIATION = "jobs.variation";
+export const PRICE = "jobs.price";
 export const MANAGE = "jobs:manage";
 export const SCHEDULE = "jobs:schedule";
 export const CREW = "jobs:crew";

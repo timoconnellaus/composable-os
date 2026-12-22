@@ -34,6 +34,7 @@ import type {
   myVisits,
   removeCrew,
 } from "../tools.ts";
+import type { JobsSettings, SettingValue } from "./settings.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   input: z.input<T["input"]>;
@@ -61,6 +62,22 @@ export type JobsOperations = {
     };
     output: { items: ListedRecord[]; nextCursor: string | null };
   };
+  "record.update": {
+    kind: "mutation";
+    input: { object: string; id: string; values: Record<string, unknown> };
+    output: { id: string; values: Record<string, unknown> };
+  };
+  "extensionSettings.list": {
+    kind: "query";
+    input: { extension?: string };
+    output: { items: JobsSettings[] };
+  };
+  "extensionSettings.update": {
+    kind: "mutation";
+    input: { extension: string; values: Record<string, SettingValue> };
+    output: JobsSettings;
+  };
+  "settings.get": { kind: "query"; input: Record<string, never>; output: { baseCurrency: string } };
   "x.jobs.jobSummary": { kind: "query" } & Io<typeof jobSummary>;
   "x.jobs.bookVisit": { kind: "mutation" } & Io<typeof bookVisit>;
   "x.jobs.moveVisit": { kind: "mutation" } & Io<typeof moveVisit>;
@@ -91,6 +108,9 @@ export const VISIT_OBJECT = "jobs.visit";
 
 /** The visit type object's name on the host (a kind of visit, with its usual length). */
 export const VISIT_TYPE_OBJECT = "jobs.visittype";
+/** The charge-out rates and the fixed prices (stage 104 step 1). */
+export const RATE_OBJECT = "jobs.rate";
+export const PRICE_OBJECT = "jobs.price";
 
 /** A visit's states that still happen (booked, on the way, on site). */
 export const VISIT_OPEN_STATES = ["booked", "on_the_way", "on_site"] as const;
@@ -406,7 +426,7 @@ export function visitTypes() {
   return {
     object: VISIT_TYPE_OBJECT,
     sort: { field: "name", direction: "asc" as const },
-    limit: 100,
+    limit: 200,
   };
 }
 
@@ -485,6 +505,12 @@ export const JOBS_HOOKS_CALL = {
   useMarkOnSite: ["x.jobs.markOnSite"],
   useMarkDone: ["x.jobs.markDone"],
   useAddMaterial: ["x.jobs.addMaterial"],
+  useSettings: ["extensionSettings.list"],
+  useSaveSettings: ["extensionSettings.update"],
+  useCurrency: ["settings.get"],
+  useRates: ["record.list"],
+  useFixedPrices: ["record.list"],
+  useSaveRate: ["record.update"],
 } as const;
 
 /**
@@ -574,10 +600,41 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
     useAddMaterial() {
       return useMutation(api.mutation("x.jobs.addMaterial"));
     },
+    /** Jobs settings: the pack's settings, each with its value. */
+    useSettings() {
+      return useQuery(api.query("extensionSettings.list", { extension: "jobs" }));
+    },
+    /** Jobs settings: change some of the settings; the host checks each value. */
+    useSaveSettings() {
+      return useMutation(api.mutation("extensionSettings.update"));
+    },
+    /** The currency prices are in (the business's base currency). */
+    useCurrency() {
+      return useQuery(api.query("settings.get", {}));
+    },
+    /** The charge-out rates, by name. */
+    useRates() {
+      return useQuery(
+        api.query("record.list", {
+          object: RATE_OBJECT,
+          sort: { field: "name", direction: "asc" },
+          limit: 100,
+        }),
+      );
+    },
+    /** The fixed prices of the types of work that have one. */
+    useFixedPrices() {
+      return useQuery(api.query("record.list", { object: PRICE_OBJECT, limit: 200 }));
+    },
+    /** Change a rate's price an hour. */
+    useSaveRate() {
+      return useMutation(api.mutation("record.update"));
+    },
   };
 }
 
 /** Every hook the pack has, as a block names the ones it uses (a holding client gives those it may call). */
 export type JobsHooks = ReturnType<typeof allJobsHooks>;
 
+export * from "./settings.ts";
 export * from "./texts.ts";

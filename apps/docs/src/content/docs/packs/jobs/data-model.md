@@ -339,6 +339,8 @@ A kind of visit (a site visit, electrical work, a clean): how long it usually ta
 | `name` | `text` | Name | yes |   |   |
 | `defaultMinutes` | `number` | Usual length (minutes) |   | default `60`; min 15; max 1440 |   |
 | `checklist` | `checklist` | Checklist |   | a person's to change | Ticked off by each person on a visit of this type (a safety check). |
+| `pricing` | `select` | Priced by |   | one of `callout`, `fixed`, `quote`; default `"callout"` | How a job of this type is priced unless the office changes it on the job: the call-out fee then the hourly rate, the type's fixed price, or a quote first. |
+| `doneBy` | `text` | Done by |   |   | Who does it, where it takes a licence or a ticket (Gasfitter). Words only: who is qualified for a visit type is kept with the roster. |
 
 ### Behaviour declarations
 
@@ -932,6 +934,57 @@ A change to agreed work: why, who asked, and its lines. Approved before the work
 
 </details>
 
+## Fixed price (`jobs.price`)
+
+The price of a type of work that is charged at a fixed price (a gas appliance service, a ceiling fan install): one price for each visit type.
+
+|  |  |
+| --- | --- |
+| Plural | Fixed prices |
+| Title field | `name` |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `jobs` |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`unique`](/reference/behaviours/#unique) |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   | What is priced: usually the type of work's own name. |
+| `visitType` | `relation` | Type of work | yes | to `jobs.visittype` |   |
+| `amount` | `currency` | Price | yes | min 0; max 10000000 | In the base currency, before tax. |
+
+### Relations
+
+- `visitType` → `jobs.visittype`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New fixed price",
+    "fields": [
+      "name",
+      "visitType",
+      "amount"
+    ]
+  },
+  "unique": [
+    {
+      "fields": [
+        "visitType"
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
 ## Rate (`jobs.rate`)
 
 A charge-out rate for labour (standard, after hours, an apprentice's).
@@ -990,6 +1043,7 @@ A charge-out rate for labour (standard, after hours, an apprentice's).
 | tab | `jobLines` | `jobs.job` | `lines` | Lines |
 | tab | `jobVariations` | `jobs.job` | `variations` | Variations |
 | tab | `visitCrew` | `jobs.visit` | `crew` | Crew |
+| tab | `visitTypePrice` | `jobs.visittype` | `price` | Fixed price |
 | tab | `siteJobs` | `jobs.site` | `jobs` | Jobs |
 | tab | `personJobs` | `person` | `jobs` | Jobs |
 | tab | `organisationJobs` | `organisation` | `jobs` | Jobs |

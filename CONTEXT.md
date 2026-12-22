@@ -3666,6 +3666,16 @@ lines are approved or voided with it. The job's customer approves it (on the bus
 by the office recording their word), and what they approved is then **held**.
 _Avoid_: invoice line (stage 35's), item (the Shop's or Equipment's)
 
+**Trade**, **type of work** and **fixed price** (the Jobs pack; stage 104 step 1, ADR 1380)
+A business's trade is what it does (plumbing and gas, electrical, painting), chosen in Jobs'
+settings; it gives the word for the people who do the work and the types of work a new business
+starts with (`packs/jobs/trades.ts`). A type of work is a visit type (`jobs.visittype`) read as a
+row of the **price list**: its usual length, who does it, and how it is priced: **call-out, then
+by the hour**, a **fixed price**, or **quote first**. A fixed price is its own record
+(`jobs.price`), one for each type of work, which a crew account does not read. Hourly prices are
+the **rates** (`jobs.rate`).
+_Avoid_: service, job type, product (say type of work); price book (say price list)
+
 **Sign-off** and **work done** (the Jobs pack; stage 39 step 4, ADR 0753)
 A customer's, or someone's present for them, acceptance that a job's work is finished, on the
 business's phone: it covers the job's title, its **work done** (`workDone`, what was done, written

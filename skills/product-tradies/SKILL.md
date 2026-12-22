@@ -1,26 +1,42 @@
 ---
 name: product-tradies
-description: What the Tradies product is - who it is for, where its plan stands (no packs agreed yet; its settings pages drawn), the decisions behind it, the known gaps and where its files will live. Read before any work that touches Tradies, trades work, or a client that will run it.
+description: What the Tradies product is - who it is for, where its build stands (stage 104, for every trade; Jobs, Rostering and Pipelines), the decisions behind it, the known gaps and where its files will live. Read before any work that touches Tradies, trades work, or a client that will run it.
 ---
 
 # The Tradies product
 
 Describes extension contract version 1.
 
-Tradies is still being planned. It has no `products/tradies/` and no `product.ts` yet. This skill
-says what is agreed and links the write-up for the detail; it does not copy it.
+Tradies is being built (stage 104). It has no `products/tradies/` here: its `product.ts` is the
+private repository's (ADR 1180). This skill says what is agreed and links the write-up for the
+detail; it does not copy it.
 
 ## Who it is for
 
-Small trade businesses of 2 to 15 people (electricians, plumbers, air-conditioning, handymen): an
-office that takes and plans the work, and crews in vans who record it on a phone. Much of the work
-comes from real estate agencies. A first customer is lined up. The people, the first version and
+Trade businesses of 1 to 15 people, in any trade (plumbers, electricians, builders, painters,
+landscapers and the rest): an office that takes and plans the work and crews who record it on a
+phone, or one person who does all of it from a phone. Some take work ordered by other businesses
+(agencies, strata managers, builders, insurers); many have customers only. No question is held
+for a first customer: each way of working is a setting with a default. The people, the first version and
 the Australian specifics are in [`docs/domains/trades.md`](../../docs/domains/trades.md).
+
+## The build
+
+Tradies is being built as [stage 104](../../docs/stages/104-tradies-first-version.md), 18 steps,
+on the owner's go-ahead of 2026-12-22. It is for every trade and every way a trade business works,
+with one person or fifteen; each business chooses through settings that start from its trade
+(`packs/jobs/settings.ts`, `packs/jobs/trades.ts`, ADR 1380). The plan with every screen is
+`.kim/plans/2026-12-22-tradies-walkthrough.md`; the mock-ups are in
+`.kim/mockups/trade/walkthrough/`. Shared pieces (a product's words, the weekly hours editor,
+follow-ups, one-screen setup, the Pipelines board, invoice screens) land on `main` first and
+Tradies builds on them; the spec lists which step waits for which.
 
 ## Packs
 
-No packs are chosen yet. Tradies is still being planned, and the list is decided then. The
-needs the packs will meet are in [`docs/domains/trades.md`](../../docs/domains/trades.md).
+Jobs and Rostering, and Pipelines for the CRM (stage 104 step 18). The product definition is
+written in the private repository (ADR 1180), which is also where a deployed business's
+configuration goes; this repository holds the packs, the plans and made-up sample data only. What
+the definition must say is in the spec ("For the product definition").
 
 ## Words
 
@@ -82,6 +98,8 @@ The reasons are written elsewhere; read them, do not copy them here.
 - [ADR 1002](../../docs/adr/1002-products-built-once-added-to-or-bespoke.md): products built once, added to, or bespoke.
 - [ADR 1160](../../docs/adr/1160-a-product-holds-its-whole-composition.md): a product holds its whole composition.
 - [`docs/domains/trades.md`](../../docs/domains/trades.md): the trades write-up, agreed 2026-12-03.
+- [ADR 1380](../../docs/adr/1380-a-trades-settings-and-price-list-in-jobs.md): a trade's settings and price list in Jobs.
+- [Stage 104](../../docs/stages/104-tradies-first-version.md): the first version, its 18 steps and what each reuses.
 
 ## Known gaps
 

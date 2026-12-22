@@ -7,6 +7,7 @@ Stock, Invoice, Text history, Message writer, Saved message), the
 `.kim/plans/2026-12-22-tradies-walkthrough.md` (every screen, every setting and its default, and
 where each came from) and the mock-ups in `.kim/mockups/trade/walkthrough/` (01 to 14); ADRs
 [0756](../adr/0756-the-jobs-pack.md) (Jobs),
+[1380](../adr/1380-a-trades-settings-and-price-list-in-jobs.md) (a trade's settings and price list),
 [1180](../adr/1180-products-in-repositories-of-their-own.md) (where a product definition is
 written) and [1320](../adr/1320-a-persons-texts-as-one-history.md) (texts); stages
 [39](39-jobs.md), [35](35-invoices-quotes.md), [45](45-rostering.md),
@@ -61,8 +62,9 @@ The plan's build plan was read against this branch on 2026-12-22. What the code 
    list setting, so the kinds of business that order work are one switch each.
 4. **Jobs declares no licence on a visit type.** Its description says a visit type holds "what a
    person must be qualified for", and no field does. Rostering's qualifications are for a kind of
-   shift, and a crew place's kind is its visit type, so the licence is a Rostering qualification
-   for that visit type, not a new field. Step 1 shows it on the price list and adds none.
+   shift, and a crew place's kind is its visit type, so who may do a type of work is a Rostering
+   qualification for that visit type. Step 1 adds only the words for it ("Gasfitter"), as a text
+   field the price list shows.
 5. **Stage 58 step 7 (the Jobs seam) is built**, so step 10 waits only on stage 39 step 8b.
 6. **The office screens' views were written by the FigCraft generator** (stage 96), which has
    stopped. A new screen is composed by hand from the shared parts (`blocks/ui-*`,
@@ -73,6 +75,13 @@ The plan's build plan was read against this branch on 2026-12-22. What the code 
 8. **There is no Tradies product in this repository**, and ADR 1180 says there will not be. The
    plan's choices about the menu (Build and Ask AI off, the tab named for the kinds of account,
    Hours in place of Roster) are the definition's.
+
+9. **A product's words are read nowhere.** `Product.words` is checked
+   (`packages/core/src/product.ts`) and nothing reads it; stage 78 step 10 and stage 86 Part H
+   (the glossary) are not built. Jobs' message file has "plumber" fixed in six strings. See "The
+   words a business chooses".
+10. **The host hides by object, not by field**, and a crew account reads visit types. A type of
+    work's fixed price is therefore its own record (`jobs.price`), not a field of the visit type.
 
 Confirmed as the plan says: stage 39 has 6 of 10 steps built, stage 35 has 6 of 12, stage 61 has
 4 of 9; Jobs has two ways to charge, three seeded rates, visits with their states, crew places as
@@ -89,8 +98,25 @@ business default and can be changed on one quote; First name required and Last n
 wherever a person is added; every form marks required and optional; Build is off; Start driving
 opens the phone's maps app; Saved messages sits in Jobs settings.
 
-Not to be built yet, because they are being redrawn: the three one-person phone flows (mock-up
-14), and hours on a TAFE day, which is now a warning the office can override for that day.
+Later the same day, relayed from the owner:
+
+- **Shared concepts go into `main` first, and Tradies builds on them**, backend as well as
+  screens. This stage writes no Tradies version of: people, enquiries, pipelines or follow-ups,
+  saved wording, starter content, weekly hours, invoice screens, or a product's words. The map and
+  the landing order are in the reuse review's plan
+  (`.kim/plans/2026-12-22-shared-concepts-and-landing-order.md`, in the `reuse-review` worktree).
+- **Forms:** only an optional field is marked, "(optional)" in light grey; a rarely used optional
+  field sits behind a link such as "+ Add email"; the button is always active, and a missing
+  field gets a message at that field. This replaces "required" and "optional" on every label. It
+  is built once in the shared form parts (the `form-fields` worktree) and used from there.
+- **Tradies has the CRM in its first version:** the Pipelines board as well as follow-ups, the
+  same CRM as the gym with its own setup, never a second copy. It is step 18.
+- **The three one-person phone flows (mock-up 14) are approved.** Their labels come from the
+  redrawn version, with the new form rule.
+- **Usual hours is approved** (mock-up 12, "Set Liam's TAFE day" and "Go ahead on a TAFE day"): a
+  day someone does not work can carry an optional reason such as TAFE, and an orange warning lets
+  the office go ahead for that one day. The reason on a day off is a shared idea, since a gym's
+  staff could need it.
 
 ## Suggested build order
 
@@ -102,39 +128,89 @@ Each step names what it reuses and gives the reason for anything new. Sizes are 
    *Reuses:* Jobs' typed settings and core's `extensionSettings.list` and `.update`; Jobs' visit
    type (the type of work) and rate objects; the Set-up page pattern (`SettingSentence`,
    `RecordSection`, `QueueGroup`, `WorkRow`, `PageHeader`) as Rostering's Team settings uses it;
-   the display helpers for money. *New:* settings and fields on what exists; the trades' starter
-   lists (`packs/jobs/trades.ts`), because no pack holds them; one tool that adds a trade's
-   starter list, because set-up runs before the trade is known; the `jobs-settings` block.
+   the display helpers for money. *New:* settings and two fields on what exists; the fixed price
+   record (see "Checked against the code", 10); the trades and their starter lists as data
+   (`packs/jobs/trades.ts`); the `jobs-settings` block. *Waits:* the page waits for a product's
+   words; giving a new business its trade's list waits for product setup that can depend on an
+   answer (step 17). No tool seeds the lists.
 2. **Ways to price, and urgent** (M). Call-out then hourly, a fixed price for a type of work,
    quote first; urgent on a job, first in its group everywhere.
    *Reuses:* the job's `billing`, the rates, lines and `billable`. *New:* fields on the job.
 3. **Work orders** (M). The ordering business's number and spending limit on a job, the six
    groups, typing one in.
-   *Reuses:* the job's parties, organisations and people, `enquire`, the `jobs-work-orders` block.
+   *Reuses:* the job's parties (`party.add`), organisations and people, `enquire`, the
+   `jobs-work-orders` block, `SpendingLimit`, the shared side panel, and the shared First name and
+   Last name part with `person.createWith`. An account's payment terms go on the organisation, not
+   the job. *Waits:* the side panel and the name part landing on `main`.
 4. **Texting inside the Tradies screens** (S, was L). See "Checked against the code", 2.
-   *Reuses:* all of stage 98. *New:* nothing but the held send and the reply marks.
+   *Reuses:* all of stage 98; each rebuilt screen takes `blocks/web-conversation` and drops the
+   old `TextMessage` and `MessageDraft` parts. *Waits:* blanks a pack declares for a saved message
+   (a visit's time, a quote's link), which are the host's to fill, not Jobs'.
 5. **Quotes for a job** (L). Written from the price list, the deposit (changed on one quote,
    warned over a state's limit), stages, and acceptance moving the job.
-   *Reuses:* stage 35's quotes and acceptance (step 6), Jobs' estimate lines, stage 39 step 9.
+   *Reuses:* core's quote operations (`quote.create`, `.send`, `.accept`, `.decline`,
+   `.reviseAs`), which already hold a deposit; Jobs supplies the lines (stage 39 step 9) and
+   keeps no quote record or acceptance of its own.
 6. **The customer's link** (L). Accept a quote or a variation, pay a deposit or an invoice, see
    the visit time, with no account.
-   *Reuses:* `agreements.record` (stage 39 step 4), stage 39 step 6, stage 35 step 8.
+   *Reuses:* `agreements.record` (stage 39 step 4), the `web-agree` block, stage 39 step 6,
+   stage 35 step 8. The page is built once in the host for quotes, variations and invoices, since
+   a gym's invoice needs the same page.
 7. **The schedule by crew** (L). Crews, the week and day by crew, "To arrange", Book and Move with
    "Who is told", a visit that fills whole days as one bar.
    *Reuses:* the `jobs-schedule` block, `bookVisit`, `moveVisit`, the crew places as shifts.
 8. **Usual hours** (M). Usual hours on a person, exceptions, Hours in place of Roster, crews
    following them, time off sending visits back.
-   *Reuses:* Rostering's patterns, unavailability and time off (stages 45 and 58).
+   *Reuses:* Rostering's weekly series, `staffing.leave.*`, and the shared weekly hours editor
+   (`blocks/ui-weekly-times`). Roster and Hours are two screens of Rostering over the same
+   records; the gym keeps Roster. *Waits:* the editor landing on `main`.
 9. **The crew's day on the phone** (L). *Reuses:* `jobs-native-my-day`, `jobs-native-parts`,
-   `myVisits`, the mark tools, `addMaterial`, the sign-off, the texts hooks.
+   `myVisits`, the mark tools, `addMaterial`, the sign-off, core checklists. The on-the-way text
+   needs the chat on the phone, built as a shared native block, not inside Jobs.
 10. **Time on a job** (M). *Reuses:* stage 58's time entries and the Jobs seam; stage 39 step 8b.
-11. **The whole job on the phone, for one person** (L). Waits for its mock-ups.
+11. **The whole job on the phone, for one person** (L). Approved; labels from the redrawn
+    mock-up. *Waits:* Today chosen by a pack's declaration (the app names Bookings and Daily
+    checks by hand today, and Jobs is not added as a third).
 12. **Card on the phone** (M). Held: see "Checked against the code", 7.
-13. **Over the limit** (S). *Reuses:* variations and their approval, the texts and mail paths.
-14. **Job report and invoice** (M). *Reuses:* stage 35's invoices, `billable`, the PDF writer.
-15. **Getting paid** (M). *Reuses:* stage 35's recorded payments.
+13. **Over the limit** (S). *Reuses:* variations and their approval, `SpendingLimit`, and the
+    host's follow-ups for chasing. *Waits:* follow-ups landing on `main`, with email and an
+    organisation as who is chased.
+14. **Job report and invoice** (M). *Reuses:* stage 35's invoices, `invoice.fromRecord`,
+    `billable`. The report is a renderer in `packages/pdf`, not a PDF made in Jobs.
+15. **Getting paid** (M). *Reuses:* stage 35's recorded payments. *Waits:* the invoice screens,
+    which are the general Invoicing pack's (stage 35 step 10), so the gym has them too.
 16. **Xero** (M). *Reuses:* stage 61's contract, outbox and fake; its steps 5 to 7.
-17. **Setting a business up** (M). *Reuses:* step 1's settings and tool, product setup (stage 91).
+17. **Setting a business up** (M). *Reuses:* step 1's settings and trades data, product setup
+    (stage 91), the one-screen setup and Get started. *Waits:* those landing on `main`, and a
+    setup step that depends on an answer (the trade).
+18. **The CRM** (M). The Pipelines board and follow-ups, as the gym has them, with Tradies' own
+    pipelines and steps as setup. *Reuses:* the Pipelines pack and the host's follow-ups,
+    unchanged here. *New in Jobs:* only what it declares, below. *Waits:* the Pipelines pack made
+    usable by any product, the Tradies boards drawn and agreed, and steps 5 and 14.
+
+### What Jobs declares for the CRM
+
+Pipelines is to move a card on an event another pack declares, so that it never names Jobs. Jobs
+would declare these, each about the job's customer (or the account that ordered the work): an
+enquiry taken, a quote sent, a quote accepted, a quote declined, a visit booked, the work done, an
+invoice sent, an invoice paid, a job lost. The manifest already has a place for a pack's events
+about a person (`journeySignals`, ADR 0802); whether Pipelines reads those or something new is the
+CRM builder's to say. A job stays the record of the work (its stages, Enquiry to Paid); a card
+says where the person is with the business.
+
+### What waits on a shared piece
+
+| Step | Waits for |
+| --- | --- |
+| 1 (the page only) | A product's words |
+| 3 | The side panel and the name part on `main` |
+| 4, 9 | Blanks a pack declares for a saved message; the chat on the phone |
+| 8 | The weekly hours editor on `main` |
+| 11 | Today by declaration |
+| 13 | Follow-ups on `main` |
+| 15 | The Invoicing pack's screens |
+| 17 | One-screen setup on `main`; a setup step that depends on an answer |
+| 18 | Pipelines for any product; the boards agreed |
 
 ### What can be built side by side
 
@@ -142,18 +218,17 @@ By the files each touches. "Cloud" means a builder with only the code from GitHu
 in its environment could build and test it; "this Mac" means it needs the phone emulator, the
 `kim` recordings or the other worktrees.
 
-| Builder | Steps | Files | Where |
-| --- | --- | --- | --- |
-| A | 1, 2, 3, then 5 and 7 | `packs/jobs/` | This Mac or cloud; one builder at a time in the pack |
-| B | 8 (not the TAFE-day screen) | `packs/rostering/` | Cloud for the rules and tests; its screens are checked against the mock-ups, which are in the branch |
-| C | The base of 5, 6, 14 and 15: stage 35 steps 7 and 8 and stage 39 step 6 (sending a quote or invoice, and the customer's page by link) | `packages/core/`, `apps/app/` | Cloud, against the fake mail and payments providers |
-| D | 16 without the Xero gatekeeper: stage 61 steps 5 to 7 | `packages/core/` (accounting), `apps/app/` (its admin screens) | Cloud, against the fake |
-| This Mac only | 9, 11, 12 | The native blocks | The Android emulator and the owner's phone |
+| Builder | Steps | Files | Where | Waits on another branch |
+| --- | --- | --- | --- | --- |
+| A | 1 (rules), 2, then 7 | `packs/jobs/` | This Mac or cloud; one builder at a time in the pack | No |
+| C | The base of 5, 6 and 14: stage 35 steps 7 and 8 and stage 39 step 6 (sending a quote or invoice, and the customer's page by link) | `packages/core/`, `apps/app/` | Cloud, against the fake mail and payments providers | No. It is shared work, so it lands on `main`, not here |
+| D | 16 without the Xero gatekeeper: stage 61 steps 5 to 7 | `packages/core/` (accounting), `apps/app/` (its admin screens) | Cloud, against the fake | No. Shared work, for `main` |
+| Held | 3, 4, 8, 11, 13, 15, 17, 18 and step 1's page | | | Yes: see the table above |
+| This Mac only | 9, 12 | The native blocks | The Android emulator and the owner's phone | 9 waits for the phone chat |
 
-Two builders who each add a migration or an ADR take their own numbers: A has ADRs 1380 to 1389
-and expects no migration; B migrations 1900 to 1909 and ADRs 1390 to 1399; C 1910 to 1919 and
-1400 to 1409; D 1920 to 1929 and 1410 to 1419. C and D both touch `apps/app`: C the public
-routes, D the admin's accounting pages.
+A builder who adds a migration or an ADR takes the next free numbers at the time, counting the
+gym branches as well as `main` (the gym line already holds migration 1910; ADRs run to 1370
+across branches). A has ADRs 1380 to 1389 and expects no migration.
 
 ## For the product definition
 
@@ -169,6 +244,29 @@ What `products/tradies/product.ts` must say, in the private repository:
 Where the menu depends on a business's settings (the last two), the pack's screen decides from the
 settings it reads; a product definition is not stored per business (ADR 1000).
 
+## The words a business chooses
+
+A proposal, not built. Two words on Tradies screens depend on the business: what it calls a person
+who does the work ("plumber"), and what it calls a business that orders work ("agency",
+"account"). No screen may work these out for itself. The one way, following stage 86 Part H:
+
+1. **A term in a message.** A pack's words say `{term:worker}`, `{term:workers}` and
+   `{Term:worker}`. One formatter in `packages/sdk` fills terms and values; each pack's own `t()`
+   is replaced by it.
+2. **Three layers, the last winning:** the platform's neutral word; the product's
+   (`Product.words`, read at last); and one a business sets, where a pack declares that a term
+   comes from its settings.
+3. **A pack declares a term from its settings, as data:** from a text setting (the business's own
+   word), else from a choice setting through a map (the trade gives "plumber"), else a default
+   ("technician"); or from switches (one kind of account on gives its word, more than one gives
+   "account"). The host resolves it; a pack runs no code for it.
+4. **The host gives every screen the business's words** with the answer the app already asks for
+   its menu, and uses the same words in the texts and emails it sends.
+
+Size: M. It touches `packages/sdk`, `packages/core`, `apps/app` and each pack's message file, and
+the gym needs it as much (Rostering's role is labelled "Coach", and its screens carry a trade's
+words). It is shared work for `main`. Step 1's page waits for it.
+
 ## Decided while building
 
 Reversible choices, made by the builder. A product choice that is the owner's is asked, not made.
@@ -179,9 +277,22 @@ Reversible choices, made by the builder. A product choice that is the owner's is
   roofing, tiling, plastering, flooring, concreting, bricklaying, fencing, glazing, locksmithing,
   handyman work, pest control, cleaning, and "another trade". Each has a word for its people and a
   starter list; "another trade" has "technician" and a short general list.
-- **The starter lists live in the Jobs pack** (`packs/jobs/trades.ts`), as data. Jobs is the pack
-  for trade and service work (ADR 0756), a business with no trade set sees none of it, and set-up
-  runs before the trade is known, so a product's setup cannot hold them.
+- **The trades and their starter lists are data in the Jobs pack** (`packs/jobs/trades.ts`), and
+  nothing seeds them. A first cut had a tool (`addStarterWork`) and a key on the visit type; the
+  reuse review counted that as a fourth way to seed starter content, and it was taken out before
+  it was committed. Product setup gives a business its list once it can depend on an answer. If
+  the lists belong with the product instead, they move as they are.
+- **Hourly rates stay the Rates list** (Standard, After hours, Apprentice), a rate for each kind
+  of person. The drawn page prices "a plumber with an apprentice" as one figure; time on a job is
+  recorded for each person (step 10), so a pair's rate would count the apprentice twice.
+- **A deposit's legal limit is stated only for NSW, Queensland and WA**, the three the plan read
+  from each state's own page. Victoria, SA, Tasmania, the ACT and the NT show nothing until their
+  figures are read from the same kind of source.
+- **Invoice terms and reminders are not Jobs settings.** The drawn page has "An invoice is due"
+  and its reminders; those are stage 35's, shown when steps 14 and 15 build them.
+- **Money on the settings page is picked from amounts in steps**, because the Set-up page pattern
+  has a pick and a switch and no typed amount. A typed amount is a change to the shared part, for
+  the owner's review of the screen.
 
 ## Acceptance criteria
 
@@ -189,13 +300,13 @@ Written for each step when it is started, in its Status bullet's words and its t
 
 ## Status
 
-- **Step 1** — in progress — branch `timoconnellaus/tradies-build` — The trade's settings
+- **Step 1** — in progress — branch `timoconnellaus/tradies-build` — The trade's settings. Built: the settings (`packs/jobs/settings.ts`), the price list's fields on a visit type (`pricing`, `doneBy`), the fixed price record (`jobs.price`) and its tab on a type of work, the trades and their starter lists as data (`packs/jobs/trades.ts`), the client's reads (`packs/jobs/client/settings.ts`, the settings, rates and fixed price hooks). Tests: `packs/jobs/test/trades.test.ts`. Not built: the Jobs settings page, which waits for a product's words
 
 - **Step 2** — not built — needs: step 1 — Ways to price, and urgent
 
-- **Step 3** — not built — needs: step 2 — Work orders
+- **Step 3** — not built — needs: step 2, the side panel and the name part on main — Work orders
 
-- **Step 4** — not built — needs: stage 98 step 6 — Texting inside the Tradies screens
+- **Step 4** — not built — needs: stage 98 step 6, blanks a pack declares — Texting inside the Tradies screens
 
 - **Step 5** — not built — needs: step 2, stage 35 step 7 — Quotes for a job
 
@@ -203,22 +314,24 @@ Written for each step when it is started, in its Status bullet's words and its t
 
 - **Step 7** — not built — needs: step 3 — The schedule by crew
 
-- **Step 8** — not built — Usual hours
+- **Step 8** — not built — needs: the weekly hours editor on main — Usual hours
 
 - **Step 9** — not built — needs: step 7 — The crew's day on the phone
 
 - **Step 10** — not built — needs: step 9, stage 39 step 8b — Time on a job
 
-- **Step 11** — not built — needs: step 5, step 6, step 9, its mock-ups agreed — The whole job on the phone, for one person
+- **Step 11** — not built — needs: step 5, step 6, step 9, Today by declaration — The whole job on the phone, for one person
 
 - **Step 12** — not built — needs: step 11, the payments provider's phone kit — Card on the phone
 
-- **Step 13** — not built — needs: step 3 — Over the limit
+- **Step 13** — not built — needs: step 3, follow-ups on main — Over the limit
 
 - **Step 14** — not built — needs: step 3, stage 35 step 7 — Job report and invoice
 
-- **Step 15** — not built — needs: step 14 — Getting paid
+- **Step 15** — not built — needs: step 14, stage 35 step 10 — Getting paid
 
 - **Step 16** — not built — needs: stage 61 step 6, a Xero test organisation — Xero
 
-- **Step 17** — not built — needs: step 1, step 8 — Setting a business up
+- **Step 17** — not built — needs: step 1, step 8, one-screen setup on main — Setting a business up
+
+- **Step 18** — not built — needs: step 5, step 14, Pipelines for any product, the boards agreed — The CRM
