@@ -14,7 +14,14 @@
 // or an automation may ask, and the call waits for a person (personApproves, ADR 0552). So is
 // `reportFault`, which takes the item out in the same call (decision 3); `reportFaultOnly`
 // changes nothing but the new fault, and the assistant may make it as an ordinary write.
-import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
+import {
+  businessZone,
+  dateIn,
+  defineTool,
+  type ExtensionContext,
+  OpsCallError,
+  z,
+} from "@composable-os/sdk";
 
 export const ITEM = "equipment.item";
 export const FAULT = "equipment.fault";
@@ -43,36 +50,6 @@ const isConflict = (error: unknown) =>
 const ITEM_STATES = ["in_service", "out_of_service", "retired"] as const;
 const FAULT_STATES = ["reported", "acknowledged", "fixed", "not_a_fault", "duplicate"] as const;
 const SEVERITIES = ["safety_risk", "not_working", "worn"] as const;
-
-/**
- * The organisation's time zone (its general settings), UTC when it names none: a day in this pack
- * (a warranty's last day, the day an item was retired) is the business's own, never UTC's.
- */
-async function businessZone(ctx: ExtensionContext): Promise<string> {
-  const { timezone } = await ctx.ops.call<{ timezone?: string | null }>("settings.get", {});
-  return timezone || "UTC";
-}
-
-/**
- * A moment's calendar date (YYYY-MM-DD) in a zone; UTC's when the zone is not one the runtime
- * knows, and "" when the moment is not a time.
- */
-function dateIn(at: string | Date, zone: string): string {
-  const when = at instanceof Date ? at : new Date(at);
-  if (Number.isNaN(when.getTime())) return "";
-  try {
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: zone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).formatToParts(when);
-    const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-    return `${part("year")}-${part("month")}-${part("day")}`;
-  } catch {
-    return when.toISOString().slice(0, 10);
-  }
-}
 
 /** A date (YYYY-MM-DD) on or after the day of `at` in `zone`: under warranty on that day. */
 const coversDay = (until: string | null, at: string | null | undefined, zone: string) => {

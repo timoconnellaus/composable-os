@@ -280,6 +280,8 @@ describe("a student's sessions on first opening a course", () => {
         "programs.assignment": (options.assigned ?? []) as never,
       },
       operations: {
+        // The business's time zone, for the day the sessions start from.
+        "settings.get": () => ({ timezone: "UTC" }),
         "x.programs.assign": (input) => {
           assignments.push(input);
           return { assignmentId: `rec_a${assignments.length}` };
