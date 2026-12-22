@@ -73,6 +73,35 @@ function useDeviceZone(): string | null {
  * What each field shows: what the person changed, else what is on file, else what the device and
  * the place suggest (U22). Pure, so the defaults are tested without a browser.
  */
+/** What the person changed on the screen; a field is undefined where they have not. */
+export interface Picked {
+  name?: string | undefined;
+  zone?: string | null | undefined;
+  country?: string | null | undefined;
+  currency?: string | undefined;
+}
+
+/**
+ * What a pick changes. In a first setup the country follows the time zone and the currency the
+ * country, since nothing on file was chosen by anyone. A business already running keeps its
+ * country and currency whatever zone or country is picked: each changes only when the person
+ * changes that field (a new currency relabels every amount, it converts none).
+ */
+export function afterPick(
+  picked: Picked,
+  pick: { zone: string | null } | { country: string | null } | { currency: string },
+  first: boolean,
+): Picked {
+  if ("currency" in pick) return { ...picked, currency: pick.currency };
+  if ("country" in pick) {
+    const theirs = first ? currencyOfCountry(pick.country) : null;
+    return { ...picked, country: pick.country, ...(theirs ? { currency: theirs } : {}) };
+  }
+  const next = { ...picked, zone: pick.zone };
+  const country = first ? countryOfZone(pick.zone) : null;
+  return country ? afterPick(next, { country }, first) : next;
+}
+
 export function shownValues({
   current,
   unchosen,
@@ -88,19 +117,16 @@ export function shownValues({
   first: boolean;
   /** The device's zone, or null where it gives none. */
   device: string | null;
-  /** What the person changed; undefined where they have not. */
-  picked: {
-    name?: string | undefined;
-    zone?: string | null | undefined;
-    country?: string | null | undefined;
-    currency?: string | undefined;
-  };
+  picked: Picked;
 }): { name: string; zone: string | null; country: string | null; currency: string } {
   const name = picked.name ?? current.orgName ?? "";
   // No zone chosen yet: the device's is offered, and can be changed.
   const zone = picked.zone === undefined ? (unchosen ? device : current.timezone) : picked.zone;
+  // A new business's country is its zone's; one already running keeps what is on file, set or not.
   const country =
-    picked.country === undefined ? (current.country ?? countryOfZone(zone)) : picked.country;
+    picked.country === undefined
+      ? (current.country ?? (first ? countryOfZone(zone) : null))
+      : picked.country;
   // A new business's currency is its country's; one already running keeps its own until changed.
   const currency =
     picked.currency ?? (first ? currencyOfCountry(country) : null) ?? current.baseCurrency;
@@ -115,11 +141,8 @@ export function OwnSetup({ setup }: { setup: Setup & { screen: NonNullable<Setup
   const finish = useOpMutation("setup.finish", { invalidates: ["setup."] });
   const device = useDeviceZone();
   const now = useNow();
-  // Each is undefined until the person changes it: the field then shows what is on file.
-  const [typedName, setTypedName] = useState<string>();
-  const [pickedZone, setPickedZone] = useState<string | null>();
-  const [pickedCountry, setPickedCountry] = useState<string | null>();
-  const [pickedCurrency, setPickedCurrency] = useState<string>();
+  // Each field is undefined until the person changes it: it then shows what is on file.
+  const [picked, setPicked] = useState<Picked>({});
   const [tried, setTried] = useState(false);
   // Setup is open (a first setup, or a business not yet asked for its time zone): this closes it.
   // As it was when the screen opened, so closing it does not redraw the buttons on the way out.
@@ -144,20 +167,15 @@ export function OwnSetup({ setup }: { setup: Setup & { screen: NonNullable<Setup
     unchosen,
     first,
     device,
-    picked: { name: typedName, zone: pickedZone, country: pickedCountry, currency: pickedCurrency },
+    picked,
   });
+  const pick = (what: Parameters<typeof afterPick>[1]) =>
+    setPicked((before) => afterPick(before, what, first));
   const currencies = [...new Set([currency, current.baseCurrency, ...COMMON_CURRENCIES])];
 
   const nameMissing = tried && !name.trim();
   const zoneMissing = tried && !zone;
   const busy = update.isPending || finish.isPending;
-
-  /** A country picked, or the one a picked zone is in: the currency follows it. */
-  function inCountry(code: string | null) {
-    setPickedCountry(code);
-    const theirs = currencyOfCountry(code);
-    if (theirs) setPickedCurrency(theirs);
-  }
 
   async function save() {
     setTried(true);
@@ -218,7 +236,7 @@ export function OwnSetup({ setup }: { setup: Setup & { screen: NonNullable<Setup
             autoComplete="organization"
             aria-required
             aria-invalid={nameMissing || undefined}
-            onChange={(event) => setTypedName(event.target.value)}
+            onChange={(event) => setPicked((before) => ({ ...before, name: event.target.value }))}
           />
           {nameMissing && <FieldError>{screen.nameMissing}</FieldError>}
         </Field>
@@ -231,11 +249,7 @@ export function OwnSetup({ setup }: { setup: Setup & { screen: NonNullable<Setup
             id="setup-zone"
             value={zone}
             invalid={zoneMissing}
-            onValueChange={(next) => {
-              setPickedZone(next);
-              const theirs = countryOfZone(next);
-              if (theirs) inCountry(theirs);
-            }}
+            onValueChange={(next) => pick({ zone: next })}
           />
           {zoneMissing && <FieldError>Pick a time zone</FieldError>}
           {zone && now && <FieldDescription>{nowIn(zone, now)}</FieldDescription>}
@@ -250,7 +264,7 @@ export function OwnSetup({ setup }: { setup: Setup & { screen: NonNullable<Setup
               id="setup-country"
               countries={COUNTRY_CODES}
               value={country}
-              onValueChange={inCountry}
+              onValueChange={(code) => pick({ country: code })}
               businessCountry={countryOfZone(zone)}
               allowEmpty
               emptyLabel="Not set"
@@ -261,7 +275,7 @@ export function OwnSetup({ setup }: { setup: Setup & { screen: NonNullable<Setup
               Currency
               <FieldNeed need="required" />
             </FieldLabel>
-            <Select value={currency} onValueChange={setPickedCurrency}>
+            <Select value={currency} onValueChange={(code) => pick({ currency: code })}>
               <SelectTrigger id="setup-currency" className="w-full">
                 <SelectValue />
               </SelectTrigger>

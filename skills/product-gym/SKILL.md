@@ -164,7 +164,7 @@ The reasons are written elsewhere; read them, do not copy them here.
 **Overdue** in Payments, **Mine** and **Unassigned** in Inbox, and Reports' own pages.
 
 A gym set up before 2026-12-22 that never chose a time zone counts in UTC until an admin opens the
-app, which then shows "Your gym" and asks for it. A bespoke copy (`cos product copy gym`) does
+app, which then shows "Your gym" and asks for it; a gym with no name is asked the same way. A bespoke copy (`cos product copy gym`) does
 not carry `setupRequires` or `setupScreen` yet.
 
 There is no single **Gym details** page yet (name, logo, time zone, currency, country, site
@@ -183,14 +183,16 @@ it. A richer setup is issue #930.
   `equipment:location-from-place`, which carries each item's old free-text place into its
   Location (Equipment 0.2.0, `fieldOptions.carry`) once. An equipment item's **Location** is a
   pick-or-add list (the owner, 2026-12-11): never call it a place, which is a menu section.
-- `setupRequires: ["timezone"]` in `product.ts` (the owner, 2026-12-22): the gym's time zone is
-  chosen before setup closes; the host refuses `setup.finish` until then. Everything that counts
+- `setupRequires: ["timezone", "name"]` in `product.ts` (the owner, 2026-12-22): the gym's time
+  zone and its name are given before setup closes; the host refuses `setup.finish` until then. Everything that counts
   "today" for a gym (Programs for staff, coaches, members and the wall screens) reads that one
   zone (`settings.timezone`).
 - `setupScreen` in `product.ts` (the owner, 2026-12-22; mock-ups in `.kim/mockups/gym/setup/`):
   a gym's setup is one screen, **Your gym**, in place of the wizard's steps. It asks the gym's
-  name (required), time zone (required, filled in from the device, no Skip), country (optional,
-  the zone's) and currency (required, the country's), and saves them as the organisation's
+  name (required), time zone (required, filled in from the device, no Skip), country (optional)
+  and currency (required). In a first setup the country follows the zone and the currency the
+  country; a gym already running keeps its country and currency whatever zone is picked, until
+  the admin changes that field. It saves them as the organisation's
   general settings (`settings.update`): one source of truth, nothing kept by setup. The admin then
   lands on Today with **Get started**: Add a class (Weekly classes), Add a membership plan,
   Import members. All optional, since some gyms run no classes; Dismiss takes the list off for

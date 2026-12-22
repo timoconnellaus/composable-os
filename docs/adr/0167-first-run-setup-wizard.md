@@ -68,9 +68,17 @@ steps stay for every other product.
   links to this screen, which then offers Save and Cancel instead of Continue.
 - **The time zone is required and cannot be skipped.** The field starts at the device's zone and
   can be changed; a device that reports none (UTC) leaves it empty. The screen has no Skip, and
-  `setup.finish` is refused without a zone, as before. The country starts as the zone's country
-  and the currency as the country's; each can be changed.
-- **A gym set up earlier with no zone is now asked.** This replaces the last sentence of the
+  `setup.finish` is refused without a zone, as before.
+- **The name is required by the host too.** `name` is a setup requirement beside `timezone`, and
+  the Gym declares both: `setup.finish` is refused while the organisation has no name, and the
+  screen opens again for an admin if the name is later emptied.
+- **Country and currency follow only in a first setup.** There the country starts as the zone's
+  and the currency as the country's, and a pick of either moves the one that follows it. A gym
+  already running (one sent to the screen for its zone, or one that opened it from Settings)
+  keeps the country and currency on file whatever zone or country is picked: each changes only
+  when the admin changes that field, because a new currency relabels every amount and converts
+  none.
+- **A gym set up earlier with no zone, or no name, is now asked.** This replaces the last sentence of the
   amendment above. For a product with a setup screen, `setup.status` reports `open` while
   something it requires is not chosen, whatever the setup row says, and the app sends an admin to
   the screen (`setupGate`, read by the session). The screen is filled in from the settings on

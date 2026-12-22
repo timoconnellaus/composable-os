@@ -101036,10 +101036,11 @@
             "items": {
               "type": "string",
               "enum": [
-                "timezone"
+                "timezone",
+                "name"
               ]
             },
-            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty"
+            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone; name: its name); setup.finish is refused until it is empty"
           },
           "screen": {
             "anyOf": [
@@ -101116,7 +101117,7 @@
     },
     {
       "name": "setup.finish",
-      "description": "Close the setup wizard: completed (every step done) or skipped (the admin chose to set up later; Settings → General can reopen it). Refused while the product requires something not chosen yet (setup.status `needs`: the time zone). Human admins only.",
+      "description": "Close the setup wizard: completed (every step done) or skipped (the admin chose to set up later; Settings → General can reopen it). Refused while the product requires something not chosen yet (setup.status `needs`: the time zone, the name). Human admins only.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -101181,10 +101182,11 @@
             "items": {
               "type": "string",
               "enum": [
-                "timezone"
+                "timezone",
+                "name"
               ]
             },
-            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty"
+            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone; name: its name); setup.finish is refused until it is empty"
           },
           "screen": {
             "anyOf": [
@@ -101315,10 +101317,11 @@
             "items": {
               "type": "string",
               "enum": [
-                "timezone"
+                "timezone",
+                "name"
               ]
             },
-            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty"
+            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone; name: its name); setup.finish is refused until it is empty"
           },
           "screen": {
             "anyOf": [
@@ -101471,10 +101474,11 @@
             "items": {
               "type": "string",
               "enum": [
-                "timezone"
+                "timezone",
+                "name"
               ]
             },
-            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty"
+            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone; name: its name); setup.finish is refused until it is empty"
           },
           "screen": {
             "anyOf": [
@@ -101605,10 +101609,11 @@
             "items": {
               "type": "string",
               "enum": [
-                "timezone"
+                "timezone",
+                "name"
               ]
             },
-            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty"
+            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone; name: its name); setup.finish is refused until it is empty"
           },
           "screen": {
             "anyOf": [

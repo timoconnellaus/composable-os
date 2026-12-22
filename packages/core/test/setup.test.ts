@@ -165,10 +165,10 @@ describe("a product that requires the time zone at setup (the gym, stage 100)", 
   });
 
   it("is declared by the gym only, and a bespoke product naming another requirement is refused", () => {
-    expect(PRODUCTS.gym?.setupRequires).toEqual(["timezone"]);
+    expect(PRODUCTS.gym?.setupRequires).toEqual(["timezone", "name"]);
     expect(PRODUCTS.crm?.setupRequires).toBeUndefined();
     expect(parseBespokeProduct({ ...PRODUCTS.gym, setupRequires: ["currency"] })).toBe(
-      "its setupRequires is not a list of timezone",
+      "its setupRequires is not a list of timezone, name",
     );
     expect(typeof parseBespokeProduct({ ...PRODUCTS.gym })).toBe("object");
   });
@@ -310,6 +310,42 @@ describe("a product with a setup screen of its own (the gym's Your gym)", () => 
     await rawSql.run("DELETE FROM core_settings WHERE key = 'org_timezone'");
     expect(await gate()).toEqual({ open: false, screen: false });
     expect((await status()).open).toBe(false);
+  });
+
+  it("the gym's name is required by the host: setup does not close, and opens again, without one", async () => {
+    await setDeployedProduct({ [PRODUCT_VAR]: "gym" });
+    await fresh();
+    await rawSql.run("DELETE FROM core_settings WHERE key = 'org_name'");
+    expect((await status()).needs).toEqual(["timezone", "name"]);
+    // A zone alone does not close it, done or skipped.
+    await invokeByName("settings.update", { timezone: "Australia/Sydney" }, context(admin));
+    expect((await status()).needs).toEqual(["name"]);
+    for (const outcome of ["completed", "skipped"]) {
+      await expect(invokeByName("setup.finish", { outcome }, context(admin))).rejects.toMatchObject(
+        {
+          code: "conflict",
+          message: "Give the organisation's name before closing setup",
+          details: { needs: ["name"] },
+        },
+      );
+    }
+    // A name of spaces is no name.
+    await invokeByName("settings.update", { orgName: "   " }, context(admin));
+    expect((await status()).needs).toEqual(["name"]);
+    await invokeByName("settings.update", { orgName: "Ironbark Strength" }, context(admin));
+    expect((await status()).needs).toEqual([]);
+    await invokeByName("setup.finish", { outcome: "completed" }, context(admin));
+    expect(await gate()).toEqual({ open: false, screen: true });
+    // Emptied later, the admin is asked for it again; a product with the wizard is not.
+    await invokeByName("settings.update", { orgName: "" }, context(admin));
+    expect(await gate()).toEqual({ open: true, screen: true });
+    expect(await status()).toMatchObject({ status: "completed", open: true, needs: ["name"] });
+    await setDeployedProduct({ [PRODUCT_VAR]: "crm" });
+    expect(await gate()).toEqual({ open: false, screen: false });
+    expect((await status()).needs).toEqual([]);
+    await setDeployedProduct({ [PRODUCT_VAR]: "gym" });
+    await invokeByName("settings.update", { orgName: "Ironbark Strength" }, context(admin));
+    expect(await gate()).toEqual({ open: false, screen: true });
   });
 
   it("a bespoke product's setup screen is held to its shape", () => {

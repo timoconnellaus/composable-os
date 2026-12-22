@@ -144,11 +144,12 @@ export function isProductTheme(value: unknown): value is ProductTheme {
 
 /**
  * What a product may require the owner to choose before setup closes (the setup wizard, ADR
- * 0167): `timezone`, the organisation's time zone, which its days are counted in.
+ * 0167): `timezone`, the organisation's time zone, which its days are counted in; `name`, the
+ * organisation's name.
  */
-export const SETUP_REQUIREMENTS = ["timezone"] as const;
+export const SETUP_REQUIREMENTS = ["timezone", "name"] as const;
 
-/** One of the setup requirements: `timezone`. */
+/** One of the setup requirements: `timezone`, `name`. */
 export type SetupRequirement = (typeof SETUP_REQUIREMENTS)[number];
 
 /**

@@ -24,7 +24,7 @@ import { z } from "zod";
 import { ConflictError } from "../errors.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { currentProduct } from "../product.ts";
-import { loadTimezone } from "../settings.ts";
+import { loadGeneralSettings, loadTimezone } from "../settings.ts";
 
 export const SETUP_STEPS = ["admin", "organisation", "ai", "policy", "connect", "sample"] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
@@ -48,7 +48,8 @@ const setupOutput = z.object({
     .array(z.enum(SETUP_REQUIREMENTS))
     .describe(
       "What the product requires the owner to choose before setup closes and is not chosen yet " +
-        "(timezone: the organisation's time zone); setup.finish is refused until it is empty",
+        "(timezone: the organisation's time zone; name: its name); setup.finish is refused until " +
+        "it is empty",
     ),
   screen: z
     .object({ title: z.string(), nameLabel: z.string(), nameMissing: z.string() })
@@ -113,13 +114,16 @@ export async function setupGate(
 
 /**
  * What the product requires before setup closes (`setupRequires`) and is not chosen yet: the
- * gym's time zone (stage 100), which its days are counted in.
+ * gym's time zone (stage 100), which its days are counted in, and its name.
  */
 async function setupNeeds(ctx: Pick<HandlerContext, "db">): Promise<SetupRequirement[]> {
   const required = currentProduct()?.setupRequires ?? [];
   const needs: SetupRequirement[] = [];
   if (required.includes("timezone") && !(await loadTimezone(ctx.db)).chosen) {
     needs.push("timezone");
+  }
+  if (required.includes("name") && !(await loadGeneralSettings(ctx.db)).orgName) {
+    needs.push("name");
   }
   return needs;
 }
@@ -232,7 +236,7 @@ export const setupFinish = defineOperation({
   description:
     "Close the setup wizard: completed (every step done) or skipped (the admin chose to set up " +
     "later; Settings → General can reopen it). Refused while the product requires something not " +
-    "chosen yet (setup.status `needs`: the time zone). Human admins only.",
+    "chosen yet (setup.status `needs`: the time zone, the name). Human admins only.",
   input: z.object({ outcome: z.enum(["completed", "skipped"]) }),
   output: setupOutput,
   permission: "settings:manage",
@@ -242,8 +246,11 @@ export const setupFinish = defineOperation({
   async handler(input, ctx) {
     const before = await loadSetup(ctx);
     // The product's requirements are chosen first, whichever way it closes (stage 100).
-    if (before.needs.includes("timezone")) {
-      throw new ConflictError("Choose the organisation's time zone before closing setup", {
+    if (before.needs.length > 0) {
+      const what = before.needs
+        .map((need) => (need === "timezone" ? "time zone" : "name"))
+        .join(" and ");
+      throw new ConflictError(`Give the organisation's ${what} before closing setup`, {
         needs: before.needs,
       });
     }
