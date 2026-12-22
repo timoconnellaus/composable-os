@@ -17,6 +17,9 @@ const arrangeRows = [
 // What a deposit can be on one quote. The per cents are the ones Jobs settings offers.
 const DEPOSITS = [["No deposit"], ["5%", "$231.00"], ["10%", "usual · $462.00"], ["20%", "$924.00"], ["30%", "$1,386.00"], ["50%", "$2,310.00"], ["An amount"]];
 
+// A phone screen with no page of its own on main, drawn by phoneScreen from the phone app's parts.
+const ph = (id, name, links, spec) => ({ id, name, src: "crew-app-transfer/transfers", dom: [[d.phoneScreen, spec]], links });
+
 export const flows = [
   {
     file: "01-a-work-order-arrives",
@@ -265,9 +268,9 @@ export const flows = [
     screens: [
       {
         id: "week",
-        name: "Schedule: the week by person",
+        name: "Schedule: the week by crew",
         src: "schedule/schedule-week",
-        links: [["Replace tempering valve", "visit"], ["Day by person", "day"], ["Book a visit", "choosing"], ["Blocked kitchen sink", "cant"]],
+        links: [["Replace tempering valve", "visit"], ["Day", "day"], ["Book a visit", "choosing"], ["Blocked kitchen sink", "cant"]],
       },
       { id: "visit", name: "A visit, open", src: "schedule/a-visit-open", links: [["Close", "week"], ["Move visit", "cant"]] },
       {
@@ -276,10 +279,10 @@ export const flows = [
         src: "move-a-visit/move-a-visit-the-client-cant-make-it",
         links: [["Move visit and tell Chloe, Sam and Olivia", "moved"], ["Cancel", "week"], ["Close", "week"]],
       },
-      { id: "moved", name: "Visit moved, with undo", src: "move-a-visit/visit-moved-with-undo", links: [["Undo", "cant"], ["Day by person", "day"]] },
+      { id: "moved", name: "Visit moved, with undo", src: "move-a-visit/visit-moved-with-undo", links: [["Undo", "cant"], ["Day", "day"]] },
       {
         id: "day",
-        name: "Schedule: the day, one column per person",
+        name: "Schedule: the day, one column per crew",
         src: "schedule/b-day-one-column-per-person",
         links: [["Leaking shower mixer · Emma Sutherland", "overran"], ["Week", "week"]],
       },
@@ -313,9 +316,9 @@ export const flows = [
     ],
     recordings: [
       {
-        name: "The week by person",
-        description: "The week's visits by technician, one visit opened, then the day with a column for each person.",
-        steps: [{ wait: 3000 }, { go: "Replace tempering valve", pause: 5000 }, { go: "Close", pause: 1200 }, { go: "Day by person", pause: 5000 }],
+        name: "The week by crew",
+        description: "The week with one row for each crew, one visit opened, then the day with a column for each crew.",
+        steps: [{ wait: 3000 }, { go: "Replace tempering valve", pause: 5000 }, { go: "Close", pause: 1200 }, { go: "Day", pause: 5000 }],
       },
       {
         name: "A tenant asks to move a visit",
@@ -576,7 +579,7 @@ export const flows = [
     file: "08-plan-tomorrows-runs",
     title: "8. Plan tomorrow's runs",
     screens: [
-      { id: "day", name: "Schedule: the day by person", src: "schedule/b-day-one-column-per-person", links: [["Plan tomorrow's runs", "before"]] },
+      { id: "day", name: "Schedule: the day by crew", src: "schedule/b-day-one-column-per-person", links: [["Plan tomorrow's runs", "before"]] },
       { id: "before", name: "Tomorrow's visits, before the runs are planned", src: "plan-the-day/tomorrows-visits-before-the-runs-are-planned", links: [["Plan the runs", "planned"]] },
       { id: "planned", name: "Runs planned", src: "plan-the-day/runs-planned", links: [["Send runs to the crews", "send"]] },
       { id: "send", name: "Send the runs", src: "plan-the-day/send-the-runs", links: [["Send 4 runs", "sent"], ["Cancel", "planned"], ["Close", "planned"]] },
@@ -788,15 +791,61 @@ export const flows = [
   },
   {
     file: "12-the-team",
-    title: "12. The team: roster, timesheets, time off",
+    title: "12. The team: usual hours, timesheets, time off",
     screens: [
-      { id: "home", name: "Team home", src: "team-home/team-home", links: [["Roster", "roster"], ["Time", "time"], ["Time off", "timeoff"]] },
-      { id: "roster", name: "Roster: the week", src: "roster/roster-week", links: [["Add a shift", "addshift"], ["Time", "time"], ["Time off", "timeoff"]] },
-      { id: "addshift", name: "Add a shift", src: "roster/add-a-shift", links: [["Add shift and tell Pat", "shiftadded"], ["Cancel", "roster"], ["Close", "roster"]] },
-      { id: "shiftadded", name: "Shift added, with undo", src: "roster/shift-added-with-undo", links: [["Undo", "addshift"], ["Time", "time"], ["Time off", "timeoff"]] },
-      { id: "shift", name: "A shift, open", src: "roster/a-shift-open", links: [["Close", "roster"]] },
-      { id: "tafe", name: "Refused: Liam is at TAFE that day", src: "roster/refused-liam-is-at-tafe-that-day", links: [["Cancel", "roster"], ["Close", "roster"]] },
-      { id: "time", name: "Timesheets", src: "time/timesheets", links: [["Priya Shah", "timesheet"], ["Time off", "timeoff"], ["Roster", "roster"]] },
+      { id: "home", name: "Team home", src: "team-home/team-home", links: [["Hours", "hours"], ["Time", "time"], ["Time off", "timeoff"]] },
+      { id: "hours", name: "Hours: the week, with each person's usual hours", src: "roster/roster-week", links: [["Pat Marsh", "usual"], ["Add an exception", "exception"], ["Time", "time"], ["Time off", "timeoff"]] },
+      {
+        id: "usual",
+        name: "One person's usual hours",
+        src: "roster/a-shift-open",
+        dom: [
+          [
+            d.hoursSheet,
+            {
+              title: "Pat Marsh's usual hours",
+              sub: "Storeperson · Warehouse",
+              pairs: [
+                ["Monday to Thursday", "7:30 am to 4 pm"],
+                ["Friday to Sunday", "Not working"],
+                ["Break", "30 minutes, not paid"],
+                ["Paid hours", "32 h a week"],
+                ["Exceptions this week", "None"],
+              ],
+              buttons: ["Change usual hours", "Add an exception"],
+              unpick: true,
+            },
+          ],
+        ],
+        links: [["Change usual hours", "change"], ["Add an exception", "exception", 1], ["Close", "hours"]],
+      },
+      { id: "change", name: "Change a person's usual hours", src: "roster/add-a-shift", dom: [d.changeUsual], links: [["Save and tell Pat", "hours"], ["Cancel", "usual"], ["Close", "usual"]] },
+      { id: "exception", name: "Add an exception", src: "roster/add-a-shift", dom: [d.exceptionSheet], links: [["Add exception and tell Pat", "added"], ["Cancel", "hours"], ["Close", "hours"]] },
+      { id: "added", name: "Exception added, with undo", src: "roster/shift-added-with-undo", hours: { friday: true }, links: [["Undo", "exception"], ["Time", "time"], ["Time off", "timeoff"]] },
+      {
+        id: "day",
+        name: "One day, open",
+        src: "roster/a-shift-open",
+        dom: [
+          [
+            d.hoursSheet,
+            {
+              title: "Sam Okafor, Wed 9 Dec",
+              sub: "Plumber, gasfitter · Van 1",
+              pairs: [
+                ["Hours", "7 am to 3:30 pm, as usual"],
+                ["Break", "30 minutes, not paid"],
+                ["Paid hours", "8 h of 40 h this week"],
+                ["Visits booked", "5 visits, the last ends at 2 pm"],
+              ],
+              buttons: ["Add an exception", "Sam's usual hours"],
+            },
+          ],
+        ],
+        links: [["Close", "hours"]],
+      },
+      { id: "tafe", name: "Refused: Liam is at TAFE that day", src: "roster/refused-liam-is-at-tafe-that-day", links: [["Cancel", "hours"], ["Close", "hours"]] },
+      { id: "time", name: "Timesheets", src: "time/timesheets", links: [["Priya Shah", "timesheet"], ["Time off", "timeoff"], ["Hours", "hours"]] },
       { id: "timesheet", name: "A timesheet, open", src: "time/a-timesheet-open", links: [["Approve 44 h", "approved"], ["Close", "time"]] },
       { id: "approved", name: "Timesheet approved, with undo", src: "time/timesheet-approved-with-undo", links: [["Undo", "timesheet"], ["Time off", "timeoff"]] },
       { id: "timeoff", name: "Time off", src: "time-off/time-off", links: [["Dale Nguyen", "request"], ["Add time off", "addtimeoff"]] },
@@ -807,13 +856,19 @@ export const flows = [
     ],
     recordings: [
       {
-        name: "Add a shift",
-        description: "From Team home to the roster: add Pat's Friday morning shift, and Pat is told.",
-        steps: [{ wait: 4000 }, { go: "Roster", pause: 4500 }, { go: "Add a shift", pause: 5000 }, { go: "Add shift and tell Pat", pause: 3500 }],
+        name: "Usual hours for the week",
+        description: "From Team home to Hours: the week shows what each person usually works, and Pat's usual hours open from the name.",
+        steps: [{ wait: 4000 }, { go: "Hours", pause: 6000 }, { go: "Pat Marsh", pause: 6000 }, { go: "Change usual hours", pause: 6500 }],
+      },
+      {
+        name: "Add an exception",
+        description: "Pat works one Friday morning: the exception is added for that day only, Pat is told, and the week marks it.",
+        start: "hours",
+        steps: [{ wait: 3500 }, { go: "Add an exception", pause: 6000 }, { go: "Add exception and tell Pat", pause: 5000 }],
       },
       {
         name: "Approve a timesheet",
-        description: "Last week's timesheets sorted by how they differ from the roster: open Priya's and approve her 44 hours.",
+        description: "Last week's timesheets sorted by how they differ from usual hours: open Priya's and approve her 44 hours.",
         start: "time",
         steps: [{ wait: 4500 }, { go: "Priya Shah", pause: 5500 }, { go: "Approve 44 h", pause: 3500 }],
       },
@@ -824,8 +879,8 @@ export const flows = [
         steps: [{ wait: 4500 }, { go: "Dale Nguyen", pause: 5500 }, { go: "Approve", pause: 4000 }],
       },
       {
-        name: "A shift on a TAFE day is refused",
-        description: "Adding a shift for Liam on a Thursday is refused because he is at TAFE.",
+        name: "An exception on a TAFE day is refused",
+        description: "Giving Liam hours on a Thursday is refused because he is at TAFE.",
         start: "tafe",
         steps: [{ wait: 6500 }],
       },
@@ -843,6 +898,13 @@ export const flows = [
       { id: "stock", name: "Stock settings", src: "stock-settings/stock-settings", links: [] },
       { id: "team", name: "Team settings", src: "team-settings/team-settings", links: [] },
       { id: "none", name: "No properties yet", src: "properties/no-properties-yet", links: [] },
+      {
+        id: "accounts",
+        name: "A carpenter who works for agencies and builders: the tab is Accounts",
+        src: "agencies/agencies",
+        dom: [d.accountsByKind],
+        links: [],
+      },
       {
         id: "sparky",
         name: "An electrician with no agency work: one list called Jobs",
@@ -865,6 +927,12 @@ export const flows = [
         steps: [{ wait: 6000 }, { press: "PageDown", pause: 6000 }, { press: "PageDown", pause: 6000 }, { press: "PageDown", pause: 5000 }],
       },
       {
+        name: "Agencies and builders in one list",
+        description: "A carpenter who works for agencies and for builders: the tab under People is Accounts, and each row says which kind it is.",
+        start: "accounts",
+        steps: [{ wait: 9000 }],
+      },
+      {
         name: "An electrician with no agency work",
         description: "A business that takes no work orders: no Work orders tab, no Properties, one list called Jobs.",
         start: "sparky",
@@ -878,9 +946,200 @@ export const flows = [
       },
       {
         name: "Team settings",
-        description: "The roster, timesheet and pay rules, and the duties.",
+        description: "The hours, timesheet and pay rules, and the duties.",
         start: "team",
         steps: [{ wait: 5000 }, { press: "PageDown", pause: 5000 }, { press: "PageDown", pause: 4000 }],
+      },
+    ],
+  },
+  {
+    file: "14-one-person-on-the-phone",
+    title: "14. A one-person business on the phone",
+    frame: "phone",
+    screens: [
+      ph("home", "Today, before the call", [["New job", "newjob"]], {
+        over: "Wednesday 9 December",
+        title: "2 jobs today",
+        sub: "Brightside Electrical",
+        sections: [
+          { head: "Today", count: 2, rows: [{ t: "Two ceiling fans to install", s: ["Tom Gallagher \u00b7 41 Wells Street, Newtown", "Done 9:40 am \u00b7 invoice sent, $396.00"], chev: true }, { t: "Oven circuit keeps tripping", s: ["Corner Bakehouse \u00b7 301 King Street, Newtown", "11 am to 1 pm"], chev: true }] },
+          { head: "Waiting on a customer", count: 1, rows: [{ t: "Switchboard upgrade", s: ["Priya Nair \u00b7 8 Station Street, Petersham", "Quote $2,840.00, sent Fri 4 Dec"], chev: true }] },
+          { head: "Owed to you", count: 2, rows: [{ t: "$1,145.00", s: ["2 invoices, the older due Fri 11 Dec"], chev: true }] },
+        ],
+        primary: "New job",
+      }),
+      ph("newjob", "New job, typed in after a call", [["Add job", "book"], ["\u2039 Today", "home"]], {
+        back: "Today",
+        title: "New job",
+        sections: [
+          {
+            head: "Customer",
+            rows: [
+              { o: "First name", need: "required", t: "Nick", plain: true },
+              { o: "Last name", need: "optional", t: "Papas", plain: true },
+              { o: "Mobile", need: "required", t: "0433 555 190", plain: true },
+              { o: "Address", need: "required", t: "14 Albion Street, Annandale", plain: true },
+            ],
+          },
+          { head: "The work", rows: [{ o: "The work", need: "required", t: "Two power points dead in the kitchen", plain: true }, { o: "Type of work", need: "required", t: "Fault finding", chev: true }] },
+          { head: "Price", rows: [{ t: "Call-out, then by the hour", s: ["$120.00, then $115.00 an hour"], tick: true }, { t: "Fixed price", s: ["One price, agreed before the visit"] }, { t: "Quote first", s: ["The customer accepts it before work starts"] }] },
+        ],
+        primary: "Add job",
+      }),
+      ph("book", "Book it into your own day", [["Book and text Nick", "booked"], ["\u2039 New job", "newjob"]], {
+        back: "New job",
+        title: "Book Nick Papas",
+        sub: "14 Albion Street, Annandale \u00b7 Two power points dead in the kitchen",
+        sections: [
+          { head: "When", rows: [{ t: "Today, 2 to 4 pm", s: ["After Corner Bakehouse, 9 min drive"], tick: true }, { t: "Tomorrow, 7 to 9 am", s: ["First job of the day"] }, { t: "Another time", chev: true }] },
+          { head: "Text to Nick", rows: [{ t: "Hi Nick, it's Mel from Brightside Electrical. You're booked for today 2 to 4 pm at 14 Albion Street. I'll text when I'm on the way.", plain: true, s: ["Saved message: Confirm the time"] }] },
+        ],
+        primary: "Book and text Nick",
+      }),
+      ph("booked", "Today, with the new job booked", [["Two power points dead in the kitchen", "onsite"]], {
+        over: "Wednesday 9 December",
+        title: "3 jobs today",
+        sub: "Brightside Electrical",
+        done: ["Nick Papas is booked for today, 2 to 4 pm", "Texted 10:22 am"],
+        sections: [
+          {
+            head: "Today",
+            count: 3,
+            rows: [
+              { t: "Two ceiling fans to install", s: ["Tom Gallagher \u00b7 41 Wells Street, Newtown", "Done 9:40 am \u00b7 invoice sent, $396.00"], chev: true },
+              { t: "Oven circuit keeps tripping", s: ["Corner Bakehouse \u00b7 301 King Street, Newtown", "11 am to 1 pm"], chev: true },
+              { t: "Two power points dead in the kitchen", s: ["Nick Papas \u00b7 14 Albion Street, Annandale", "2 to 4 pm \u00b7 call-out, then by the hour"], chev: true },
+            ],
+          },
+          { head: "Waiting on a customer", count: 1, rows: [{ t: "Switchboard upgrade", s: ["Priya Nair \u00b7 8 Station Street, Petersham", "Quote $2,840.00, sent Fri 4 Dec"], chev: true }] },
+        ],
+        primary: "Start driving to 301 King Street",
+      }),
+      ph("onsite", "On the job: what has been done so far", [["Quote for more work", "quote"], ["Finish and invoice", "invoice"]], {
+        back: "Today",
+        over: "Started 2:10 pm \u00b7 call-out, then by the hour",
+        title: "14 Albion Street, Annandale",
+        sub: "Nick Papas \u00b7 Two power points dead in the kitchen",
+        sections: [
+          { head: "Done so far", count: 3, rows: [{ t: "Call-out and first half hour", right: "$120.00", plain: true }, { t: "Labour", s: ["1 hour at $115.00 an hour"], right: "$115.00", plain: true }, { t: "Double power point", s: ["2 at $24.00"], right: "$48.00", plain: true }], foot: "$283.00 before GST" },
+          { rows: [{ t: "Add labour or a part", chev: true }, { t: "Photos", s: ["2 taken"], chev: true }, { t: "Quote for more work", s: ["The customer accepts it before you start it"], chev: true }] },
+        ],
+        primary: "Finish and invoice",
+      }),
+      ph("quote", "A quote written on site", [["Send quote to Nick", "accepted"], ["\u2039 14 Albion Street", "onsite"]], {
+        back: "14 Albion Street",
+        over: "Quote Q-0092 \u00b7 valid until 8 January 2027",
+        title: "Add a safety switch",
+        sub: "Nick Papas \u00b7 the kitchen circuit has none",
+        sections: [
+          { head: "The work", count: 2, rows: [{ t: "Safety switch, kitchen circuit", s: ["1 at $95.00"], right: "$95.00", plain: true }, { t: "Labour", s: ["30 minutes at $115.00 an hour"], right: "$57.50", plain: true }, { t: "Add a line", chev: true }] },
+          { rows: [{ t: "Subtotal", right: "$152.50", plain: true }, { t: "GST 10%", right: "$15.25", plain: true }, { t: "Total, including GST", right: "$167.75", plain: true, bold: true }] },
+          { head: "Deposit", rows: [{ t: "No deposit", s: ["Your usual is 10%. This work is done today."], chev: true }] },
+        ],
+        primary: "Send quote to Nick",
+      }),
+      ph("accepted", "The quote accepted, and the work added to the job", [["Finish and invoice", "invoice"]], {
+        back: "Today",
+        over: "Started 2:10 pm \u00b7 call-out, then by the hour",
+        title: "14 Albion Street, Annandale",
+        sub: "Nick Papas \u00b7 Two power points dead in the kitchen",
+        done: ["Nick accepted the quote, $167.75", "2:41 pm, by the link in the text"],
+        sections: [
+          {
+            head: "Done so far",
+            count: 5,
+            rows: [
+              { t: "Call-out and first half hour", right: "$120.00", plain: true },
+              { t: "Labour", s: ["1 hour at $115.00 an hour"], right: "$115.00", plain: true },
+              { t: "Double power point", s: ["2 at $24.00"], right: "$48.00", plain: true },
+              { t: "Safety switch, kitchen circuit", s: ["Quote Q-0092"], right: "$95.00", plain: true },
+              { t: "Labour", s: ["30 minutes, quote Q-0092"], right: "$57.50", plain: true },
+            ],
+            foot: "$435.50 before GST",
+          },
+          { rows: [{ t: "Add labour or a part", chev: true }, { t: "Photos", s: ["4 taken"], chev: true }] },
+        ],
+        primary: "Finish and invoice",
+      }),
+      ph("invoice", "The invoice, made from the job", [["Send invoice and get paid", "pay"], ["\u2039 14 Albion Street", "accepted"]], {
+        back: "14 Albion Street",
+        over: "Tax invoice INV-0318 \u00b7 9 December 2026",
+        title: "$479.05",
+        sub: "Nick Papas \u00b7 14 Albion Street, Annandale",
+        sections: [
+          {
+            rows: [
+              { t: "Call-out and first half hour", right: "$120.00", plain: true },
+              { t: "Labour", s: ["1 hour 30 minutes at $115.00 an hour"], right: "$172.50", plain: true },
+              { t: "Double power point", s: ["2 at $24.00"], right: "$48.00", plain: true },
+              { t: "Safety switch, kitchen circuit", s: ["1 at $95.00"], right: "$95.00", plain: true },
+            ],
+          },
+          { rows: [{ t: "Subtotal", right: "$435.50", plain: true }, { t: "GST 10%", right: "$43.55", plain: true }, { t: "Total, including GST", right: "$479.05", plain: true, bold: true }] },
+          { head: "Goes to", rows: [{ t: "Nick Papas", s: ["Text to 0433 555 190, with a link to pay"], plain: true }] },
+        ],
+        secondary: "Change the invoice",
+        primary: "Send invoice and get paid",
+      }),
+      ph("pay", "Get paid: the ways", [["Card on this phone", "tap"], ["\u2039 Invoice", "invoice"]], {
+        back: "Invoice",
+        over: "INV-0318 \u00b7 sent to Nick 3:02 pm",
+        title: "Get paid $479.05",
+        sub: "Nick Papas",
+        sections: [
+          { rows: [{ t: "Card on this phone", s: ["Nick taps a card or phone on yours"], chev: true }, { t: "Nick pays by the link", s: ["Already in the text. You are told when it is paid."], chev: true }, { t: "Cash", s: ["Record what you were given"], chev: true }, { t: "Bank transfer", s: ["Your account details are on the invoice"], chev: true }] },
+        ],
+        note: "Due in 7 days if it is not paid now.",
+      }),
+      ph("tap", "A card held to the phone (a stand-in for the phone's own card screen)", [["Card read (stand-in)", "paid"]], {
+        back: "Get paid",
+        title: "$479.05",
+        sub: "Hold the card near the top of this phone",
+        sections: [{ rows: [{ t: "Card read (stand-in)", s: ["The phone's own card screen shows here"], plain: true }] }],
+      }),
+      ph("paid", "Paid, and what is left to do", [["Back to today", "end"]], {
+        over: "INV-0318",
+        title: "Paid $479.05",
+        sub: "Card, 3:05 pm \u00b7 receipt texted to Nick",
+        sections: [
+          { head: "Still to do", count: 1, rows: [{ t: "Certificate of compliance", s: ["For the safety switch. Send to Nick and lodge it."], chev: true }] },
+          { head: "The job", rows: [{ t: "Two power points dead in the kitchen", s: ["Done 3:05 pm \u00b7 55 minutes on site"], chev: true }] },
+        ],
+        primary: "Back to today",
+      }),
+      ph("end", "Today, at the end of the day", [["New job", "newjob"]], {
+        over: "Wednesday 9 December",
+        title: "3 jobs done",
+        sub: "Brightside Electrical",
+        sections: [
+          { head: "Paid today", count: 1, rows: [{ t: "$479.05", s: ["Nick Papas, by card"], chev: true }] },
+          { head: "Owed to you", count: 3, rows: [{ t: "$1,541.00", s: ["3 invoices, the oldest due Fri 11 Dec"], chev: true }] },
+          { head: "Still to do", count: 1, rows: [{ t: "Certificate of compliance", s: ["Nick Papas \u00b7 safety switch"], chev: true }] },
+          { head: "Tomorrow", count: 2, rows: [{ t: "Safety switch test and tag", s: ["Helen Zhao \u00b7 6/12 Cavendish Street, Stanmore", "7 to 9 am"], chev: true }, { t: "Switchboard upgrade", s: ["Priya Nair \u00b7 waiting on the quote"], chev: true }] },
+        ],
+        primary: "New job",
+      }),
+    ],
+    recordings: [
+      {
+        name: "One person: a call becomes a booked job",
+        description: "Mel, an electrician working alone, takes a call, types the job into the phone, picks call-out and hourly, books it into the afternoon and texts the customer.",
+        size: "phone",
+        steps: [{ wait: 4000 }, { go: "New job", pause: 5000 }, { press: "PageDown", pause: 4000 }, { go: "Add job", pause: 6000 }, { go: "Book and text Nick", pause: 6000 }],
+      },
+      {
+        name: "One person: quote on site",
+        description: "On the job, the customer asks for a safety switch: Mel writes a quote on the phone, sends it, and the accepted work joins the job.",
+        size: "phone",
+        start: "onsite",
+        steps: [{ wait: 5000 }, { go: "Quote for more work", pause: 6000 }, { go: "Send quote to Nick", pause: 7000 }],
+      },
+      {
+        name: "One person: invoice and get paid",
+        description: "Mel finishes the job, the invoice is made from what was done, and the customer pays by card on the phone before Mel leaves.",
+        size: "phone",
+        start: "accepted",
+        steps: [{ wait: 4000 }, { go: "Finish and invoice", pause: 6000 }, { go: "Send invoice and get paid", pause: 5000 }, { go: "Card on this phone", pause: 3500 }, { go: "Card read (stand-in)", pause: 6000 }, { go: "Back to today", pause: 6000 }],
       },
     ],
   },

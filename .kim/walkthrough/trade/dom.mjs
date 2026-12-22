@@ -1010,3 +1010,266 @@ export function onTheWay() {
   again.textContent = "Directions";
   line.append(address, again);
 }
+
+// ---- A phone screen, drawn from the phone app's own parts ----
+
+// The one-person business has no phone screens on main. These are drawn here in the phone app's
+// look: every size, weight, colour, radius and padding is read from the parts of the page this
+// runs on (crew-app-transfer/transfers), so nothing is styled by eye.
+//   spec: { back, over, title, sub, sections: [{ head, count, rows: [{ t, s: [], right, chev, tick, red, small }] }],
+//           note, primary, secondary, done }
+export function phoneScreen(spec) {
+  const css = (el, props) => {
+    const c = getComputedStyle(el);
+    return props.map((p) => `${p.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}:${c[p]}`).join(";");
+  };
+  const TEXT = ["fontFamily", "fontSize", "fontWeight", "lineHeight", "color", "letterSpacing"];
+  const BOX = ["backgroundColor", "borderTopLeftRadius", "borderTopRightRadius", "borderBottomLeftRadius", "borderBottomRightRadius", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft"];
+  const title = H.el("Transfers");
+  const head = H.el("Transfers to receive");
+  const count = head.nextElementSibling ?? head;
+  const rowTitle = H.el("Warehouse to Van 1");
+  const rowSub = H.el("3 parts, 7 items");
+  let row = rowTitle;
+  while (!row.parentElement.textContent.includes("2 PVC trap 50 mm")) row = row.parentElement;
+  const card = row.parentElement;
+  const chevron = row.querySelector("svg")?.outerHTML ?? "";
+  const button = [...document.querySelectorAll("button")].find((b) => H.norm(b.textContent) === "New transfer");
+  const label = button.querySelector("div[dir=auto]") ?? button;
+  const s = {
+    title: css(title, TEXT),
+    head: css(head, TEXT),
+    count: css(count, TEXT),
+    rowTitle: css(rowTitle, TEXT),
+    rowSub: css(rowSub, TEXT),
+    card: css(card, BOX) + ";overflow:hidden;flex-shrink:0",
+    // A row's padding and the line between rows sit on inner parts of the app's row, so they are set here to match.
+    row: "padding:12px 16px",
+    line: "border-top:1px solid var(--border)",
+    button: css(button, [...BOX, "minHeight", "height"]),
+    label: css(label, TEXT),
+  };
+  const sub = `${s.rowSub};font-size:17px;line-height:22px`;
+  const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const rows = (list) =>
+    list
+      .map((r, i) => {
+        const right = r.right ? `<span style="${s.rowTitle};font-size:${r.big ? "17px" : "17px"};white-space:nowrap">${esc(r.right)}</span>` : r.tick ? `<span style="${s.rowTitle}">\u2713</span>` : r.chev ? chevron : "";
+        const over = r.o ? `<span style="${s.rowSub}">${esc(r.o)}${r.need ? ` <span style="opacity:.8">\u00b7 ${esc(r.need)}</span>` : ""}</span>` : "";
+        return `<div role="${r.plain ? "group" : "button"}" style="${s.row};${i ? s.line : ""};display:flex;align-items:center;gap:12px;${r.plain ? "" : "cursor:pointer"}"><span style="display:flex;flex-direction:column;gap:2px;flex:1;min-width:0">${over}<span style="${s.rowTitle};${r.bold ? "font-weight:700" : ""}">${esc(r.t)}</span>${(r.s ?? []).map((x) => `<span style="${s.rowSub}">${esc(x)}</span>`).join("")}${r.red ? `<span style="${s.rowSub};color:var(--destructive);font-weight:600">${esc(r.red)}</span>` : ""}</span>${right}</div>`;
+      })
+      .join("");
+  const sections = (spec.sections ?? [])
+    .map((x) => `${x.head ? `<div style="display:flex;gap:8px;align-items:baseline;margin-top:8px"><span style="${s.head}">${esc(x.head)}</span>${x.count != null ? `<span style="${s.count}">${esc(x.count)}</span>` : ""}</div>` : ""}<div style="${s.card};padding:0">${rows(x.rows)}</div>${x.foot ? `<div style="${s.rowSub}">${esc(x.foot)}</div>` : ""}`)
+    .join("");
+  const btn = (words, main) => `<button type="button" style="all:unset;box-sizing:border-box;${s.button};${main ? "" : "background-color:var(--muted);"}display:flex;align-items:center;justify-content:center;width:100%;cursor:pointer"><span style="${s.label};${main ? "" : "color:var(--foreground);"}">${esc(words)}</span></button>`;
+  const frame = document.getElementById("frame");
+  frame.innerHTML = `<div style="flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:20px 16px 16px;background:var(--background)">${spec.back ? `<button type="button" style="all:unset;${s.rowTitle};cursor:pointer;align-self:flex-start">\u2039 ${esc(spec.back)}</button>` : ""}<div style="display:flex;flex-direction:column;gap:2px">${spec.over ? `<span style="${s.rowSub}">${esc(spec.over)}</span>` : ""}<span style="${s.title}">${esc(spec.title)}</span>${spec.sub ? `<span style="${sub}">${esc(spec.sub)}</span>` : ""}</div>${spec.done ? `<div style="${s.card};${s.row};display:flex;flex-direction:column;gap:2px"><span style="${s.rowTitle};font-weight:700">${esc(spec.done[0])}</span><span style="${s.rowSub}">${esc(spec.done[1])}</span></div>` : ""}${sections}${spec.note ? `<div style="${s.rowSub}">${esc(spec.note)}</div>` : ""}</div>${spec.primary || spec.secondary ? `<div style="flex-shrink:0;display:flex;flex-direction:column;gap:8px;padding:12px 16px 16px;border-top:1px solid var(--border);background:var(--background)">${spec.secondary ? btn(spec.secondary, false) : ""}${spec.primary ? btn(spec.primary, true) : ""}</div>` : ""}`;
+}
+
+// ---- The schedule by crew ----
+
+// The owner chose one row per crew (2026-12-22). A crew is a van and the people in it, so an
+// apprentice who rides with someone no longer has a row that repeats every visit. The tabs read
+// "Week", "Day" and "To arrange".
+export function byCrew() {
+  for (const e of H.all("Day by person")) e.textContent = "Day";
+  // The week: a row was headed by a person, with the role and the van beside the name.
+  const subs = [...document.querySelectorAll("span, div, p")].filter((e) => !e.children.length && /^[A-Z][a-z, ]+ \u00b7 Van \d$/.test(H.norm(e.textContent)));
+  for (const sub of subs) {
+    const name = sub.previousElementSibling;
+    if (!name || name.children.length) continue;
+    const [role, van] = H.norm(sub.textContent).split(" \u00b7 ");
+    const who = H.norm(name.textContent);
+    if (role === "Apprentice") {
+      let block = sub.parentElement;
+      while (block.parentElement && !block.parentElement.textContent.includes("Dale Nguyen")) block = block.parentElement;
+      block.remove();
+      continue;
+    }
+    name.textContent = van;
+    sub.textContent = van === "Van 2" ? `${who}, ${role.toLowerCase()}, with Liam Kelly, apprentice` : `${who}, ${role.toLowerCase().replace(", ", " and ")}`;
+  }
+  // The day: a column was headed by a person, with the role under the name.
+  const vans = { "Sam Okafor": "Van 1", "Dale Nguyen with Liam Kelly": "Van 2", "Priya Shah": "Van 3" };
+  const leaves = [...document.querySelectorAll("span, div, p")].filter((e) => !e.children.length);
+  // A column's head is the smallest part around the name that also holds "First visit".
+  const column = (e) => {
+    let c = e.parentElement;
+    for (let i = 0; i < 3 && c && !/First visit/.test(c.textContent); i++) c = c.parentElement;
+    return c && /First visit/.test(c.textContent) && Object.keys(vans).filter((w) => c.textContent.includes(w)).length <= 2 ? c : null;
+  };
+  const heads = leaves.filter((e) => H.norm(e.textContent) in vans && column(e));
+  for (const name of heads) {
+    const who = H.norm(name.textContent);
+    const role = [...column(name).querySelectorAll("*")].find((e) => e !== name && !e.children.length && /^(Plumber|Gasfitter)/.test(H.norm(e.textContent)));
+    name.textContent = vans[who];
+    if (role) role.textContent = who.includes(" with ") ? "Dale Nguyen, plumber, with Liam Kelly, apprentice" : `${who}, ${H.norm(role.textContent).toLowerCase().replace(", ", " and ")}`;
+  }
+}
+
+// Usual hours in place of the roster (the owner, 2026-12-22): each person has usual hours, and a
+// day that differs is an exception. Runs on every page that names the roster. `spec.friday` says
+// whether Pat's one-off Friday morning is already added.
+export function usualHours(spec) {
+  const swap = {
+    Roster: "Hours",
+    "Add a shift": "Add an exception",
+    "Add shift and tell Pat": "Add exception and tell Pat",
+    "Shift added for Pat Marsh": "Exception added for Pat Marsh",
+    "Longer than rostered": "Longer than usual",
+    "Shorter than rostered": "Shorter than usual",
+    "As rostered": "As usual",
+    "Rostered that day": "Usual hours that day",
+    "Fri 11 Dec: you are on from 7:30 to 11:30 am at the warehouse.": "Fri 11 Dec: you are on from 7:30 to 11:30 am at the warehouse. That day only.",
+  };
+  for (const t of H.texts(document.body)) {
+    const v = H.norm(t.nodeValue);
+    if (v in swap) t.nodeValue = swap[v];
+    else if (/^Rostered \d/.test(v)) t.nodeValue = v.replace(/^Rostered/, "Usual hours");
+  }
+  // Team settings: nothing is offered or made ahead when hours are usual, so those two sentences go.
+  if (H.all("Team settings").some((e) => e.tagName === "H1")) {
+    for (const [starts, ends] of [["A shift can be offered and taken until", "before it starts."], ["Duty shifts are made", "ahead."]]) {
+      for (const span of H.all(starts)) {
+        let row = span.parentElement;
+        while (row && !H.norm(row.textContent).endsWith(ends)) row = row.parentElement;
+        if (row && H.norm(row.textContent).startsWith(starts)) row.remove();
+      }
+    }
+    const say = {
+      "Warn about shifts with nobody on them": "Warn about a duty with nobody on it",
+      "of the roster is approved on its own.": "of usual hours is approved on its own.",
+      "after the shift ends.": "after the day's hours end.",
+      "Before then, pay counts the roster.": "Before then, pay counts usual hours.",
+      "One-off shifts": "Exceptions only",
+    };
+    for (const t of H.texts(document.body)) if (H.norm(t.nodeValue) in say) t.nodeValue = say[H.norm(t.nodeValue)];
+  }
+  // Pat's usual week is 32 h, so last week's timesheet and its totals say so.
+  if (H.all("Timesheets to approve").length) {
+    const was = { "36 h": "32 h", "Usual hours 36 h": "Usual hours 32 h", "190 h": "186 h", "Usual hours 186 h": "Usual hours 182 h" };
+    for (const t of H.texts(document.body)) if (H.norm(t.nodeValue) in was) t.nodeValue = was[H.norm(t.nodeValue)];
+  }
+  const usual = {
+    "Sam Okafor": "usually Mon to Fri, 7 am to 3:30 pm",
+    "Dale Nguyen": "usually Mon to Fri, 7 am to 3:30 pm",
+    "Liam Kelly": "usually Mon to Wed and Fri, 7 am to 3:30 pm, TAFE on Thu",
+    "Priya Shah": "usually Mon to Fri, 7 am to 3:30 pm",
+    "Pat Marsh": "usually Mon to Thu, 7:30 am to 4 pm",
+    "Jo Marsh": "usually Mon to Fri, 8 am to 4:30 pm",
+  };
+  const friday = !!(spec && spec.friday);
+  const isCell = (e) => /\brounded-sm\b/.test(e.className) && /\bpx-2\b/.test(e.className) && /\bborder\b/.test(e.className);
+  const tafe = [...document.querySelectorAll("div")].find((e) => isCell(e) && H.norm(e.textContent) === "At TAFEAll day");
+  for (const name of [...document.querySelectorAll("span")]) {
+    const who = H.norm(name.textContent);
+    const role = name.nextElementSibling;
+    if (!(who in usual) || name.children.length || !role || !/ · \d+ h$/.test(H.norm(role.textContent))) continue;
+    const [job] = H.norm(role.textContent).split(" · ");
+    const hours = who === "Pat Marsh" ? (friday ? "36 h" : "32 h") : H.norm(role.textContent).split(" · ")[1];
+    role.textContent = `${job} · ${usual[who]} · ${hours} this week`;
+    role.className = role.className.replace(/\bw-\S+|\bshrink-0\b/g, "") + " min-w-0 flex-1";
+    if (who !== "Pat Marsh") continue;
+    const cols = [...name.parentElement.parentElement.querySelectorAll("div")].filter((e) => /\bflex-1\b/.test(e.className) && /\bmin-w-0\b/.test(e.className) && /\bw-fit\b/.test(e.className));
+    if (cols.length !== 5 || !tafe) continue;
+    const fri = cols[4];
+    const cell = [...fri.querySelectorAll("div")].find(isCell);
+    if (!friday) {
+      const off = tafe.cloneNode(true);
+      off.children[0].textContent = "Not working";
+      off.children[1].textContent = "Fridays";
+      if (cell) cell.replaceWith(off);
+      else (fri.firstElementChild || fri).appendChild(off);
+    } else if (cell) {
+      const last = cell.lastElementChild;
+      last.textContent = "4 h · this week only";
+      last.className = last.className.replace("text-muted-foreground", "text-foreground font-medium");
+    }
+  }
+  for (const day of H.all("Fri 11 Dec")) {
+    const sum = day.nextElementSibling;
+    if (sum && /^\d people, \d+ h$/.test(H.norm(sum.textContent))) sum.textContent = friday ? "6 people, 44 h" : "5 people, 40 h";
+  }
+}
+
+// A sheet of facts about one person, drawn from the open shift's sheet. `spec`: who, title, sub,
+// pairs [[label, words]], buttons [first, second].
+export function hoursSheet(spec) {
+  const sheet = document.querySelector("[data-slot=item-sheet]");
+  sheet.querySelector("[data-slot=sheet-title]").textContent = spec.title;
+  sheet.querySelector("[data-slot=sheet-description]").textContent = spec.sub;
+  const first = sheet.querySelector("dt").parentElement;
+  first.parentElement.replaceChildren(
+    ...spec.pairs.map(([t, d]) => {
+      const p = first.cloneNode(true);
+      p.querySelector("dt").textContent = t;
+      p.querySelector("dd").textContent = d;
+      return p;
+    }),
+  );
+  const buttons = [...sheet.querySelectorAll("[data-slot=sheet-footer] button")];
+  spec.buttons.forEach((words, i) => {
+    const t = H.texts(buttons[i]).find((x) => H.norm(x.nodeValue));
+    t.nodeValue = words;
+  });
+  if (spec.unpick) for (const c of document.querySelectorAll(".inset-ring")) c.className = c.className.replace("bg-accent border-foreground inset-ring inset-ring-foreground", "bg-card border-border");
+}
+
+// Change a person's usual hours: the Add a shift sheet with the day replaced by the days of the
+// week and the date the change starts from.
+export function changeUsual() {
+  const sheet = document.querySelector("[data-slot=item-sheet]");
+  sheet.querySelector("[data-slot=sheet-title]").textContent = "Change Pat Marsh's usual hours";
+  sheet.querySelector("[data-slot=sheet-description]").textContent = "Storeperson · now Mon to Thu, 7:30 am to 4 pm";
+  const field = (label) => H.up(H.el(label, sheet), (x) => x.dataset.slot === "field");
+  const set = (label, value) => (field(label).querySelector("[data-slot=select-value]").textContent = value);
+  const who = field("Who");
+  H.put("Who", "Days", who);
+  set("Days", "Mon, Tue, Wed, Thu, Fri");
+  const day = field("Day");
+  H.put("Day", "From", day);
+  set("From", "Mon 14 Dec");
+  set("Finishes", "4:00 pm");
+  set("Unpaid break", "30 min");
+  H.put("4 h paid", "8 h paid a day, 40 h a week", sheet);
+  const where = field("Where");
+  where.after(day);
+  H.put("Fri 11 Dec: you are on from 7:30 to 11:30 am at the warehouse. That day only.", "From Mon 14 Dec your usual hours are Monday to Friday, 7:30 am to 4 pm at the warehouse.", sheet);
+  H.put("Add exception and tell Pat", "Save and tell Pat", sheet);
+}
+
+// Add an exception: the Add a shift sheet, saying what the person usually does that day.
+export function exceptionSheet() {
+  const sheet = document.querySelector("[data-slot=item-sheet]");
+  const day = H.up(H.el("Day", sheet), (x) => x.dataset.slot === "field");
+  const hint = sheet.querySelector("[data-slot=field-description]").cloneNode(true);
+  hint.textContent = "Pat usually doesn't work Fridays.";
+  day.appendChild(hint);
+}
+
+// A business that works for more than one kind of business (agencies and builders): the tab under
+// People is "Accounts" and each row says its kind. With one kind, the tab is that kind's word.
+export function accountsByKind() {
+  H.puts([["Marsh Plumbing & Gas", "Corrigan Carpentry"], ["Jo Marsh", "Dee Corrigan"], ["JM", "DC"]]);
+  H.puts([["Agencies with overdue invoices", "Accounts with overdue invoices"], ["Agencies with nothing overdue", "Accounts with nothing overdue"], ["New agency", "New account"]]);
+  H.put("Agencies", "Accounts");
+  for (const place of ["Dulwich Hill · Nadia Haddad", "Newtown · Hannah Lim, Marcus Reid", "Leichhardt · Olivia Grant, Tom Petrakis"]) H.put(place, `Agency · ${place}`);
+  const builders = [
+    ["Calloway Homes", "Builder · Marrickville · Dean Calloway", "2 open work orders", "Owes $4,180.00", "Pays in about 28 days, terms 30 days"],
+    ["Tern Building Group", "Builder · Tempe · Rosa Lindqvist", "1 open work order", "Owes $0.00", "Pays in about 30 days, terms 30 days"],
+  ];
+  for (const heading of H.all("Accounts with nothing overdue")) {
+    const group = heading.parentElement.parentElement;
+    const model = H.rows(group).at(-1);
+    for (const b of builders) {
+      const row = model.cloneNode(true);
+      H.puts([["Belle & Hart Real Estate", b[0]], ["Agency · Leichhardt · Olivia Grant, Tom Petrakis", b[1]], ["3 open work orders", b[2]], ["Owes $851.50", b[3]], ["Pays in about 9 days, terms 14 days", b[4]]], row);
+      group.children[1].appendChild(row);
+    }
+    H.fixLines(group);
+    const badge = heading.parentElement.querySelector("[data-slot=badge]");
+    if (badge) badge.textContent = "4";
+  }
+  for (const c of document.querySelectorAll("[data-slot=page-count]")) c.textContent = "5";
+}

@@ -32,17 +32,51 @@ Given by voice during the walkthrough, and applied to everything below.
 
 What this changed here: flow 1 is redrawn (below), the Build link is gone from every screen, and
 every question that was marked for the first customer now has a default, and a setting where
-businesses differ. Only product choices are left for the owner; they are listed at the end.
+businesses differ. The product choices that were left are settled; see "The product choices, settled 22 December".
+
+## The product choices, settled 22 December
+
+Seven were put to the owner and he said yes to all of them. Five were not put to him: those are
+my picks, not his, and stand until he says otherwise.
+
+| # | Choice | Decided | Whose |
+| --- | --- | --- | --- |
+| 1 | What to call a business that orders work | The tab under People is named for the kinds the business has: "Agencies", "Builders", or "Accounts" with more than one kind. Householders stay under People as customers. | Mine, not put to the owner |
+| 2 | Two job lists or one | Two tabs (Work orders, Customer jobs) where a business has both kinds of work. One list called Jobs where it has only customers. | Mine, not put to the owner |
+| 3 | Where the office arranges times | The job lists are where the work is done from. "To arrange" on Schedule is a view of the same rows, in the same words. | Mine, not put to the owner |
+| 4 | The schedule by person or by crew | One row per crew, the people named on it. | The owner |
+| 5 | Jobs that run for days | In the first version. | The owner |
+| 6 | One person with no office | The phone does the office's work: add a job, book, quote, invoice, take payment. Built ahead of the storeperson's screens. | The owner |
+| 7 | Route planning | A bought service, off by default. None is chosen yet; three are compared under "Route planning services". | The owner |
+| 8 | Orders to suppliers | Later. Materials bought for a job come first. | The owner |
+| 9 | The accounts package and payroll | Xero first, then MYOB. Payroll is left to them. | The owner |
+| 10 | Usual hours or a roster | Each person's usual hours, with exceptions. The roster screens are replaced. | The owner |
+| 11 | Today and Ask AI in the top bar | Today stays. Ask AI is off until it is drawn for Tradies. | Mine, not put to the owner |
+| 12 | One press that tells several people | Book and Move keep "Who is told" as a short list of names. Each name opens that person's conversation with the text in place. | Mine, not put to the owner |
+
+What these changed in the mock-ups, all drawn 22 Dec:
+
+- **Flow 14 is new**: a one-person business on the phone, from the call to the money (choice 6).
+- **The schedule is by crew**, for the week and the day (choice 4). Flow 3.
+- **Hours replaces Roster** on the Team pages: usual hours, and an exception for one day (choice
+  10). Flow 12. "Add a shift" was approved as drawn before this choice, so "Add an exception" is
+  the same sheet with the new words, not a new design.
+- **"Accounts"** for a business with two kinds of business ordering work (choice 1). Flow 13.
+- **Ask AI is off every screen** (choice 11).
+- Choices 2 and 3 were already drawn that way. Choice 12 changes no screen: the sheets keep "Who
+  is told" as drawn, and opening a name's conversation is left for the build.
 
 ## How it is set up
 
-- **13 flows, 13 click-throughs.** Each click-through is one page under
+- **14 flows, 14 click-throughs.** Each click-through is one page under
   `.kim/mockups/trade/walkthrough/`, made from the trade mock-up pages already on `main` (the 367
   pages under `.kim/mockups/trade/`), so the screens are the ones the code draws.
 - **Screens no page draws yet** (a quote, a customer's job, the new settings) are made from the
   same pages' own parts: `.kim/walkthrough/trade/dom.mjs` takes a page, and moves, copies and
   rewords its rows, fields and cards in a browser. Nothing is styled by hand. They are pictures of
   what to build, not built screens, and each is marked **Drawn 22 Dec** below.
+- **Phone screens no page draws** (flow 14) are made by `phoneScreen` in `dom.mjs`, from the crew
+  app page's own row, card, heading and button styles.
 - **The strip across the top** of a click-through is not part of the product. It names the flow and
   the screen, and its numbers jump to a screen. Buttons and rows on the screen go where the real
   ones would. The arrow keys step through the screens; Page Down scrolls an open panel.
@@ -57,7 +91,8 @@ businesses differ. Only product choices are left for the owner; they are listed 
 
 **The marks on each line**
 
-- **Tim**: a product choice only the owner can make. All of them are gathered at the end.
+- **Tim**: a product choice only the owner can make. All twelve are in the table near the top,
+  each with what was decided and by whom.
 - **Set**: settled here, with the default the product ships with and, where businesses differ,
   the setting that changes it. These were the questions held for the first customer. A default is
   my judgement unless the line names where it came from.
@@ -183,7 +218,7 @@ judgement except where the table above gives a source for the choice existing at
 | --- | --- | --- | --- |
 | 1 | Work comes in: work orders and customer jobs | Office | A real estate work order arrives · Type in a work order · Customer jobs · Add a customer job · Send a quote · A variation on a quoted job |
 | 2 | Arrange a time and book the visit | Office | Text a tenant for a time · The tenant is not answering · Book the visit · A gas job needs a gasfitter · Book two days for a bigger job · Someone else booked the crew first |
-| 3 | The week, and moving a visit | Office | The week by person · A tenant asks to move a visit · The job before ran over · Someone is off sick |
+| 3 | The week, and moving a visit | Office | The week by crew · A tenant asks to move a visit · The job before ran over · Someone is off sick |
 | 4 | The crew's day on the phone | Crew | Sam's day on the phone · Use a part on a job · Running late · The office adds a visit |
 | 5 | A job goes over the spending limit | Office | Ask the agency to go over the limit · Chase an approval · Booking is refused until the agency answers |
 | 6 | Job report and invoice | Office | Send the job report · Send the invoice · Invoice a quoted job · The invoice waits for its job report · The invoice is over what the agency approved |
@@ -192,12 +227,14 @@ judgement except where the table above gives a source for the choice existing at
 | 9 | Stock in the office | Office | Find a part across the warehouse and vans · Restock a van · Ask for more than a van has · Check a stocktake difference |
 | 10 | Stock in the van | Crew | Receive parts into the van · Send parts to another van · Ask the warehouse for parts |
 | 11 | The storeperson's phone | Storeperson | Load a van from the warehouse · Receive a delivery · Count a van · The warehouse's stock on the phone |
-| 12 | The team: roster, timesheets, time off | Office | Add a shift · Approve a timesheet · Approve time off · A shift on a TAFE day is refused |
-| 13 | Properties and the settings pages | Office | A property and its repeat fault · Jobs settings · An electrician with no agency work · Stock settings · Team settings |
+| 12 | The team: usual hours, timesheets, time off | Office | Usual hours for the week · Add an exception · Approve a timesheet · Approve time off · An exception on a TAFE day is refused |
+| 13 | Properties and the settings pages | Office | A property and its repeat fault · Jobs settings · Agencies and builders in one list · An electrician with no agency work · Stock settings · Team settings |
+| 14 | A one-person business on the phone | Owner, alone | One person: a call becomes a booked job · One person: quote on site · One person: invoice and get paid |
 
-54 recordings. Flows 1 to 7 are one job from the first word of it to the money in the bank, in the
+59 recordings. Flows 1 to 7 are one job from the first word of it to the money in the bank, in the
 order the office meets them. Route planning (8) and stock (9 to 11) come after, because a job can
-be run without them and many trades never turn them on. The team and the set-up pages are last.
+be run without them and many trades never turn them on. The team and the set-up pages
+follow. Flow 14 is the same job from the call to the money for a business of one, all on the phone.
 
 The example business in every flow but one is a plumber with agency work, because that is the
 business the pages on `main` were drawn for. The last screen of flow 13 is an electrician with no
@@ -207,14 +244,15 @@ agency work, to show the same product without it.
 
 These are not repeated under each screen.
 
-1. **The Build link is off.** **Drawn 22 Dec**: it is gone from every screen. **Today** and **Ask
-   AI** are still there; neither is drawn for Tradies. **Tim**
+1. **The Build link is off.** **Drawn 22 Dec**: it is gone from every screen. **Ask AI** is off
+   too (my pick, choice 11), and gone from every screen. **Today** stays; it is not drawn for
+   Tradies yet.
 2. **"Across the business" (People, Payments, Reports, Settings) is in every menu and none of the
    four is drawn for Tradies.** **Missing**
 3. **The Schedule tabs read "Week", "Day by person" and "To arrange".** The design's own notes say
    "Week by person", "Day by van" and "Visits to arrange", and the page under "To arrange" is titled
-   "Visits to arrange". **Set**: the tabs are "Week", "Day" and "To arrange"; who the rows are
-   (people or crews) is the owner's choice 4 at the end. **Fault** until then.
+   "Visits to arrange". **Drawn 22 Dec**: the tabs are "Week", "Day" and "To arrange", and the rows are
+   crews (the owner, choice 4).
 4. **The same job changes between screens of one flow.** The pictures were drawn one at a time, so
    the visit you open is not always the one that moves. Each case is noted where it happens. **Fault**
 5. **A sent text or email shows "Undo".** It is held for 5 seconds and then goes. **Set**: kept,
@@ -326,7 +364,7 @@ names.
   get the text".** One press there tells two or three people at once (the tenant, the property
   manager, the crew). The approved design covers one person and many people getting the same
   text, not one act that tells different people different things. This needs a decision in the
-  message writer's design before it is drawn; it is the owner's choice 12 at the end.
+  message writer's design before it is drawn; it is choice 12 (my pick: the sheets keep "Who is told").
 - **Tenant texted, with undo** (flow 1) and the visit booked and moved toasts show no text, only
   that it went.
 - **The quote and the invoice sent by text** (flows 1 and 6) show who it goes to, not the text.
@@ -451,7 +489,7 @@ flow 13).
 **Customer jobs** (`customer-jobs/customer-jobs`) **Drawn 22 Dec**
 - Six groups, to match Work orders: New enquiries, To quote, Quote sent, To book, Visit booked, Work done, to invoice.
 - Every row says how it is priced or what has been paid: "Call-out, then by the hour", "Fixed price, $285.00", "Quote to write", "$2,310.00, no answer yet", "$1,180.00, deposit paid", "$3,360.00 of $8,400.00 paid".
-- The tab name "Customer jobs". **Tim** (choice 1)
+- The tab name "Customer jobs". **Set**: kept; with no work orders the one list is "Jobs" (my pick, choice 2).
 - A job that runs for weeks sits in "Visit booked" with its stage. **Set**: enough for the first version; a seventh group "Work under way" if the owner takes on project trades (choice 5).
 
 **New customer job, with the three ways to price it** **Drawn 22 Dec**
@@ -498,7 +536,7 @@ themselves, a site supervisor, or nobody. A visit is a window, an exact time, or
 licence is whatever the type of work names.
 
 **Visits to arrange** (`arrange-access/visits-to-arrange-no-visit-open`)
-- This is the third tab of Schedule. The same people are also rows on Work orders and Customer jobs. **Tim** (choice 3)
+- This is the third tab of Schedule. The same people are also rows on Work orders and Customer jobs. **Set**: the job lists are where the work is done from, and this tab is a view of the same rows in the same words (my pick, choice 3).
 - The groups here say "Not contacted", "Texted, no answer yet"; Work orders says "Order received", "Waiting on tenant". **Fault**: one set of words.
 - Tenants and customers are in one list. **Set**: right; it is everyone a time is being arranged with.
 
@@ -558,7 +596,7 @@ licence is whatever the type of work names.
 
 Click-through: `.kim/mockups/trade/walkthrough/03-the-week-and-moving-a-visit.html`
 
-Recordings: **The week by person** · **A tenant asks to move a visit** · **The job before ran over** · **Someone is off sick**
+Recordings: **The week by crew** · **A tenant asks to move a visit** · **The job before ran over** · **Someone is off sick**
 
 **Where it assumed one way of working.** Short visits in windows, several a day for each person. A
 painter's week is one job across five days; a builder's is three crews on two sites.
@@ -566,8 +604,10 @@ painter's week is one job across five days; a builder's is three crews on two si
 **What it needs for every trade.** A visit that fills whole days drawn as one bar across them. Rows
 that can be people or crews. The texts about a move written for a customer as well as a tenant.
 
-**Schedule: the week by person** (`schedule/schedule-week`)
-- Liam's row repeats Dale's visits, since he rides with Dale. By person, or by crew? **Tim** (choice 4)
+**Schedule: the week by crew** (`schedule/schedule-week`)
+- **Drawn 22 Dec** (the owner, choice 4): one row per crew. The row is headed with the crew's name ("Van 2") and under it who is on it ("Dale Nguyen, plumber, with Liam Kelly, apprentice"). Liam's own row, which repeated Dale's visits, is gone. The day has one column per crew, headed the same way.
+- A crew is a vehicle with the people usually on it. A person with no vehicle (a painter on one site) is a crew of one, and the row carries the person's name. **Set**
+- Who is on a crew on a given day follows usual hours and exceptions (flow 12): when Liam is at TAFE, Thursday's Van 2 is Dale alone. **Missing** on the block itself.
 - A visit shows its window and suburb, not the customer or the address. **Set**: the suburb and the type of work on the block; the rest when it is opened.
 - Visits are pressed, not dragged. **Set**: dragging is added; pressing stays for the phone. The market list calls a drag-and-drop schedule standard.
 - No map. **Missing**; it comes with flow 8's map service.
@@ -633,7 +673,7 @@ and "finish". There is no way here to be a sole trader.
 - **The job recorded on site**: photos, notes, a checklist, time, the customer's signature. **Missing**, and every office screen assumes it arrives.
 - **"It will cost more"**: a price and photos sent to the office, which starts flow 5 or a variation. **Missing**
 - **A quote on site**, and **an invoice and a card payment on site** when the job is done. The market list has both as standard. **Missing**
-- **One person with no office**: the phone has to add a job, book it, quote, invoice and take payment. **Tim** (choice 6)
+- **One person with no office**: the phone has to add a job, book it, quote, invoice and take payment. **Drawn 22 Dec** as flow 14 (the owner, choice 6).
 - **A day on one site**: no drive, no window; the same screen with the job's stage and what is to be done today. **Missing**
 - **Something bought on the way**: supplier, what, cost and a photo of the receipt, put on the job at cost plus the business's markup. **Missing**
 - **A certificate** where the type of work needs one (an electrician's in NSW goes to the customer and the regulator within 7 days). **Missing**; first a tick and a number, lodging later.
@@ -781,7 +821,7 @@ only to those who want it.
 - "Due 7 January 2027, 30 days" from the agency's own terms. **Set**: each such business has its own terms; the business's default is 14 days.
 - Pay by bank transfer only. **Set**: bank details on every invoice, and a card link when online payment is on. On for customers, off for businesses on account, each changeable.
 - "Change the invoice" has no screen. **Missing**
-- Nothing about an accounts package. Xero and MYOB are expected by everyone (market list). **Tim** (choice 9: when)
+- Nothing about an accounts package. Xero and MYOB are expected by everyone (market list). **Set**: Xero first, then MYOB, payroll left to them (the owner, choice 9).
 
 **The last invoice of a quoted job, the deposit taken off** **Drawn 22 Dec**
 - The quote's lines, the total, "Deposit paid 9 December 2026", and "To pay". Sent to the customer with a card link.
@@ -841,7 +881,7 @@ transfer weeks later. A householder who has not paid has no screen, and nor does
 - "Receipt emailed". **Set**: a setting; on for card payments, off for businesses on account.
 
 **Agencies** (`agencies/agencies`)
-- A second tab under People, not agreed. **Tim** (choice 1)
+- A second tab under People. **Set**: kept, named for the kinds the business has; "Accounts" with more than one kind is drawn in flow 13 (my pick, choice 1).
 - On this page the menu loses Jobs' own entries. **Fault**
 - "Pays in about 47 days, terms 14 days." **Set**: kept.
 
@@ -877,9 +917,9 @@ visits in time order, and nothing is "sent". With it on, the flow stands as draw
 business's own name for a vehicle.
 
 For all of this flow: **nothing exists behind it.** No vehicle record, no map service, no stage.
-The numbers come from a made-up model. Buy a route service or build one. **Tim** (choice 7)
+The numbers come from a made-up model. Bought, not built (the owner, choice 7); the services are compared under "Route planning services".
 
-**Schedule: the day by person** (`schedule/b-day-one-column-per-person`)
+**Schedule: the day, one column per crew** (`schedule/b-day-one-column-per-person`)
 - "Plan tomorrow's runs" is the way in. **Set**: any day can be planned, at any time, and planned again.
 
 **Tomorrow's visits, before the runs are planned** (`plan-the-day/tomorrows-visits-before-the-runs-are-planned`)
@@ -921,7 +961,7 @@ parts, and a business big enough to count them. That is a plumber or electrician
 **What it needs for every trade.**
 - **To be off.** Painters, landscapers, builders and most sole traders buy for each job. **Set**: Stock is a setting, off by default; with it off the Stock menu, the phone's stock tabs and the storeperson's screens are gone.
 - **Materials bought for a job** without any stock: a purchase with its supplier, cost and receipt, put on the job (flow 4). This is what every trade needs, stock or not. **Missing**
-- **Orders to suppliers.** "Deliveries due" (flow 11) needs them, and the market list has them as standard. **Missing**. **Tim** (choice 8: first version or later)
+- **Orders to suppliers.** "Deliveries due" (flow 11) needs them, and the market list has them as standard. **Missing**. **Set**: later (the owner, choice 8).
 - **The business's own places**: "Warehouse" and "Van 1" are names. A shed, a ute, a trailer and a site container are all stock places. **Set**.
 - **No storeperson**: anyone can be given the storeperson's screens; in a small business it is the owner.
 
@@ -1067,41 +1107,62 @@ person, not to a job title, so the owner or the office can have them beside thei
 
 ---
 
-## 12. The team: roster, timesheets, time off
+## 12. The team: usual hours, timesheets, time off
 
 Click-through: `.kim/mockups/trade/walkthrough/12-the-team.html`
 
-Recordings: **Add a shift** · **Approve a timesheet** · **Approve time off** · **A shift on a TAFE day is refused**
+Recordings: **Usual hours for the week** · **Add an exception** · **Approve a timesheet** · **Approve time off** · **An exception on a TAFE day is refused**
 
-Not redrawn on 22 Dec.
+**Redrawn 22 Dec** (the owner, choice 10): each person has usual hours, and a day that differs is
+an exception. The menu says "Hours" where it said "Roster". These were the Rostering pack's
+screens, built for a gym that fills shifts; a trade crew works the same hours every week.
 
-**Where it assumed one way of working.** These are the Rostering pack's screens, built for a gym
-that fills shifts. A trade crew works the same hours every day.
-
-**What it needs for every trade.** **Set**: each person has usual hours, and the week shows only
-what differs from them: time off, a training day, a Saturday, who is on call. The roster of shifts
-stays as a setting for businesses that run on-call or shift work (after-hours plumbers and
-electricians do). Redrawing the week that way is **Missing**. **Tim** (choice 10: agree before it
-is drawn, since it replaces built screens)
+**How it works.**
+- **Usual hours** belong to the person: the days, the start and finish, the unpaid break and where
+  they work. They are set once, when the person is added, and changed from a date ("From Mon 14
+  Dec"). The person is told.
+- **An exception** is one day with different hours: an extra morning, an early finish, a Saturday.
+  It is for that day only, and the person is told. The week marks it "this week only".
+- **A day not worked** is time off, not an exception. Time off already has its own list, sends the
+  day's visits back to be arranged, and has kinds (annual leave, sick, TAFE). One place for a day
+  off keeps the two from disagreeing. (My decision; it was not put to the owner.)
+- **A training day** (Liam's Thursdays at TAFE) is part of usual hours, and hours cannot be given
+  on it.
+- Nothing is offered, taken or made ahead, so Team settings loses those two sentences.
+- A business that runs on-call or shift work can still turn the roster on. That is a setting, off
+  by default, and is not drawn.
 
 **Team home** (`team-home/team-home`)
 - Time off to answer, timesheets to approve, who is away. **Set**: kept.
 
-**Roster: the week** (`roster/roster-week`)
-- Every cell says "7 am to 3:30 pm, Van 1, 8 h". See above.
-- The schedule (flow 3) already has a row for each person for the same week. **Set**: with usual hours, the schedule is the one week grid; Team shows exceptions.
+**Hours: the week** (`roster/roster-week`, redrawn)
+- Each person's line says the job, the usual hours and this week's total: "Storeperson · usually Mon to Thu, 7:30 am to 4 pm · 32 h this week".
+- A day the person does not usually work reads "Not working". A training day reads "At TAFE".
+- The button is "Add an exception". Pressing a person's name opens their usual hours.
+- Every usual day still shows as a full cell, so the week is mostly the same line repeated. **Set**: fine for the first version; the build can quieten usual days so the exceptions stand out.
 
-**Add a shift**, **Shift added, with undo** (`roster/…`)
-- A shift has an unpaid break, so 7 to 3:30 is 8 hours paid. **Set**: the break is a setting, 30 minutes.
+**One person's usual hours** (`roster/a-shift-open`, redrawn)
+- The days in groups ("Monday to Thursday, 7:30 am to 4 pm"), the break, the paid hours a week, and this week's exceptions. Two buttons: "Change usual hours" and "Add an exception".
 
-**A shift, open** (`roster/a-shift-open`)
-- Shows the visits booked that day. Fine.
+**Change a person's usual hours** (`roster/add-a-shift`, redrawn)
+- Days, start, finish, break, where, and the date it starts from. The person is told in one text.
+- One set of hours for the days chosen. A person with different hours on different days (a half day on Fridays) needs a second line. **Missing**
+
+**Add an exception** (`roster/add-a-shift`, the approved "Add a shift" with new words)
+- Under the day it says what the person usually does that day ("Pat usually doesn't work Fridays.").
+- The text to the person ends "That day only."
+
+**Exception added, with undo** (`roster/shift-added-with-undo`, redrawn)
+- Pat's Friday reads "7:30 to 11:30 am, 4 h · this week only", and the week's total goes from 32 h to 36 h.
+
+**One day, open** (`roster/a-shift-open`, redrawn)
+- The hours, "as usual" or not, the break, and the visits booked that day. Buttons: "Add an exception" and the person's usual hours.
 
 **Refused: Liam is at TAFE that day** (`roster/refused-liam-is-at-tafe-that-day`)
-- Refused, not warned. **Set**: refused; the training day is changed on the person if it moved.
+- Refused, not warned. **Set**: refused; the training day is changed in his usual hours if it moved.
 
 **Timesheets** (`time/timesheets`)
-- Sorted into longer than usual, shorter, as usual. **Set**: kept.
+- Sorted into longer than usual, shorter than usual, as usual, each against the person's usual hours with that week's exceptions. **Drawn 22 Dec** in those words.
 - Jo has no timesheet. **Set**: "records time" is set for each person; an office person on a salary is off.
 - The crew's phone has no way to record time. **Missing**. **Set**: the day's time comes from the visits (driving and on site), and the person corrects it at the end of the day.
 - Time on a job is not joined to the job's labour on the invoice. **Missing**; an hourly job's invoice needs it (flow 6).
@@ -1128,7 +1189,7 @@ is drawn, since it replaces built screens)
 
 Click-through: `.kim/mockups/trade/walkthrough/13-properties-and-settings.html`
 
-Recordings: **A property and its repeat fault** · **Jobs settings** · **An electrician with no agency work** · **Stock settings** · **Team settings**
+Recordings: **A property and its repeat fault** · **Jobs settings** · **Agencies and builders in one list** · **An electrician with no agency work** · **Stock settings** · **Team settings**
 
 **Where it assumed one way of working.** Properties were rentals, each with a tenant, a landlord
 and an agency. Jobs settings had an agency's rules and a plumber's three prices.
@@ -1138,7 +1199,7 @@ are where a business says which trade it is and how it works; that is the table 
 this page.
 
 **Properties** (`properties/properties`)
-- Under Jobs in the menu, and grouped by agency. **Set**: it lists every address the business has worked at. A rental shows its tenant, landlord and agency; a customer's own place shows the customer. Where it sits and what it is called is **Tim** (choice 2).
+- Under Jobs in the menu, and grouped by agency. **Set**: it lists every address the business has worked at. A rental shows its tenant, landlord and agency; a customer's own place shows the customer. It stays "Properties" under Jobs (my pick, choice 2).
 - "Repeat faults · 2". **Set**: a repeat is the same type of work at the same address within 12 months (a setting).
 
 **One property** (`properties/one-property`)
@@ -1167,6 +1228,11 @@ this page.
 - A second business, Bright Spark Electrical. No Work orders tab, no Properties in the menu, the menu item and the page are "Jobs", the button is "New job".
 - The same six groups and the same ways to price, with an electrician's work: a fault at call-out and hourly, ceiling fans at a fixed price, a switchboard to quote, a two-day job booked.
 
+**A carpenter who works for agencies and builders: the tab is Accounts** **Drawn 22 Dec** (my pick, choice 1)
+- A third business, Corrigan Carpentry. The tab under People is "Accounts", the button is "New account", and each row starts with its kind: "Agency · Newtown", "Builder · Marrickville".
+- With one kind the tab is that kind's word, as Marsh's "Agencies" is. The kinds come from Jobs settings ("Other businesses order work from us").
+- A builder's terms differ from an agency's (payment claims, retention). **Missing**; it is later in the build plan.
+
 **Stock settings** (`stock-settings/stock-settings`)
 - The Warehouse is at "22 Carrington Road" here and "14 Sydenham Road" everywhere else. **Fault**
 - "212 parts" in the Warehouse; the Stock table shows 17. **Fault**
@@ -1175,8 +1241,69 @@ this page.
 - A van has a make and a number plate here. Nothing else uses them.
 
 **Team settings** (`team-settings/team-settings`)
-- "A shift can be offered and taken", "Duty shifts are made 8 weeks ahead", "5 checks": the gym's rostering words. **Fault** for Tradies; see flow 12.
+- **Drawn 22 Dec**: the section is "Hours". "A shift can be offered and taken" and "Duty shifts are made 8 weeks ahead" are gone, and the other sentences say "usual hours" where they said "the roster".
+- "5 checks" on a duty is still the gym's word. **Fault**
 - "Staff record the time they work in the app": the crew app has no such screen. **Missing**
+
+---
+
+## 14. A one-person business on the phone
+
+Click-through: `.kim/mockups/trade/walkthrough/14-one-person-on-the-phone.html`
+
+Recordings: **One person: a call becomes a booked job** · **One person: quote on site** · **One person: invoice and get paid**
+
+**New 22 Dec** (the owner, choice 6). Mel is an electrician who works alone, as Brightside
+Electrical. There is no office and no desk. Everything in flows 1 to 7 that the office does, Mel
+does on the phone, between jobs. The screens are drawn from the crew app's own parts.
+
+**What is the same as the office.** The same job, the same three ways to price it, the same quote
+and deposit rules, the same invoice, the same saved messages. Only the size of the screen differs.
+
+**What a business of one does not see.** No crews to choose (every visit is Mel's), no "Who is
+told" beyond the customer, no work orders unless agencies are switched on, no timesheets, no stock
+places beyond the van.
+
+**Today, before the call**
+- Three groups: today's jobs in time order, jobs waiting on a customer (a quote sent), and what is owed. One button: "New job".
+- This is the crew's "My day" with the office's two lists folded in. **Set**: for a business of one it is the first screen; with more people, a person who also runs the office sees it and the crew sees "My day".
+
+**New job, typed in after a call**
+- First name, Last name, Mobile, Address, The work, Type of work, each marked required or optional, then the way it is priced: call-out then by the hour, fixed price, or quote first.
+- A customer who has rung before is found by the mobile number as it is typed. **Missing**
+- Dictating the job in place of typing it. **Set**: later.
+
+**Book it into your own day**
+- Two times are offered from the gaps in Mel's own day, with the drive from the job before, and "Another time".
+- The text to the customer is the saved message "Confirm the time", shown before it is sent. One press books and texts.
+- A job that runs for days is booked the same way from "Another time" (days, not a window). **Missing** on the phone; the office sheet is drawn in flow 2.
+
+**Today, with the new job booked**
+- The job is in its place in the day, and the top of the screen says it is booked and texted.
+
+**On the job**
+- What has been done so far, each line priced: the call-out, labour, parts. "Add labour or a part", "Photos", "Quote for more work".
+- Labour is typed in. **Set**: it comes from the time on site (Arrived to Finish), and Mel corrects it.
+
+**A quote written on site**
+- Lines, GST and the total, and the deposit ("No deposit. Your usual is 10%. This work is done today.").
+- Sent by text with a link. The customer accepts on their own phone, standing next to Mel.
+- A quote for a job not started is written from the job in the same way, and waits under "Waiting on a customer".
+
+**The quote accepted**
+- The quote's lines join the job, marked with the quote's number. The top of the screen says when and how it was accepted.
+
+**The invoice, made from the job**
+- Every line already recorded, labour added up, GST, the total, and who it goes to. "Change the invoice" before it is sent.
+
+**Get paid: the ways**
+- Card on this phone, the link in the text, cash, bank transfer. "Due in 7 days if it is not paid now."
+- **Card on this phone** is the phone's own card reader screen (Tap to Pay), drawn as a plain stand-in. It needs the payments provider's phone kit and the card schemes' approval for each phone model. If that slips, the link in the text is the way to be paid on the spot.
+
+**Paid, and what is left to do**
+- The receipt is texted. One thing is left: the certificate of compliance for the safety switch. **Set**: a type of work that needs a certificate adds it to the job when the work is done.
+
+**Not drawn for one person yet.** Chasing an unpaid invoice from the phone; the price list; setting the business up on the phone (trade, prices, bank details, logo); a multi-day job on the phone; the accounts package connection (it is set up once on the web).
 
 ---
 
@@ -1189,28 +1316,135 @@ Not on any screen, and a trade business will look for it. The first four are nee
 3. **Writing a quote:** lines from the price list, options to choose from, stages. Only the finished quote is drawn.
 4. **Setting the business up:** the trade, the address work orders are forwarded to, the text sender, the bank details and logo on an invoice, the accounts package.
 5. **An estimate** that is not a fixed price, with the point where the customer is asked.
-6. **Paying on the spot** by card on the phone.
+6. **Paying on the spot** by card on the phone. **Drawn 22 Dec** in flow 14, with a stand-in for the card screen.
 7. **Materials bought for a job**, and **orders to suppliers**.
-8. **A job that runs for days** on the schedule and on the crew's phone.
+8. **A job that runs for days** on the schedule and on the crew's phone. In the first version (the owner, choice 5); still not drawn on either.
 9. **Repeat service visits** (a yearly gas heater service, monthly garden maintenance), and **what is fitted at a place**.
 10. **Certificates** where a type of work needs one.
 11. **Subcontractors**: giving part of a job to another business, and keeping their licence and insurance dates.
 12. **A map** anywhere: the schedule, the runs and the crew's day.
 13. **Retention and payment claims** for work under a builder.
 
-## What only the owner can choose
+## Route planning services
 
-Each one shapes many screens. My pick is given with it; none of them is held up on anyone else.
+The owner chose a bought service, off by default (choice 7). None is chosen or signed up to. The
+planner's job in flow 8: take tomorrow's visits, each with a window, a length and what licence it
+needs, and the crews with their hours and where they start, and give each crew a run in order.
 
-1. **What to call a business that orders work, and where it lives.** Today: "Agencies", a tab under People. My pick: the tab is named for the kinds the business has ("Agencies", "Builders", or "Accounts" when it has more than one kind), and householders stay under People as customers.
-2. **Two lists or one.** Today: Work orders and Customer jobs are tabs of one menu item, and Properties is its own item. My pick: keep the two tabs where a business has both kinds of work, one list called Jobs where it has only customers (drawn in flow 13), and rename Properties to "Places worked at" only if "Properties" reads wrong to a builder.
-3. **Where the office arranges times.** Work orders, Customer jobs and Visits to arrange all list the same people. My pick: the two job lists are where work is done from; "To arrange" stays as a view of the same rows on Schedule, with the same words.
-4. **The schedule by person or by crew.** An apprentice who rides with someone has a row of their own today. My pick: by crew, with the people named on the row.
-5. **Jobs that run for days.** Painters, builders and landscapers need them; plumbers and electricians can start without. Booking days and paying in stages are drawn. The schedule and the phone are not. My pick: in the first version, since "every trade" does not hold without it.
-6. **One person with no office.** Does the phone do the office's work (add a job, book, quote, invoice, take payment)? My pick: yes, and before the storeperson's screens.
-7. **Route planning:** buy a route service or build one. Off by default either way.
-8. **Orders to suppliers:** first version or later. My pick: later; materials bought for a job come first.
-9. **The accounts package and payroll:** which, and when. Every product has Xero and MYOB.
-10. **Usual hours in place of a roster** for Tradies' Team pages. My pick: yes.
-11. **Today and Ask AI** in a trade business's top bar.
-12. **One press that tells several people.** Booking or moving a visit texts the tenant, emails the property manager and tells the crew. The approved message writer shows one person's conversation. My pick: the sheet keeps "Who is told" as a short list of names, each opening that person's conversation with the text in place, and the tenant's text can be changed there before the press.
+| | Google Route Optimization | NextBillion.ai Route Optimization | Amazon Location (Optimize Waypoints) |
+| --- | --- | --- | --- |
+| Plans every crew at once | Yes (its Fleet Routing price applies from two vehicles) | Yes | No: one vehicle a request, up to 50 stops |
+| Time windows and visit length | Yes | Yes, and a window can be made soft | Yes, on its dearer "Premium" price |
+| A visit that needs a licence (gas, a second person) | Yes, by which vehicles may take a visit | Yes, "skills" on visits and vehicles | No; we would split visits between crews ourselves |
+| Crew hours and start points | Yes | Yes | Start and end only |
+| How it is charged | For each visit in a request; one price for a single vehicle, a dearer one for a fleet, less with volume | By vehicle, not by request (its own pages; prices on asking) | For each request, two prices |
+| What it adds for us | A second cloud account and its key | A new supplier and a contract | Nothing new: the host is moving to AWS |
+| Good fit | Flow 8 as drawn | Flow 8 as drawn, and service visits are what it is sold for | A sole trader or one van: "put my day in the best order" |
+
+How I would weigh them (not a choice):
+
+- **Flow 8 as drawn needs a planner for several crews at once**, which rules out Amazon's by
+  itself. It suits the business of one in flow 14 and costs nothing to connect.
+- **Google and NextBillion both do all of flow 8.** Google charges for each visit planned, so a
+  day planned three times costs three times. NextBillion charges by vehicle, which suits planning
+  again whenever something changes, but its price is not published.
+- **An open-source planner (VROOM, the engine behind openrouteservice) is a fourth way**: it is
+  free, handles windows, lengths and skills, and could run on our own AWS box. That is building
+  less than writing one, but it is ours to run, and it still needs road travel times from somewhere.
+- **Every one of them also needs each address as a point on a map** (geocoding), which is a
+  separate service and a separate price. Start driving (flow 4) hands the address to the phone's
+  own maps app and needs none of this.
+- **Prices were not confirmed.** The published pages give how each is charged but the figures were
+  not in what I could read; they need checking on each supplier's price page before a choice.
+
+Sources: [Google Route Optimization usage and billing](https://developers.google.com/maps/documentation/route-optimization/usage-and-billing), [NextBillion.ai Route Optimization API](https://docs.nextbillion.ai/optimization), [NextBillion.ai for home service businesses](https://nextbillion.ai/feeds/service/home-service-scheduling-api), [Amazon Location: Optimize waypoints](https://docs.aws.amazon.com/location/latest/developerguide/actions-optimize-waypoints.html), [Amazon Location routes pricing](https://docs.aws.amazon.com/location/latest/developerguide/routes-pricing.html), [openrouteservice plans](https://openrouteservice.org/plans/).
+
+## The build plan
+
+What the first version holds, in the order to build it. Sizes are rough: **S** is days for one
+build session, **M** is one to two weeks, **L** is more than two weeks or several sessions. Each
+step becomes a stage step with its own spec; nothing here is agreed as a spec yet.
+
+### What the first version holds
+
+For every trade, with one person or fifteen:
+
+1. A job from the first word to the money: a customer job or a work order, priced by the hour, at
+   a fixed price or by a quote, with deposits, stages and variations; booked for a window or for
+   whole days; done on the phone; reported; invoiced; paid.
+2. Texting from one message writer, with saved messages.
+3. The schedule by crew, for the week and the day, with "To arrange".
+4. The phone: the crew's day, and the whole job for a business of one.
+5. Usual hours with exceptions, timesheets, time off.
+6. Xero.
+
+Not in the first version: route planning (a bought service, off by default, built after), stock
+beyond a part used on a job (the warehouse, vans, transfers and stocktakes follow), orders to
+suppliers, MYOB, the storeperson's phone, repeat service visits, certificates, subcontractors,
+payment claims and retention.
+
+### What the Jobs pack already does
+
+From `packs/jobs` and stage 39's status (6 of 10 steps built).
+
+| Already there | Where |
+| --- | --- |
+| Jobs on a pipeline of stages (Enquiry to Paid), with accepted, signed off and invoiced set only by the host | Stage 39 steps 1 and 5 |
+| Fixed price, or time and materials, with charge-out rates (Standard, After hours, Apprentice) | Step 5 |
+| Sites with hazards; visit types with a usual length, a checklist and a qualification | Step 5 |
+| Visits with an arrival window, booked, on the way, on site, done, missed, cancelled | Step 5 |
+| A crew on a visit, never in two places at once; moving a visit moves its crew | Steps 2 and 5 |
+| Lines: estimate, variation, material, labour, with price, cost and tax | Step 5 |
+| Variations: proposed, approved, declined, withdrawn; approved on the business's phone, with a kept record | Steps 4 and 5 |
+| The customer signing off the work on the phone | Step 4 |
+| Agency, property manager, landlord and tenant on a job | The platform's parties |
+| A job's lines onto an invoice, each billed once | Step 8 |
+| A crew member sees only their own jobs and visits; prices hidden without the permission | Steps 3 and 5 |
+| The office's blocks: work orders and schedule; the phone's: my day and parts | `packs/jobs/blocks` |
+| Invoices, quotes and credit notes; recording a payment | Stage 35 (6 of 12) |
+| Usual-hours building blocks: shifts, qualifications, time off, timesheets | Stages 45 and 58 |
+| Xero: 4 of 9 steps | Stage 61 |
+
+### What is missing, in build order
+
+| # | Step | What it adds | Builds on | Size |
+| --- | --- | --- | --- | --- |
+| 1 | The trade's settings | The trade and its word for a person, whether other businesses order work and their kinds, visits, quotes and deposits, prices in and out of hours, the price list by type of work with a starter list for each trade | Jobs settings (drawn) | M |
+| 2 | Ways to price, and urgent | Call-out then hourly, fixed price for a type of work, quote first; urgent on a job, first in its group everywhere | Jobs' two ways to charge and its rates | M |
+| 3 | Work orders | The agency's number and spending limit on a job, the six groups, typing one in. Arriving by email is its own later step (stage 36) | Parties, stage 39 | M |
+| 4 | The message writer and texting | One conversation with a person, saved messages, the reply shown, a real text provider | Stage 30 (3 of 8), the approved design | L |
+| 5 | Quotes for a job | Writing a quote from the price list, the deposit (changed on one quote, warned over a state's limit), stages, and acceptance moving the job | Stage 35 step 6, stage 39 step 9 | L |
+| 6 | The customer's link | Accept a quote or a variation, pay a deposit or an invoice, see the visit time, with no account | Stage 39 step 6, stage 35 step 8 | L |
+| 7 | The schedule by crew | Crews (a vehicle and its people), the week and day by crew, "To arrange", Book and Move with "Who is told", a visit that fills whole days as one bar | Jobs' schedule block, stage 96 | L |
+| 8 | Usual hours | Usual hours on a person, exceptions, Hours in place of Roster, crews following them, time off sending visits back | Stages 45 and 58 | M |
+| 9 | The crew's day on the phone | The day in order, Start driving with the on-the-way text and directions, Arrived, photos, parts and labour, running late, the customer's sign-off | Jobs' native my-day block, stage 39 step 7 | L |
+| 10 | Time on a job | Time from Arrived to Finish becomes labour lines and the timesheet | Stage 39 step 8b, stage 58 step 7 | M |
+| 11 | The whole job on the phone, for one person | Today with what is waiting and owed, New job, book into your own day, quote on site, invoice from the job, payment by link, cash or transfer | Steps 2, 5, 6 and 9 | L |
+| 12 | Card on the phone | Tap to Pay through the payments provider's phone kit | Step 11, stage 50 | M, plus the card schemes' approval |
+| 13 | Over the limit | Asking the agency, chasing, booking refused until it answers | Steps 3 and 4 | S |
+| 14 | Job report and invoice | The report with photos, the invoice to the agency for the landlord, the invoice waiting on its report, emailing both | Stage 35, stage 39 step 8 | M |
+| 15 | Getting paid | Recording a payment, the statement of overdue invoices, Accounts by kind | Stage 35 | M |
+| 16 | Xero | Customers, invoices and payments across, approved hours out as a file | Stage 61 steps 5 to 9 | M |
+| 17 | Setting a business up | The first-run: trade, prices, the text sender, bank details and logo, the people and their usual hours | Step 1 | M |
+
+After the first version, in this order: a part used on a job coming off the van, then stock at
+several places (stage 37); route planning with the chosen service; the storeperson's phone;
+orders to suppliers; MYOB; repeat service visits and what is fitted at a place; certificates;
+subcontractors; payment claims and retention; working with poor signal.
+
+### Notes on the order
+
+- Steps 1 to 3 make a job real for every trade and need nothing outside Jobs. They can be built
+  side by side.
+- Step 4 is the longest wait on someone else: a text provider's account. Until it is live, texts
+  are a stand-in and steps 6, 9 and 11 are tested against that.
+- Steps 5 and 6 are what let a business of one use it at all, so they come before the schedule.
+- Step 11 is put ahead of the storeperson's screens and of stock, as the owner chose. It reuses
+  steps 5, 6 and 9, so most of its size is the Today screen and booking into your own day.
+- Step 12 can slip without holding step 11: the link in the text is the way to be paid on the spot.
+- Every screen in these steps is one of the mock-ups in `.kim/mockups/trade/walkthrough/`, and is
+  checked against it when built. Screens marked **Missing** in this plan are drawn and agreed
+  before their step is built.
+- About seven of the steps are L. With two or three build sessions side by side, the first
+  version is a matter of months, not weeks. That is a guess from the sizes above, not a measured
+  rate.

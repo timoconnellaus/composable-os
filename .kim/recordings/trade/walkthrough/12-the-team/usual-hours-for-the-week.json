@@ -1,35 +1,35 @@
 {
-  "name": "Add a shift",
-  "description": "From Team home to the roster: add Pat's Friday morning shift, and Pat is told.",
+  "name": "Usual hours for the week",
+  "description": "From Team home to Hours: the week shows what each person usually works, and Pat's usual hours open from the name.",
   "steps": [
     {
       "wait": 4000
     },
     {
       "click": "css:[data-k=\"0\"]",
-      "pause": 4500
+      "pause": 6000
     },
     {
       "click": "css:[data-k=\"0\"]",
-      "pause": 5000
+      "pause": 6000
     },
     {
       "click": "css:[data-k=\"0\"]",
-      "pause": 3500
+      "pause": 6500
     }
   ],
   "video": {
-    "seconds": 22.9,
+    "seconds": 28.2,
     "w": 1920,
     "h": 1080,
-    "recordedAt": "2026-12-22T02:20:43.823Z",
-    "flow": "21a595ad22f54b49274def9d36508db9f61a27bd3438bb2b6ed0de31efa3fcda",
+    "recordedAt": "2026-12-22T05:32:19.334Z",
+    "flow": "e332d2f3fa9fb6fd314b50120f7399793dc34b04006e03e32ce462b66a2df1c5",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/241e05cde678e630.css": "241e05cde678e63095dd02276effd65fcc96611ab4193f878bd58e322da5d5fe",
       "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/walkthrough/12-the-team.html": "8759681db8b1b0716f1504e3ff177d7463fee8f88fe835e6c1fb74fa4c9386a6"
+      "mockups/trade/walkthrough/12-the-team.html": "36807e34fa36849230e6792c0c0785d148500e6fa0038db977caaf5447baaabc"
     }
   }
 }

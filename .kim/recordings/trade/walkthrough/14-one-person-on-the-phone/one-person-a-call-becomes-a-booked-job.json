@@ -1,0 +1,40 @@
+{
+  "name": "One person: a call becomes a booked job",
+  "description": "Mel, an electrician working alone, takes a call, types the job into the phone, picks call-out and hourly, books it into the afternoon and texts the customer.",
+  "size": "phone",
+  "steps": [
+    {
+      "wait": 4000
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 5000
+    },
+    {
+      "press": "PageDown",
+      "pause": 4000
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 6000
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 6000
+    }
+  ],
+  "video": {
+    "seconds": 29.9,
+    "w": 500,
+    "h": 1080,
+    "recordedAt": "2026-12-22T05:35:01.856Z",
+    "flow": "44aa3e37984002c09bf7670fba713ecddf60cf8efb96a907f46f63e32290fa24",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/91a57a0d51217370.css": "91a57a0d512173708563549def4893a22ff6f26fe32408ad291824fb317274fe",
+      "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/walkthrough/14-one-person-on-the-phone.html": "68a58fd2186c15b2951e5c906c1a4fcc20424aac87439eb88543d283c90e8df0"
+    }
+  }
+}

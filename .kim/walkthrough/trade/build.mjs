@@ -12,7 +12,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { FORMS, formMarks, helpers, messageWriter, TEXTS } from "./dom.mjs";
+import { byCrew, FORMS, formMarks, helpers, messageWriter, TEXTS, usualHours } from "./dom.mjs";
 import { flows } from "./flows.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -28,6 +28,8 @@ const read = (src) => readFileSync(resolve(trade, `${src}.html`), "utf8");
 
 // The Build link is off for the Tradies product (the owner, 2026-12-22), so no screen shows it.
 const BUILD_LINK = /<(button|a)\b[^<>]*>(?:<svg\b[^>]*>(?:(?!<\/svg>)[\s\S])*<\/svg>)?(?:<span[^<>]*>)?Build(?:<\/span>)?<\/\1>/g;
+// Ask AI is off too until it is drawn for Tradies (my pick on the owner's choice 11, not his).
+const ASK_AI =  /<(button|a)\b[^<>]*>(?:<svg\b[^>]*>(?:(?!<\/svg>)[\s\S])*<\/svg>)?(?:<span[^<>]*>)?Ask AI(?:<kbd\b[^>]*>[^<]*<\/kbd>)?(?:<\/span>)?<\/\1>/g;
 
 let browser;
 const TEXT_ON = />(?:Second text|Text) to [A-Z]|\bw-66 rounded/;
@@ -69,8 +71,12 @@ async function screenParts(screen) {
   const form = html.includes('data-slot="field-label"') || screen.dom;
   // Any screen that writes or shows a text is redrawn with the shared message writer.
   const texts = screen.texts !== false && TEXT_ON.test(html);
-  let body = form || texts ? await redraw({ ...screen, texts, dom: [...(screen.dom ?? []), ...(texts ? [[messageWriter, { ...TEXTS, ...screen.textsWith }]] : []), ...(screen.after ?? []), [formMarks, { ...FORMS, src: screen.src }]] }) : bodyOf(html);
+  // The schedule is by crew on every screen that shows it.
+  const crews = html.includes(">Day by person<");
+  const hours = /\bRoster(ed)?\b/.test(html);
+  let body = form || texts || crews || hours ? await redraw({ ...screen, texts, dom: [...(hours ? [[usualHours, screen.hours ?? {}]] : []), ...(screen.dom ?? []), ...(crews ? [byCrew] : []), ...(texts ? [[messageWriter, { ...TEXTS, ...screen.textsWith }]] : []), ...(screen.after ?? []), [formMarks, { ...FORMS, src: screen.src }]] }) : bodyOf(html);
   body = body.replace(BUILD_LINK, "");
+  body = body.replace(ASK_AI, "");
   for (const [find, put] of screen.edits ?? []) {
     if (!body.includes(find)) throw new Error(`${screen.src}: edit text not found: ${find}`);
     body = body.split(find).join(put);
