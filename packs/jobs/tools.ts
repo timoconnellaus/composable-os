@@ -30,17 +30,24 @@ import {
   CALL_OUT_ITEM,
   callOutOf,
   callOutWords,
+  depositAmount,
+  depositAs,
+  depositFromSettings,
   FIXED_PRICE_ITEM,
   jobSums,
+  lineKey,
   minor,
+  overDepositLimit,
   PRICING,
   type Pricing,
   pricingOf,
+  type QuoteDeposit,
 } from "./pricing.ts";
-import { SETTINGS } from "./settings.ts";
+import { depositLimit, SETTINGS } from "./settings.ts";
 
 export const JOB = "jobs.job";
 export const SITE = "jobs.site";
+export const STAGE = "jobs.stage";
 export const VISIT_TYPE = "jobs.visittype";
 export const VISIT = "jobs.visit";
 export const PLACE = "jobs.assignment";
@@ -1747,6 +1754,548 @@ export const jobPrice = defineTool({
       total: sums.agreed + sums.draft,
       unpriced: sums.unpriced,
       truncated: lines.items.length > PRICE_LINES_LIMIT,
+    };
+  },
+});
+
+// --- Quotes for a job (stage 104 step 5) ---------------------------------------------------------
+// A job's quote is core's quote (stage 35), about the job. Jobs keeps no quote record and no
+// acceptance of its own: its estimate lines are what is quoted, quoteJob hands them to
+// quote.create as they stand, and the quote is found again by what it is about. Sending it,
+// revising it and the customer's accepting or declining it are core's operations. The deposit is
+// the business's usual one unless this quote asks for another; one over the state's limit for
+// home building work is said, never refused (pricing.ts).
+
+const QUOTE_STATES = ["draft", "sent", "accepted", "declined", "expired", "withdrawn"] as const;
+type QuoteState = (typeof QUOTE_STATES)[number];
+
+/** A quote's line and a quote as core's quote operations answer them: the parts read here. */
+interface HostQuoteLine {
+  id: string;
+  description: string;
+  quantity: number;
+  unit: string | null;
+  unitPrice: number;
+}
+interface HostQuote {
+  id: string;
+  state: QuoteState;
+  number: string | null;
+  lines: HostQuoteLine[];
+  netTotal: number;
+  taxTotal: number;
+  total: number;
+  validUntil: string | null;
+  deposit: { kind: "none" | "amount" | "percent"; value: number | null };
+  replacesQuoteId: string | null;
+  acceptedAt?: string | null;
+}
+interface QuoteRow {
+  id: string;
+  state: string;
+}
+
+/** The most quotes about one job that are read to find the one that counts. */
+const JOB_QUOTES_LIMIT = 50;
+
+/**
+ * The quotes about a job, newest first, and the one that counts now: the accepted one, else the
+ * draft being written, else the one the customer holds, else the newest.
+ */
+async function quotesOf(ctx: ExtensionContext, jobId: string) {
+  const page = await ctx.ops.call<{ items: QuoteRow[] }>("quote.list", {
+    filter: {
+      and: [
+        { field: "aboutObject", op: "eq", value: JOB },
+        { field: "aboutId", op: "eq", value: jobId },
+      ],
+    },
+    sort: { field: "createdAt", direction: "desc" },
+    limit: JOB_QUOTES_LIMIT,
+  });
+  const of = (state: QuoteState) => page.items.find((q) => q.state === state) ?? null;
+  const accepted = of("accepted");
+  const draft = of("draft");
+  const sent = of("sent");
+  return { accepted, draft, sent, current: accepted ?? draft ?? sent ?? page.items[0] ?? null };
+}
+
+/** A job's live estimate lines, oldest first: what a quote for it says. */
+async function estimateLines(ctx: ExtensionContext, jobId: string, states: readonly string[]) {
+  const page = await ctx.ops.call<Page>("record.list", {
+    object: LINE,
+    filter: {
+      and: [
+        { field: "job", op: "eq", value: jobId },
+        { field: "kind", op: "eq", value: "estimate" },
+        { field: "state", op: "in", value: states },
+      ],
+    },
+    sort: { field: "createdAt", direction: "asc" },
+    limit: PRICE_LINES_LIMIT + 1,
+  });
+  return page.items;
+}
+
+const depositIn = z
+  .object({
+    kind: z.enum(["none", "percent", "amount"]),
+    value: z
+      .number()
+      .min(0)
+      .max(10_000_000)
+      .optional()
+      .describe("A percent of the quote (10 is 10%), or an amount in the base currency"),
+  })
+  .describe("The deposit this quote asks for, in place of the business's usual one");
+
+const depositOut = z.object({
+  kind: z.enum(["none", "percent", "amount"]),
+  percent: z.number().nullable().describe("The share of the quote, where it is a share"),
+  amount: z.number().int().describe("What it comes to on this quote, in minor units"),
+});
+const depositWarningOut = z
+  .object({
+    code: z.literal("over_deposit_limit"),
+    limitPercent: z.number(),
+    limitAmount: z.number().int(),
+    message: z.string(),
+  })
+  .nullable()
+  .describe(
+    "Set where the deposit is more than the state's limit for home building work at this " +
+      "price. For a person to read: the quote is still written",
+  );
+
+const quoteOut = z.object({
+  jobId: z.string(),
+  quoteId: z.string(),
+  number: z.string().nullable().describe("Given when the quote is sent"),
+  state: z.enum(QUOTE_STATES),
+  replaces: z.string().nullable().describe("The sent quote this draft revises"),
+  lines: z.number().int(),
+  netTotal: z.number().int(),
+  taxTotal: z.number().int(),
+  total: z.number().int(),
+  validUntil: z.string().nullable(),
+  deposit: depositOut,
+  depositWarning: depositWarningOut,
+});
+
+/** A quote as these tools answer it, with its deposit worked out and checked against the limit. */
+function quoteOf(jobId: string, quote: HostQuote, state: unknown): z.infer<typeof quoteOut> {
+  const deposit: QuoteDeposit =
+    quote.deposit.kind === "none" || quote.deposit.value === null
+      ? { kind: "none", value: null }
+      : { kind: quote.deposit.kind, value: quote.deposit.value };
+  const over = overDepositLimit(state, deposit, quote.total);
+  const said = over ? depositLimit(state)?.words : null;
+  return {
+    jobId,
+    quoteId: quote.id,
+    number: quote.number,
+    state: quote.state,
+    replaces: quote.replacesQuoteId,
+    lines: quote.lines.length,
+    netTotal: quote.netTotal,
+    taxTotal: quote.taxTotal,
+    total: quote.total,
+    validUntil: quote.validUntil,
+    deposit: {
+      kind: deposit.kind,
+      percent: deposit.kind === "percent" ? deposit.value / 100 : null,
+      amount: depositAmount(deposit, quote.total),
+    },
+    depositWarning: over
+      ? {
+          code: "over_deposit_limit",
+          limitPercent: over.limitPercent,
+          limitAmount: over.limitAmount,
+          message:
+            `${said ?? "This deposit is over the limit for home building work."} ` +
+            "Check this deposit before the quote is sent.",
+        }
+      : null,
+  };
+}
+
+export const addPriceListLine = defineTool({
+  description:
+    "Adds a type of work from the price list to what a job quotes, as a draft estimate line: " +
+    "the type's name and its fixed price, times how many. A type with no fixed price takes " +
+    "the price given, and is refused (price_needed) with neither. Prices are in the base " +
+    "currency, before tax. quoteJob then writes the quote from the job's estimate lines. Pass " +
+    "requestId to make it safe to send again.",
+  input: z.object({
+    jobId: id,
+    workTypeId: id.describe("The type of work (a visit type)"),
+    quantity: z.number().positive().max(1_000_000).default(1),
+    unitPrice: money.optional().describe("A price for this job, in place of the price list's"),
+    description: words(200).optional().describe("What the line says, in place of the type's name"),
+    requestId,
+  }),
+  output: lineIdOut.extend({
+    unitPrice: z.number().describe("The price taken, in the base currency before tax"),
+    fromPriceList: z.boolean(),
+  }),
+  risk: "write",
+  permission: PRICES,
+  async handler(input, ctx) {
+    const caller = staffOf(ctx);
+    const job = await get(ctx, JOB, input.jobId);
+    const type = await get(ctx, VISIT_TYPE, input.workTypeId);
+    const listed = input.unitPrice === undefined ? await listPrice(ctx, type.id) : null;
+    const unitPrice = input.unitPrice ?? listed;
+    if (unitPrice === null) {
+      throw refuse(
+        "price_needed",
+        "This type of work has no fixed price yet. Give the price for this job.",
+      );
+    }
+    const made = await makeLine(ctx, input.requestId ? `line:${job.id}:${input.requestId}` : null, {
+      job: job.id,
+      kind: "estimate",
+      description: input.description ?? text(type.values.name) ?? "Work",
+      quantity: input.quantity,
+      unit: "each",
+      unitPrice,
+      recordedBy: caller.userId,
+      recordedByName: caller.name,
+    });
+    return { ...made, unitPrice, fromPriceList: input.unitPrice === undefined };
+  },
+});
+
+export const quoteJob = defineTool({
+  description:
+    "Writes a job's quote from its estimate lines, as a draft quote about the job for its " +
+    "organisation or customer: each line's words, quantity and price, before tax. The deposit " +
+    "is the business's usual one unless one is given here, which changes it on this quote " +
+    "alone; a deposit over the state's limit for home building work comes back with a " +
+    "warning. A job has one draft: sent again, this brings that draft in step with the job's " +
+    "lines and answers it. Once the quote is sent, change the job's lines and pass revise to " +
+    "write a new draft that replaces it. Refused for a job charged by the hour, one the " +
+    "customer has accepted, one with no estimate lines or a line with no price. Nothing is " +
+    "sent: a person sends the quote. Amounts out are integers in minor units (cents).",
+  input: z.object({
+    jobId: id,
+    deposit: depositIn.optional(),
+    validUntil: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional()
+      .describe("Left out: the business's validity, counted from the day the quote is sent"),
+    notes: words(2000).optional().describe("Notes the customer reads on the quote"),
+    revise: z
+      .boolean()
+      .optional()
+      .describe("True to revise a quote already sent: the sent one stands until this is sent"),
+  }),
+  output: quoteOut.extend({
+    existing: z.boolean().describe("True when the job already had this draft"),
+  }),
+  risk: "write",
+  permission: PRICES,
+  async handler(input, ctx) {
+    staffOf(ctx);
+    const job = await get(ctx, JOB, input.jobId);
+    notLost(job);
+    if (text(job.values.billing) === "time_and_materials") {
+      throw refuse(
+        "not_quoted",
+        "This job is charged by the hour. Say it is priced by a quote first (setPricing).",
+      );
+    }
+    const found = await quotesOf(ctx, job.id);
+    if (text(job.values.acceptedAt) || found.accepted) {
+      throw refuse(
+        "accepted",
+        "The customer has accepted this job, so its quote stays. Extra work is a variation.",
+      );
+    }
+    const lines = await estimateLines(ctx, job.id, ["draft", "approved"]);
+    if (!lines.length) {
+      throw refuse("no_lines", "This job has nothing to quote yet. Add what it quotes first.");
+    }
+    if (lines.length > PRICE_LINES_LIMIT) {
+      throw refuse("too_many_lines", `A quote holds at most ${PRICE_LINES_LIMIT} lines.`);
+    }
+    const unpriced = lines.filter(
+      (l) => num(l.values.unitPrice) === null || !((num(l.values.quantity) ?? 0) > 0),
+    );
+    if (unpriced.length) {
+      throw refuse("unpriced", "Each line of a quote needs a price and a quantity.", {
+        lines: unpriced.map((l) => l.id),
+      });
+    }
+    const settings = await settingsOf(ctx);
+    // A line's tax code names one of the business's tax rates, or the quote takes the usual rate.
+    const tax = await ctx.ops.call<{ taxRates?: { key: string; retired?: boolean }[] }>(
+      "invoice.settings.get",
+      {},
+    );
+    const rates = new Set((tax.taxRates ?? []).filter((r) => !r.retired).map((r) => r.key));
+    const wanted = lines.map((l) => {
+      const code = text(l.values.taxCode);
+      const unit = text(l.values.unit);
+      return {
+        description: text(l.values.description) ?? "Work",
+        quantity: num(l.values.quantity) ?? 1,
+        ...(unit ? { unit } : {}),
+        unitPrice: minor(num(l.values.unitPrice) ?? 0),
+        ...(code && rates.has(code) ? { taxRate: code } : {}),
+      };
+    });
+    const deposit = input.deposit
+      ? depositAs(input.deposit.kind, input.deposit.value)
+      : depositFromSettings(settings);
+    const shared = {
+      ...(input.validUntil ? { validUntil: input.validUntil } : {}),
+      ...(input.notes ? { notes: input.notes } : {}),
+    };
+
+    if (found.sent && !found.draft && !input.revise) {
+      throw refuse(
+        "quote_sent",
+        "This job's quote has been sent. Pass revise to write a new one that replaces it.",
+        { quoteId: found.sent.id },
+      );
+    }
+    let draft: HostQuote | null = found.draft
+      ? await ctx.ops.call<HostQuote>("quote.get", { id: found.draft.id })
+      : found.sent
+        ? await ctx.ops.call<HostQuote>("quote.reviseAs", { id: found.sent.id })
+        : null;
+    const existing = found.draft !== null;
+    if (!draft) {
+      const customer = text(job.values.customer);
+      if (!customer) {
+        throw refuse("no_bill_to", "This job has no customer to send a quote to yet.");
+      }
+      const organisation = text(job.values.organisation);
+      const site = text(job.values.site)
+        ? siteOut(await get(ctx, SITE, String(job.values.site)))
+        : null;
+      draft = await ctx.ops.call<HostQuote>("quote.create", {
+        billTo: { personId: customer, ...(organisation ? { organisationId: organisation } : {}) },
+        ...(site?.address ? { siteAddress: site.address } : {}),
+        about: { object: JOB, id: job.id },
+        ...(text(job.values.title) ? { title: text(job.values.title) } : {}),
+        taxMode: "exclusive",
+        deposit,
+        ...shared,
+        lines: wanted,
+      });
+      return { ...quoteOf(job.id, draft, settings.state), existing: false };
+    }
+    // The draft says what the job's lines say: where they differ, its lines are written again.
+    const same =
+      draft.lines.length === wanted.length &&
+      draft.lines.every((l, i) => {
+        const w = wanted[i];
+        return (
+          w !== undefined &&
+          lineKey(l.description, l.quantity, l.unitPrice) ===
+            lineKey(w.description, w.quantity, w.unitPrice) &&
+          (l.unit ?? null) === (w.unit ?? null)
+        );
+      });
+    if (!same) {
+      for (const line of draft.lines) {
+        await ctx.ops.call("quote.removeLine", { lineId: line.id });
+      }
+      for (const line of wanted) {
+        draft = await ctx.ops.call<HostQuote>("quote.addLine", { id: draft.id, line });
+      }
+    }
+    // A revision starts with the sent quote's deposit; a draft keeps its own unless one is given.
+    if (input.deposit || Object.keys(shared).length) {
+      draft = await ctx.ops.call<HostQuote>("quote.update", {
+        id: draft.id,
+        ...(input.deposit ? { deposit } : {}),
+        ...shared,
+      });
+    } else if (!same) {
+      draft = await ctx.ops.call<HostQuote>("quote.get", { id: draft.id });
+    }
+    return { ...quoteOf(job.id, draft, settings.state), existing };
+  },
+});
+
+export const jobQuote = defineTool({
+  description:
+    "A job's quote as it stands: the accepted one, else the draft being written, else the one " +
+    "the customer holds, else the newest. Its number, state, totals, valid-until and deposit, " +
+    "with a warning where the deposit is over the state's limit for home building work, and " +
+    "whether the job has caught up with an accepted quote (followQuote does that). Null where " +
+    "the job has no quote. Amounts are integers in minor units (cents). Read-only.",
+  input: z.object({ jobId: id }),
+  output: z.object({
+    jobId: z.string(),
+    quote: quoteOut.omit({ jobId: true }).nullable(),
+    jobAccepted: z.boolean().describe("True once the job holds its Accepted fact"),
+    toFollow: z
+      .boolean()
+      .describe("True when the customer accepted the quote and the job does not say so yet"),
+  }),
+  risk: "read",
+  permission: PRICES,
+  async handler(input, ctx) {
+    staffOf(ctx);
+    const job = await get(ctx, JOB, input.jobId);
+    const { current } = await quotesOf(ctx, job.id);
+    const jobAccepted = text(job.values.acceptedAt) !== null;
+    if (!current) return { jobId: job.id, quote: null, jobAccepted, toFollow: false };
+    const quote = await ctx.ops.call<HostQuote>("quote.get", { id: current.id });
+    const { jobId: _job, ...out } = quoteOf(job.id, quote, (await settingsOf(ctx)).state);
+    return {
+      jobId: job.id,
+      quote: out,
+      jobAccepted,
+      toFollow: quote.state === "accepted" && !jobAccepted,
+    };
+  },
+});
+
+/** The first stage after the job's own, in its pipeline, that a job enters only once accepted. */
+async function acceptedStage(ctx: ExtensionContext, job: HostRecord): Promise<string | null> {
+  const pipeline = text(job.values.pipeline);
+  if (!pipeline || text(job.values.status) !== "open") return null;
+  const page = await ctx.ops.call<Page>("record.list", {
+    object: STAGE,
+    filter: { field: "pipeline", op: "eq", value: pipeline },
+    sort: { field: "position", direction: "asc" },
+    limit: 100,
+  });
+  const at = num(page.items.find((s) => s.id === text(job.values.stage))?.values.position) ?? 0;
+  const inOrder = [...page.items].sort(
+    (a, b) => (num(a.values.position) ?? 0) - (num(b.values.position) ?? 0),
+  );
+  const next = inOrder.find(
+    (s) =>
+      (num(s.values.position) ?? 0) > at &&
+      Array.isArray(s.values.requiredFields) &&
+      s.values.requiredFields.includes("acceptedAt"),
+  );
+  return next && text(next.values.type) === "open" ? next.id : null;
+}
+
+export const followQuote = defineTool({
+  description:
+    "Brings a job in step with its quote once the customer has accepted it: sets the job's " +
+    "Accepted fact as the quote's (when the customer accepted, and the quote's number), " +
+    "approves the draft estimate lines the quote carries, and moves the job to the stage " +
+    "named, or to the next stage of its pipeline that needs the job accepted. It records what " +
+    "the customer did on the quote's own page and takes nobody's word, so it does nothing " +
+    "while the quote is not accepted, and nothing on a decline: whether a declined job is lost " +
+    "is the office's to say. Lines the accepted quote does not carry stay drafts and are " +
+    "counted, for the office to put right. Safe to send again.",
+  input: z.object({
+    jobId: id,
+    stageId: id.optional().describe("A stage to move the job to, in place of the usual one"),
+  }),
+  output: z.object({
+    jobId: z.string(),
+    quoteId: z.string().nullable(),
+    quoteState: z.enum(QUOTE_STATES).nullable(),
+    followed: z.boolean().describe("True when this call set the job's Accepted fact"),
+    acceptedAt: z.string().nullable(),
+    stage: z.string().nullable(),
+    notMoved: z.string().nullable().describe("Why the job stayed in its stage, where it did"),
+    approvedLines: z.array(z.string()),
+    linesNotOnQuote: z.number().int().describe("Draft estimate lines the quote does not carry"),
+  }),
+  risk: "write",
+  permission: MANAGE,
+  async handler(input, ctx) {
+    staffOf(ctx);
+    const job = await get(ctx, JOB, input.jobId);
+    const found = await quotesOf(ctx, job.id);
+    const had = text(job.values.acceptedAt);
+    const nothing = {
+      jobId: job.id,
+      quoteId: found.current?.id ?? null,
+      quoteState: (found.current?.state as QuoteState | undefined) ?? null,
+      followed: false,
+      acceptedAt: had,
+      stage: text(job.values.stage),
+      notMoved: null,
+      approvedLines: [],
+      linesNotOnQuote: 0,
+    };
+    // An acceptance the office recorded first stands as it is: the fact is set once.
+    if (!found.accepted || (had && text(job.values.acceptedBy) !== "quote")) return nothing;
+    const quote = await ctx.ops.call<HostQuote>("quote.get", { id: found.accepted.id });
+    // A job line is on the quote where its words, quantity and price are a quote line's, each
+    // quote line counted once.
+    const left = new Map<string, number>();
+    for (const l of quote.lines) {
+      const key = lineKey(l.description, l.quantity, l.unitPrice);
+      left.set(key, (left.get(key) ?? 0) + 1);
+    }
+    const approved: string[] = [];
+    let notOnQuote = 0;
+    for (const line of await estimateLines(ctx, job.id, ["draft", "approved"])) {
+      const key = lineKey(
+        line.values.description,
+        line.values.quantity,
+        minor(num(line.values.unitPrice) ?? 0),
+      );
+      const n = left.get(key) ?? 0;
+      if (n <= 0) {
+        if (line.values.state === "draft") notOnQuote += 1;
+        continue;
+      }
+      left.set(key, n - 1);
+      if (line.values.state === "draft") {
+        try {
+          await ctx.ops.call("record.update", {
+            object: LINE,
+            id: line.id,
+            from: "draft",
+            values: { state: "approved" },
+          });
+        } catch (error) {
+          if (!isConflict(error)) throw error;
+        }
+      }
+      approved.push(line.id);
+    }
+    let now = had
+      ? job
+      : await ctx.ops.call<HostRecord>("record.update", {
+          object: JOB,
+          id: job.id,
+          values: {
+            acceptedAt: quote.acceptedAt ?? new Date().toISOString(),
+            acceptedBy: "quote",
+            acceptedHow: quote.number ? `Quote ${quote.number}` : "Quote",
+          },
+        });
+    // The move is a second write, so that a stage the job cannot enter yet never loses the fact.
+    const to = input.stageId ?? (await acceptedStage(ctx, now));
+    let notMoved: string | null = null;
+    if (to && to !== text(now.values.stage)) {
+      try {
+        now = await ctx.ops.call<HostRecord>("record.update", {
+          object: JOB,
+          id: job.id,
+          values: { stage: to },
+        });
+      } catch (error) {
+        notMoved = error instanceof Error ? error.message : "The job could not enter that stage.";
+      }
+    }
+    return {
+      jobId: job.id,
+      quoteId: quote.id,
+      quoteState: quote.state,
+      followed: !had,
+      acceptedAt: text(now.values.acceptedAt),
+      stage: text(now.values.stage),
+      notMoved,
+      approvedLines: approved,
+      linesNotOnQuote: notOnQuote,
     };
   },
 });
