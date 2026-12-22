@@ -138,4 +138,4 @@ reviewed.
 
 - **Step 3** — built — commit b35481cdb — The timetable's Classes view, its panels, the stream on the week and for members; the browser check at 1024 and 390
 
-- **Step 4** — in progress — branch `timoconnellaus/class-setup-build` — Streams in the gym's Class settings, the product skill, ADR 1350, the docs pages and pictures
+- **Step 4** — built — commit 67a3463c8 — Streams in the gym's Class settings, the product skill, ADR 1350, the docs pages and pictures

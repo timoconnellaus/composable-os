@@ -309,6 +309,10 @@ function StreamPanel({
 const classCount = (n: number) => `${n} ${n === 1 ? "class" : "classes"}`;
 
 /** What the form's rows ask the host for; null while they cannot be kept. */
+function capacityLine(size: number | null | undefined): string | null {
+  return typeof size === "number" ? `Class capacity ${size}` : null;
+}
+
 export function timesInput(rows: readonly WeeklyTime[]) {
   if (!rows.length || weeklyTimesProblem(rows)) return null;
   return rows.map((row) => ({
@@ -349,11 +353,11 @@ function NewClassPanel({
   const [problem, setProblem] = useState<string | null>(null);
   const clash = taken.some((other) => other.toLowerCase() === name.trim().toLowerCase());
   const times = timesInput(rows);
-  const places = capacity.trim() === "" ? Number.NaN : Number(capacity);
-  const ready =
-    Boolean(name.trim()) && !clash && times !== null && Number.isInteger(places) && places >= 0;
+  // The number typed, whole and not negative: the form's own check, not the class's capacity (the host's).
+  const size = /^\d+$/.test(capacity.trim()) ? Number(capacity) : null;
+  const ready = Boolean(name.trim()) && !clash && times !== null && size !== null;
   const save = async () => {
-    if (!ready || !times) return;
+    if (!ready || !times || size === null) return;
     setProblem(null);
     try {
       await add.mutateAsync({
@@ -361,7 +365,7 @@ function NewClassPanel({
         ...(stream ? { streamId: stream.id } : {}),
         times,
         ...(room === NONE ? {} : { roomId: room }),
-        places,
+        places: size,
         firstDate: first,
       });
       onDone(`${name.trim()} added`);
@@ -542,7 +546,7 @@ function ClassPanel({
                 {[
                   time.length == null ? null : `${time.length} min`,
                   time.room,
-                  time.places == null ? null : `Class capacity ${time.places}`,
+                  capacityLine(time.places),
                 ]
                   .filter(Boolean)
                   .join(" · ")}

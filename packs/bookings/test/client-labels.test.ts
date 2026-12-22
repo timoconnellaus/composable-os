@@ -39,9 +39,7 @@ describe("how full a class is, for staff", () => {
 
   it("says a class's stream before its length and coach, and nothing of one it is not in", () => {
     const klass = { startsAt: "2026-01-05T09:00:00.000Z", endsAt: "2026-01-05T10:00:00.000Z" };
-    expect(lengthAndCoach(klass, "Tess Walker", "Mobility")).toBe(
-      "Mobility · 1 h · Tess Walker",
-    );
+    expect(lengthAndCoach(klass, "Tess Walker", "Mobility")).toBe("Mobility · 1 h · Tess Walker");
     expect(lengthAndCoach(klass, "Tess Walker", null)).toBe("1 h · Tess Walker");
     expect(lengthAndCoach(klass, null)).toBe("1 h");
   });
