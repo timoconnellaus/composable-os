@@ -99,7 +99,12 @@ export const gym = defineProduct({
         key: "equipment",
         label: "Equipment",
         icon: "wrench",
-        holds: [{ list: "equipment.item", label: "Equipment" }, { list: "equipment.fault" }],
+        holds: [
+          { list: "equipment.item", label: "Equipment" },
+          { list: "equipment.fault" },
+          { list: "equipment.maintenance" },
+          { list: "equipment.plan" },
+        ],
       },
       {
         key: "programs",

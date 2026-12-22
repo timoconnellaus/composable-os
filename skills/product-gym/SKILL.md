@@ -29,7 +29,7 @@ unchanged) or **domain** (serves one kind of business); see
 | `content` | general | Blog posts and categories for the website |
 | `courses` | general | Video courses sold singly or in bundles, watched lesson by lesson |
 | `dailychecks` | general | Opening, closing and cleaning checklists, ticked off each day |
-| `equipment` | general | A register of the gym's equipment and the faults reported on it |
+| `equipment` | general | A register of the gym's equipment, the faults reported on it, and its services and inspections on fixed dates (service plans and maintenance, 0.3.0) |
 | `forms` | general | Enquiry, sign-up and feedback forms and their answers |
 | `knowledge` | general | Staff procedures read and confirmed, and help pages for members |
 | `memberships` | general | Membership plans paid monthly and class passes bought once |
