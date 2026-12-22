@@ -64,6 +64,7 @@ export const gym = defineProduct({
     "forms",
     "knowledge",
     "memberships",
+    "pipelines",
     "programs",
     "rostering",
     "shop",
@@ -142,6 +143,8 @@ export const gym = defineProduct({
         icon: "users",
         holds: [
           { core: "people", label: "Everyone" },
+          { screen: "pipelines/board" },
+          { screen: "pipelines/campaigns" },
           { screen: "memberships/queue" },
           { list: "memberships.membership" },
           { list: "memberships.pass" },
@@ -336,6 +339,14 @@ export const gym = defineProduct({
       "rostering.shift",
       "rostering.dutyseries",
       "bookings.class",
+      // Pipelines, their steps and the sources people arrive from are set up on the pipeline
+      // pages (stage 103), never as bare lists.
+      "pipelines.pipeline",
+      "pipelines.step",
+      "pipelines.source",
+      // What moves a card and the pipelines to start from are kept on those pages too.
+      "pipelines.move",
+      "pipelines.template",
       // Team settings is the trades' page for Rostering's settings and duties; a gym sets them on
       // Settings, under Team.
       "rostering/settings",
@@ -362,6 +373,12 @@ export const gym = defineProduct({
         { key: "history", label: "History" },
       ],
     },
+  },
+  // A gym's own words for what packs name neutrally (ADR 0980 decision 5), by `<pack>.<key>`.
+  words: {
+    "pipelines.offersQuestion": "Want free trials and offers by text?",
+    "pipelines.termsCount": "Accepting the terms for a free trial or a membership counts as a yes.",
+    "pipelines.endingHint": "Joined, Not now",
   },
   // The set-up records every gym starts with (stage 91): its demo files under them.
   setup,

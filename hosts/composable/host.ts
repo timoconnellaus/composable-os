@@ -47,6 +47,7 @@ export const host = defineHost({
     "lifecycle",
     "memberships",
     "offers",
+    "pipelines",
     "programs",
     "rostering",
     "shop",

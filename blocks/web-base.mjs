@@ -28,6 +28,7 @@ export const COMPONENTS = [
   "alert-dialog",
   "avatar",
   "badge",
+  "board",
   "button",
   "card",
   "checkbox",

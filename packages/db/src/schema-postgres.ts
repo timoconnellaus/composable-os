@@ -4558,6 +4558,65 @@ export interface CoreTaskLinksTable {
   record_id: string;
 }
 
+export interface CoreCampaignTable {
+  seq: ColumnType<number, number | undefined, number>;
+  id: string;
+  name: string;
+  words: string;
+  sent_by: string;
+  sent_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreCampaignRecipientTable {
+  campaign_id: string;
+  person_id: string;
+  outcome: "pending" | "sending" | "sent" | "left_out" | "failed";
+  reason: ColumnType<string | null, string | null | undefined, string | null>;
+  detail: ColumnType<string | null, string | null | undefined, string | null>;
+  text_id: ColumnType<string | null, string | null | undefined, string | null>;
+  settled_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
+export interface CoreFollowUpPlanTable {
+  key: string;
+  items: ColumnType<JsonValue, JsonInput, JsonInput>;
+  stop_on_reply: ColumnType<number, number | undefined, number>;
+  marketing: ColumnType<number, number | undefined, number>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_by: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+export interface CoreFollowUpTable {
+  seq: ColumnType<number, number | undefined, number>;
+  id: string;
+  plan_key: string;
+  item_id: string;
+  group_key: string;
+  person_id: string;
+  kind: "text" | "task";
+  words: string;
+  assignee_id: ColumnType<string | null, string | null | undefined, string | null>;
+  owner_id: ColumnType<string | null, string | null | undefined, string | null>;
+  label: ColumnType<string | null, string | null | undefined, string | null>;
+  about: ColumnType<string | null, string | null | undefined, string | null>;
+  record_object: ColumnType<string | null, string | null | undefined, string | null>;
+  record_id: ColumnType<string | null, string | null | undefined, string | null>;
+  answers: ColumnType<number, number | undefined, number>;
+  stop_on_reply: ColumnType<number, number | undefined, number>;
+  due_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  wait_until: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  status: "due" | "held" | "sending" | "sent" | "done" | "not_sent";
+  reason: ColumnType<string | null, string | null | undefined, string | null>;
+  detail: ColumnType<string | null, string | null | undefined, string | null>;
+  text_id: ColumnType<string | null, string | null | undefined, string | null>;
+  task_id: ColumnType<string | null, string | null | undefined, string | null>;
+  settled_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  settled_by: ColumnType<string | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
 export interface CoreTextMessageTable {
   seq: ColumnType<number, number | undefined, number>;
   id: string;
@@ -5107,6 +5166,10 @@ export interface PostgresCoreDatabase {
   core_tags: CoreTagsTable;
   core_task: CoreTaskTable;
   core_task_links: CoreTaskLinksTable;
+  core_campaign: CoreCampaignTable;
+  core_campaign_recipient: CoreCampaignRecipientTable;
+  core_follow_up: CoreFollowUpTable;
+  core_follow_up_plan: CoreFollowUpPlanTable;
   core_text_message: CoreTextMessageTable;
   core_text_spend: CoreTextSpendTable;
   core_thing_time: CoreThingTimeTable;

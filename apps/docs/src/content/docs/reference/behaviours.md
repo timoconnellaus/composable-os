@@ -10,7 +10,7 @@ A behaviour is a declarative rule set an object opts into in its manifest, enfor
 
 A pipeline-like stage behaviour (see StagesSpec).
 
-Declared as `stages: StagesSpec` on an object. Declared by: [`deals.deal`](/packs/deals/data-model/), [`jobs.job`](/packs/jobs/data-model/).
+Declared as `stages: StagesSpec` on an object. Declared by: [`deals.deal`](/packs/deals/data-model/), [`jobs.job`](/packs/jobs/data-model/), [`pipelines.card`](/packs/pipelines/data-model/).
 
 ## capacity
 
@@ -76,7 +76,7 @@ Declared as `claims: ClaimsSpec` on an object. Declared by: [`bookings.booking`]
 
 Uniqueness among live records in some states (see UniqueSpec, ADR 0502): one active booking per Person per class. Refused by the database for every actor.
 
-Declared as `unique: readonly UniqueSpec[]` on an object. Declared by: [`bookings.staffmember`](/packs/bookings/data-model/), [`bookings.booking`](/packs/bookings/data-model/), [`courses.progress`](/packs/courses/data-model/), [`equipment.item`](/packs/equipment/data-model/), [`equipment.fault`](/packs/equipment/data-model/), [`jobs.job`](/packs/jobs/data-model/), [`jobs.visit`](/packs/jobs/data-model/), [`jobs.assignment`](/packs/jobs/data-model/), [`jobs.line`](/packs/jobs/data-model/), [`jobs.variation`](/packs/jobs/data-model/), [`programs.program`](/packs/programs/data-model/), [`programs.position`](/packs/programs/data-model/), [`programs.phase`](/packs/programs/data-model/), [`programs.libraryitem`](/packs/programs/data-model/), [`programs.log`](/packs/programs/data-model/), [`reviews.ask`](/packs/reviews/data-model/), [`stockkeeping.holder`](/packs/stockkeeping/data-model/), [`stockkeeping.stocktake`](/packs/stockkeeping/data-model/), [`stockkeeping.countline`](/packs/stockkeeping/data-model/).
+Declared as `unique: readonly UniqueSpec[]` on an object. Declared by: [`bookings.staffmember`](/packs/bookings/data-model/), [`bookings.booking`](/packs/bookings/data-model/), [`courses.progress`](/packs/courses/data-model/), [`equipment.item`](/packs/equipment/data-model/), [`equipment.fault`](/packs/equipment/data-model/), [`jobs.job`](/packs/jobs/data-model/), [`jobs.visit`](/packs/jobs/data-model/), [`jobs.assignment`](/packs/jobs/data-model/), [`jobs.line`](/packs/jobs/data-model/), [`jobs.variation`](/packs/jobs/data-model/), [`pipelines.card`](/packs/pipelines/data-model/), [`pipelines.source`](/packs/pipelines/data-model/), [`programs.program`](/packs/programs/data-model/), [`programs.position`](/packs/programs/data-model/), [`programs.phase`](/packs/programs/data-model/), [`programs.libraryitem`](/packs/programs/data-model/), [`programs.log`](/packs/programs/data-model/), [`reviews.ask`](/packs/reviews/data-model/).
 
 ## recurring
 

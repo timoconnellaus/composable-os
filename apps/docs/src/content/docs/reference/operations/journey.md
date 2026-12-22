@@ -477,6 +477,30 @@ Change journeys' settings: whether they send on their own, the weekly cap (1 to 
 | `replyTo[].userId` | string | yes |   |   |
 | `replyTo[].current` | boolean | yes |   | The account still has this address and is active |
 
+## journey.signals
+
+What installed packs say can happen to a person (their journey signals: “Class booked”, “Membership started”, “Quote accepted”): each one's id (&lt;pack&gt;.&lt;name&gt;), its words and the pack that declares it. What a journey starts on and what moves a card on a board are chosen from these. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].label` | string | yes |   |   |
+| `items[].description` | string or null | yes |   |   |
+| `items[].pack` | string | yes |   | The pack's name |
+
 ## journey.stop
 
 Stop a Person's journey: one entry (entryId), or every journey they are on (personId, optionally only journeyId's). They get nothing more from it; what was sent stays in the log. Anyone who may update the Person; the assistant may stop one.

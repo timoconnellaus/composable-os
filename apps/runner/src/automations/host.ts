@@ -543,6 +543,7 @@ async function rerun(
     approval?: RunCandidate["approval"];
     period?: string;
     integration?: RunCandidate["integration"];
+    signal?: RunCandidate["signal"];
     manual?: AutomationRunParams["manual"];
     chain?: string[];
     originalRunId?: string;
@@ -584,6 +585,7 @@ async function rerun(
         ...(trigger.approval ? { approval: trigger.approval } : {}),
         ...(trigger.period ? { period: trigger.period } : {}),
         ...(trigger.integration ? { integration: trigger.integration } : {}),
+        ...(trigger.signal ? { signal: trigger.signal } : {}),
       },
     ],
     {

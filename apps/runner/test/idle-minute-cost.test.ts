@@ -62,8 +62,10 @@ describe("an idle minute", () => {
 
     // 41 statements on 2026-11-24, from about 20 steps of one to three indexed reads each. The
     // bound leaves room for a new step's few reads; the stamp (a read of every extension field)
-    // runs at most twice.
-    expect(meter.statements.length).toBeLessThanOrEqual(60);
+    // runs at most twice. 62 on 2026-12-22 (stage 103): one indexed read each for the follow-ups
+    // due and the campaigns still going, and on each fifth minute (this one) one read for sends
+    // a stopped host left half done.
+    expect(meter.statements.length).toBeLessThanOrEqual(64);
     const stamps = meter.statements.filter((s) => STAMP.test(s.sql));
     expect(stamps.length).toBeLessThanOrEqual(2);
   });
