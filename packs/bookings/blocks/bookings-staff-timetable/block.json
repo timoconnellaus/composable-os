@@ -45,6 +45,7 @@
     "ui-item-sheet",
     "ui-page-layout",
     "ui-popover",
+    "ui-pressable",
     "ui-queue",
     "ui-record",
     "ui-schedule",

@@ -541,7 +541,9 @@ function ClassPanel({
   const [rows, setRows] = useState<WeeklyTime[]>(was);
   const first = klass.times[0];
   const [room, setRoom] = useState(first?.roomId ?? NONE);
-  const [capacity, setCapacity] = useState(first?.places == null ? "" : String(first.places));
+  // The class capacity as the form holds it: the number as words, or nothing.
+  const capacityWas = String(first?.places ?? "");
+  const [capacity, setCapacity] = useState(capacityWas);
   const [from, setFrom] = useState(() => nextMonday(today));
   const [problem, setProblem] = useState<string | null>(null);
   const [ask, setAsk] = useState<TimesAsk | null>(null);
@@ -550,10 +552,10 @@ function ClassPanel({
   const chosen = streams.find((s) => s.id === stream) ?? null;
   const times = timesInput(rows);
   const size = /^\d+$/.test(capacity.trim()) ? Number(capacity) : null;
+  // Whether its times, location or size differ from what it has.
   const retimed =
-    JSON.stringify(rows) !== JSON.stringify(was) ||
-    room !== (first?.roomId ?? NONE) ||
-    capacity !== (first?.places == null ? "" : String(first.places));
+    JSON.stringify([rows, room, capacity]) !==
+    JSON.stringify([was, first?.roomId ?? NONE, capacityWas]);
   const renamed = name.trim() !== (klass.name ?? "") || stream !== (mine?.id ?? NONE);
   const busy = change.isPending || retime.isPending;
   const ready =

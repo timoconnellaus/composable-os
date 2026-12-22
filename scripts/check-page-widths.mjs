@@ -45,6 +45,11 @@ export const KINDS = {
  */
 export const ALLOW = [
   {
+    file: "packs/programs/blocks/programs-builder/palette-box.tsx",
+    kind: "centred width",
+    why: "the Add box is a palette over the page (a command box), not a page: it has the width of what is typed in it",
+  },
+  {
     file: "apps/app/src/routes/_app/s.$pack.$screen.tsx",
     kind: "width prop",
     why: "one route draws every pack's screens: the width is the screen's own, from its pack's manifest",

@@ -148,7 +148,7 @@ try {
       // A closed day says so with its reason, and is opened again from it.
       const sunday = week.locator('[data-closed="2026-03-08"]');
       await sunday.getByText("Stocktake").waitFor();
-      await sunday.getByRole("button").click();
+      await sunday.getByText("Closed").click();
       const closure = page.getByRole("dialog");
       await closure.getByText("Closed Sun 8 Mar").waitFor();
       await closure.getByRole("button", { name: "Open again" }).click();
@@ -178,20 +178,20 @@ try {
       // On a phone the week is a strip of its days over one day's hours.
       const week = page.getByRole("region", { name: "Timetable" });
       const strip = week.locator('[data-slot="week-strip"]');
-      assert.equal(await strip.locator("[aria-pressed]").count(), 7, `the strip's days ${at}`);
+      assert.equal(await strip.getByRole("radio").count(), 7, `the strip's days ${at}`);
       await strip.getByRole("button", { name: "Next week" }).click();
-      await strip.getByRole("button", { name: "Monday 9 Mar" }).waitFor();
+      await strip.getByRole("radio", { name: "Monday 9 Mar" }).waitFor();
       await strip.getByRole("button", { name: "Previous week" }).click();
       assert.equal(
         await strip
-          .getByRole("button", { name: "Sunday 8 Mar" })
+          .getByRole("radio", { name: "Sunday 8 Mar" })
           .locator("[data-dot]")
           .getAttribute("data-dot"),
         "closed",
         `a closed day's dot ${at}`,
       );
       await week.locator('[data-day="2026-03-02"]').waitFor();
-      await strip.getByRole("button", { name: "Tuesday 3 Mar" }).click();
+      await strip.getByRole("radio", { name: "Tuesday 3 Mar" }).click();
       await week.locator('[data-day="2026-03-03"]').waitFor();
       assert.equal(await week.locator("[data-day]").count(), 1, `one day at a time ${at}`);
       const box = await week.locator('[data-day="2026-03-03"]').boundingBox();

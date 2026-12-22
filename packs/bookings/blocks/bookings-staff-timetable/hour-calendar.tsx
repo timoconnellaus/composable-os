@@ -18,6 +18,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { Button } from "../ui-button/button.tsx";
+import { Pressable } from "../ui-pressable/pressable.tsx";
 import { cn } from "../ui-utils/utils.ts";
 
 /** What the calendar places: one class on one day. */
@@ -155,8 +157,6 @@ export function HourCalendar<T extends HourItem>({
   current,
   empty,
   snug = false,
-  onAdd,
-  onDay,
   onClosed,
   onDrag,
   movable,
@@ -168,10 +168,6 @@ export function HourCalendar<T extends HourItem>({
   /** The start time it scrolls to first. */
   opensAt: string;
   block: (t: T, date: string, place: { height: number; narrow: boolean }) => ReactNode;
-  /** Opens a day from its name; none when the day is alone. */
-  onDay?: (date: string) => void;
-  /** An empty half hour pressed, and where: what asks about it opens there. */
-  onAdd?: (date: string, starts: string, at: { x: number; y: number }) => void;
   /** What a week with no classes at all says, over it; the week under it is still pressed. */
   empty?: ReactNode;
   /** A closed day pressed. */
@@ -238,7 +234,7 @@ export function HourCalendar<T extends HourItem>({
     if (!box || !open || box.scrollWidth <= box.clientWidth) return;
     const around = box.getBoundingClientRect();
     const at = open.getBoundingClientRect();
-    if (at.left < around.left + side) box.scrollLeft -= around.left + side - at.left;
+    if (at.x < around.x + side) box.scrollLeft -= around.x + side - at.x;
     else if (at.right > around.right) box.scrollLeft += at.right - around.right;
   }, [current, template]);
   const grid = useRef<HTMLDivElement>(null);
@@ -273,7 +269,7 @@ export function HourCalendar<T extends HourItem>({
           const i =
             [...grid.current.children]
               .slice(1)
-              .filter((c) => c.getBoundingClientRect().left <= m.clientX).length - 1;
+              .filter((c) => c.getBoundingClientRect().x <= m.clientX).length - 1;
           const at = Math.round((minutesOf(t.starts) + by) / 15) * 15;
           const minutes = Math.min(to * 60 - 15, Math.max(from * 60, at));
           last = {
@@ -341,9 +337,8 @@ export function HourCalendar<T extends HourItem>({
       m.preventDefault();
       if (!grid.current) return;
       const i =
-        [...grid.current.children]
-          .slice(1)
-          .filter((c) => c.getBoundingClientRect().left <= at.clientX).length - 1;
+        [...grid.current.children].slice(1).filter((c) => c.getBoundingClientRect().x <= at.clientX)
+          .length - 1;
       const to15 = Math.round((minutesOf(t.starts) + ((at.clientY - y) / HOUR) * 60) / 15) * 15;
       const minutes = Math.min(to * 60 - 15, Math.max(from * 60, to15));
       last = {
@@ -396,10 +391,11 @@ export function HourCalendar<T extends HourItem>({
           return (
             <span key={d.date} className="flex justify-center">
               {near ? (
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
+                  size="sm"
                   aria-label={`${out.length} ${where === "above" ? "earlier" : "later"} on ${d.long}`}
-                  className="pointer-events-auto flex cursor-pointer whitespace-nowrap items-center gap-1 rounded-full border bg-background px-2 py-0.5 text-xs font-medium shadow-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                  className="pointer-events-auto h-auto gap-1 rounded-full px-2 py-0.5 text-xs whitespace-nowrap shadow-sm"
                   onClick={() =>
                     goTo(
                       where === "above"
@@ -414,7 +410,7 @@ export function HourCalendar<T extends HourItem>({
                     <ArrowDownIcon className="size-3" />
                   )}
                   {out.length} {where === "above" ? "earlier" : "later"}
-                </button>
+                </Button>
               ) : null}
             </span>
           );
@@ -444,18 +440,7 @@ export function HourCalendar<T extends HourItem>({
                 snug ? "px-1" : "px-2",
                 d.today && "text-primary",
               );
-              return onDay ? (
-                <button
-                  key={d.date}
-                  type="button"
-                  aria-label={`Open ${d.long}`}
-                  aria-current={d.today ? "date" : undefined}
-                  className={cn(look, "cursor-pointer hover:underline")}
-                  onClick={() => onDay(d.date)}
-                >
-                  {words}
-                </button>
-              ) : (
+              return (
                 <span key={d.date} aria-current={d.today ? "date" : undefined} className={look}>
                   {words}
                 </span>
@@ -492,47 +477,29 @@ export function HourCalendar<T extends HourItem>({
                     `${String(h).padStart(2, "0")}:00`,
                     `${String(h).padStart(2, "0")}:30`,
                   ])
-                  .map((at) =>
-                    onAdd ? (
-                      <button
-                        key={at}
-                        type="button"
-                        tabIndex={-1}
-                        aria-label={`Add a class on ${d.long} at ${clock(at)}`}
-                        className={cn(
-                          "block w-full cursor-pointer overflow-hidden px-2 text-left whitespace-nowrap text-xs text-transparent hover:bg-muted hover:text-muted-foreground",
-                          at.endsWith("00") && "border-t",
-                        )}
-                        style={{ height: HOUR / 2 }}
-                        onClick={(e) => onAdd(d.date, at, { x: e.clientX, y: e.clientY })}
-                      >
-                        + {clock(at)}
-                      </button>
-                    ) : (
-                      <div
-                        key={at}
-                        className={cn(at.endsWith("00") && "border-t")}
-                        style={{ height: HOUR / 2 }}
-                      />
-                    ),
-                  )}
+                  .map((at) => (
+                    <div
+                      key={at}
+                      className={cn(at.endsWith("00") && "border-t")}
+                      style={{ height: HOUR / 2 }}
+                    />
+                  ))}
                 {d.closed === undefined ? null : (
                   // A closed day takes no class: it says so wherever the hours are scrolled to.
                   <div className="absolute inset-0 z-10 bg-muted/70" data-closed={d.date}>
-                    <button
-                      type="button"
+                    <Pressable
+                      // Under the days' names.
                       className={cn(
-                        "sticky mx-1 mt-2 flex w-[calc(100%-0.5rem)] cursor-pointer flex-col rounded-sm border bg-background px-1.5 py-1 text-left text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
-                        // Under the days' names.
-                        "top-12",
+                        "sticky top-12 mx-1 mt-2 flex w-[calc(100%-0.5rem)] flex-col rounded-sm border bg-background px-1.5 py-1 text-xs",
+                        onClosed && "cursor-pointer hover:bg-muted",
                       )}
-                      onClick={() => onClosed?.(d.date)}
+                      press={onClosed ? { onClick: () => onClosed(d.date) } : undefined}
                     >
                       <span className="font-semibold">Closed</span>
                       {d.closed ? (
                         <span className="wrap-break-word text-muted-foreground">{d.closed}</span>
                       ) : null}
-                    </button>
+                    </Pressable>
                   </div>
                 )}
                 {laidOut(d.times).map(({ item, column, of }) => {

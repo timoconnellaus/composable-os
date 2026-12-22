@@ -21,6 +21,8 @@ import {
 } from "../ui-alert-dialog/alert-dialog.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { Pressable } from "../ui-pressable/pressable.tsx";
+import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { cn } from "../ui-utils/utils.ts";
 import { WEEK_DAYS } from "../ui-weekly-times/weekly-times.tsx";
 import { touchedLine } from "./classes.tsx";
@@ -122,24 +124,28 @@ function ClassBlock({
   const off = klass.state === "cancelled";
   const name = nameOf(klass);
   return (
-    <button
-      type="button"
-      aria-label={`Open ${name}`}
-      data-class={klass.id}
-      {...(current ? { "data-current": "" } : {})}
+    <Pressable
       className={cn(
-        "flex size-full cursor-pointer flex-col overflow-hidden rounded-sm border bg-card px-1.5 py-1 text-left text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
+        "relative flex size-full cursor-pointer flex-col overflow-hidden rounded-sm border bg-card px-1.5 py-1 text-xs hover:bg-muted",
+        klass.stream && "pl-2",
         (off || ended) && "text-muted-foreground",
         current && "ring-2 ring-ring",
       )}
-      // Its stream's colour down its left edge; a class in no stream is plain.
-      style={
-        klass.stream
-          ? { borderLeftWidth: 3, borderLeftColor: streamHex(klass.stream.colour) }
-          : undefined
-      }
-      onClick={(event) => onOpen?.(klass.id, event.currentTarget)}
+      press={{
+        "aria-label": `Open ${name}`,
+        "data-class": klass.id,
+        ...(current ? { "data-current": "" } : {}),
+        onClick: (event) => onOpen?.(klass.id, event.currentTarget),
+      }}
     >
+      {/* Its stream's colour down its left edge; a class in no stream is plain. */}
+      {klass.stream ? (
+        <span
+          aria-hidden
+          className="absolute inset-y-0 left-0 w-[3px]"
+          style={{ backgroundColor: streamHex(klass.stream.colour) }}
+        />
+      ) : null}
       <span
         className={cn("font-medium break-words", height < 76 ? "line-clamp-1" : "line-clamp-2")}
       >
@@ -153,7 +159,7 @@ function ClassBlock({
       {height >= 56 ? (
         <span className="text-muted-foreground">{off ? "Cancelled" : takenLabel(klass)}</span>
       ) : null}
-    </button>
+    </Pressable>
   );
 }
 
@@ -172,62 +178,64 @@ export function WeekStrip({
   onNext: () => void;
 }) {
   return (
-    <div
-      className="grid grid-cols-[2rem_repeat(7,minmax(0,1fr))_2rem] items-center"
-      data-slot="week-strip"
-    >
+    <div className="flex items-center" data-slot="week-strip">
       <Button
         variant="ghost"
         size="icon"
-        className="min-h-11"
+        className="min-h-11 shrink-0"
         aria-label="Previous week"
         onClick={onPrevious}
       >
         <ChevronLeftIcon aria-hidden />
       </Button>
-      {days.map((d) => {
-        const dot = d.closed !== undefined ? "closed" : d.times.length ? "on" : "none";
-        return (
-          <button
-            key={d.date}
-            type="button"
-            aria-label={`${d.long} ${formatDay(d.date, { year: false })}`}
-            aria-pressed={d.date === chosen}
-            className={cn(
-              "flex min-h-14 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              d.date === chosen ? "bg-foreground text-background" : "text-muted-foreground",
-            )}
-            onClick={() => onChoose(d.date)}
-          >
-            <span>{d.name}</span>
-            <span
-              className={cn(
-                "text-sm font-semibold tabular-nums",
-                d.date !== chosen && "text-foreground",
-                d.today && d.date !== chosen && "underline underline-offset-4",
-              )}
+      <ToggleGroup
+        type="single"
+        aria-label="Day"
+        className="grid min-w-0 flex-1 grid-cols-7"
+        value={chosen}
+        onValueChange={(next: string) => {
+          if (next) onChoose(next);
+        }}
+      >
+        {days.map((d) => {
+          const dot = d.closed !== undefined ? "closed" : d.times.length ? "on" : "none";
+          return (
+            <ToggleGroupItem
+              key={d.date}
+              value={d.date}
+              aria-label={`${d.long} ${formatDay(d.date, { year: false })}`}
+              className="flex h-auto min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-0 text-xs font-normal text-muted-foreground data-[state=on]:bg-foreground data-[state=on]:text-background"
             >
-              {Number(d.date.slice(8))}
-            </span>
-            <span
-              aria-hidden
-              data-dot={dot}
-              className={cn(
-                "size-1 rounded-full",
-                dot === "closed"
-                  ? "bg-destructive"
-                  : dot === "on"
-                    ? "bg-current"
-                    : "bg-transparent",
-              )}
-            />
-          </button>
-        );
-      })}
+              <span>{d.name}</span>
+              <span
+                className={cn(
+                  "text-sm font-semibold tabular-nums",
+                  d.date !== chosen && "text-foreground",
+                  d.today && d.date !== chosen && "underline underline-offset-4",
+                )}
+              >
+                {Number(d.date.slice(8))}
+              </span>
+              <span
+                aria-hidden
+                data-dot={dot}
+                className={cn(
+                  "size-1 rounded-full",
+                  dot === "closed"
+                    ? "bg-destructive"
+                    : dot === "on"
+                      ? "bg-current"
+                      : "bg-transparent",
+                )}
+              />
+            </ToggleGroupItem>
+          );
+        })}
+      </ToggleGroup>
       <Button
         variant="ghost"
         size="icon"
-        className="min-h-11"
+        className="min-h-11 shrink-0"
         aria-label="Next week"
         onClick={onNext}
       >
