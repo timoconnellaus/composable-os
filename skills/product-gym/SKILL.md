@@ -85,7 +85,7 @@ the sidebar with its settings link, then the places across the business. The own
   builder is Hevy-like cards: the gym's phases as labels on a strip of weeks, looped
   repeats, block kinds, no weights, saving as you go with Publish. Mockups:
   `.kim/mockups/class-builder-*.html`.
-- **Members**: Members (everyone, memberships to sort, memberships, passes) and Inbox; Member
+- **Members**: Members (everyone, pipelines, memberships to sort, memberships, passes) and Inbox; Member
   settings. The Inbox has three tabs: Conversations, **Texts** (everyone the gym has texts with;
   a person opens their whole text history as a chat, with the shared message writer under it) and
   **Saved messages** (the texts the gym keeps to use again). Texts are read and sent by admins

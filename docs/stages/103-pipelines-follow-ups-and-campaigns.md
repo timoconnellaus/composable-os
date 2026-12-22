@@ -174,7 +174,7 @@ Working in parallel).
 
 - **Step 3** — built — branch `timoconnellaus/gym-crm-build` — What moves a card: the pack's six automations for a class booking, a check-in, an appointment, a membership, a pass and a membership ending (step 1's files), with the rule for what counts as a trial (ADR 1370 decision 3) and `apps/runner/test/pipelines.test.ts`, which runs the pack and the host's follow-ups in the real runtime
 
-- **Step 4** — not built — needs: step 1, step 2 — The board
+- **Step 4** — built — branch `timoconnellaus/gym-crm-build` — The board: Members → Pipelines in the gym (`packs/pipelines/blocks/pipelines-board`, the pack's `client/`), a card opened to its person with the shared conversation for a text, what is coming up with Send, Skip and Stop follow-ups, quiet cards, a new enquiry with first name required and each field marked. The shared board part is a base block (`blocks/ui-board`). Pictures drawn from dummy data (`apps/screens/previews/pipelines-board.tsx`)
 
 - **Step 5** — not built — needs: step 1, step 2 — Pipeline set-up
 

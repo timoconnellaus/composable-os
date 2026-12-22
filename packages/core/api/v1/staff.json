@@ -133273,7 +133273,7 @@
     },
     {
       "name": "x.pipelines.board",
-      "description": "One pipeline's board: its steps and endings in order and every card on it, each with the person's name and contact details, the step, who looks after it, the last note, its source, when it reached the step and what moved it there. With no pipeline, the first. Cards that ended more than 30 days ago are left out. Read-only. (Extension tool from Pipelines 0.1.0.)",
+      "description": "One pipeline's board: its steps and endings in order and every card on it, each with the person's name and contact details, the step, who looks after it, the last note, its source, when it reached the step, what moved it there, its next follow-up, whether the person replied, and for how many days it has been quiet (no contact for longer than its step allows). With no pipeline, the first. Cards that ended more than 30 days ago are left out. Read-only. (Extension tool from Pipelines 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -133524,6 +133524,56 @@
                     "string",
                     "null"
                   ]
+                },
+                "next": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "text",
+                            "task"
+                          ]
+                        },
+                        "dueAt": {
+                          "type": "string"
+                        },
+                        "held": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "kind",
+                        "dueAt",
+                        "held"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "replied": {
+                  "type": "boolean"
+                },
+                "quietDays": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -133541,7 +133591,10 @@
                 "movedWhy",
                 "lastContactAt",
                 "group",
-                "createdAt"
+                "createdAt",
+                "next",
+                "replied",
+                "quietDays"
               ],
               "additionalProperties": false
             }
@@ -133719,6 +133772,56 @@
                   "string",
                   "null"
                 ]
+              },
+              "next": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "text",
+                          "task"
+                        ]
+                      },
+                      "dueAt": {
+                        "type": "string"
+                      },
+                      "held": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "kind",
+                      "dueAt",
+                      "held"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "replied": {
+                "type": "boolean"
+              },
+              "quietDays": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -133736,7 +133839,10 @@
               "movedWhy",
               "lastContactAt",
               "group",
-              "createdAt"
+              "createdAt",
+              "next",
+              "replied",
+              "quietDays"
             ],
             "additionalProperties": false
           },

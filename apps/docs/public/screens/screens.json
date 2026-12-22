@@ -431,6 +431,12 @@
     "height": 844,
     "fingerprint": "86e7cedb26b937af"
   },
+  "pipelines-board": {
+    "skin": "web",
+    "width": 1280,
+    "height": 535,
+    "fingerprint": "2270ac49753813ca"
+  },
   "programs-bank": {
     "skin": "web",
     "width": 1280,
@@ -778,6 +784,12 @@
     "width": 480,
     "height": 70,
     "fingerprint": "6f51d1bc20283347"
+  },
+  "ui-board": {
+    "skin": "web",
+    "width": 320,
+    "height": 308,
+    "fingerprint": "bc565739c2b29f64"
   },
   "ui-button": {
     "skin": "web",

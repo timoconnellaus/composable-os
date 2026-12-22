@@ -273,6 +273,17 @@ export default defineExtension({
       order: 30,
     },
   },
+  screens: {
+    // A pipeline's board: every card on its step, opened to its person (stage 103 step 4).
+    board: {
+      label: "Pipelines",
+      block: "pipelines-board",
+      export: "PipelinesBoard",
+      width: "wide",
+      place: { key: "people", order: 10 },
+      opens: ["board", "cardMove"],
+    },
+  },
   tools: pipelineTools,
   automations: pipelineAutomations,
 });
