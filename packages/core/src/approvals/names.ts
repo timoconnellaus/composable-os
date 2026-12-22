@@ -11,7 +11,6 @@ import { sql } from "kysely";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { isProvisionalId } from "../ids.ts";
-import { inProductWords } from "../product.ts";
 import { jsonList } from "../records/common.ts";
 import { displayNameSql } from "../records/display-name.ts";
 import { type Reader, visibleObject, visibleSource } from "../visibility/index.ts";
@@ -131,7 +130,7 @@ async function toolRecordsOf(
   for (const row of rows) {
     const manifest = (() => {
       try {
-        return inProductWords(jsonColumn(row.manifest)) as {
+        return jsonColumn(row.manifest) as {
           tools?: Record<string, { recordAction?: { object?: unknown; idInput?: unknown } }>;
         };
       } catch {

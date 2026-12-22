@@ -166,9 +166,11 @@ export function myScreens(
     if (!fingerprint) continue;
     const theirs: MyScreen[] = [];
     try {
-      const manifest = inProductWords(jsonColumn(row.manifest)) as ExtensionManifest;
-      // Another manifest under this pack's id contributes nothing.
-      if (screenGateFingerprint(manifest) !== fingerprint) continue;
+      const stored = jsonColumn(row.manifest) as ExtensionManifest;
+      // Another manifest under this pack's id contributes nothing. The fingerprint is of what is
+      // stored; what is read out after is in the product's words (ADR 1400).
+      if (screenGateFingerprint(stored) !== fingerprint) continue;
+      const manifest = inProductWords(stored);
       for (const [key, screen] of Object.entries(manifest.screens ?? {})) {
         if (!mayOpenScreen(manifest, screen, user, rights)) continue;
         theirs.push({

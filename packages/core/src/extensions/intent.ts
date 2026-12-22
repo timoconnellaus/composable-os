@@ -18,7 +18,6 @@ import {
   REQUEST_MAX_CHARS,
 } from "../judge/questions/authoring-intent.ts";
 import type { HandlerContext } from "../operation.ts";
-import { inProductWords } from "../product.ts";
 
 export const intentRequestInput = z
   .string()
@@ -55,7 +54,7 @@ async function installedManifest(
     .executeTakeFirst();
   if (!row) return null;
   try {
-    return inProductWords(jsonColumn(row.manifest)) as ExtensionManifest;
+    return jsonColumn(row.manifest) as ExtensionManifest;
   } catch {
     return null;
   }
