@@ -19,6 +19,12 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 
 Each drawn with dummy data.
 
+### stockkeeping-native-stocktakes
+
+Native. Stocktakes on the phone (stage 105 step 4): the stocktakes not finished and those finished, a new one for a place, counting it part by part on a keypad, the differences, finishing and the finish's undo. [The block](/reference/blocks/stockkeeping-native-stocktakes/).
+
+<img class="cos-screen cos-screen-native" src="/screens/stockkeeping-native-stocktakes.png" alt="stockkeeping-native-stocktakes, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
+
 ### stockkeeping-stock
 
 Web. Stock (stage 105 step 3): every part with how many each place holds and the total, a search, and one part opened beside the page to record its opening stock at a place or correct it. [The block](/reference/blocks/stockkeeping-stock/).

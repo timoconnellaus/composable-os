@@ -147,10 +147,9 @@ export function changedWords(place: string | null, onHand: number): string {
 
 /** A key for one count, made once where it is entered and sent again on a retry. */
 export function newCountId(): string {
-  const random =
-    typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID()
-      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+  // Read off globalThis: a phone's types have no `crypto` of their own.
+  const made = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto?.randomUUID?.();
+  const random = made ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
   return `count-${random}`;
 }
 

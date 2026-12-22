@@ -695,17 +695,23 @@
     "height": 1073,
     "fingerprint": "3ad63460a30659fc"
   },
+  "stockkeeping-native-stocktakes": {
+    "skin": "native",
+    "width": 390,
+    "height": 844,
+    "fingerprint": "cf26eea70a227c54"
+  },
   "stockkeeping-stock": {
     "skin": "web",
     "width": 960,
     "height": 605,
-    "fingerprint": "0813d4ac5b81fda6"
+    "fingerprint": "5ec83239d2c71542"
   },
   "stockkeeping-stocktakes": {
     "skin": "web",
     "width": 960,
     "height": 383,
-    "fingerprint": "a34f0f25ba9c5722"
+    "fingerprint": "da3051a0f32b56d7"
   },
   "ticketing-checkout": {
     "skin": "web",
