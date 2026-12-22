@@ -23,11 +23,13 @@ an accept or a payment happen twice.
   `/quote/<id>?token=…` and `/invoice/<id>?token=…` (`documentLinkUrl`). The email that sends a
   document (stage 35 step 7) writes it. The page sends no referrer and is not indexed.
 - **A quote keeps the token `quote.send` makes** (`core_quote.token_hash`, one per sending, ADR
-  0736). **An invoice's links are rows of `core_record_link`** (migration 1970): the record, the
-  SHA-256 of a 256-bit token, when it was made and when it was withdrawn. Each email makes its own
-  (`newInvoiceLink`), so an older email still opens the invoice. At most 20 are live for a record;
-  a new one past that retires the oldest. The table names an object and a record, so stage 39
-  step 6's job link uses it and no second table.
+  0736). **Every other link is a row of `core_record_link`** (migration 1970): the record, the
+  SHA-256 of a 256-bit token, when it was made and when it was withdrawn. An invoice's email makes
+  one (`newInvoiceLink`), and so does an email that sends a quote again (`newQuoteLink`), because
+  only a hash of the first token is kept and it cannot be sent twice. Each email has its own, so
+  an older email still opens the document, and a later link reads and decides a quote exactly as
+  the first does. At most 20 are live for a record; a new one past that retires the oldest. The
+  table names an object and a record, so stage 39 step 6's job link uses it and no second table.
 - **Reading is three operations open to the public** (a reviewed change, listed in
   open-operations.json): `quote.view`, `invoice.view` and `invoice.checkout`. Each is
   `hostInternal`, never queued, never an AI's or an MCP client's, counts a wrong token against the

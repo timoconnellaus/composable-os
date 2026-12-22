@@ -3,10 +3,11 @@
 //
 // - A link is `<the host's address>/quote/<id>?token=…` or `/invoice/<id>?token=…`
 //   (`documentLinkUrl`), as the guest's order page is `/order/<id>?token=…` (ADR 0428).
-// - A quote's token is the one `sendQuote` makes (core_quote.token_hash): one per sending.
-// - An invoice's links are rows of core_record_link (migration 1970): each email its own token,
-//   so an older email still opens the invoice; at most RECORD_LINK_MAX live at once, the oldest
-//   retired first; `revokeRecordLinks` ends them all.
+// - A quote's first token is the one `sendQuote` makes (core_quote.token_hash): one per sending.
+// - Every other link is a row of core_record_link (migration 1970): an invoice's, and a quote's
+//   when it is emailed again (only a hash is kept, so the first token cannot be sent twice). Each
+//   email has its own token, so an older email still opens the document; at most RECORD_LINK_MAX
+//   are live at once, the oldest retired first; `revokeRecordLinks` ends them all.
 // - Only a token's SHA-256 is kept. A token is 256 random bits, so it cannot be guessed, and a
 //   wrong one counts against the caller's address (ADR 0940).
 // - What a token opens for reading: a quote from sent until LINK_KEEPS_DAYS after it was
@@ -136,6 +137,35 @@ export async function newInvoiceLink(ctx: HandlerContext, invoiceId: string): Pr
   return newRecordLink(ctx, "invoice", invoice.id);
 }
 
+/**
+ * A further link to a sent quote, for an email that sends it again (queued in the calling batch).
+ * Refused unless the quote is `sent`: a draft has no link, and a decided one is not sent again.
+ */
+export async function newQuoteLink(ctx: HandlerContext, quoteId: string): Promise<string> {
+  const quote = await ctx.db
+    .selectFrom("core_quote")
+    .select(["id", "state"])
+    .where("id", "=", quoteId)
+    .executeTakeFirst();
+  if (quote?.state !== "sent") {
+    throw new ConflictError("Only a sent quote has a link for its customer", {
+      rule: "quote_not_sent",
+    });
+  }
+  return newRecordLink(ctx, "quote", quote.id);
+}
+
+/** Whether `token` is this quote's: the one its sending made, or a later email's link. */
+export async function quoteTokenOpens(
+  db: Db,
+  quote: Pick<QuoteRow, "id" | "token_hash">,
+  token: string,
+): Promise<boolean> {
+  if (!TOKEN.test(token)) return false;
+  if (quote.token_hash && quote.token_hash === (await sha256Hex(token))) return true;
+  return recordLinkOpens(db, "quote", quote.id, token);
+}
+
 const olderThan = (at: string | null, now: string) =>
   at !== null && Date.parse(now) - Date.parse(at) > LINK_KEEPS_DAYS * DAY_MS;
 
@@ -151,8 +181,8 @@ export async function quoteForLink(
     .selectAll()
     .where("id", "=", quoteId)
     .executeTakeFirst();
-  if (!row?.token_hash || row.token_hash !== (await sha256Hex(token))) return null;
-  if (row.state === "draft" || row.state === "withdrawn") return null;
+  if (!row || row.state === "draft" || row.state === "withdrawn") return null;
+  if (!(await quoteTokenOpens(ctx.db, row, token))) return null;
   // A sent quote past its valid-until has lapsed from that day, whether or not the sweep has run.
   const settled =
     row.accepted_at ??

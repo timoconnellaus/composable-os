@@ -11,7 +11,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { sha256Hex } from "../src/digest.ts";
 import { type ActingUser, type InvocationContext, memoryEventSink } from "../src/index.ts";
-import { documentLinkUrl, newInvoiceLink } from "../src/invoices/links.ts";
+import { documentLinkUrl, newInvoiceLink, newQuoteLink } from "../src/invoices/links.ts";
 import { defineOperation } from "../src/operation.ts";
 import { publishAgreement } from "./agreement-fixtures.ts";
 import { rawSql } from "./database.ts";
@@ -95,7 +95,11 @@ const linkFixture = defineOperation({
   permission: "invoices:send",
   risk: "write",
   async handler(input, ctx) {
-    return { token: await newInvoiceLink(ctx, input.id) };
+    return {
+      token: input.id.startsWith("qt_")
+        ? await newQuoteLink(ctx, input.id)
+        : await newInvoiceLink(ctx, input.id),
+    };
   },
 });
 
@@ -287,6 +291,23 @@ describe("a quote by its link", () => {
         total: 27_500,
         money: { paid: 0, balance: 27_500 },
       },
+    });
+  });
+
+  it("emailed again it has a second link: both open and decide it, neither opens another quote, and it is accepted once", async () => {
+    const { quote, token } = await sentQuote();
+    const other = await sentQuote();
+    const again = await invoiceLink(quote.id);
+    expect(again).not.toBe(token);
+    expect(await view(quote.id, again)).toMatchObject({ id: quote.id, canDecide: true });
+    await view(quote.id, token);
+    await notFound(view(other.quote.id, again));
+    await accept(quote.id, again);
+    await notFound(accept(quote.id, token));
+    expect(await view(quote.id, token)).toMatchObject({ state: "accepted" });
+    // A decided quote is not sent again.
+    expect((await refusal(invoiceLink(quote.id))).details).toMatchObject({
+      rule: "quote_not_sent",
     });
   });
 
