@@ -4,8 +4,7 @@
 // a new value replaces and deletes the old one; erase, a dropped field and a dropped object delete
 // it with the record; the daily purge leaves it alone; `file.delete` never takes it. On a test
 // environment only, an agent reads a picture of a field that declares `agentReads` (`file.read`),
-// audited; refused on a live host, and not found for any other file. Against a real local R2 bucket.
-import { env } from "cloudflare:workers";
+// audited; refused on a live host, and not found for any other file. Against the local S3 store.
 import { validateManifest } from "@composable-os/sdk";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { planDropHidden } from "../src/extensions/reconciler.ts";
@@ -21,12 +20,13 @@ import {
   refreshSchemaRegistry,
   setDeployedTestEnvironment,
 } from "../src/index.ts";
+import { localBucket } from "./bucket.ts";
 import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { GPS_JPEG } from "./fixtures/record-files/photos.ts";
 import { context, createUser, db, refusal, unique } from "./helpers.ts";
 
-const bucket = (env as unknown as { MEDIA_TEST: R2Bucket }).MEDIA_TEST;
+const bucket = localBucket();
 const store: MediaStore = {
   put: async (key, bytes, type) => {
     await bucket.put(key, bytes, { httpMetadata: { contentType: type } });
