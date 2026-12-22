@@ -5,13 +5,15 @@
 import { queueDocuments } from "@composable-os/core";
 import { env as testEnv } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
-import { type Books, books, connectBooks, op, post, runAt } from "./accounting-fixture.ts";
+import { type Books, books, connectBooks, op, post, runAt, ZONE } from "./accounting-fixture.ts";
 import { rawSql } from "./database.ts";
 import { unique } from "./helpers.ts";
 
 const env = testEnv as unknown as Env;
 const GST = { key: "gst", label: "GST", rate: 1000, retired: false };
-const TODAY = new Date().toISOString().slice(0, 10);
+// The business's day, in its own zone (the fixture's): for half of each day it is not UTC's.
+const dayOf = (at: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(at);
+const TODAY = dayOf(new Date());
 
 interface Invoice {
   id: string;
@@ -175,12 +177,12 @@ describe("an invoice issued", () => {
       b.admin,
     );
     // As the builder reads the log for books whose start date is after the invoice was issued.
-    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    const tomorrow = dayOf(new Date(Date.now() + 86_400_000));
     const result = await queueDocuments({
       db: env.DB.query,
       connectionId: b.connectionId,
       startDate: tomorrow,
-      zone: "UTC",
+      zone: ZONE,
       now: new Date().toISOString(),
     });
     expect(result).toEqual({ queued: 0, waiting: 0, more: false });
