@@ -1070,6 +1070,30 @@
       "pack": "programs"
     },
     {
+      "name": "x.reviews.links",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "reviews"
+    },
+    {
+      "name": "x.reviews.list",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "reviews"
+    },
+    {
+      "name": "x.reviews.withdraw",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "reviews"
+    },
+    {
       "name": "x.shop.deliveryOptions",
       "audiences": ["customer", "public"],
       "risk": "read",

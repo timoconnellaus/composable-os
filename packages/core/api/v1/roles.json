@@ -434,6 +434,20 @@
       "operations": ["x.memberships.givePass", "x.memberships.voidPass"]
     },
     {
+      "permission": "reviews:ask",
+      "pack": "reviews",
+      "label": "Reviews: ask people for a review, cancel an ask and record a withdrawal",
+      "restricted": false,
+      "operations": ["x.reviews.ask", "x.reviews.cancelAsk", "x.reviews.withdrawFor"]
+    },
+    {
+      "permission": "reviews:feedback",
+      "pack": "reviews",
+      "label": "Reviews: read what unhappy reviewers told the business privately",
+      "restricted": true,
+      "operations": ["x.reviews.feedback"]
+    },
+    {
       "permission": "rostering:manage",
       "pack": "rostering",
       "label": "Rostering, rosters others: put people on shifts, say who may do which work, record others' time off, see shifts with nobody on them, mark a shift not worked, see everyone's checklists, and approve time and leave. Admins hold it.",
@@ -567,6 +581,7 @@
     "memberships": "general",
     "offers": "general",
     "programs": "domain",
+    "reviews": "general",
     "rostering": "general",
     "shop": "general",
     "signage": "general",
