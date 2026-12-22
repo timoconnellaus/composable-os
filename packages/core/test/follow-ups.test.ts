@@ -883,6 +883,23 @@ describe("the text that needs no yes", () => {
   });
 });
 
+describe("a step switched back to offers", () => {
+  it("makes the texts already lined up need a yes again", async () => {
+    await sendOnOwn(true);
+    const key = `pipelines.step:${unique("s")}`;
+    await invoke("followUp.plan.save", { key, items: [TEXT_2D], marketing: false }, context(admin));
+    const p = await person();
+    const g = group();
+    await start(key, g, p.id);
+    expect(await rows(g)).toMatchObject([{ answers: 1 }]);
+    await invoke("followUp.plan.save", { key, items: [TEXT_2D], marketing: true }, context(admin));
+    expect(await rows(g)).toMatchObject([{ answers: 0 }]);
+    expect(await run(later(2881))).toMatchObject({ sent: 0, notSent: 1 });
+    expect(await texts(p.id)).toEqual([]);
+    expect(await rows(g)).toMatchObject([{ status: "not_sent", reason: "no_consent" }]);
+  });
+});
+
 describe("a card that was deleted", () => {
   it("has everything lined up for it stopped, every round, by its pack only", async () => {
     await sendOnOwn(true);

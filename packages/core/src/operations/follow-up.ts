@@ -144,6 +144,17 @@ export const followUpPlanSave = defineOperation({
     // Left out, what the step already says; a new step's texts are offers until a person says not.
     const marketing = input.marketing ?? before.marketing;
     const offers = marketing ? 1 : 0;
+    // A step switched back to offers: what was lined up while it was not needs a yes again.
+    if (marketing && !before.marketing) {
+      ctx.write(
+        ctx.db
+          .updateTable("core_follow_up")
+          .set({ answers: 0, updated_at: ctx.now })
+          .where("plan_key", "=", input.key)
+          .where("kind", "=", "text")
+          .where("status", "in", ["due", "held"]),
+      );
+    }
     ctx.write(
       ctx.db
         .insertInto("core_follow_up_plan")
