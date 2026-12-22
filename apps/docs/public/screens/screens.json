@@ -51,7 +51,7 @@
     "skin": "web",
     "width": 1024,
     "height": 1319,
-    "fingerprint": "3d5dc50c9555bb3f"
+    "fingerprint": "5eb647de9c0a07f8"
   },
   "bookings-screen-classes": {
     "skin": "web",
@@ -63,7 +63,7 @@
     "skin": "web",
     "width": 1280,
     "height": 487,
-    "fingerprint": "5e01feb92b7443a6"
+    "fingerprint": "a2761a8b6199b61d"
   },
   "bookings-timetable": {
     "skin": "web",
@@ -237,13 +237,13 @@
     "skin": "web",
     "width": 1280,
     "height": 923,
-    "fingerprint": "3783349ba78933b2"
+    "fingerprint": "3aa6952b6e1c3af1"
   },
   "jobs-work-orders": {
     "skin": "web",
     "width": 1024,
     "height": 432,
-    "fingerprint": "d93f724d72745565"
+    "fingerprint": "84210437ae303afb"
   },
   "knowledge-help-centre": {
     "skin": "web",
@@ -519,7 +519,7 @@
     "skin": "web",
     "width": 1248,
     "height": 723,
-    "fingerprint": "a9059b79dca7b4d4"
+    "fingerprint": "ade5e22dbdda2deb"
   },
   "programs-session": {
     "skin": "web",
@@ -537,7 +537,7 @@
     "skin": "web",
     "width": 800,
     "height": 1059,
-    "fingerprint": "941376fbcba2a55f"
+    "fingerprint": "9fa96a1e0461e0d3"
   },
   "rostering-checklist": {
     "skin": "web",
@@ -645,13 +645,13 @@
     "skin": "web",
     "width": 1440,
     "height": 611,
-    "fingerprint": "69a9cd7f4e38fc2a"
+    "fingerprint": "ce4cb53f4520cfce"
   },
   "rostering-week": {
     "skin": "web",
     "width": 1440,
     "height": 988,
-    "fingerprint": "699f0fbd8fa555b0"
+    "fingerprint": "eb3417dee64ce10d"
   },
   "shop-basket": {
     "skin": "web",
@@ -662,7 +662,7 @@
   "shop-checkout": {
     "skin": "web",
     "width": 640,
-    "height": 966,
+    "height": 1054,
     "fingerprint": "7ee8d94cd3090383"
   },
   "shop-item": {
@@ -861,7 +861,7 @@
     "skin": "web",
     "width": 640,
     "height": 528,
-    "fingerprint": "912665dc6799f9d7"
+    "fingerprint": "bd7ef9bd90a22573"
   },
   "ui-kbd": {
     "skin": "web",
@@ -1007,6 +1007,12 @@
     "height": 528,
     "fingerprint": "f36bae0e12a952d6"
   },
+  "ui-side-dock": {
+    "skin": "web",
+    "width": 1280,
+    "height": 432,
+    "fingerprint": "31cd81b7558f8663"
+  },
   "ui-side-panel": {
     "skin": "web",
     "width": 400,
@@ -1120,6 +1126,12 @@
     "width": 640,
     "height": 188,
     "fingerprint": "421681cbb66713c1"
+  },
+  "ui-weekly-times": {
+    "skin": "web",
+    "width": 440,
+    "height": 308,
+    "fingerprint": "225d77aeabbbd7c7"
   },
   "web-account": {
     "skin": "web",
