@@ -1,4 +1,4 @@
-// The blanks of the record a text is about (stage 104 piece S3, ADR 1470).
+// The blanks of the record a text is about (stage 104 piece S3, ADR 1471).
 //
 //   text.blanks   staff (texts:send, a person)   what a pack declares for one record, filled
 //

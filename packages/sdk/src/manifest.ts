@@ -1049,7 +1049,7 @@ export const manifestSchema = z.object({
   journeySignals: journeySignalsManifestSchema.optional(),
   /** A shipped pack's measures: figures about a Person rules read (stage 82, ADR 1020). */
   measures: measuresManifestSchema.optional(),
-  /** A shipped pack's message blanks: places in a message the host fills (ADR 1470). */
+  /** A shipped pack's message blanks: places in a message the host fills (ADR 1471). */
   messageBlanks: messageBlanksManifestSchema.optional(),
   /** What each grantable permission gives, in plain words, for the admin (ADR 0600). */
   grantableLabels: z.record(z.string().max(80), z.string().min(10).max(300)).optional(),

@@ -331,7 +331,7 @@ export const textThread = defineOperation({
   },
 });
 
-/** The record a text is about (ADR 1470): an extension object's registry name and a record's id. */
+/** The record a text is about (ADR 1471): an extension object's registry name and a record's id. */
 export const textAboutSchema = z
   .object({
     object: z
@@ -379,7 +379,7 @@ export const textSend = defineOperation({
   async handler(input, ctx) {
     const person = await requireTextPerson(ctx, input.personId);
     const integrations = ctx.integrations;
-    // A pack's blanks first (ADR 1470), from the record the text is about, read as the caller: one
+    // A pack's blanks first (ADR 1471), from the record the text is about, read as the caller: one
     // with nothing to fill it refuses the text here, before anything is sent or counted.
     const blanks = await fillStaffTextBlanks(ctx, {
       personId: person.id,

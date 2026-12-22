@@ -1,4 +1,4 @@
-// Stage 104 piece S3 (ADR 1470): the blanks a pack declares for a message, as the contract checks
+// Stage 104 piece S3 (ADR 1471): the blanks a pack declares for a message, as the contract checks
 // them, and how a blank's value is written.
 //   - a declaration that names a field of the pack's own record passes;
 //   - each refusal says its path and its reason: an object that is not the pack's, a field that

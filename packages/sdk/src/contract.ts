@@ -1493,7 +1493,7 @@ export interface ExtensionSpec {
    */
   journeySignals?: Record<string, JourneySignalSpec>;
   /**
-   * Message blanks (stage 104 piece S3, ADR 1470): the places in a message a person writes that
+   * Message blanks (stage 104 piece S3, ADR 1471): the places in a message a person writes that
    * the host fills from a record of this extension's objects, each a field and the words a person
    * picks it by (`visit: { blanks: { day: { label: "Day of the visit", field: "startsAt",
    * format: "date" } } }`). The host reads the value as the person writing and refuses a message
