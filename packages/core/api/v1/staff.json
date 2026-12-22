@@ -36053,7 +36053,7 @@
     },
     {
       "name": "customer.settings.get",
-      "description": "Get the customer account settings: whether customer sign-up is open or invite only, whether anyone starting a subscription may sign in too (and whether a plan is on sale), how many days staff have to action a deleted account's erase request, how many days ahead a customer's Needs your attention looks, which email connection the host's mail goes out from (or, on a host of many clients, its built-in no-reply mail, hostMail), and whether sign-in codes go out through it now (signInMail: not until its sign-in kind applies without review). Read-only.",
+      "description": "Get the customer account settings: whether customer sign-up is open or invite only, whether anyone starting a subscription may sign in too (and whether a plan is on sale), how many days staff have to action a deleted account's erase request, how many days ahead a customer's Needs your attention looks, whether customers' calendar feeds show the names of what they booked, which email connection the host's mail goes out from (or, on a host of many clients, its built-in no-reply mail, hostMail), and whether sign-in codes go out through it now (signInMail: not until its sign-in kind applies without review). Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -36090,6 +36090,10 @@
             "minimum": 1,
             "maximum": 30,
             "description": "account.attentionDays: how many days ahead a customer's Needs your attention (me.attention) lists a pass about to expire with uses left and a free trial about to end (default 7, 1 to 30)."
+          },
+          "calendarNames": {
+            "type": "boolean",
+            "description": "Whether an event in a customer's private calendar feed carries the name of what they booked, such as the class type or the event (default true). False: every event is 'Booking at' the business, for a business whose service names are sensitive on a shared calendar. Times and places still show."
           },
           "emailConnectionId": {
             "anyOf": [
@@ -36203,6 +36207,7 @@
           "startingSubscription",
           "eraseDueDays",
           "attentionDays",
+          "calendarNames",
           "emailConnectionId",
           "signInMail",
           "hostMail",
@@ -36214,7 +36219,7 @@
     },
     {
       "name": "customer.settings.update",
-      "description": "Change whether customer sign-up is open or invite only, whether anyone starting a subscription may sign in too, the days staff have to action an erase request, the days ahead a customer's Needs your attention looks, or the email connection customer mail goes out from. Only what you pass changes. Admins only, and only a human can call it: AI assistants, MCP clients, automations and extensions are refused.",
+      "description": "Change whether customer sign-up is open or invite only, whether anyone starting a subscription may sign in too, the days staff have to action an erase request, the days ahead a customer's Needs your attention looks, whether customers' calendar feeds show the names of what they booked, or the email connection customer mail goes out from. Only what you pass changes. Admins only, and only a human can call it: AI assistants, MCP clients, automations and extensions are refused.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -36247,6 +36252,10 @@
             "minimum": 1,
             "maximum": 30,
             "description": "account.attentionDays: how many days ahead a customer's Needs your attention (me.attention) lists a pass about to expire with uses left and a free trial about to end (default 7, 1 to 30)."
+          },
+          "calendarNames": {
+            "type": "boolean",
+            "description": "Whether an event in a customer's private calendar feed carries the name of what they booked, such as the class type or the event (default true). False: every event is 'Booking at' the business, for a business whose service names are sensitive on a shared calendar. Times and places still show."
           },
           "emailConnectionId": {
             "anyOf": [
@@ -36291,6 +36300,10 @@
             "maximum": 30,
             "description": "account.attentionDays: how many days ahead a customer's Needs your attention (me.attention) lists a pass about to expire with uses left and a free trial about to end (default 7, 1 to 30)."
           },
+          "calendarNames": {
+            "type": "boolean",
+            "description": "Whether an event in a customer's private calendar feed carries the name of what they booked, such as the class type or the event (default true). False: every event is 'Booking at' the business, for a business whose service names are sensitive on a shared calendar. Times and places still show."
+          },
           "emailConnectionId": {
             "anyOf": [
               {
@@ -36332,6 +36345,10 @@
                 "maximum": 30,
                 "description": "account.attentionDays: how many days ahead a customer's Needs your attention (me.attention) lists a pass about to expire with uses left and a free trial about to end (default 7, 1 to 30)."
               },
+              "calendarNames": {
+                "type": "boolean",
+                "description": "Whether an event in a customer's private calendar feed carries the name of what they booked, such as the class type or the event (default true). False: every event is 'Booking at' the business, for a business whose service names are sensitive on a shared calendar. Times and places still show."
+              },
               "emailConnectionId": {
                 "anyOf": [
                   {
@@ -36351,6 +36368,7 @@
               "startingSubscription",
               "eraseDueDays",
               "attentionDays",
+              "calendarNames",
               "emailConnectionId"
             ],
             "additionalProperties": false
@@ -36361,6 +36379,7 @@
           "startingSubscription",
           "eraseDueDays",
           "attentionDays",
+          "calendarNames",
           "emailConnectionId",
           "previous"
         ],

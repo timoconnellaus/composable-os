@@ -796,6 +796,16 @@
         "waived": "paidOtherwise"
       }
     },
+    "calendarEntry": {
+      "ends": "class.endsAt",
+      "live": [
+        "booked",
+        "attended"
+      ],
+      "place": "class.room.name",
+      "starts": "class.startsAt",
+      "title": "classType.name"
+    },
     "claims": {
       "confirmed": [
         "booked",
@@ -16556,6 +16566,16 @@
           "event": "event"
         }
       }
+    },
+    "calendarEntry": {
+      "ends": "event.endsAt",
+      "live": [
+        "valid",
+        "used"
+      ],
+      "place": "event.venue",
+      "starts": "event.startsAt",
+      "title": "event.name"
     },
     "customer": {
       "field": "holder",

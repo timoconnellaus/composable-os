@@ -2959,7 +2959,10 @@ the customer, in My account; revoked by them or by staff, and when the account i
 or erased. Both feeds share one **feed module** (token, hash, limits, headers, the one 404), but
 keep their tokens apart. Which records appear is a pack's **calendar entry** (`calendarEntry` on an
 object with a customer): its start, end, title and place as paths the customer may read, and the
-states in which a record shows; shipped packs only.
+states in which a record shows; shipped packs only. Bookings declares it on a class booking (the
+class type's name, the room) and Ticketing on a ticket (the event's name, the venue), since stage
+62 step 2. The business may turn the names off (`calendarNames` in the customer settings): every
+event is then "Booking at" the business, with its time and place.
 _Avoid_: calendar sync (nothing is written into anyone's calendar), subscription (a paid plan)
 
 **Counted for pay** and **Pay period** (stage 45, built in step 6: ADR 0627)
