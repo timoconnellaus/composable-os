@@ -644,6 +644,7 @@ function ClassPanel({
         exact = !ends && !out.ended && !out.added.length && !out.cancelled.classes;
       }
       setAsk(null);
+      const sizeWas = first?.places ?? null;
       const back = async () => {
         if (renamed) {
           await change.mutateAsync({
@@ -663,7 +664,8 @@ function ClassPanel({
             length: time.length ?? 60,
           })),
           roomId: first?.roomId ?? null,
-          ...(first?.places == null ? {} : { places: first.places }),
+          // The class capacity it had, sent back as it was.
+          ...(sizeWas === null ? {} : { places: sizeWas }),
         };
         // The people booked were asked about once already: it goes back with them.
         const out = await retime.mutateAsync(input);
