@@ -118,6 +118,34 @@ describe("recipient resolution", () => {
     expect(plan.notes).toEqual([NO_MANAGER_NOTE]);
   });
 
+  it("skips a deactivated account a record's field names, and says so", async () => {
+    // Someone who has left cannot sign in to read it: the sender hears that nobody was told, so
+    // it can tell someone else (a procedure's review reminder tells the admins).
+    const left = await createUser("member");
+    const id = await ticket(left.id);
+    await rawSql.run(
+      "UPDATE core_user SET deactivated_at = ? WHERE id = ?",
+      new Date().toISOString(),
+      left.id,
+    );
+    const input = { type: "system.message" as const, title: "x", source };
+    const plan = await notifyStatements(
+      db.query,
+      { ...input, to: [{ field: "owner", record: { object, id } }] },
+      new Date().toISOString(),
+    );
+    expect(plan.userIds).toEqual([]);
+    expect(plan.statements).toEqual([]);
+    expect(plan.notes).toEqual([`User ${left.id} is deactivated: skipped`]);
+    // Named by id, the sender chose that account: it is still written (their inbox keeps it).
+    const explicit = await notifyStatements(
+      db.query,
+      { ...input, to: [{ userId: left.id }] },
+      new Date().toISOString(),
+    );
+    expect(explicit.userIds).toEqual([left.id]);
+  });
+
   it("reads core user-id fields (a person's owner) and notes an empty field", async () => {
     const person = (await invoke(
       "person.create",

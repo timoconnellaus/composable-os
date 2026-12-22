@@ -59,8 +59,12 @@ export const shopOverview: DashboardDeclaration = {
       id: "sales",
       type: "kpi",
       title: "Shop sales",
-      description: "Line totals of shop goods on orders paid in the period (postage left out).",
-      sql: `SELECT coalesce(sum(l.line_total), 0) / 100.0 AS value ${SOLD}`,
+      description:
+        "What shop goods sold for on orders paid in the period, after any discount (postage " +
+        "left out).",
+      // line_net, not line_total: a line keeps its price and, beside it, its share of the
+      // order's discounts (a code, a member's price, ADR 0690). What it sold for is the net.
+      sql: `SELECT coalesce(sum(l.line_net), 0) / 100.0 AS value ${SOLD}`,
       mapping: { value: "value" },
       options: { compare: true, format: "currency" },
       layout: { w: 3, h: 1 },

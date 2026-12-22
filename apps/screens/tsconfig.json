@@ -13,6 +13,7 @@
       "../../packs/dailychecks/blocks",
       "../../packs/signage/blocks",
       "../../packs/forms/blocks",
+      "../../packs/invoicing/blocks",
       "../../packs/jobs/blocks",
       "../../packs/knowledge/blocks",
       "../../packs/memberships/blocks",

@@ -6,7 +6,7 @@
 // x.programs.progress), nothing worked out here that the host decides. Sets logged in a session
 // and not saved yet (no connection in the gym) are sent again when the app comes back or goes to
 // the background (`useUnsavedSets`).
-import { addDays, formatDay, plural, todayIn, weekOf } from "@composable-os/client";
+import { addDays, formatDay, plural, weekOf } from "@composable-os/client";
 import type {
   PastSession,
   PlannedSession,
@@ -20,7 +20,10 @@ import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { TrainingView, type TrainingViewProps } from "./training-view.tsx";
 
-type Hooks = Pick<ProgramsHooks, "useToday" | "useUnsavedSets" | "usePastSessions" | "useProgress">;
+type Hooks = Pick<
+  ProgramsHooks,
+  "useToday" | "useUnsavedSets" | "usePastSessions" | "useProgress" | "useGymToday"
+>;
 
 /** The view's props from the host's answers. */
 export function trainingProps(
@@ -98,13 +101,50 @@ export function TodayScreen({
   onProgress,
 }: {
   programs: Hooks;
-  /** The member's local date (YYYY-MM-DD). Default the device's. */
+  /** The day shown (YYYY-MM-DD). Default today, the gym's day. */
   date?: string;
   onOpen: (session: { id: string }) => void;
   onHistory?: () => void;
   onProgress?: () => void;
 }) {
-  const day = date ?? todayIn();
+  const gymToday = programs.useGymToday();
+  const day = date ?? gymToday;
+  // No day is shown until the gym's is read: the member's sessions are counted on it.
+  if (!day) return <Loading />;
+  return (
+    <TrainingFor
+      programs={programs}
+      day={day}
+      onOpen={onOpen}
+      onHistory={onHistory}
+      onProgress={onProgress}
+    />
+  );
+}
+
+function Loading() {
+  return (
+    <Screen title="Training">
+      <Text tone="muted" accessibilityRole="progressbar">
+        Loading…
+      </Text>
+    </Screen>
+  );
+}
+
+function TrainingFor({
+  programs,
+  day,
+  onOpen,
+  onHistory,
+  onProgress,
+}: {
+  programs: Hooks;
+  day: string;
+  onOpen: (session: { id: string }) => void;
+  onHistory?: (() => void) | undefined;
+  onProgress?: (() => void) | undefined;
+}) {
   const today = programs.useToday({ date: day });
   const week = programs.usePastSessions({ until: addDays(weekOf(day), 6) });
   const progress = programs.useProgress({});
@@ -113,14 +153,7 @@ export function TodayScreen({
     const sub = AppState.addEventListener("change", () => void flush());
     return () => sub.remove();
   }, [flush]);
-  if (today.isPending)
-    return (
-      <Screen title="Training">
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading…
-        </Text>
-      </Screen>
-    );
+  if (today.isPending) return <Loading />;
   if (today.error || !today.data)
     return (
       <Screen title="Training">

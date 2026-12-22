@@ -35,6 +35,10 @@
   },
   "overrides": [
     {
+      "includes": ["packages/ui/src/components/option-card.tsx"],
+      "linter": { "rules": { "a11y": { "noLabelWithoutControl": "off" } } }
+    },
+    {
       "includes": [
         "blocks/web-*/**",
         "packs/ticketing/blocks/ticketing-events/**",
@@ -92,6 +96,7 @@
         "packs/rostering/blocks/rostering-settings/**",
         "packs/dailychecks/blocks/dailychecks-today/**",
         "packs/dailychecks/blocks/dailychecks-history/**",
+        "packs/invoicing/blocks/invoicing-invoices/**",
         "packs/signage/blocks/signage-tv/**",
         "packs/bookings/blocks/bookings-check-in-code/**",
         "packs/signage/blocks/signage-views/**",

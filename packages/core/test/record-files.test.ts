@@ -549,17 +549,23 @@ describe("who is served a file (criterion 10)", () => {
     }
   });
 
-  it("every file operation is staff only, a person's, and not on MCP", () => {
+  it("every file operation is staff only, a person's, and not on MCP, but an agent's read", () => {
     const ops = coreOperations.filter((o) => o.name.startsWith("file."));
     expect(ops.map((o) => o.name).sort()).toEqual([
       "file.checkUpload",
       "file.delete",
+      "file.read",
       "file.serve",
       "file.storage.get",
       "file.storage.setCap",
       "file.upload",
     ]);
-    for (const op of ops) {
+    // file.read: an agent's, on a test environment only (record-files-records.test.ts).
+    const read = ops.find((o) => o.name === "file.read");
+    expect(read?.actors).toEqual(["assistant", "mcp"]);
+    expect(read?.audiences ?? ["staff"]).toEqual(["staff"]);
+    expect(read?.auditReads).toBe(true);
+    for (const op of ops.filter((o) => o.name !== "file.read")) {
       expect(op.audiences ?? ["staff"], op.name).toEqual(["staff"]);
       expect(op.actors, op.name).toEqual(["human"]);
       expect(op.mcp?.expose, op.name).toBe(false);

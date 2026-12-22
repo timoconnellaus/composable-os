@@ -149,13 +149,27 @@ const awayAnswer = z.object({
   count: z.number(),
 });
 
-/** Today's date (UTC) and `days` later: the default range when none is given. */
-function range(input: { from?: string | undefined; to?: string | undefined }, days: number) {
-  const from = input.from ?? new Date().toISOString().slice(0, 10);
-  const to =
-    input.to ??
-    new Date(Date.parse(`${from}T00:00:00Z`) + (days - 1) * 86_400_000).toISOString().slice(0, 10);
-  return { from, to };
+/** The `days` dates from `from`, both ends included: the last one. Calendar dates, no clock. */
+function lastOf(from: string, days: number): string {
+  return new Date(Date.parse(`${from}T00:00:00Z`) + (days - 1) * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+/**
+ * The range a roster is read for: the dates given, or `days` from today when none is. Today is the
+ * host's, in the organisation's zone (`staffing.me`), never this clock's UTC date: a business east
+ * of UTC is on the next date for the first hours of its day, one west of it the day before in its
+ * evening.
+ */
+async function range(
+  input: { from?: string | undefined; to?: string | undefined },
+  days: number,
+  ctx: { ops: { call(operation: string, input: unknown): Promise<unknown> } },
+) {
+  const from =
+    input.from ?? z.object({ today: localDate }).parse(await ctx.ops.call("staffing.me", {})).today;
+  return { from, to: input.to ?? lastOf(from, days) };
 }
 
 // --- The team's tools ------------------------------------------------------------------------------
@@ -173,7 +187,7 @@ export const week = defineTool({
   // Live (stage 74): read again when a shift of a duty on it changes.
   live: true,
   handler: async (input, ctx) => {
-    const week = roster.parse(await ctx.ops.call("staffing.week", range(input, 7)));
+    const week = roster.parse(await ctx.ops.call("staffing.week", await range(input, 7, ctx)));
     const duties = new Set<string>();
     for (const shift of week.shifts) {
       if (shift.object === "rostering.shift" && shift.kind?.object === "rostering.duty") {
@@ -194,7 +208,9 @@ export const mine = defineTool({
   risk: "read",
   ...TEAM_TOOL,
   handler: async (input, ctx) =>
-    roster.parse(await ctx.ops.call("staffing.week", { ...range(input, 28), mine: true })),
+    roster.parse(
+      await ctx.ops.call("staffing.week", { ...(await range(input, 28, ctx)), mine: true }),
+    ),
 });
 
 export const offers = defineTool({

@@ -43,6 +43,7 @@ import { CreateOrganisationDialog } from "../components/organisations/create-org
 import { CreatePersonDialog } from "../components/people/create-person-dialog.tsx";
 import { usePagePoint } from "../components/places/page-point.ts";
 import { PlaceTabs, usePlaceTabsShown } from "../components/places/place-tabs.tsx";
+import { ReviewButton, ReviewProvider } from "../components/review/review-mode.tsx";
 import { FixedRoleLayout } from "../components/screens/fixed-role-shell.tsx";
 import { readMyScreens } from "../components/screens/screens.tsx";
 import { ShortcutSheet } from "../components/shortcut-sheet.tsx";
@@ -102,6 +103,7 @@ export const Route = createFileRoute("/_app")({
       setupOpen,
       identityProvider,
       support,
+      build,
     } = await readSession(context.queryClient);
     if (!principal || !user) {
       throw redirect({ to: "/sign-in", search: { redirect: location.href } });
@@ -134,6 +136,7 @@ export const Route = createFileRoute("/_app")({
       identityProvider,
       support,
       isAdmin: user.role === "admin",
+      build,
     };
   },
   // The shell's reads, started before it renders: the menu, the screens and the objects every
@@ -165,17 +168,19 @@ function FullLayout() {
       <AssistantProvider>
         <ThreadProvider>
           <VoiceProvider>
-            <a
-              href="#main"
-              className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm shadow focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
-            >
-              Skip to content
-            </a>
-            <SidebarProvider className="h-dvh overflow-hidden">
-              <FullFrame />
-              <AssistantPanel canApprove={user.role !== "viewer"} />
-            </SidebarProvider>
-            <AppOverlays />
+            <ReviewProvider role={user.role}>
+              <a
+                href="#main"
+                className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm shadow focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+              >
+                Skip to content
+              </a>
+              <SidebarProvider className="h-dvh overflow-hidden">
+                <FullFrame />
+                <AssistantPanel canApprove={user.role !== "viewer"} />
+              </SidebarProvider>
+              <AppOverlays />
+            </ReviewProvider>
           </VoiceProvider>
         </ThreadProvider>
       </AssistantProvider>
@@ -260,11 +265,12 @@ function SupportBanner() {
 
 /**
  * Build (stage 87, ADR 1090): the link to the builder, for the business's owner and admins
- * (`extensions:manage`). The frame draws it, not the product's menu, so no menu can remove it.
+ * (`extensions:manage`). The frame draws it, not the product's menu, so no menu can remove it;
+ * only the product can, whole (`build: false`, ADR 1420), and the session says so (`build`).
  */
 function BuildLink() {
-  const { isAdmin } = Route.useRouteContext();
-  if (!isAdmin) return null;
+  const { build } = Route.useRouteContext();
+  if (!build) return null;
   return (
     <Button variant="ghost" size="sm" asChild>
       <Link to="/build" data-testid="open-build">
@@ -334,6 +340,7 @@ function FullFrame() {
       end={
         isMobile
           ? {
+              review: <ReviewButton />,
               notificationBell: <NotificationBell />,
               drawerFoot: (
                 <div className="flex flex-col gap-2 border-t border-sidebar-border p-2">
@@ -352,6 +359,7 @@ function FullFrame() {
               ),
               build: <BuildLink />,
               askAI: <AssistantButton />,
+              review: <ReviewButton />,
               notificationBell: <NotificationBell />,
               userMenu,
             }

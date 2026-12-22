@@ -23,7 +23,7 @@ import {
   CORE_SETTINGS,
   corePageOffer,
   type Offer,
-  platformLeftOut,
+  pagesLeftOut,
   type SettingsOffer,
 } from "../places.ts";
 import { currentProduct } from "../product.ts";
@@ -134,10 +134,12 @@ const placesOut = z.object({
     }),
   ),
   /**
-   * The addresses of the Platform pages the product leaves out of Settings, which search does not
-   * offer. Each still opens by its address for someone with the right to what it shows.
+   * The addresses of the host's own pages the product leaves out, which search does not offer:
+   * the Platform pages it does not show in Settings (ADR 1430) and the pages its kind of business
+   * does not have (`without`, ADR 1440). Each still opens by its address for someone with the
+   * right to what it shows.
    */
-  platformLeftOut: z.array(z.string()),
+  leftOut: z.array(z.string()),
 });
 export type MyPlaces = z.infer<typeof placesOut>;
 
@@ -225,6 +227,7 @@ function offersOf(
       part: { kind: "screen", ref, label: screen.label, route: screen.route },
       pack: screen.pack,
       suggests: screen.place,
+      onToday: screen.onToday,
       passes: true,
     });
   }
@@ -343,7 +346,8 @@ export const placesMine = defineOperation({
     "how they group into the business's slices (the links across the top: each slice's places, " +
     "its settings link and its packs; the landing place; the places across every slice), " +
     "Settings → Your business grouped by the same places, and for an admin the pages of " +
-    "Settings → Platform the product shows. Only what is installed and the " +
+    "Settings → Platform the product shows, with the addresses of the host's own pages the " +
+    "product leaves out. Only what is installed and the " +
     "person may open is listed. Empty for anyone but a person. Read-only.",
   input: z.object({}),
   output: placesOut,
@@ -363,7 +367,7 @@ export const placesMine = defineOperation({
         across: [],
         settings: [],
         platform: [],
-        platformLeftOut: [],
+        leftOut: [],
       };
     }
     const [rights, rows] = await Promise.all([
@@ -394,7 +398,7 @@ export const placesMine = defineOperation({
       ...buildSlices(menu, places, business),
       settings: business,
       platform: buildPlatform(menu, ctx.user.role === "admin" && rights.packRole === null),
-      platformLeftOut: platformLeftOut(menu),
+      leftOut: pagesLeftOut(menu),
     };
   },
 });

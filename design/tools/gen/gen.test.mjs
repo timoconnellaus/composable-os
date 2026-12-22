@@ -2371,7 +2371,12 @@ describe("what a part's layers are (headings, landmarks, roles, props, links)", 
     // The value and its change are the Select's, so the props are a Select's and go on it.
     expect(r.code).toContain("selectTriggerProps?: Partial<ComponentProps<typeof Select>>");
     expect(r.code).toMatch(/<Select \{\.\.\.selectTriggerProps\}>/);
-    expect(r.code).not.toMatch(/<SelectTrigger[^>]*selectTriggerProps/);
+    // The trigger takes none of them but its name for a screen reader, which a Select cannot carry.
+    expect(r.code).not.toMatch(/<SelectTrigger[^>]*\{\.\.\.selectTriggerProps\}/);
+    expect(r.code).toMatch(
+      /<SelectTrigger[^>]*aria-label=\{selectTriggerProps\?\.\["aria-label"\]\}/,
+    );
+    expect(r.code).toContain('& { "aria-label"?: string; "aria-labelledby"?: string }');
   });
 
   it("words the Semantics call a node may be links or marks, not only a string", () => {

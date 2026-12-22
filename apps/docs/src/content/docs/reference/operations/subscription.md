@@ -553,6 +553,42 @@ Pause a subscription for a set time (a membership frozen for an injury or travel
 | `asked` | `"sent"`, `"pending"`, `"unknown"` | yes |   |   |
 | `requested` | `true` | yes |   |   |
 
+## subscription.payments
+
+One subscription's payments, newest first: each paid period with when the host recorded it paid, what was paid and what of it was refunded since, in minor units. While a payment is failing (past due), `failing` says since when, the period's price that is owed and when what the subscription gives stops if it stays unpaid; null otherwise. The provider retries on its own schedule: its next try and the card are not the host's. A signed-in customer asks about a subscription they pay for only; another's is not found. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Also | host-internal (`hostInternal`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | Subscription id (sbs_…) |
+| `limit` | integer |   | ≥ 1, ≤ 50, default `12` | How many, newest first |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `payments` | array of object | yes |   |   |
+| `payments[].orderId` | string | yes |   | The order written for the paid period |
+| `payments[].paidAt` | string | yes |   |   |
+| `payments[].amount` | number | yes |   | What was paid, in the currency's minor unit |
+| `payments[].refunded` | number | yes |   | What of it was refunded since, in minor units |
+| `payments[].currency` | string | yes |   |   |
+| `payments[].periodStart` | string or null | yes |   |   |
+| `payments[].periodEnd` | string or null | yes |   |   |
+| `failing` | object or null | yes |   |   |
+| `failing.since` | string | yes |   | When the payment first failed |
+| `failing.accessUntil` | string | yes |   | When what the subscription gives stops if it is still unpaid |
+| `failing.amount` | number | yes |   | One period's price, in the currency's minor unit |
+| `failing.currency` | string | yes |   |   |
+
 ## subscription.portal
 
 Open the payment provider's customer portal for the signed-in customer: the card they pay with, their billing details and past invoices. Cancelling and plan changes are not there (subscription.cancel). The address is short-lived and opens in its own page, never a frame.

@@ -13,14 +13,21 @@ export function PostArticle({
   mediaBase = "",
   mediaUrl = (id, width) => mediaPath(id, width, mediaBase),
   preview = false,
+  zone,
 }: {
   post: PublicPost;
   /** Another origin for the pictures than this site's /api/media route. */
   mediaBase?: string;
   mediaUrl?: (id: string, width: number) => string;
   preview?: boolean;
+  /**
+   * The business's time zone (IANA, `Australia/Sydney`): the day a post's date is shown as, the
+   * same on the server and in every reader's browser. Left out, the day where the page is drawn.
+   */
+  zone?: string;
 }) {
   const v = post.values;
+  const date = postDate(post, undefined, zone);
   return (
     <article className="mx-auto grid max-w-3xl gap-6" data-post={post.id}>
       {preview ? (
@@ -30,9 +37,9 @@ export function PostArticle({
       ) : null}
       <header className="grid gap-2">
         <h1 className="text-3xl font-semibold">{v.title}</h1>
-        {postDate(post) ? (
+        {date ? (
           <time dateTime={v.date ?? v.publishedAt ?? undefined} className="text-muted-foreground">
-            {postDate(post)}
+            {date}
           </time>
         ) : null}
         {v.byline ? (
@@ -64,6 +71,7 @@ export function PostPage({
   onRedirect,
   mediaUrl,
   mediaBase,
+  zone,
 }: {
   content: Pick<ContentHooks, "usePost">;
   slug: string;
@@ -71,6 +79,8 @@ export function PostPage({
   onRedirect: (slug: string) => void;
   mediaUrl?: (id: string, width: number) => string;
   mediaBase?: string;
+  /** The business's time zone, for the post's date: see `PostArticle`. */
+  zone?: string;
 }) {
   const { data, isPending, error } = content.usePost(slug);
   if (isPending) return <p aria-busy="true">Loading…</p>;
@@ -85,6 +95,7 @@ export function PostPage({
       post={data}
       {...(mediaUrl ? { mediaUrl } : {})}
       {...(mediaBase ? { mediaBase } : {})}
+      {...(zone ? { zone } : {})}
     />
   );
 }
@@ -96,12 +107,15 @@ export function PostPreview({
   token,
   mediaUrl,
   mediaBase,
+  zone,
 }: {
   content: Pick<ContentHooks, "usePreview">;
   slug: string;
   token: string;
   mediaUrl?: (id: string, width: number) => string;
   mediaBase?: string;
+  /** The business's time zone, for the post's date: see `PostArticle`. */
+  zone?: string;
 }) {
   const { data, isPending, error } = content.usePreview(slug, token);
   if (isPending) return <p aria-busy="true">Loading…</p>;
@@ -113,6 +127,7 @@ export function PostPreview({
       preview
       {...(mediaUrl ? { mediaUrl } : {})}
       {...(mediaBase ? { mediaBase } : {})}
+      {...(zone ? { zone } : {})}
     />
   );
 }
