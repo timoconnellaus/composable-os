@@ -521,6 +521,53 @@ describe("visits and their crew (AC 2, 3, 4)", () => {
     expect(again).toMatchObject({ visitId: booked.visitId, existing: true });
   });
 
+  it("whole days with a clash on the second day book no day; without it, a visit a day under one span", async () => {
+    const busy = await newJob("Busy second day");
+    await newVisit(busy.jobId, 21, 1, [crewC]);
+    const job = await newJob("A week on one site");
+    const input = {
+      jobId: job.jobId,
+      visitTypeId: visitType,
+      days: [
+        { starts: at(20, 0), ends: at(20, 8) },
+        { starts: at(21, 0), ends: at(21, 8) },
+      ],
+      crew: [{ staffId: crewC.id }],
+      requestId: unique("req-days-"),
+    };
+    const refused = await refusal(run("x.jobs.bookDays", input, staff(member)));
+    expect(refused.code, refused.message).toBe("conflict");
+    const live = () =>
+      rawSql.all<{ n: number }>(
+        "SELECT count(*) AS n FROM rec_x_jobs_visit v WHERE v.job = ? AND v.state = 'booked'",
+        job.jobId,
+      );
+    expect(Number((await live())[0]?.n)).toBe(0);
+    // Sent again with someone free on both days: two whole days, one span, and once only.
+    const free = { ...input, crew: [{ staffId: crewA.id }] };
+    const booked = await run<{ span: string; existing: boolean; visits: { visitId: string }[] }>(
+      "x.jobs.bookDays",
+      free,
+      staff(member),
+    );
+    expect(booked.existing).toBe(false);
+    expect(booked.visits).toHaveLength(2);
+    for (const { visitId } of booked.visits) {
+      expect((await get(VISIT, visitId)).values).toMatchObject({
+        wholeDay: true,
+        span: booked.span,
+      });
+    }
+    const again = await run<{ existing: boolean; visits: { visitId: string }[] }>(
+      "x.jobs.bookDays",
+      free,
+      staff(member),
+    );
+    expect(again.existing).toBe(true);
+    expect(again.visits.map((v) => v.visitId)).toEqual(booked.visits.map((v) => v.visitId));
+    expect(Number((await live())[0]?.n)).toBe(2);
+  });
+
   it("two people putting one person on two overlapping visits at once: exactly one succeeds", async () => {
     const one = await newVisit((await newJob("Race one")).jobId, 5, 1);
     const two = await newVisit((await newJob("Race two")).jobId, 5, 2);

@@ -45,8 +45,11 @@ import {
   approveLine,
   approveVariation,
   assignCrew,
+  bookDays,
   bookVisit,
   CREW,
+  CREW_MEMBER,
+  CREW_TEAM,
   cancelVisit,
   declineVariation,
   editLine,
@@ -632,6 +635,21 @@ export default defineExtension({
             { value: "cancelled", label: "Cancelled", color: "gray" },
           ],
         },
+        wholeDay: {
+          type: "boolean",
+          label: "A whole day",
+          readOnly: true,
+          description:
+            "Booked for the working day, not a window: the schedule draws it across the day.",
+        },
+        span: {
+          type: "text",
+          label: "Booked together",
+          readOnly: true,
+          description:
+            "Shared by the visits of one booking over several days (set by bookDays): the " +
+            "schedule draws them as one bar. Each day can still be moved or cancelled alone.",
+        },
         requestKey: {
           type: "text",
           label: "Request key",
@@ -661,12 +679,12 @@ export default defineExtension({
             tools: ["markMissed"],
             final: true,
           },
-          // bookVisit cancels a visit it just made when its crew cannot all be on it.
+          // bookVisit and bookDays cancel a visit they just made when its crew cannot all be on it.
           {
             from: VISIT_OPEN,
             to: "cancelled",
             by: ["host"],
-            tools: ["cancelVisit", "bookVisit"],
+            tools: ["cancelVisit", "bookVisit", "bookDays"],
             final: true,
           },
         ],
@@ -681,6 +699,8 @@ export default defineExtension({
         "arrivalWindow",
         "crewNotes",
         "state",
+        "wholeDay",
+        "span",
         "requestKey",
       ],
     }),
@@ -1027,6 +1047,64 @@ export default defineExtension({
       },
       unique: [{ fields: ["visitType"] }],
     },
+    crewteam: {
+      label: "Crew",
+      plural: "Crews",
+      icon: "truck",
+      titleField: "name",
+      byHand: { label: "New crew", fields: ["name"] },
+      description:
+        "The people who usually go out together, named for their vehicle (Van 2) or, for " +
+        "someone who works alone, for the person. The schedule has a row for each. A visit is " +
+        "still booked to people: a crew only says who is offered together.",
+      navigation: "settings",
+      place: { key: "jobs" },
+      fields: {
+        name: {
+          type: "text",
+          label: "Name",
+          required: true,
+          description: "What the office calls it: the vehicle, or the person.",
+        },
+        vehicle: {
+          type: "text",
+          label: "Vehicle",
+          description: "Its registration or what it is, when the name does not say.",
+        },
+        sort: {
+          type: "number",
+          label: "Order",
+          min: 0,
+          max: 10_000,
+          description: "Where its row sits on the schedule: lowest first, then by name.",
+        },
+      },
+      unique: [{ fields: ["name"] }],
+    },
+    crewmember: {
+      label: "Crew member",
+      plural: "Crew members",
+      icon: "user",
+      titleField: "title",
+      titleDefault: { from: ["crew"], suffix: "member" },
+      description:
+        "One person usually on a crew. A person is usually on one crew; the one who leads it " +
+        "is who the customer deals with on the day.",
+      navigation: "settings",
+      place: { key: "jobs" },
+      fields: {
+        title: { type: "text", label: "Title" },
+        crew: { type: "relation", label: "Crew", to: "jobs.crewteam", required: true },
+        staff: { type: "user", label: "Who", required: true },
+        lead: {
+          type: "boolean",
+          label: "Leads the crew",
+          description: "Leads each visit the crew is booked on.",
+        },
+      },
+      unique: [{ fields: ["staff"] }],
+      indexes: [["crew"]],
+    },
     rate: {
       label: "Rate",
       plural: "Rates",
@@ -1140,6 +1218,19 @@ export default defineExtension({
       },
       order: 10,
     },
+    crewMembers: {
+      label: "Members",
+      on: CREW_TEAM,
+      tab: "members",
+      view: {
+        type: "table",
+        object: CREW_MEMBER,
+        relation: "crew",
+        columns: ["staff", "lead"],
+        sort: { field: "createdAt", direction: "asc" },
+      },
+      order: 10,
+    },
     visitTypePrice: {
       label: "Fixed price",
       on: VISIT_TYPE,
@@ -1202,6 +1293,7 @@ export default defineExtension({
     jobSummary,
     recordAcceptance,
     bookVisit,
+    bookDays,
     moveVisit,
     cancelVisit,
     assignCrew,

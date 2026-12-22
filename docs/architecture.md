@@ -3027,6 +3027,12 @@ priced (`pricing`) and the words for who does it (`doneBy`); a fixed price is it
 for their people and a starter list each, are data in the pack (`packs/jobs/trades.ts`) that the
 pack does not seed. The settings are stored and shown; what prices a job from them is step 2.
 
+**Crews and whole days** (stage 104 step 7, ADR 1381). A crew (`jobs.crewteam` and its
+`jobs.crewmember`s) records who usually goes out together; it grants nothing and a visit keeps no
+link to it. `bookVisit` and `bookDays` put a crew's usual people on a visit as crew places, so the
+host's rules on places are the only rules. The schedule's rows by crew and the bar of a job booked
+for whole days (one visit a day under one span) are worked out in the pack's client.
+
 **Media** ([ADR 0444](adr/0444-media-the-editor-and-the-content-pack.md),
 `packages/core/src/operations/media.ts`, `packages/core/src/http/media.ts`). A base record,
 `media` (`core_media`, migration 0461): one original in R2 (`BLOBS`, `media/<id>`), its type read

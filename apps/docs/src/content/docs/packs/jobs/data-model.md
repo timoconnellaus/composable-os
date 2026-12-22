@@ -387,6 +387,8 @@ One booked time at a job's site, with its crew. Moving it moves everyone on it; 
 | `arrivalWindow` | `text` | Arrival window |   |   | What the customer is told (between 8 and 10). |
 | `crewNotes` | `longText` | Notes for the crew |   |   |   |
 | `state` | `select` | State |   | one of `booked`, `on_the_way`, `on_site`, `done`, `missed`, `cancelled`; default `"booked"` |   |
+| `wholeDay` | `boolean` | A whole day |   | read-only | Booked for the working day, not a window: the schedule draws it across the day. |
+| `span` | `text` | Booked together |   | read-only | Shared by the visits of one booking over several days (set by bookDays): the schedule draws them as one bar. Each day can still be moved or cancelled alone. |
 | `requestKey` | `text` | Request key |   | read-only | Set by bookVisit: the same booking sent again finds this visit. |
 
 ### Relations
@@ -486,7 +488,8 @@ One booked time at a job's site, with its crew. Moving it moves everyone on it; 
         ],
         "tools": [
           "cancelVisit",
-          "bookVisit"
+          "bookVisit",
+          "bookDays"
         ],
         "final": true
       }
@@ -985,6 +988,96 @@ The price of a type of work that is charged at a fixed price (a gas appliance se
 
 </details>
 
+## Crew (`jobs.crewteam`)
+
+The people who usually go out together, named for their vehicle (Van 2) or, for someone who works alone, for the person. The schedule has a row for each. A visit is still booked to people: a crew only says who is offered together.
+
+|  |  |
+| --- | --- |
+| Plural | Crews |
+| Title field | `name` |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `jobs` |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`unique`](/reference/behaviours/#unique) |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   | What the office calls it: the vehicle, or the person. |
+| `vehicle` | `text` | Vehicle |   |   | Its registration or what it is, when the name does not say. |
+| `sort` | `number` | Order |   | min 0; max 10000 | Where its row sits on the schedule: lowest first, then by name. |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New crew",
+    "fields": [
+      "name"
+    ]
+  },
+  "unique": [
+    {
+      "fields": [
+        "name"
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
+## Crew member (`jobs.crewmember`)
+
+One person usually on a crew. A person is usually on one crew; the one who leads it is who the customer deals with on the day.
+
+|  |  |
+| --- | --- |
+| Plural | Crew members |
+| Title field | `title` |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `jobs` |
+| Behaviours | [`unique`](/reference/behaviours/#unique) |
+| Indexes | `crew` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   |   |   |
+| `crew` | `relation` | Crew | yes | to `jobs.crewteam` |   |
+| `staff` | `user` | Who | yes |   |   |
+| `lead` | `boolean` | Leads the crew |   |   | Leads each visit the crew is booked on. |
+
+### Relations
+
+- `crew` → `jobs.crewteam`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "staff"
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
 ## Rate (`jobs.rate`)
 
 A charge-out rate for labour (standard, after hours, an apprentice's).
@@ -1043,6 +1136,7 @@ A charge-out rate for labour (standard, after hours, an apprentice's).
 | tab | `jobLines` | `jobs.job` | `lines` | Lines |
 | tab | `jobVariations` | `jobs.job` | `variations` | Variations |
 | tab | `visitCrew` | `jobs.visit` | `crew` | Crew |
+| tab | `crewMembers` | `jobs.crewteam` | `members` | Members |
 | tab | `visitTypePrice` | `jobs.visittype` | `price` | Fixed price |
 | tab | `siteJobs` | `jobs.site` | `jobs` | Jobs |
 | tab | `personJobs` | `person` | `jobs` | Jobs |

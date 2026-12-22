@@ -4491,6 +4491,16 @@ missed or cancelled, each move a tool's. A crew place is one person's place on i
 crew moves with its visit and nobody is in two places at once; cancelled with its visit.
 _Avoid_: appointment (Bookings'), booking, job (the visit is part of one)
 
+### Crew
+
+(the Jobs pack; stage 104, ADR 1381)
+
+The people who usually go out together (`jobs.crewteam`, each person a `jobs.crewmember`), named
+for their vehicle or, for someone who works alone, for the person. The schedule has a row for
+each. A visit is still booked to people: booking a crew puts its usual people on the visit as
+crew places. A job booked for **whole days** is one visit a day sharing a span, drawn as one bar.
+_Avoid_: team (stage 14's, and Rostering's), van (a crew may have none), gang
+
 ### Line
 
 and **variation** (the Jobs pack; stage 39, ADR 0756)
@@ -4502,6 +4512,19 @@ written (a draft is corrected by a replacement); it is draft, approved, billed o
 lines are approved or voided with it. The job's customer approves it (on the business's phone, or
 by the office recording their word), and what they approved is then **held**.
 _Avoid_: invoice line (stage 35's), item (the Shop's or Equipment's)
+
+### Trade
+
+, **type of work** and **fixed price** (the Jobs pack; stage 104 step 1, ADR 1380)
+
+A business's trade is what it does (plumbing and gas, electrical, painting), chosen in Jobs'
+settings; it gives the word for the people who do the work and the types of work a new business
+starts with (`packs/jobs/trades.ts`). A type of work is a visit type (`jobs.visittype`) read as a
+row of the **price list**: its usual length, who does it, and how it is priced: **call-out, then
+by the hour**, a **fixed price**, or **quote first**. A fixed price is its own record
+(`jobs.price`), one for each type of work, which a crew account does not read. Hourly prices are
+the **rates** (`jobs.rate`).
+_Avoid_: service, job type, product (say type of work); price book (say price list)
 
 ### Sign-off
 

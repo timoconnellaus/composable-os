@@ -256,8 +256,8 @@ step 14's invoice (S6), step 15 (S8), step 17 (S4), step 18 (Pipelines for any p
 boards agreed).
 
 A builder who adds a migration or an ADR takes the next free numbers at the time, counting the
-gym branches as well as `main` (the gym line already holds migration 1910; ADRs run to 1380
-across branches). The `packs/jobs/` builders have ADRs 1381 to 1389 between them and expect no
+gym branches as well as `main` (the gym line already holds migration 1910; ADRs run to 1381
+across branches). The `packs/jobs/` builders have ADRs 1382 to 1389 between them and expect no
 migration.
 
 ## For the product definition
@@ -312,6 +312,12 @@ Reversible choices, made by the builder. A product choice that is the owner's is
   reuse review counted that as a fourth way to seed starter content, and it was taken out before
   it was committed. Product setup gives a business its list once it can depend on an answer. If
   the lists belong with the product instead, they move as they are.
+- **A crew is set-up data and a visit keeps no link to it** (ADR 1381). The schedule's rows are
+  worked out from who is on each visit. Crews are made under Jobs settings for now; the drawn
+  place is the Team pages, which step 8 builds.
+- **A job booked for whole days is one visit a day**, sharing a span, so a wet day moves alone
+  and nobody's shift runs through the night. The working day's start and end come from whoever
+  books, until usual hours exist.
 - **Hourly rates stay the Rates list** (Standard, After hours, Apprentice), a rate for each kind
   of person. The drawn page prices "a plumber with an apprentice" as one figure; time on a job is
   recorded for each person (step 10), so a pair's rate would count the apprentice twice.
@@ -342,7 +348,7 @@ Written for each step when it is started, in its Status bullet's words and its t
 
 - **Step 6** — not built — needs: step 5, stage 39 step 6, stage 35 step 8 — The customer's link
 
-- **Step 7** — not built — needs: step 3 — The schedule by crew
+- **Step 7** — in progress — branch `timoconnellaus/tradies-build` — The schedule by crew. Built, the rules (ADR 1381): the crew and its members (`jobs.crewteam`, `jobs.crewmember`), `bookVisit` taking a crew, `bookDays` for whole days (one visit a day under one span, all or none), and the client's rows and bars (`packs/jobs/client/crews.ts`: `crewsOfWeek`, `dayBars`). Tests: `packs/jobs/test/crews.test.ts`, `apps/runner/test/jobs.test.ts`. Not built: the week and day screens by crew, "To arrange" with "Visits to move", and "Who is told"
 
 - **Step 8** — not built — needs: the weekly hours editor on main — Usual hours
 

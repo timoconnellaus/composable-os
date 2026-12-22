@@ -3658,6 +3658,13 @@ missed or cancelled, each move a tool's. A crew place is one person's place on i
 crew moves with its visit and nobody is in two places at once; cancelled with its visit.
 _Avoid_: appointment (Bookings'), booking, job (the visit is part of one)
 
+**Crew** (the Jobs pack; stage 104, ADR 1381)
+The people who usually go out together (`jobs.crewteam`, each person a `jobs.crewmember`), named
+for their vehicle or, for someone who works alone, for the person. The schedule has a row for
+each. A visit is still booked to people: booking a crew puts its usual people on the visit as
+crew places. A job booked for **whole days** is one visit a day sharing a span, drawn as one bar.
+_Avoid_: team (stage 14's, and Rostering's), van (a crew may have none), gang
+
 **Line** and **variation** (the Jobs pack; stage 39, ADR 0756)
 A line is something quoted, added, used or owed on a job (`jobs.line`): an estimate, variation,
 material or labour line with a quantity and a unit price. Its words and numbers never change once

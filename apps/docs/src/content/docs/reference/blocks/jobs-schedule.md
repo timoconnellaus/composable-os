@@ -1,10 +1,10 @@
 ---
 title: "jobs-schedule"
-description: "Day by person (stage 96 step 3): the day's visits in one column per person on them, placed by the clock, with the hours down the side and a line at now; a visit with several people is in each of their columns."
+description: "The day by crew (stage 96 step 3; by crew since stage 104 step 7, ADR 1381): the day's visits in one column per crew on them (and per person on no crew), placed by the clock, with the hours down the side and a line at now."
 editUrl: false
 ---
 
-Day by person (stage 96 step 3): the day's visits in one column per person on them, placed by the clock, with the hours down the side and a line at now; a visit with several people is in each of their columns. On a phone, one person's day at a time, chosen above. (Their van, in the column's head, waits for equipment to say which vehicle is with whom.) The page is generated from the design (day-view.tsx); the day itself is drawn here, by hand from the design's draft, as it places visits by time. Who goes where is the roster's: each visit is its crew's places on it (shifts of jobs.assignment, ADR 0621), read through Rostering's week for the day. The runs between visits (drives, breaks, the order to go in) are planned by a later stage (Plan the day waits), so none is drawn.
+The day by crew (stage 96 step 3; by crew since stage 104 step 7, ADR 1381): the day's visits in one column per crew on them (and per person on no crew), placed by the clock, with the hours down the side and a line at now. On a phone, one crew's day at a time, chosen above. A column is headed with the crew's name and who is on its visits that day. The page is generated from the design (day-view.tsx); the day itself is drawn here, by hand from the design's draft, as it places visits by time. Who goes where is the roster's: each visit is its crew's places on it (shifts of jobs.assignment, ADR 0621), read through Rostering's week for the day. The runs between visits (drives, breaks, the order to go in) are planned by a later stage (Plan the day waits), so none is drawn.
 
 <img class="cos-screen" src="/screens/jobs-schedule.png" alt="jobs-schedule, drawn with dummy data" width="1280" height="923" loading="lazy" decoding="async" />
 

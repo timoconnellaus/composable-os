@@ -23,6 +23,7 @@ import type { z } from "@composable-os/sdk";
 import type {
   addMaterial,
   assignCrew,
+  bookDays,
   bookVisit,
   cancelVisit,
   jobSummary,
@@ -34,6 +35,7 @@ import type {
   myVisits,
   removeCrew,
 } from "../tools.ts";
+import { CREW_MEMBER_OBJECT, CREW_TEAM_OBJECT } from "./crews.ts";
 import type { JobsSettings, SettingValue } from "./settings.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
@@ -80,6 +82,7 @@ export type JobsOperations = {
   "settings.get": { kind: "query"; input: Record<string, never>; output: { baseCurrency: string } };
   "x.jobs.jobSummary": { kind: "query" } & Io<typeof jobSummary>;
   "x.jobs.bookVisit": { kind: "mutation" } & Io<typeof bookVisit>;
+  "x.jobs.bookDays": { kind: "mutation" } & Io<typeof bookDays>;
   "x.jobs.moveVisit": { kind: "mutation" } & Io<typeof moveVisit>;
   "x.jobs.cancelVisit": { kind: "mutation" } & Io<typeof cancelVisit>;
   "x.jobs.assignCrew": { kind: "mutation" } & Io<typeof assignCrew>;
@@ -99,6 +102,8 @@ type Out<N extends Name> = JobsOperations[N]["output"];
 export type JobsClient = PackClient<JobsOperations>;
 export type BookVisitInput = In<"x.jobs.bookVisit">;
 export type BookVisitAnswer = Out<"x.jobs.bookVisit">;
+export type BookDaysInput = In<"x.jobs.bookDays">;
+export type BookDaysAnswer = Out<"x.jobs.bookDays">;
 export type MoveVisitInput = In<"x.jobs.moveVisit">;
 export type MoveVisitAnswer = Out<"x.jobs.moveVisit">;
 export type JobSummary = Out<"x.jobs.jobSummary">;
@@ -127,6 +132,10 @@ export interface Visit {
   arrivalWindow: string | null;
   state: string | null;
   job: string | null;
+  /** Booked for the working day, not a window. */
+  wholeDay: boolean;
+  /** Shared by the days of one booking (bookDays). */
+  span: string | null;
 }
 
 /** A visit as record.list answers it, read into its fields. */
@@ -144,6 +153,8 @@ export function visitOf(record: ListedRecord): Visit {
     arrivalWindow: str(v.arrivalWindow),
     state: str(v.state),
     job: ref(v.job),
+    wholeDay: v.wholeDay === true,
+    span: str(v.span),
   };
 }
 
@@ -495,6 +506,9 @@ export const JOBS_HOOKS_CALL = {
   useVisitTypes: ["record.list"],
   useJobSummary: ["x.jobs.jobSummary"],
   useBookVisit: ["x.jobs.bookVisit"],
+  useBookDays: ["x.jobs.bookDays"],
+  useCrews: ["record.list"],
+  useCrewMembers: ["record.list"],
   useMoveVisit: ["x.jobs.moveVisit"],
   useCancelVisit: ["x.jobs.cancelVisit"],
   useAssignCrew: ["x.jobs.assignCrew"],
@@ -556,6 +570,18 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
     /** Book a visit with its crew; refused whole when anyone would be in two places at once. */
     useBookVisit() {
       return useMutation(api.mutation("x.jobs.bookVisit"));
+    },
+    /** Book a job for whole days, one visit a day; refused whole when any day clashes. */
+    useBookDays() {
+      return useMutation(api.mutation("x.jobs.bookDays"));
+    },
+    /** The crews: the rows of the schedule. */
+    useCrews() {
+      return useQuery(api.query("record.list", { object: CREW_TEAM_OBJECT, limit: 200 }));
+    },
+    /** Who is usually on each crew. */
+    useCrewMembers() {
+      return useQuery(api.query("record.list", { object: CREW_MEMBER_OBJECT, limit: 200 }));
     },
     /** Move a visit and its crew to another time. */
     useMoveVisit() {
@@ -636,5 +662,6 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
 /** Every hook the pack has, as a block names the ones it uses (a holding client gives those it may call). */
 export type JobsHooks = ReturnType<typeof allJobsHooks>;
 
+export * from "./crews.ts";
 export * from "./settings.ts";
 export * from "./texts.ts";

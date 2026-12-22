@@ -1,15 +1,22 @@
-// Week by person (stage 96 step 3): the working week, Monday to Friday, one row a person on the
-// roster's crew places, each day their visits in time order; on a phone, one day at a time, chosen
-// above. The page is generated from the design (week-view.tsx).
+// The week by crew (stage 96 step 3; by crew since stage 104 step 7, ADR 1381): the working week,
+// Monday to Friday, one row a crew (the people who usually go out together) and one a person on no
+// crew, each day their visits in time order; on a phone, one day at a time, chosen above. The page
+// is generated from the design (week-view.tsx).
 //
 // Who goes where is the roster's: each visit is its crew's places on it (shifts of jobs.assignment,
 // ADR 0621), read through Rostering's week. A visit pressed opens beside the week, with its time,
 // crew and customer, and Move a visit from there. A visit with a time agreed and nobody on it yet is
-// given its crew here: the page says which visit, and a person pressed goes on it (assignCrew).
+// given its crew here: the page says which visit, and a row pressed puts its people on it
+// (assignCrew, each person). A visit booked for a whole day says "All day"; the bar across the days
+// of one booking (dayBars) is not drawn yet.
 // The client's phone, the visit's history and someone off sick (the Move sheet's) are not drawn.
 
 import { addDays, formatClockRange, formatDay, plural, weekOf } from "@composable-os/client";
 import {
+  type CrewRow,
+  crewPeople,
+  crewsOf,
+  crewsOfWeek,
   type DayVisit,
   type JobsHooks,
   type Run,
@@ -28,7 +35,9 @@ type Hooks = Pick<RosteringHooks, "useMe" | "useWeek">;
 type Jobs = Pick<
   JobsHooks,
   "useVisits" | "useMoveVisit" | "useJobSummary" | "useAssignCrew" | "useRemoveCrew"
->;
+> &
+  // The crews are the rows; a client without them (an older app) has one row a person.
+  Partial<Pick<JobsHooks, "useCrews" | "useCrewMembers">>;
 type Shift = ScheduleShift & { object: string; kind: { name: string } | null };
 type Press = { onClick: () => void; role: "button"; tabIndex: 0 };
 type Chip = {
@@ -148,6 +157,8 @@ export function ScheduleWeek({
   const listed = (visits?.data?.items ?? []).map(visitOf);
   const openVisit = opened ? visitAt(opened, listed) : null;
   const summary = jobs?.useJobSummary(openVisit?.job ?? null);
+  const teams = jobs?.useCrews?.();
+  const members = jobs?.useCrewMembers?.();
   const assign = jobs?.useAssignCrew();
   const remove = jobs?.useRemoveCrew();
   if (me.isPending) return <p aria-busy="true">Loading the week…</p>;
@@ -158,7 +169,9 @@ export function ScheduleWeek({
   const now = new Date().toISOString();
   const roster = week.data as { shifts: Shift[]; zone: string } | undefined;
   const runsByDay = days.map((day) => (roster ? runsOfDay(roster, day) : []));
-  const people = peopleOfWeek(runsByDay);
+  const crews = crewsOf(teams?.data?.items ?? [], members?.data?.items ?? []);
+  const kinds = new Map(peopleOfWeek(runsByDay).map((p) => [p.account, p.kinds]));
+  const people = crewsOfWeek(runsByDay, crews);
   const shownDay = days.includes(chosenDay ?? "")
     ? (chosenDay as string)
     : (days.find((d) => d === today) ?? first);
@@ -166,7 +179,9 @@ export function ScheduleWeek({
   const dayName = (day: string) => formatDay(day, { weekday: "short", year: false });
   const chip = (visit: DayVisit): Chip => ({
     id: visit.key,
-    time: formatClockRange(visit.startsAt, visit.endsAt, zone),
+    time: visitAt(visit, listed)?.wholeDay
+      ? "All day"
+      : formatClockRange(visit.startsAt, visit.endsAt, zone),
     what: visit.title,
     where: visit.place ?? "",
     state:
@@ -177,13 +192,17 @@ export function ScheduleWeek({
           : "default",
     ...(jobs ? { visitChipPress: press(() => setOpened(visit)) } : {}),
   });
-  const choose = async (staffId: string) => {
-    if (!choosing || !assign) return;
+  // The whole row goes on the visit: a crew's usual people, or the one person.
+  const choose = async (staffIds: string[]) => {
+    const [first] = staffIds;
+    if (!choosing || !assign || !first) return;
     setRefusal(null);
     try {
-      await assign.mutateAsync({ visitId: choosing.visitId, staffId });
+      for (const staffId of staffIds) {
+        await assign.mutateAsync({ visitId: choosing.visitId, staffId });
+      }
       week.refetch?.();
-      onChosen?.(choosing.visitId, staffId);
+      onChosen?.(choosing.visitId, first);
     } catch (error) {
       setRefusal(rosterRefusal(error).message);
     }
@@ -201,11 +220,14 @@ export function ScheduleWeek({
       setRefusal(rosterRefusal(error).message);
     }
   };
-  const row = (p: PersonWeek) => ({
-    id: p.account,
-    line: p.kinds,
+  const row = (p: CrewRow) => ({
+    id: p.key,
+    // Under a crew's name, who is on it; under a person's, the kinds of work they go to.
+    line: p.crewId ? crewPeople(p) : (kinds.get(p.key) ?? ""),
     name: p.name,
-    ...(choosing && assign ? { personBandPress: press(() => void choose(p.account)) } : {}),
+    ...(choosing && assign && p.people.length
+      ? { personBandPress: press(() => void choose(p.people.map((m) => m.account))) }
+      : {}),
   });
   const desk = people.map((p) => ({
     ...row(p),
