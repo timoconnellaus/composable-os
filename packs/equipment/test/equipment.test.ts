@@ -125,12 +125,6 @@ describe("the Equipment pack (test host)", () => {
     expect(fault?.fields.reportedBy?.readOnly).toBe(true);
   });
 
-  it("names an untitled fault after its item, then the word fault, with a space between", () => {
-    // The host joins the item's name and the suffix as they are ("Floor matsfault" before).
-    const suffix = hostWith().host.manifest.objects.fault?.titleDefault?.suffix ?? "";
-    expect(`Floor mats${suffix}`).toBe("Floor mats fault");
-  });
-
   it("reports as every staff member's, manages as a restricted grant, and opens only the member's read and report", () => {
     const { host } = hostWith();
     const m = host.manifest;

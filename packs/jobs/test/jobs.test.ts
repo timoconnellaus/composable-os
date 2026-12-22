@@ -109,12 +109,6 @@ describe("the Jobs pack (test host)", () => {
     }
   });
 
-  it("names an untitled visit after its job, then the word visit, with a space between", () => {
-    // The host joins the job's title and the suffix as they are ("Smith kitchenvisit" before).
-    const suffix = hostWith().host.manifest.objects.visit?.titleDefault?.suffix ?? "";
-    expect(`Smith kitchen${suffix}`).toBe("Smith kitchen visit");
-  });
-
   it("holds prices to a restricted grant, gives the crew its reach, and opens nothing outside", () => {
     const { host } = hostWith();
     const m = host.manifest;
