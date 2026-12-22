@@ -8,6 +8,8 @@
 import type { TailBlock } from "@composable-os/agent-core";
 import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
+import { type Glossary, glossaryDifferences } from "@composable-os/sdk";
+import { currentGlossary } from "../product.ts";
 import type { AssistantContext } from "./context.ts";
 import type { Grant } from "./grants.ts";
 
@@ -146,6 +148,24 @@ export interface AgentPromptInput {
 }
 
 /**
+ * The business's own words (stage 78 step 10, ADR 1400): the tools' descriptions say "customer"
+ * and "staff member" whatever the business is, so the model is told what this kind of business
+ * calls them. Null when the product says nothing differently: the instructions are as before.
+ */
+export function productWords(glossary: Glossary = currentGlossary()): string | null {
+  const differences = glossaryDifferences(glossary);
+  if (!differences.length) return null;
+  return [
+    "This business's words: the tools and records below use general words. With the person, use theirs:",
+    ...differences.map(
+      ({ platform, own }) =>
+        `- ${quote(own.one, 40)} (plural ${quote(own.other, 40)}) for ${platform.one} (${platform.other}).`,
+    ),
+    "Read their words the same way, and never correct them to the general ones.",
+  ].join("\n");
+}
+
+/**
  * What an agent is told (ADR 0344). It works alone: nobody answers questions, and everything it
  * cannot do by itself is set aside for the person while it carries on.
  */
@@ -172,6 +192,8 @@ export function agentInstructions(input: AgentPromptInput): string {
         "find, and what is waiting for the person. No em dashes.",
     ].join("\n"),
   ];
+  const words = productWords();
+  if (words) sections.push(words);
   if (input.instructions?.trim()) sections.push(`This kind of job:\n${input.instructions.trim()}`);
   sections.push(
     `Your grant runs until ${input.grant.expiresAt}. After that, or past its limits, your changes are set aside for the person.`,
@@ -278,6 +300,8 @@ export function assistantInstructions(input: AssistantPromptInput): string {
         "routine.list gives ids. To change one, use offer_standing_help with replaces.",
     ].join("\n"),
   ];
+  const words = productWords();
+  if (words) sections.push(words);
   if (input.serverInstructions?.trim()) {
     sections.push(`About the CRM's tools:\n${input.serverInstructions.trim()}`);
   }

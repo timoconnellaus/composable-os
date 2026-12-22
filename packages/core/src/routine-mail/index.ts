@@ -78,6 +78,7 @@ import {
 import { notifyStatements } from "../notifications/send.ts";
 import { loadRecord } from "../operations/record.ts";
 import { staffPrincipal } from "../principals.ts";
+import { inProductWords } from "../product.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { extensionSettingValues } from "../records/windows.ts";
 import { isTimezone } from "../settings.ts";
@@ -1254,7 +1255,7 @@ export async function prepareRoutineMail(
       extension: input.extensionId,
     });
   }
-  const manifest = jsonColumn(extension.manifest) as {
+  const manifest = inProductWords(jsonColumn(extension.manifest)) as {
     automations?: Record<string, unknown>;
     routineMail?: Record<string, RoutineMailKindManifest>;
   };

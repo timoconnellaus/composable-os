@@ -24,7 +24,7 @@ import {
   type Offer,
   type SettingsOffer,
 } from "../places.ts";
-import { currentProduct } from "../product.ts";
+import { currentProduct, inProductWords } from "../product.ts";
 import { activityList } from "./activity.ts";
 import { agreementCreate, agreementList } from "./agreement.ts";
 import { approvalList } from "./approval.ts";
@@ -231,7 +231,7 @@ function offersOf(
   for (const row of rows) {
     let manifest: ExtensionManifest;
     try {
-      manifest = jsonColumn(row.manifest) as ExtensionManifest;
+      manifest = inProductWords(jsonColumn(row.manifest)) as ExtensionManifest;
     } catch {
       continue; // `screens.mine` says it once; a row that cannot be read offers nothing.
     }

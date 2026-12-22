@@ -386,8 +386,10 @@ export { NEUTRAL_PLACE_ICONS } from "./places.ts";
 export * from "./practitioners/accounts.ts";
 export * from "./principals.ts";
 export {
+  currentGlossary,
   currentProduct,
   currentProductTheme,
+  inProductWords,
   PRESET_VAR,
   PRODUCT_DEFINITION_VAR,
   PRODUCT_VAR,
