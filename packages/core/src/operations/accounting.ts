@@ -1069,6 +1069,170 @@ export const accountingVoidRequest = defineOperation({
   },
 });
 
+const readbackRow = z.object({
+  id: z.string(),
+  invoiceId: z.string(),
+  paidOn: z.string().describe("The day the books show (YYYY-MM-DD)"),
+  amount: z.number().int().describe("In the currency's minor unit (cents)"),
+  booksRef: z.string().describe("The payment's own reference in the books"),
+  state: z.enum(["open", "recorded", "dismissed"]),
+});
+
+export const accountingPaidInBooksList = defineOperation({
+  name: "accounting.paidInBooks.list",
+  description:
+    "The payments the books show on invoices sent from here that nobody recorded here: for each, " +
+    "the invoice, the day, the amount and the books' reference. Read twice a day. Nothing is " +
+    "marked paid by this: a person records each on its invoice, or dismisses it. Pass an invoice " +
+    "to see only its own.",
+  input: z.object({
+    invoiceId: z.string().min(1).max(64).optional(),
+    state: z.enum(["open", "recorded", "dismissed"]).default("open"),
+  }),
+  output: z.object({ payments: z.array(readbackRow) }),
+  permission: "invoices:payments",
+  risk: "read",
+  async handler(input, ctx) {
+    let query = ctx.db
+      .selectFrom("core_accounting_readback")
+      .select(["id", "invoice_id", "paid_on", "amount", "books_ref", "state"])
+      .where("state", "=", input.state)
+      .orderBy("paid_on", "desc")
+      .orderBy("id")
+      .limit(200);
+    if (input.invoiceId) query = query.where("invoice_id", "=", input.invoiceId);
+    const rows = await query.execute();
+    return {
+      payments: rows.map((row) => ({
+        id: row.id,
+        invoiceId: row.invoice_id,
+        paidOn: String(row.paid_on).slice(0, 10),
+        amount: Number(row.amount),
+        booksRef: row.books_ref,
+        state: row.state,
+      })),
+    };
+  },
+});
+
+export const accountingPaidInBooksResolve = defineOperation({
+  name: "accounting.paidInBooks.resolve",
+  description:
+    "Decide a payment the books show that nobody recorded here (a person). Either name the " +
+    "payment you have just recorded on the invoice for it (invoice.recordPayment, the same " +
+    "amount): the two are linked and that payment is not sent to the books a second time. Or " +
+    "dismiss it with why, when the books are wrong. Refused once the payment recorded here has " +
+    "already gone to the books.",
+  input: z.object({
+    id: z.string().min(1).max(64).describe("The id from accounting.paidInBooks.list"),
+    choice: z.discriminatedUnion("kind", [
+      z.object({
+        kind: z.literal("recorded"),
+        paymentId: z.string().min(1).max(64).describe("The payment recorded on the invoice"),
+      }),
+      z.object({ kind: z.literal("dismiss"), reason: z.string().trim().min(1).max(500) }),
+    ]),
+  }),
+  output: z.object({ id: z.string(), state: z.enum(["recorded", "dismissed"]) }),
+  permission: "invoices:payments",
+  risk: "write",
+  actors: ["human"],
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    const row = await ctx.db
+      .selectFrom("core_accounting_readback")
+      .selectAll()
+      .where("id", "=", input.id)
+      .executeTakeFirst();
+    if (!row) throw new NotFoundError("payment in the books", input.id);
+    if (row.state !== "open") {
+      throw new ConflictError("This one is already decided", {
+        rule: "accounting_readback_decided",
+      });
+    }
+    const decided = { decided_by: ctx.user.id, decided_at: ctx.now };
+    if (input.choice.kind === "dismiss") {
+      ctx.write(
+        ctx.db
+          .updateTable("core_accounting_readback")
+          .set({ state: "dismissed", reason: input.choice.reason, ...decided })
+          .where("id", "=", row.id)
+          .where("state", "=", "open"),
+      );
+    } else {
+      const event = await ctx.db
+        .selectFrom("core_invoice_event")
+        .select(["seq", "amount"])
+        .where("document_kind", "=", "invoice")
+        .where("document_id", "=", row.invoice_id)
+        .where("event", "=", "payment_applied")
+        .where("payment_id", "=", input.choice.paymentId)
+        .executeTakeFirst();
+      if (!event || Number(event.amount) !== Number(row.amount)) {
+        throw new ConflictError("Record a payment of the same amount on this invoice first", {
+          rule: "accounting_readback_no_payment",
+        });
+      }
+      // The payment recorded here is the one the books already hold: it is counted against the
+      // invoice's entry, so the runner never queues it. Already queued and not yet sent: skipped.
+      const seq = String(event.seq);
+      const counted = await ctx.db
+        .selectFrom("core_accounting_item as i")
+        .innerJoin("core_accounting_post as p", "p.id", "i.post_id")
+        .select(["p.id", "p.state", "p.kind"])
+        .where("i.source_kind", "=", "invoice_event")
+        .where("i.source_id", "=", seq)
+        .executeTakeFirst();
+      if (!counted) {
+        ctx.write(
+          ctx.db.insertInto("core_accounting_item").values({
+            source_kind: "invoice_event",
+            source_id: seq,
+            post_id: row.post_id,
+            belongs_date: String(row.paid_on).slice(0, 10),
+            amount: Number(row.amount),
+            created_at: ctx.now,
+          }),
+        );
+      } else if (["queued", "held", "awaiting_approval", "retrying"].includes(counted.state)) {
+        ctx.write(
+          ctx.db
+            .updateTable("core_accounting_post")
+            .set({
+              state: "skipped",
+              skipped_by: ctx.user.id,
+              skipped_at: ctx.now,
+              skip_reason: "Paid in the books: the books already hold this payment",
+              updated_at: ctx.now,
+            })
+            .where("id", "=", counted.id)
+            .where("state", "=", counted.state),
+        );
+      } else {
+        throw new ConflictError("That payment has already gone to the books", {
+          rule: "accounting_readback_sent",
+        });
+      }
+      ctx.write(
+        ctx.db
+          .updateTable("core_accounting_readback")
+          .set({ state: "recorded", payment_id: input.choice.paymentId, ...decided })
+          .where("id", "=", row.id)
+          .where("state", "=", "open"),
+      );
+    }
+    const state = input.choice.kind === "dismiss" ? ("dismissed" as const) : ("recorded" as const);
+    ctx.recordChange({
+      object: "accounting_readback",
+      id: row.id,
+      action: "update",
+      before: { state: "open" },
+      after: { state, invoiceId: row.invoice_id, amount: Number(row.amount) },
+    });
+    return { id: row.id, state };
+  },
+});
+
 export const accountingOperations = [
   accountingSettingsGet,
   accountingSettingsUpdate,
@@ -1080,4 +1244,6 @@ export const accountingOperations = [
   accountingContactsPending,
   accountingContactMatch,
   accountingVoidRequest,
+  accountingPaidInBooksList,
+  accountingPaidInBooksResolve,
 ] as const;

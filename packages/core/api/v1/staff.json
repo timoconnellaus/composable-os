@@ -443,8 +443,193 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "accounting.contacts.pending",
+        "accounting.paidInBooks.list",
         "accounting.settings.get"
       ]
+    },
+    {
+      "name": "accounting.contact.match",
+      "description": "Decide which contact in the books a customer is (a person): one of the candidates listed by accounting.contacts.pending, or a new contact. The customer's invoices then go under it. A chosen contact takes the customer's name, email, address and tax number from here. Nothing is merged or deleted in the books.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The match's id"
+          },
+          "choice": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "link"
+                  },
+                  "ref": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "kind",
+                  "ref"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "create"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            ],
+            "description": "Link one of the candidates by its ref, or create a new contact"
+          }
+        },
+        "required": [
+          "id",
+          "choice"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "linked",
+              "created"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "accounting.contacts.pending",
+        "accounting.paidInBooks.list",
+        "accounting.settings.get"
+      ]
+    },
+    {
+      "name": "accounting.contacts.pending",
+      "description": "The customers whose contact in the books a person must choose: each has contacts in the books that may be the same customer (the same email on several, or only a name alike). Their invoices wait until one is chosen or a new contact is asked for. Candidates carry the books' own name, email and tax number.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "object": {
+                  "type": "string",
+                  "enum": [
+                    "person",
+                    "organisation"
+                  ]
+                },
+                "objectId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The customer's name as the invoice bills it"
+                },
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "ref": {
+                        "type": "string",
+                        "description": "The contact's ref in the books"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "taxNumber": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "archived": {
+                        "type": "boolean",
+                        "description": "Archived in the books: chosen only by a person"
+                      }
+                    },
+                    "required": [
+                      "ref",
+                      "name",
+                      "email",
+                      "taxNumber",
+                      "archived"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "object",
+                "objectId",
+                "name",
+                "candidates",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "matches"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "accounting.map.clear",
@@ -502,6 +687,8 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "accounting.contacts.pending",
+        "accounting.paidInBooks.list",
         "accounting.settings.get"
       ]
     },
@@ -630,6 +817,181 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "accounting.contacts.pending",
+        "accounting.paidInBooks.list",
+        "accounting.settings.get"
+      ]
+    },
+    {
+      "name": "accounting.paidInBooks.list",
+      "description": "The payments the books show on invoices sent from here that nobody recorded here: for each, the invoice, the day, the amount and the books' reference. Read twice a day. Nothing is marked paid by this: a person records each on its invoice, or dismisses it. Pass an invoice to see only its own.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "state": {
+            "default": "open",
+            "type": "string",
+            "enum": [
+              "open",
+              "recorded",
+              "dismissed"
+            ]
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "invoiceId": {
+                  "type": "string"
+                },
+                "paidOn": {
+                  "type": "string",
+                  "description": "The day the books show (YYYY-MM-DD)"
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "In the currency's minor unit (cents)"
+                },
+                "booksRef": {
+                  "type": "string",
+                  "description": "The payment's own reference in the books"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "recorded",
+                    "dismissed"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "invoiceId",
+                "paidOn",
+                "amount",
+                "booksRef",
+                "state"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "payments"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "accounting.paidInBooks.resolve",
+      "description": "Decide a payment the books show that nobody recorded here (a person). Either name the payment you have just recorded on the invoice for it (invoice.recordPayment, the same amount): the two are linked and that payment is not sent to the books a second time. Or dismiss it with why, when the books are wrong. Refused once the payment recorded here has already gone to the books.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The id from accounting.paidInBooks.list"
+          },
+          "choice": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "recorded"
+                  },
+                  "paymentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "The payment recorded on the invoice"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "paymentId"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "dismiss"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "kind",
+                  "reason"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "choice"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "recorded",
+              "dismissed"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "accounting.contacts.pending",
+        "accounting.paidInBooks.list",
         "accounting.settings.get"
       ]
     },
@@ -676,6 +1038,8 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "accounting.contacts.pending",
+        "accounting.paidInBooks.list",
         "accounting.settings.get"
       ]
     },
@@ -726,6 +1090,8 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "accounting.contacts.pending",
+        "accounting.paidInBooks.list",
         "accounting.settings.get"
       ]
     },
@@ -1126,6 +1492,60 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "accounting.contacts.pending",
+        "accounting.paidInBooks.list",
+        "accounting.settings.get"
+      ]
+    },
+    {
+      "name": "accounting.void.request",
+      "description": "Ask for an invoice or a credit note the host sent to be voided in the books (a person), with why. Nothing is voided by this: the void waits in Approvals for a human admin, whatever the approval settings. Only a document the host posted can be voided, and only while no money is recorded against it in the books. Nothing is deleted, and the invoice here is not changed.",
+      "risk": "outbound",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The entry's id"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Why it is voided, shown to the approver"
+          }
+        },
+        "required": [
+          "id",
+          "reason"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "waiting": {
+            "type": "boolean",
+            "description": "The void waits in Approvals for a person"
+          }
+        },
+        "required": [
+          "id",
+          "waiting"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "accounting.contacts.pending",
+        "accounting.paidInBooks.list",
         "accounting.settings.get"
       ]
     },

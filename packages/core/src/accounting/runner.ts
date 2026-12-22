@@ -44,6 +44,7 @@ import { loadGeneralSettings } from "../settings.ts";
 import { addLocalDays, localParts, parseLocalDate } from "../time/local.ts";
 import { queueDocuments, UNCOUNTED_DOCUMENT_EVENTS } from "./documents.ts";
 import { dateField, KIND_METHOD, SENDABLE_KINDS, type SendableKind } from "./outbox.ts";
+import { OPEN_SENT_INVOICES, READBACK_EVERY_HOURS, readBooksPayments } from "./readback.ts";
 import {
   type AccountingMapKind,
   type AccountingSettings,
@@ -142,6 +143,8 @@ export interface RunResult {
   days: number;
   /** Document events (an invoice issued, a payment) an entry was queued for (step 6). */
   documents?: number;
+  /** Payments the books show that the host did not send, new in this run (decision 5). */
+  paidInBooks?: number;
   /** Sending stopped for a transient refusal, or an entry waits to retry. */
   paused: boolean;
   /** The run reached its bound: the next minute carries on. */
@@ -243,7 +246,10 @@ export async function accountingDue(db: Db, now: string): Promise<boolean> {
              AND p.state = 'held' AND p.error_code = 'pending_review'
              AND p.pending_action_id IS NOT NULL)
           OR (s.start_date IS NOT NULL AND EXISTS (${UNCOUNTED_DOCUMENT_EVENTS}
-             AND inv.issued_on >= s.start_date))) AS due
+             AND inv.issued_on >= s.start_date))
+          OR ((s.readback_at IS NULL
+               OR s.readback_at <= CAST(?1 AS timestamptz) - interval '${READBACK_EVERY_HOURS} hours')
+             AND EXISTS (${OPEN_SENT_INVOICES} AND p.connection_id = s.connection_id))) AS due
        FROM core_accounting_settings s WHERE s.id = 1`,
       [now],
     ),
@@ -1293,6 +1299,29 @@ export async function runAccounting(deps: RunnerDeps): Promise<RunResult> {
     } catch (error) {
       console.error("accounting: documents could not be queued", messageOf(error).slice(0, 300));
     }
+  }
+
+  // Paid in the books (decision 5), twice a day: only read, and a failure waits for the next run.
+  try {
+    const last = await db
+      .selectFrom("core_accounting_settings")
+      .select("readback_at")
+      .where("id", "=", 1)
+      .executeTakeFirst();
+    const since = last?.readback_at ? new Date(last.readback_at).getTime() : 0;
+    if (Date.parse(now) - since >= READBACK_EVERY_HOURS * 3_600_000) {
+      run.result.paidInBooks = await readBooksPayments({
+        db,
+        connectionId: settings.connectionId,
+        ask: (method, args) => run.ask(method, args),
+        now,
+      });
+    }
+  } catch (error) {
+    console.error(
+      "accounting: the books' payments could not be read",
+      messageOf(error).slice(0, 300),
+    );
   }
 
   await run.staleClaims();

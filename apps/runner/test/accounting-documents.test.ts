@@ -307,3 +307,86 @@ describe("a void", () => {
     expect(record?.voided).toBe(false);
   });
 });
+
+describe("an invoice paid in the books", () => {
+  it("is shown to a person, who records it here; that payment is not sent back", async () => {
+    const who = (
+      await op<{ id: string }>(
+        "person.create",
+        { givenName: unique("Paid"), emails: [{ email: `${unique("paid")}@example.com` }] },
+        b.admin,
+      )
+    ).id;
+    const invoice = await issuedInvoice(who);
+    for (let i = 0; i < 4; i++) await runAt(new Date(Date.now() + (40 + i) * 60_000));
+    const inBooks = (await books.state(b.name)).records.find(
+      (r) => r.reference === `cos:invoice:${invoice.id}:1`,
+    );
+    expect(inBooks).toBeDefined();
+    // The bookkeeper matches a transfer in the bank feed to the invoice, in the books.
+    await books.recordPaymentInBooks(b.name, inBooks?.ref ?? "", 5000, TODAY);
+
+    // The next read of the books, half a day on, finds it once; a second read adds nothing.
+    await runAt(new Date(Date.now() + 13 * 3_600_000));
+    await runAt(new Date(Date.now() + 26 * 3_600_000));
+    const list = () =>
+      op<{ payments: { id: string; amount: number; paidOn: string }[] }>(
+        "accounting.paidInBooks.list",
+        { invoiceId: invoice.id },
+        b.admin,
+      );
+    const { payments } = await list();
+    expect(payments.map((p) => [p.amount, p.paidOn])).toEqual([[5000, TODAY]]);
+    // Nothing was marked paid here by itself.
+    expect(
+      (
+        await rawSql.all<{ state: string }>(
+          "SELECT state FROM core_invoice WHERE id = ?",
+          invoice.id,
+        )
+      )[0]?.state,
+    ).not.toBe("part_paid");
+
+    // No payment of that amount recorded here yet: refused. An AI may not decide.
+    const id = payments[0]?.id;
+    await expect(
+      op(
+        "accounting.paidInBooks.resolve",
+        { id, choice: { kind: "recorded", paymentId: "none" } },
+        b.admin,
+      ),
+    ).rejects.toThrow();
+    const paid = await op<{ paymentId: string }>(
+      "invoice.recordPayment",
+      {
+        invoiceId: invoice.id,
+        amount: 5000,
+        kind: "transfer",
+        receivedOn: TODAY,
+        version: await versionOf(invoice.id),
+      },
+      b.admin,
+    );
+    await expect(
+      op(
+        "accounting.paidInBooks.resolve",
+        { id, choice: { kind: "recorded", paymentId: paid.paymentId } },
+        b.admin,
+        "assistant",
+      ),
+    ).rejects.toThrow();
+    await op(
+      "accounting.paidInBooks.resolve",
+      { id, choice: { kind: "recorded", paymentId: paid.paymentId } },
+      b.admin,
+    );
+    expect((await list()).payments).toEqual([]);
+
+    // The books still hold the one payment, the bookkeeper's own.
+    for (let i = 0; i < 3; i++) await runAt(new Date(Date.now() + (27 * 60 + i) * 60_000));
+    const payments2 = (await books.state(b.name)).records.filter(
+      (r) => r.kind === "payment" && r.document === inBooks?.ref,
+    );
+    expect(payments2.map((r) => r.reference)).toEqual([null]);
+  });
+});

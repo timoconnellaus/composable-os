@@ -92,16 +92,20 @@ steps 1 to 4 and 8; summaries wait for stage 52, documents for stage 35.
 - **Step 5** — not built — needs: step 4, stage 52 — Summaries and payouts: daily, late events, the
   reopen adjustment, transfers (needs stage 52's figures, close and payouts).
 
-- **Step 6** — in progress — branch `cloud/s9-xero-fake` — Documents built (stage 104 piece S9, ADR 1660, no
+- **Step 6** — in progress — branches `cloud/s9-xero-fake`, `cloud/s9-xero-fake-2` — Documents built (stage 104 piece S9, ADR 1660, no
   migration): `accounting/documents.ts`, run by the outbox runner before its sends, reads the
   document event log and queues an invoice issued (its customer's contact first, one contact
   reference per person or organisation), a payment applied, a payment reversed, a credit note
   issued and a refund confirmed or paid back, each depending on its document; an event is counted
   once (`core_accounting_item`, source `invoice_event`), with no cursor; nothing issued before
-  the start date. Tests: `apps/runner/test/accounting-documents.test.ts`. Left: finding a
-  contact the books already hold and Match contacts (decision 8, `accounting.contacts.pending`,
-  `accounting.contact.match`), updating a linked contact, paid in the books (decision 5,
-  migration 1331), `accounting.void.request`, a line's category from a price-list item
+  the start date. Tests: `apps/runner/test/accounting-documents.test.ts`. On branch
+  `cloud/s9-xero-fake-2`: a contact the books already hold is linked by tax number or email, and
+  a person chooses when only a name is alike (decision 8, `accounting.contacts.pending`,
+  `accounting.contact.match`); `accounting.void.request` (always waits in Approvals); paid in
+  the books (decision 5, migration 1960 in place of 1331, `accounting/readback.ts`,
+  `accounting.paidInBooks.list` and `.resolve`). Left: updating a linked contact, the merged
+  contact case, telling payments staff of a payment in the books (the invoice page and the daily
+  digest), and a line's category from a price-list item
   (stage 35 leaves `source_category` empty, so every line goes to `invoice_default`).
 
 - **Step 7** — not built — needs: step 4 — Admin screens, notifications, e2e, the site.
@@ -637,7 +641,7 @@ Block **BW** in [`parallel-work.md`](../parallel-work.md): migrations 1330–134
 
 - Migration 1330: `core_accounting_settings`, `core_accounting_map`, `core_accounting_link`,
   `core_accounting_post`, `core_accounting_item`, `core_accounting_match` (step 2).
-- Migration 1331: `core_accounting_readback` (step 6).
+- Migration 1331: `core_accounting_readback` (step 6; built as migration 1960, see Status).
 - New tables only; no `x_*` table and no `core_write_guard` kind; the permission `accounting:manage`
   is code in `principals.ts`.
 
