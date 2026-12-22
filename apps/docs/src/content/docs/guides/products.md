@@ -188,6 +188,18 @@ client has. An addition turns a part on, never off. The host passes the client's
 product's and its additions') to the install with its packs, and installs a pack again when they
 change.
 
+## Build
+
+A business has Build (the builder at `/build`, ADR 1090) unless its product says `build: false`
+([ADR 1420](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1420-a-product-may-turn-build-off.md)); the gym does. The host then draws no
+Build link for that product's businesses, answers `/build` and the builder's chat as not found,
+refuses every `build.*` operation, and the Assistant hands nothing to Build. Saved views and
+dashboards are unaffected: people make them from a list's views and from Dashboards, and the
+Assistant makes them when asked. What a business published through Build stays live, and its draft
+and history are kept in its database. `cos product copy` writes `build: false` into a client's
+`product.ts` when the copied product has it; a bespoke product turns Build on by removing the
+line. No addition turns Build on for one client of a shared product.
+
 ## The demo
 
 Every product ships a demo: a business's worth of fictional records in
