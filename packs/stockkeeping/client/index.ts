@@ -386,3 +386,11 @@ function allStockHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, 
 
 /** Every hook of this entry. A block takes the ones it calls: `Pick<StockHooks, "useStocktakes">`. */
 export type StockHooks = ReturnType<typeof allStockHooks>;
+
+/** The hooks each part of the screens takes, named here once. */
+export type StockScreenHooks = Pick<
+  StockHooks,
+  "useStockList" | "useOpeningStock" | "useCorrectStock"
+>;
+export type StockChangeHooks = Pick<StockHooks, "useOpeningStock" | "useCorrectStock">;
+export type StartStocktakeHooks = Pick<StockHooks, "usePlaces" | "useStartStocktake">;

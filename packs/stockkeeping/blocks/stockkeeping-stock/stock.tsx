@@ -12,8 +12,9 @@ import {
   PART_OBJECT,
   refusalReason,
   refusalWords,
-  type StockHooks,
+  type StockChangeHooks,
   type StockListPart,
+  type StockScreenHooks,
   totalWords,
 } from "@composable-os/pack-stockkeeping/client";
 import { useState } from "react";
@@ -24,7 +25,7 @@ import { Input } from "../ui-input/input.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
 
-type Stock = Pick<StockHooks, "useStockList" | "useOpeningStock" | "useCorrectStock">;
+type Stock = StockScreenHooks;
 
 export function Stock({ stockkeeping: stock }: { stockkeeping: Stock }) {
   const [search, setSearch] = useState("");
@@ -107,7 +108,7 @@ function PartSheet({
   onOpenChange,
   onChanged,
 }: {
-  stock: Pick<StockHooks, "useOpeningStock" | "useCorrectStock">;
+  stock: StockChangeHooks;
   part: StockListPart;
   places: { id: string; name: string | null }[];
   onOpenChange: (open: boolean) => void;

@@ -10,6 +10,7 @@ import {
   refusalWords,
   resultWords,
   rowLine,
+  type StartStocktakeHooks,
   type StockHooks,
   type StocktakeRow,
 } from "@composable-os/pack-stockkeeping/client";
@@ -137,7 +138,7 @@ function NewStocktake({
   onOpenChange,
   onOpen,
 }: {
-  stock: Pick<StockHooks, "usePlaces" | "useStartStocktake">;
+  stock: StartStocktakeHooks;
   onOpenChange: (open: boolean) => void;
   onOpen: (stocktakeId: string) => void;
 }) {
