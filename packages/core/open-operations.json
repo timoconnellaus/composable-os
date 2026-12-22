@@ -214,6 +214,20 @@
       }
     },
     {
+      "name": "intake.answer",
+      "audiences": ["customer", "public"],
+      "risk": "write",
+      "hostInternal": true,
+      "toolOnly": true,
+      "perAddress": {
+        "tier": "write",
+        "perCaller": {
+          "by": "link"
+        },
+        "group": "intake.submit"
+      }
+    },
+    {
       "name": "intake.open",
       "audiences": ["staff", "customer", "public"],
       "risk": "read",

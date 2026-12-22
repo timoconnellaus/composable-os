@@ -121,7 +121,35 @@ export interface IntakeDestinationSpec {
   source?: string;
 }
 
-export type IntakeSpec = IntakeFormSpec | IntakeSubmissionSpec | IntakeDestinationSpec;
+/**
+ * A declared intake (stage 54, ADR 1721): a record with a fixed set of fields that one invited
+ * Person sends through the door, with no form record behind it (a review). Only by a personal
+ * link about one record of `about`'s object (the ask), once.
+ *
+ * - `person`: a relation to `person`, set by the host to the link's Person. With the object's
+ *   `customer`, the record is then its author's.
+ * - `fields`: what the person may send, each a writable field of the object. Anything else sent
+ *   is refused; the host checks every value as it checks any write.
+ * - `about`: a read-only relation (one record) to another of this extension's objects: the record
+ *   the link is about, set by the host. That object declares `states`.
+ * - `answered`: a state of that object the host moves it to in the answer's batch, by a move only
+ *   the host makes, from every state named in `open`.
+ * - `open`: the states of that object in which it may be answered.
+ */
+export interface IntakeDeclaredSpec {
+  role: "declared";
+  person: string;
+  fields: readonly string[];
+  about: string;
+  answered: string;
+  open: readonly string[];
+}
+
+export type IntakeSpec =
+  | IntakeFormSpec
+  | IntakeSubmissionSpec
+  | IntakeDestinationSpec
+  | IntakeDeclaredSpec;
 
 const fieldName = z.string().min(1).max(40);
 
@@ -163,6 +191,16 @@ export const intakeManifestSchema = z.discriminatedUnion("role", [
       person: fieldName,
       fields: z.array(fieldName).min(1).max(40),
       source: fieldName.optional(),
+    })
+    .strict(),
+  z
+    .object({
+      role: z.literal("declared"),
+      person: fieldName,
+      fields: z.array(fieldName).min(1).max(40),
+      about: fieldName,
+      answered: z.string().min(1).max(100),
+      open: z.array(z.string().min(1).max(100)).min(1).max(20),
     })
     .strict(),
 ]);
@@ -359,16 +397,63 @@ export function checkObjectIntake(
   if (person?.type !== "relation" || person.many || person.to !== "person") {
     contract(`${at}.person`, `"${intake.person}" must be a relation field (one) to person`);
   }
+  const hostSet =
+    intake.role === "declared" ? [intake.person, intake.about] : [intake.person, intake.source];
   intake.fields.forEach((local, i) => {
     const field = own(local);
     if (!field || field.type === "formula" || field.readOnly) {
       contract(`${at}.fields.${i}`, `"${local}" must be a writable field of ${name}`);
-    } else if (local === intake.person || local === intake.source || local === states?.field) {
+    } else if (hostSet.includes(local) || local === states?.field) {
       contract(`${at}.fields.${i}`, `"${local}" is the host's to set`);
     }
   });
   if (new Set(intake.fields).size !== intake.fields.length) {
     contract(`${at}.fields`, "List each field once");
+  }
+  if (intake.role === "declared") {
+    // The record the link is about (a review's ask): another of this extension's objects, whose
+    // state the host alone moves to `answered`.
+    const about = own(intake.about);
+    const target = about?.to?.startsWith(`${m.id}.`) ? about.to.slice(m.id.length + 1) : "";
+    const asked = Object.hasOwn(m.objects, target) ? m.objects[target] : undefined;
+    if (about?.type !== "relation" || about.many || !about.readOnly || !asked || target === name) {
+      contract(
+        `${at}.about`,
+        `"${intake.about}" must be a read-only relation field (one record) to another of this extension's objects`,
+      );
+      return;
+    }
+    const askedStates = asked.states;
+    const askedValues = new Set(
+      askedStates ? (asked.fields[askedStates.field]?.options ?? []).map((o) => o.value) : [],
+    );
+    if (!askedStates || !askedValues.has(intake.answered)) {
+      contract(`${at}.answered`, `"${intake.answered}" is not a state of ${target}`);
+      return;
+    }
+    for (const state of intake.open) {
+      if (!askedValues.has(state)) contract(`${at}.open`, `"${state}" is not a state of ${target}`);
+    }
+    const into = askedStates.moves.filter((move) => move.to === intake.answered);
+    if (into.some((move) => move.by.length !== 1 || move.by[0] !== "host" || move.tools?.length)) {
+      contract(`${at}.answered`, `Only the host moves ${target} to "${intake.answered}"`);
+    }
+    const from = new Set(
+      into.flatMap((move) => (typeof move.from === "string" ? [move.from] : move.from)),
+    );
+    for (const state of intake.open) {
+      if (!from.has(state)) {
+        contract(
+          `${at}.open`,
+          `${target} needs a host move from "${state}" to "${intake.answered}"`,
+        );
+      }
+    }
+    // Who it is about is the link's Person: the record is theirs to read and change after.
+    if (object.customer?.field !== intake.person) {
+      contract(at, `${name} must declare a customer whose field is "${intake.person}"`);
+    }
+    return;
   }
   if (intake.source !== undefined) {
     need("source", intake.source, ["text", "select"], "a text or select");

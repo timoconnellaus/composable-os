@@ -459,7 +459,9 @@ extension declares it; it never implements it. Each behaviour the platform has i
   submission's form, version, answers, certainty, via, rating and marketing are the host's on
   every path. Give a form no `public` scope: the public reads it through `intake.open` only. Shipped
   packs and the org's own extensions only. See `IntakeSpec` in `packages/sdk/src/intake.ts`, ADRs
-  0720 to 0722, 0725 and 0726, and Forms: `packs/forms/index.ts`.
+  0720 to 0722, 0725 and 0726, and Forms: `packs/forms/index.ts`. A fourth role, `declared` (a
+  record with fixed fields one invited Person sends by a personal link, with no form: a review),
+  is proposed and not yet for use (ADR 1721).
 - **`sellable`** on an object: its records can be bought (ticket types, passes, products). Only
   an object that declares it can go on an order, and the host reads its price and rules from the
   record: `sellable: { price: "<currency field>", saleWindow?: { from?, until? }, maxPerOrder?,
