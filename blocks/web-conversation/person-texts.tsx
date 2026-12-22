@@ -21,7 +21,10 @@ import {
   textStateWords,
   withoutOddCharacters,
 } from "@composable-os/client";
+import { PhoneIcon } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { Avatar, AvatarFallback } from "../ui-avatar/avatar.tsx";
+import { Button } from "../ui-button/button.tsx";
 import {
   Chat,
   Conversation,
@@ -53,6 +56,15 @@ export function conversationText(message: TextMessage): ConversationText {
   };
 }
 
+/** A person's initials, for the circle beside their name. */
+export const initialsOf = (name: string) =>
+  name
+    .split(/\s+/)
+    .map((word) => word[0] ?? "")
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
 /** A saved message's name when one is kept from the box: its first words. */
 const nameOf = (words: string) => words.trim().split(/\s+/).slice(0, 4).join(" ").slice(0, 120);
 
@@ -76,7 +88,7 @@ export function PersonTexts({
   start?: string;
   /** Above the box: what the screen offers next ("Book the visit"). */
   above?: ReactNode;
-  /** Under the person's name: their number, what they are to the business. */
+  /** Under the person's name, after their number: what they are to the business. */
   detail?: string;
   /** Before the name: a back button on a phone. */
   leading?: ReactNode;
@@ -161,7 +173,34 @@ export function PersonTexts({
   return (
     <Chat className={className} data-testid="person-texts">
       {head && (
-        <ConversationHead name={person.name} detail={detail} leading={leading} actions={actions} />
+        <ConversationHead
+          name={person.name}
+          detail={[person.number, detail].filter(Boolean).join(" · ") || undefined}
+          leading={
+            <>
+              {leading}
+              <Avatar className="size-8">
+                <AvatarFallback className="text-xs">{initialsOf(person.name)}</AvatarFallback>
+              </Avatar>
+            </>
+          }
+          actions={
+            <>
+              {person.number && (
+                <Button asChild variant="ghost" size="icon-sm">
+                  <a
+                    href={`tel:${person.number.replace(/[^\d+]/g, "")}`}
+                    aria-label={`Call ${first}`}
+                    title={`Call ${first}`}
+                  >
+                    <PhoneIcon />
+                  </a>
+                </Button>
+              )}
+              {actions}
+            </>
+          }
+        />
       )}
       <Conversation
         texts={shown}

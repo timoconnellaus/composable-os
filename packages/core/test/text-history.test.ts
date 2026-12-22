@@ -10,6 +10,7 @@
 //   - a viewer, a pack-role account, a customer and an AI caller are refused (criterion 7);
 //   - erasing a person deletes their texts; merging two people moves them (criterion 11).
 // No text is sent here: the events are handed to the host as the gatekeeper would deliver them.
+import { toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { suppressed } from "../src/contact/suppression.ts";
 import {
@@ -18,15 +19,18 @@ import {
   type CustomerPrincipal,
   invoke,
   invokeByName,
+  loadStaffRights,
   numberHash,
   type OutsideInvocationContext,
   type RoutineTextRow,
   recordSentText,
   settleRoutineText,
 } from "../src/index.ts";
+import { purgeUnmatchedTexts, UNMATCHED_TEXT_KEEP_DAYS } from "../src/texts/history.ts";
 import { db, rawSql } from "./database.ts";
 import { context, createUser, refusal, unique } from "./helpers.ts";
 import { asOtherClient, otherClient, otherDb, otherRawSql } from "./other-client.ts";
+import { releasePackExtensions } from "./release-packs.ts";
 
 let admin: ActingUser;
 let member: ActingUser;
@@ -100,7 +104,10 @@ describe("a routine text in the person's history", () => {
     const p = await person(number);
     const row = await routineRow(p.id, number);
     await settleRoutineText(db.query, row, { status: "sent" }, at(0));
-    const { items } = await thread(p.id);
+    const { items, person: shown } = await thread(p.id);
+    // The head of the chat: their number as it was typed, to show and to call.
+    expect(shown).toMatchObject({ id: p.id, number });
+    expect((await thread((await person(null)).id)).person.number).toBeNull();
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({
       direction: "out",
@@ -432,12 +439,32 @@ describe("who may read", () => {
 
     expect((await refusal(thread(p.id, viewer))).code).toBe("forbidden");
 
+    // A pack role with no looks-after limit (no pack that declares one is installed here).
     const coach = await createUser("member");
     await rawSql.run(
       "UPDATE core_user SET pack_role = 'bookings.staffmember' WHERE id = ?",
       coach.id,
     );
-    expect((await refusal(thread(p.id, coach))).code).toBe("forbidden");
+    // Refused as the role, before the person is looked at.
+    expect(await refusal(thread(p.id, coach))).toMatchObject({
+      code: "forbidden",
+      details: { packRole: "bookings.staffmember" },
+    });
+    // An extension's code, whoever it runs for.
+    expect(
+      (
+        await refusal(
+          invoke(
+            "text.thread",
+            { personId: p.id, limit: 100 },
+            context(admin, {
+              actor: "extension",
+              origin: { surface: "extension", extensionId: "deals", runId: unique("run") },
+            } as never),
+          ),
+        )
+      ).code,
+    ).toBe("forbidden");
 
     for (const actor of ["assistant", "mcp", "automation"] as const) {
       const refused = await refusal(
@@ -474,7 +501,8 @@ describe("who may read", () => {
     const refused = await refusal(
       invokeByName("text.thread", { personId: p.id, limit: 100 }, outside),
     );
-    expect(["forbidden", "unknown_operation", "not_found"]).toContain(refused.code);
+    // Not open to customers at all: to them the operation is not there.
+    expect(refused.code).toBe("unknown_operation");
   });
 
   it("a granted permission does not open it: texts:read is not grantable", async () => {
@@ -510,5 +538,218 @@ describe("erase and merge", () => {
       p.id,
     );
     expect(left?.n).toBe(0);
+  });
+});
+
+// The review of 2026-12-22: what an erase leaves, who a reply is for after a number changes
+// hands, and replies the database or the clock would trip on.
+describe("erasing a person: the replies that matched no one", () => {
+  it("a reply from a person in the Trash is stored unmatched, and goes when they are erased", async () => {
+    const number = mobile();
+    const p = await person(number);
+    await invokeByName("person.delete", { id: p.id }, context(admin));
+    const words = `From the Trash ${unique("w")}`;
+    await applyTextEvent(db.query, reply(number, words, at(0)));
+    const stored = await rawSql.all<{ person_id: string | null; from_number: string | null }>(
+      "SELECT person_id, from_number FROM core_text_message WHERE body = ?",
+      words,
+    );
+    expect(stored).toEqual([{ person_id: null, from_number: number }]);
+    // Someone else's unmatched reply stays.
+    const other = mobile();
+    await applyTextEvent(db.query, reply(other, `Nobody's ${words}`, at(0)));
+
+    await invokeByName("person.erase", { id: p.id }, context(admin));
+    const left = await rawSql.all<{ body: string }>(
+      "SELECT body FROM core_text_message WHERE body LIKE ?",
+      `%${words}`,
+    );
+    expect(left.map((r) => r.body)).toEqual([`Nobody's ${words}`]);
+  });
+
+  it("an unmatched reply is kept for its days and then deleted; a person's replies are not", async () => {
+    const number = mobile();
+    const p = await person(number);
+    await applyTextEvent(db.query, reply(number, "Kept: theirs", at(0)));
+    const stray = mobile();
+    const old = `Old stray ${unique("w")}`;
+    const fresh = `Fresh stray ${unique("w")}`;
+    await applyTextEvent(db.query, reply(stray, old, at(0)));
+    await applyTextEvent(db.query, reply(stray, fresh, at(0)));
+    const longAgo = new Date(Date.now() - (UNMATCHED_TEXT_KEEP_DAYS + 1) * 86_400_000);
+    await rawSql.run(
+      "UPDATE core_text_message SET created_at = ? WHERE body = ? OR person_id = ?",
+      longAgo.toISOString(),
+      old,
+      p.id,
+    );
+    expect(await purgeUnmatchedTexts(db.query)).toBeGreaterThanOrEqual(1);
+    const left = await rawSql.all<{ body: string }>(
+      "SELECT body FROM core_text_message WHERE body IN (?, ?) OR person_id = ? ORDER BY body",
+      old,
+      fresh,
+      p.id,
+    );
+    expect(left.map((r) => r.body)).toEqual([fresh, "Kept: theirs"].sort());
+  });
+});
+
+describe("a number that changed hands", () => {
+  const sentTo = (personId: string, number: string, status: "sent" | "failed" = "sent") =>
+    recordSentText(db.query, {
+      personId,
+      body: "From the business",
+      source: "staff",
+      authorUserId: member.id,
+      status,
+      segments: 1,
+      numberHash: "",
+      externalKey: `staff:${unique("k")}`,
+      occurredAt: at(0),
+    }).then(async (id) => {
+      const hash = await numberHash(db.query, number);
+      await rawSql.run("UPDATE core_text_message SET number_hash = ? WHERE id = ?", hash, id);
+    });
+
+  it("the new holder's reply is theirs, not the person last texted at it", async () => {
+    const number = mobile();
+    const before = await person(number, "Had the number");
+    await sentTo(before.id, number);
+    // The number moves: the first person has another, and someone new holds this one.
+    await invokeByName(
+      "person.update",
+      { id: before.id, phones: [{ number: mobile(), primary: true }] },
+      context(member),
+    );
+    const now = await person(number, "Has the number");
+    await applyTextEvent(db.query, reply(number, "From the new holder", at(1)));
+    expect((await thread(now.id)).items.map((m) => m.body)).toEqual(["From the new holder"]);
+    expect((await thread(before.id)).items.map((m) => m.body)).toEqual(["From the business"]);
+  });
+
+  it("nobody holds it any more: the reply matches no one", async () => {
+    const number = mobile();
+    const before = await person(number);
+    await sentTo(before.id, number);
+    await invokeByName(
+      "person.update",
+      { id: before.id, phones: [{ number: mobile(), primary: true }] },
+      context(member),
+    );
+    const words = `To nobody ${unique("w")}`;
+    await applyTextEvent(db.query, reply(number, words, at(1)));
+    expect((await thread(before.id)).items.map((m) => m.body)).toEqual(["From the business"]);
+    const row = await rawSql.first<{ person_id: string | null }>(
+      "SELECT person_id FROM core_text_message WHERE body = ?",
+      words,
+    );
+    expect(row?.person_id).toBeNull();
+  });
+
+  it("two hold it, and a text that never went is not texting them: the reply matches no one", async () => {
+    const number = mobile();
+    const one = await person(number);
+    await person(number);
+    await sentTo(one.id, number, "failed");
+    const words = `Shared ${unique("w")}`;
+    await applyTextEvent(db.query, reply(number, words, at(1)));
+    const row = await rawSql.first<{ person_id: string | null }>(
+      "SELECT person_id FROM core_text_message WHERE body = ?",
+      words,
+    );
+    expect(row?.person_id).toBeNull();
+  });
+});
+
+describe("replies the database or the clock would trip on", () => {
+  it("a NUL character is dropped, and the reply is stored", async () => {
+    const number = mobile();
+    const p = await person(number);
+    expect(await applyTextEvent(db.query, reply(number, "Yes\u0000 please", at(0)))).toBe(
+      "received",
+    );
+    expect((await thread(p.id)).items.map((m) => m.body)).toEqual(["Yes please"]);
+  });
+
+  it("a reply the provider stamps in the future arrived now", async () => {
+    const number = mobile();
+    const p = await person(number);
+    const future = new Date(Date.now() + 6 * 3_600_000).toISOString();
+    await applyTextEvent(db.query, reply(number, "From tomorrow", future));
+    const row = await rawSql.first<{ occurred_at: string | Date }>(
+      "SELECT occurred_at FROM core_text_message WHERE person_id = ?",
+      p.id,
+    );
+    expect(new Date(row?.occurred_at as string).getTime()).toBeLessThanOrEqual(Date.now());
+  });
+});
+
+// The owner's answer of 2026-12-22 (ADR 1320 as amended): a coach reads the texts of the people
+// they look after. The coach's own person, another person and the closed operations are tested in
+// the real host with the Programs pack (apps/runner/test/programs-coach.test.ts). Here: two gyms.
+describe("a coach and two organisations", () => {
+  it("a coach at one gym is never given a person of the other, nor one they do not look after", async () => {
+    const now = new Date().toISOString();
+    for (const id of ["bookings", "programs"]) {
+      const manifest = releasePackExtensions.map((e) => toManifest(e)).find((m) => m.id === id);
+      if (!manifest) throw new Error(`no pack ${id}`);
+      await rawSql.run("DELETE FROM core_extensions WHERE id = ?", id);
+      await db.query
+        .insertInto("core_extensions")
+        .values({
+          id,
+          source: "shipped",
+          status: "active",
+          version: manifest.version,
+          commit_oid: "test",
+          manifest: JSON.stringify(manifest),
+          user_id: admin.id,
+          installed_at: now,
+          updated_at: now,
+          // biome-ignore lint/suspicious/noExplicitAny: a row written whole, as the installer writes it.
+        } as any)
+        .execute();
+    }
+    try {
+      const coach = await createUser("viewer");
+      await rawSql.run(
+        "UPDATE core_user SET pack_role = 'programs.staffmember' WHERE id = ?",
+        coach.id,
+      );
+      // The role reaches the read: it reads people's basics and holds a looks-after limit.
+      const rights = await loadStaffRights(db.query, coach.id);
+      expect(rights.packRole?.people).toBe("basics");
+      expect(rights.packRole?.looksAfter).toBeDefined();
+
+      const number = mobile();
+      const ours = await person(number, "Ours, not the coach's");
+      const otherAdmin = await otherClient();
+      const theirs = await asOtherClient(() =>
+        invoke(
+          "person.create",
+          { displayName: "Theirs", phones: [{ number }] },
+          { actor: "human", user: otherAdmin, origin: { surface: "ui" }, db: otherDb },
+        ),
+      );
+      await applyTextEvent(db.query, reply(number, "At the first gym", at(0)));
+      await asOtherClient(() =>
+        applyTextEvent(otherDb.query, reply(number, "At the second gym", at(0))),
+      );
+      // The other gym's person is not there to find, and a person of its own gym it does not
+      // look after is not found either: the same answer, so neither says who exists.
+      expect((await refusal(thread(theirs.id, coach))).code).toBe("not_found");
+      expect((await refusal(thread(ours.id, coach))).code).toBe("not_found");
+      // The second gym still reads its own.
+      const read = await asOtherClient(() =>
+        invoke(
+          "text.thread",
+          { personId: theirs.id, limit: 100 },
+          { actor: "human", user: otherAdmin, origin: { surface: "ui" }, db: otherDb },
+        ),
+      );
+      expect(read.items.map((m) => m.body)).toEqual(["At the second gym"]);
+    } finally {
+      await rawSql.run("DELETE FROM core_extensions WHERE id IN ('bookings', 'programs')");
+    }
   });
 });

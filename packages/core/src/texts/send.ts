@@ -15,9 +15,10 @@ import type { Kysely } from "kysely";
 import { type ContactRefusal, contactDecision } from "../contact/decide.ts";
 import { newId } from "../ids.ts";
 import type { IntegrationRuntime } from "../integrations/runtime.ts";
+import { roleHasPermission } from "../principals.ts";
 import { loadRoutineMailSettings } from "../routine-mail/index.ts";
 import { refundSpend, reserveSpend, textMonth, textTarget } from "../routine-mail/texts.ts";
-import { lastReceivedAt, recordSentText, settleSentText } from "./history.ts";
+import { lastReceivedAt, purgeUnmatchedTexts, recordSentText, settleSentText } from "./history.ts";
 
 type Db = Kysely<CoreDatabase>;
 
@@ -221,6 +222,21 @@ interface SendDeps {
   integrations: IntegrationRuntime | undefined;
 }
 
+/** How many texts staff have sent to the number in the last day (the day's limit counts these). */
+async function staffTextsToday(db: Db, numberHash: string, now: string): Promise<number> {
+  const since = new Date(Date.parse(now) - DAY_MS).toISOString();
+  const today = await db
+    .selectFrom("core_text_message")
+    .select((eb) => eb.fn.countAll<number>().as("n"))
+    .where("number_hash", "=", numberHash)
+    .where("direction", "=", "out")
+    .where("source", "=", "staff")
+    .where("status", "in", ["sending", "sent", "delivered"])
+    .where("occurred_at", ">", since)
+    .executeTakeFirstOrThrow();
+  return Number(today.n);
+}
+
 /**
  * Counts, claims the spend and hands one decided text to the gatekeeper. A staff member's text by
  * default; a follow-up's and a campaign's come the same way (stage 103, ADR 1370), each under its
@@ -259,23 +275,14 @@ export async function deliverText(
   if (!target || !call) {
     return refuse({ code: "not_set_up", detail: "texts are not set up for this business yet" });
   }
-  if (source === "staff") {
-    const since = new Date(Date.parse(now) - DAY_MS).toISOString();
-    const today = await db
-      .selectFrom("core_text_message")
-      .select((eb) => eb.fn.countAll<number>().as("n"))
-      .where("number_hash", "=", standing.numberHash)
-      .where("direction", "=", "out")
-      .where("source", "=", "staff")
-      .where("status", "in", ["sending", "sent", "delivered"])
-      .where("occurred_at", ">", since)
-      .executeTakeFirstOrThrow();
-    if (Number(today.n) >= STAFF_TEXTS_PER_DAY) {
-      return refuse({
-        code: "day_limit",
-        detail: `this number has had ${STAFF_TEXTS_PER_DAY} texts from staff today`,
-      });
-    }
+  if (
+    source === "staff" &&
+    (await staffTextsToday(db, standing.numberHash, now)) >= STAFF_TEXTS_PER_DAY
+  ) {
+    return refuse({
+      code: "day_limit",
+      detail: `this number has had ${STAFF_TEXTS_PER_DAY} texts from staff today`,
+    });
   }
   const month = textMonth(now, standing.zone);
   const cost = text.segments * standing.priceMinor;
@@ -346,6 +353,56 @@ export async function deliverText(
   }
   await settleSentText(db, key, { status: "sent" }, now);
   return { status: "sent", id: text.id, sendAfter: null };
+}
+
+/**
+ * Why a staff member's text would be refused now, or null: every check `sendStaffText` makes
+ * that reads and writes nothing. `text.send` asks it before it commits, so a refused send is
+ * refused in the call itself and its audit row says so; the send asks everything again.
+ */
+export async function staffTextRefusal(
+  deps: SendDeps,
+  input: StaffTextInput,
+): Promise<TextRefusal | null> {
+  const { db } = deps;
+  const values = await textDetailValues(db, input.personId, input.user.name);
+  const filled = fillText(input.words, values);
+  if (filled.missing.length) {
+    return {
+      code: "missing_detail",
+      detail: `nothing to put in {${filled.missing[0]}} for this person`,
+    };
+  }
+  if (!filled.text) return { code: "too_long", detail: "the text has no words" };
+  if (filled.segments > TEXT_MAX_SEGMENTS) {
+    return {
+      code: "too_long",
+      detail: `this is ${filled.segments} texts long; the most is ${TEXT_MAX_SEGMENTS}`,
+    };
+  }
+  const standing = await textStanding(db, input.personId, input.now);
+  if (!standing.ok) return standing.refusal;
+  const waits = standing.quietUntil && !(input.when === "now" && standing.mayAnswerNow);
+  if (waits && input.when !== "after_quiet_hours") {
+    return {
+      code: "quiet_hours",
+      detail: "it is quiet hours for texts",
+      sendAt: standing.quietUntil as string,
+    };
+  }
+  if (!(await textTarget(db)) || !deps.integrations?.callAsHost) {
+    return { code: "not_set_up", detail: "texts are not set up for this business yet" };
+  }
+  if (
+    !waits &&
+    (await staffTextsToday(db, standing.numberHash, input.now)) >= STAFF_TEXTS_PER_DAY
+  ) {
+    return {
+      code: "day_limit",
+      detail: `this number has had ${STAFF_TEXTS_PER_DAY} texts from staff today`,
+    };
+  }
+  return null;
 }
 
 /**
@@ -438,15 +495,61 @@ export async function sendStaffText(
 const SCHEDULED_BATCH = 50;
 
 /**
+ * How long a staff member's text may stay `sending` (minutes) before the minute's step settles it
+ * as not confirmed: the host stopped between handing it to the provider and hearing back.
+ */
+export const SENDING_GIVE_UP_MINUTES = 10;
+
+/**
+ * Settles a staff member's text left `sending` by a host that stopped, as failed and unconfirmed.
+ * Its cost stays counted (it may have gone); it no longer counts against the day's limit.
+ */
+export async function settleStuckTexts(db: Db, now = new Date().toISOString()): Promise<number> {
+  const before = new Date(Date.parse(now) - SENDING_GIVE_UP_MINUTES * 60_000).toISOString();
+  const stuck = await db
+    .selectFrom("core_text_message")
+    .select("id")
+    .where("status", "=", "sending")
+    .where("source", "=", "staff")
+    .where("updated_at", "<", before)
+    .limit(SCHEDULED_BATCH)
+    .execute();
+  for (const row of stuck) {
+    await settleSentText(
+      db,
+      `staff:${row.id}`,
+      { status: "failed", error: "not confirmed: check before sending it again" },
+      now,
+    );
+  }
+  return stuck.length;
+}
+
+/** Whether the account still holds `texts:send`: there, not deactivated, with no pack role. */
+async function mayStillSend(db: Db, userId: string): Promise<boolean> {
+  const user = await db
+    .selectFrom("core_user")
+    .select(["role", "pack_role", "deactivated_at"])
+    .where("id", "=", userId)
+    .executeTakeFirst();
+  if (!user || user.deactivated_at || user.pack_role) return false;
+  return roleHasPermission(user.role as Parameters<typeof roleHasPermission>[0], "texts:send");
+}
+
+/**
  * Sends the scheduled texts whose time has come (the minute's step). Every check is asked again:
  * a person who replied STOP overnight, or turned texts off, is not texted; one still inside quiet
- * hours (the hours changed) waits for their new end.
+ * hours (the hours changed) waits for their new end; one moved to the Trash, or whose author may
+ * no longer send texts, is not texted. The step also settles texts left `sending` by a host that
+ * stopped, and deletes unmatched replies past their keep.
  */
 export async function sendScheduledTexts(
   deps: SendDeps,
   now = new Date().toISOString(),
 ): Promise<{ sent: number; failed: number; waiting: number }> {
   const out = { sent: 0, failed: 0, waiting: 0 };
+  out.failed += await settleStuckTexts(deps.db, now);
+  await purgeUnmatchedTexts(deps.db, now);
   if (!deps.integrations?.callAsHost) return out;
   const due = await deps.db
     .selectFrom("core_text_message")
@@ -458,8 +561,30 @@ export async function sendScheduledTexts(
     .limit(SCHEDULED_BATCH)
     .execute();
   for (const row of due) {
-    if (!row.person_id || !row.author_user_id) continue;
     const key = `staff:${row.id}`;
+    const fail = async (error: string) => {
+      await settleSentText(deps.db, key, { status: "failed", error }, now);
+      out.failed += 1;
+    };
+    // Settled, never skipped: a row left scheduled would be read again every minute.
+    if (!row.person_id || !row.author_user_id) {
+      await fail("the person or the sender is no longer there");
+      continue;
+    }
+    const person = await deps.db
+      .selectFrom("core_person")
+      .select("id")
+      .where("id", "=", row.person_id)
+      .where("deleted_at", "is", null)
+      .executeTakeFirst();
+    if (!person) {
+      await fail("the person is in the Trash");
+      continue;
+    }
+    if (!(await mayStillSend(deps.db, row.author_user_id))) {
+      await fail("the sender may no longer send texts");
+      continue;
+    }
     const standing = await textStanding(deps.db, row.person_id, now);
     if (!standing.ok) {
       await settleSentText(deps.db, key, { status: "failed", error: standing.refusal.detail }, now);

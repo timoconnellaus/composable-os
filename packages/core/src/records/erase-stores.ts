@@ -32,6 +32,7 @@ import { clearPublishedTextWrite, publishedTextWrites } from "../content/publish
 import { getObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { changeOrder } from "../orders/orders.ts";
+import { numberHashesOf } from "../texts/history.ts";
 import { chunk, jsonList } from "./common.ts";
 import {
   aboutPattern,
@@ -1114,6 +1115,18 @@ export async function queueEraseOrders(ctx: HandlerContext, s: StoreSubject): Pr
   ctx.write(ctx.db.deleteFrom("core_text_message").where("person_id", "in", ids));
   // What was lined up for them, and what went (ADR 1370).
   ctx.write(ctx.db.deleteFrom("core_follow_up").where("person_id", "in", ids));
+  // And the replies from their numbers that matched no one: a reply from a person in the Trash is
+  // stored with no person, its words and the number it came from. Keyed by the salted hash of
+  // each number they hold.
+  const hashes = await numberHashesOf(ctx.db, s.recordIds);
+  if (hashes.length) {
+    ctx.write(
+      ctx.db
+        .deleteFrom("core_text_message")
+        .where("person_id", "is", null)
+        .where("number_hash", "in", hashes),
+    );
+  }
   // Their continuation offers (stage 32a, ADR 0491): an address and a date, nothing the books
   // need. Deleted, by Person or by address.
   ctx.write(

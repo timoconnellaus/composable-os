@@ -2263,7 +2263,6 @@ export interface CoreFollowUpTable {
   updated_at: string;
 }
 
-/** Migration 0911 (ADR 0672): the month's spend on texts, against the text limit. */
 /** Migration 1890 (stage 98 step 1, ADR 1320): one text to or from a person, whatever sent it. */
 export interface CoreTextMessageTable {
   seq: Generated<number>;
@@ -2293,6 +2292,7 @@ export interface CoreTextMessageTable {
   updated_at: string;
 }
 
+/** Migration 0911 (ADR 0672): the month's spend on texts, against the text limit. */
 export interface CoreTextSpendTable {
   /** `YYYY-MM` in the business's zone. */
   month: string;

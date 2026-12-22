@@ -18,12 +18,15 @@ import { z } from "zod";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { base64UrlDecode, base64UrlEncode } from "../list.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
+import { looksAfterPerson } from "../pack-role-looks-after.ts";
+import { loadStaffRights } from "../pack-roles.ts";
 import { holdsPermission } from "../principals.ts";
 import { loadRoutineMailSettings } from "../routine-mail/index.ts";
 import { TEXT_STATUSES } from "../texts/history.ts";
 import {
   fillText,
   sendStaffText,
+  staffTextRefusal,
   TEXT_DETAILS,
   TEXT_REFUSALS,
   textDetailValues,
@@ -237,7 +240,8 @@ export const textThread = defineOperation({
     "it: a staff member, a campaign, a follow-up or an automatic message) and the person's " +
     "replies, with where each stands (scheduled, sent, delivered, failed and why). Returns the " +
     "latest page; pass earlierCursor back as cursor for the texts before it. People only. " +
-    "Read-only.",
+    "An account with a pack role (a coach) reads only the people it looks after, and never " +
+    "writes one (writer is null). Read-only.",
   input: z
     .object({
       personId,
@@ -250,6 +254,13 @@ export const textThread = defineOperation({
       id: z.string(),
       name: z.string(),
       firstName: z.string().nullable(),
+      number: z
+        .string()
+        .nullable()
+        .describe(
+          "Their first phone number as it was typed, to show and to call; null: none, or the " +
+            "caller holds a pack role",
+        ),
     }),
     items: z.array(textMessageSchema).describe("Oldest first"),
     earlierCursor: z.string().nullable().describe("Set when there are earlier texts"),
@@ -263,6 +274,16 @@ export const textThread = defineOperation({
   mcp: { expose: false },
   async handler(input, ctx) {
     const person = await requireTextPerson(ctx, input.personId);
+    // A pack role (a coach): only the People its holder looks after, and to read. Anyone else's
+    // texts are not found, as a record about them is not (ADR 0889).
+    const { packRole } = await loadStaffRights(ctx.db, ctx.user.id);
+    if (packRole) {
+      const limit = packRole.looksAfter;
+      const theirs =
+        limit !== undefined &&
+        (await looksAfterPerson(ctx.db, { ...limit, userId: ctx.user.id }, person.id));
+      if (!theirs) throw new NotFoundError("person", input.personId);
+    }
     let query = messages(ctx).where("t.person_id", "=", person.id);
     if (input.cursor) {
       const cursor = readCursor(input.cursor);
@@ -277,8 +298,22 @@ export const textThread = defineOperation({
       .execute()) as Row[];
     const page = rows.slice(0, input.limit);
     const oldest = page.at(-1);
+    const phone = await ctx.db
+      .selectFrom("core_person_phones")
+      .select("number")
+      .where("person_id", "=", person.id)
+      .orderBy("is_primary", "desc")
+      .orderBy("position")
+      .limit(1)
+      .executeTakeFirst();
     return {
-      person: { id: person.id, name: person.display_name, firstName: person.given_name },
+      person: {
+        id: person.id,
+        name: person.display_name,
+        firstName: person.given_name,
+        // A pack role is given no number here: what it sees of a person's phone is `person.basics`'.
+        number: packRole ? null : (phone?.number ?? null),
+      },
       items: page.reverse().map(toMessage),
       earlierCursor:
         rows.length > input.limit && oldest
@@ -289,7 +324,8 @@ export const textThread = defineOperation({
               } satisfies Cursor),
             )
           : null,
-      writer: input.cursor ? null : await writerOf(ctx, person.id),
+      // A pack role reads only: it is given no box to write in.
+      writer: input.cursor || packRole ? null : await writerOf(ctx, person.id),
     };
   },
 });
@@ -318,9 +354,24 @@ export const textSend = defineOperation({
   risk: "outbound",
   actors: ["human"],
   mcp: { expose: false },
+  // The words are a person's text: never in the audit row, and the row is for people to read.
+  redact: ["words"],
+  auditForPeople: true,
   async handler(input, ctx) {
     const person = await requireTextPerson(ctx, input.personId);
     const integrations = ctx.integrations;
+    const asked = {
+      personId: person.id,
+      user: { id: ctx.user.id, name: ctx.user.name },
+      words: input.words,
+      when: input.when,
+      now: ctx.now,
+    };
+    // Refused here, before the commit, so the audit row records the refusal and not a send.
+    const refusal = await staffTextRefusal({ db: ctx.db, integrations }, asked);
+    if (refusal) {
+      throw new ConflictError(`This text was not sent: ${refusal.detail}`, { refusal });
+    }
     return ctx.afterCommit(async () => {
       const result = await sendStaffText(
         { db: ctx.db, integrations },

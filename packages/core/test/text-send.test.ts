@@ -22,8 +22,9 @@ import {
   sendScheduledTexts,
   sendStaffText,
 } from "../src/index.ts";
+import { SENDING_GIVE_UP_MINUTES } from "../src/texts/send.ts";
 import { db, rawSql } from "./database.ts";
-import { context, createUser, refusal, unique } from "./helpers.ts";
+import { auditRows, context, createUser, refusal, unique } from "./helpers.ts";
 
 let admin: ActingUser;
 let member: ActingUser;
@@ -442,7 +443,10 @@ describe("text.send: who may send", () => {
       "UPDATE core_user SET pack_role = 'bookings.staffmember' WHERE id = ?",
       coach.id,
     );
-    expect((await refusal(call(coach, p.id))).code).toBe("forbidden");
+    expect(await refusal(call(coach, p.id))).toMatchObject({
+      code: "forbidden",
+      details: { packRole: "bookings.staffmember" },
+    });
     for (const actor of ["assistant", "mcp", "automation"] as const) {
       const refused = await refusal(
         call(admin, p.id, {
@@ -466,5 +470,175 @@ describe("text.send: who may send", () => {
     expect(
       (await refusal(invoke("text.thread", { personId: p.id, limit: 1 }, context(viewer)))).code,
     ).toBe("forbidden");
+  });
+});
+
+// The review of 2026-12-22. A scheduled text is asked everything again when its time comes, a
+// text a stopped host left `sending` is settled, and the audit log never holds a text's words.
+describe("a scheduled text is checked again when its time comes", () => {
+  const due = () => sendScheduledTexts({ db: db.query, integrations }, MORNING);
+
+  beforeAll(async () => {
+    await settings({ quietZone: ZONE });
+  });
+
+  it("a person moved to the Trash overnight is not texted", async () => {
+    const number = mobile();
+    const p = await person(number);
+    expect((await send(p.id, "See you tomorrow", NIGHT, "after_quiet_hours")).status).toBe(
+      "scheduled",
+    );
+    await invokeByName("person.delete", { id: p.id }, context(admin));
+    await due();
+    expect(handed.filter((h) => (h.args[0] as { to: string }).to === number)).toEqual([]);
+    expect(await rows(p.id)).toMatchObject([
+      { status: "failed", error: "the person is in the Trash" },
+    ]);
+  });
+
+  it("a text whose author may no longer send texts is not sent", async () => {
+    const number = mobile();
+    const p = await person(number);
+    const author = await createUser("member");
+    const scheduled = await sendStaffText(
+      { db: db.query, integrations },
+      {
+        personId: p.id,
+        user: { id: author.id, name: author.name },
+        words: "See you tomorrow",
+        when: "after_quiet_hours",
+        now: NIGHT,
+      },
+    );
+    expect(scheduled.status).toBe("scheduled");
+    await rawSql.run("UPDATE core_user SET role = 'viewer' WHERE id = ?", author.id);
+    await due();
+    expect(handed.filter((h) => (h.args[0] as { to: string }).to === number)).toEqual([]);
+    expect(await rows(p.id)).toMatchObject([
+      { status: "failed", error: "the sender may no longer send texts" },
+    ]);
+  });
+
+  it("a text whose author was deactivated overnight is settled, not read again every minute", async () => {
+    // The table refuses a staff member's text with no author (its check), so the row that
+    // cannot go is one whose author can no longer act.
+    const number = mobile();
+    const p = await person(number);
+    const author = await createUser("member");
+    await sendStaffText(
+      { db: db.query, integrations },
+      {
+        personId: p.id,
+        user: { id: author.id, name: author.name },
+        words: "See you tomorrow",
+        when: "after_quiet_hours",
+        now: NIGHT,
+      },
+    );
+    await rawSql.run("UPDATE core_user SET deactivated_at = ? WHERE id = ?", NIGHT, author.id);
+    await due();
+    expect(handed.filter((h) => (h.args[0] as { to: string }).to === number)).toEqual([]);
+    expect(await rows(p.id)).toMatchObject([{ status: "failed" }]);
+    // Settled: the next minute has nothing left of it to read.
+    const again = await due();
+    expect(again).toMatchObject({ sent: 0, failed: 0 });
+  });
+});
+
+describe("a text left sending by a host that stopped", () => {
+  it("is settled as not confirmed after a few minutes, and no longer counts against the day", async () => {
+    const number = mobile();
+    const p = await person(number);
+    expect((await send(p.id, "On my way", MIDDAY)).status).toBe("sent");
+    // As a host that stopped between handing it over and hearing back would leave it.
+    await rawSql.run(
+      "UPDATE core_text_message SET status = 'sending', updated_at = ? WHERE person_id = ?",
+      MIDDAY,
+      p.id,
+    );
+    const soon = new Date(Date.parse(MIDDAY) + (SENDING_GIVE_UP_MINUTES - 1) * 60_000);
+    await sendScheduledTexts({ db: db.query, integrations }, soon.toISOString());
+    expect(await rows(p.id)).toMatchObject([{ status: "sending" }]);
+    const later = new Date(Date.parse(MIDDAY) + (SENDING_GIVE_UP_MINUTES + 1) * 60_000);
+    await sendScheduledTexts({ db: db.query, integrations }, later.toISOString());
+    expect(await rows(p.id)).toMatchObject([
+      { status: "failed", error: "not confirmed: check before sending it again" },
+    ]);
+  });
+});
+
+describe("the audit log and a text's words", () => {
+  const middayZone = () => {
+    const offset = 12 - new Date().getUTCHours();
+    const hours = offset > 12 ? offset - 24 : offset < -11 ? offset + 24 : offset;
+    return hours === 0 ? "Etc/GMT" : `Etc/GMT${hours > 0 ? "-" : "+"}${Math.abs(hours)}`;
+  };
+
+  beforeAll(async () => {
+    await settings({ quietZone: middayZone() });
+  });
+
+  it("holds no words, is not listed to an AI caller, and records a refused send as refused", async () => {
+    const sender = await createUser("member");
+    const p = await person(mobile(), "Hemi");
+    const words = `Private words ${unique("w")}`;
+    await invoke(
+      "text.send",
+      { personId: p.id, words, when: "now" },
+      context(sender, { integrations }),
+    );
+    const sent = await auditRows("text.send", sender.id);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.outcome).toBe("ok");
+    expect(JSON.stringify(sent[0])).not.toContain(words);
+    expect(JSON.stringify(sent[0])).toContain(p.id);
+
+    // An assistant acting for an admin lists the audit log: this row is a person's to read.
+    const listed = await invoke(
+      "audit.list",
+      { operation: "text.send", limit: 100 },
+      context(admin, { actor: "assistant", origin: { surface: "assistant" } }),
+    );
+    expect(JSON.stringify(listed)).not.toContain(words);
+    expect((listed.items as { userId?: string }[]).some((r) => r.userId === sender.id)).toBe(false);
+    // A person does read it, still without the words.
+    const forPeople = await invoke(
+      "audit.list",
+      { operation: "text.send", userId: sender.id, limit: 100 },
+      context(admin),
+    );
+    expect(forPeople.items).toHaveLength(1);
+    expect(JSON.stringify(forPeople)).not.toContain(words);
+
+    // A refused send is not written down as one that went.
+    const nobody = await person(null);
+    await refusal(
+      invoke(
+        "text.send",
+        { personId: nobody.id, words, when: "now" },
+        context(sender, { integrations }),
+      ),
+    );
+    const after = await auditRows("text.send", sender.id);
+    expect(after).toHaveLength(2);
+    expect(after[1]?.outcome).not.toBe("ok");
+    expect(JSON.stringify(after[1])).not.toContain(words);
+  });
+
+  it("an extension's code sends nothing", async () => {
+    const p = await person(mobile());
+    const refused = await refusal(
+      invoke(
+        "text.send",
+        { personId: p.id, words: "Hi", when: "now" },
+        context(admin, {
+          integrations,
+          actor: "extension",
+          origin: { surface: "extension", extensionId: "deals", runId: unique("run") },
+        } as never),
+      ),
+    );
+    expect(refused.code).toBe("forbidden");
+    expect(handed).toEqual([]);
   });
 });

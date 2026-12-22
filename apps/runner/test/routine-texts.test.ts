@@ -847,6 +847,15 @@ describe("the person's history (ADR 1320)", { timeout: 60_000 }, () => {
       status: "received",
       keyword: null,
     });
+    // The stored event keeps neither the words nor the number once the host has applied it: they
+    // are in the person's history, where an erase reaches them.
+    const kept = await rawSql.all<{ payload: unknown }>(
+      "SELECT payload FROM core_connection_event WHERE connection_id = ? AND delivered_at IS NOT NULL",
+      textConnection,
+    );
+    expect(kept.length).toBeGreaterThan(0);
+    expect(JSON.stringify(kept)).not.toContain("Can I bring a friend?");
+    expect(JSON.stringify(kept)).not.toContain(phone.to);
     // Not a keyword: it stops nothing.
     expect(await stopped(phone.to)).toBe(false);
   });
@@ -863,7 +872,6 @@ describe("the person's history (ADR 1320)", { timeout: 60_000 }, () => {
     );
     const text = await textOf(bookingId, await confirm(bookingId));
     await sendReadyTexts({ db: db.query, integrations }, { ids: [text.id] });
-    const waiting = await rowById(text.id);
     expect((await thread(who.personId)).items).toMatchObject([{ status: "scheduled" }]);
     // Gatekeeper actions apply in order: any an earlier test left waiting goes with it.
     const earlier = await rawSql.all<{ id: string }>(

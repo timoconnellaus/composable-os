@@ -140,3 +140,33 @@ at the bottom. Before this ADR the host could not draw that window:
 - **Every pack screen is given the texts hooks** (`texts`), as it is given its links, so a pack
   places the conversation block without calling the gatekeeper. The host decides each call.
 
+## Amendment, 2026-12-22: a coach reads the texts of the people they look after
+
+The owner answered the open question of who may read ("Yes, let coaches"). Decision 7 stands for
+everyone else, and one reach is added: a pack role that reads people's basics and is limited to
+the People its holder looks after (ADR 0889) reaches `text.thread` for those People. The
+operation holds the limit itself, as `person.basics` does for notes: anyone else's texts are not
+found. It is to read only (no box, no send, no list of people with texts, no saved message),
+because that role sends nothing to a person. Viewers, other pack roles and AI callers stay out,
+and `texts:read` stays ungrantable. A technician reading a customer's chat for their own visit
+that day is still the plan's recommendation, for when Tradies is built.
+
+## Amendment, 2026-12-22: what the independent review changed
+
+- **Decision 6, narrowed.** A reply is matched only to a person who holds the number now. Of
+  those, the one most recently texted at it (a text that went, not one that failed or is still
+  scheduled); else the only one who holds it; else nobody. A number changes hands: the person
+  who had it before is never matched, however lately they were texted at it.
+- **An unmatched reply is kept 30 days** (`UNMATCHED_TEXT_KEEP_DAYS`), long enough for an admin
+  to see it and give it to a person, then deleted by the minute's step. Erasing a person also
+  deletes the unmatched replies from the numbers they hold.
+- **A text's words live in the history and nowhere else.** `text.send` redacts its words from the
+  audit log and files its audit row under the person, and a refusal the host can tell before it
+  writes is recorded as a refused call. A reply's stored webhook event is emptied of its words
+  and number once it is delivered.
+- **A scheduled text is checked again when it goes.** It fails, and says why, if the person is in
+  the Trash or its author may no longer send texts. A staff text left as sending for 10 minutes
+  (`SENDING_GIVE_UP_MINUTES`) is settled as not confirmed, so nobody sends it twice unknowingly.
+- **A reply's time is never after now,** and a NUL in a reply's words is dropped before it is
+  stored. A webhook delivery is marked seen only once every reply in it is stored.
+

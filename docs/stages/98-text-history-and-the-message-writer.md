@@ -157,7 +157,7 @@ Working in parallel).
 
 - **Step 5** — built — commit 8496acaef — needs: step 3, step 4 — Tradies: the jobs pack's Texts and Saved messages screens (`jobs-texts`), its moments and starters; every pack screen is given the texts hooks. The fixed drafts inside the generated work order, schedule and my-day views are not replaced (Deviations)
 
-- **Step 6** — not built — needs: step 5 — Docs, e2e and the site
+- **Step 6** — in progress — branch `timoconnellaus/text-messages-build` — needs: step 5 — Docs, e2e and the site. Built: the docs pages and pictures, and the Inbox texts journey at desktop and phone width (`apps/app/e2e/texts.spec.ts`). Not built: the site
 
 ## Deviations
 
@@ -187,7 +187,24 @@ Recorded as built on 2026-12-22, for the owner to accept or change.
 - **The new parts are not in the FigCraft library.** They were agreed as HTML mock-ups; each is
   listed in `design/parts-checks.json` (`codeOnly`) with that reason.
 - **No phone twins.** The native parts and block are out of scope here, so a technician's phone
-  has no chat (and the strictest read gives a technician none in any case).
+  has no chat (and the strictest read gives a technician none in any case). The web chat is built
+  for a phone's width as the agreed mock-up draws it ("A chat on the phone"): the list and the
+  chat take turns behind Back, the tools are larger, a menu opens above the box.
+- **The chat's head shows the person's number and a call button**, as the mock-up draws it:
+  `text.thread` returns the person's first phone number as it was typed (`person.number`).
+- **Local development has the fake text provider** (`apps/app/node/dev.mjs`: `TEXT_PROVIDER=fake`
+  and a sender number from the range kept for fiction), so the end-to-end journey
+  (`apps/app/e2e/texts.spec.ts`) can make the text connection and send. It runs only on localhost
+  and sends nothing.
+- **The independent review's fixes (2026-12-22, ADR 1320's second amendment).** The audit log no
+  longer holds a text's words; erasing a person deletes the unmatched replies from their numbers,
+  and a delivered reply's webhook event is emptied; an unmatched reply is deleted after 30 days
+  (`UNMATCHED_TEXT_KEEP_DAYS`); a reply goes only to someone who holds the number now; a
+  scheduled text is checked again when it goes; a text stuck as sending is settled after 10
+  minutes (`SENDING_GIVE_UP_MINUTES`). Left as they were: the stand-in provider is refused by
+  configuration and not again at run time (the same rule as the stand-in for payments, and a
+  change to it touches how a staging host is marked), and two texts sent in the same instant can
+  both pass the day's limit of 20, so a number can get 21.
 - **Not built from the plan:** `text.test` ("Send a test to me"), an AI's draft into the box, the
   lint rule that only the conversation block may call `text.send`, a real campaign (stage 36
   step 7: `TextCheck` and `text.preview` are ready for it), and the product's set-up calling
@@ -201,7 +218,24 @@ Each is built as recommended; say which to change.
 1. **Who can read a person's texts.** Built: the strictest version, admins and members only
    (`texts:read`), no viewers, no coaches or technicians, no AI caller. The plan's recommendation
    is wider: anyone on staff who can see the person, and a technician for their own visit that
-   day.
+   day. **Answered on 2026-12-22 ("Yes, let coaches") and built:** a coach also
+   reads the texts of the people they look after, and nobody else's. For the security review:
+   - **What opens.** `text.thread`, and only it, to a pack role that reads people's basics
+     (`people: "basics"`) and holds a looks-after limit (ADR 0889): the gym's coach, Bookings'
+     and Programs' parts together (`PACK_ROLE_TEXTS`, `packages/core/src/pack-roles.ts`). No new
+     way to see people: the limit is the one the coach's records and notes already use, read on
+     every call, so it ends when the assignment does.
+   - **Who is refused.** A person the coach does not look after, and a person who does not
+     exist, both read as not found. A pack role with no looks-after limit, a viewer and every AI
+     caller are refused as before. `texts:read` is still not grantable.
+   - **Read only.** A coach's role sends nothing to a person today, so it is given no box
+     (`writer` is null), and `text.send`, `text.people`, `text.preview`, `text.unmatched` and
+     `text.saved.*` stay closed to it.
+   - **Tests.** `apps/runner/test/programs-coach.test.ts` (their own person, another person,
+     the closed operations, an AI and a viewer, the reach ending with the assignment) and
+     `packages/core/test/text-history.test.ts` (two gyms).
+   - **Not built.** No screen shows a coach these texts yet: the coach's page for a person
+     needs a drawn and agreed frame first. The technician's own-visit rule waits for Tradies.
 2. **Many people.** The list with what was last said, any chat one press away.
 3. **The longest text.** Two texts long, everywhere.
 4. **The business's name and the STOP line.** Neither on a staff member's text to one person;
