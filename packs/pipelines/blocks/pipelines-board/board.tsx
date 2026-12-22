@@ -261,6 +261,11 @@ export function PipelinesBoard({
               Quiet
               <PageCount value={quiet.length} noun="quiet" />
             </Toggle>
+            {links && (
+              <Button asChild variant="outline">
+                <a href={links.screen("followUps")}>Follow-ups</a>
+              </Button>
+            )}
             {setUp && (
               <Button asChild variant="outline">
                 <a href={setUp}>Pipeline settings</a>

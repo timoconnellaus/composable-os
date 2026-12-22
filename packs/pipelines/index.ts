@@ -283,6 +283,22 @@ export default defineExtension({
       place: { key: "people", order: 10 },
       opens: ["board", "cardMove"],
     },
+    // Reached from a board (no place of their own): a pipeline's set-up, the sources and how
+    // messages go out; and what is lined up, sent and not sent (stage 103 step 5).
+    setup: {
+      label: "Pipeline settings",
+      block: "pipelines-setup",
+      export: "PipelinesSetup",
+      width: "standard",
+      opens: ["pipelines", "pipelineSave"],
+    },
+    followUps: {
+      label: "Follow-ups",
+      block: "pipelines-setup",
+      export: "FollowUpsLog",
+      width: "wide",
+      opens: ["board", "cardMove"],
+    },
   },
   tools: pipelineTools,
   automations: pipelineAutomations,

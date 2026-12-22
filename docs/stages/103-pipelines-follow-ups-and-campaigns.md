@@ -176,7 +176,7 @@ Working in parallel).
 
 - **Step 4** — built — branch `timoconnellaus/gym-crm-build` — The board: Members → Pipelines in the gym (`packs/pipelines/blocks/pipelines-board`, the pack's `client/`), a card opened to its person with the shared conversation for a text, what is coming up with Send, Skip and Stop follow-ups, quiet cards, a new enquiry with first name required and each field marked. The shared board part is a base block (`blocks/ui-board`). Pictures drawn from dummy data (`apps/screens/previews/pipelines-board.tsx`)
 
-- **Step 5** — not built — needs: step 1, step 2 — Pipeline set-up
+- **Step 5** — built — branch `timoconnellaus/gym-crm-build` — Pipeline set-up (`packs/pipelines/blocks/pipelines-setup`): the pipelines, a new one from a starter (its follow-ups saved with it) or blank, steps and endings with what moves a card to each, who new cards go to, the follow-ups on each step with the message writer and the text as a person gets it, whether a reply stops them, quiet days, the sources with where new people start, how messages go out (send by themselves, the weekly limit, the terms switch), and Follow-ups coming up, sent and not sent. Reached from a board (see Deviations)
 
 - **Step 6** — not built — needs: step 2 — Offers by text
 
@@ -188,7 +188,16 @@ Working in parallel).
 
 ## Deviations
 
-None yet.
+- **Pipeline settings are reached from a board, not from Member settings.** A slice's settings
+  page holds a pack's typed settings, core's set-up pages and set-up lists, never a screen
+  (`packages/core/src/places.ts`). Putting a screen there is a change to the menu contract that
+  every product shares, so it is left for its own decision: the board's Pipeline settings and
+  Follow-ups buttons open the pages, which carry the mock-ups' tabs (Pipelines, Sources, Messages).
+- **"Who can see and work it" is not built** (the mock-up's choices per role). Whoever may call
+  the pack's tools sees every pipeline; a coach's fixed role may not. Question 6 below.
+- **An ending says whether it is Done or Dropped** in set-up: the mock-up drew no control for it
+  and the host needs to know which (the `stages` behaviour's won and lost).
+- **"New cards go to" offers staff only**, not "the coach of their trial class".
 
 ## Questions for the owner
 
@@ -200,3 +209,5 @@ Each is built as the plan recommends; say which to change.
 4. **A follow-up sent by itself is not contact**, so a new enquiry nobody has spoken to goes
    quiet while its follow-ups run.
 5. **Quiet is counted in whole days**, not working days, and raises no task or notice.
+6. **Every pipeline is open to all staff who may use Pipelines.** Access per role and per
+   pipeline (front desk sees every card, a coach their own) is not built.

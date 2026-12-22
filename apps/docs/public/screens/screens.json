@@ -435,7 +435,13 @@
     "skin": "web",
     "width": 1280,
     "height": 535,
-    "fingerprint": "2270ac49753813ca"
+    "fingerprint": "759bb2ac4d5f18c2"
+  },
+  "pipelines-setup": {
+    "skin": "web",
+    "width": 1024,
+    "height": 775,
+    "fingerprint": "72c749dc0361565d"
   },
   "programs-bank": {
     "skin": "web",

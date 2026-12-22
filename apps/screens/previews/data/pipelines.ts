@@ -1,5 +1,12 @@
 // The Pipelines previews' dummy data: one gym's Enquiries board, as `x.pipelines.board` answers.
-import type { Board, BoardCard, BoardStep, StaffUser } from "@composable-os/pack-pipelines/client";
+import type {
+  Board,
+  BoardCard,
+  BoardStep,
+  FollowUpPlan,
+  PipelineSummary,
+  StaffUser,
+} from "@composable-os/pack-pipelines/client";
 import { at, dayAfter } from "../../src/fake.ts";
 
 export const NOW_ISO = at("09:30");
@@ -124,4 +131,30 @@ export const board: Board = {
   cards,
   more: false,
   now: NOW_ISO,
+};
+
+export const pipelinesList: PipelineSummary[] = [
+  { id: "pip_enquiries", name: "Enquiries", newCardsGoTo: "usr_sam", steps, open: 10 },
+];
+
+export const newStepPlan: FollowUpPlan = {
+  key: "pipelines.step:stp_new",
+  stopOnReply: true,
+  updatedAt: NOW_ISO,
+  items: [
+    {
+      id: "f1",
+      after: 0,
+      kind: "text",
+      words:
+        "Hi {first name}, thanks for getting in touch. One of us will call you today. Any questions, just reply here.",
+    },
+    { id: "f2", after: 1440, kind: "task", words: "Follow up with {first name}" },
+    {
+      id: "f3",
+      after: 2880,
+      kind: "text",
+      words: "Hi {first name}, your first class with us is free. Reply here to book it.",
+    },
+  ],
 };
