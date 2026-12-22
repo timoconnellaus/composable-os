@@ -162,7 +162,7 @@ missing. A screen counts as done only once it has been used in the running app.
 | --- | --- | --- |
 | The screens drawn (counting, entering a count, differences, finished; the office's list) | Done | `.kim/mockups/trade/crew-app-storeperson-stocktake/` and `stocktakes/` |
 | Stock the host keeps from a ledger, and a count that sets it (`stock`, `stockMoves`) | Part | Stock in several places is built and tested on the branch `timoconnellaus/stock-pack` (stage 105 step 1, ADR 1387, draft pull request 1033): each place holds its own number and a stocktake sets one place. Not reviewed, not merged |
-| A Stock pack: parts, stock places, counts, a stocktake and its differences | Not done | Decided in ADR 1130 (stage 78 steps 14 to 16), not built. Shop has items sold to customers; Equipment has things a business keeps and looks after, not counted stock |
+| A Stock pack: parts, stock places, counts, a stocktake and its differences | Part | The data and the tools are built and tested on the branch `timoconnellaus/stock-pack` (stage 105 step 2, `packs/stockkeeping`): places and who holds each, parts, a stocktake of one place, counts, what is short and over, finishing, and undoing a finish for ten minutes. They run against the real host. No screen exists yet, in the office or on the phone. Not reviewed, not merged |
 | The spec for the pack | Part | Written: [stage 105](105-stock-and-stocktakes.md). The owner has not read it |
 | Counting on site with poor signal | Not done | Settled in the spec: counts are kept on the phone and sent when signal returns. Not built |
 | A fresh security review of the pack | Not done | |
@@ -436,8 +436,12 @@ Where the branch stands, for whoever builds next.
   1. Built: stage 105 step 1, stock in several places in the host, on the branch
      `timoconnellaus/stock-pack` (worktree `../stock-pack`, draft pull request 1033, from
      `main`). It wants CI green and a fresh security review before it merges.
-  2. Stage 105 step 2, the Stock pack's data and tools (`packs/stock`), on that same branch,
-     then a fresh security review.
+  2. Built: stage 105 step 2, the Stock pack's data and tools (`packs/stockkeeping`; the id is
+     not `stock`, which the host keeps for its own permission), on that same branch, pushed.
+     Tests: `pnpm cos ext test packs/stockkeeping` and, in `apps/runner`,
+     `vitest run --config vitest.node.config.ts test/stockkeeping.test.ts`.
+  2a. Next on that branch: the fresh security review of steps 1 and 2 (stage 105 step 6), then
+     the office's screens (step 3), the phone's (step 4) and counts kept with no signal (step 5).
   3. The new job form typed in by the office, when pull request 964 is on `main` (it was open and
      blocked at 8:40 pm).
   4. For the owner to say: whether a tradie moves their own visit from the phone.
