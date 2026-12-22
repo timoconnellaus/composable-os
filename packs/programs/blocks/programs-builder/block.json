@@ -91,6 +91,7 @@
     "ui-kbd"
   ],
   "packages": {
+    "@composable-os/pack-bookings": "*",
     "@composable-os/pack-programs": "*"
   }
 }
