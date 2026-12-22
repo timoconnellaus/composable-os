@@ -244,8 +244,6 @@ export async function receiveText(
   if ((await stamped<true>(resource, `seen:${eventId}`, SEEN_KEEP_MS)) !== null) {
     return { duplicate: true, stored: 0 };
   }
-  await resource.state.put(`seen:${eventId}`, { at: Date.now(), value: true });
-  await sweep(resource, "seen:", SEEN_KEEP_MS);
   const out: TextEvent[] = [];
   for (const [index, e] of events.entries()) {
     const id = events.length === 1 ? eventId : `${eventId}#${index}`;
@@ -266,7 +264,9 @@ export async function receiveText(
     const keyword = keywordOf(e.body);
     // Not from a number: nothing the host could match to a person.
     if (!/^\+[1-9]\d{7,14}$/.test(e.from)) continue;
-    const words = typeof e.body === "string" ? e.body.slice(0, REPLY_MAX) : "";
+    // No NUL: the host's database stores none in text, and one would fail the reply on every try.
+    const words =
+      typeof e.body === "string" ? e.body.replaceAll("\u0000", "").slice(0, REPLY_MAX) : "";
     // Every reply goes to the host with its words (ADR 1320); one with none is nothing to keep.
     if (!keyword && !words.trim()) continue;
     const hash = await hashOf(resource, e.from);
@@ -294,6 +294,10 @@ export async function receiveText(
     });
     if (!duplicate) stored += 1;
   }
+  // Seen only once everything is stored: a store that failed leaves the delivery to the
+  // provider's retry, and what was stored before it is not stored twice (each event has its id).
+  await resource.state.put(`seen:${eventId}`, { at: Date.now(), value: true });
+  await sweep(resource, "seen:", SEEN_KEEP_MS);
   return { duplicate: false, stored };
 }
 

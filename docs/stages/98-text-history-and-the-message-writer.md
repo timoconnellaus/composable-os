@@ -196,6 +196,15 @@ Recorded as built on 2026-12-22, for the owner to accept or change.
   and a sender number from the range kept for fiction), so the end-to-end journey
   (`apps/app/e2e/texts.spec.ts`) can make the text connection and send. It runs only on localhost
   and sends nothing.
+- **The independent review's fixes (2026-12-22, ADR 1320's second amendment).** The audit log no
+  longer holds a text's words; erasing a person deletes the unmatched replies from their numbers,
+  and a delivered reply's webhook event is emptied; an unmatched reply is deleted after 30 days
+  (`UNMATCHED_TEXT_KEEP_DAYS`); a reply goes only to someone who holds the number now; a
+  scheduled text is checked again when it goes; a text stuck as sending is settled after 10
+  minutes (`SENDING_GIVE_UP_MINUTES`). Left as they were: the stand-in provider is refused by
+  configuration and not again at run time (the same rule as the stand-in for payments, and a
+  change to it touches how a staging host is marked), and two texts sent in the same instant can
+  both pass the day's limit of 20, so a number can get 21.
 - **Not built from the plan:** `text.test` ("Send a test to me"), an AI's draft into the box, the
   lint rule that only the conversation block may call `text.send`, a real campaign (stage 36
   step 7: `TextCheck` and `text.preview` are ready for it), and the product's set-up calling

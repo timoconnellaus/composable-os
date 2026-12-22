@@ -123,6 +123,7 @@ function resource(journal: Journal = memoryJournal()): ResourceContext {
     journal,
     fireHook: async () => {},
     async storeEvent(event) {
+      if (failStore) throw new Error("the host's database did not take it");
       if (stored.has(event.id)) return { duplicate: true };
       stored.set(event.id, event.payload as TextEvent);
       received.push(event.payload as TextEvent);
@@ -132,7 +133,11 @@ function resource(journal: Journal = memoryJournal()): ResourceContext {
   };
 }
 
+/** Makes the next stores fail, as a host whose database is away would. */
+let failStore = false;
+
 function resetFakes(): void {
+  failStore = false;
   received.length = 0;
   submissions.length = 0;
 }
@@ -501,6 +506,25 @@ describe("receipts and replies", () => {
       body: "Can I bring a friend?",
     });
     expect(await isStopped(to)).toBe(false);
+  });
+
+  it("a NUL in a reply is dropped, and a delivery that was not stored is taken on the retry", async () => {
+    const to = number();
+    await webhook([{ type: "reply", from: to, text: "Yes\u0000 please" }]);
+    expect(received).toHaveLength(1);
+    expect(received[0]).toMatchObject({ kind: "reply", from: to, body: "Yes please" });
+
+    // The store fails: the delivery is not marked seen, so the provider's retry is stored.
+    const id = "evt_store_failed";
+    failStore = true;
+    await expect(webhook([{ type: "reply", from: to, text: "Second try" }], id)).rejects.toThrow();
+    failStore = false;
+    expect(received).toHaveLength(1);
+    const again = await webhook([{ type: "reply", from: to, text: "Second try" }], id);
+    expect(again.status).toBe(200);
+    expect(await again.json()).toMatchObject({ duplicate: false });
+    expect(received).toHaveLength(2);
+    expect(received[1]).toMatchObject({ body: "Second try" });
   });
 
   it("a reply delivered twice is passed on once; one with no words is not passed on", async () => {

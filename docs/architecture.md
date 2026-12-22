@@ -1042,9 +1042,11 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   stage 98): every text to and from a person is a row of `core_text_message`, its own table and
   not an Activity, with what sent it (the person, staff, a campaign, a follow-up, a program) and
   an `external_key` that makes a second delivery of the same event a no-op. Routine texts are
-  written when they settle; every reply is kept with its words and matched to the person last
-  texted at that number, else the only person who holds it, else left unmatched for an admin
-  (`text.unmatched`, `text.assign`). `text.thread` reads one person's history (`texts:read`) and
+  written when they settle; every reply is kept with its words and matched, among the people who
+  hold that number now, to the one last texted at it, else the only one who holds it, else left
+  unmatched for an admin (`text.unmatched`, `text.assign`) and deleted after 30 days
+  (`UNMATCHED_TEXT_KEEP_DAYS`). A text's words are kept in the history only: the audit log and a
+  reply's delivered event hold neither the words nor the number. `text.thread` reads one person's history (`texts:read`) and
   `text.send` sends one text a staff member wrote (`texts:send`), through `contactDecision`,
   quiet hours, 20 a day to a number and the month's limit, then the gatekeeper's `person-text`
   purpose; a text written in quiet hours is refused with the time it may go, or scheduled and

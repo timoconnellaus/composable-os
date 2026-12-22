@@ -847,6 +847,15 @@ describe("the person's history (ADR 1320)", { timeout: 60_000 }, () => {
       status: "received",
       keyword: null,
     });
+    // The stored event keeps neither the words nor the number once the host has applied it: they
+    // are in the person's history, where an erase reaches them.
+    const kept = await rawSql.all<{ payload: unknown }>(
+      "SELECT payload FROM core_connection_event WHERE connection_id = ? AND delivered_at IS NOT NULL",
+      textConnection,
+    );
+    expect(kept.length).toBeGreaterThan(0);
+    expect(JSON.stringify(kept)).not.toContain("Can I bring a friend?");
+    expect(JSON.stringify(kept)).not.toContain(phone.to);
     // Not a keyword: it stops nothing.
     expect(await stopped(phone.to)).toBe(false);
   });
