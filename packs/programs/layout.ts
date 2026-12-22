@@ -22,8 +22,8 @@
 // (a ref the host checks is a live `programs.exercise`) with typed sets (reps, time or a hold,
 // with load in kilograms or as a percentage of the person's one-rep max, tempo and rest), a
 // free-text note in the coach's words, and optionally its target as
-// the coach writes it (8-12 sec, legs as straight as possible), shown as written. An item may have
-// a name (L sit to planche); a block its rounds and its loading as the coach writes them. A note
+// the coach writes it (20-30 sec, knees soft), shown as written. An item may have
+// a name (Squat to lunge); a block its rounds and its loading as the coach writes them. A note
 // on a session, block, item or level is for coaches only unless marked `members: true`; the host
 // removes the others from what a member reads.
 //
@@ -172,8 +172,7 @@ const PRESCRIPTION: DocumentObjectNode = {
       type: "text",
       max: 300,
       optional: true,
-      description:
-        "The coach's wording beside the numbers, which members see: legs as straight as possible",
+      description: "The coach's wording beside the numbers, which members see: knees soft",
     },
     eachSide: { type: "boolean", optional: true, description: "Done on each side: 8 each side" },
     byRound: {
@@ -195,7 +194,7 @@ const PRESCRIPTION: DocumentObjectNode = {
       optional: true,
       description:
         "The prescription as the coach writes it, shown as written on the wall and to members: " +
-        "8-12 sec (legs as straight as possible), 3 reps with a 5 sec hold each rep. The sets " +
+        "20-30 sec (knees soft), 4 reps with a 6 sec hold each rep. The sets " +
         "stay the numbers a set is logged against. Empty: no target shown here (a level that is " +
         "only a choice of set-up, the movement's own target applying).",
     },
@@ -331,7 +330,7 @@ const ITEM: DocumentUnionNode = {
           type: "text",
           max: 80,
           optional: true,
-          description: "The movement's name, shown above it: L sit to planche",
+          description: "The movement's name, shown above it: Squat to lunge",
         },
         exercises: EXERCISES(1),
         notes: NOTES,
@@ -347,7 +346,7 @@ const ITEM: DocumentUnionNode = {
           type: "text",
           max: 80,
           optional: true,
-          description: "The movement's name, shown above it: L sit to planche",
+          description: "The movement's name, shown above it: Squat to lunge",
         },
         exercises: {
           ...EXERCISES(1),
@@ -474,8 +473,8 @@ const BLOCK: DocumentObjectNode = {
       max: 160,
       optional: true,
       description:
-        "The rounds as the coach writes them, shown as written: Approx 4-7 rounds, 1-3 rounds " +
-        "depending on time. `rounds` stays the number a set is counted against.",
+        "The rounds as the coach writes them, shown as written: About 3-5 rounds, 2-4 rounds " +
+        "if time allows. `rounds` stays the number a set is counted against.",
     },
     loading: {
       type: "text",
@@ -483,8 +482,8 @@ const BLOCK: DocumentObjectNode = {
       multiline: true,
       optional: true,
       description:
-        "How the load or reps change across the rounds, shown to everyone: Pyramid loading: " +
-        "Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps",
+        "How the load or reps change across the rounds, shown to everyone: Wave loading: " +
+        "Round 1 = 10 reps, Round 2 = 6 reps, Round 3 = 4 reps",
     },
     items: { type: "array", min: 1, max: 12, unique: "label", of: { type: "use", def: "item" } },
     notes: NOTES,
