@@ -422,7 +422,10 @@ client's id.
   `NATIVE_REDIRECT_URIS` is a registry setting, with `cos … import`'s loopback redirects always
   added (issue #879, ADR 0616's note of 2026-12-11). Gatekeeper callbacks arrive on the deployment's
   one callback hostname (`COS_CALLBACK_HOSTNAME`, `@composable-os/db/callbacks`), no client's;
-  the gatekeeper checks the state or endpoint against what that client's connection stored. The
+  the gatekeeper checks the state or endpoint against what that client's connection stored. An
+  OAuth return's state names its client with a MAC under that client's own derived secret
+  (`CALLBACK_STATE_SECRET`), which the runner's door checks before it hands the request to that
+  client's gatekeeper (`connections/callback-door.ts`, ADR 1600, proposed). The
   payments, text, inbound webhook and email-receiving gatekeepers hold one deployment's
   credentials or state for every account, so they are left out of every client's environment
   until each is made per client. Email sending is per client (ADR 0616, "Email sending per
@@ -952,7 +955,8 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   business only. The calendars (step 8, `connections/modules/calendar.ts`) are our own small
   read-only gatekeepers: OAuth with PKCE, the tokens sealed under the account, a refused refresh
   marks the connection expired until its person reconnects; each is offered only where the host
-  has its provider's app (`GOOGLE_CALENDAR_*`, `MICROSOFT_CALENDAR_*`). Gmail, Drive, Docs, Sheets,
+  has its provider's app (`GOOGLE_CALENDAR_*`, `MICROSOFT_CALENDAR_*`; on a host of many clients
+  the operator's one app, in the connections process's own settings, ADR 1600). Gmail, Drive, Docs, Sheets,
   Slides, Chat, BigQuery, Outlook mail, SharePoint and OneDrive went with the vendored Workers
   (decision 29). An inbound request passes through web
   unchanged; a verified event is stored with its id in one transaction with the `connection-event`
@@ -1225,7 +1229,12 @@ step 5; `mcp/transport.ts`) with an MCP SDK v2 server per request
 
 Build ([ADR 1090](adr/1090-the-builder.md), [spec](stages/87-the-builder.md)): a business's owner
 and admins change its app's design by talking to the builder at `/build`, a full-screen page outside the
-app's frame, reached from a Build link the frame draws for `extensions:manage`.
+app's frame, reached from a Build link the frame draws for `extensions:manage`. A product may turn
+Build off whole (`build: false`, [ADR 1420](adr/1420-a-product-may-turn-build-off.md); the gym
+does): `productHasBuild()` (`packages/core/src/product.ts`) is read by the pipeline (every `build.*`
+operation refused), the builder's chat and `/api/build/*` (404), the session (`build`, from which
+the frame draws the link and `/build` is found or not) and the Assistant's instructions. Saved
+views and dashboards (`view.*`, `dashboard.*`) are not Build's and are unaffected.
 
 - **The chat.** `BuildChat` (`apps/app/src/server/build/chat.ts`), one per client, as rows in its
   schema (`core_build_message`, `core_build_turn`, `core_build_notice`, migration 1782; stage 72
