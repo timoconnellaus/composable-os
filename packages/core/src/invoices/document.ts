@@ -9,12 +9,14 @@ import type { InvoicePdf, PdfAmount, PdfFact, PdfLine, PdfParty } from "@composa
 import { productName } from "@composable-os/product";
 import { currencyDigits, formatDay } from "@composable-os/sdk/display";
 import type { Kysely } from "kysely";
-import { ConflictError, NotFoundError } from "../errors.ts";
+import { ConflictError } from "../errors.ts";
+import { loadOrderRow } from "../orders/orders.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import {
   type InvoiceRow,
   type LineRow,
   linesOf,
+  loadDocument,
   type QuoteRow,
   rateTotalOutput,
 } from "./drafts.ts";
@@ -105,11 +107,9 @@ export async function documentPdfValues(
   kind: "quote" | "invoice",
   id: string,
 ): Promise<DocumentValues> {
-  const doc: QuoteRow | InvoiceRow | undefined =
-    kind === "quote"
-      ? await db.selectFrom("core_quote").selectAll().where("id", "=", id).executeTakeFirst()
-      : await db.selectFrom("core_invoice").selectAll().where("id", "=", id).executeTakeFirst();
-  if (!doc) throw new NotFoundError(kind, id);
+  // Through the seam first, org-wide: this is host code's read (the email, a download's route
+  // after its own check of who asks).
+  const doc: QuoteRow | InvoiceRow = await loadDocument(db, kind, id);
   if (doc.state === "draft" || !doc.number) {
     throw new ConflictError(`A draft ${kind} has no PDF: it gets one when it is sent or issued`, {
       rule: "document_draft",
@@ -166,16 +166,10 @@ export async function documentPdfValues(
 
   let money: { paid: number; credited: number; due: number } | null = null;
   if (invoice?.order_id) {
-    const order = await db
-      .selectFrom("core_order")
-      .select(["paid", "credited"])
-      .where("id", "=", invoice.order_id)
-      .executeTakeFirst();
-    if (order) {
-      const paid = Number(order.paid);
-      const credited = Number(order.credited);
-      money = { paid, credited, due: Math.max(0, doc.total - paid - credited) };
-    }
+    const order = await loadOrderRow(db, invoice.order_id);
+    const paid = Number(order.paid);
+    const credited = Number(order.credited);
+    money = { paid, credited, due: Math.max(0, doc.total - paid - credited) };
   }
 
   const pdf: InvoicePdf = {
