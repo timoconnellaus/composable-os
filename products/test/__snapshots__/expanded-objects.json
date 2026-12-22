@@ -10838,7 +10838,7 @@
       },
       "inTurn": {
         "description": "A class program: its sessions are one list, and each class of the week takes the next, starting again after the last. Never on with Same session every day.",
-        "label": "Sessions run in turn",
+        "label": "Next session every class",
         "type": "boolean"
       },
       "starts": {
@@ -12215,9 +12215,14 @@
         "type": "boolean"
       },
       "inTurn": {
-        "label": "Sessions run in turn",
+        "label": "Next session every class",
         "readOnly": true,
         "type": "boolean"
+      },
+      "turnNumbers": {
+        "label": "Session numbers in turn",
+        "readOnly": true,
+        "type": "text"
       },
       "numbered": {
         "label": "Done in order",

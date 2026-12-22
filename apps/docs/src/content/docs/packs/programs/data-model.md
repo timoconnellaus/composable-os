@@ -110,7 +110,7 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
 | `where` | `select` | Where |   | one of `home`, `gym` |   |
 | `startLevel` | `select` | Starting level |   | one of `pick`, `test`, `first` | Online: how each person's starting level on a progression is set. A test on day 1 comes with assessments. |
 | `sameSession` | `boolean` | Same session every day |   |   | A class program: every class of the week runs session 1, whatever number its timetable line names. |
-| `inTurn` | `boolean` | Sessions run in turn |   |   | A class program: its sessions are one list, and each class of the week takes the next, starting again after the last. Never on with Same session every day. |
+| `inTurn` | `boolean` | Next session every class |   |   | A class program: its sessions are one list, and each class of the week takes the next, starting again after the last. Never on with Same session every day. |
 | `starts` | `select` | Starts |   | one of `join`, `date`, `rule` | Online: when each person starts. Their first day (the day they get it), one date for everyone, or so long before or after a date of theirs. |
 | `startsOn` | `date` | Start date |   |   | Online, starting on a date: the day everyone starts. |
 | `startRule` | `document` | Start rule |   |   | Online, starting before or after a date: { n, unit: days\|weeks, side: before\|after, from: gym\|got\|finish\|own, program?, own?, late: fit\|first }. From the day they joined the gym, got the program, finished another program (program), or a date kept for them by name (own, such as Competition). |
@@ -275,7 +275,8 @@ A published version of a program given to a person or to a class type from a sta
 | `sessionCount` | `number` | Sessions |   | min 0; read-only |   |
 | `weekly` | `boolean` | Runs by session number |   | read-only | A class program in its class type's queue: each weekly class runs the session its timetable line names, from the start week until the next program starts. |
 | `sameSession` | `boolean` | Same session every day |   | read-only |   |
-| `inTurn` | `boolean` | Sessions run in turn |   | read-only |   |
+| `inTurn` | `boolean` | Next session every class |   | read-only |   |
+| `turnNumbers` | `text` | Session numbers in turn |   | read-only |   |
 | `numbered` | `boolean` | Done in order |   | read-only |   |
 | `startLevel` | `select` | Starting level |   | one of `pick`, `test`, `first`; read-only |   |
 | `state` | `select` | State |   | one of `generating`, `waiting`, `starting`, `active`, `ended`, `cancelled` |   |
