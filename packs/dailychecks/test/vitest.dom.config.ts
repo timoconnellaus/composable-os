@@ -11,11 +11,10 @@ const here = (path: string) => join(dir, path);
 // here to the platform's `blocks/`, as the blocks' tsconfigs do with `rootDirs`. React Native is
 // drawn with plain elements in its place (react-native-shim.tsx). In UTC, as the pack's other
 // tests run, so a time shown in the business's zone is checked against a device in another.
-process.env.TZ = "UTC";
-
 export default defineConfig({
   test: {
     environment: "happy-dom",
+    env: { TZ: "UTC" },
     include: ["test/**/*.dom.test.tsx"],
   },
   resolve: {
