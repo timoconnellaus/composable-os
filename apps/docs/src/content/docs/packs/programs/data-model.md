@@ -261,7 +261,8 @@ A published version of a program given to a person or to a class type from a sta
       "state",
       "numbered",
       "startLevel",
-      "weekly"
+      "weekly",
+      "assignedByName"
     ],
     "write": []
   },

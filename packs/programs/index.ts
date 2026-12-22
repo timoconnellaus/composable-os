@@ -460,6 +460,8 @@ export default defineExtension({
           "numbered",
           "startLevel",
           "weekly",
+          // Who gave them the program: `today` names them on a day with nothing planned.
+          "assignedByName",
         ],
         write: [],
       },

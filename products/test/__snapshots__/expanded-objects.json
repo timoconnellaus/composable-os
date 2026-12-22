@@ -11174,7 +11174,8 @@
         "state",
         "numbered",
         "startLevel",
-        "weekly"
+        "weekly",
+        "assignedByName"
       ],
       "write": []
     },
