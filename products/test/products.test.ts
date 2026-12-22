@@ -190,6 +190,18 @@ describe("the shipped products", () => {
 });
 
 describe("the check refuses", () => {
+  it("a glossary with a word for something that is not a term, or a term without both forms", () => {
+    const p = copy(gym);
+    (p as { glossary: unknown }).glossary = {
+      coach: { one: "coach", other: "coaches" },
+      customer: { one: "member", other: "" },
+    };
+    expect(messages(p)).toEqual([
+      'glossary: "coach" is not a term (the terms are business, customer, staffmember, class, session, pass)',
+      'glossary: the term "customer" has no words for other',
+    ]);
+  });
+
   it("a screen that does not exist", () => {
     const p = copy(gym);
     p.menu.places[1]?.holds.push({ screen: "bookings/frontDesk" });
@@ -496,7 +508,15 @@ describe("a release changing a product (stage 81 step 4)", () => {
       setup: (gym.setup ?? []).map((e) => e.key),
       // Its staff theme (ADR 1041 as amended 2026-12-11), which `cos product copy` writes.
       theme: "Gym",
+      // Its own words (stage 78 step 10, ADR 1400), which `cos product copy` writes too.
+      glossary: {
+        business: { one: "gym", other: "gyms" },
+        customer: { one: "member", other: "members" },
+        staffmember: { one: "coach", other: "coaches" },
+      },
     });
+    // A product with no words of its own carries no glossary.
+    expect(carried.crm).not.toHaveProperty("glossary");
     // A retired pack is carried as the product says it (stage 81 step 4).
     expect(carried.fixture).toMatchObject({ label: "Fixture", retired: ["offers"] });
     expect(JSON.parse(JSON.stringify(carried))).toEqual(carried);

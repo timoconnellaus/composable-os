@@ -30,7 +30,7 @@
 // and `checkHistory` refuses a pack that leaves a product without being retired, and a released
 // setup key reused for another kind or a released call changed, and a released part dropped
 // without `retiredFeatures` (stage 91).
-import { glossaryIssues } from "@composable-os/sdk";
+import { glossaryIssues } from "@composable-os/sdk/messages";
 import type { Catalog, PackFacts } from "./catalog.ts";
 import { CORE_PAGES, CORE_ROLE_KEYS, CORE_SCREEN_KEYS, coreRecordSections } from "./core-pages.ts";
 import {

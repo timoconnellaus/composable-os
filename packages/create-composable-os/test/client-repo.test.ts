@@ -483,6 +483,11 @@ describe("a bespoke product's menu", () => {
     // And its staff theme (ADR 1041 as amended 2026-12-11), which the host and the phone wear.
     expect(text).toContain('theme: "Gym",');
     expect(copied.output).toContain("Its staff apps wear its theme too: Gym.");
+    // And its own words for the platform's terms (stage 78 step 10, ADR 1400), its own to change.
+    expect(text).toContain("glossary: {");
+    expect(text).toContain('"customer": {');
+    expect(text).toContain('"one": "member"');
+    expect(copied.output).toContain("Its own words are copied too: gym, member, coach.");
   });
 
   it("refuses a product the platform does not ship, and a product.ts with a menu already", async () => {

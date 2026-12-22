@@ -7,7 +7,7 @@
 //
 // A product names what packs offer; it declares nothing. The check (check.ts) holds it to what
 // the release's packs really declare.
-import type { Glossary } from "@composable-os/sdk";
+import type { Glossary } from "@composable-os/sdk/messages";
 import type { CorePageId } from "./core-pages.ts";
 import type { SetupEntry } from "./setup.ts";
 

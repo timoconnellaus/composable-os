@@ -8,7 +8,7 @@
 //                  roles, record tabs and operations (`kitCatalog`): a `Catalog` without the
 //                  demos and scenarios, which are the product repository's own (`catalogFromKit`).
 import type { DemoDataset } from "@composable-os/demo-data";
-import type { Glossary } from "@composable-os/sdk";
+import type { Glossary } from "@composable-os/sdk/messages";
 import type { Catalog } from "./catalog.ts";
 import type { Menu, Product, ProductTheme } from "./product.ts";
 

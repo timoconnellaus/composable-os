@@ -57,6 +57,7 @@ import {
   toBase64,
 } from "@composable-os/release";
 import type { ExtensionManifest } from "@composable-os/sdk";
+import { glossaryIssues } from "@composable-os/sdk/messages";
 import { writeBrand, writeTvProperties } from "./app.ts";
 import { notInstalled } from "./app-installs.ts";
 import { lineDiff } from "./diff.ts";
@@ -1026,7 +1027,7 @@ async function ownExtensionFacts(root: string): Promise<Record<string, PackFacts
 
 /**
  * A bespoke product as the host reads it (`product-definitions/<sha256>.json`, stage 81 step 6):
- * its id, label, packs, menu and theme (ADR 1041 as amended 2026-12-11), checked
+ * its id, label, packs, menu, theme (ADR 1041 as amended 2026-12-11) and glossary (ADR 1400), checked
  * (`checkBespokeProduct`), with its bytes and their hash.
  */
 export async function bespokeDefinition(
@@ -1041,6 +1042,10 @@ export async function bespokeDefinition(
     carried,
     await ownExtensionFacts(root),
   );
+  // Its own words are held to the platform's terms (stage 78 step 10, ADR 1400).
+  for (const message of glossaryIssues(product.glossary)) {
+    issues.push({ path: "glossary", message });
+  }
   if (issues.length) return { issues };
   const bytes = new TextEncoder().encode(
     JSON.stringify({
@@ -1049,6 +1054,9 @@ export async function bespokeDefinition(
       packs,
       menu,
       ...(product.theme ? { theme: product.theme } : {}),
+      ...(product.glossary && Object.keys(product.glossary).length
+        ? { glossary: product.glossary }
+        : {}),
     }),
   );
   return { bytes, hash: await sha256Hex(bytes) };
@@ -1850,7 +1858,7 @@ export async function productCopy(positional: string[], flags: Flags, deps: Deps
   const file = join(root, "product.ts");
   const before = readFileSync(file, "utf8");
   const packs = [...source.packs, ...product.packs.filter((p) => !source.packs.includes(p))];
-  const after = withMenu(before, menu, packs, source.theme);
+  const after = withMenu(before, menu, packs, source.theme, source.glossary);
   if (!after) {
     io.err(
       "Could not find defineClientProduct({ … }) and its packs in product.ts to add the menu. Nothing was changed.",
@@ -1873,6 +1881,8 @@ export async function productCopy(positional: string[], flags: Flags, deps: Deps
     `Copied the ${source.label ?? id} product's menu into product.ts (${menu.places.length} places: ${menu.places.map((p) => p.label).join(", ")}).`,
   );
   if (source.theme) io.out(`Its staff apps wear its theme too: ${source.theme}.`);
+  const said = Object.values(source.glossary ?? {}).map((forms) => forms.one);
+  if (said.length) io.out(`Its own words are copied too: ${said.join(", ")}.`);
   if (added.length) io.out(`Its packs are listed too: ${added.join(", ")}.`);
   io.out(
     "The menu is this product's own now: change it freely in product.ts. cos deploy checks it against the release's packs and your own extensions, then pins it for the host.",
@@ -1887,7 +1897,7 @@ function kitProductsOf(kit: ReadonlyMap<string, Uint8Array>): Record<string, Kit
 }
 
 /**
- * product.ts with `menu` (and the product's staff `theme`, when it has one) added to its client
+ * product.ts with `menu` (and the product's staff `theme` and `glossary`, when it has them) added to its client
  * product and `packs` set, or null when not found.
  */
 function withMenu(
@@ -1895,6 +1905,7 @@ function withMenu(
   menu: Menu,
   packs: readonly string[],
   theme?: string,
+  glossary?: Readonly<Record<string, { one: string; other: string }>>,
 ): string | null {
   const call = /defineClientProduct\s*\(\s*\{/.exec(text);
   if (!call) return null;
@@ -1917,5 +1928,9 @@ function withMenu(
   const themed = theme
     ? `${indent}// The staff apps' theme, web and phone (ADR 1041): the copied product's.\n${indent}${quoted ? '"theme"' : "theme"}: ${JSON.stringify(theme)},\n`
     : "";
-  return `${text.slice(0, open)}${trimmed}${comma}\n${indent}// The product's own menu (cos product copy, stage 81): change it freely; cos deploy checks it.\n${indent}${key}: ${value},\n${themed}${text.slice(close)}`;
+  const worded =
+    glossary && Object.keys(glossary).length
+      ? `${indent}// Its own words for the platform's terms (ADR 1400): the copied product's. Change them freely.\n${indent}${quoted ? '"glossary"' : "glossary"}: ${JSON.stringify(glossary, null, 2).replaceAll("\n", `\n${indent}`)},\n`
+      : "";
+  return `${text.slice(0, open)}${trimmed}${comma}\n${indent}// The product's own menu (cos product copy, stage 81): change it freely; cos deploy checks it.\n${indent}${key}: ${value},\n${themed}${worded}${text.slice(close)}`;
 }

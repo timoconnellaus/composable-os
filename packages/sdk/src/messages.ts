@@ -56,12 +56,11 @@ export const DEFAULT_GLOSSARY: Glossary = Object.fromEntries(
 );
 
 /** Each name a message may refer to a term by, with its key and which form it is. */
-const REFERENCES: ReadonlyMap<string, { key: TermKey; form: keyof TermForms }> = new Map(
-  TERM_KEYS.flatMap((key) => [
-    [key, { key, form: "one" }] as const,
-    [TERMS[key].plural, { key, form: "other" }] as const,
-  ]),
-);
+const REFERENCES = new Map<string, { key: TermKey; form: keyof TermForms }>();
+for (const key of TERM_KEYS) {
+  REFERENCES.set(key, { key, form: "one" });
+  REFERENCES.set(TERMS[key].plural, { key, form: "other" });
+}
 
 /** A term reference inside a message: `{term:customers}`, `{Term:customer}`. */
 const TERM_REFERENCE = /\{(term|Term):([A-Za-z]+)\}/g;
