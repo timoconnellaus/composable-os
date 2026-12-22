@@ -58,7 +58,28 @@ is a weekly class (`bookings.series`).
   stream keeps a colour of its own.
 - A class type's name and order are now public. A deployment that kept a class type's name from
   the public while showing its classes' titles had no way to do so before either.
-- Streams are not on the Programs plan (`programs-builder/class-plan.tsx`): grouping its rows by
-  stream is a read of `x.bookings.streams` and is left for the build that owns that screen.
-- Changing a class's times from its stream (this date or every week, ADR 1330's operations) is
-  still stage 99's.
+- Programs' Plan lists its classes under their streams (`programs-builder/class-plan.tsx`), read
+  with `record.list` on `bookings.stream`, their colours from Bookings' client. An account that
+  cannot read the streams sees the classes in one list, as before.
+
+## Amended 2026-12-22: a class's times, a move, a closed day
+
+The owner asked for the rest of the click-through the same day. Decided with it:
+
+8. **A class's times are changed from a date, by one operation.** `x.bookings.classTimes` takes
+   every time the class is to have from the date: a time left out ends the day before, a new one
+   starts, a changed one moves its classes. `x.bookings.classMove` moves one class, or its weekly
+   class from that class's date (the calendar's drag). Both sit on the platform's
+   `recurring.change`, which now previews ([ADR 0500](0500-recurring-a-weekly-rule-in-local-time.md),
+   its note of this date). These stand in for stage 99's `weeklyChange`, `weeklyEnd` and
+   `classChange`.
+9. **Nothing booked moves or is cancelled unasked.** Each of `classTimes`, `classMove` and
+   `closeGym` first answers `confirm` with the classes and bookings it would move and cancel, and
+   is done only when called again with that count; a count that no longer holds is refused. The
+   people booked are told by the automations already there (`classChanged`, `classCancelled`).
+10. **These are a person's act** (`personApproves`), with `bookings:timetable`: a person's own
+    call runs, an assistant's or an automation's waits for approval. A coach holds none of them.
+11. **Closing the gym is a closure made from the calendar** (`closeGym`), and opening it again
+    removes the closure (`openGym`). What a closure cancelled stays cancelled: the host does not
+    bring a cancelled class back, and the people booked were told.
+12. **A member's bookings carry the stream** (`x.bookings.mine`), read as the timetable reads it.

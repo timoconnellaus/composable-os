@@ -70,7 +70,12 @@ the sidebar with its settings link, then the places across the business. The own
   small card with its coach and bookings, and "Open class" its class list in a panel beside the
   week; Book someone in; for staff, never a coach, a Calendar and Classes switch: Classes lists
   each stream with the classes in it, a class is added inside its stream in a panel beside the
-  page, and a class in a stream has its colour on the week), Bookings, Appointments, Weekly
+  page, and a class in a stream has its colour on the week; a class's panel changes its times,
+  location and capacity from a date and ends it; their week is on an hour scale, where a class is
+  dragged to another day or time or made longer, this week or every week, the gym is closed for
+  a day or more and opened again, one location is shown alone, and a phone has a strip of the
+  week's days over one day's hours; a change that touches booked classes says how many bookings
+  move or are cancelled first), Bookings, Appointments, Weekly
   classes ("New weekly class" takes a row for each time, each with its own days), Equipment (the
   register and faults); Class settings.
 - **Programs**: Programs (the Programs pack's builder, `programs/builder`: the list, and a
@@ -157,7 +162,9 @@ The reasons are written elsewhere; read them, do not copy them here.
   nothing else of it (ADR 0402 amended), so their class shows its own session, not the week's.
 - [ADR 1350](../../docs/adr/1350-streams-group-classes.md): a stream groups classes ("Strength",
   "Mobility") and gives them a colour and icon; a class type is in one at most; members see the
-  stream's name with a class; a class is added inside its stream, a weekly class for each time.
+  stream's name with a class; a class is added inside its stream, a weekly class for each time;
+  its times are changed from a date, a class is moved alone or every week, and the gym is closed,
+  each asking first with the bookings it moves or cancels, and each a person's act.
 - [ADR 1300](../../docs/adr/1300-the-class-program-builder.md): the class program builder: the
   gym's phases (Base, Build, Peak, Deload, Test), kinds of block, the set table, a coach's note no
   member sees, saved warm-ups.
@@ -170,10 +177,13 @@ The reasons are written elsewhere; read them, do not copy them here.
 **Overdue** in Payments, **Mine** and **Unassigned** in Inbox, and Reports' own pages.
 
 Of the class set-up click-through (`.kim/mockups/gym/classes-changes`), stage 102 built streams, a
-class added inside its stream and the panel beside the page. Not built: the plan with streams and
-its bars, the calendar on an hour scale with dragging and stretching, changing a class's times
-from its panel (this date or every week), closing the gym from the timetable, locations added in
-place and the filter by location and coach, and the phone's week strip. Its list is in
+class added inside its stream, the panel beside the page with a class's times changed from a
+date, the week on an hour scale with dragging and stretching, closing the gym, the location
+filter, the phone's week strip, Undo after one class is moved, the stream on a member's bookings
+and the Plan's classes under their streams. Not built: on the plan, bars pulled and slid and a
+week pressed to open the calendar; an empty half hour pressed to add a class; dragging on a
+phone; the filter by coach; locations added in place; Undo after adding or after a change to
+every week. Its list is in
 [stage 102's spec](../../docs/stages/102-classes-set-up-in-streams.md).
 
 A gym set up before 2026-12-22 that never chose a time zone counts in UTC until an admin sets one

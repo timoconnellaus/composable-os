@@ -7,15 +7,19 @@ stands), [1350](../adr/1350-streams-group-classes.md) (streams, this stage's),
 [0402](../adr/0402-staff-and-customers.md) (audiences) and
 [1050](../adr/1050-a-record-is-made-by-hand-only-as-its-object-declares.md) (made by hand); the
 skill `product-gym`; code: `packs/bookings` (`streams.ts`, `tools.ts`, `client/`,
-`blocks/bookings-staff-timetable/`), `packages/ui/src/components/field-need.tsx`,
-`products/gym/product.ts`. The design is the click-through in
+`blocks/bookings-staff-timetable/`), `packages/core/src/recurring/` and ADR
+[0500](../adr/0500-recurring-a-weekly-rule-in-local-time.md) (its note of 2026-12-22),
+`packs/programs/blocks/programs-builder/class-plan.tsx`,
+`packages/ui/src/components/field-need.tsx`, `products/gym/product.ts`. The design is the click-through in
 `.kim/mockups/gym/classes-changes/` and the plan
 `.kim/plans/2026-12-16-designing-from-the-users-objects-the-rules-and-a-review-of-t.md`.
 
 Status: **built from the reviewed click-through on the owner's instruction of 2026-12-22 ("New
 class setup: build it on a branch, because it's still only a mock-up"); awaits his review.** No
 spec was agreed before the build. This file was written with the build and records what was built,
-what was already there and what is left.
+what was already there and what is left. The rest of the click-through (steps 5 to 10) was built
+on his second instruction of the same day ("build the class setup design, not only the first
+part").
 
 ## Goal
 
@@ -61,7 +65,21 @@ a class type's name, order and stream, are public (ADR 1350, decision 4).
 | --- | --- |
 | `x.bookings.streams` | Staff's set-up read: each stream with its classes and their weekly times, the classes in no stream, and the rooms. Permission `bookings:timetable`. |
 | `x.bookings.classAdd` | Adds a class in a stream: the class type and a weekly class for each time, all or none. Refuses a name a class that is on has, and the same day and start twice. Permission `bookings:timetable`, risk `write`. |
-| `x.bookings.day`, `timetable`, `classGet` | Each class now carries its stream (name, colour, icon), or none. |
+| `x.bookings.day`, `timetable`, `classGet`, `mine` | Each class, and each of a member's bookings, carries its stream (name, colour, icon), or none. `day` also says whether a staff class is weekly, and the closure its date is in. |
+| `x.bookings.classTimes` | Changes when a class is on, from a date: every time it is to have from then. A time left out ends the day before; a new one starts; `roomId` and `places` are set on every time. With people booked it changes nothing and answers `confirm` with the classes and bookings that move and that are cancelled; called again with that count it is done. Permission `bookings:timetable`, destructive, a person's act. |
+| `x.bookings.classMove` | Moves one class to another day or time or makes it longer or shorter, alone or with its weekly class from its date. The same `confirm` answer first when people are booked. Permission `bookings:timetable`, destructive, a person's act. |
+| `x.bookings.closeGym`, `openGym` | Closes the gym for a day or a run of days (a closure; its classes are cancelled), with the classes and bookings it cancels asked first; opens it again (the closure removed; what it cancelled stays cancelled). Permission `bookings:timetable`, destructive, a person's act. |
+
+Each of the four is a person's act (`personApproves`): called by an assistant or an automation it
+waits for a person's approval. The people booked are told by the automations already there
+(`classChanged`, `classCancelled`): no message was added.
+
+**Platform** (`packages/core/src/recurring`, ADR 0500's note of 2026-12-22). `recurring.change`
+takes `preview` (nothing is written; the answer is the refusal `recurring_preview` with each record
+it would move or cancel and how many follow it), `confirm` is left out when nothing booked moves,
+and a weekday swapped for another in the same week moves that week's record to the new day with
+its bookings, where it cancelled and remade it before. `recurring.*` is granted to a pack by the
+object its input names.
 
 **Screens.** The staff timetable (`bookings/timetable`) has a Calendar and Classes switch for
 staff, never a coach. Classes lists each stream with its classes and when each is on, then the
@@ -70,7 +88,27 @@ a stream opens to its name, colour and icon, with Remove stream; a class opens t
 stream, where it can move to another. A gym with no stream adds a class on its own, and one with
 no class is asked for its first. On the week a class in a stream has its colour down its chip, and
 its card names the stream. Members read the stream before the length and coach on the web and app
-timetables.
+timetables, and on their own bookings.
+
+A class's panel changes its times, location and class capacity from a date ("Change from", the
+next Monday unless another is chosen), and ends the class; with people booked it asks once, with
+how many bookings move and how many are cancelled.
+
+Whoever sets classes up has the week on an hour scale (`hour-calendar.tsx`, `week-calendar.tsx`):
+a class is as tall as it is long, with its stream's colour. It is dragged to another day or time,
+or by its bottom edge to another length, in steps of 15 minutes; Escape leaves it. One question
+follows a drop: only this week, or every week from that date. One class moved alone can be put
+back with Undo for eight seconds. "Close the gym" asks for the first and last day and an optional
+reason; a closed day says so over its column and opens again from there. With two locations or
+more the week shows one alone. On a phone the week is a strip of its days (a dot where a day has
+classes, red when closed, arrows to the weeks either side) over one day's hours. A coach keeps the
+week in its bands.
+
+Programs' Plan lists the classes under their streams, each stream by its colour and name in the
+streams' order, the classes in none last (`class-plan.tsx`).
+
+A chosen stream colour has a tick and a ring, and an icon on a light colour is near black
+(`streamInk`).
 
 **Shared parts.** `FieldNeed` (the grey word required or optional inside a label), the same file
 as on `timoconnellaus/gym-setup-build`, and its block `ui-field-need`. The made-by-hand New form
@@ -82,32 +120,51 @@ as on `timoconnellaus/gym-setup-build`, and its block `ui-field-need`. The made-
 
 1. A stream is above the class type, not the weekly class: "Hips and Hammies" is a class type in
    the Mobility stream, and each of its times is a weekly class.
-2. Streams are on the timetable's Classes view, a list, and not on a plan of weeks: the plan with
-   its bars is Programs' screen and was left to the build that is changing it.
+2. Streams are on the timetable's Classes view, a list. The plan of weeks is Programs' Plan,
+   which now groups its classes by stream; its bars are still a class's programs, pressed to open
+   and added from the row. Pulling and sliding bars, a week pressed to open the calendar, and
+   classes dragged between streams on the plan are not built.
 3. A new class asks for its name, days and times, class capacity and first date, and offers a
    location. Class capacity starts empty: nothing is guessed.
 4. A name another class has is refused whatever the case of its letters.
 5. Removing a stream is one press with no question: its classes stay on, and the stream is in the
    Trash for 30 days.
-6. A class's times are read, not changed, in its panel.
+6. "Change from" starts at the next Monday, so a change takes a whole week; today or any later
+   date can be chosen.
 7. A new class is kept only by its Add button; Escape or the cross adds nothing (the review's
    item 13). There is no "not added" message with Undo yet.
 8. A tick box on a New form says neither required nor optional.
+9. Changing the day and the time together of one day of a weekly class that is on several days
+   cancels that day's booked classes and starts new ones (the question says how many bookings are
+   cancelled). A day swapped at the same time, or a time changed on every day, moves them with
+   their bookings.
+10. Undo is offered where it puts things back exactly: one class moved or stretched alone. A change
+    to every week, a class's times and a closure are asked about first and not undone (U20, U11).
+11. Opening the gym again removes the closure; a class it cancelled stays cancelled, and the weekly
+    classes of its days that were never made are made by the next run.
+12. Only whoever sets classes up has the hour-scale week; a coach's week is unchanged.
+13. The location filter lists the locations of the week's classes, and is not shown with one.
+14. The four changing operations are a person's act: an assistant's call waits for approval.
+15. Programs reads the streams with `record.list` and takes their colours from Bookings' client
+    (`programs-builder` now lists `@composable-os/pack-bookings`).
 
 ## Not built, from the click-through
 
-- The plan: streams with their classes down the side and the weeks across, bars pulled and slid.
-- The calendar on a true hour scale, a class dragged to another day or stretched, and the one
-  question after a move (only this week, or every week from a date).
-- Changing a class's days and times once it is on, ending a class, cancelling one date from its
-  card (stage 99's operations: `weeklyChange`, `weeklyEnd`, `classChange`).
-- Close the gym from the timetable, with the classes and bookings it cancels shown first.
-- A location added in place from a class, and the calendar's filter by location and coach.
-- The phone's strip of the week's days, and moving a class with no typing.
-- Undo after adding a class or a stream, and reordering streams and classes by dragging.
+- On the plan: bars pulled and slid, a week pressed to open it in the calendar, a class dragged to
+  another stream, each class's times under its name.
+- An empty half hour of the calendar pressed to add a class there.
+- Dragging on a phone (the phone has the strip and the day's hours; a class is changed in its
+  panel), and the filter by coach.
+- Cancelling one date from a class's card.
+- A location added in place from a class.
+- Undo after adding a class or a stream, and after a change to every week; reordering streams and
+  classes by dragging.
 - A stream's picture, and "See it as a member".
-- Streams on the Programs plan and in the program builder.
-- Area in place of room, and the coach off the weekly class (stage 99 steps 2 and 4).
+- Area in place of room, and the coach off the weekly class (stage 99 steps 2 and 4). Stage 99's
+  steps were not needed first: its step 5 operations are this stage's `classTimes` and
+  `classMove`, on the platform's `recurring.change`.
+- A change from a date further ahead than classes are made (57 days) is not previewed past that
+  horizon; a change from the middle of a week can leave that week with the old day and the new.
 
 ## Steps
 
@@ -116,6 +173,13 @@ as on `timoconnellaus/gym-setup-build`, and its block `ui-field-need`. The made-
 2. `FieldNeed` and the New form's required and optional words.
 3. The timetable's Classes view, the panels, the stream on the week and for members.
 4. The product, the docs pages and the pictures.
+5. The platform: a previewed series change, and a weekday swap that moves the record.
+6. A class's times changed from a date in its panel (`classTimes`), and End class.
+7. One class or its weekly class moved (`classMove`), and the week on an hour scale with dragging.
+8. Programs' Plan under streams.
+9. Close the gym and open it again, Undo after one class moved, the location filter, the phone's
+   strip of days.
+10. The stream on a member's bookings, and the chosen colour's mark.
 
 ## Acceptance criteria
 
@@ -126,6 +190,13 @@ as on `timoconnellaus/gym-setup-build`, and its block `ui-field-need`. The made-
 - The public's timetable gives a class its stream; a stream deleted leaves the class on, in none.
 - `node apps/screens/scripts/check-class-setup.mjs` passes at 1024 (a 1280 laptop's page beside
   the menu) and 390.
+- In a class's panel a time is changed from a date; with someone booked the page says how many
+  bookings move before anything changes, and the booking is on the moved class afterwards.
+- A class dragged to another day asks "only this week" or "every week from"; Escape while
+  dragging asks nothing; a class that has started is not picked up.
+- The gym closed for a day with someone booked asks first, cancels the class and the booking, and
+  the day says Closed; opened again, the day no longer does.
+- A coach is refused `classTimes`, `classMove`, `closeGym` and `openGym`.
 
 ## Status
 
@@ -139,3 +210,15 @@ reviewed.
 - **Step 3** — built — commit b35481cdb — The timetable's Classes view, its panels, the stream on the week and for members; the browser check at 1024 and 390
 
 - **Step 4** — built — commit 67a3463c8 — Streams in the gym's Class settings, the product skill, ADR 1350, the docs pages and pictures
+
+- **Step 5** — built — commit d4a533dc4 — `recurring.change` previews, `confirm` optional, a weekday swap moves each week's record with its bookings; ADR 0500 amended; tests in core
+
+- **Step 6** — built — commit 8854cab05 — `classTimes`, the class panel's times, location, capacity, Change from and End class; tests in the pack and the real host
+
+- **Step 7** — built — commit 5ca963bc0 — `classMove` (ffa33a01a) and the week on an hour scale with dragging and the one question; the browser check drags at 1024
+
+- **Step 8** — built — commit 59250a23b — Programs' Plan lists its classes under their streams
+
+- **Step 9** — built — commit 4543b1e1e — `closeGym`, `openGym`, closed days, Undo, the location filter, the phone's strip; real-host test in 3f3e29703
+
+- **Step 10** — built — commit 225055ab0 — The stream on a member's bookings; the chosen colour's tick and ring, dark ink on light colours
