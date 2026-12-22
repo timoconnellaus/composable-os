@@ -108,7 +108,7 @@ import, seeds) refuses anything but `00:00` to `23:59` in two-digit `HH:MM` (`"2
 `"noon"` are refused with a field error). The export writes the stored `HH:MM`, and it sorts as text
 in time order. Bookings' `series.time` and Rostering's weekly duty `time` declare it.
 
-## Note, 2026-12-16 (stage 98): a field of type `file`
+## Note, 2026-12-16 (stage 105): a field of type `file`
 
 A pack's own object may have a field of type `file`: it holds one record file's id (ADR 0834,
 amended the same day), set to the caller's own upload by a person's write or the pack's tool a

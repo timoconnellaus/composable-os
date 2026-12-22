@@ -1,4 +1,4 @@
-// Finding an element by its name (ADR 1320, stage 98): every element that means something carries
+// Finding an element by its name (ADR 1331, stage 105): every element that means something carries
 // `data-cos="kind:key"`, written from the metadata it draws (`field:bookings.series.staffMember`,
 // `dialog:bookings.series.new`, `action:record.update`). A spec finds it here, never by a new
 // test id (`pnpm lint` refuses one, scripts/check-test-ids.mjs).

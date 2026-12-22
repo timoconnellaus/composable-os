@@ -1,4 +1,4 @@
--- Migration 1910 (stage 98, ADR 0834 amended 2026-12-16): a record file may belong to a record,
+-- Migration 1910 (stage 105, ADR 0834 amended 2026-12-16): a record file may belong to a record,
 -- not only to a note. `object_type`, `record_id` and `field` name the record and the file field
 -- whose value it is; a file belongs to a note, to a record, or (waiting for one, `attached_at`
 -- null) to neither, never to both. One file per record and field. Attached to a record, a file

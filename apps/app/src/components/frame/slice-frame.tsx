@@ -362,7 +362,7 @@ export interface FrameEnd {
   search?: ReactNode;
   build?: ReactNode;
   askAI?: ReactNode;
-  /** Review mode's button (stage 98), for whoever may review. */
+  /** Review mode's button (stage 105), for whoever may review. */
   review?: ReactNode;
   notificationBell?: ReactNode;
   userMenu?: ReactNode;
@@ -404,7 +404,7 @@ export function SliceFrame({
     ? waitingBySlice(today.data?.items ?? [], menu.slices)
     : new Map<string, number>();
   const links = menu ? topLinks(menu, where, waiting, reviewCount) : [];
-  // The page's element name (ADR 1320): the menu place it is at.
+  // The page's element name (ADR 1331): the menu place it is at.
   const screen = screenNameOf(where);
   return (
     <>

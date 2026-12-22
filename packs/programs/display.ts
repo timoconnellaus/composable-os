@@ -8,9 +8,9 @@ import type { Item, Level, Note, Prescription, SetTarget } from "./layout.ts";
  * A prescription as the wall shows it: one compact style. It only tidies the coach's wording and
  * never adds meaning: no unit is invented, and what the rules don't know is shown as written.
  *   "3" → "× 3"   "4-6" → "× 4–6"   "1 reps" → "1 rep"
- *   "3 reps with a 5 sec hold each rep" → "3 reps · 5 sec hold each"
- *   "8-12 sec (legs as straight as possible)" → "8–12 sec · legs as straight as possible"
- *   "10/10/10" → "10 / 10 / 10"   "2-3 (each side)" → "2–3 each side"   "5 sec x 3" → "5 sec × 3"
+ *   "4 reps with a 6 sec hold each rep" → "4 reps · 6 sec hold each"
+ *   "20-30 sec (knees soft)" → "20–30 sec · knees soft"
+ *   "12/12/12" → "12 / 12 / 12"   "3-4 (each side)" → "3–4 each side"   "6 sec x 4" → "6 sec × 4"
  */
 export function displayRx(rx: string | undefined | null): string {
   if (!rx) return "";
@@ -61,7 +61,7 @@ export function setsLine(sets: readonly SetTarget[]): string {
   return groups.map((g) => (g.count > 1 ? `${g.count} × ${g.text}` : g.text)).join(", then ");
 }
 
-/** "3 rounds, decent rest here as B1 and B2 are long sets" → the rounds, and the rest as a note. */
+/** "3 rounds, take a full rest because both sets are slow" → the rounds, and the rest as a note. */
 export function splitRounds(rounds: string | undefined | null): { rounds: string; note: string } {
   const s = (rounds ?? "").trim();
   const m = /^([^,]*\brounds?\b[^,]*),\s*(.+)$/i.exec(s);
@@ -75,7 +75,7 @@ export interface Loading {
 }
 
 /**
- * Loading across rounds written as "Title: Round 1 = 8 reps, Round 2 = 5 reps, …" (further lines
+ * Loading across rounds written as "Title: Round 1 = 10 reps, Round 2 = 6 reps, …" (further lines
  * are a note). Anything else is null, and the wall shows the coach's sentence as written.
  */
 export function parseLoading(text: string | undefined | null): Loading | null {

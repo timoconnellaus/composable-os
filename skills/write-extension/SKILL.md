@@ -756,7 +756,11 @@ the page's width by the screen's kind (ADR 1316; `docs/screen-standards.md`, Pag
 for a table, a list, a board, a timetable, a roster or a builder, `standard` for a record's or a
 detail page and a dashboard, `narrow` for settings, a form or a feed. Every screen names one, the
 check refuses a screen without it, and a block never centres a column at a width of its own. `place` suggests where the
-screen goes, as an object's does (step 8): a neutral key, never a heading of the pack's own. `block` is a web
+screen goes, as an object's does (step 8): a neutral key, never a heading of the pack's own. A screen about the day
+(today's classes, today's checklists) says `onToday: { lead, order }` to be a part of Today's page
+(ADR 1410): `lead` puts it above the day's numbers, else it follows what waits for the person; it
+needs no `place` unless it should also have a page of its own, and a record screen never has it.
+The product's menu decides where a screen it mentions goes. `block` is a web
 block of the same pack and `export` a component one of its files exports; the admin's build fails
 if either is missing. `opens` names the pack's own tools that decide who may open it, its main read and the write its
 main action makes (at least one for staff only), not every tool it calls: the host lists the screen

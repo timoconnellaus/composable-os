@@ -1,8 +1,8 @@
-// Feedback's tools (stage 98 step 2). They become operations x.feedback.<tool>, run in the sandbox,
+// Feedback's tools (stage 105 step 2). They become operations x.feedback.<tool>, run in the sandbox,
 // and reach the host only through ctx.ops. None holds a rule: which moves a comment may make, who
 // may make them (done is a person's, through commentDone only) and what each needs are the host's
 // (index.ts). Every tool needs feedback:review and runs only on a test environment (`testOnly`,
-// ADR 1325): the host refuses each on a live one, before it runs.
+// ADR 1332): the host refuses each on a live one, before it runs.
 //
 //   commentAdd    a reviewer's comment on an element of a screen (review mode)
 //   commentList   comments by state, by screen, or those waiting for the reviewer
@@ -71,7 +71,7 @@ const elementName = z
   .trim()
   .min(3)
   .max(200)
-  .regex(/^[a-z]+:\S/, "An element's name is kind:key (ADR 1320)");
+  .regex(/^[a-z]+:\S/, "An element's name is kind:key (ADR 1331)");
 
 const contextSchema = z.object({
   chain: z.array(z.string()),
@@ -96,7 +96,7 @@ const commentOut = z.object({
   state: z.enum(COMMENT_STATES),
   screen: z.string().nullable().describe("The screen's name, screen:<slice>/<place>"),
   element: z.string().nullable().describe("The pinned element's own name"),
-  chain: z.array(z.string()).describe("The element's names from the screen down (ADR 1320)"),
+  chain: z.array(z.string()).describe("The element's names from the screen down (ADR 1331)"),
   pin: z
     .object({ x: z.number(), y: z.number() })
     .nullable()
@@ -191,7 +191,7 @@ function touched(change: Change, byAgent: boolean, now: string) {
 export const commentAdd = defineTool({
   description:
     "Add a review comment on an element of a screen of the running app, as review mode does: " +
-    "what is wrong (words), the element's chain of names from the screen down (ADR 1320: " +
+    "what is wrong (words), the element's chain of names from the screen down (ADR 1331: " +
     "screen:…, dialog:…, field:…), where on the element the pin is, the screen's address, " +
     "width, theme and platform, the role the reviewer is signed in with, the console errors and " +
     "failed requests just before (the last 20 of each), and the picture of the screen (the id " +

@@ -1,4 +1,4 @@
-// What `cos review` keeps in a checkout (stage 98 step 4), under `.cos/review/` at its root, which
+// What `cos review` keeps in a checkout (stage 105 step 4), under `.cos/review/` at its root, which
 // git ignores:
 //
 //   review.json      the open review: which host, since when. Its absence is "no review open", and

@@ -1,4 +1,4 @@
-// A comment's picture as a file the agent opens (stage 98, ADR 0834 amended 2026-12-16): the host's
+// A comment's picture as a file the agent opens (stage 105, ADR 0834 amended 2026-12-16): the host's
 // `file.read`, which answers an agent on a test environment only (local development, a staging
 // client), saved under `.cos/review/pictures/`. On a live host, or for a picture the agent may not
 // read, nothing is saved and the comment shows the picture's address instead.

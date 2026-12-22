@@ -50,7 +50,7 @@ export const gym = defineProduct({
     "courses",
     "dailychecks",
     "equipment",
-    // Review comments on the running app (stage 98): its tools run on local development and
+    // Review comments on the running app (stage 105): its tools run on local development and
     // staging only, so a live gym never uses it.
     "feedback",
     "forms",

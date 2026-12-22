@@ -12,13 +12,14 @@
 //
 // No imports: cos-runner's fake outbox uses this same module.
 
-export type QueueClass = "agreements" | "sign-in" | "routine" | "orders" | "caller";
+export type QueueClass = "agreements" | "sign-in" | "routine" | "orders" | "invoices" | "caller";
 
 /** The classes whose sends only the same class may list. */
 export const HOST_PRIVATE_CLASSES: ReadonlySet<QueueClass> = new Set([
   "agreements",
   "sign-in",
   "orders",
+  "invoices",
 ]);
 
 async function answers(queue: unknown, method: string): Promise<unknown> {
@@ -41,6 +42,8 @@ export async function queueClassOf(queue: unknown): Promise<QueueClass> {
   if (purpose === "sign-in") return "sign-in";
   if (purpose === "routine-mail") return "routine";
   if (purpose === "orders") return "orders";
+  // A quote's or an invoice's email (ADR 1630): the only queue that may attach the document.
+  if (purpose === "invoices") return "invoices";
   if (typeof purpose === "string") return "caller";
   if ((await answers(queue, "isHostAgreementMail")) === true) return "agreements";
   if ((await answers(queue, "isHostSignInMail")) === true) return "sign-in";

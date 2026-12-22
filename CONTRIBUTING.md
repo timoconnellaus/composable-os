@@ -72,7 +72,7 @@ no live screens until stages 71 to 74 bring them to Node: those say they are not
   `CREATEDB` and `CREATEROLE`. Runs never share a name, so worktrees can test against one server at
   once; a killed run's databases are dropped by a later run after six hours. The e2e suite builds a
   fresh schema for each run. `pnpm db:seed` fills the dev schema with demo records.
-- **Review comments** (stage 98, ADR 1325): the comments someone leaves on the running app reach
+- **Review comments** (stage 105, ADR 1332): the comments someone leaves on the running app reach
   a coding agent through `cos review`, on the dev server or a staging client (`--host`).
   `pnpm cos review start` connects this checkout to the host as an agent (once, on the host's
   consent page in your browser) and opens a review; `pnpm cos review hooks install` adds Claude
@@ -209,6 +209,9 @@ the first step of the `changes` job ("What changed") in `ci.yml`.
 step), set the repository variable `CI_FAST_RUNNER` to `ubuntu-latest` (Settings → Secrets and
 variables → Actions → Variables) and re-run. Every job then runs on GitHub's runners, with no
 commit. Delete the variable to go back. `CI_STANDARD_RUNNER` does the same for the standard lane.
+While the fast lane is GitHub's runners, the runner's unit tests run in five shards of two files
+at once, not three of three (the "What changed" job decides, with the lanes): the same tests take
+about three times as long there, and at three files at once some passed the 20 second limit.
 A shard that moves lanes, or a new shard on the critical path, is a change to
 `scripts/ci-unit-shards.mjs`: measure it first.
 

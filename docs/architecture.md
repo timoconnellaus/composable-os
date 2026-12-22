@@ -777,7 +777,10 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   `screens.mine`'s check, a list by `record.list` on its object, a core page by the operation its
   page reads with (`CORE_PAGE_GATES`; People also by `person.find`, for a role that finds people
   by name), and a pack role is given no list (its small shell has no record pages, stage 79 step
-  12); a dropped tab leaves no trace and an empty place is dropped. What the preset does not mention goes where it suggests (the preset's place of that
+  12); a dropped tab leaves no trace and an empty place is dropped. Today's page is built the
+  same way (ADR 1410): a screen its pack suggests as a part of Today (`onToday`) joins the tab
+  holding Today's page, the leading ones first, unless the preset mentions the screen; the page
+  draws that tab's parts and names no pack. What the preset does not mention goes where it suggests (the preset's place of that
   key or the one it absorbs it into, else a place of that key after the preset's); core's pages
   suggest neutral keys too, so with no preset the menu is one place per suggested key (Today,
   Inbox, People, Organisations first; Payments, Reports, Settings last). It also returns
@@ -1089,9 +1092,12 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   73 step 8, in place of the vendored Workers). The vendored inbound `gatekeeper-email` is a module
   too (step 6), on SES receiving.
   The **accounting contract** (stage 61, ADR 0880) and its fake books went with
-  `gatekeeper-accounting` in stage 73 step 9 (decision 29): core's accounting sync (its settings,
-  mapping and outbox, ADRs 0881 and 0882) stays, dormant, since no gatekeeper implements
-  `accounting` and so no books can be chosen. The **booking-system contract** (stage 65, ADR 0920)
+  `gatekeeper-accounting` in stage 73 step 9 (decision 29) and came back for the trades product
+  (ADR 1660): `packages/gatekeeper-accounting` is a library (the contract's types, input checks,
+  `applyWrite`, the fake books, the conformance suite) and the connections process serves it
+  (`modules/accounting.ts`, `accountingGatekeeper`). The fake books (`accounting-fake`) are the
+  only system, offered with the fake provider, so a released host still has no books to choose.
+  The **booking-system contract** (stage 65, ADR 0920)
   stays as `packages/booking-system`, a library and no longer a gatekeeper: the session's types and
   input checks, the **file source** (`file-source.ts`), which serves the contract from files a
   business exported (people with their memberships and passes; optionally the timetable) with
@@ -1692,7 +1698,7 @@ packages/
                        deployment contract's reader and its JSON Schema (stage 70)
   create-composable-os/ `cos` (published as @composable-os/cli): the client-repo commands (create, init,
                        deploy, upgrade, add, diff) and the installer: cos install, upgrade / rollback / status,
-                       and cos ext check / test in a checkout; cos review (stage 98), the review
+                       and cos ext check / test in a checkout; cos review (stage 105), the review
                        comments as an MCP client acting as an agent, and its Claude Code hooks
   gatekeeper-configurator-ui/ the configurator authoring API (vendored from cloudflare-os, see
                        UPSTREAMS.md)
@@ -4014,6 +4020,14 @@ acceptance** (step 6, [ADR 0736](adr/0736-accepting-a-quote-is-an-agreement-acce
 approves) numbers the quote, fixes its bill-to as printed and its valid-until, logs `sent` and keeps
 only the SHA-256 of a new 256-bit token for its link (`core_quote.token_hash`, migration 1032),
 refused while no quote terms are attached at the platform's `quote` point (`no_wording`).
+**Sending by email** (step 7's sending part, [ADR 1630](adr/1630-quotes-and-invoices-by-email.md),
+`invoices/send.ts`, `invoices/document.ts`): once its batch has committed, `quote.send` emails the
+quote to the bill-to as printed with its PDF and its link, and `invoice.send` (`invoices:send`; an
+AI asks, a person approves) issues a draft, emails the invoice with its PDF and marks it sent;
+called again it sends again. Both go through `callAsHost` with purpose `invoices`, the only queue
+the email gatekeeper draws and attaches a document's PDF for, from values it checks
+(`documentPdfValues`); the answer's `email` says whether it went, waits for a person or did not go.
+Reminders are not built.
 `quote.accept` and `quote.decline` are public (reviewed), never queued, rate limited per address
 with wrong tokens counting, `actors: ["human"]`, never staff's: a wrong quote, a wrong token or a
 quote no longer sent is one `not_found`, and only a matching token hears `quote_expired`. Accepting
@@ -4070,8 +4084,12 @@ never sends one from before the start date, and runs the daily pass from 02:00 i
 organisation's zone after the sends; at most 25 sends and 25 look-ups a run. References are unique
 per set of books; a change of books skips the old books' unsent entries. A person's details travel
 only in an entry's `detail`, which an erase can clear on a sent entry. A person approves each day (`accounting.approveDay`) until
-fourteen are approved, and retries or skips an entry (`accounting.post.retry`, `.skip`). Summaries,
-documents and the screens are later steps.
+fourteen are approved, and retries or skips an entry (`accounting.post.retry`, `.skip`). Step 6's
+documents are built from the document event log before each run's sends (`accounting/documents.ts`,
+ADR 1660): an invoice issued queues its customer's contact and the invoice under it, and a
+payment, a reversal, a credit note and its refund their own entries after their document, each
+event counted once (`core_accounting_item`). Summaries, matching a contact the books already
+hold, paid in the books and the screens are later steps.
 
 Two reasons this is the centre of the design. Extension tools cannot run several writes as one
 transaction, so anything that must be atomic (take the last place and create the order) has to be
@@ -4152,7 +4170,7 @@ for its contract files, its roles file (which lists each pack's parts with `need
 
 **Screens in the admin** (stage 47, [ADR 0660](adr/0660-pack-screens-in-the-admin.md)): a shipped
 pack declares its staff screens (`screens` in its manifest: label, web block and export, the
-`place` it suggests, the tools in `opens` that gate it, and `record` for a tab on a record page);
+`place` it suggests, `onToday` when it is a part of Today's page (ADR 1410), the tools in `opens` that gate it, and `record` for a tab on a record page);
 a runtime extension declaring any is refused. `apps/app/screens-plugin.ts` reads every pack's declaration at build
 time and emits `virtual:cos-screens`, one lazy chunk per screen (a missing block or export fails
 the build; the server's build holds none), so the admin's source names no pack. The core read
@@ -4332,6 +4350,7 @@ client's copy of its block exports what the release declares, says which copy is
 | Bookings | `recurring`, `capacity` and `claims` with a waitlist, `unique`, `staffed` (a class is its coach's shift, stage 45), `occupies` (a class takes a room marked "one booking at a time", stage 49 step 2, [ADR 0765](adr/0765-occupies-the-claim-on-a-thing.md)), `states` with windows, staff-only rules and a requested cancel, `allowance` (spender, `waived`), `public`, `customer` with `guardians`, `customerVia`, `bookings.classtype` its own (it requires no other pack, stage 78, ADR 0980) | stage 31a: steps 1 to 6 built (the behaviours, the pack's spine, [ADR 0504](adr/0504-the-bookings-pack.md); spending with the Memberships pack's memberships and passes, and the waitlist with promotion, [ADR 0520](adr/0520-a-waitlist-on-a-claimant.md); parents booking for their children, [ADR 0540](adr/0540-the-family-link.md)); step 7, attendance, moves and cancelling a class; step 8, drop-ins with `sellable.moves`, [ADR 0560](adr/0560-a-paid-line-moves-a-record-that-exists.md)); step 9, messages, the reminder, the dashboard and the coach's app screen, [ADR 0572](adr/0572-bookings-messages-the-dashboard-and-the-coachs-app-screen.md); step 10 to come. Stage 29 step 5: feedback after a class (`bookings.feedback`, a personal link to a Forms form, [ADR 0724](adr/0724-the-receipt-and-the-form-link-slot.md)) |
 | Rostering | `recurring` (duty series, a horizon from its setting), `staffed` (a duty shift is its person's shift), `states`, a pack role (`rostering.team`), grantable and restricted permissions, the roster's rules (`staffing`), the host's tool-only `staffing.*` operations | stage 45: step 4 built (duties, duty series and shifts, the team role, the roster's tools, settings, [ADR 0626](adr/0626-the-rostering-pack-and-bookings-additions.md)); step 6 built (pay periods: `rostering:pay`, restricted and a person's only, who is counted, totals, the not-worked mark, lock, reopen and export, [ADR 0627](adr/0627-pay-periods-the-basis-the-totals-the-lock-and-the-export.md)); step 5 built (each person's private calendar feed: `feed`, `feedRotate`, `feedRevoke`, [ADR 0628](adr/0628-the-staff-calendar-feed-and-the-shared-calendar-writer.md)); step 7 built (the screens as blocks over `@composable-os/pack-rostering/client`, my calendar among them, role clients with grants, `cos rostering import`, [ADR 0629](adr/0629-the-rosters-screens-role-clients-with-grants-and-the-roster-import.md)); checklists (4b) built (a duty's checklist, [ADR 0650](adr/0650-checklists-templates-runs-ticks-and-a-done-run-kept-unchanged.md)) |
 | Daily checklists | no objects: screens and tools over the host's tool-only day-run operations (`checklist.today`, `.day`, `.dayTick`, `.dayDone`, `.days`), tools open to every staff account (`anyStaff`) or held to `checklists:write` (`corePermission`) | built (checklists on their own, [ADR 0651](adr/0651-checklists-on-their-own-a-schedule-a-run-a-day-and-who-may-do-it.md), [ADR 0652](adr/0652-a-tool-for-every-staff-account-and-a-tool-held-to-a-core-permission.md)): Today's checklists (web and the app) and Checklist history; requires nothing |
+| Invoicing | no objects: the Invoices screen and two reads (`x.invoicing.invoices`, `x.invoicing.invoice`) over the host's `invoice.list`, `invoice.get` and `invoice.settings.get`; the screen calls the host's `invoice.issue`, `invoice.send` and `invoice.recordPayment` as the person at it | in progress (stage 35 step 10): To send, Unpaid and Paid, one invoice as its sheet, a payment recorded; the price list, editor, quotes and credit notes not built; requires nothing |
 | Forms | `publishable` with a slug and no public half, `intake` (form and submission), `states` (moves into and out of spam only by `personApproves` tools), a status, dates, cap and address a person approves, an old address that redirects, a setting a person approves, a low-rating automation, routine mail (the receipt) | stage 29: step 3 built (forms and submissions, the inbox's tools, views among them "Asked to hear from us", the hourly cap setting, the low-rating notice, the staff form kind, [ADR 0726](adr/0726-the-forms-pack-forms-submissions-and-who-reads-them.md)); step 5 built (personal links, answered with `link` or `linkId`, and the receipt, ADRs 0723 and 0724); step 4 built (the form page `/f/<slug>` and `/form` on the host and through the binding, the `forms-form` and `forms-native-form` blocks and the headless entry, ADR 0728); Leads as a destination, erase, and the screens and dashboard to come |
 | Shop | `sellable.goods` (sold where its item says) with `stock` and a reorder level told to `shop:stock`, `sellable.delivery` with seeded options and a shipment `grants`, `publishable` items, `public` with a list of conditions and `via` alone, a buyer's `customer` read of their shipments, prices a person approves, supplier fields on Organisation, a pack role (`shop.stockroom`), grantable permissions | stage 37: step 5 built (items, variants, delivery options, shipments, supplier fields, the stockroom role, the country setting, views, the Shop dashboard, the stock and shipment tools, [ADR 0689](adr/0689-the-shop-pack-and-public-reads-through-a-public-record.md)); purchase orders, receipts, counts and write-offs, recorded returns and routine mail, blocks and screens, and the import to come |
 | Equipment | `unique` (an item's tag), `states` whose moves only the pack's tools make (out of service by `takeOut` and `reportFault`, `personApproves`; back by `putBack`, `humanOnly`; retired by `retire`; a fault's triage), grantable and restricted permissions (`equipment:report`, `equipment:manage`) | stage 59: step 1 built (the interval rule in `recurring`, [ADR 0860](adr/0860-the-interval-rule-in-recurring.md)); step 3 built (items, faults, the tag, out of service and back, the staff tools, [ADR 0862](adr/0862-the-equipment-pack.md)); step 5 built (the member's report, the listed items members read, My reports, the notice of a member's report); overseers, service plans, maintenance and inspections, the other automations, the dashboard and the blocks to come |

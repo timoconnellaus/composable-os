@@ -48,7 +48,7 @@ export interface Chrome {
   slices: { label: string; current: boolean; waiting: boolean; count?: number }[];
   sidebar?: { menu: Row[]; acrossLabel: string; across: Row[] } | null;
   tabs?: { label: string; current: boolean }[] | null;
-  /** Review mode's button in the top bar (stage 98): on or off, and the comments waiting for you. */
+  /** Review mode's button in the top bar (stage 105): on or off, and the comments waiting for you. */
   review?: { on: boolean; waiting?: number };
 }
 

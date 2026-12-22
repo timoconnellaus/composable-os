@@ -681,9 +681,9 @@ export const toolManifestSchema = z.object({
   live: z.literal(true).optional(),
   /** Every successful call of this read is audited, a person's included (ADR 0756). */
   auditReads: z.literal(true).optional(),
-  /** Refused by the host outside a test environment (ADR 1325). */
+  /** Refused by the host outside a test environment (ADR 1332). */
   testOnly: z.literal(true).optional(),
-  /** A read the host runs again until its answer has something, or the time is up (ADR 1325). */
+  /** A read the host runs again until its answer has something, or the time is up (ADR 1332). */
   waits: z
     .object({
       until: z.string().min(1).max(40),
@@ -897,6 +897,14 @@ export const screenManifestSchema = z
     // Optional here, so a manifest installed before ADR 1316 is still read: the check requires it.
     width: z.enum(PAGE_WIDTHS).optional(),
     place: placeManifestSchema.optional(),
+    // A part of Today's page (ADR 1410): see `TodayPartSuggestion`.
+    onToday: z
+      .object({
+        lead: z.boolean().optional(),
+        order: z.number().int().min(0).max(10_000).optional(),
+      })
+      .strict()
+      .optional(),
     nav: z
       .never({
         error:
@@ -1423,6 +1431,16 @@ export function toManifest(extension: Extension): ExtensionManifest {
                       },
                     }
                   : {}),
+                ...(screen.onToday
+                  ? {
+                      onToday: {
+                        ...(screen.onToday.lead !== undefined ? { lead: screen.onToday.lead } : {}),
+                        ...(screen.onToday.order !== undefined
+                          ? { order: screen.onToday.order }
+                          : {}),
+                      },
+                    }
+                  : {}),
                 opens: [...(screen.opens ?? [])],
                 ...(screen.writes?.length ? { writes: [...screen.writes] } : {}),
                 ...(screen.page ? { page: { object: screen.page.object } } : {}),
@@ -1842,6 +1860,13 @@ export function screenIssues(m: ExtensionManifest): { path: string; message: str
       }
       if (!FIELD_NAME_RE.test(as)) add(`${path}.record.as`, `"${as}" must be a camelCase prop`);
       if (screen.record.tab === undefined) add(`${path}.record.tab`, missingTabMessage(object));
+    }
+    // A part of Today is about the day, never one record: it is given no record to show.
+    if (screen.onToday && (screen.record || screen.page)) {
+      add(
+        `${path}.onToday`,
+        "A screen on Today is about the day: a record screen or a record's page is never a part of it",
+      );
     }
     if (screen.page) {
       const { object } = screen.page;
@@ -3536,7 +3561,7 @@ function validateWhole(
         "auditReads is for a read tool: every call of a tool that writes is audited already",
       );
     }
-    // A read the host waits on (ADR 1325): a read, its `until` a key of its answer, and an input
+    // A read the host waits on (ADR 1332): a read, its `until` a key of its answer, and an input
     // that takes the caller's `waitSeconds`.
     if (tool.waits) {
       const out = (tool.outputSchema.properties ?? {}) as Record<string, unknown>;

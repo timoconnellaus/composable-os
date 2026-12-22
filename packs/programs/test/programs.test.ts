@@ -52,7 +52,7 @@ function layout(): Layout {
                           {
                             exercise: pike,
                             sets: [{ kind: "reps", reps: 8, load: 10 }],
-                            note: "legs as straight as possible",
+                            note: "knees soft",
                           },
                           { exercise: hollow, sets: [{ kind: "hold", seconds: 20, holds: 3 }] },
                         ],

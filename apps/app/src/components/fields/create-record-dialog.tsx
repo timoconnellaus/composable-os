@@ -95,7 +95,7 @@ export function CreateRecordDialog({
 }
 
 /**
- * The dialog's form: its title, the fields it asks (each named from the object's field, ADR 1320)
+ * The dialog's form: its title, the fields it asks (each named from the object's field, ADR 1331)
  * and the button that makes the record. Drawn inside a `Dialog`.
  */
 export function NewRecordForm({

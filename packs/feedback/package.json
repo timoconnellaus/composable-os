@@ -7,7 +7,7 @@
   "exports": {
     ".": "./index.ts"
   },
-  "description": "Feedback: review comments on the running app (stage 98). A comment pins what is wrong to an element of a screen, with the element's names, the screen's address, width, theme and platform, who made it, recent console errors and failed requests, and a picture; replies thread under it, an agent's reply may ask a question, and the comment moves from open through seen, working on it and fixed to done (done only by a person). Its tools run only on a test environment. Bundled as source into cos-runner.",
+  "description": "Feedback: review comments on the running app (stage 105). A comment pins what is wrong to an element of a screen, with the element's names, the screen's address, width, theme and platform, who made it, recent console errors and failed requests, and a picture; replies thread under it, an agent's reply may ask a question, and the comment moves from open through seen, working on it and fixed to done (done only by a person). Its tools run only on a test environment. Bundled as source into cos-runner.",
   "composableOs": {
     "optional": true,
     "label": "Feedback",

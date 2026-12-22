@@ -270,6 +270,36 @@
         ]
       },
       {
+        "label": "Invoicing",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "packs/invoicing"
+          },
+          {
+            "slug": "packs/invoicing/data-model"
+          },
+          {
+            "slug": "packs/invoicing/tools"
+          },
+          {
+            "slug": "packs/invoicing/permissions"
+          },
+          {
+            "slug": "packs/invoicing/screens"
+          },
+          {
+            "slug": "packs/invoicing/messages"
+          },
+          {
+            "slug": "packs/invoicing/settings"
+          },
+          {
+            "slug": "packs/invoicing/decisions"
+          }
+        ]
+      },
+      {
         "label": "Jobs",
         "collapsed": true,
         "items": [

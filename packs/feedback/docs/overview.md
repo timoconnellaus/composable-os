@@ -1,9 +1,9 @@
 ---
 title: Feedback
 summary: Review comments on the running app, pinned to what is wrong on a screen, with the element's names, the screen's details, recent errors and a picture; replies, questions that wait for the reviewer, and states from open to done. On local development and staging only.
-stage: 98
-spec: docs/stages/98-review-on-the-real-screen.md
-adrs: [0402, 0425, 0437, 0512, 0513, 0625, 0834, 1320, 1325]
+stage: 105
+spec: docs/stages/105-review-on-the-real-screen.md
+adrs: [0402, 0425, 0437, 0512, 0513, 0625, 0834, 1331, 1332]
 ---
 
 ## What it is for
@@ -22,7 +22,7 @@ requires no other pack and knows nothing of what the screens are about.
 ## Concepts
 
 - **Review comment** (`feedback.comment`): what is wrong (its words and a title from the first
-  line), the **element's chain** of names from the screen down (ADR 1320:
+  line), the **element's chain** of names from the screen down (ADR 1331:
   `screen:classes/weekly-classes`, `dialog:bookings.series.new`,
   `field:bookings.series.staffMember`), the screen's name and the pinned element's, where on the
   element the pin is, the address, width, theme (light or dark), platform (web or phone), the role
@@ -43,7 +43,7 @@ and done is made only by `commentDone`, a person's own tool (`humanOnly`, ADR 05
 assistant and MCP clients are refused and no record write makes the move (ADR 0513). What a comment
 and a reply say is written by the tools only (`readOnly`). Every tool needs `feedback:review`, a
 restricted permission (ADR 0625): admins hold it, and staff an admin grants it to. Every tool is
-`testOnly` (ADR 1325). `commentWait` is a read the host waits on (ADR 1325): the host runs it again
+`testOnly` (ADR 1332). `commentWait` is a read the host waits on (ADR 1332): the host runs it again
 every two seconds until something has changed or 60 seconds pass.
 
 The picture is a record file attached to its comment. `commentAdd` takes only the reviewer's own
@@ -70,9 +70,9 @@ agent made it, so whoever waits hears of a person's changes and not their own.
 
 ## What is built
 
-Stage 98 step 2: the two objects, the seven tools, the permission, the test-environment rule and
+Stage 105 step 2: the two objects, the seven tools, the permission, the test-environment rule and
 the wait. Review mode on the web (step 3) calls these tools. `cos review` and its Claude Code
 hooks (step 4) call them over the host's `/mcp`, as an agent: its replies are an agent's, and it
-cannot mark a comment done (ADR 1325, amended). The picture is a record file that belongs to the
+cannot mark a comment done (ADR 1332, amended). The picture is a record file that belongs to the
 comment, and an agent on a test environment reads it with `file.read` (ADR 0834, amended
 2026-12-16).

@@ -1,4 +1,4 @@
-// `cos review sign-in`: connects this checkout to a host's /mcp as an agent (stage 98 step 4). The
+// `cos review sign-in`: connects this checkout to a host's /mcp as an agent (stage 105 step 4). The
 // person allows it once in the browser, on the host's consent page, signed in as themselves; the
 // page hands a one-time code back to a port on 127.0.0.1 this command listens on. The tokens are
 // kept in the checkout's `.cos/review/auth.json` (mode 0600, ignored by git), so the hooks can

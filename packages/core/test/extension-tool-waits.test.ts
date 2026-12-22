@@ -1,4 +1,4 @@
-// ADR 1325 (stage 98 step 2): two things a tool declares that the host holds. `testOnly`: refused
+// ADR 1332 (stage 105 step 2): two things a tool declares that the host holds. `testOnly`: refused
 // on a live host, before the tool runs, whoever calls. `waits`: a read the host runs again until
 // its answer has something or the time is up, the waiting between short runs, never in the
 // sandbox. And who at the account asked reaches the run (`caller.actor`), to record, not decide.
@@ -82,7 +82,7 @@ beforeAll(async () => {
 
 afterEach(() => setDeployedTestEnvironment(null));
 
-describe("testOnly (ADR 1325)", () => {
+describe("testOnly (ADR 1332)", () => {
   it("refuses the call on a live host before the tool runs, and runs it on a test environment", async () => {
     const op = toolOperation(MANIFEST, "note", tools.note, "shipped");
     const live = host([{}]);
@@ -100,7 +100,7 @@ describe("testOnly (ADR 1325)", () => {
   });
 });
 
-describe("waits (ADR 1325)", () => {
+describe("waits (ADR 1332)", () => {
   it("runs the read again until its answer has something", async () => {
     setDeployedTestEnvironment({ COS_TEST_ENVIRONMENT: "true" });
     const op = toolOperation(MANIFEST, "wait", tools.wait, "shipped");

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Element names replace test ids (ADR 1320 decision 5, stage 98): an element that means something
+// Element names replace test ids (ADR 1331 decision 5, stage 105): an element that means something
 // carries `data-cos="kind:key"`, written from the metadata it draws, and the end-to-end specs find
 // it by that name (`byName`, apps/app/e2e/names.ts). This check, run by `pnpm lint`, refuses a new
 // `data-testid`: it counts them in every source file and fails where a file holds more than
@@ -62,7 +62,7 @@ export function problems(found, baseline) {
       ([file, n]) =>
         `${file}: ${n} data-testid, ${baseline[file] ?? 0} allowed; name the element with data-cos ` +
         "from its metadata (packages/ui/src/lib/cos-name.ts) and find it with byName " +
-        "(apps/app/e2e/names.ts), ADR 1320",
+        "(apps/app/e2e/names.ts), ADR 1331",
     );
 }
 
@@ -78,7 +78,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const refused = problems(found, baseline);
     if (refused.length) {
       console.error(
-        `New data-testid (ADR 1320: elements are named with data-cos): ${refused.length} file(s).\n` +
+        `New data-testid (ADR 1331: elements are named with data-cos): ${refused.length} file(s).\n` +
           refused.map((p) => `  ${p}`).join("\n"),
       );
       process.exit(1);

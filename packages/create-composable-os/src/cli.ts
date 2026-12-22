@@ -4,7 +4,7 @@ import { Redactor, terminalIo } from "./io.ts";
 const redactor = new Redactor();
 
 if (process.argv[2] === "review") {
-  // `cos review` (stage 98 step 4) loads only its own chunk: its Claude Code hooks run after every
+  // `cos review` (stage 105 step 4) loads only its own chunk: its Claude Code hooks run after every
   // tool call. It keeps a connection to the host open, so it exits as soon as its output is
   // written.
   const { runReview } = await import("./review/run.ts");

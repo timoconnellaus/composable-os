@@ -1,4 +1,4 @@
-// `cos review` (stage 98 step 4): the review comments a person leaves on the running app, from a
+// `cos review` (stage 105 step 4): the review comments a person leaves on the running app, from a
 // terminal, for the agent building it. It calls the Feedback pack's tools over the host's /mcp as
 // an agent (connection.ts), against the local dev server or a staging client.
 import { parseArgs } from "node:util";

@@ -1,4 +1,4 @@
-// Element names (ADR 1320, stage 98): every element that means something carries
+// Element names (ADR 1331, stage 105): every element that means something carries
 // `data-cos="kind:key"`, written from the metadata it draws (an object, a field, an operation, a
 // menu place, a pack's block), so a review comment and an end-to-end spec say what it is about.
 // The shared parts pass `data-cos` through to their root element untouched; the metadata screens

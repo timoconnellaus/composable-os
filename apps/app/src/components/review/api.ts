@@ -1,4 +1,4 @@
-// Review mode's calls to the Feedback pack's tools (stage 98, packs/feedback/tools.ts). They are
+// Review mode's calls to the Feedback pack's tools (stage 105, packs/feedback/tools.ts). They are
 // a pack's, not core's, so they are called by name and their answers typed here.
 
 import type { ReviewState } from "@composable-os/ui/components/review";

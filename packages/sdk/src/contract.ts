@@ -290,7 +290,7 @@ export type FieldSpec =
       type: "file";
       /**
        * `testEnvironment`: on a test environment only (local development, a staging client: ADR
-       * 1325), the assistant and an MCP client may read this file's bytes (`file.read`), when they
+       * 1332), the assistant and an MCP client may read this file's bytes (`file.read`), when they
        * may read the record. Never on a live host. For a picture that is about building the
        * product (a review comment's screenshot), never about a client.
        */
@@ -1025,14 +1025,14 @@ export interface ToolSpec<In extends z.ZodType = z.ZodType, Out extends z.ZodTyp
    */
   auditReads?: boolean;
   /**
-   * Only on a test environment (stage 98, ADR 1325): local development or a staging client, never
+   * Only on a test environment (stage 105, ADR 1332): local development or a staging client, never
    * a live one. Everywhere else the host refuses every call, whoever makes it, before the tool
    * runs. For what exists to build and review the product (Feedback's review comments). It only
    * narrows who may call, so any extension may declare it.
    */
   testOnly?: boolean;
   /**
-   * A read the host waits on (stage 98, ADR 1325): while the answer's `until` key is empty (an
+   * A read the host waits on (stage 105, ADR 1332): while the answer's `until` key is empty (an
    * empty list, `false`, `null`), the host runs the tool again every `everySeconds` until it is
    * not, or until `maxSeconds` (at most 60) have passed since the call, and answers the last run.
    * The caller may shorten the wait with the input key `waitSeconds` (0: answer at once). Each run
@@ -1043,7 +1043,7 @@ export interface ToolSpec<In extends z.ZodType = z.ZodType, Out extends z.ZodTyp
   handler(input: z.output<In>, ctx: ExtensionContext): Promise<z.input<Out>> | z.input<Out>;
 }
 
-/** How the host waits on a read tool (`ToolSpec.waits`, ADR 1325). */
+/** How the host waits on a read tool (`ToolSpec.waits`, ADR 1332). */
 export interface ToolWaits {
   /** A key of the answer: the host answers once it is not empty. */
   until: string;
@@ -1224,7 +1224,7 @@ export type StartedBy =
       readonly userId: string;
       readonly name: string;
       /**
-       * Who at that account asked (stage 98, ADR 1325): the person (`human`), the assistant or an
+       * Who at that account asked (stage 105, ADR 1332): the person (`human`), the assistant or an
        * MCP client acting for them. For recording who said something (an agent's reply on a
        * review comment), never for deciding who may: that is `humanOnly` and the declared moves.
        * Absent from a host older than it.
@@ -1830,6 +1830,17 @@ export interface PlaceSuggestion {
 }
 
 /**
+ * Where on Today's page a pack suggests one of its screens goes (ADR 1410). `lead` puts it above
+ * the day's numbers (what is on today: the gym's classes), else it follows what waits for the
+ * person. `order` is its position among the other packs' parts in the same half (lower first,
+ * default 100).
+ */
+export interface TodayPartSuggestion {
+  lead?: boolean;
+  order?: number;
+}
+
+/**
  * The three page widths (docs/screen-standards.md, "Page widths"; ADR 1316). A page's kind decides
  * which: `wide` fills the window (tables and lists, boards, timetables, rosters, builders and
  * editors); `standard` is centred, at most 1280 px (record pages, dashboards, detail pages);
@@ -1862,6 +1873,12 @@ export interface ScreenSpec {
    * screen is reached only from a record (`record`) or a link.
    */
   place?: PlaceSuggestion;
+  /**
+   * The screen is a part of Today's page (ADR 1410): the host lists it there, for whoever may open
+   * it, so the app names no pack. A suggestion, as `place` is: a product's menu that names the
+   * screen decides where it goes instead. With `place` too, the screen also has its own page.
+   */
+  onToday?: TodayPartSuggestion;
   /**
    * The tools that decide who may open the screen: this pack's own, every one of which the viewer
    * must be able to call. Name those that decide (the screen's main read and the write its main
