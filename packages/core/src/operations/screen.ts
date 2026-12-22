@@ -609,7 +609,9 @@ export const screenList = defineOperation({
     views: z.array(viewOut),
     now: z
       .string()
-      .describe("The host's time: a timer started or paused from here is timed by it, as a screen's is"),
+      .describe(
+        "The host's time: a timer started or paused from here is timed by it, as a screen's is",
+      ),
   }),
   permission: "screens:control",
   risk: "read",

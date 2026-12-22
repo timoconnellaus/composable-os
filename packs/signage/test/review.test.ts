@@ -1,4 +1,5 @@
 // Bugs found by the December 2026 review of this pack, each with the test that failed first.
+import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
 import {
   AWAKE_MS,
@@ -11,6 +12,7 @@ import {
   timerPause,
   timerStart,
 } from "../client/index.ts";
+import signage from "../index.ts";
 
 describe("a key wakes a screen in its quiet hours, whatever the TV's clock says", () => {
   const idle = { from: "21:00", until: "06:00" };
@@ -77,5 +79,51 @@ describe("a timer run from the staff screen is timed by the host, as a screen's 
   it("a host that gives no time leaves the computer's clock as it is", () => {
     expect(hostClock(undefined, 5)(1_000)).toBe(1_000);
     expect(hostClock("not a time", 5)(1_000)).toBe(1_000);
+  });
+});
+
+describe("a slide's days are days it can show on", () => {
+  const slide = { title: "Open day", html: "<h1>Open day</h1>", enabled: true };
+  const refusal = (run: Promise<unknown>) =>
+    run.then(
+      () => null,
+      (error: { message?: string; details?: { rule?: string } }) => error,
+    );
+
+  it("refuses a day that is not on the calendar", async () => {
+    const h = createTestHost(signage);
+    expect(await refusal(h.runTool("slideCreate", { ...slide, startsOn: "2026-13-45" }))).not.toBe(
+      null,
+    );
+    expect(await refusal(h.runTool("slideCreate", { ...slide, endsOn: "2027-02-30" }))).not.toBe(
+      null,
+    );
+    expect(await refusal(h.runTool("slideCreate", { ...slide, endsOn: "2028-02-29" }))).toBe(null);
+  });
+
+  it("refuses a last day before the first, when added and when changed", async () => {
+    const h = createTestHost(signage);
+    const backwards = await refusal(
+      h.runTool("slideCreate", { ...slide, startsOn: "2026-12-24", endsOn: "2026-12-20" }),
+    );
+    expect(backwards?.message).toContain("last day is before its first day");
+    const made = await h.runTool<{ id: string }>("slideCreate", {
+      ...slide,
+      startsOn: "2026-12-24",
+      endsOn: "2026-12-26",
+    });
+    // Only the last day is given: it is held against the first day the slide has.
+    expect(await refusal(h.runTool("slideUpdate", { id: made.id, endsOn: "2026-12-23" }))).not.toBe(
+      null,
+    );
+    expect(await refusal(h.runTool("slideUpdate", { id: made.id, endsOn: "2026-12-24" }))).toBe(
+      null,
+    );
+    // Taking the last day off leaves nothing to compare.
+    expect(
+      await refusal(
+        h.runTool("slideUpdate", { id: made.id, startsOn: "2027-01-05", endsOn: null }),
+      ),
+    ).toBe(null);
   });
 });
