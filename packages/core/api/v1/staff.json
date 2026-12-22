@@ -103414,8 +103414,143 @@
       ]
     },
     {
+      "name": "setup.dismissGetStarted",
+      "description": "Take the Get started list off Today for good (setup.status `getStarted`). Nothing it listed is done or undone. Human admins only.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "in_progress",
+              "completed",
+              "skipped"
+            ]
+          },
+          "step": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "organisation",
+              "ai",
+              "policy",
+              "connect",
+              "sample"
+            ]
+          },
+          "data": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "open": {
+            "type": "boolean"
+          },
+          "sampleRecords": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Records 'Install sample data' created that still exist"
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "timezone",
+                "name"
+              ]
+            },
+            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone; name: its name); setup.finish is refused until it is empty"
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "nameLabel": {
+                    "type": "string"
+                  },
+                  "nameMissing": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title",
+                  "nameLabel",
+                  "nameMissing"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The product's own setup screen, one screen in place of the wizard's steps: its heading, the label of the business's name and what that field says when empty. Null: the wizard"
+          },
+          "getStarted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "in": {
+                  "type": "string"
+                },
+                "route": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "in",
+                "route"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Today's Get started list for an admin after a first setup on the product's own screen, until dismissed: what to do, where the menu has it, and the page it opens. Else empty"
+          }
+        },
+        "required": [
+          "status",
+          "step",
+          "data",
+          "open",
+          "sampleRecords",
+          "needs",
+          "screen",
+          "getStarted"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "setup.status"
+      ]
+    },
+    {
       "name": "setup.finish",
-      "description": "Close the setup wizard: completed (every step done) or skipped (the admin chose to set up later; Settings → General can reopen it). Refused while the product requires something not chosen yet (setup.status `needs`: the time zone). Human admins only.",
+      "description": "Close the setup wizard: completed (every step done) or skipped (the admin chose to set up later; Settings → General can reopen it). Refused while the product requires something not chosen yet (setup.status `needs`: the time zone, the name). Human admins only.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -103480,10 +103615,67 @@
             "items": {
               "type": "string",
               "enum": [
-                "timezone"
+                "timezone",
+                "name"
               ]
             },
-            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty"
+            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone; name: its name); setup.finish is refused until it is empty"
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "nameLabel": {
+                    "type": "string"
+                  },
+                  "nameMissing": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title",
+                  "nameLabel",
+                  "nameMissing"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The product's own setup screen, one screen in place of the wizard's steps: its heading, the label of the business's name and what that field says when empty. Null: the wizard"
+          },
+          "getStarted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "in": {
+                  "type": "string"
+                },
+                "route": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "in",
+                "route"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Today's Get started list for an admin after a first setup on the product's own screen, until dismissed: what to do, where the menu has it, and the page it opens. Else empty"
           }
         },
         "required": [
@@ -103492,7 +103684,9 @@
           "data",
           "open",
           "sampleRecords",
-          "needs"
+          "needs",
+          "screen",
+          "getStarted"
         ],
         "additionalProperties": false
       },
@@ -103556,10 +103750,67 @@
             "items": {
               "type": "string",
               "enum": [
-                "timezone"
+                "timezone",
+                "name"
               ]
             },
-            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty"
+            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone; name: its name); setup.finish is refused until it is empty"
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "nameLabel": {
+                    "type": "string"
+                  },
+                  "nameMissing": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title",
+                  "nameLabel",
+                  "nameMissing"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The product's own setup screen, one screen in place of the wizard's steps: its heading, the label of the business's name and what that field says when empty. Null: the wizard"
+          },
+          "getStarted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "in": {
+                  "type": "string"
+                },
+                "route": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "in",
+                "route"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Today's Get started list for an admin after a first setup on the product's own screen, until dismissed: what to do, where the menu has it, and the page it opens. Else empty"
           }
         },
         "required": [
@@ -103568,7 +103819,9 @@
           "data",
           "open",
           "sampleRecords",
-          "needs"
+          "needs",
+          "screen",
+          "getStarted"
         ],
         "additionalProperties": false
       },
@@ -103654,10 +103907,67 @@
             "items": {
               "type": "string",
               "enum": [
-                "timezone"
+                "timezone",
+                "name"
               ]
             },
-            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty"
+            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone; name: its name); setup.finish is refused until it is empty"
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "nameLabel": {
+                    "type": "string"
+                  },
+                  "nameMissing": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title",
+                  "nameLabel",
+                  "nameMissing"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The product's own setup screen, one screen in place of the wizard's steps: its heading, the label of the business's name and what that field says when empty. Null: the wizard"
+          },
+          "getStarted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "in": {
+                  "type": "string"
+                },
+                "route": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "in",
+                "route"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Today's Get started list for an admin after a first setup on the product's own screen, until dismissed: what to do, where the menu has it, and the page it opens. Else empty"
           }
         },
         "required": [
@@ -103666,7 +103976,9 @@
           "data",
           "open",
           "sampleRecords",
-          "needs"
+          "needs",
+          "screen",
+          "getStarted"
         ],
         "additionalProperties": false
       },
@@ -103676,7 +103988,7 @@
     },
     {
       "name": "setup.status",
-      "description": "The first-run setup wizard's progress: pending, in progress (with the step reached), completed or skipped, and how many sample records are installed. Read-only.",
+      "description": "The first-run setup wizard's progress: pending, in progress (with the step reached), completed or skipped, and how many sample records are installed; the product's own setup screen when it has one, and Today's Get started list while it is open. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -103730,10 +104042,67 @@
             "items": {
               "type": "string",
               "enum": [
-                "timezone"
+                "timezone",
+                "name"
               ]
             },
-            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty"
+            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone; name: its name); setup.finish is refused until it is empty"
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "nameLabel": {
+                    "type": "string"
+                  },
+                  "nameMissing": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title",
+                  "nameLabel",
+                  "nameMissing"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The product's own setup screen, one screen in place of the wizard's steps: its heading, the label of the business's name and what that field says when empty. Null: the wizard"
+          },
+          "getStarted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "in": {
+                  "type": "string"
+                },
+                "route": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "in",
+                "route"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Today's Get started list for an admin after a first setup on the product's own screen, until dismissed: what to do, where the menu has it, and the page it opens. Else empty"
           }
         },
         "required": [
@@ -103742,7 +104111,9 @@
           "data",
           "open",
           "sampleRecords",
-          "needs"
+          "needs",
+          "screen",
+          "getStarted"
         ],
         "additionalProperties": false
       },
@@ -103861,7 +104232,7 @@
     },
     {
       "name": "stock.adjust",
-      "description": "Corrects how many of a record there are, by a signed quantity with a reason (found two more, one broken in the stockroom). Written in the ledger as `adjusted` at the default place. Refused when it would leave fewer on hand than unpaid orders hold, with the numbers. Not for deliveries, counts or write-offs, which are records of their own. Needs stock:adjust. An assistant's or MCP client's call always waits for a person who holds it too.",
+      "description": "Corrects how many of a record there are, by a signed quantity with a reason (found two more, one broken in the stockroom). Written in the ledger as `adjusted`, at the place named for a thing kept in several. Refused when it would leave fewer on hand than unpaid orders hold, or take more from a place than it holds, with the numbers. Not for deliveries, counts or write-offs, which are records of their own. Needs stock:adjust. An assistant's or MCP client's call always waits for a person who holds it too.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -103881,6 +104252,12 @@
             "minLength": 1,
             "maxLength": 64
           },
+          "place": {
+            "description": "For a thing kept in several places: the id of the place's record (the warehouse, a van). Needed there; left out where there is one place",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63
+          },
           "quantity": {
             "type": "integer",
             "minimum": -1000000,
@@ -103892,6 +104269,12 @@
             "minLength": 1,
             "maxLength": 500,
             "description": "Why: kept in the ledger"
+          },
+          "expected": {
+            "description": "How many the caller last saw at that place. Given, the call is refused (stock_changed, with how many there are now) when the number has changed since, so a total typed over an old number never lands on a new one",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
           }
         },
         "required": [
@@ -103928,6 +104311,7 @@
       },
       "invalidates": [
         "stock.get",
+        "stock.levels",
         "stock.movements"
       ]
     },
@@ -104018,6 +104402,26 @@
               "null"
             ]
           },
+          "places": {
+            "description": "Staff only, for a thing kept in several places: how many each place holds, by the place's record id; a place holding none is left out",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "place": {
+                  "type": "string"
+                },
+                "onHand": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "place",
+                "onHand"
+              ],
+              "additionalProperties": false
+            }
+          },
           "recent": {
             "description": "Staff only: the last five movements, newest first; the rest is stock.movements",
             "type": "array",
@@ -104068,8 +104472,103 @@
       "invalidates": []
     },
     {
+      "name": "stock.levels",
+      "description": "What one place holds of a thing kept in several places (a van's parts): each record of the object the place holds any of, with how many, by record id. With ids, only those records (one the place holds none of is left out). At most 500 a call; pass nextCursor back as after for the rest. Staff only. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "An extension object that declares stock"
+          },
+          "place": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63,
+            "description": "The id of the place's record"
+          },
+          "ids": {
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 63
+            }
+          },
+          "limit": {
+            "default": 200,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "after": {
+            "description": "nextCursor of the last page",
+            "type": "string",
+            "maxLength": 63
+          }
+        },
+        "required": [
+          "object",
+          "place"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string"
+          },
+          "place": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "onHand": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "onHand"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "place",
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "stock.movements",
-      "description": "The stock ledger of one record, newest first: every movement with its kind (opening, received, sold, returned, written_off, counted, adjusted, used), signed quantity, place, what made it (an order line, a record or a person), who and when. Movements are never changed or deleted. Staff only.",
+      "description": "The stock ledger of one record, newest first: every movement with its kind (opening, received, sold, returned, written_off, counted, adjusted, used), signed quantity, place, what made it (an order line, a record or a person), who and when. With place, only that place's movements. Movements are never changed or deleted. Staff only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -104088,6 +104587,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "place": {
+            "description": "Only the movements at this place",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63
           },
           "limit": {
             "default": 50,
@@ -104206,7 +104711,7 @@
     },
     {
       "name": "stock.opening",
-      "description": "Records a record's opening stock: how many there are when it is first counted (also by an import). Once per record; a later change is stock.adjust, a delivery a receipt. Written in the ledger as `opening` at the default place. Needs stock:adjust. An assistant's or MCP client's call always waits for a person who holds it too.",
+      "description": "Records a record's opening stock: how many there are when it is first counted (also by an import). Once per record, or once at each place for a thing kept in several (name the place); a later change is stock.adjust, a delivery a receipt. Written in the ledger as `opening`. Needs stock:adjust. An assistant's or MCP client's call always waits for a person who holds it too.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -104226,6 +104731,12 @@
             "minLength": 1,
             "maxLength": 64
           },
+          "place": {
+            "description": "For a thing kept in several places: the id of the place's record (the warehouse, a van). Needed there; left out where there is one place",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63
+          },
           "quantity": {
             "type": "integer",
             "minimum": 1,
@@ -104234,6 +104745,12 @@
           "note": {
             "type": "string",
             "maxLength": 500
+          },
+          "expected": {
+            "description": "How many the caller last saw at that place. Given, the call is refused (stock_changed, with how many there are now) when the number has changed since, so a total typed over an old number never lands on a new one",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
           }
         },
         "required": [
@@ -104269,6 +104786,7 @@
       },
       "invalidates": [
         "stock.get",
+        "stock.levels",
         "stock.movements"
       ]
     },
@@ -162078,6 +162596,2014 @@
       },
       "invalidates": [],
       "pack": "signage"
+    },
+    {
+      "name": "x.stockkeeping.count",
+      "description": "Enters how many of one part were counted in a stocktake that is being counted. Counting a part again replaces its count. Safe to send twice (countId), and of two counts of one part the later by countedAt is kept. Changes no stock until the stocktake is finished. Refused once the stocktake is finished. (Extension tool from Stock 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "stocktakeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "partId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "counted": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000,
+            "description": "Whole units, zero or more"
+          },
+          "countId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "description": "A key made once for this count where it was entered: sent again, nothing changes"
+          },
+          "countedAt": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              }
+            ],
+            "description": "When it was counted, on the phone's clock. Left out: now. Of two the later is kept"
+          }
+        },
+        "required": [
+          "stocktakeId",
+          "partId",
+          "counted",
+          "countId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "partId": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "unit": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "counted": {
+                "type": "number"
+              },
+              "recorded": {
+                "type": "number",
+                "description": "What the place held when the part was counted"
+              },
+              "moved": {
+                "type": "number",
+                "description": "What came on or off the place after the part was counted"
+              },
+              "final": {
+                "type": "number",
+                "description": "Counted with what moved since: what finishing sets the place to"
+              },
+              "difference": {
+                "type": "number",
+                "description": "Counted less recorded: negative is short, positive is over"
+              },
+              "countedBy": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "countedByName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "countedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "firstCountedByName": {
+                "description": "Who counted it first, when someone else counted it again",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "partId",
+              "name",
+              "code",
+              "unit",
+              "counted",
+              "recorded",
+              "moved",
+              "final",
+              "difference",
+              "countedBy",
+              "countedByName",
+              "countedAt",
+              "firstCountedByName"
+            ],
+            "additionalProperties": false
+          },
+          "kept": {
+            "type": "string",
+            "enum": [
+              "this",
+              "same",
+              "later"
+            ],
+            "description": "this: the count was kept. same: it was sent before. later: a later count of the part was already kept, so this one was not"
+          }
+        },
+        "required": [
+          "line",
+          "kept"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.places",
+        "x.stockkeeping.stockAt",
+        "x.stockkeeping.stockList",
+        "x.stockkeeping.stocktake",
+        "x.stockkeeping.stocktakes"
+      ],
+      "pack": "stockkeeping"
+    },
+    {
+      "name": "x.stockkeeping.countMine",
+      "description": "Enters how many of one part you counted in the stocktake of a place you hold (your van). As count: safe to send twice, the later count kept. Refused for a place you do not hold and once the stocktake is finished. A person's own act. (Extension tool from Stock 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "stocktakeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "partId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "counted": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000,
+            "description": "Whole units, zero or more"
+          },
+          "countId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "description": "A key made once for this count where it was entered: sent again, nothing changes"
+          },
+          "countedAt": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              }
+            ],
+            "description": "When it was counted, on the phone's clock. Left out: now. Of two the later is kept"
+          }
+        },
+        "required": [
+          "stocktakeId",
+          "partId",
+          "counted",
+          "countId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "partId": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "unit": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "counted": {
+                "type": "number"
+              },
+              "recorded": {
+                "type": "number",
+                "description": "What the place held when the part was counted"
+              },
+              "moved": {
+                "type": "number",
+                "description": "What came on or off the place after the part was counted"
+              },
+              "final": {
+                "type": "number",
+                "description": "Counted with what moved since: what finishing sets the place to"
+              },
+              "difference": {
+                "type": "number",
+                "description": "Counted less recorded: negative is short, positive is over"
+              },
+              "countedBy": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "countedByName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "countedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "firstCountedByName": {
+                "description": "Who counted it first, when someone else counted it again",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "partId",
+              "name",
+              "code",
+              "unit",
+              "counted",
+              "recorded",
+              "moved",
+              "final",
+              "difference",
+              "countedBy",
+              "countedByName",
+              "countedAt",
+              "firstCountedByName"
+            ],
+            "additionalProperties": false
+          },
+          "kept": {
+            "type": "string",
+            "enum": [
+              "this",
+              "same",
+              "later"
+            ],
+            "description": "this: the count was kept. same: it was sent before. later: a later count of the part was already kept, so this one was not"
+          }
+        },
+        "required": [
+          "line",
+          "kept"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.places",
+        "x.stockkeeping.stockAt",
+        "x.stockkeeping.stockList",
+        "x.stockkeeping.stocktake",
+        "x.stockkeeping.stocktakes"
+      ],
+      "pack": "stockkeeping"
+    },
+    {
+      "name": "x.stockkeeping.finishStocktake",
+      "description": "Finishes a stocktake: the place's stock becomes what was counted, one ledger row for each part that differs, and nothing else can be counted in it. A part used after it was counted ends at counted less what was used. Parts nobody counted are left as recorded. Can be undone for a short while (undoFinish). A person's act: an assistant's call waits for one. (Extension tool from Stock 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "stocktakeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "stocktakeId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "place": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "counting",
+              "finished"
+            ]
+          },
+          "startedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startedByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finishedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finishedByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "undone": {
+            "type": "boolean",
+            "description": "Its finish was undone: the place was put back"
+          },
+          "continues": {
+            "description": "The undone stocktake whose counts this carries on",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "partsCounted": {
+            "type": "number",
+            "description": "Parts with a count"
+          },
+          "partsLeft": {
+            "description": "While it is counted: parts the place holds that nobody has counted. Else null",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "differences": {
+            "description": "Once finished: parts counted above or below what was recorded. Else null",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "partId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "counted": {
+                  "type": "number"
+                },
+                "recorded": {
+                  "type": "number",
+                  "description": "What the place held when the part was counted"
+                },
+                "moved": {
+                  "type": "number",
+                  "description": "What came on or off the place after the part was counted"
+                },
+                "final": {
+                  "type": "number",
+                  "description": "Counted with what moved since: what finishing sets the place to"
+                },
+                "difference": {
+                  "type": "number",
+                  "description": "Counted less recorded: negative is short, positive is over"
+                },
+                "countedBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "countedByName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "countedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "firstCountedByName": {
+                  "description": "Who counted it first, when someone else counted it again",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "partId",
+                "name",
+                "code",
+                "unit",
+                "counted",
+                "recorded",
+                "moved",
+                "final",
+                "difference",
+                "countedBy",
+                "countedByName",
+                "countedAt",
+                "firstCountedByName"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "notCounted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "partId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "description": "What one of it is (\"Rolls\"); null: each",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "onHand": {
+                  "type": "number",
+                  "description": "What this place holds"
+                }
+              },
+              "required": [
+                "partId",
+                "name",
+                "code",
+                "unit",
+                "onHand"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Parts the place holds that nobody has counted: left as recorded"
+          },
+          "short": {
+            "type": "number",
+            "description": "Parts counted below what was recorded"
+          },
+          "over": {
+            "type": "number",
+            "description": "Parts counted above what was recorded"
+          },
+          "undoUntil": {
+            "description": "Until when the finish can be undone; null: it cannot",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "place",
+          "state",
+          "startedBy",
+          "startedByName",
+          "startedAt",
+          "finishedBy",
+          "finishedByName",
+          "finishedAt",
+          "undone",
+          "continues",
+          "partsCounted",
+          "partsLeft",
+          "differences",
+          "lines",
+          "notCounted",
+          "short",
+          "over",
+          "undoUntil"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.places",
+        "x.stockkeeping.stockAt",
+        "x.stockkeeping.stockList",
+        "x.stockkeeping.stocktake",
+        "x.stockkeeping.stocktakes"
+      ],
+      "pack": "stockkeeping"
+    },
+    {
+      "name": "x.stockkeeping.myPlaces",
+      "description": "The stock places you hold (your van), each with the stocktake of it that is not finished, if there is one. A person's own read. (Extension tool from Stock 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "stocktakeId": {
+                  "description": "The stocktake of it being counted",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "kind",
+                "stocktakeId"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "places"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "stockkeeping"
+    },
+    {
+      "name": "x.stockkeeping.myStockAt",
+      "description": "What a stock place you hold (your van) has in it: each part with how many. Refused for a place you do not hold. A person's own read. (Extension tool from Stock 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "placeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "search": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80,
+            "description": "Part of a part's name: finds parts the place holds none of too"
+          },
+          "after": {
+            "type": "string",
+            "maxLength": 63,
+            "description": "nextCursor of the last page"
+          }
+        },
+        "required": [
+          "placeId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "place": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "partId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "description": "What one of it is (\"Rolls\"); null: each",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "onHand": {
+                  "type": "number",
+                  "description": "What this place holds"
+                }
+              },
+              "required": [
+                "partId",
+                "name",
+                "code",
+                "unit",
+                "onHand"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "place",
+          "parts",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "stockkeeping"
+    },
+    {
+      "name": "x.stockkeeping.myStocktake",
+      "description": "The stocktake being counted at a place you hold (your van), with what is counted and what is not; null when none is open. Refused for a place you do not hold. A person's own read. (Extension tool from Stock 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "placeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "placeId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "stocktake": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "place": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "counting",
+                      "finished"
+                    ]
+                  },
+                  "startedBy": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "startedByName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "startedAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "finishedBy": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "finishedByName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "finishedAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "undone": {
+                    "type": "boolean",
+                    "description": "Its finish was undone: the place was put back"
+                  },
+                  "continues": {
+                    "description": "The undone stocktake whose counts this carries on",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "partsCounted": {
+                    "type": "number",
+                    "description": "Parts with a count"
+                  },
+                  "partsLeft": {
+                    "description": "While it is counted: parts the place holds that nobody has counted. Else null",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "differences": {
+                    "description": "Once finished: parts counted above or below what was recorded. Else null",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "partId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "code": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "unit": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "counted": {
+                          "type": "number"
+                        },
+                        "recorded": {
+                          "type": "number",
+                          "description": "What the place held when the part was counted"
+                        },
+                        "moved": {
+                          "type": "number",
+                          "description": "What came on or off the place after the part was counted"
+                        },
+                        "final": {
+                          "type": "number",
+                          "description": "Counted with what moved since: what finishing sets the place to"
+                        },
+                        "difference": {
+                          "type": "number",
+                          "description": "Counted less recorded: negative is short, positive is over"
+                        },
+                        "countedBy": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "countedByName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "countedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "firstCountedByName": {
+                          "description": "Who counted it first, when someone else counted it again",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "partId",
+                        "name",
+                        "code",
+                        "unit",
+                        "counted",
+                        "recorded",
+                        "moved",
+                        "final",
+                        "difference",
+                        "countedBy",
+                        "countedByName",
+                        "countedAt",
+                        "firstCountedByName"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "notCounted": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "partId": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "code": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "unit": {
+                          "description": "What one of it is (\"Rolls\"); null: each",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "onHand": {
+                          "type": "number",
+                          "description": "What this place holds"
+                        }
+                      },
+                      "required": [
+                        "partId",
+                        "name",
+                        "code",
+                        "unit",
+                        "onHand"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Parts the place holds that nobody has counted: left as recorded"
+                  },
+                  "short": {
+                    "type": "number",
+                    "description": "Parts counted below what was recorded"
+                  },
+                  "over": {
+                    "type": "number",
+                    "description": "Parts counted above what was recorded"
+                  },
+                  "undoUntil": {
+                    "description": "Until when the finish can be undone; null: it cannot",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "place",
+                  "state",
+                  "startedBy",
+                  "startedByName",
+                  "startedAt",
+                  "finishedBy",
+                  "finishedByName",
+                  "finishedAt",
+                  "undone",
+                  "continues",
+                  "partsCounted",
+                  "partsLeft",
+                  "differences",
+                  "lines",
+                  "notCounted",
+                  "short",
+                  "over",
+                  "undoUntil"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "stocktake"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "stockkeeping"
+    },
+    {
+      "name": "x.stockkeeping.places",
+      "description": "The stock places in use (the warehouse, each van), by name: each with the stocktake of it that is not finished, if there is one, and when its last stocktake finished. For choosing the place to count. Read-only. (Extension tool from Stock 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "stocktakeId": {
+                  "description": "The stocktake of it being counted",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lastFinishedAt": {
+                  "description": "When its last stocktake finished",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "kind",
+                "stocktakeId",
+                "lastFinishedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "places"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "stockkeeping"
+    },
+    {
+      "name": "x.stockkeeping.startStocktake",
+      "description": "Starts a stocktake of one stock place (the warehouse, a van). A place has one stocktake not finished at a time: a second is refused, naming who started the first and when. Changes no stock: counting and finishing do the rest. A person's act: an assistant's call waits for one. (Extension tool from Stock 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "placeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "description": "A key made once for this start and sent again on a retry"
+          }
+        },
+        "required": [
+          "placeId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "stocktakeId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "stocktakeId"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.places",
+        "x.stockkeeping.stockAt",
+        "x.stockkeeping.stockList",
+        "x.stockkeeping.stocktake",
+        "x.stockkeeping.stocktakes"
+      ],
+      "pack": "stockkeeping"
+    },
+    {
+      "name": "x.stockkeeping.stockAt",
+      "description": "What one stock place (the warehouse, a van) holds: each part it holds any of, with how many, 200 a page. With search, the parts whose name contains it, held there or not. The numbers are the host's, from the stock ledger. Read-only. (Extension tool from Stock 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "placeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "search": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80,
+            "description": "Part of a part's name: finds parts the place holds none of too"
+          },
+          "after": {
+            "type": "string",
+            "maxLength": 63,
+            "description": "nextCursor of the last page"
+          }
+        },
+        "required": [
+          "placeId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "place": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "partId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "description": "What one of it is (\"Rolls\"); null: each",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "onHand": {
+                  "type": "number",
+                  "description": "What this place holds"
+                }
+              },
+              "required": [
+                "partId",
+                "name",
+                "code",
+                "unit",
+                "onHand"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "place",
+          "parts",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "stockkeeping"
+    },
+    {
+      "name": "x.stockkeeping.stockList",
+      "description": "Every part in use with how many each stock place holds and the total, by name: the business's stock at a glance. With search, the parts whose name contains it. The numbers are the host's, from the stock ledger. Read-only. (Extension tool from Stock 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "partId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "total": {
+                  "type": "number",
+                  "description": "In all places"
+                },
+                "at": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "placeId": {
+                        "type": "string"
+                      },
+                      "onHand": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "placeId",
+                      "onHand"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Each place that holds any, in the order of places"
+                }
+              },
+              "required": [
+                "partId",
+                "name",
+                "code",
+                "unit",
+                "total",
+                "at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "There are more parts than one call answers: search"
+          },
+          "morePlaces": {
+            "type": "boolean",
+            "description": "There are more places than one call answers for: the totals leave them out"
+          }
+        },
+        "required": [
+          "places",
+          "parts",
+          "truncated",
+          "morePlaces"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "stockkeeping"
+    },
+    {
+      "name": "x.stockkeeping.stocktake",
+      "description": "One stocktake: its place and state, every part counted (counted, what the place held, what moved since and the difference), the parts the place holds that nobody has counted, how many are short and over, and until when a finish can be undone. Read-only. (Extension tool from Stock 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "stocktakeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "stocktakeId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "place": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "counting",
+              "finished"
+            ]
+          },
+          "startedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startedByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finishedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finishedByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "undone": {
+            "type": "boolean",
+            "description": "Its finish was undone: the place was put back"
+          },
+          "continues": {
+            "description": "The undone stocktake whose counts this carries on",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "partsCounted": {
+            "type": "number",
+            "description": "Parts with a count"
+          },
+          "partsLeft": {
+            "description": "While it is counted: parts the place holds that nobody has counted. Else null",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "differences": {
+            "description": "Once finished: parts counted above or below what was recorded. Else null",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "partId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "counted": {
+                  "type": "number"
+                },
+                "recorded": {
+                  "type": "number",
+                  "description": "What the place held when the part was counted"
+                },
+                "moved": {
+                  "type": "number",
+                  "description": "What came on or off the place after the part was counted"
+                },
+                "final": {
+                  "type": "number",
+                  "description": "Counted with what moved since: what finishing sets the place to"
+                },
+                "difference": {
+                  "type": "number",
+                  "description": "Counted less recorded: negative is short, positive is over"
+                },
+                "countedBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "countedByName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "countedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "firstCountedByName": {
+                  "description": "Who counted it first, when someone else counted it again",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "partId",
+                "name",
+                "code",
+                "unit",
+                "counted",
+                "recorded",
+                "moved",
+                "final",
+                "difference",
+                "countedBy",
+                "countedByName",
+                "countedAt",
+                "firstCountedByName"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "notCounted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "partId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "description": "What one of it is (\"Rolls\"); null: each",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "onHand": {
+                  "type": "number",
+                  "description": "What this place holds"
+                }
+              },
+              "required": [
+                "partId",
+                "name",
+                "code",
+                "unit",
+                "onHand"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Parts the place holds that nobody has counted: left as recorded"
+          },
+          "short": {
+            "type": "number",
+            "description": "Parts counted below what was recorded"
+          },
+          "over": {
+            "type": "number",
+            "description": "Parts counted above what was recorded"
+          },
+          "undoUntil": {
+            "description": "Until when the finish can be undone; null: it cannot",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "place",
+          "state",
+          "startedBy",
+          "startedByName",
+          "startedAt",
+          "finishedBy",
+          "finishedByName",
+          "finishedAt",
+          "undone",
+          "continues",
+          "partsCounted",
+          "partsLeft",
+          "differences",
+          "lines",
+          "notCounted",
+          "short",
+          "over",
+          "undoUntil"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "stockkeeping"
+    },
+    {
+      "name": "x.stockkeeping.stocktakes",
+      "description": "The stocktakes, newest first: each with its place, whether it is being counted or finished, who started and finished it and when, and whether its finish was undone. Narrow it with placeId or state. Read-only. (Extension tool from Stock 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "placeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "counting",
+              "finished"
+            ]
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "stocktakes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "place": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "counting",
+                    "finished"
+                  ]
+                },
+                "startedBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startedByName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "startedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "finishedBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "finishedByName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "finishedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "undone": {
+                  "type": "boolean",
+                  "description": "Its finish was undone: the place was put back"
+                },
+                "continues": {
+                  "description": "The undone stocktake whose counts this carries on",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "partsCounted": {
+                  "type": "number",
+                  "description": "Parts with a count"
+                },
+                "partsLeft": {
+                  "description": "While it is counted: parts the place holds that nobody has counted. Else null",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "differences": {
+                  "description": "Once finished: parts counted above or below what was recorded. Else null",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "place",
+                "state",
+                "startedBy",
+                "startedByName",
+                "startedAt",
+                "finishedBy",
+                "finishedByName",
+                "finishedAt",
+                "undone",
+                "continues",
+                "partsCounted",
+                "partsLeft",
+                "differences"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "stocktakes"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "stockkeeping"
+    },
+    {
+      "name": "x.stockkeeping.undoFinish",
+      "description": "Undoes a stocktake's finish, within 10 minutes of it: the place goes back to what it held before, by ledger rows of their own (nothing in the ledger is changed), and a new stocktake of the place opens with the same counts to carry on from. Refused when a part has been used since so the place cannot go back, or another stocktake of the place has started. A person's act: an assistant's call waits for one. (Extension tool from Stock 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "stocktakeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "stocktakeId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "stocktakeId": {
+            "type": "string",
+            "description": "The new stocktake, being counted"
+          }
+        },
+        "required": [
+          "stocktakeId"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.places",
+        "x.stockkeeping.stockAt",
+        "x.stockkeeping.stockList",
+        "x.stockkeeping.stocktake",
+        "x.stockkeeping.stocktakes"
+      ],
+      "pack": "stockkeeping"
     },
     {
       "name": "x.ticketing.checkIn",

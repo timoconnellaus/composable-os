@@ -50,3 +50,44 @@ products do not). While one is not chosen, `setup.status` names it in `needs`, `
 refused (completed or skipped alike), and the wizard offers no Skip; the Organisation step's time
 zone starts at the device's zone, as before. An organisation set up earlier with no zone is not
 asked again and counts in UTC until an admin sets it in Settings → General.
+
+## Amendment, 2026-12-22: a product may have one setup screen in place of the steps
+The owner agreed the gym's setup as one screen (the mock-ups in `.kim/mockups/gym/setup/`): "Your
+gym" asks the gym's name, time zone, country and currency, then the admin lands on Today. The six
+steps stay for every other product.
+
+- **Declared by the product.** `setupScreen` in `product.ts` gives the screen's heading, the
+  label of the business's name, what that field says when empty, and the "Get started" items
+  (each a label, where the menu has it, and what it opens: a listed pack's list, or the import of
+  people). The product check holds each list to a pack the product lists. The Gym declares it; the
+  CRM and the fixture do not.
+- **One source of truth.** The screen reads `settings.get` and saves with `settings.update`
+  (`orgName`, `timezone`, `country`, `baseCurrency`), then calls `setup.finish`. It stores nothing
+  of its own, so Settings shows the same values. The gym has no single "Gym details" page yet
+  (name, logo, time zone, currency, country, site address); until it does, Settings → General
+  links to this screen, which then offers Save and Cancel instead of Continue.
+- **The time zone is required and cannot be skipped.** The field starts at the device's zone and
+  can be changed; a device that reports none (UTC) leaves it empty. The screen has no Skip, and
+  `setup.finish` is refused without a zone, as before.
+- **The name is required by the host too.** `name` is a setup requirement beside `timezone`, and
+  the Gym declares both: `setup.finish` is refused while the organisation has no name, and the
+  screen opens again for an admin if the name is later emptied.
+- **Country and currency follow only in a first setup.** There the country starts as the zone's
+  and the currency as the country's, and a pick of either moves the one that follows it. A gym
+  already running (one sent to the screen for its zone, or one that opened it from Settings)
+  keeps the country and currency on file whatever zone or country is picked: each changes only
+  when the admin changes that field, because a new currency relabels every amount and converts
+  none.
+- **A gym set up earlier with no zone, or no name, is now asked.** This replaces the last sentence of the
+  amendment above. For a product with a setup screen, `setup.status` reports `open` while
+  something it requires is not chosen, whatever the setup row says, and the app sends an admin to
+  the screen (`setupGate`, read by the session). The screen is filled in from the settings on
+  file; choosing a zone closes it. A product with the wizard is not reopened this way.
+- **Get started.** Closing a first setup (the row was `pending`) on the product's screen marks
+  the list open in `core_setup.data`. `setup.status` then gives an admin the product's items whose
+  pack is installed, and Today shows them until an admin dismisses the list
+  (`setup.dismissGetStarted`, human admins, never MCP). Nothing on it is required, and an item is
+  not ticked off when it is done. A gym already running gets no list.
+- **The frame.** An admin sees the screen without the menu: the top bar with the business's name
+  and the account menu. Anyone else who opens `/setup` is told an admin sets it up; the host
+  refuses their `settings.update` and `setup.finish` whatever the page shows.

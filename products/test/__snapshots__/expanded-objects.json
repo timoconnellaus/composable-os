@@ -17055,6 +17055,430 @@
     "plural": "Slides",
     "titleField": "title"
   },
+  "stockkeeping.place": {
+    "byHand": {
+      "fields": [
+        "name",
+        "kind"
+      ],
+      "label": "New stock place"
+    },
+    "description": "Where stock is kept: the warehouse, a van, a second site.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "kind": {
+        "default": "warehouse",
+        "label": "Kind",
+        "options": [
+          {
+            "label": "Warehouse",
+            "value": "warehouse"
+          },
+          {
+            "label": "Vehicle",
+            "value": "vehicle"
+          },
+          {
+            "label": "Other",
+            "value": "other"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "inUse": {
+        "default": true,
+        "description": "A place no longer used keeps its history and is left out of new counts.",
+        "label": "In use",
+        "type": "boolean"
+      }
+    },
+    "icon": "warehouse",
+    "label": "Stock place",
+    "place": {
+      "key": "stock",
+      "order": 40
+    },
+    "plural": "Stock places",
+    "titleField": "name"
+  },
+  "stockkeeping.holder": {
+    "byHand": {
+      "fields": [
+        "place",
+        "staff"
+      ],
+      "label": "New place holder"
+    },
+    "description": "A staff account that holds a place (a tradie and their van): they read its stock and count it in a stocktake. A place has any number.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "type": "text"
+      },
+      "place": {
+        "label": "Place",
+        "required": true,
+        "to": "stockkeeping.place",
+        "type": "relation"
+      },
+      "staff": {
+        "label": "Person",
+        "required": true,
+        "type": "user"
+      }
+    },
+    "icon": "user",
+    "indexes": [
+      [
+        "staff"
+      ],
+      [
+        "place"
+      ]
+    ],
+    "label": "Place holder",
+    "place": {
+      "key": "stock",
+      "order": 41
+    },
+    "plural": "Place holders",
+    "titleDefault": {
+      "from": [
+        "place"
+      ]
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "place",
+          "staff"
+        ]
+      }
+    ]
+  },
+  "stockkeeping.part": {
+    "byHand": {
+      "fields": [
+        "name",
+        "code",
+        "unit"
+      ],
+      "label": "New part"
+    },
+    "description": "Something kept and used, never sold here. The host keeps how many each place holds.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "code": {
+        "description": "The supplier's or your own code.",
+        "label": "Code",
+        "type": "text"
+      },
+      "unit": {
+        "description": "What one of it is: \"Lengths\", \"Rolls\", \"Boxes of 50\". Empty: each.",
+        "label": "Counted in",
+        "type": "text"
+      },
+      "notes": {
+        "label": "Notes",
+        "type": "longText"
+      },
+      "inUse": {
+        "default": true,
+        "label": "In use",
+        "type": "boolean"
+      }
+    },
+    "icon": "package",
+    "indexes": [
+      [
+        "code"
+      ],
+      [
+        "name"
+      ]
+    ],
+    "label": "Part",
+    "place": {
+      "key": "stock",
+      "order": 10
+    },
+    "plural": "Parts",
+    "stock": {
+      "places": "stockkeeping.place"
+    },
+    "titleField": "name"
+  },
+  "stockkeeping.stocktake": {
+    "description": "One count of one place. Made, counted and finished only by the pack's tools; finishing sets the place's stock to what was counted.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "readOnly": true,
+        "type": "text"
+      },
+      "place": {
+        "label": "Place",
+        "readOnly": true,
+        "to": "stockkeeping.place",
+        "type": "relation"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Counting",
+            "value": "counting"
+          },
+          {
+            "label": "Finished",
+            "value": "finished"
+          }
+        ],
+        "type": "select"
+      },
+      "startedBy": {
+        "label": "Started by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "startedByName": {
+        "label": "Started by (name)",
+        "readOnly": true,
+        "type": "text"
+      },
+      "startedAt": {
+        "label": "Started",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "finishedBy": {
+        "label": "Finished by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "finishedByName": {
+        "label": "Finished by (name)",
+        "readOnly": true,
+        "type": "text"
+      },
+      "finishedAt": {
+        "label": "Finished",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "partsCounted": {
+        "label": "Parts counted",
+        "min": 0,
+        "readOnly": true,
+        "type": "number"
+      },
+      "differences": {
+        "description": "Parts counted above or below what was recorded, kept when it finished.",
+        "label": "Differences",
+        "min": 0,
+        "readOnly": true,
+        "type": "number"
+      },
+      "undoes": {
+        "description": "Set on the stocktake that put a place back after a finish was undone.",
+        "label": "Undoes",
+        "readOnly": true,
+        "to": "stockkeeping.stocktake",
+        "type": "relation"
+      },
+      "continues": {
+        "description": "Set on the stocktake that carries on the counts of an undone one.",
+        "label": "Continues",
+        "readOnly": true,
+        "to": "stockkeeping.stocktake",
+        "type": "relation"
+      },
+      "requestKey": {
+        "internal": true,
+        "label": "Request key",
+        "readOnly": true,
+        "type": "text"
+      }
+    },
+    "icon": "clipboard-list",
+    "indexes": [
+      [
+        "place",
+        "state"
+      ],
+      [
+        "state",
+        "startedAt"
+      ],
+      [
+        "undoes"
+      ]
+    ],
+    "label": "Stocktake",
+    "plural": "Stocktakes",
+    "states": {
+      "create": {
+        "requires": [
+          "place"
+        ]
+      },
+      "field": "state",
+      "initial": "counting",
+      "moves": [
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "counting",
+          "to": "finished",
+          "tools": [
+            "finishStocktake",
+            "undoFinish",
+            "startStocktake"
+          ]
+        }
+      ]
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "place"
+        ],
+        "states": [
+          "counting"
+        ]
+      },
+      {
+        "fields": [
+          "requestKey"
+        ]
+      },
+      {
+        "fields": [
+          "undoes"
+        ]
+      }
+    ]
+  },
+  "stockkeeping.countline": {
+    "description": "One part counted in one stocktake: what was counted, what the place held, and the number the place is set to when the stocktake is finished.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "readOnly": true,
+        "type": "text"
+      },
+      "stocktake": {
+        "label": "Stocktake",
+        "readOnly": true,
+        "to": "stockkeeping.stocktake",
+        "type": "relation"
+      },
+      "part": {
+        "label": "Part",
+        "readOnly": true,
+        "to": "stockkeeping.part",
+        "type": "relation"
+      },
+      "counted": {
+        "label": "Counted",
+        "min": 0,
+        "readOnly": true,
+        "type": "number"
+      },
+      "recorded": {
+        "description": "What the place held of the part when it was counted.",
+        "label": "Recorded",
+        "readOnly": true,
+        "type": "number"
+      },
+      "moved": {
+        "description": "What came on or off the place after the part was counted.",
+        "label": "Moved since",
+        "readOnly": true,
+        "type": "number"
+      },
+      "final": {
+        "description": "Counted, with what moved since: what finishing sets the place to.",
+        "label": "Set to",
+        "min": 0,
+        "readOnly": true,
+        "type": "number"
+      },
+      "countedBy": {
+        "label": "Counted by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "countedByName": {
+        "label": "Counted by (name)",
+        "readOnly": true,
+        "type": "text"
+      },
+      "countedAt": {
+        "label": "Counted",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "firstCountedBy": {
+        "label": "First counted by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "firstCountedByName": {
+        "label": "First counted by (name)",
+        "readOnly": true,
+        "type": "text"
+      },
+      "countKey": {
+        "internal": true,
+        "label": "Count key",
+        "readOnly": true,
+        "type": "text"
+      }
+    },
+    "icon": "hash",
+    "indexes": [
+      [
+        "stocktake"
+      ],
+      [
+        "part"
+      ]
+    ],
+    "label": "Count",
+    "navigation": "none",
+    "plural": "Counts",
+    "stockMoves": {
+      "move": "set",
+      "on": "part",
+      "place": "place",
+      "quantity": "final",
+      "through": "stocktake",
+      "when": "finished"
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "stocktake",
+          "part"
+        ]
+      }
+    ]
+  },
   "ticketing.event": {
     "byHand": {
       "fields": [

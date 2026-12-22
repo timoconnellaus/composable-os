@@ -408,6 +408,12 @@ describe("the coach role (ADR 0889)", () => {
         "x.dailychecks.done",
         "x.dailychecks.tick",
         "x.dailychecks.today",
+        // Stock's tools for a place's holder (anyStaff, stage 105): each answers only for a place
+        // the account is named on, and a coach is named on none.
+        "x.stockkeeping.countMine",
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
         // Knowledge's own list and confirm (anyStaff, ADR 0706): the host's ack.mine and
         // ack.confirm decide what is the account's.
         "x.knowledge.confirm",

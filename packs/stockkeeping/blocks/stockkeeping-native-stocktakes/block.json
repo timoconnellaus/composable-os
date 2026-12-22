@@ -1,0 +1,21 @@
+{
+  "name": "stockkeeping-native-stocktakes",
+  "pack": "stockkeeping",
+  "skin": "native",
+  "operations": [
+    "x.stockkeeping.places",
+    "x.stockkeeping.stockAt",
+    "x.stockkeeping.stocktakes",
+    "x.stockkeeping.stocktake",
+    "x.stockkeeping.startStocktake",
+    "x.stockkeeping.count",
+    "x.stockkeeping.finishStocktake",
+    "x.stockkeeping.undoFinish"
+  ],
+  "files": ["stocktakes-screen.tsx", "LICENSE"],
+  "dependsOn": ["stockkeeping-native-parts", "native-base"],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-stockkeeping": "*"
+  }
+}

@@ -30,4 +30,5 @@ A pack is a shipped extension with its headless client hooks and its blocks, rel
 | [Rostering](/packs/rostering/) | Who works when: duties that are not classes, their weekly pattern and dated shifts, and the roster of every shift, with offers, takes and time off. | general |   |
 | [Shop](/packs/shop/) | One list of the things the business sells, in their versions, sold online, in person or both, with stock the host keeps, ways to get an order to its buyer, and the shipments staff pack and send or hand over. | general |   |
 | [Signage](/packs/signage/) | What the screens on the wall show: slides, a message, a timer, the time, and other features' views (a class's program, the day's classes), chosen by staff or from the TV's remote. | general |   |
+| [Stock](/packs/stockkeeping/) | Parts, the places that hold them (a warehouse, each van) and stocktakes: count a place, see what is short or over, and set its stock to what was counted. | general |   |
 | [Ticketing](/packs/ticketing/) | Events, ticket types for sale and the tickets a paid order grants, with check-in at the door. | general |   |

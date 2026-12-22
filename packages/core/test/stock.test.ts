@@ -7,6 +7,7 @@ import {
   MOVEMENT_STATEMENTS,
   movementStatements,
   PendingApprovalError,
+  readStockLevels,
 } from "../src/index.ts";
 import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
@@ -703,6 +704,78 @@ describe("the ledger", () => {
     }
     const after = await rawSql.first("SELECT * FROM core_stock_movement WHERE id = ?", movement.id);
     expect(after).toEqual(movement);
+  });
+});
+
+// --- Stock in several places (stage 105 step 1, migration 1960) ------------------------------------
+
+describe("a level for each place, kept by the database", () => {
+  const at = (place: string | undefined, record: string, quantity: number, kind = "adjusted") =>
+    movementStatements(
+      {
+        object: VARIANT,
+        record,
+        quantity,
+        kind: kind as "adjusted",
+        source: { type: "user", id: admin.id },
+        by: admin.id,
+        ...(place ? { place } : {}),
+      },
+      new Date().toISOString(),
+    ).statements;
+
+  it("each place holds its own number, and the total is their sum", async () => {
+    const id = await variantWith(4);
+    await db.batch(at("van_1", id, 6, "opening"));
+    await db.batch(at("van_2", id, 3, "opening"));
+    await db.batch(at("van_1", id, -2));
+    expect(await readStockLevels(db.query, VARIANT, id)).toEqual([
+      { place: "default", onHand: 4 },
+      { place: "van_1", onHand: 4 },
+      { place: "van_2", onHand: 3 },
+    ]);
+    expect((await stockOf(VARIANT, id)).onHand).toBe(11);
+  });
+
+  it("opening stock is recorded once at each place", async () => {
+    const id = await variantWith(4);
+    await db.batch(at("van_1", id, 6, "opening"));
+    await expect(db.batch(at("van_1", id, 1, "opening"))).rejects.toThrow(
+      /core_stock_opening_exists/,
+    );
+    await db.batch(at("van_2", id, 1, "opening"));
+    expect((await stockOf(VARIANT, id)).onHand).toBe(11);
+  });
+
+  it("a named place cannot give more than it holds, whatever the total", async () => {
+    const id = await variantWith(10);
+    await db.batch(at("van_1", id, 2, "opening"));
+    // Twelve in all, two in the van: three cannot come off the van.
+    await expect(db.batch(at("van_1", id, -3))).rejects.toThrow(/core_stock_place_short/);
+    expect(await readStockLevels(db.query, VARIANT, id)).toEqual([
+      { place: "default", onHand: 10 },
+      { place: "van_1", onHand: 2 },
+    ]);
+    expect((await stockOf(VARIANT, id)).onHand).toBe(12);
+    expect(await movements(VARIANT, id)).toHaveLength(2);
+  });
+
+  it("a level is never written but by a movement", async () => {
+    const id = await variantWith(4);
+    for (const sql of [
+      "UPDATE core_stock_level SET on_hand = 99 WHERE record_id = ?",
+      "DELETE FROM core_stock_level WHERE record_id = ?",
+    ]) {
+      await expect(rawSql.run(sql, id)).rejects.toThrow(/core_stock_level_derived/);
+    }
+    await expect(
+      rawSql.run(
+        "INSERT INTO core_stock_level (object_type, record_id, place, on_hand, updated_at) VALUES (?, ?, 'van_9', 5, now())",
+        VARIANT,
+        id,
+      ),
+    ).rejects.toThrow(/core_stock_level_derived/);
+    expect(await readStockLevels(db.query, VARIANT, id)).toEqual([{ place: "default", onHand: 4 }]);
   });
 });
 

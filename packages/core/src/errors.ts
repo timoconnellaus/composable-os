@@ -367,6 +367,23 @@ const REFUSALS: Refusal[] = [
         reason: "opening_exists",
       }),
   },
+  // Stock in several places (migration 1960): a place cannot give more than it holds.
+  {
+    rules: ["core_stock_place_short"],
+    refuse: () =>
+      new ConflictError("That place does not hold that many", {
+        rule: "stock",
+        reason: "place_short",
+      }),
+  },
+  {
+    rules: ["core_stock_level_derived"],
+    refuse: () =>
+      new ConflictError("A place's stock is kept from its movements and never written", {
+        rule: "stock",
+        reason: "level_derived",
+      }),
+  },
   {
     rules: ["core_stock_movement_immutable"],
     refuse: () =>

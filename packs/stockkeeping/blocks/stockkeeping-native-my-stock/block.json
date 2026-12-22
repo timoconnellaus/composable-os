@@ -1,0 +1,17 @@
+{
+  "name": "stockkeeping-native-my-stock",
+  "pack": "stockkeeping",
+  "skin": "native",
+  "operations": [
+    "x.stockkeeping.myPlaces",
+    "x.stockkeeping.myStockAt",
+    "x.stockkeeping.myStocktake",
+    "x.stockkeeping.countMine"
+  ],
+  "files": ["my-stock-screen.tsx", "LICENSE"],
+  "dependsOn": ["stockkeeping-native-parts", "native-base"],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-stockkeeping": "*"
+  }
+}
