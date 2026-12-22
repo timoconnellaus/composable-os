@@ -51,7 +51,7 @@
     "skin": "web",
     "width": 1024,
     "height": 1319,
-    "fingerprint": "7a6f383d08b38947"
+    "fingerprint": "2499d83dba80ca8d"
   },
   "bookings-screen-classes": {
     "skin": "web",
@@ -63,7 +63,7 @@
     "skin": "web",
     "width": 1280,
     "height": 808,
-    "fingerprint": "ba7ad8f12f12caa4"
+    "fingerprint": "df5b15c6b64df98f"
   },
   "bookings-timetable": {
     "skin": "web",
@@ -231,13 +231,13 @@
     "skin": "web",
     "width": 1280,
     "height": 923,
-    "fingerprint": "3c83da79e2286d5d"
+    "fingerprint": "d2a4312c16651484"
   },
   "jobs-work-orders": {
     "skin": "web",
     "width": 1024,
     "height": 432,
-    "fingerprint": "374b35a130f944da"
+    "fingerprint": "e81618b5681ba3df"
   },
   "knowledge-help-centre": {
     "skin": "web",
@@ -531,7 +531,7 @@
     "skin": "web",
     "width": 800,
     "height": 1059,
-    "fingerprint": "077a6c7e9585636f"
+    "fingerprint": "59dd0d55503a9ce3"
   },
   "rostering-checklist": {
     "skin": "web",
@@ -639,13 +639,13 @@
     "skin": "web",
     "width": 1440,
     "height": 611,
-    "fingerprint": "e01fc74b463b6873"
+    "fingerprint": "39fa94c4657d82dc"
   },
   "rostering-week": {
     "skin": "web",
     "width": 1440,
     "height": 988,
-    "fingerprint": "63723cde0761cba0"
+    "fingerprint": "fbeca8d6392e7135"
   },
   "shop-basket": {
     "skin": "web",
@@ -861,7 +861,7 @@
     "skin": "web",
     "width": 640,
     "height": 528,
-    "fingerprint": "6545403e3bbd0aa3"
+    "fingerprint": "bd7ef9bd90a22573"
   },
   "ui-kbd": {
     "skin": "web",
@@ -1011,7 +1011,7 @@
     "skin": "web",
     "width": 1280,
     "height": 432,
-    "fingerprint": "7622c12967fc4917"
+    "fingerprint": "31cd81b7558f8663"
   },
   "ui-side-panel": {
     "skin": "web",
