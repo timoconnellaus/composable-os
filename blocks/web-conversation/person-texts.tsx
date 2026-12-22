@@ -11,6 +11,7 @@ import {
   formatClock,
   measureText,
   TEXTS_MOST,
+  type TextAbout,
   type TextMessage,
   type TextRefusal,
   type TextsHooks,
@@ -35,7 +36,7 @@ import { FieldError } from "../ui-field/field.tsx";
 import { MessageWriter } from "../ui-message-writer/message-writer.tsx";
 
 type Hooks = Pick<TextsHooks, "useThread" | "useSendText"> &
-  Partial<Pick<TextsHooks, "useSavedTexts" | "useSaveText">>;
+  Partial<Pick<TextsHooks, "useSavedTexts" | "useSaveText" | "useTextBlanks">>;
 
 /** A text as the conversation draws it, its day and time in the business's words. */
 export function conversationText(message: TextMessage): ConversationText {
@@ -71,6 +72,7 @@ const nameOf = (words: string) => words.trim().split(/\s+/).slice(0, 4).join(" "
 export function PersonTexts({
   texts,
   personId,
+  about,
   start,
   above,
   detail,
@@ -84,6 +86,11 @@ export function PersonTexts({
 }: {
   texts: Hooks;
   personId: string;
+  /**
+   * The record the texts are about, where the screen has one (a visit, a job): the blanks its
+   * pack declares are offered with the details, and the host fills them when it sends.
+   */
+  about?: TextAbout;
   /** The words the box starts with, where the screen knows what is being said. */
   start?: string;
   /** Above the box: what the screen offers next ("Book the visit"). */
@@ -108,6 +115,7 @@ export function PersonTexts({
 }) {
   const thread = texts.useThread(personId);
   const send = texts.useSendText();
+  const blanks = texts.useTextBlanks?.(personId, about ?? null);
   const saved = texts.useSavedTexts?.();
   const save = texts.useSaveText?.();
   const [draft, setDraft] = useState(start ?? "");
@@ -133,7 +141,8 @@ export function PersonTexts({
   }
   const { person, writer } = thread.data;
   const first = person.firstName?.trim() || person.name.trim().split(/\s+/)[0] || person.name;
-  const details = writer?.details ?? [];
+  // The record's blanks after the host's own details, under their own heading.
+  const details = [...(writer?.details ?? []), ...((about && blanks?.data?.items) || [])];
   const filled = fillTextDetails(draft, details).trim();
   const count = measureText(filled);
   // In quiet hours a text waits for their end, unless the person texted in the last hour.
@@ -147,6 +156,7 @@ export function PersonTexts({
         personId,
         words: draft,
         when: waits ? "after_quiet_hours" : "now",
+        ...(about ? { about } : {}),
       });
       setDraft("");
       setKept(false);
