@@ -109,6 +109,14 @@ export function ReviewProvider({ role, children }: { role: string | null; childr
   );
 }
 
+/**
+ * Whether whoever is signed in may review here. The top bar gets the Review button only then: its
+ * slot takes the bar's room even when the button inside draws nothing.
+ */
+export function useReviewAvailable(): boolean {
+  return useContext(ReviewContext).available;
+}
+
 /** The Review button for the top bar, for whoever may review. */
 export function ReviewButton() {
   const { available, on, setOn, waiting } = useContext(ReviewContext);

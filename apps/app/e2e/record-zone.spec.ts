@@ -38,7 +38,7 @@ test("an event's times are entered and shown in its own time zone", async ({ pag
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel(/^Name( \*)?$/).fill(name);
     await pickZone(page, dialog, "thailand", /Bangkok/);
-    const starts = dialog.getByLabel(/^Starts$/);
+    const starts = dialog.getByLabel(/^Starts( \(optional\))?$/);
     await starts.fill("2027-03-02T06:30");
     // The zone is said under the time: it is not the business's.
     await expect(dialog.getByTestId("new-startsAt-zone")).toHaveText("Bangkok time");

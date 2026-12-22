@@ -44,7 +44,11 @@ import { CreatePersonDialog } from "../components/people/create-person-dialog.ts
 import { usePagePoint } from "../components/places/page-point.ts";
 import { PlaceTabs, usePlaceTabsShown } from "../components/places/place-tabs.tsx";
 import { useProductName } from "../components/product-name.ts";
-import { ReviewButton, ReviewProvider } from "../components/review/review-mode.tsx";
+import {
+  ReviewButton,
+  ReviewProvider,
+  useReviewAvailable,
+} from "../components/review/review-mode.tsx";
 import { FixedRoleLayout } from "../components/screens/fixed-role-shell.tsx";
 import { readMyScreens } from "../components/screens/screens.tsx";
 import { ShortcutSheet } from "../components/shortcut-sheet.tsx";
@@ -368,6 +372,8 @@ function FullFrame() {
   // The business's name across the top, else the deployment's label (the frame's).
   const settings = useOp("settings.get", {}, { staleTime: 60_000 });
   const userMenu = <UserMenu principal={principal} signOutUrl={signOutUrl} />;
+  // Only for whoever may review: the bar keeps a slot for what it is given, drawn or not.
+  const review = useReviewAvailable() ? <ReviewButton /> : undefined;
   return (
     <SliceFrame
       businessName={settings.data?.orgName}
@@ -379,7 +385,7 @@ function FullFrame() {
       end={
         isMobile
           ? {
-              review: <ReviewButton />,
+              review,
               notificationBell: <NotificationBell />,
               drawerFoot: (
                 <div className="flex flex-col gap-2 border-t border-sidebar-border p-2">
@@ -398,7 +404,7 @@ function FullFrame() {
               ),
               build: <BuildLink />,
               askAI: <AssistantButton />,
-              review: <ReviewButton />,
+              review,
               notificationBell: <NotificationBell />,
               userMenu,
             }

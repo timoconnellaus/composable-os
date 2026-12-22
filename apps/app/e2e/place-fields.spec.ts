@@ -37,11 +37,13 @@ test("an event in another time zone and country, picked by name", async ({ page 
   // The zone is found by its country's name, with its offset beside it.
   await pick(page, card, "Time zone", "thailand", /Bangkok/);
   await expect(card.getByRole("combobox", { name: /^Time zone:/ })).toContainText("GMT+7");
-  await pick(page, card, "Country (for tax)", "thai", /Thailand/);
+  // The tax address is one address field (ADR 1690): its country, region and postcode.
+  const address = card.getByRole("group", { name: /^Street address \(for tax\)/ });
+  await pick(page, address, "Country", "thai", /Thailand/);
   // Thailand has no list of regions the host checks: its region is typed.
-  await card.getByLabel("State or region (for tax)").fill("Chiang Mai");
+  await address.getByLabel("Region", { exact: true }).fill("Chiang Mai");
   // The postcode is checked as the host checks it, before saving.
-  const postcode = card.getByLabel("Postcode (for tax)");
+  const postcode = address.getByLabel("Postcode", { exact: true });
   await postcode.fill("5020");
   await expect(card).toContainText("A postcode in Thailand is 5 digits, like 10110");
   await postcode.fill("50200");

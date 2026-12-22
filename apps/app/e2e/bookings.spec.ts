@@ -257,7 +257,7 @@ test("staff book a walk-in into a class only staff book, paid at the desk", asyn
   const form = desk.getByRole("form", { name: "Book someone in" });
   await choose(form.getByLabel("Class"), new RegExp(klass.name));
   const given = unique("Walk");
-  await form.getByLabel(/Given name/).fill(given);
+  await form.getByLabel(/First name/).fill(given);
   await expect(form.getByLabel(/Paid at the desk/)).toBeChecked();
   await form.getByRole("button", { name: "Book walk-in" }).click();
   await expect(form.getByRole("status")).toHaveText("Booked in.");
@@ -817,7 +817,7 @@ test("an admin gives a coach the desk, and the coach books a walk-in", async ({
   await expect(front.getByText(klass.name).first()).toBeVisible();
   const form = front.getByRole("form", { name: "Book someone in" });
   await choose(form.getByLabel("Class"), new RegExp(klass.name));
-  await form.getByLabel(/Given name/).fill(unique("Walk"));
+  await form.getByLabel(/First name/).fill(unique("Walk"));
   await expect(form.getByLabel(/Paid at the desk/)).toBeChecked();
   await form.getByRole("button", { name: "Book walk-in" }).click();
   await expect(form.getByRole("status")).toHaveText("Booked in.");

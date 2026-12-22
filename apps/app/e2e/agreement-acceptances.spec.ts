@@ -248,7 +248,11 @@ test("staff email a copy of a child's paper form to the parent they pick (ADR 06
   const dialog = page.getByTestId("email-copy");
   await expect(dialog).toContainText("choose the parent or guardian");
   await expect(dialog).toContainText(parent.email);
-  await expect(dialog.getByRole("button", { name: "Send the copy" })).toBeDisabled();
+  // Sent with no one chosen, it says so at the field and sends nothing (ADR 1317: the button
+  // stays active).
+  await dialog.getByRole("button", { name: "Send the copy" }).click();
+  await expect(dialog).toContainText("Choose who to send it to");
+  await expect(dialog).toBeVisible();
   await dialog.getByRole("radio").first().click();
   await expect(dialog).toContainText(`It goes to ${parent.given}`);
   await dialog.getByRole("button", { name: "Send the copy" }).click();

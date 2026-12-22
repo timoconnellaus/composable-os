@@ -24,7 +24,9 @@ async function choose(
   label: string,
   option: string,
 ) {
-  await scope.getByRole("combobox", { name: new RegExp(`^${label}( \\*)?$`) }).click();
+  await scope
+    .getByRole("combobox", { name: new RegExp(`^${label}( \\*| \\(optional\\))?$`) })
+    .click();
   await page.getByRole("option", { name: option, exact: true }).click();
 }
 
@@ -39,7 +41,7 @@ test("create a deal, move it through stages, and see it on both timelines", asyn
   await page.getByRole("button", { name: "New deal" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel(/^Name( \*)?$/).fill(`Platform ${token}`);
-  await dialog.getByLabel(/^Value$/).fill("24000");
+  await dialog.getByLabel(/^Value( \(optional\))?$/).fill("24000");
   await choose(page, dialog, "Pipeline", "New business");
   await dialog.getByRole("button", { name: /^Organisation:/ }).click();
   await page.getByRole("combobox", { name: "Search for organisation" }).fill(token);
@@ -60,7 +62,7 @@ test("create a deal, move it through stages, and see it on both timelines", asyn
   await card.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Qualified needs Owner")).toBeVisible();
   // With an owner it moves.
-  await card.getByRole("combobox", { name: /^Owner$/ }).click();
+  await card.getByRole("combobox", { name: /^Owner( \(optional\))?$/ }).click();
   await page.getByRole("option").nth(1).click();
   await card.getByRole("button", { name: "Save" }).click();
   await expect(card.getByRole("button", { name: /Edit/ })).toBeVisible();
@@ -99,7 +101,7 @@ async function createDeal(page: Page, name: string, value: string): Promise<stri
   await page.getByRole("button", { name: "New deal" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel(/^Name( \*)?$/).fill(name);
-  await dialog.getByLabel(/^Value$/).fill(value);
+  await dialog.getByLabel(/^Value( \(optional\))?$/).fill(value);
   await dialog.getByRole("button", { name: "Create deal" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
   await expect(page.getByTestId("record-fields")).toContainText("New business");
