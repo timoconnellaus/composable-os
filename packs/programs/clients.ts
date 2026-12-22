@@ -1,4 +1,4 @@
-// A coach's clients (stage 101, ADR 1350): one person or a small group, the days they train, and
+// A coach's clients (stage 101, ADR 1360): one person or a small group, the days they train, and
 // where each session of their program falls. Pure: the tools (client-tools.ts) read and write the
 // records, and the screens read the same rules through the pack's client.
 //

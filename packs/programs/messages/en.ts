@@ -189,6 +189,9 @@ export const WORDS: Record<string, string> = {
   "gym.programs.clients.personN": "Person {n}",
   "gym.programs.clients.groupName": "Group name",
   "gym.programs.clients.notAdded": "The client was not added",
+  "gym.programs.clients.mayBeOnFile":
+    "Already on file: {names}. Choose them by typing their name above, or add a new person.",
+  "gym.programs.clients.addAnyway": "Add a new person",
   "gym.programs.clients.person": "Person",
   "gym.programs.clients.sessionsNotUpdated": "The sessions were not updated",
   "gym.programs.assignProgram": "Assign {program}",

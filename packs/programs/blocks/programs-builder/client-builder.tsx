@@ -1,4 +1,4 @@
-// A client's edge of the builder (stage 101, ADR 1350): a program written for one person, a small
+// A client's edge of the builder (stage 101, ADR 1360): a program written for one person, a small
 // group, or to reuse. Its sets carry kilograms. What a class's edge has and this one does not: a
 // class type under the title, "Same session every day", and the classes brought up to a new
 // version.

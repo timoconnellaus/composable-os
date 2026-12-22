@@ -158,7 +158,7 @@ The reasons are written elsewhere; read them, do not copy them here.
 - [ADR 1300](../../docs/adr/1300-the-class-program-builder.md): the class program builder: the
   gym's phases (Base, Build, Peak, Deload, Test), kinds of block, the set table, a coach's note no
   member sees, saved warm-ups.
-- [ADR 1350](../../docs/adr/1350-one-program-builder-clients-and-online-programs.md): one builder
+- [ADR 1360](../../docs/adr/1360-one-program-builder-clients-and-online-programs.md): one builder
   for a class's, a client's and an online program; a client record with training days, whose own
   program has no Publish; the next program lined up; when an online program starts (first day, one
   date, or counted from a date of the person's), with people waiting for a date.

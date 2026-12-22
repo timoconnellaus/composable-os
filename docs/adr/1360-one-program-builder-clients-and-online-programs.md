@@ -1,4 +1,4 @@
-# ADR 1350: One program builder; a coach's clients; when an online program starts
+# ADR 1360: One program builder; a coach's clients; when an online program starts
 
 Status: accepted, 2026-12-22 (the owner agreed every screen of the mock-ups and said "Yes, build
 both"; where the write-up listed a choice he had not answered, its recommendation is what was

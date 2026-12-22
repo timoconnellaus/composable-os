@@ -222,6 +222,22 @@ export type ProgramsOperations = {
     input: { givenName: string; familyName?: string | null };
     output: { id: string; displayName: string | null };
   };
+  /**
+   * A new person and the client record that names them, made together (ADR 0507). Refused with a
+   * conflict when they may be on file already (`details.rule`: `person_exists`,
+   * `possible_duplicates`, with `details.people`), unless `allowDuplicates`.
+   */
+  "person.createWith": {
+    kind: "mutation";
+    input: {
+      person: { givenName: string; familyName?: string };
+      object: string;
+      field: string;
+      values: Record<string, unknown>;
+      allowDuplicates?: boolean;
+    };
+    output: { personId: string; id: string };
+  };
   "record.get": { kind: "query"; input: { object: string; id: string }; output: RecordOut };
   "record.list": { kind: "query"; input: ListInput; output: Page };
   /** A customer's read of what they may see (the class types, ADR 0447). */
@@ -1637,7 +1653,7 @@ export const PROGRAMS_HOOKS_CALL = {
   useClients: ["x.programs.clients"],
   useClient: ["x.programs.clients"],
   useClientDid: ["x.programs.clientDid"],
-  useAddClient: ["record.create", "person.create"],
+  useAddClient: ["record.create", "person.createWith", "person.create", "record.update"],
   useUpdateClient: ["record.update", "x.programs.clientRefresh", "record.delete"],
   useClientProgram: ["x.programs.clientProgram", "record.delete"],
   useClientRefresh: ["x.programs.clientRefresh", "record.delete"],
@@ -2225,7 +2241,7 @@ function allProgramsHooks(
         isPending: unqueue.isPending || remove.isPending,
       };
     },
-    // A coach's clients (stage 101, ADR 1350).
+    // A coach's clients (stage 101, ADR 1360).
     /** Every client: their people, days, the program they are on and what is up next. */
     useClients() {
       return useQuery(api.query("x.programs.clients", {}));
@@ -2254,8 +2270,14 @@ function allProgramsHooks(
      */
     useAddClient() {
       const create = useMutation(api.mutation("record.create"));
+      const withPerson = useMutation(api.mutation("person.createWith"));
       const person = useMutation(api.mutation("person.create"));
+      const update = useMutation(api.mutation("record.update"));
       return {
+        /**
+         * `allowDuplicates` after the host answered that a new person may be on file already
+         * (a conflict, rule `possible_duplicates`) and the coach said they are someone else.
+         */
         mutateAsync: async (input: {
           people: readonly (
             | { id: string; name: string }
@@ -2263,33 +2285,52 @@ function allProgramsHooks(
           )[];
           name?: string | undefined;
           days: readonly number[];
-        }) => {
-          const ids: string[] = [];
-          const names: string[] = [];
-          for (const who of input.people) {
-            if ("id" in who) {
-              ids.push(who.id);
-              names.push(who.name);
-              continue;
-            }
-            const family = who.familyName?.trim();
-            const made = await person.mutateAsync({
-              givenName: who.givenName.trim(),
-              ...(family ? { familyName: family } : {}),
+          allowDuplicates?: boolean;
+        }): Promise<{ id: string }> => {
+          const onFile = input.people.filter((p) => "id" in p);
+          const fresh = input.people
+            .filter((p) => !("id" in p))
+            .map((p) => {
+              const family = p.familyName?.trim();
+              return { givenName: p.givenName.trim(), ...(family ? { familyName: family } : {}) };
             });
-            ids.push(made.id);
-            names.push([who.givenName.trim(), family].filter(Boolean).join(" "));
+          const names = [
+            ...onFile.map((p) => p.name),
+            ...fresh.map((p) => [p.givenName, p.familyName].filter(Boolean).join(" ")),
+          ];
+          const values = {
+            name: input.name?.trim() || (names.length === 1 ? names[0] : groupName(names)),
+            days: dayKeys(input.days),
+          };
+          const ids = onFile.map((p) => p.id);
+          const [first, ...rest] = fresh;
+          if (!first) {
+            return create.mutateAsync({ object: CLIENT, values: { ...values, people: ids } });
           }
-          return create.mutateAsync({
+          // The new person and the client are made together (person.createWith, ADR 0507): the
+          // host checks for someone already on file first, and a refusal leaves no one behind.
+          const made = await withPerson.mutateAsync({
+            person: first,
             object: CLIENT,
-            values: {
-              name: input.name?.trim() || (names.length === 1 ? names[0] : groupName(names)),
-              people: ids,
-              days: dayKeys(input.days),
-            },
+            field: "people",
+            values: { ...values, people: ids },
+            ...(input.allowDuplicates ? { allowDuplicates: true } : {}),
           });
+          // A small group's other new people follow, onto the client that now exists.
+          if (rest.length) {
+            const more: string[] = [];
+            for (const who of rest) more.push((await person.mutateAsync(who)).id);
+            await update.mutateAsync({
+              object: CLIENT,
+              id: made.id,
+              values: { people: [...ids, made.personId, ...more] },
+            });
+          }
+          return { id: made.id };
         },
-        isPending: create.isPending || person.isPending,
+        },
+        isPending:
+          create.isPending || withPerson.isPending || person.isPending || update.isPending,
       };
     },
     /**
@@ -2369,7 +2410,7 @@ function allProgramsHooks(
         isPending: undo.isPending || refresh.isPending || remove.isPending,
       };
     },
-    // The gym's online programs (stage 101, ADR 1350).
+    // The gym's online programs (stage 101, ADR 1360).
     /** Every online program: its length, when people start, and its people by week. */
     useOnlinePrograms() {
       return useQuery(api.query("x.programs.onlineList", {}));

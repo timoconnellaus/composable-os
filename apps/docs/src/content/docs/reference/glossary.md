@@ -4703,7 +4703,7 @@ _Avoid_: programme, plan (alone), workout, program text, shorthand
 
 A person, or a small group, that a coach writes programs for: who they are, the days they train and
 their coach. A client's own program has no Publish: saving it changes their sessions that are not
-yet done. The next program is lined up to start the day after the current one ends (ADR 1350).
+yet done. The next program is lined up to start the day after the current one ends (ADR 1360).
 _Avoid_: PT client (on screens), customer, assignee
 
 ### Start rule
@@ -4713,7 +4713,7 @@ _Avoid_: PT client (on screens), customer, assignee
 When an online program starts for a person: their first day, one date for everyone, or a number of
 days or weeks before or after a date of theirs (when they joined, got the program, finished another
 program, or a date of their own such as a competition). A person whose date is not known yet waits
-(ADR 1350).
+(ADR 1360).
 _Avoid_: schedule (alone), offset, anchor
 
 ### Phase

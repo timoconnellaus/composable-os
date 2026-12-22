@@ -201,7 +201,7 @@ export function ProgramWorkspace({
 type View = "sessions" | "weeks" | "history";
 
 /**
- * The open program, in the one builder every kind of program has (stage 101, ADR 1350): the
+ * The open program, in the one builder every kind of program has (stage 101, ADR 1360): the
  * working copy is read here and handed to the edge its kind has (a class's, a client's or an
  * online program's), which draws the shared page (program-page.tsx).
  */

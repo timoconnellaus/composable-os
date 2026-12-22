@@ -291,7 +291,7 @@ export default defineExtension({
           to: "bookings.classtype",
           description: "The class a class program is written for.",
         },
-        // A client's own program (stage 101, ADR 1350): one person's or a small group's. It has no
+        // A client's own program (stage 101, ADR 1360): one person's or a small group's. It has no
         // Publish: a change reaches the sessions its people have not done yet.
         client: {
           type: "relation",
@@ -342,7 +342,7 @@ export default defineExtension({
             "A class program: every class of the week runs session 1, whatever number its " +
             "timetable line names.",
         },
-        // When each person starts an online program (stage 101, ADR 1350). Not part of what is
+        // When each person starts an online program (stage 101, ADR 1360). Not part of what is
         // published: it is a setting of how the program is run, changed on the Online screen.
         starts: {
           type: "select",
@@ -438,7 +438,7 @@ export default defineExtension({
       unique: [{ fields: ["importKey"] }],
       indexes: [["kind"], ["person"], ["classType"], ["library"], ["client"]],
     },
-    // A coach's client (stage 101, ADR 1350): one person, or a small group that trains together
+    // A coach's client (stage 101, ADR 1360): one person, or a small group that trains together
     // on one program. The training days are the client's, never the program's: with none, their
     // sessions are numbered and done in order.
     client: {
@@ -489,9 +489,9 @@ export default defineExtension({
           step: 1,
           description: "How many sessions a week a new program of theirs starts with.",
         },
-        coach: { type: "user", label: "Coach", description: "Who writes their programs." },
       },
-      indexes: [["coach"]],
+      // Who looks after a client is the host's link on their program (`assignment.coach`, its
+      // `team`, ADR 0831): the client record keeps no coach of its own.
     },
     // A date kept for a person (stage 101): a competition, a holiday. An online program may start
     // so long before or after it.
@@ -1380,7 +1380,7 @@ export default defineExtension({
     classNext,
     classRefresh,
     classUnqueue,
-    // A coach's clients (stage 101, ADR 1350).
+    // A coach's clients (stage 101, ADR 1360).
     clients,
     clientProgram,
     clientRefresh,

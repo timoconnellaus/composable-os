@@ -17,7 +17,8 @@ export const personCreateWith = defineOperation({
   name: "person.createWith",
   description:
     "Create a new person and one record of an extension object that points at them (its " +
-    "`field`, a relation to person), in one batch: if the record is refused (for example a " +
+    "`field`, a relation to person; one that holds many keeps the ids given in values and adds " +
+    "the new person), in one batch: if the record is refused (for example a " +
     "booking into a full class), the person is not created either. The platform's duplicate " +
     "check runs first: an email that already belongs to a live person is refused (conflict, " +
     "rule person_exists, naming them), and possible duplicates (same name, same phone…) are " +
@@ -72,7 +73,14 @@ export const personCreateWith = defineOperation({
     }
     // The record's own relations are checked now (the person is not stored until the batch).
     const { [input.field]: _given, ...rest } = input.values;
-    await checkRecordValues(ctx, object, rest, "update");
+    await checkRecordValues(
+      ctx,
+      object,
+      relation.options?.many && Array.isArray(_given) && _given.length
+        ? { ...rest, [input.field]: _given }
+        : rest,
+      "update",
+    );
     // Its handler only queues writes, and returns the person it made (no afterCommit).
     const person = (await personCreate.handler(input.person, ctx)) as {
       id: string;
@@ -86,7 +94,10 @@ export const personCreateWith = defineOperation({
           ? { [object.titleField]: person.displayName }
           : {}),
         ...rest,
-        [input.field]: person.id,
+        // A field that holds many (a small group) keeps the people already given, then the new one.
+        [input.field]: relation.options?.many
+          ? [...(Array.isArray(_given) ? _given.map(String) : []), person.id]
+          : person.id,
       },
       { checkReferences: false },
     );

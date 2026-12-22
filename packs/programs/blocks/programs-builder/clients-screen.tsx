@@ -1,4 +1,4 @@
-// The coach's clients (stage 101, ADR 1350): each client's days, program and next session in a
+// The coach's clients (stage 101, ADR 1360): each client's days, program and next session in a
 // list, and a client's panel beside it: the days they train, the program they are on with the
 // next one waiting, and their sessions, planned and done. A client's program opens in the builder
 // a class's does; what is the client's own is at its edge (client-builder.tsx).
@@ -17,6 +17,7 @@ import {
 import { t } from "@composable-os/pack-programs/messages";
 import { PlusIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Alert, AlertAction, AlertDescription } from "../ui-alert/alert.tsx";
 import { Avatar, AvatarFallback, AvatarGroup } from "../ui-avatar/avatar.tsx";
 import { Button } from "../ui-button/button.tsx";
 import {
@@ -626,12 +627,15 @@ function AddClient({
   const [name, setName] = useState("");
   const [days, setDays] = useState<number[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
+  // Who the host says a new person may be (person.createWith's refusal), until the coach answers.
+  const [onFile, setOnFile] = useState<string[] | null>(null);
   const add = programs.useAddClient();
   const ready = people.every((p) => p.onFile || p.givenName.trim());
-  const save = async () => {
+  const save = async (allowDuplicates = false) => {
     if (!ready || add.isPending) return;
     try {
       const made = await add.mutateAsync({
+        ...(allowDuplicates ? { allowDuplicates: true } : {}),
         people: people.map((p) =>
           p.onFile
             ? p.onFile
@@ -644,8 +648,17 @@ function AddClient({
       setName("");
       setDays([]);
       setProblem(null);
+      setOnFile(null);
       onAdded(made.id);
     } catch (error) {
+      const details = (error as { details?: { rule?: string; people?: { title: string }[] } })
+        .details;
+      if (details?.rule === "possible_duplicates" && details.people?.length) {
+        setProblem(null);
+        setOnFile(details.people.map((p) => p.title));
+        return;
+      }
+      setOnFile(null);
       setProblem((error as { message?: string }).message ?? t("gym.programs.clients.notAdded"));
     }
   };
@@ -711,6 +724,18 @@ function AddClient({
           </ToggleGroup>
         </Field>
         {problem ? <FieldError>{problem}</FieldError> : null}
+        {onFile ? (
+          <Alert data-cos="part:programs.clients.add.onFile">
+            <AlertDescription>
+              {t("gym.programs.clients.mayBeOnFile", { names: onFile.join(", ") })}
+            </AlertDescription>
+            <AlertAction>
+              <Button variant="outline" size="sm" onClick={() => void save(true)}>
+                {t("gym.programs.clients.addAnyway")}
+              </Button>
+            </AlertAction>
+          </Alert>
+        ) : null}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("gym.programs.cancel")}

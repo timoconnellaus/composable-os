@@ -1,4 +1,4 @@
-// The tools of a coach's clients (stage 101, ADR 1350): a client's program started or lined up
+// The tools of a coach's clients (stage 101, ADR 1360): a client's program started or lined up
 // next, its sessions kept up with the program as it is changed, and the list a coach reads.
 //
 // A client's program has no Publish: its people's sessions that are not done follow the working

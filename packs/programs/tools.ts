@@ -500,7 +500,7 @@ export const assign = defineTool({
     if (startLevel === "test") {
       throw new OpsCallError("invalid_input", TEST_START_PROBLEM.message);
     }
-    // An online program starts when it says (stage 101, ADR 1350): the day they get it (the date
+    // An online program starts when it says (stage 101, ADR 1360): the day they get it (the date
     // given), one date for everyone, or so long before or after a date of theirs. Someone who
     // joins part-way begins at the week everyone is on (`fromWeek`).
     let fromWeek = 1;

@@ -1,4 +1,4 @@
-// The tools of the gym's online programs (stage 101, ADR 1350): the list a coach reads, a date
+// The tools of the gym's online programs (stage 101, ADR 1360): the list a coach reads, a date
 // kept for a person, and the people who were waiting for a date started once they have it.
 //
 // When each person starts is the program's setting (online.ts), applied where a person is given

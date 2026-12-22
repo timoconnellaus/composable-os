@@ -1,4 +1,4 @@
-// Stage 101 in the real host (ADR 1350): when a person starts an online program. Their first day,
+// Stage 101 in the real host (ADR 1360): when a person starts an online program. Their first day,
 // one date for everyone (a late joiner begins at the week everyone is on), or so long before or
 // after a date of theirs; someone whose date is not known waits, and starts once it is kept.
 import type { ActingUser, CustomerPrincipal } from "@composable-os/core";

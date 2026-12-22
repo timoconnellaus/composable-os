@@ -1,4 +1,4 @@
-// Stage 101 in the real host (ADR 1350): a coach's client, one person or a small group. Their
+// Stage 101 in the real host (ADR 1360): a coach's client, one person or a small group. Their
 // program has no Publish: its sessions that are not done follow the program as it is changed, on
 // the client's training days; the next program is lined up after it and can be taken back; the
 // coach reads what each person did beside what was planned.
@@ -356,5 +356,45 @@ describe("a small group", () => {
     ]);
     // Up next is the first session nobody has done.
     expect(client?.upNext).toMatchObject({ week: 1, position: 1 });
+  });
+});
+
+describe("a client added with a person who is not on file", () => {
+  it("person.createWith makes the person and the client together, keeping the people already given", async () => {
+    const made = await run<{ personId: string; id: string }>(
+      "person.createWith",
+      {
+        person: { givenName: "Dee", familyName: "Newcombe" },
+        object: CLIENT,
+        field: "people",
+        values: { name: "Bo and Dee", people: [b.personId], days: ["tue"] },
+      },
+      staff(admin),
+    );
+    const client = await run<Row>("record.get", { object: CLIENT, id: made.id }, staff(admin));
+    expect(client.values).toMatchObject({
+      name: "Bo and Dee",
+      people: [b.personId, made.personId],
+      days: ["tue"],
+    });
+  });
+
+  it("refuses someone who may be on file already, and leaves no client behind", async () => {
+    const before = await run<{ items: Row[] }>("record.list", { object: CLIENT }, staff(admin));
+    const refused = await refusal(
+      run(
+        "person.createWith",
+        {
+          person: { givenName: "Dee", familyName: "Newcombe" },
+          object: CLIENT,
+          field: "people",
+          values: { name: "Dee Newcombe", people: [] },
+        },
+        staff(admin),
+      ),
+    );
+    expect(refused).toMatchObject({ code: "conflict" });
+    const after = await run<{ items: Row[] }>("record.list", { object: CLIENT }, staff(admin));
+    expect(after.items).toHaveLength(before.items.length);
   });
 });

@@ -2983,7 +2983,7 @@ class program builder is redesigned (stage 93 step 21, ADR 1300): the gym's phas
 strip of weeks with looped repeats, cards that open, block kinds, a reorder view, the whole program
 as a grid, saving as you go with Publish, one undo, and the same on a phone. A client's and an
 online program open that same builder, which reads what differs from its edge
-([ADR 1350](adr/1350-one-program-builder-clients-and-online-programs.md), stage 101): a client
+([ADR 1360](adr/1360-one-program-builder-clients-and-online-programs.md), stage 101): a client
 record (`programs.client`) with training days, a save that reaches the sessions not yet done, the
 next program lined up; and an online program's start rule, applied in `x.programs.assign`, with a
 person whose date is not known yet waiting.

@@ -6,7 +6,7 @@ Read first: [`AGENTS.md`](../../AGENTS.md), [`CONTEXT.md`](../../CONTEXT.md),
 [1280](../adr/1280-online-programs-and-membership-access.md),
 [1290](../adr/1290-class-programs-follow-the-timetable.md),
 [1300](../adr/1300-the-class-program-builder.md) and
-[1350](../adr/1350-one-program-builder-clients-and-online-programs.md); the skill `product-gym`;
+[1350](../adr/1360-one-program-builder-clients-and-online-programs.md); the skill `product-gym`;
 code: `packs/programs`, `packs/courses`, `products/gym/product.ts`. The agreed pictures are the
 mock-ups in `.kim/mockups/gym/client-programs/` and `.kim/mockups/gym/online-programs/`; the
 write-up with the owner's decisions is
@@ -74,7 +74,7 @@ starts, who is on it, what follows it, and a page that sells it.
 ## Status
 
 Built on the owner's instruction of 2026-12-22, on branch `timoconnellaus/programs-build`; not
-reviewed. The decisions are [ADR 1350](../adr/1350-one-program-builder-clients-and-online-programs.md).
+reviewed. The decisions are [ADR 1360](../adr/1360-one-program-builder-clients-and-online-programs.md).
 
 - **Step 1** — built — commit c07799a3c — One builder for class, client and online programs; kilograms; a session named on its tab
 

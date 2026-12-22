@@ -1,5 +1,5 @@
 // A class program's edge of the builder (stage 93 step 21, ADR 1300; split from the page in stage
-// 101, ADR 1350): the class it runs for and when under the title, "Same session every day", no
+// 101, ADR 1360): the class it runs for and when under the title, "Same session every day", no
 // kilograms, and after Publish the classes that run it brought up to the new version.
 
 import { monthName } from "@composable-os/client";

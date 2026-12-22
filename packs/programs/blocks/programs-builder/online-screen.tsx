@@ -1,4 +1,4 @@
-// The gym's online programs (stage 101, ADR 1350): each one's length, when people start, how it is
+// The gym's online programs (stage 101, ADR 1360): each one's length, when people start, how it is
 // offered and how many people are on it, in a list; and a program's panel beside it: how it is
 // offered, when each person starts (their first day, one date, or so long before or after a date
 // of theirs), its people week by week, and the program they go on to. The program itself opens

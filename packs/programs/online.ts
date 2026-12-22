@@ -1,4 +1,4 @@
-// When a person starts an online program (stage 101, ADR 1350). Pure: the tools read the dates and
+// When a person starts an online program (stage 101, ADR 1360). Pure: the tools read the dates and
 // write the sessions, and the Online screen words the same rule through the pack's client.
 //
 // A program starts on each person's first day (the day they get it), on one date for everyone, or

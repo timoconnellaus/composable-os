@@ -380,7 +380,7 @@ and the real builder does. The session name field is off for the class page in t
 ## What the build did (22 Dec)
 
 Built on branch `timoconnellaus/programs-build` as stage 101
-(`docs/stages/101-programs-for-clients-and-online.md`, ADR 1350). The spec's Status says what each
+(`docs/stages/101-programs-for-clients-and-online.md`, ADR 1360). The spec's Status says what each
 step built and what it left out.
 
 Built: the one builder for all three; kilograms in a person's program; a session named on its tab;

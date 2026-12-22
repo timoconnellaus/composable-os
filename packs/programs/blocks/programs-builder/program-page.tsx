@@ -1,5 +1,5 @@
 // The program builder (stage 93 step 21, ADR 1300; one builder for every kind of program since
-// stage 101, ADR 1350): the session screen of a program, an Editor (docs/screen-standards.md). Its
+// stage 101, ADR 1360): the session screen of a program, an Editor (docs/screen-standards.md). Its
 // header names the week and session, says whether the working copy is saved, and holds undo, redo,
 // the reorder view (⇅), Publish with its count of changes, the whole program and ⋯ (versions). Under
 // it the phase strip (a tile a week, repeats striped with ↻) and the week's session tabs, then
