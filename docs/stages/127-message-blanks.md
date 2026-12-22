@@ -23,6 +23,16 @@ read. No interview has been held and nothing here is decided. It asks the owner 
 until the status says "spec agreed". ADR 1470 is kept for the decision and is written when the
 owner agrees; `CONTEXT.md` and `docs/architecture.md` change then too.
 
+## Picking this up
+
+1. The owner reads the eight questions at the end and the mockups, in an interview
+   (`skills/design-screens`). Pushback on a screen is redrawn with
+   `node .kim/mockups/message-blanks/draw.cjs`.
+2. Once agreed: the status line here becomes "spec agreed", ADR 1470 is written, and `CONTEXT.md`
+   gets **Message blank** and **Prepared message** (and Saved reply's and Journey's entries name
+   them). `docs/architecture.md` gets the two declarations.
+3. The frames are drawn in FigCraft and agreed, then step 1 is built.
+
 ## Goal
 
 A business changes the words of the messages its staff send, and the words still fill themselves
@@ -55,7 +65,7 @@ message.
   `{business}`, `{record}` (the title of the record the signal came from), `{member}` for a
   guardian, `{site:/path}` and `{unsubscribe}`. The spec promised "a plan's or class type's name"
   as a slot and left it for later, because core cannot name a pack's field.
-- **The inbox's auto-acknowledgement** has the same kind of fixed list.
+- **The inbox's auto-acknowledgement** (stage 36) takes fixed slots only.
 - **A conversation knows its record.** `core_conversation` has `about_object` and `about_id`
   (`conversation.setAbout`).
 - **The Tradies designs draw a filled message a person sends**: the text asking a tenant for a
@@ -293,7 +303,8 @@ All in the registry, with zod schemas and a model-facing description. Audience `
 Screens follow [`docs/ui-rules.md`](../ui-rules.md) and
 [`docs/screen-standards.md`](../screen-standards.md). The mockups are drawn in the Tradies theme
 at 1280 and 390 (each has a `-phone` file), light, on the shell and stylesheets of the Jobs
-settings mockup (`.kim/mockups/trade/jobs-settings/`). They are mockups for the owner's interview: the FigCraft frames are drawn and agreed after it
+settings mockup (`.kim/mockups/trade/jobs-settings/`), by `draw.cjs` beside them. They are mockups
+for the owner's interview: the FigCraft frames are drawn and agreed after it
 ([`design/README.md`](../../design/README.md)), and nothing is built before that.
 
 | Mockup | Screen kind | What it shows |
@@ -307,8 +318,8 @@ Rules applied: U6 (no "field", "slot", "variable" or "template" on a screen: a b
 its label is the thing it holds), U13 (a blank has one label everywhere it is offered), U38 (a
 label read alone names the thing: "Day of the visit"), U39 (the trade's words: "work order",
 "tenant", "arrival window"), U41 (the words pass `avoid-ai-writing`), U11 and S3 (the preview says
-what customers will read before the save). The words on the mockups and this spec were run through the
-skill's detector on 2026-12-22 and came back clean; the owner has not read them yet.
+what customers will read before the save). The words on the mockups and this spec were run through
+the skill's detector on 2026-12-22 and came back clean; the owner has not read them yet.
 
 ## Privacy and safety
 
@@ -368,8 +379,8 @@ skill's detector on 2026-12-22 and came back clean; the owner has not read them 
 
 ## Dependencies
 
-- "A product's own words" (ADR 0980 decision 5 as ADR 1002 changed it), being built on
-  `cloud/product-words`: the labels of blanks and a product's message words use it.
+- "A product's own words" (ADR 0980 decision 5 as ADR 1002 changed it), being built on a branch of
+  its own: the labels of blanks and a product's message words use it.
 - Stage 30's text a person sends, for the Tradies text to go anywhere. Email works without it.
 - The Jobs pack's work-order screens (`apps/screens/waiting/jobs/`), which are drawn and wait.
 
