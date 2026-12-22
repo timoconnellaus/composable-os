@@ -4,11 +4,6 @@
 // bytes, as they always were; each row carries its object and record id, so a query filters by
 // object in SQL.
 //
-// A query sets pgvector's iterative scan for itself (issue #923): with it off (pgvector 0.8's
-// default, the fleet's box), a filtered query the planner answers from the HNSW index reads the
-// nearest `hnsw.ef_search` (40) rows and filters after, so it comes back short, or empty, while
-// matching rows exist.
-//
 // The table is in the client's schema, so a client's vectors are reached only through its own
 // handle (one schema per client, ADR 1310 decision 11), and erase, export and the box's backups
 // cover them with the rest of its rows.
@@ -71,45 +66,15 @@ function vectorText(values: readonly number[]): string {
   return `[${values.join(",")}]`;
 }
 
-/**
- * A query's own setting, transaction-local, so it never depends on the server's default (off in
- * pgvector 0.8, `strict_order` in 1.0): the HNSW index reads on until a filtered query has its
- * rows (or `hnsw.max_scan_tuples`). `relaxed_order` finds more of the true nearest than
- * `strict_order` and is faster (the stage 71 spike); its rows can come a little out of order, so
- * the query sorts them again.
- */
-const ITERATIVE_SCAN = "SELECT set_config('hnsw.iterative_scan', 'relaxed_order', true)";
-
-/**
- * The Postgres handle's module, loaded only when a query runs: it reaches `pg`, which the docs'
- * extraction of core's operations must not load (as `loadQuerySql`, operations/query.ts).
- */
-type PostgresModule = typeof import("@composable-os/db/postgres");
-function loadPostgres(): Promise<PostgresModule> {
-  return import("@composable-os/db/postgres");
-}
-
-interface NearestRow {
+interface VectorRow {
   vector_id: string;
   object_type: string;
   record_id: string;
   distance: number | string;
 }
 
-/**
- * The nearest rows to `$1`, at most `$2`, of the objects in `$3` when `filtered`. The objects are
- * one array the planner reads, so it knows how many rows the filter keeps and takes the exact
- * path (the B-tree on the object, then a sort) for a rare object and the HNSW index for a common
- * one. The inner query is materialised and sorted again outside: the index's relaxed order is
- * then exact.
- */
-const nearestSql = (filtered: boolean) => `WITH nearest AS MATERIALIZED (
-    SELECT vector_id, object_type, record_id, embedding <=> CAST($1 AS vector) AS distance
-    FROM core_vectors${filtered ? " WHERE object_type = ANY(CAST($3 AS text[]))" : ""}
-    ORDER BY embedding <=> CAST($1 AS vector), vector_id
-    LIMIT $2
-  )
-  SELECT vector_id, object_type, record_id, distance FROM nearest ORDER BY distance, vector_id`;
+/** The settings a query runs with: pgvector's iterative index scan (pgvector 0.8). */
+const ITERATIVE_SCAN = { "hnsw.iterative_scan": "strict_order" } as const;
 
 /**
  * `core_vectors` through pgvector, over the client's handle. A query filters by object in SQL
@@ -156,21 +121,26 @@ export function pgvectorStore(db: CrmDb): VectorStore {
       const limit = Math.max(0, Math.min(Math.floor(topK), MAX_VECTOR_MATCHES));
       if (!limit) return [];
       const target = vectorText(vector);
-      const filtered = Boolean(objects?.length);
-      const statement = {
-        sql: nearestSql(filtered),
-        parameters: filtered ? [target, limit, objects] : [target, limit],
-      };
-      const { postgresPlaceOf, runReadOnlyUnit } = await loadPostgres();
-      // The handle's `query` keeps its place through a wrapper that spreads the handle.
-      const place = postgresPlaceOf(db.query) ?? postgresPlaceOf(db);
-      if (!place) throw new Error("pgvectorStore needs a Postgres handle");
-      // One unit, so one transaction: the setting, then the query that reads under it.
-      const [, result] = await runReadOnlyUnit(place, [
-        { sql: ITERATIVE_SCAN, parameters: [] },
-        statement,
-      ]);
-      const rows = (result?.rows ?? []) as NearestRow[];
+      // The objects are one array the planner reads, so it knows how many rows the filter keeps:
+      // a rare object's rows are read by the B-tree on the object and sorted exactly, and only a
+      // common one goes to the HNSW index. A list hidden in JSON looked like half the table, so
+      // every filtered query took the index, and a rare object past `hnsw.max_scan_tuples`
+      // (20,000) of nearer rows still found none.
+      const filter = objects?.length
+        ? sql`WHERE object_type = ANY(CAST(${objects} AS text[]))`
+        : sql``;
+      const query = sql<VectorRow>`SELECT vector_id, object_type, record_id,
+          embedding <=> CAST(${target} AS vector) AS distance
+        FROM core_vectors ${filter}
+        ORDER BY embedding <=> CAST(${target} AS vector), vector_id
+        LIMIT ${limit}`.compile(db.query);
+      // Filtered on the HNSW index, pgvector reads ef_search (40) candidates and then filters
+      // them, unless its iterative scan is on (off by default in 0.8): a filter on one object
+      // whose rows are not among the nearest 40 found fewer than asked, or none (issue #923).
+      // `strict_order` keeps scanning until the limit is filled, in exact distance order.
+      const rows = db.readWithSettings
+        ? await db.readWithSettings<VectorRow>(ITERATIVE_SCAN, query)
+        : (await db.query.executeQuery(query)).rows;
       return rows.map((row) => ({
         vectorId: row.vector_id,
         score: 1 - Number(row.distance),

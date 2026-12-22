@@ -7,6 +7,7 @@
     "use-edit-in-place.ts",
     "use-forget-on-leave.ts",
     "use-mobile.ts",
+    "use-return-focus.ts",
     "LICENSE"
   ],
   "dependsOn": [],
