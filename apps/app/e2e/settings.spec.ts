@@ -48,7 +48,7 @@ test("Settings: your business by place, people and access, the platform, and you
 
   // Platform: what is installed, by its new name; its old URL still opens it.
   await open(page, "/settings");
-  await main.getByTestId("settings-installed-features").click();
+  await main.getByTestId("settings-platform-installedFeatures").click();
   await expect(page).toHaveURL(/\/settings\/extensions$/);
   await expect(page.getByRole("heading", { level: 1, name: "Installed features" })).toBeVisible();
   await open(page, "/settings");

@@ -85,7 +85,7 @@ export function SavedTexts({
   const open = chosen === NEW || current !== null;
 
   return (
-    <div className={cn("grid gap-6 md:grid-cols-2", className)} data-testid="saved-texts">
+    <div className={cn("grid gap-6 md:grid-cols-2", className)} data-cos="block:texts.saved">
       <div className="grid content-start gap-2">
         <div>
           <Button type="button" size="sm" onClick={() => setChosen(NEW)}>

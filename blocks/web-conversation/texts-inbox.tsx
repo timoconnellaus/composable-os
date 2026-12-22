@@ -50,7 +50,7 @@ export function TextsInbox({
   return (
     <div
       className={cn("flex min-h-0 flex-1 overflow-hidden rounded-md border", className)}
-      data-testid="texts-inbox"
+      data-cos="list:texts.people"
     >
       <div
         className={cn(
@@ -156,7 +156,7 @@ function People({
               person.id === open && "bg-accent",
             )}
             aria-current={person.id === open ? "true" : undefined}
-            data-testid="text-person"
+            data-cos="row:texts.person"
             onClick={() => onOpen(person.id)}
           >
             <Avatar className="size-8">

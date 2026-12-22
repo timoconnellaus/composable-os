@@ -73,14 +73,18 @@ discount.
 
 1. **A campaign code.** `draftDiscount` with a name, a percentage and a `code`; check it with
    `discounts`; `activateDiscount` makes it live. A guest types the code at checkout and pays the
-   discounted price.
+   discounted price. A discount that could never apply is not made live, and the answer says what
+   it lacks: the percentage, amount or set price its kind needs, the organisation or tag it is
+   for, or a last day on or after its first.
 2. **A members' price.** `draftDiscount` with `automatic`, `who: members`, a set price and
    `appliesTo` drop-in classes; once live, a signed-in member's drop-in costs that price and a guest
    using their address pays the full one.
 3. **Codes for a newsletter.** Draft a discount with no code, make it live, then `generateCodes`
    (up to 500 a batch, written 50 at a time) and keep the list it answers with. `codeBatches` shows
    how many were made, still work and were used; `voidBatch` stops a batch, and `voidCodes` (a
-   person at the screen) the codes typed in. No codes are made for an ended discount.
+   person at the screen) the codes typed in. No codes are made for an ended discount. A batch made
+   without a name is named for when it was made, with a number after it when that name is taken,
+   so two batches made in the same minute stay two.
 4. **Stop it.** `pauseDiscount` until it is made live again, or `endDiscount` for good. Orders
    already started keep their deal.
 5. **See what it did.** `discounts` lists each discount's uses and the money it took off; the Offers

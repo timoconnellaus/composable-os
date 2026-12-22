@@ -35,6 +35,11 @@ function run(cmd, args, options) {
   return new Promise((resolve) => {
     const child = spawn(cmd, args, { ...options, stdio: ["ignore", "pipe", "pipe"] });
     let out = "";
+    // Read as text, not as bytes joined chunk by chunk: a character of several bytes (the "…" in
+    // a description) that falls across two chunks would otherwise arrive as two broken halves,
+    // and the contract would read as stale.
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
     child.stdout.on("data", (d) => {
       out += d;
     });

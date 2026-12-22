@@ -181,7 +181,7 @@ export function PersonTexts({
   }
 
   return (
-    <Chat className={className} data-testid="person-texts">
+    <Chat className={className} data-cos="block:texts.person">
       {head && (
         <ConversationHead
           name={person.name}

@@ -365,7 +365,8 @@
       "language": "react",
       "name": "DataTable",
       "source": "packages/ui/src/components/data-table.tsx",
-      "template": "<DataTable selectable={selectable} heads={heads} rows={rows} selectionBar={…} />"
+      "template": "<DataTable selectable={selectable} heads={heads} rows={rows} selectionBar={…} />",
+      "notes": "Semantics: Checkbox=props"
     },
     {
       "component": "DataTableCell",
@@ -908,7 +909,8 @@
           "chosen": "chosen",
           "blocked": "blocked"
         }
-      }
+      },
+      "notes": "Semantics: root=label"
     },
     {
       "component": "OutlineBody",
@@ -1111,7 +1113,8 @@
           "picked": "picked",
           "left out": "left out"
         }
-      }
+      },
+      "notes": "Semantics: Checkbox=props"
     },
     {
       "component": "Picker",
@@ -2044,7 +2047,7 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/slice-shell",
       "name": "TopBar",
-      "template": "<TopBar businessName={businessName} sidebarTrigger={…} links={…} search={…} build={…} askAI={…} notificationBell={…} userMenu={…} />",
+      "template": "<TopBar businessName={businessName} sidebarTrigger={…} links={…} search={…} build={…} askAI={…} review={…} notificationBell={…} userMenu={…} />",
       "source": "packages/ui/src/components/slice-shell.tsx"
     },
     {

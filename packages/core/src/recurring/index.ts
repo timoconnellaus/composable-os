@@ -32,7 +32,7 @@ import {
   type RecurringUnit,
   WEEKDAYS,
 } from "@composable-os/sdk";
-import { sortedJson } from "../ai/sorted-json.ts";
+import { sameJson } from "../ai/sorted-json.ts";
 import { addDaysToDate } from "../automations/cron.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
@@ -595,8 +595,6 @@ function closuresOf(object: string): RecurringDefinition[] {
   );
 }
 
-const same = (a: unknown, b: unknown) => sortedJson(a ?? null) === sortedJson(b ?? null);
-
 /** The fields of a generated record its series sets as one: its time, its end and its zone. */
 function timeFieldsOf(def: RecurringDefinition): string[] {
   return [def.into.starts, def.into.ends, def.into.zone].filter((f): f is string => Boolean(f));
@@ -687,7 +685,7 @@ export async function generatedRecordEdited(
   const defs = seriesObjectsOf(object.name).map((o) => o.recurring as RecurringDefinition);
   if (!defs.length) return {};
   const stateField = object.states?.field;
-  const differs = (f: string) => !same(before[f], after[f]);
+  const differs = (f: string) => !sameJson(before[f], after[f]);
   const changedFlag = (def: RecurringDefinition | undefined) => {
     const changed = def?.into.changed ?? defs.find((d) => d.into.changed)?.into.changed;
     return changed && before[changed] !== true ? { [changed]: true } : {};
@@ -723,7 +721,13 @@ export async function generatedRecordEdited(
   const series = await seriesValuesOf(ctx, seriesObject, occurrence.series_id);
   for (const field of copied) {
     const source = def.copy[field] as string;
-    writeException(ctx, object.name, id, field, !(series && same(after[field], series[source])));
+    writeException(
+      ctx,
+      object.name,
+      id,
+      field,
+      !(series && sameJson(after[field], series[source])),
+    );
   }
   return {};
 }
@@ -852,7 +856,7 @@ export async function followSeries(
   const reattached = occurrence.edited_at !== null;
   const kept: string[] = [];
   if (reattached) {
-    const moved = timeFieldsOf(def).filter((f) => !same(record[f], wanted[f]));
+    const moved = timeFieldsOf(def).filter((f) => !sameJson(record[f], wanted[f]));
     // Compared with the series as it is now: a record dated before a `recurring.change { from }`
     // kept the old time, so it reads as moved too (ADR 0620, a stated limit: no series history).
     if (moved.length) {
@@ -874,7 +878,7 @@ export async function followSeries(
     for (const f of copied) {
       if (named.includes(f)) continue;
       // Not named: kept as its own where it differs, and no exception left where it does not.
-      const differs = !same(record[f], wanted[f]);
+      const differs = !sameJson(record[f], wanted[f]);
       writeException(ctx, object.name, id, f, differs);
       if (differs) kept.push(f);
     }
@@ -883,7 +887,7 @@ export async function followSeries(
   const values: Record<string, unknown> = {};
   for (const f of named) {
     writeException(ctx, object.name, id, f, false);
-    if (!same(record[f], wanted[f])) values[f] = wanted[f] ?? null;
+    if (!sameJson(record[f], wanted[f])) values[f] = wanted[f] ?? null;
   }
   // Places are never set below what is claimed (capacity's own rule): kept at the claimed.
   const places = object.capacity?.places;
@@ -906,7 +910,7 @@ export async function followSeries(
       seriesObject.name,
       occurrence.series_id,
       series,
-      Object.keys(values).filter((f) => same(values[f], wanted[f] ?? null)),
+      Object.keys(values).filter((f) => sameJson(values[f], wanted[f] ?? null)),
     );
     await records().update(ctx, object, id, values, { by: "host", copied: sources });
   }
@@ -1001,7 +1005,7 @@ export async function seriesChanged(
     ...Object.values(def.copy),
     ...(def.ended ? [def.ended.field] : []),
   ].filter((f): f is string => typeof f === "string");
-  const changed = options.trashed || watched.some((f) => !same(before[f], after[f]));
+  const changed = options.trashed || watched.some((f) => !sameJson(before[f], after[f]));
   await guardSeries(ctx, object.name, id);
   ctx.write(armSeriesStatement(object.name, id, ctx.now, ctx.now));
   noteSeriesBump(ctx, object.name, id);
@@ -1100,12 +1104,12 @@ export async function seriesChanged(
     // The series now gives a kept field the record's own value: indistinguishable from following
     // it, so the exception goes (as when a person sets it back by hand).
     for (const f of kept ?? []) {
-      if (Object.hasOwn(wanted, f) && same(record[f], wanted[f])) {
+      if (Object.hasOwn(wanted, f) && sameJson(record[f], wanted[f])) {
         writeException(ctx, generated.name, row.record_id, f, false);
       }
     }
     const values = Object.fromEntries(
-      Object.entries(wanted).filter(([f, v]) => !kept?.has(f) && !same(record[f], v)),
+      Object.entries(wanted).filter(([f, v]) => !kept?.has(f) && !sameJson(record[f], v)),
     );
     // Places are never set below what is claimed (capacity's own rule): kept at the claimed.
     const places = generated.capacity?.places;

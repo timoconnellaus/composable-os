@@ -21,6 +21,7 @@ import {
   openIntegrations,
   sentMail,
 } from "./integration-helpers.ts";
+import { byName } from "./names.ts";
 
 async function op<T>(request: APIRequestContext, name: string, input: unknown): Promise<T> {
   const response = await request.post(`/api/v1/op/${name}`, {
@@ -320,16 +321,20 @@ test("a coach builds a class program and publishes it", async ({ page }) => {
   await builder.getByLabel("Program name").press("Enter");
   await expect(builder.getByTestId("week-tile")).toHaveCount(1);
   await expect(builder.getByTestId("session-pill")).toHaveCount(1);
-  // A block of rounds, its first exercise found by typing.
-  await builder.getByRole("button", { name: "Block", exact: true }).click();
-  await builder.getByTestId("block-kinds").getByRole("button", { name: "Rounds" }).click();
-  await builder.getByLabel("Search exercises").fill(rowName);
-  await builder.getByRole("option", { name: rowName }).click();
+  // Its first exercise found by typing in the Add box (stage 100), then its block made rounds.
+  await builder.getByRole("button", { name: "Add", exact: true }).click();
+  const palette = byName(builder, "part:programs.addPalette");
+  // Enter straight after typing: it waits for what is found, and adds the exercise.
+  await palette.getByRole("combobox").fill(rowName);
+  await palette.getByRole("combobox").press("Enter");
   const card = builder.getByTestId("class-card").first();
   await expect(card).toContainText(rowName);
-  await expect(builder.getByTestId("class-block").first()).toContainText("A");
-  // The card opens on its sets.
-  await card.getByRole("button", { name: `A1 ${rowName}` }).click();
+  await expect(byName(builder, "part:programs.block").first()).toContainText("A");
+  await builder.getByRole("button", { name: `More for ${rowName}` }).click();
+  await page.getByRole("menuitem", { name: "Kind" }).click();
+  await page.getByRole("menuitem", { name: "Rounds" }).click();
+  await expect(byName(builder, "part:programs.block").first()).toContainText("3 rounds");
+  // The card shows its sets, never a summary to open.
   await expect(card.getByTestId("set-table")).toBeVisible();
   // A class program carries no load (ADR 1300), not even for a lifted exercise.
   await expect(card.getByRole("columnheader", { name: "Load" })).toHaveCount(0);
@@ -679,6 +684,11 @@ async function memberLogsTheirSession(
   const history = memberPage.getByTestId("session-history");
   const past = history.getByTestId("past-session").first();
   await expect(past.getByTestId("sets-done")).toHaveText("1 of 1 sets");
+  // Its date as a reader sees it (the display helper's "8 Feb 2028"), not the stored 2028-02-08.
+  await expect(past.getByRole("button", { name: /Press/ })).toContainText(
+    /\d{1,2} [A-Z][a-z]{2} \d{4}/,
+  );
+  await expect(past).not.toContainText(/\d{4}-\d{2}-\d{2}/);
   await past.getByRole("button", { name: /Press/ }).click();
   const pastSet = past.getByTestId("past-set").first();
   await expect(pastSet.getByTestId("past-set-done")).toHaveText("7 reps @ 20 kg · RPE 8.5");

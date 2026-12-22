@@ -1,7 +1,7 @@
-// The day by crew (stage 96 step 3; by crew since stage 104 step 7, ADR 1381): the day's visits in
-// one column per crew on them (and per person on no crew), placed by the clock, with the hours down
-// the side and a line at now. On a phone, one crew's day at a time, chosen above. A column is
-// headed with the crew's name and who is on its visits that day.
+// Day by person (stage 96 step 3): the day's visits in one column per person on them, placed by the
+// clock, with the hours down the side and a line at now; a visit with several people is in each of
+// their columns. On a phone, one person's day at a time, chosen above. (Their van, in the column's
+// head, waits for equipment to say which vehicle is with whom.)
 // The page is generated from the design (day-view.tsx); the day itself is drawn here, by hand from
 // the design's draft, as it places visits by time.
 //
@@ -17,9 +17,6 @@ import {
   formatMinuteOfDay,
 } from "@composable-os/client";
 import {
-  type CrewRun,
-  crewRunsOfDay,
-  crewsOf,
   type DayVisit,
   type JobsHooks,
   type Run,
@@ -151,7 +148,7 @@ export function RunList({
   now = null,
   onOpen,
 }: {
-  run: CrewRun | undefined;
+  run: Run | undefined;
   zone: string;
   now?: string | null;
   onOpen?: (visit: DayVisit) => void;
@@ -162,7 +159,7 @@ export function RunList({
       <RunHead
         className="self-stretch"
         crew={crewNames(run)}
-        van={run.name ?? ""}
+        van=""
         licence={kindsOf(run)}
         start={startOf(run, zone)}
       />
@@ -196,8 +193,7 @@ export function ScheduleDay({
 }: {
   rostering: Hooks;
   /** With the Jobs hooks, a visit pressed opens the Move a visit sheet. */
-  jobs?: Pick<JobsHooks, "useVisits" | "useMoveVisit"> &
-    Partial<Pick<JobsHooks, "useCrews" | "useCrewMembers">>;
+  jobs?: Pick<JobsHooks, "useVisits" | "useMoveVisit">;
   /** A visit moved in the sheet: the page says so, with its undo. */
   onMoved?: (moved: Moved) => void;
   /** The date to open on; today in the business's zone by default. */
@@ -218,16 +214,11 @@ export function ScheduleDay({
     { from: date, to: date ? addDays(date, 1) : date, zone: zoneNow },
     date !== "",
   );
-  const teams = jobs?.useCrews?.();
-  const members = jobs?.useCrewMembers?.();
   if (me.isPending) return <p aria-busy="true">Loading the day…</p>;
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   if (week.error) return <FieldError>{rosterRefusal(week.error).message}</FieldError>;
   const zone = week.data?.zone ?? me.data.zone;
-  const runs = crewRunsOfDay(
-    week.data ? runsOfDay(week.data as { shifts: Shift[]; zone: string }, date) : [],
-    crewsOf(teams?.data?.items ?? [], members?.data?.items ?? []),
-  );
+  const runs = week.data ? runsOfDay(week.data as { shifts: Shift[]; zone: string }, date) : [];
   const now = date === me.data.today ? new Date().toISOString() : null;
   const shown = runs.find((r) => r.key === chosen) ?? runs[0];
   const book = onBook ? { onClick: onBook } : { disabled: true };
@@ -268,15 +259,15 @@ export function ScheduleDay({
         buttonPress={{ ...book, "aria-label": "Book a visit" }}
         runHeads={runs.map((run) => ({
           id: run.key,
-          // The crew's name, and who is on its visits today.
+          // The head leads with the person; their van waits for equipment.
           crew: crewNames(run),
-          van: run.name ?? "",
+          van: "",
           licence: kindsOf(run),
           start: startOf(run, zone),
         }))}
         toggleGroupItems={runs.map((run) => ({
           id: run.key,
-          person: run.name ?? crewNames(run),
+          person: crewNames(run),
           pressed: run.key === shown?.key,
           toggleGroupItemPress: { onClick: () => setChosen(run.key) },
         }))}

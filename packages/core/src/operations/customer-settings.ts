@@ -10,6 +10,7 @@ import { findPlanOnSale, forgetPlanOnSale, hasPlanOnSale } from "../customers/pl
 import {
   ACCOUNT_ATTENTION_DAYS_SETTING,
   attentionDaysSchema,
+  CUSTOMER_CALENDAR_NAMES_SETTING,
   CUSTOMER_EMAIL_CONNECTION_SETTING,
   CUSTOMER_ERASE_DUE_SETTING,
   CUSTOMER_SIGNUP_SETTING,
@@ -17,6 +18,7 @@ import {
   customerSignupModeSchema,
   eraseDueDaysSchema,
   loadAttentionDays,
+  loadCustomerCalendarNames,
   loadCustomerEmailConnection,
   loadCustomerSignup,
   loadCustomerSignupSubscribers,
@@ -54,6 +56,14 @@ const attentionDays = attentionDaysSchema.describe(
     "lists a pass about to expire with uses left and a free trial about to end (default 7, 1 " +
     "to 30).",
 );
+const calendarNames = z
+  .boolean()
+  .describe(
+    "Whether an event in a customer's private calendar feed carries the name of what they " +
+      "booked, such as the class type or the event (default true). False: every event is " +
+      "'Booking at' the business, for a business whose service names are sensitive on a shared " +
+      "calendar. Times and places still show.",
+  );
 const emailConnectionId = z
   .string()
   .min(1)
@@ -70,6 +80,7 @@ const customerSettings = z.object({
   startingSubscription,
   eraseDueDays,
   attentionDays,
+  calendarNames,
   emailConnectionId,
 });
 /** Whether sign-in codes go out at once through that connection now (ADR 0456). */
@@ -110,6 +121,7 @@ async function load(ctx: HandlerContext) {
     startingSubscription: await loadCustomerSignupSubscribers(ctx.db),
     eraseDueDays: await loadEraseDueDays(ctx.db),
     attentionDays: await loadAttentionDays(ctx.db),
+    calendarNames: await loadCustomerCalendarNames(ctx.db),
     emailConnectionId: await loadCustomerEmailConnection(ctx.db),
   };
 }
@@ -120,7 +132,8 @@ export const customerSettingsGet = defineOperation({
     "Get the customer account settings: whether customer sign-up is open or invite only, " +
     "whether anyone starting a subscription may sign in too (and whether a plan is on sale), " +
     "how many days staff have to action a deleted account's erase request, how many days ahead " +
-    "a customer's Needs your attention looks, which email " +
+    "a customer's Needs your attention looks, whether customers' calendar feeds show the " +
+    "names of what they booked, which email " +
     "connection the host's mail goes out from (or, on a host of many clients, its built-in " +
     "no-reply mail, hostMail), and whether sign-in codes go out through it now (signInMail: " +
     "not until its sign-in kind applies without review). Read-only.",
@@ -161,7 +174,9 @@ export const customerSettingsUpdate = defineOperation({
   description:
     "Change whether customer sign-up is open or invite only, whether anyone starting a " +
     "subscription may sign in too, the days staff have to action " +
-    "an erase request, the days ahead a customer's Needs your attention looks, or the email connection customer mail goes out from. Only what you " +
+    "an erase request, the days ahead a customer's Needs your attention looks, whether " +
+    "customers' calendar feeds show the names of what they booked, or the email connection " +
+    "customer mail goes out from. Only what you " +
     "pass changes. Admins only, and only a human can call it: " +
     "AI assistants, MCP clients, automations and extensions are refused.",
   input: z.object({
@@ -169,6 +184,7 @@ export const customerSettingsUpdate = defineOperation({
     startingSubscription: startingSubscription.optional(),
     eraseDueDays: eraseDueDays.optional(),
     attentionDays: attentionDays.optional(),
+    calendarNames: calendarNames.optional(),
     emailConnectionId: emailConnectionId.optional(),
   }),
   output: customerSettings.extend({ previous: customerSettings }),
@@ -182,11 +198,12 @@ export const customerSettingsUpdate = defineOperation({
       input.startingSubscription === undefined &&
       input.eraseDueDays === undefined &&
       input.attentionDays === undefined &&
+      input.calendarNames === undefined &&
       input.emailConnectionId === undefined
     ) {
       throw new ValidationError(
-        "Pass signup, startingSubscription, eraseDueDays, attentionDays, emailConnectionId or " +
-          "any of them",
+        "Pass signup, startingSubscription, eraseDueDays, attentionDays, calendarNames, " +
+          "emailConnectionId or any of them",
       );
     }
     if (input.emailConnectionId) {
@@ -204,6 +221,7 @@ export const customerSettingsUpdate = defineOperation({
       startingSubscription: input.startingSubscription ?? previous.startingSubscription,
       eraseDueDays: input.eraseDueDays ?? previous.eraseDueDays,
       attentionDays: input.attentionDays ?? previous.attentionDays,
+      calendarNames: input.calendarNames ?? previous.calendarNames,
       emailConnectionId:
         input.emailConnectionId === undefined
           ? previous.emailConnectionId
@@ -216,6 +234,7 @@ export const customerSettingsUpdate = defineOperation({
         | "startingSubscription"
         | "eraseDueDays"
         | "attentionDays"
+        | "calendarNames"
         | "emailConnectionId",
     ) => {
       const value = JSON.stringify(next[field]);
@@ -259,6 +278,9 @@ export const customerSettingsUpdate = defineOperation({
     if (input.eraseDueDays !== undefined) store(CUSTOMER_ERASE_DUE_SETTING, "eraseDueDays");
     if (input.attentionDays !== undefined) {
       store(ACCOUNT_ATTENTION_DAYS_SETTING, "attentionDays");
+    }
+    if (input.calendarNames !== undefined) {
+      store(CUSTOMER_CALENDAR_NAMES_SETTING, "calendarNames");
     }
     if (input.emailConnectionId !== undefined) {
       store(CUSTOMER_EMAIL_CONNECTION_SETTING, "emailConnectionId");

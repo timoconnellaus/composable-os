@@ -61,7 +61,7 @@ const shippedHost: ExtensionHost = {
   ...host,
   shipped: async () => [
     ...(await host.shipped()).filter((s) => !OURS.has(s.id)),
-    { id: "equipment", version: "0.2.0" },
+    { id: "equipment", version: "0.3.0" },
     { id: "programs", version: "0.1.0" },
     { id: "bookings", version: "0.1.0" },
   ],
@@ -377,6 +377,17 @@ describe("the Trash (ADR 0863)", () => {
     for (const id of [out, inService]) {
       expect((await refusal(get(ITEM, id))).code).toBe("not_found");
     }
+  });
+
+  // The host joins the item's name and the pack's suffix as they are ("Floor matsfault" before).
+  it('a reported fault left untitled is named after its item: "Floor mats fault"', async () => {
+    const id = await newItem("Floor mats");
+    const { faultId } = await run<{ faultId: string }>(
+      "x.equipment.reportFaultOnly",
+      { itemId: id, description: "Torn at one corner", severity: "worn" },
+      staff(member),
+    );
+    expect((await get(FAULT, faultId)).values.title).toBe("Floor mats fault");
   });
 
   it("an open fault is a manager's to Trash; a closed one anyone's", async () => {

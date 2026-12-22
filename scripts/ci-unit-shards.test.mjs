@@ -9,6 +9,7 @@ import {
   matrix,
   restShard,
   rootInputs,
+  runnerShards,
   SHARDS,
   turboArgs,
 } from "./ci-unit-shards.mjs";
@@ -219,4 +220,11 @@ test("a component with rules in it, or a server function, is not look-only", () 
     names: { blocks: "blocks" },
   });
   assert.ok(reached.includes("core"));
+});
+
+test("the runner is split in three unless CI asks for a whole number from 3 to 12", () => {
+  assert.equal(runnerShards(undefined), 3);
+  assert.equal(runnerShards(""), 3);
+  assert.equal(runnerShards("5"), 5);
+  for (const wrong of ["2", "13", "4.5", "many"]) assert.equal(runnerShards(wrong), 3);
 });

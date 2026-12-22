@@ -84,6 +84,13 @@ describe("plain functions", () => {
     expect(formatMoney(80000, "AUD")).toBe("$800.00");
     expect(minorFromInput("120.5")).toBe(12050);
     expect(minorFromInput("12,50")).toBe(1250);
+    // Commas in groups of three are thousands: 1,250 is never 1.25.
+    expect(minorFromInput("1,250")).toBe(125000);
+    expect(minorFromInput("1,250.50")).toBe(125050);
+    expect(minorFromInput("12,345,678")).toBe(1234567800);
+    expect(minorFromInput("12,000", "JPY")).toBe(12000);
+    expect(minorFromInput("1,5")).toBe(150);
+    expect(minorFromInput("1,25,0")).toBeNull();
     expect(minorFromInput("nope")).toBeNull();
     expect(minorFromInput("0")).toBeNull();
     expect(formatMoney(9000, "JPY")).toBe("¥9,000");

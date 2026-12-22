@@ -125,6 +125,8 @@ describe("tools from the registry (AC2)", () => {
       "content.search",
       "content.staffGet",
       "content.staffList",
+      // The organisation's time zone alone, a pack role's too (ADR 0402, amended 2026-12-22).
+      "settings.timezone",
       "today.get",
       "today.rows",
     ]);

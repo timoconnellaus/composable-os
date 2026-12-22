@@ -527,6 +527,16 @@ describe("receipts and replies", () => {
     expect(received[1]).toMatchObject({ body: "Second try" });
   });
 
+  it("half of an emoji in a reply is replaced, and a whole one is kept", async () => {
+    const to = number();
+    await webhook([{ type: "reply", from: to, text: "Yes \ud83d please \ud83d\udc4b \udc4b" }]);
+    expect(received).toHaveLength(1);
+    expect(received[0]).toMatchObject({ body: "Yes \ufffd please \ud83d\udc4b \ufffd" });
+    // A cut that leaves half of one (the stand-in keeps 1600 characters) is mended too.
+    await webhook([{ type: "reply", from: to, text: `${"a".repeat(1599)}\ud83d\udc4b` }]);
+    expect((received[1] as { body: string }).body).toBe(`${"a".repeat(1599)}\ufffd`);
+  });
+
   it("a reply delivered twice is passed on once; one with no words is not passed on", async () => {
     const to = number();
     const id = "evt_reply_twice";

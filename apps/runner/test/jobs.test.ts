@@ -436,6 +436,13 @@ describe("the job's stages and the host's facts (AC 1)", () => {
 });
 
 describe("visits and their crew (AC 2, 3, 4)", () => {
+  // The host joins the job's title and the pack's suffix as they are ("Smith kitchenvisit" before).
+  it('a visit booked with no title is named after its job: "Smith kitchen visit"', async () => {
+    const job = await newJob("Smith kitchen");
+    const visit = await newVisit(job.jobId, 9, 1);
+    expect((await get(VISIT, visit.visitId)).values.title).toBe("Smith kitchen visit");
+  });
+
   it("a visit booked with three crew moved by record.update moves all three; a clash refuses it whole naming the person", async () => {
     const job = await newJob("Three-person install");
     const visit = await newVisit(job.jobId, 3, 1, [crewA, crewB, crewC]);
@@ -519,53 +526,6 @@ describe("visits and their crew (AC 2, 3, 4)", () => {
       staff(member),
     );
     expect(again).toMatchObject({ visitId: booked.visitId, existing: true });
-  });
-
-  it("whole days with a clash on the second day book no day; without it, a visit a day under one span", async () => {
-    const busy = await newJob("Busy second day");
-    await newVisit(busy.jobId, 21, 1, [crewC]);
-    const job = await newJob("A week on one site");
-    const input = {
-      jobId: job.jobId,
-      visitTypeId: visitType,
-      days: [
-        { starts: at(20, 0), ends: at(20, 8) },
-        { starts: at(21, 0), ends: at(21, 8) },
-      ],
-      crew: [{ staffId: crewC.id }],
-      requestId: unique("req-days-"),
-    };
-    const refused = await refusal(run("x.jobs.bookDays", input, staff(member)));
-    expect(refused.code, refused.message).toBe("conflict");
-    const live = () =>
-      rawSql.all<{ n: number }>(
-        "SELECT count(*) AS n FROM rec_x_jobs_visit v WHERE v.job = ? AND v.state = 'booked'",
-        job.jobId,
-      );
-    expect(Number((await live())[0]?.n)).toBe(0);
-    // Sent again with someone free on both days: two whole days, one span, and once only.
-    const free = { ...input, crew: [{ staffId: crewA.id }] };
-    const booked = await run<{ span: string; existing: boolean; visits: { visitId: string }[] }>(
-      "x.jobs.bookDays",
-      free,
-      staff(member),
-    );
-    expect(booked.existing).toBe(false);
-    expect(booked.visits).toHaveLength(2);
-    for (const { visitId } of booked.visits) {
-      expect((await get(VISIT, visitId)).values).toMatchObject({
-        wholeDay: true,
-        span: booked.span,
-      });
-    }
-    const again = await run<{ existing: boolean; visits: { visitId: string }[] }>(
-      "x.jobs.bookDays",
-      free,
-      staff(member),
-    );
-    expect(again.existing).toBe(true);
-    expect(again.visits.map((v) => v.visitId)).toEqual(booked.visits.map((v) => v.visitId));
-    expect(Number((await live())[0]?.n)).toBe(2);
   });
 
   it("two people putting one person on two overlapping visits at once: exactly one succeeds", async () => {

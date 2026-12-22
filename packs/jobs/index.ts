@@ -38,18 +38,14 @@
 // notes wait for a field only some staff read (ADR 0756).
 // Lines are `billable` (step 8, ADR 0757): stage 35's invoices take approved lines, once.
 import { adopt, adoptAlongside, archetypes, defineExtension } from "@composable-os/sdk";
-import { SETTINGS } from "./settings.ts";
 import {
   addLine,
   addMaterial,
   approveLine,
   approveVariation,
   assignCrew,
-  bookDays,
   bookVisit,
   CREW,
-  CREW_MEMBER,
-  CREW_TEAM,
   cancelVisit,
   declineVariation,
   editLine,
@@ -66,7 +62,6 @@ import {
   myJob,
   myVisits,
   PLACE,
-  PRICE,
   PRICES,
   proposeVariation,
   recordAcceptance,
@@ -562,29 +557,6 @@ export default defineExtension({
           description: "Ticked off by each person on a visit of this type (a safety check).",
           personApproves: true,
         },
-        // The price list (stage 104 step 1): how work of this type is priced. No price is kept
-        // here, because a crew account reads visit types; a fixed price is its own record
-        // (`price`), which a crew account does not read.
-        pricing: {
-          type: "select",
-          label: "Priced by",
-          default: "callout",
-          description:
-            "How a job of this type is priced unless the office changes it on the job: the " +
-            "call-out fee then the hourly rate, the type's fixed price, or a quote first.",
-          options: [
-            { value: "callout", label: "Call-out, then by the hour" },
-            { value: "fixed", label: "Fixed price" },
-            { value: "quote", label: "Quote first" },
-          ],
-        },
-        doneBy: {
-          type: "text",
-          label: "Done by",
-          description:
-            "Who does it, where it takes a licence or a ticket (Gasfitter). Words only: who is " +
-            "qualified for a visit type is kept with the roster.",
-        },
       },
       seed: {
         siteVisit: { name: "Site visit", defaultMinutes: 60 },
@@ -600,7 +572,7 @@ export default defineExtension({
       label: "Visit",
       plural: "Visits",
       icon: "calendar-clock",
-      titleDefault: { from: ["job"], suffix: "visit" },
+      titleDefault: { from: ["job"], suffix: " visit" },
       description:
         "One booked time at a job's site, with its crew. Moving it moves everyone on it; it is " +
         "marked on the way, on site and done by the crew, or cancelled by the office.",
@@ -635,21 +607,6 @@ export default defineExtension({
             { value: "cancelled", label: "Cancelled", color: "gray" },
           ],
         },
-        wholeDay: {
-          type: "boolean",
-          label: "A whole day",
-          readOnly: true,
-          description:
-            "Booked for the working day, not a window: the schedule draws it across the day.",
-        },
-        span: {
-          type: "text",
-          label: "Booked together",
-          readOnly: true,
-          description:
-            "Shared by the visits of one booking over several days (set by bookDays): the " +
-            "schedule draws them as one bar. Each day can still be moved or cancelled alone.",
-        },
         requestKey: {
           type: "text",
           label: "Request key",
@@ -679,12 +636,12 @@ export default defineExtension({
             tools: ["markMissed"],
             final: true,
           },
-          // bookVisit and bookDays cancel a visit they just made when its crew cannot all be on it.
+          // bookVisit cancels a visit it just made when its crew cannot all be on it.
           {
             from: VISIT_OPEN,
             to: "cancelled",
             by: ["host"],
-            tools: ["cancelVisit", "bookVisit", "bookDays"],
+            tools: ["cancelVisit", "bookVisit"],
             final: true,
           },
         ],
@@ -699,8 +656,6 @@ export default defineExtension({
         "arrivalWindow",
         "crewNotes",
         "state",
-        "wholeDay",
-        "span",
         "requestKey",
       ],
     }),
@@ -1009,102 +964,6 @@ export default defineExtension({
         ],
       },
     },
-    // A type of work's fixed price (stage 104 step 1): one price a visit type, in the price list.
-    // Its own object and not a field of the visit type, which a crew account reads: the host
-    // hides by object, and no price reaches the crew.
-    price: {
-      label: "Fixed price",
-      plural: "Fixed prices",
-      icon: "tag",
-      titleField: "name",
-      byHand: { label: "New fixed price", fields: ["name", "visitType", "amount"] },
-      description:
-        "The price of a type of work that is charged at a fixed price (a gas appliance " +
-        "service, a ceiling fan install): one price for each visit type.",
-      navigation: "settings",
-      place: { key: "jobs" },
-      fields: {
-        name: {
-          type: "text",
-          label: "Name",
-          required: true,
-          description: "What is priced: usually the type of work's own name.",
-        },
-        visitType: {
-          type: "relation",
-          label: "Type of work",
-          to: "jobs.visittype",
-          required: true,
-        },
-        amount: {
-          type: "currency",
-          label: "Price",
-          required: true,
-          min: 0,
-          max: 10_000_000,
-          description: "In the base currency, before tax.",
-        },
-      },
-      unique: [{ fields: ["visitType"] }],
-    },
-    crewteam: {
-      label: "Crew",
-      plural: "Crews",
-      icon: "truck",
-      titleField: "name",
-      byHand: { label: "New crew", fields: ["name"] },
-      description:
-        "The people who usually go out together, named for their vehicle (Van 2) or, for " +
-        "someone who works alone, for the person. The schedule has a row for each. A visit is " +
-        "still booked to people: a crew only says who is offered together.",
-      navigation: "settings",
-      place: { key: "jobs" },
-      fields: {
-        name: {
-          type: "text",
-          label: "Name",
-          required: true,
-          description: "What the office calls it: the vehicle, or the person.",
-        },
-        vehicle: {
-          type: "text",
-          label: "Vehicle",
-          description: "Its registration or what it is, when the name does not say.",
-        },
-        sort: {
-          type: "number",
-          label: "Order",
-          min: 0,
-          max: 10_000,
-          description: "Where its row sits on the schedule: lowest first, then by name.",
-        },
-      },
-      unique: [{ fields: ["name"] }],
-    },
-    crewmember: {
-      label: "Crew member",
-      plural: "Crew members",
-      icon: "user",
-      titleField: "title",
-      titleDefault: { from: ["crew"], suffix: "member" },
-      description:
-        "One person usually on a crew. A person is usually on one crew; the one who leads it " +
-        "is who the customer deals with on the day.",
-      navigation: "settings",
-      place: { key: "jobs" },
-      fields: {
-        title: { type: "text", label: "Title" },
-        crew: { type: "relation", label: "Crew", to: "jobs.crewteam", required: true },
-        staff: { type: "user", label: "Who", required: true },
-        lead: {
-          type: "boolean",
-          label: "Leads the crew",
-          description: "Leads each visit the crew is booked on.",
-        },
-      },
-      unique: [{ fields: ["staff"] }],
-      indexes: [["crew"]],
-    },
     rate: {
       label: "Rate",
       plural: "Rates",
@@ -1218,32 +1077,6 @@ export default defineExtension({
       },
       order: 10,
     },
-    crewMembers: {
-      label: "Members",
-      on: CREW_TEAM,
-      tab: "members",
-      view: {
-        type: "table",
-        object: CREW_MEMBER,
-        relation: "crew",
-        columns: ["staff", "lead"],
-        sort: { field: "createdAt", direction: "asc" },
-      },
-      order: 10,
-    },
-    visitTypePrice: {
-      label: "Fixed price",
-      on: VISIT_TYPE,
-      tab: "price",
-      view: {
-        type: "table",
-        object: PRICE,
-        relation: "visitType",
-        columns: ["name", "amount"],
-        sort: { field: "createdAt", direction: "asc" },
-      },
-      order: 10,
-    },
     siteJobs: {
       label: "Jobs",
       on: SITE,
@@ -1285,15 +1118,12 @@ export default defineExtension({
     },
   },
   settingsPlace: "jobs",
-  // The pipeline a new job goes in (the staged archetype's), then how a trade business works
-  // (stage 104 step 1, settings.ts).
-  settings: { ...setup.settings, ...SETTINGS },
+  settings: setup.settings,
   tools: {
     enquire,
     jobSummary,
     recordAcceptance,
     bookVisit,
-    bookDays,
     moveVisit,
     cancelVisit,
     assignCrew,

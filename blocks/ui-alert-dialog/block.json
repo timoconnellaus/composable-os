@@ -9,6 +9,7 @@
   ],
   "dependsOn": [
     "ui-button",
+    "ui-hooks",
     "ui-utils"
   ],
   "packages": {

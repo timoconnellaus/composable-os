@@ -153,8 +153,6 @@ describe("the schedule's plain functions", () => {
       arrivalWindow: null,
       state: "booked",
       job: "job_1",
-      wholeDay: false,
-      span: null,
     });
   });
 
@@ -252,15 +250,10 @@ describe("hooks", () => {
   it("a client that reads but cannot schedule gets no booking or moving hooks", () => {
     const reader = ["record.list", "x.jobs.jobSummary"];
     const hooks = createJobsHooks(react, clientWith(reader)) as Record<string, unknown>;
-    // The rates and the fixed prices are lists too (stage 104 step 1).
     expect(Object.keys(hooks).sort()).toEqual([
-      "useCrewMembers",
-      "useCrews",
-      "useFixedPrices",
       "useJobStages",
       "useJobSummary",
       "useOpenJobs",
-      "useRates",
       "useVisitTypes",
       "useVisits",
     ]);

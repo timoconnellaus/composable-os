@@ -779,6 +779,8 @@ export const paymentsGatekeeper: Gatekeeper = {
     };
   },
 
+  configureReads: ["providers", "resourceUrl"],
+
   /**
    * The configurator (Settings, Integrations): the providers this deployment has, a provider's
    * resource URL, and the only way to set the business's Stripe keys, which are sealed and never

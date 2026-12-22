@@ -18,7 +18,7 @@
 // host of many, only on the client's own verified sender domains, read from the client's
 // environment (COS_SENDER_DOMAINS, the registry's verified rows) at bind, send and apply.
 
-import { agreementPdf } from "@composable-os/pdf";
+import { agreementPdf, invoicePdf } from "@composable-os/pdf";
 import {
   domainOf,
   parseDomainList,
@@ -48,6 +48,14 @@ import {
   buildDescription,
   sanitizeTitle,
 } from "../../../../../packages/gatekeeper-email-send/src/description.ts";
+import {
+  INVOICE_FILENAMES,
+  INVOICE_KIND,
+  invoicePdfValues,
+  invoiceSummary,
+  isHostInvoiceMail,
+  isInvoiceShaped,
+} from "../../../../../packages/gatekeeper-email-send/src/invoice.ts";
 import {
   AGREEMENT_KEY_PREFIX,
   HOST_PRIVATE_CLASSES,
@@ -149,7 +157,13 @@ const SCRUBBED_PREFIX = "scrubbed:";
 const COPY_KEY = /^agreement-copy:[A-Za-z0-9_]{1,80}$/;
 const SCRUBBED_SUBJECT = "[erased]";
 
-type SendKind = "send" | "sendInternal" | "sendSignIn" | "sendRoutine" | "sendAgreement";
+type SendKind =
+  | "send"
+  | "sendInternal"
+  | "sendSignIn"
+  | "sendRoutine"
+  | "sendAgreement"
+  | "sendInvoice";
 
 const KINDS: Record<
   SendKind,
@@ -163,6 +177,8 @@ const KINDS: Record<
   sendRoutine: { kind: ROUTINE_KIND, autoApprovable: false, internal: false },
   // The copy of a signed agreement (ADR 0645): the host's own mail, applied by its decision.
   sendAgreement: { kind: AGREEMENT_KIND, autoApprovable: false, internal: false },
+  // A quote or an invoice (ADR 1630): the host's own mail, applied by its decision.
+  sendInvoice: { kind: INVOICE_KIND, autoApprovable: false, internal: false },
 };
 
 /** What the journal keeps of one send while it waits. */
@@ -459,6 +475,7 @@ function describeSend(email: StoredEmail) {
     if (event.description) builder.verbatim("Calendar description", event.description);
   }
   if (message.agreement) builder.inline("Attachment", agreementSummary(message.agreement));
+  if (message.invoice) builder.inline("Attachment", invoiceSummary(message.invoice));
   return {
     title: sanitizeTitle(`Send email: ${message.subject}`),
     ...builder.finish(),
@@ -563,7 +580,7 @@ async function deliver(
       ...(message.replyTo ? { replyTo: message.replyTo } : {}),
       // Checked when it was queued: the host's routine mail's one-tap stop (ADR 0675).
       ...(message.listUnsubscribe ? { headers: unsubscribeHeaders(message.listUnsubscribe) } : {}),
-      ...(calendarsOf(message).length || message.agreement
+      ...(calendarsOf(message).length || message.agreement || message.invoice
         ? {
             attachments: [
               ...calendarAttachments(message, email.from, message.to),
@@ -575,6 +592,17 @@ async function deliver(
                       filename: AGREEMENT_FILENAME,
                       type: "application/pdf",
                       content: agreementPdf(message.agreement),
+                    },
+                  ]
+                : []),
+              // The quote or invoice, made here from the checked values (ADR 1630).
+              ...(message.invoice
+                ? [
+                    {
+                      disposition: "attachment" as const,
+                      filename: INVOICE_FILENAMES[message.invoice.kind],
+                      type: "application/pdf",
+                      content: invoicePdf(invoicePdfValues(message.invoice)),
                     },
                   ]
                 : []),
@@ -635,16 +663,25 @@ function emailSession(context: SessionContext): Session {
           );
         }
       }
-      const routine = parsed.agreement ? null : await hostRoutineMail(queue);
+      if (parsed.invoice) {
+        if (!isInvoiceShaped(parsed) || !(await isHostInvoiceMail(queue))) {
+          throw new TypeError(
+            "Invalid email: invoice is attached only by the host, to its email of a quote or an invoice.",
+          );
+        }
+      }
+      const routine = parsed.agreement || parsed.invoice ? null : await hostRoutineMail(queue);
       const kind: SendKind = parsed.agreement
         ? "sendAgreement"
-        : isSignInCodeMessage(parsed) && (await isHostSignInMail(queue))
-          ? "sendSignIn"
-          : routine && isRoutineShaped(parsed, routine.siteOrigin, routine.replyTo)
-            ? "sendRoutine"
-            : isInternal(parsed, context)
-              ? "sendInternal"
-              : "send";
+        : parsed.invoice
+          ? "sendInvoice"
+          : isSignInCodeMessage(parsed) && (await isHostSignInMail(queue))
+            ? "sendSignIn"
+            : routine && isRoutineShaped(parsed, routine.siteOrigin, routine.replyTo)
+              ? "sendRoutine"
+              : isInternal(parsed, context)
+                ? "sendInternal"
+                : "send";
       // The one-tap stop's headers (ADR 0675) only on the host's own routine mail.
       if (
         parsed.listUnsubscribe !== undefined &&
@@ -858,6 +895,8 @@ export const emailSendGatekeeper: Gatekeeper = {
       bindingName: "EMAIL_SEND",
     };
   },
+
+  configureReads: ["allowedDomains"],
 
   /** The sender configurator: the domains a sender may use here. */
   async configure(account, pattern, method) {

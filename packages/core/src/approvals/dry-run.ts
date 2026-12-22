@@ -5,7 +5,7 @@
 // to check `ctx.simulation`:
 //
 // - `write`, `recordChange`, `recordHostChange` and `postActivity` are collected or discarded
-//   (pipeline.ts);
+//   (pipeline/dry-run.ts);
 // - the database handle is read-only (`CrmDb.readOnly()`): a statement that is not a read is
 //   refused when it runs, and `pipeline.crm.batch` refuses;
 // - every other runtime on the context (`dryRunHosts` below; `CONTEXT_KEYS` classifies every key
@@ -55,7 +55,7 @@ type Host = Record<string, unknown>;
  * Every key of the handler context, classified. The type checker holds this to `HandlerContext`:
  * adding a key without classifying it here fails to compile, and every key classified `runtime`
  * must have an entry in `RUNTIMES`.
- * - `database`: replaced in a dry run by a read-only handle or a collector (pipeline.ts);
+ * - `database`: replaced in a dry run by a read-only handle or a collector (pipeline/dry-run.ts);
  * - `runtime`: guarded in a dry run (`dryRunHosts`);
  * - `data`: values and read-only lookups that cannot act.
  */

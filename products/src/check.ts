@@ -25,13 +25,16 @@
 //     demo that names (`{ $setup }`) what is not a record entry of the product's setup (stage 91
 //     Part G);
 //   - a theme that is not one of the product themes (`PRODUCT_THEMES`: never a client's brand);
+//   - a `build` that is not true or false (ADR 1420);
 //   - a product with no scenario (`products/<id>/scenarios/*.test.ts`) that is not on
 //     `SCENARIOS_PENDING`, and one on it that has one (stage 91 Part H);
 // and `checkHistory` refuses a pack that leaves a product without being retired, and a released
 // setup key reused for another kind or a released call changed, and a released part dropped
 // without `retiredFeatures` (stage 91).
+import { glossaryIssues } from "@composable-os/sdk/messages";
 import type { Catalog, PackFacts } from "./catalog.ts";
 import { CORE_PAGES, CORE_ROLE_KEYS, CORE_SCREEN_KEYS, coreRecordSections } from "./core-pages.ts";
+import { platformProblems } from "./platform-pages.ts";
 import {
   isProductTheme,
   itemRef,
@@ -185,6 +188,26 @@ function packOf(item: PlaceItem): string | null {
   return null;
 }
 
+/**
+ * What is wrong with a menu's `without` (ADR 1440): each names one of the host's own pages, once,
+ * and no place holds it.
+ */
+function withoutIssues(
+  menu: Pick<Menu, "without">,
+  catalog: Catalog,
+  held: (id: string) => boolean,
+): string[] {
+  const issues: string[] = [];
+  const seen = new Set<string>();
+  for (const id of menu.without ?? []) {
+    if (!catalog.corePages.includes(id)) issues.push(`core has no page "${id}"`);
+    else if (held(id)) issues.push(`${id} is both held and left out`);
+    if (seen.has(id)) issues.push(`${id} is left out twice`);
+    seen.add(id);
+  }
+  return issues;
+}
+
 /** What a `leaves` entry names exists, or why not. */
 function missingLeft(ref: string, catalog: Catalog): string | null {
   if (ref.includes("/")) return missing({ screen: ref }, catalog);
@@ -278,6 +301,11 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
   const listed = new Set(product.packs);
   const issue = (path: string, message: string) => issues.push({ path, message });
 
+  // Whether it has Build is yes or no (ADR 1420); left out, it has.
+  if (product.build !== undefined && typeof product.build !== "boolean") {
+    issue("build", "is true or false: whether a business of this product has Build");
+  }
+
   // Places: keys, labels, icons, and what each holds.
   const placeKeys = new Set<string>();
   /** Where each held thing is, for U2. A list is held once whatever view it opens on. */
@@ -289,6 +317,9 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
   };
   const heldKey = (item: PlaceItem): string =>
     "list" in item ? `list ${item.list}${item.view ? `@${item.view}` : ""}` : itemRef(item);
+
+  // Its glossary gives words only for the platform's terms, each for one and for other.
+  for (const message of glossaryIssues(product.glossary)) issue("glossary", message);
 
   // Its theme is one of the product themes (a client's own brand never is: ADR 1041).
   if (product.theme !== undefined && !isProductTheme(product.theme)) {
@@ -384,6 +415,9 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
     }
   }
 
+  // Settings → Platform: known pages, each once (ADR 1430).
+  for (const problem of platformProblems(menu.platform)) issue("platform", problem);
+
   // What is left to search.
   const left = new Set<string>();
   for (const ref of menu.leaves ?? []) {
@@ -392,6 +426,11 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
     if (why) issue(at, why);
     if (left.has(ref)) issue(at, `${ref} is left twice`);
     left.add(ref);
+  }
+
+  // The host's own pages this kind of business does not have (ADR 1440).
+  for (const issueOf of withoutIssues(menu, catalog, (id) => heldAt.has(`core ${id}`))) {
+    issue("without", issueOf);
   }
 
   // Covered packs: everything that suggests a place, every set-up list and the settings.
@@ -450,6 +489,32 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
           at,
           `retired pack ${pack} requires ${required}, which the product neither lists nor retires`,
         );
+      }
+    }
+  }
+
+  // Its own setup screen: words on every line, and a "Get started" item opens a list of a pack
+  // the product lists.
+  if (product.setupScreen !== undefined) {
+    const screen = product.setupScreen;
+    for (const key of ["title", "nameLabel", "nameMissing"] as const) {
+      if (typeof screen[key] !== "string" || !screen[key].trim()) {
+        issue(`setupScreen.${key}`, "a setup screen's words are words");
+      }
+    }
+    const seen = new Set<string>();
+    for (const item of screen.getStarted) {
+      const at = `setupScreen.getStarted.${item.key}`;
+      if (!PLACE_KEY_RE.test(item.key)) issue(at, `"${item.key}" is not a key (camelCase)`);
+      if (seen.has(item.key)) issue(at, `item "${item.key}" is listed twice`);
+      seen.add(item.key);
+      if (!item.label.trim() || !item.in.trim()) issue(at, "an item says what to do and where");
+      if ("list" in item.opens) {
+        const why = missing({ list: item.opens.list }, catalog);
+        if (why) issue(at, why);
+        else unlisted(splitList(item.opens.list)?.[0] ?? null, at);
+      } else if (item.opens.import !== "person" && item.opens.import !== "organisation") {
+        issue(at, "an import is of person or organisation");
       }
     }
   }
@@ -804,8 +869,16 @@ export function checkBespokeProduct(
 
   if (menu) issues.push(...checkSlices(menu));
 
+  for (const problem of platformProblems(menu?.platform)) issue("platform", problem);
+
   for (const ref of menu?.leaves ?? []) {
     known(ref.split(/[./]/)[0] ?? null, "leaves", () => missingLeft(ref, catalog));
+  }
+
+  if (menu) {
+    for (const issueOf of withoutIssues(menu, catalog, (id) => heldAt.has(`core ${id}`))) {
+      issue("without", issueOf);
+    }
   }
 
   for (const [object, tabs] of Object.entries(menu?.recordTabs ?? {})) {

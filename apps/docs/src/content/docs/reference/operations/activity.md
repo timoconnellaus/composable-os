@@ -90,6 +90,7 @@ Get one activity by id with its payload, author and linked records. Deleted acti
 | `files[].width` | integer or null | yes |   |   |
 | `files[].height` | integer or null | yes |   |   |
 | `files[].createdAt` | string | yes |   |   |
+| `sharedAt` | string |   |   |   |
 
 ## activity.getBody
 
@@ -181,6 +182,7 @@ List live activities across all records (the Activity feed), newest first by def
 | `items[].files[].width` | integer or null | yes |   |   |
 | `items[].files[].height` | integer or null | yes |   |   |
 | `items[].files[].createdAt` | string | yes |   |   |
+| `items[].sharedAt` | string |   |   |   |
 | `nextCursor` | string or null | yes |   |   |
 
 ## activity.listForRecord
@@ -247,6 +249,7 @@ A record's timeline: live activities linked to the record, newest first (by occu
 | `items[].files[].width` | integer or null | yes |   |   |
 | `items[].files[].height` | integer or null | yes |   |   |
 | `items[].files[].createdAt` | string | yes |   |   |
+| `items[].sharedAt` | string |   |   |   |
 | `nextCursor` | string or null | yes |   |   |
 
 ## activity.log
@@ -306,6 +309,7 @@ No fields.
 | `files[].width` | integer or null | yes |   |   |
 | `files[].height` | integer or null | yes |   |   |
 | `files[].createdAt` | string | yes |   |   |
+| `sharedAt` | string |   |   |   |
 
 ## activity.proposeNote
 
@@ -370,6 +374,7 @@ Propose a note on a record for the person to OK, instead of adding it straight a
 | `files[].width` | integer or null | yes |   |   |
 | `files[].height` | integer or null | yes |   |   |
 | `files[].createdAt` | string | yes |   |   |
+| `sharedAt` | string |   |   |   |
 
 ## activity.restore
 
@@ -430,6 +435,7 @@ Restore an activity from Trash, putting it back on its linked records' timelines
 | `files[].width` | integer or null | yes |   |   |
 | `files[].height` | integer or null | yes |   |   |
 | `files[].createdAt` | string | yes |   |   |
+| `sharedAt` | string |   |   |   |
 
 ## activity.setPrivate
 
@@ -493,6 +499,7 @@ Mark a synced email or meeting private (only you see it: it leaves everyone else
 | `files[].width` | integer or null | yes |   |   |
 | `files[].height` | integer or null | yes |   |   |
 | `files[].createdAt` | string | yes |   |   |
+| `sharedAt` | string |   |   |   |
 
 ## activity.update
 
@@ -565,3 +572,4 @@ Edit a note, email, call or meeting: subject, body, occurredAt, payload (validat
 | `files[].width` | integer or null | yes |   |   |
 | `files[].height` | integer or null | yes |   |   |
 | `files[].createdAt` | string | yes |   |   |
+| `sharedAt` | string |   |   |   |

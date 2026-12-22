@@ -149,7 +149,7 @@ Records that the customer accepted the work, on their word or a paper estimate, 
 
 ### bookVisit
 
-Books a visit to a job's site at a time, with its crew (each person a crew place, a shift on the roster). Name the people, or a crew (crewTeamId) for the people usually on it, or both. The end defaults to the visit type's usual length. Answers each crew member's warnings (away, not qualified for the visit type); if anyone would be in two places at once, nothing is booked and the refusal names them. An assistant's booking waits for a person. Pass requestId to make it safe to send again.
+Books a visit to a job's site at a time, with its crew (each person a crew place, a shift on the roster). The end defaults to the visit type's usual length. Answers each crew member's warnings (away, not qualified for the visit type); if anyone would be in two places at once, nothing is booked and the refusal names them. An assistant's booking waits for a person. Pass requestId to make it safe to send again.
 
 |  |  |
 | --- | --- |
@@ -172,7 +172,6 @@ Books a visit to a job's site at a time, with its crew (each person a crew place
 | `crew` | array of object |   | at most 10, default `[]` |   |
 | `crew[].staffId` | string | yes | min length 1, max length 64 |   |
 | `crew[].lead` | boolean |   |   |   |
-| `crewTeamId` | string |   | min length 1, max length 64 | A crew: the people usually on it go on the visit |
 | `requestId` | string |   | min length 8, max length 64 | A key the caller makes once per action and sends again on a retry (a phone with poor signal): the same request finds what the first made instead of making it twice |
 
 #### Output
@@ -191,51 +190,6 @@ Books a visit to a job's site at a time, with its crew (each person a crew place
 | `open` | object | yes |   |   |
 | `open.object` | `"jobs.visit"` | yes |   |   |
 | `open.id` | string | yes |   |   |
-
-### bookDays
-
-Books a job for whole days (a painter on one site for a week): one visit for each day given, each with the same crew, drawn on the schedule as one bar. Give each day's start and end (the working day). Name the people, or a crew (crewTeamId), or both. If anyone would be in two places at once on any of the days, nothing is booked and the refusal names them. A day can be moved or cancelled alone afterwards. An assistant's booking waits for a person. Pass requestId to make it safe to send again.
-
-|  |  |
-| --- | --- |
-| Risk | `write` |
-| Audiences | `staff` |
-| Permission | `jobs:schedule` |
-| Approval | a person approves anyone else's call (`personApproves`) |
-
-#### Input
-
-| Field | Type | Required | Limits | Description |
-| --- | --- | --- | --- | --- |
-| `jobId` | string | yes | min length 1, max length 64 |   |
-| `visitTypeId` | string | yes | min length 1, max length 64 |   |
-| `days` | array of object | yes | at least 1, at most 31 | Each working day's start and end, in date order |
-| `days[].starts` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` |   |
-| `days[].ends` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` |   |
-| `zone` | string |   | max length 64 | An IANA time zone; the deployment's if left out |
-| `crewNotes` | string |   | max length 2000 |   |
-| `crew` | array of object |   | at most 10, default `[]` |   |
-| `crew[].staffId` | string | yes | min length 1, max length 64 |   |
-| `crew[].lead` | boolean |   |   |   |
-| `crewTeamId` | string |   | min length 1, max length 64 | A crew: the people usually on it go on each day |
-| `requestId` | string | yes | min length 8, max length 64 |   |
-
-#### Output
-
-| Field | Type | Required | Limits | Description |
-| --- | --- | --- | --- | --- |
-| `span` | string | yes |   |   |
-| `existing` | boolean | yes |   |   |
-| `visits` | array of object | yes |   |   |
-| `visits[].visitId` | string | yes |   |   |
-| `visits[].starts` | string | yes |   |   |
-| `visits[].crew` | array of object | yes |   |   |
-| `visits[].crew[].id` | string | yes |   |   |
-| `visits[].crew[].staff` | string | yes |   |   |
-| `visits[].crew[].warnings` | array of object | yes |   |   |
-| `visits[].crew[].warnings[].code` | string | yes |   |   |
-| `visits[].crew[].warnings[].account` | string or null | yes |   |   |
-| `visits[].crew[].warnings[].message` | string | yes |   |   |
 
 ### moveVisit
 

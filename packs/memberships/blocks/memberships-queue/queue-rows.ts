@@ -4,6 +4,7 @@
 // a date or an amount.
 import { formatDay, formatMinor } from "@composable-os/client";
 import type { MembershipSubscription } from "@composable-os/pack-memberships/client";
+import { t } from "@composable-os/pack-memberships/messages";
 
 /** One person's row, as the view's rows take it. */
 export interface QueueRow {
@@ -27,7 +28,10 @@ const day = (iso: string | null | undefined) => formatDay(iso, { weekday: "short
 
 /** "$65 a week": one period's price, as the host gave it. */
 export function priceWords(sub: MembershipSubscription): string {
-  return `${formatMinor(sub.amount, sub.currency)} a ${sub.interval}` /* TODO-words */;
+  return t("gym.memberships.queue.price", {
+    price: formatMinor(sub.amount, sub.currency),
+    interval: sub.interval,
+  });
 }
 
 /** Which group a membership is in, or none when nothing about it needs anyone. */
@@ -47,18 +51,22 @@ export function groupOf(sub: MembershipSubscription): keyof QueueGroups | null {
 export function lineOf(sub: MembershipSubscription): string {
   switch (groupOf(sub)) {
     case "failed":
-      if (sub.actionUrl) return "Their bank asked them to confirm the payment." /* TODO-words */;
-      if (sub.state === "unpaid") return "Unpaid. Retries have stopped." /* TODO-words */;
+      if (sub.actionUrl) return t("gym.memberships.queue.askedToConfirm");
+      if (sub.state === "unpaid") return t("gym.memberships.queue.stoppedTrying");
       return sub.failingSince
-        ? `Payment failing since ${day(sub.failingSince)}.` /* TODO-words */
-        : "Payment failed." /* TODO-words */;
+        ? t("gym.memberships.queue.failedSince", { day: day(sub.failingSince) })
+        : t("gym.memberships.queue.failed");
     case "waiting":
-      return `Signed up ${day(sub.createdAt)}. Not paid.` /* TODO-words */;
+      return t("gym.memberships.queue.signedUpNotPaid", { day: day(sub.createdAt) });
     case "leaving":
-      return `Last day ${day(sub.cancelAt ?? sub.currentPeriodEnd)}.` /* TODO-words */;
+      return t("gym.memberships.queue.lastDay", {
+        day: day(sub.cancelAt ?? sub.currentPeriodEnd),
+      });
     case "paused": {
       const back = sub.change?.kind === "pause" ? sub.change.pauseUntil : null;
-      return back ? `Paused. Back ${day(back)}.` /* TODO-words */ : "Paused." /* TODO-words */;
+      return back
+        ? t("gym.memberships.queue.pausedBack", { day: day(back) })
+        : t("gym.memberships.queue.paused");
     }
     default:
       return "";

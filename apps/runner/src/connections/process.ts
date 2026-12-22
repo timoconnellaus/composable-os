@@ -67,8 +67,9 @@ export class ConnectionsProcess {
   #offered(env: Env, vendor: string): boolean {
     const gatekeeper = this.#gatekeepers.get(vendor);
     if (!gatekeeper) return false;
-    if (vendor === "fake") {
-      // Development and tests only, never on a host of many clients (ADR 0616).
+    if (vendor === "fake" || vendor === "accounting-fake") {
+      // Development and tests only, never on a host of many clients (ADR 0616). The fake books
+      // (stage 61, ADR 1660) go with the fake provider's switch.
       return (
         env.INTEGRATIONS_FAKE_PROVIDER === "true" &&
         clientOf(env) === null &&
@@ -81,7 +82,12 @@ export class ConnectionsProcess {
     // Receiving is a local part at the deployment's domain: on a host of many clients it would be
     // every client's, so it is offered on a host of one business only.
     if (vendor === "email") return clientOf(env) === null && !servesManyClients(this.#options.env);
-    return gatekeeper.offered?.(env as unknown as Record<string, string | undefined>) ?? true;
+    return (
+      gatekeeper.offered?.(
+        env as unknown as Record<string, string | undefined>,
+        this.#options.env as unknown as Record<string, string | undefined>,
+      ) ?? true
+    );
   }
 
   #gatekeeper(env: Env, vendor: string): Gatekeeper {
@@ -91,7 +97,7 @@ export class ConnectionsProcess {
       // A client with no verified sender domain is told why, in words it can act on.
       if (vendor === "email-send") throw new Error(NO_CLIENT_SENDER_DOMAINS);
       throw new Error(
-        vendor === "fake"
+        vendor === "fake" || vendor === "accounting-fake"
           ? "The fake provider is turned off"
           : `The ${vendor} gatekeeper is not available on this host yet`,
       );
@@ -176,7 +182,7 @@ export class ConnectionsProcess {
       case "supportedResources":
         return on((h) => h.supportedResources());
       case "configure":
-        return on((h) => h.configure(i.pattern, i.method, i.args ?? []));
+        return on((h) => h.configure(i.pattern, i.method, i.args ?? [], i.readsOnly === true));
       case "call":
         return on((h) =>
           h.call({ resource: i.resource, method: i.method, args: i.args ?? [], caller: i.caller }),

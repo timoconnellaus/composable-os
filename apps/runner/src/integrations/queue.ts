@@ -48,7 +48,17 @@ export type QueueCaller =
       // copy of a signed agreement (`callAsHost`, ADR 0645), the only queue that may attach one.
       // `accounting`: the sync's reads and entries on the connected books (`callAsHost`, ADR
       // 0881), the only queue a connection whose gatekeeper implements accounting opens.
-      purpose: "sync" | "webhook" | "payments" | "orders" | "probe" | "agreements" | "accounting";
+      // `invoices`: a quote's or an invoice's email (`callAsHost`, ADR 1630), the only queue
+      // that may attach the document.
+      purpose:
+        | "sync"
+        | "webhook"
+        | "payments"
+        | "orders"
+        | "probe"
+        | "agreements"
+        | "accounting"
+        | "invoices";
       user: ActingUser;
     }
   | {
@@ -519,14 +529,18 @@ export class HostQueue {
                   ? { surface: "system" as const, automationId: this.#caller.origin }
                   : this.#caller.purpose === "agreements"
                     ? { surface: "system" as const, automationId: "system.agreements" }
-                    : this.#caller.purpose === "accounting"
-                      ? // The sync's entries are composed by host code from host records: no AI
-                        // wrote them, so the outbound check never reads them (ADR 0881).
-                        { surface: "system" as const, automationId: "system.accounting" }
-                      : {
-                          surface: "automation" as const,
-                          automationId: `${this.#caller.purpose}:${host.connectionId}`,
-                        },
+                    : this.#caller.purpose === "invoices"
+                      ? // A quote's or an invoice's email is host code's words from the document:
+                        // no AI wrote it, so the outbound check never reads it (ADR 1630).
+                        { surface: "system" as const, automationId: "system.invoices" }
+                      : this.#caller.purpose === "accounting"
+                        ? // The sync's entries are composed by host code from host records: no AI
+                          // wrote them, so the outbound check never reads them (ADR 0881).
+                          { surface: "system" as const, automationId: "system.accounting" }
+                        : {
+                            surface: "automation" as const,
+                            automationId: `${this.#caller.purpose}:${host.connectionId}`,
+                          },
             };
     const submission: OutboundSubmission = {
       connectionId: host.connectionId,
@@ -549,6 +563,7 @@ export class HostQueue {
       ...(this.#caller.kind === "system" &&
       (this.#caller.purpose === "orders" ||
         this.#caller.purpose === "agreements" ||
+        this.#caller.purpose === "invoices" ||
         this.#caller.purpose === "accounting")
         ? { hostMessage: true }
         : {}),

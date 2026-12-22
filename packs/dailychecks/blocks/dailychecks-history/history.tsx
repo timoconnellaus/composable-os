@@ -12,12 +12,13 @@ import {
   dayRefusal,
   dayStateLabel,
   type HistoryDay,
+  historyEnd,
+  shownDay,
   stepsOf,
   tickLabel,
   timeIn,
-  todayIn,
 } from "@composable-os/pack-dailychecks/client";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
@@ -33,6 +34,9 @@ import {
 
 export type HistoryHooks = Pick<DailyChecksHooks, "useHistory" | "useDay">;
 
+/** A cell of a day on a phone: a line of its block, in the left column, free to wrap. */
+const STACKED = "max-md:col-start-1 max-md:block max-md:p-0 max-md:whitespace-normal";
+
 export function ChecklistHistory({
   dailychecks,
   locale = "en-AU",
@@ -44,13 +48,23 @@ export function ChecklistHistory({
   days?: number;
 }) {
   const id = useId();
-  // Today in the browser's zone: only a starting point for the dates shown; the host decides.
-  const [to, setTo] = useState(() => todayIn());
+  // The list ends on the day the person chose, or today in the business's zone. The zone is the
+  // host's (its answer names it) and is kept here, since an answer is not kept past its query;
+  // before the first answer the device's own date stands in.
+  const [picked, setPicked] = useState<string | null>(null);
+  const [zone, setZone] = useState<string | null>(null);
+  const to = historyEnd(picked, zone);
   const span = Math.min(Math.max(days, 1), 62);
   const from = addDays(to, -(span - 1));
   const answer = dailychecks.useHistory({ from, to });
-  const [open, setOpen] = useState<HistoryDay | null>(null);
+  // The opened day is kept by its run and shown only while the list still has it.
+  const [openRun, setOpenRun] = useState<string | null>(null);
   const data = answer.data;
+  const open = shownDay(openRun, data?.days);
+  const answeredZone = data?.zone;
+  useEffect(() => {
+    if (answeredZone) setZone(answeredZone);
+  }, [answeredZone]);
   return (
     <section className="grid gap-3" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} className="text-lg font-semibold">
@@ -63,10 +77,10 @@ export function ChecklistHistory({
             id={`${id}-to`}
             type="date"
             value={to}
-            onChange={(e) => e.target.value && setTo(e.target.value)}
+            onChange={(e) => e.target.value && setPicked(e.target.value)}
           />
         </Field>
-        <Button type="button" variant="outline" onClick={() => setTo(addDays(to, -span))}>
+        <Button type="button" variant="outline" onClick={() => setPicked(addDays(to, -span))}>
           Earlier
         </Button>
       </div>
@@ -80,24 +94,46 @@ export function ChecklistHistory({
         <EmptyState data-empty="history" title="No checklist was due in these days." />
       ) : null}
       {data?.days.length ? (
-        <Table className="w-full text-sm">
-          <TableHeader>
-            <TableRow className="text-left">
-              <TableHead scope="col">Day</TableHead>
-              <TableHead scope="col">Checklist</TableHead>
-              <TableHead scope="col">How it went</TableHead>
-              <TableHead scope="col">Steps</TableHead>
-              <TableHead scope="col">
+        // On a phone the five columns were wider than the screen and "Open" sat off its right
+        // edge. Under 768 px each day is a block: the day and checklist, how it went and its
+        // steps down the left, Open on the right. Still a table to a screen reader: the roles
+        // are said outright, because a row drawn as a grid loses the table's own.
+        <Table className="w-full text-sm max-md:block" role="table">
+          <TableHeader className="max-md:sr-only" role="rowgroup">
+            <TableRow className="text-left" role="row">
+              <TableHead scope="col" role="columnheader">
+                Day
+              </TableHead>
+              <TableHead scope="col" role="columnheader">
+                Checklist
+              </TableHead>
+              <TableHead scope="col" role="columnheader">
+                How it went
+              </TableHead>
+              <TableHead scope="col" role="columnheader">
+                Steps
+              </TableHead>
+              <TableHead scope="col" role="columnheader">
                 <span className="sr-only">Open</span>
               </TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody className="max-md:block" role="rowgroup">
             {data.days.map((d) => (
-              <TableRow key={d.run} data-history-run={d.run} data-state={d.state}>
-                <TableCell>{dateLabel(d.date, locale)}</TableCell>
-                <TableCell>{d.template.name}</TableCell>
-                <TableCell>
+              <TableRow
+                key={d.run}
+                role="row"
+                className="max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:py-3"
+                data-history-run={d.run}
+                data-state={d.state}
+              >
+                <TableCell role="cell" className={`${STACKED} max-md:text-muted-foreground`}>
+                  {dateLabel(d.date, locale)}
+                </TableCell>
+                <TableCell role="cell" className={`${STACKED} max-md:font-medium`}>
+                  {d.template.name}
+                </TableCell>
+                <TableCell role="cell" className={STACKED}>
                   {dayStateLabel(d.state)}
                   {d.state === "done" && d.finishedBy
                     ? ` by ${d.finishedBy}${d.finishedFor ? ` for ${d.finishedFor}` : ""}${
@@ -111,15 +147,22 @@ export function ChecklistHistory({
                     : ""}
                   {d.onBehalf ? ` · ${d.onBehalf} ticked for someone` : ""}
                 </TableCell>
-                <TableCell>
+                <TableCell role="cell" className={`${STACKED} max-md:text-muted-foreground`}>
                   {d.ticked} of {d.steps}
+                  {/* The column's heading is not drawn on a phone, so the number says what it counts. */}
+                  <span className="md:hidden"> steps</span>
                 </TableCell>
-                <TableCell>
+                <TableCell
+                  role="cell"
+                  className="max-md:col-start-2 max-md:row-span-4 max-md:row-start-1 max-md:block max-md:self-center max-md:p-0"
+                >
                   <Button
                     type="button"
                     variant="outline"
-                    aria-label={`Open ${d.template.name} on ${dateLabel(d.date, locale)}`}
-                    onClick={() => setOpen(open?.run === d.run ? null : d)}
+                    className="max-md:h-11"
+                    aria-label={`${open?.run === d.run ? "Close" : "Open"} ${d.template.name} on ${dateLabel(d.date, locale)}`}
+                    aria-expanded={open?.run === d.run}
+                    onClick={() => setOpenRun(open?.run === d.run ? null : d.run)}
                   >
                     {open?.run === d.run ? "Close" : "Open"}
                   </Button>

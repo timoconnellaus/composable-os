@@ -24,6 +24,7 @@ import {
 } from "@composable-os/ui/components/dropdown-menu";
 import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { named } from "@composable-os/ui/lib/cos-name";
 import { cn } from "@composable-os/ui/lib/utils";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -163,6 +164,7 @@ export function BoardView({ info, spec }: { info: ObjectInfo; spec: BoardSpec })
     <div
       className="flex h-full min-h-0 gap-3 overflow-x-auto overscroll-x-contain p-4 sm:px-6"
       data-testid="board"
+      {...named("list", info.name)}
       {...pointAt({ kind: "list", object: info.name, label: `${info.plural ?? info.label} board` })}
     >
       {columns.map((value) => (

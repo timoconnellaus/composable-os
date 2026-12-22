@@ -21,6 +21,7 @@ export {
   flag,
   jsonColumn,
   jsonColumnOf,
+  jsonColumnOr,
   jsonList,
   jsonRows,
   numberPlaceholders,

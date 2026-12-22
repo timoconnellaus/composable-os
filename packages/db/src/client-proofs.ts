@@ -20,6 +20,8 @@
 // Synchronous, because a Durable Object namespace's `idFromName` is: SHA-256 and HMAC written out
 // here (FIPS 180-4, RFC 2104), checked against WebCrypto in packages/db/test/client-proofs.test.ts.
 
+import { toHex } from "./digest.ts";
+
 /** The key that names clients' objects: never rotated in place (see above). */
 export const BINDING_KEY = "COS_BINDING_KEY";
 /** The key that signs props and calls, and the one before a rotation (still accepted). */
@@ -107,9 +109,6 @@ export function hmacSha256(key: Uint8Array, message: Uint8Array): Uint8Array {
   return sha256(outer);
 }
 
-const hex = (bytes: Uint8Array) =>
-  [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-
 function keyIn(env: object, name: string): string | null {
   const key = (env as Record<string, unknown>)[name];
   return typeof key === "string" && key.length >= 32 ? key : null;
@@ -185,7 +184,7 @@ export function generationPart(generation: string | null | undefined): string {
  */
 export function bindingProof(key: string, purpose: string, ...parts: string[]): string {
   const message = [purpose, ...parts].map((part) => `${part.length}:${part}`).join("\n");
-  return hex(hmacSha256(encoder.encode(key), encoder.encode(message))).slice(0, 32);
+  return toHex(hmacSha256(encoder.encode(key), encoder.encode(message))).slice(0, 32);
 }
 
 /** Whether `proof` is the host's for `purpose` and `parts`, compared in constant time. */

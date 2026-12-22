@@ -64,7 +64,8 @@ export const recordGroups = defineOperation({
     "Count live records of an object per value of a single-select field or a single relation " +
     "to an extension object (e.g. tasks per status, deals per stage), " +
     "optionally summing a number or currency field per group, " +
-    "for records matching an optional filter. Board columns use it for their totals. Like " +
+    "for records matching an optional filter, in order of value with records without one " +
+    "last. Board columns use it for their totals. Like " +
     `record.count it reads at most ${COUNT_CAP} matching records and reports capped above ` +
     "that. Read-only.",
   input: z.object({
@@ -128,6 +129,10 @@ export const recordGroups = defineOperation({
         sql<number | null>`SUM(s)`.as("total"),
       ])
       .groupBy("g")
+      // One order, whatever the plan (issue #914): a hash aggregate's order follows the planner's
+      // estimate of the groups, which moves once the table is analysed. By value (bytes, the
+      // columns are COLLATE "C"), records without one last.
+      .orderBy("g", (ob) => ob.asc().nullsLast())
       .execute()) as { g: string | null; n: number; total: number | null }[];
     const read = rows.reduce((total, row) => total + Number(row.n), 0);
     return {

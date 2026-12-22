@@ -24,6 +24,7 @@ import {
 import { FieldError } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Table } from "@composable-os/ui/components/table";
+import { named } from "@composable-os/ui/lib/cos-name";
 import { cn } from "@composable-os/ui/lib/utils";
 import { infiniteQueryOptions, useInfiniteQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -416,6 +417,7 @@ export function DataTable<Row extends { id: string }>({
     <div
       className="flex min-h-0 flex-1 flex-col"
       data-testid="data-table-region"
+      {...named("list", object.name)}
       {...pointAt({ kind: "list", object: object.name, label: `${label} table` })}
     >
       {selectable && selectedCount > 0 && (
@@ -713,10 +715,12 @@ function DataTableRowImpl<Row extends { id: string }>({
       style={{ gridTemplateColumns, transform: `translateY(${offset}px)` }}
       onClick={() => onActivate(index)}
       onDoubleClick={() => onOpen?.(row)}
+      {...named("row", `${object}/${row.id}`)}
       {...pointAt({ kind: "record", object, record: row.id, label: title })}
       selectProps={{ className: cn("left-0", STICKY_CELL, STICKY_RING_START) }}
       checkboxProps={{
-        "aria-label": "Select row",
+        // Named for its row, so a screen reader's list of checkboxes says whose each is.
+        "aria-label": `Select ${title}`,
         checked: selected,
         onCheckedChange: () => onToggle(row.id),
         onClick: (event) => event.stopPropagation(),

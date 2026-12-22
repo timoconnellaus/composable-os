@@ -21,6 +21,7 @@ import {
   forgetAfter,
   stepsOf,
   tickLabel,
+  tickWords,
   timeIn,
 } from "@composable-os/pack-dailychecks/client";
 import { useId, useState } from "react";
@@ -46,6 +47,12 @@ interface Draft {
   notDone: boolean;
 }
 const EMPTY: Draft = { note: "", why: "", notDone: false };
+
+/**
+ * A step's buttons on a phone: 44 high, the size a thumb needs (U10; the shared button's `touch`
+ * height). The checklists are ticked on the floor, phone in one hand. A desk keeps the usual 36.
+ */
+const TOUCH_ON_PHONE = "max-md:h-11";
 
 export function TodaysChecklists({
   dailychecks,
@@ -161,8 +168,7 @@ function DayChecklist({
           date: item.date,
           step: position,
           state,
-          ...(state === "done" && d.note.trim() ? { note: d.note.trim() } : {}),
-          ...(state === "not_done" && d.why.trim() ? { why: d.why.trim() } : {}),
+          ...tickWords(state, d),
           ...forInput,
         }),
       state === "clear" ? "Tick cleared." : "Ticked.",
@@ -296,6 +302,7 @@ function DayChecklist({
                   <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"
+                      className={TOUCH_ON_PHONE}
                       disabled={busy}
                       aria-busy={busy}
                       aria-label={`Tick ${step.text} done`}
@@ -305,6 +312,7 @@ function DayChecklist({
                     </Button>
                     <Button
                       type="button"
+                      className={TOUCH_ON_PHONE}
                       variant="outline"
                       disabled={busy}
                       aria-label={
@@ -321,6 +329,7 @@ function DayChecklist({
                     {step.tick ? (
                       <Button
                         type="button"
+                        className={TOUCH_ON_PHONE}
                         variant="outline"
                         disabled={busy}
                         aria-label={`Clear the tick of ${step.text}`}
@@ -340,6 +349,7 @@ function DayChecklist({
       {item.canTick && !requiredLeft && anyLeft ? (
         <Button
           type="button"
+          className={TOUCH_ON_PHONE}
           disabled={busy}
           aria-busy={busy}
           aria-label={`Finish ${name} with the optional steps left`}

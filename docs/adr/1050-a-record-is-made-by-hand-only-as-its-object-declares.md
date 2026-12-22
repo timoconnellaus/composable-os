@@ -65,3 +65,15 @@ same way, from every writable field, so the same faults were in every pack's lis
 - The later step this ADR named is [ADR 1052](1052-a-form-made-by-hand-may-be-backed-by-a-tool.md):
   `byHand.tool`. `bookings.appointment` has its New button back, "Book an appointment", booked by
   `bookAppointment`.
+
+## Amendment, 2026-12-17 (weekly times asked as rows)
+- `byHand.times: { weekdays, time, length }` names the three fields that say when a weekly record
+  is on. The form asks them together as rows, one row per time with the days it is on as buttons,
+  as a repeating event in a calendar app (the owner, 2026-12-17). Each row makes a record of its
+  own with the form's other answers: one row by `record.create`, several by `record.createMany`,
+  so all of them are made or none. A class at 6 am and 6 pm is two series, each with its days.
+- `cos ext check` refuses `times` on a form backed by a tool, a field the form does not ask, and a
+  field of another kind (the seven days, a `timeOfDay` text, a number). The form refuses the same
+  day and time twice before it saves; the host does not, as two classes may start together.
+- A multiSelect of the seven days is picked as day buttons wherever the generic forms draw one.
+- `bookings.series` is the first to declare it.

@@ -210,6 +210,36 @@
         ]
       },
       {
+        "label": "Feedback",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "packs/feedback"
+          },
+          {
+            "slug": "packs/feedback/data-model"
+          },
+          {
+            "slug": "packs/feedback/tools"
+          },
+          {
+            "slug": "packs/feedback/permissions"
+          },
+          {
+            "slug": "packs/feedback/screens"
+          },
+          {
+            "slug": "packs/feedback/messages"
+          },
+          {
+            "slug": "packs/feedback/settings"
+          },
+          {
+            "slug": "packs/feedback/decisions"
+          }
+        ]
+      },
+      {
         "label": "Forms",
         "collapsed": true,
         "items": [
@@ -236,6 +266,36 @@
           },
           {
             "slug": "packs/forms/decisions"
+          }
+        ]
+      },
+      {
+        "label": "Invoicing",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "packs/invoicing"
+          },
+          {
+            "slug": "packs/invoicing/data-model"
+          },
+          {
+            "slug": "packs/invoicing/tools"
+          },
+          {
+            "slug": "packs/invoicing/permissions"
+          },
+          {
+            "slug": "packs/invoicing/screens"
+          },
+          {
+            "slug": "packs/invoicing/messages"
+          },
+          {
+            "slug": "packs/invoicing/settings"
+          },
+          {
+            "slug": "packs/invoicing/decisions"
           }
         ]
       },
@@ -446,6 +506,36 @@
           },
           {
             "slug": "packs/programs/decisions"
+          }
+        ]
+      },
+      {
+        "label": "Reviews",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "packs/reviews"
+          },
+          {
+            "slug": "packs/reviews/data-model"
+          },
+          {
+            "slug": "packs/reviews/tools"
+          },
+          {
+            "slug": "packs/reviews/permissions"
+          },
+          {
+            "slug": "packs/reviews/screens"
+          },
+          {
+            "slug": "packs/reviews/messages"
+          },
+          {
+            "slug": "packs/reviews/settings"
+          },
+          {
+            "slug": "packs/reviews/decisions"
           }
         ]
       },

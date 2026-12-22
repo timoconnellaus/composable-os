@@ -16,9 +16,9 @@
 // whoever can write the registry can seal (see ADR 0616, "Who can write the registry").
 // packages/core and the packs never name it (`registry-unreachable`), nor do the app's and the
 // runner's sources (`secrets-unreachable`). Nothing here logs a value or puts one in an error.
+import { base64url } from "./digest.ts";
 import { type ClientEnvironmentName, type ClientId, validateClientId } from "./registry.ts";
 import {
-  base64url,
   HOST_KEY_BYTES,
   hostKeyBytes,
   keyPairOf,
@@ -95,6 +95,8 @@ export const DERIVED_SECRETS: Readonly<Record<string, { purpose: string; version
     SUPPORT_COOKIE_SECRET: { purpose: "support-cookie", version: 1 },
     // Keys the HMAC of a client address for rate limits (ADR 0940): not the staff secret either.
     CLIENT_ADDRESS_SECRET: { purpose: "client-address", version: 1 },
+    // MACs the state a connect flow sends to a provider, which names the client (ADR 1600).
+    CALLBACK_STATE_SECRET: { purpose: "callback-state", version: 1 },
   });
 
 export function isDerivedSecretName(name: unknown): name is string {

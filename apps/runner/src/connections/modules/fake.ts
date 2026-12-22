@@ -23,6 +23,13 @@ import {
   textWithStop,
 } from "../../../../../packages/gatekeeper-email-send/src/consent.ts";
 import {
+  type EmailInvoice,
+  INVOICE_FILENAMES,
+  invoiceSummary,
+  isHostInvoiceMail,
+  isInvoiceShaped,
+} from "../../../../../packages/gatekeeper-email-send/src/invoice.ts";
+import {
   AGREEMENT_KEY_PREFIX,
   HOST_PRIVATE_CLASSES,
   keySpaceOf,
@@ -322,6 +329,8 @@ export const fakeGatekeeper: Gatekeeper = {
     };
   },
 
+  configureReads: ["address"],
+
   async configure(account, _pattern, method) {
     if (method === "address") return addressOf(account);
     throw new Error("Not a configurator method");
@@ -522,6 +531,7 @@ async function send(
     relatedRecords?: string[];
     idempotencyKey?: string;
     agreement?: unknown;
+    invoice?: unknown;
     listUnsubscribe?: unknown;
     replyTo?: unknown;
     purpose?: unknown;
@@ -578,8 +588,28 @@ async function send(
       );
     }
   }
+  // A quote or an invoice (ADR 1630): the host's invoices mail alone attaches one.
+  const invoice =
+    message.invoice !== undefined && message.invoice !== null
+      ? (message.invoice as EmailInvoice)
+      : null;
+  if (invoice) {
+    if (
+      internal ||
+      agreement ||
+      !isInvoiceShaped({ to, text }) ||
+      !(invoice.kind in INVOICE_FILENAMES) ||
+      typeof invoice.summary !== "string" ||
+      !(await isHostInvoiceMail(queue))
+    ) {
+      throw new Error(
+        "Invalid email: invoice is attached only by the host, to its email of a quote or an invoice.",
+      );
+    }
+  }
   const signIn =
     !agreement &&
+    !invoice &&
     message.internal === undefined &&
     isSignInCodeMessage({
       to,
@@ -590,7 +620,7 @@ async function send(
         : {}),
     }) &&
     (await isHostSignInMail(queue));
-  const routineMail = signIn || agreement ? null : await hostRoutineMail(queue);
+  const routineMail = signIn || agreement || invoice ? null : await hostRoutineMail(queue);
   const routine =
     routineMail !== null &&
     message.internal === undefined &&
@@ -651,6 +681,7 @@ async function send(
     text,
     ...(signIn || routine || agreement ? { independent: true } : {}),
     ...(agreement ? { attachments: [AGREEMENT_FILENAME] } : {}),
+    ...(invoice ? { attachments: [INVOICE_FILENAMES[invoice.kind]] } : {}),
     ...(queueClass !== "caller" ? { queue: queueClass } : {}),
     ...(headers ? { headers } : {}),
     ...(stopFor ? { stopFor } : {}),
@@ -668,6 +699,7 @@ async function send(
         { label: "Body", value: text, syntax: "markdown" },
         ...(related.length ? [{ label: "Related records", value: related.join(", ") }] : []),
         ...(agreement ? [{ label: "Attachment", value: agreementSummary(agreement) }] : []),
+        ...(invoice ? [{ label: "Attachment", value: invoiceSummary(invoice) }] : []),
         ...(typeof message.purpose === "string"
           ? [{ label: "Purpose", value: message.purpose }]
           : []),
@@ -683,13 +715,15 @@ async function send(
       autoApprovable: internal || signIn,
       actionKind: agreement
         ? { tag: "fake.agreement", label: "Send copies of signed agreements" }
-        : signIn
-          ? { tag: "fake.signin", label: "Send sign-in codes" }
-          : routine
-            ? { tag: "fake.routine", label: "Send members' routine email" }
-            : internal
-              ? { tag: "fake.internal", label: "Send internal mail" }
-              : { tag: "fake.send", label: "Send mail" },
+        : invoice
+          ? { tag: "fake.invoice", label: "Send quotes and invoices" }
+          : signIn
+            ? { tag: "fake.signin", label: "Send sign-in codes" }
+            : routine
+              ? { tag: "fake.routine", label: "Send members' routine email" }
+              : internal
+                ? { tag: "fake.internal", label: "Send internal mail" }
+                : { tag: "fake.send", label: "Send mail" },
     } as never);
   } catch (error) {
     // Refused by the host (consent, ADR 0678): never queued, and its key forgotten.

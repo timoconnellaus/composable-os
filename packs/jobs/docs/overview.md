@@ -55,19 +55,6 @@ roster as everyone's shifts.
   then approved, declined or withdrawn.
 - **Rate** (`jobs.rate`): a charge-out rate per hour (seeded Standard, After hours, Apprentice,
   with no price until the business sets one).
-- **Type of work**: a visit type, read as a row of the price list: its usual length, how it is
-  priced (**call-out, then by the hour**, a **fixed price** or **quote first**) and who does it
-  where it takes a licence. It holds no price, because a crew account reads visit types.
-- **Fixed price** (`jobs.price`): the price of a type of work charged at a fixed price, one for
-  each visit type. A crew account does not read it.
-- **Trade**: what the business does (plumbing and gas, electrical, painting and the rest), chosen
-  in the settings. Each trade has a word for its people and a list of the types of work a new
-  business of that trade starts with (`packs/jobs/trades.ts`).
-- **The trade settings** (`packs/jobs/settings.ts`): whether other businesses order work and which
-  kinds (agencies, strata managers, builders, insurers, facilities managers); how a time is first
-  asked for and a visit's window; how long a quote is valid, the usual deposit, payment in stages
-  and whether work off the quote waits for the customer; the call-out fee, the labour it includes
-  and the out-of-hours prices.
 
 ## How the pieces fit
 
@@ -179,10 +166,8 @@ lines, variations and rates; the Crew role; `jobs:manage`, `jobs:schedule`, `job
 `jobs:prices`; the jobs board, open jobs, my jobs, the schedule, upcoming visits and variations
 waiting views (the schedule a calendar of visits); tabs on a job, a visit, a site, a Person and an
 Organisation; New buttons for sites, visit types, rates, pipelines and stages, while jobs, visits,
-crew places, lines and variations are made by the tools; the default pipeline setting and the
-trade settings; the price list's fields on a visit type and the fixed price record; crews and
-their members, and a job booked for whole days (one visit a day, one bar); and the
-tools `enquire`, `jobSummary`, `recordAcceptance`, `bookVisit`, `bookDays`, `moveVisit`,
+crew places, lines and variations are made by the tools; the default pipeline setting; and the
+tools `enquire`, `jobSummary`, `recordAcceptance`, `bookVisit`, `moveVisit`,
 `cancelVisit`, `assignCrew`, `removeCrew`, `myVisits`, `myJob`, `markOnTheWay`, `markOnSite`,
 `markDone`, `markMissed`, `addMaterial`, `addLine`, `editLine`, `approveLine`, `voidLine`,
 `proposeVariation`, `approveVariation`, `declineVariation`, `withdrawVariation`, `writeWorkDone`,

@@ -1,7 +1,12 @@
 // The memberships queue (stage 96 step 9): the host's subscriptions that need someone, grouped as
 // the generated view draws them, each row named by the person who holds it.
 import { describe, expect, it } from "vitest";
-import { groupOf, queueGroups } from "../blocks/memberships-queue/queue-rows.ts";
+import {
+  groupOf,
+  lineOf,
+  priceWords,
+  queueGroups,
+} from "../blocks/memberships-queue/queue-rows.ts";
 import type { MembershipSubscription } from "../client/index.ts";
 
 const sub = (id: string, extra: Partial<MembershipSubscription> = {}): MembershipSubscription => ({
@@ -61,5 +66,21 @@ describe("queueGroups", () => {
     expect(groups.paused[0]?.title).toBe("Unlimited");
     expect(groups.waiting).toEqual([]);
     expect(groups.leaving).toEqual([]);
+  });
+});
+
+describe("lineOf", () => {
+  it("says what happened in the words file's words, with the day filled in", () => {
+    expect(lineOf(sub("a", { state: "unpaid" }))).toBe(
+      "Not paid. We have stopped trying the payment.",
+    );
+    expect(lineOf(sub("b", { state: "past_due" }))).toBe("Payment failed.");
+    expect(lineOf(sub("c", { state: "past_due", failingSince: "2026-12-07T00:00:00Z" }))).toMatch(
+      /^Payments have failed since .*7 Dec\.$/,
+    );
+    expect(lineOf(sub("d", { state: "paused" }))).toBe("Paused.");
+    // No key is left showing where words should be.
+    expect(lineOf(sub("e", { state: "incomplete" }))).not.toContain("gym.");
+    expect(priceWords(sub("f"))).toBe("$65.00 a week");
   });
 });

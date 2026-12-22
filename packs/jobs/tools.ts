@@ -32,9 +32,6 @@ export const VISIT = "jobs.visit";
 export const PLACE = "jobs.assignment";
 export const LINE = "jobs.line";
 export const VARIATION = "jobs.variation";
-export const PRICE = "jobs.price";
-export const CREW_TEAM = "jobs.crewteam";
-export const CREW_MEMBER = "jobs.crewmember";
 export const MANAGE = "jobs:manage";
 export const SCHEDULE = "jobs:schedule";
 export const CREW = "jobs:crew";
@@ -510,107 +507,10 @@ const placeOut = z.object({
   warnings: z.array(warningOut),
 });
 
-/** The people usually on a crew, as a booking's crew: the one who leads it leads the visit. */
-async function membersOf(ctx: ExtensionContext, crewTeamId: string) {
-  const page = await ctx.ops.call<Page>("record.list", {
-    object: CREW_MEMBER,
-    filter: { field: "crew", op: "eq", value: crewTeamId },
-    limit: 50,
-  });
-  return page.items.flatMap((m) => {
-    const staffId = text(m.values.staff);
-    return staffId ? [{ staffId, lead: m.values.lead === true }] : [];
-  });
-}
-
-/** Who a booking puts on its visits: a crew's usual people, then anyone named, each once. */
-async function crewFor(
-  ctx: ExtensionContext,
-  input: { crew: z.infer<typeof crewIn>[]; crewTeamId?: string },
-) {
-  const usual = input.crewTeamId ? await membersOf(ctx, input.crewTeamId) : [];
-  const out = new Map<string, { staffId: string; lead?: boolean }>();
-  for (const member of [...usual, ...input.crew]) {
-    const before = out.get(member.staffId);
-    out.set(member.staffId, { staffId: member.staffId, lead: before?.lead || member.lead });
-  }
-  return [...out.values()];
-}
-
-/** A visit cancelled because its booking was refused: the refusal is what the caller hears. */
-const unbook = (ctx: ExtensionContext, visitId: string) =>
-  ctx.ops
-    .call("record.update", {
-      object: VISIT,
-      id: visitId,
-      from: "booked",
-      values: { state: "cancelled" },
-    })
-    // A visit left booked shows on the board.
-    .catch(() => undefined);
-
-/**
- * One visit booked with its crew, or found by its key. A clash refuses it whole (the host names
- * who): the visit and any place made go, cancelled.
- */
-async function bookOne(
-  ctx: ExtensionContext,
-  at: {
-    jobId: string;
-    visitTypeId: string;
-    starts: string;
-    ends?: string;
-    zone?: string;
-    arrivalWindow?: string;
-    crewNotes?: string;
-    wholeDay?: boolean;
-    span?: string;
-  },
-  crew: { staffId: string; lead?: boolean }[],
-  key: string | null,
-) {
-  let visit = key ? await byKey(ctx, VISIT, key, VISIT_OPEN) : null;
-  const existing = visit !== null;
-  if (!visit) {
-    let ends = at.ends;
-    if (!ends) {
-      const type = await get(ctx, VISIT_TYPE, at.visitTypeId);
-      const minutes = num(type.values.defaultMinutes) ?? 60;
-      ends = new Date(Date.parse(at.starts) + minutes * 60_000).toISOString();
-    }
-    visit = await ctx.ops.call<HostRecord>("record.create", {
-      object: VISIT,
-      values: {
-        job: at.jobId,
-        visitType: at.visitTypeId,
-        starts: at.starts,
-        ends,
-        ...(at.zone ? { zone: at.zone } : {}),
-        ...(at.arrivalWindow ? { arrivalWindow: at.arrivalWindow } : {}),
-        ...(at.crewNotes ? { crewNotes: at.crewNotes } : {}),
-        ...(at.wholeDay ? { wholeDay: true } : {}),
-        ...(at.span ? { span: at.span } : {}),
-        ...(key ? { requestKey: key } : {}),
-      },
-    });
-  }
-  const places: z.infer<typeof placeOut>[] = [];
-  try {
-    for (const member of crew) {
-      places.push(await place(ctx, visit.id, member.staffId, member.lead));
-    }
-  } catch (error) {
-    if (!existing && isConflict(error)) await unbook(ctx, visit.id);
-    throw error;
-  }
-  return { visitId: visit.id, existing, crew: places };
-}
-
 export const bookVisit = defineTool({
   description:
     "Books a visit to a job's site at a time, with its crew (each person a crew place, a shift " +
-    "on the roster). Name the people, or a crew (crewTeamId) for the people usually on it, or " +
-    "both. The end defaults to the visit type's usual length. Answers each crew " +
+    "on the roster). The end defaults to the visit type's usual length. Answers each crew " +
     "member's warnings (away, not qualified for the visit type); if anyone would be in two " +
     "places at once, nothing is booked and the refusal names them. An assistant's booking waits " +
     "for a person. Pass requestId to make it safe to send again.",
@@ -623,7 +523,6 @@ export const bookVisit = defineTool({
     arrivalWindow: z.string().trim().max(100).optional(),
     crewNotes: z.string().trim().max(2000).optional(),
     crew: z.array(crewIn).max(10).default([]),
-    crewTeamId: id.optional().describe("A crew: the people usually on it go on the visit"),
     requestId,
   }),
   output: z.object({
@@ -639,89 +538,50 @@ export const bookVisit = defineTool({
     staffOf(ctx);
     // The key names the job it books for: the same request id on another job is another visit.
     const key = input.requestId ? `visit:${input.jobId}:${input.requestId}` : null;
-    const booked = await bookOne(ctx, input, await crewFor(ctx, input), key);
-    return { ...booked, open: { object: VISIT, id: booked.visitId } as const };
-  },
-});
-
-/** The most days one booking holds. */
-const DAYS_LIMIT = 31;
-
-export const bookDays = defineTool({
-  description:
-    "Books a job for whole days (a painter on one site for a week): one visit for each day " +
-    "given, each with the same crew, drawn on the schedule as one bar. Give each day's start " +
-    "and end (the working day). Name the people, or a crew (crewTeamId), or both. If anyone " +
-    "would be in two places at once on any of the days, nothing is booked and the refusal " +
-    "names them. A day can be moved or cancelled alone afterwards. An assistant's booking " +
-    "waits for a person. Pass requestId to make it safe to send again.",
-  input: z.object({
-    jobId: id,
-    visitTypeId: id,
-    days: z
-      .array(z.object({ starts: instant, ends: instant }))
-      .min(1)
-      .max(DAYS_LIMIT)
-      .describe("Each working day's start and end, in date order"),
-    zone: z.string().max(64).optional().describe("An IANA time zone; the deployment's if left out"),
-    crewNotes: z.string().trim().max(2000).optional(),
-    crew: z.array(crewIn).max(10).default([]),
-    crewTeamId: id.optional().describe("A crew: the people usually on it go on each day"),
-    requestId: requestId.unwrap(),
-  }),
-  output: z.object({
-    span: z.string(),
-    existing: z.boolean(),
-    visits: z.array(z.object({ visitId: z.string(), starts: z.string(), crew: z.array(placeOut) })),
-  }),
-  risk: "write",
-  permission: SCHEDULE,
-  personApproves: true,
-  async handler(input, ctx) {
-    staffOf(ctx);
-    for (const [i, day] of input.days.entries()) {
-      const before = input.days[i - 1];
-      if (Date.parse(day.ends) <= Date.parse(day.starts)) {
-        throw new OpsCallError("invalid_input", "A day ends after it starts");
+    let visit = key ? await byKey(ctx, VISIT, key, VISIT_OPEN) : null;
+    const existing = visit !== null;
+    if (!visit) {
+      let ends = input.ends;
+      if (!ends) {
+        const type = await get(ctx, VISIT_TYPE, input.visitTypeId);
+        const minutes = num(type.values.defaultMinutes) ?? 60;
+        ends = new Date(Date.parse(input.starts) + minutes * 60_000).toISOString();
       }
-      if (before && Date.parse(day.starts) < Date.parse(before.ends)) {
-        throw new OpsCallError("invalid_input", "The days are in date order and do not overlap");
-      }
+      visit = await ctx.ops.call<HostRecord>("record.create", {
+        object: VISIT,
+        values: {
+          job: input.jobId,
+          visitType: input.visitTypeId,
+          starts: input.starts,
+          ends,
+          ...(input.zone ? { zone: input.zone } : {}),
+          ...(input.arrivalWindow ? { arrivalWindow: input.arrivalWindow } : {}),
+          ...(input.crewNotes ? { crewNotes: input.crewNotes } : {}),
+          ...(key ? { requestKey: key } : {}),
+        },
+      });
     }
-    const span = `days:${input.jobId}:${input.requestId}`;
-    const crew = await crewFor(ctx, input);
-    const visits: { visitId: string; starts: string; crew: z.infer<typeof placeOut>[] }[] = [];
-    const made: string[] = [];
-    let existing = true;
+    const crew: z.infer<typeof placeOut>[] = [];
     try {
-      for (const [i, day] of input.days.entries()) {
-        const booked = await bookOne(
-          ctx,
-          {
-            jobId: input.jobId,
-            visitTypeId: input.visitTypeId,
-            starts: day.starts,
-            ends: day.ends,
-            zone: input.zone,
-            crewNotes: input.crewNotes,
-            wholeDay: true,
-            span,
-          },
-          crew,
-          `${span}:${i}`,
-        );
-        if (!booked.existing) {
-          existing = false;
-          made.push(booked.visitId);
-        }
-        visits.push({ visitId: booked.visitId, starts: day.starts, crew: booked.crew });
+      for (const member of input.crew) {
+        crew.push(await place(ctx, visit.id, member.staffId, member.lead));
       }
     } catch (error) {
-      // One day refused refuses the booking: the days already made go with it.
-      if (isConflict(error)) for (const visitId of made) await unbook(ctx, visitId);
+      // A clash refuses all (the host named who): the visit and any place made go, cancelled.
+      if (!existing && isConflict(error)) {
+        await ctx.ops
+          .call("record.update", {
+            object: VISIT,
+            id: visit.id,
+            from: "booked",
+            values: { state: "cancelled" },
+          })
+          // The clash is what the caller needs to hear; a visit left booked shows on the board.
+          .catch(() => undefined);
+      }
       throw error;
     }
-    return { span, existing, visits };
+    return { visitId: visit.id, existing, crew, open: { object: VISIT, id: visit.id } as const };
   },
 });
 

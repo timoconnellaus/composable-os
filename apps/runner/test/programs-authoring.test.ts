@@ -44,7 +44,7 @@ describe("the assistant's draft (criterion 8)", () => {
       published: boolean;
     }>(
       "x.programs.draft",
-      { brief: "8 weeks of planche and pike work, 2 sessions a week" },
+      { brief: "8 weeks of squat and lunge work, 2 sessions a week" },
       staff(admin),
     );
     expect(out).toMatchObject({ weeks: 8, sessions: 16, published: false });
@@ -132,7 +132,7 @@ describe("a program as data (criterion 8)", () => {
       staff(admin),
     );
     const block = read.program.weeks[0]?.sessions[0]?.blocks[0];
-    expect(block?.roundsText).toBe("Approx 4-7 rounds");
+    expect(block?.roundsText).toBe("About 3-5 rounds");
     expect(block?.items[0]?.levels?.map((l) => [l.level, l.mode ?? null])).toEqual([
       [1, "together"],
       [3, "alternatives"],
@@ -143,7 +143,7 @@ describe("a program as data (criterion 8)", () => {
       "B3",
       "B4",
     ]);
-    expect(read.exercises).toContainEqual({ id: bank["Ring rows"], name: "Ring rows" });
+    expect(read.exercises).toContainEqual({ id: bank["Goblet squat"], name: "Goblet squat" });
     // Saved back as read: nothing changes.
     const same = await run<Out>(
       "x.programs.programSave",
@@ -157,7 +157,7 @@ describe("a program as data (criterion 8)", () => {
     const bad = JSON.parse(JSON.stringify(DATA)) as ProgramData;
     const b1 = bad.weeks[0]?.sessions[0]?.blocks[1]?.items[0]?.exercises?.[0];
     if (!b1) throw new Error("B1");
-    b1.exercise = "Wrist circles";
+    b1.exercise = "Ankle circles";
     const key = unique("bad");
     const dry = await run<Out>(
       "x.programs.programSave",
@@ -171,7 +171,7 @@ describe("a program as data (criterion 8)", () => {
     const refused = await refusal(
       run("x.programs.programSave", { program: bad, key }, staff(admin)),
     );
-    expect(refused.message).toContain("Wrist circles");
+    expect(refused.message).toContain("Ankle circles");
     expect(await byKey(key)).toBe(0);
   });
 

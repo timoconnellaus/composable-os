@@ -98,6 +98,12 @@ export interface SyncConfig {
 }
 
 export interface IntegrationRuntime {
+  /**
+   * The app's own public address, when the adapter knows it: where a link in the host's own mail
+   * points (a quote's page, ADR 1630). Answered by the adapter itself, never over RPC. Platform
+   * code only: no operation input reaches it. Optional: without it such mail carries no link.
+   */
+  appOrigin?(): Promise<string | null>;
   /** Vendors this host offers: a module of the connections process whose settings are set. */
   availableVendors(): Promise<string[]>;
   /** Starts an OAuth connect flow for a new connection (the database mirror row already exists). */
@@ -131,17 +137,28 @@ export interface IntegrationRuntime {
   bindResource(input: { connectionId: string; url: string }): Promise<BoundResource>;
   unbindResource(input: { connectionId: string; key: string }): Promise<void>;
   /** The resource types the connection's account offers (and its companion's), for pickers. */
-  supportedResources(input: {
-    connectionId: string;
-  }): Promise<
-    { urlPattern: string; title: string; description: string; grantable: boolean; vendor: string }[]
+  supportedResources(input: { connectionId: string }): Promise<
+    {
+      urlPattern: string;
+      title: string;
+      description: string;
+      grantable: boolean;
+      vendor: string;
+      /** The configurator methods that only read: what `configure` takes with `readsOnly`. */
+      reads?: string[];
+    }[]
   >;
-  /** Calls a method of the account's resource configurator `ui` capability (resource pickers). */
+  /**
+   * Calls a method of the account's resource configurator `ui` capability (resource pickers).
+   * With `readsOnly` (connection.configureRead), only a method the gatekeeper names as reading
+   * only: any other is refused before the gatekeeper is called.
+   */
   configure(input: {
     connectionId: string;
     pattern: string;
     method: string;
     args: unknown[];
+    readsOnly?: boolean;
   }): Promise<unknown>;
   /** Calls a top-level method of a bound resource's session, as `caller`. */
   call(input: {
@@ -176,9 +193,18 @@ export interface IntegrationRuntime {
      * checked for, a member's own number (ADR 0673); the text gatekeeper takes `startCheck` and
      * `check` from this queue only. `person-text`: a staff member's text to one person (ADR
      * 1320), which `text.send` decided first; the text gatekeeper takes `sendPerson` from this
-     * queue only.
+     * queue only. `invoices`: a quote's or an invoice's email (stage 35 step 7, ADR 1630), one
+     * send; the queue tells the gatekeeper it may carry the document's PDF, which no other caller
+     * can say, and the send is the system's (no AI writes or reads it).
      */
-    purpose: "orders" | "sign-in" | "agreements" | "accounting" | "phone-check" | "person-text";
+    purpose:
+      | "orders"
+      | "sign-in"
+      | "agreements"
+      | "accounting"
+      | "phone-check"
+      | "person-text"
+      | "invoices";
     origin?: "system.customer-mail" | "system.staff-mail";
   }): Promise<IntegrationCallResult>;
   /**
