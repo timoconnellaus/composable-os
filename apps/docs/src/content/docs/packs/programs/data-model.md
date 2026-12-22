@@ -148,7 +148,19 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
       "where",
       "startLevel",
       "sameSession"
-    ]
+    ],
+    "pinnedBy": {
+      "object": "assignment",
+      "field": "program",
+      "version": "programVersion",
+      "live": {
+        "field": "state",
+        "in": [
+          "generating",
+          "active"
+        ]
+      }
+    }
   },
   "unique": [
     {

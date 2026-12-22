@@ -2522,8 +2522,10 @@ that must be absent or a list that must not be empty, on every create and update
 document or the field its `when` names, or only at `record.publish` and `record.schedulePublish`
 (which check every rule). A refusal is `invalid_input` with `reason: "document_rule"`, the rule and
 the path. A `ref` with `refuseDelete` keeps the record it names out of the Trash while a live
-working copy names it (`record.delete` names the records, by a text search of the documents then
-confirmed against the schema); an object's `replacedBy` relation names what takes a deleted
+working copy names it, or a published version still in use does: a live record's current version,
+or one a live record its object's `publishable.pinnedBy` declares still runs (ADR 1340 amended
+2026-12-22; Programs' assignments). `record.delete` names the records, by a text search of the
+documents and versions then confirmed against the schema; an object's `replacedBy` relation names what takes a deleted
 record's place, and `record.restoreVersion` writes it where a version names the deleted record.
 
 **Rich text and slugs** ([ADR 0440](adr/0440-rich-text-is-data.md),

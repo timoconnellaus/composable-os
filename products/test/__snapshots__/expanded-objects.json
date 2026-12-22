@@ -11676,7 +11676,19 @@
         "where",
         "startLevel",
         "sameSession"
-      ]
+      ],
+      "pinnedBy": {
+        "field": "program",
+        "live": {
+          "field": "state",
+          "in": [
+            "generating",
+            "active"
+          ]
+        },
+        "object": "assignment",
+        "version": "programVersion"
+      }
     },
     "titleField": "title",
     "unique": [

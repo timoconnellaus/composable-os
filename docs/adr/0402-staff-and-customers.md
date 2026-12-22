@@ -166,4 +166,5 @@ exactly the records that declaration opens. A runtime extension cannot declare i
 (`outside_audience`); a `signedIn` may now have an empty `read` (a record's identity alone). What it
 leaves open: a signed-in member can list the active weekly classes by id with their session
 numbers (`my.list` of `bookings.series`), and nothing else of them; which class a weekly class
-made, and so its time, class type or coach, they read only of the classes they booked.
+made, and so its time, class type or coach, they read only of the classes they booked. The owner
+decided on 2026-12-22 that this is fine as built.

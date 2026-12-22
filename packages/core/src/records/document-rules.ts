@@ -9,6 +9,7 @@
 //   replacedRefs          record.restoreVersion: a ref to a deleted record of an object that
 //                         declares `replacedBy` is written as its replacement
 
+import { jsonColumn } from "@composable-os/db";
 import {
   type DocumentRuleFault,
   type DocumentRuleSpec,
@@ -184,9 +185,7 @@ export async function assertNotInUse(
         AND (v.current${pinned})
     `.execute(ctx.db);
     for (const row of rows.rows) {
-      const content = (
-        typeof row.content === "string" ? JSON.parse(row.content) : row.content
-      ) as Record<string, unknown> | null;
+      const content = jsonColumn<Record<string, unknown> | null>(row.content);
       const named = documentRefs(schema, content?.[field.name]).some(
         (r) => r.to === object.name && r.id === id && r.refuseDelete,
       );
