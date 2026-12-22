@@ -129601,7 +129601,7 @@
               {
                 "type": "string",
                 "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-                "description": "First day it applies (UTC)"
+                "description": "First day it applies, in the business's time zone"
               },
               {
                 "type": "null"
@@ -129613,7 +129613,7 @@
               {
                 "type": "string",
                 "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-                "description": "Last day it applies (UTC)"
+                "description": "Last day it applies, in the business's time zone"
               },
               {
                 "type": "null"
@@ -130137,12 +130137,12 @@
           "from": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-            "description": "First day it applies (UTC)"
+            "description": "First day it applies, in the business's time zone"
           },
           "until": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-            "description": "Last day it applies (UTC)"
+            "description": "Last day it applies, in the business's time zone"
           },
           "totalUses": {
             "type": "integer",

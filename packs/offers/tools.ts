@@ -117,8 +117,8 @@ const terms = {
     .array(z.enum(soldValues))
     .max(SOLD_OBJECTS.length)
     .describe("What it covers (drop-ins, tickets, passes, courses, goods). Empty: everything"),
-  from: day.describe("First day it applies (UTC)"),
-  until: day.describe("Last day it applies (UTC)"),
+  from: day.describe("First day it applies, in the business's time zone"),
+  until: day.describe("Last day it applies, in the business's time zone"),
   totalUses: z.number().int().min(1).describe("Most orders in total"),
   perPerson: z.number().int().min(1).describe("Most orders per person"),
   minSpend: z.number().min(0).describe("Least the covered lines must cost"),
