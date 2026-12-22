@@ -17,11 +17,13 @@ import { type AnyOperation, defineOperation } from "../operation.ts";
 import { loadStaffRights, personMayCall, type StaffRights } from "../pack-roles.ts";
 import {
   buildPlaces,
+  buildPlatform,
   buildSettings,
   buildSlices,
   CORE_SETTINGS,
   corePageOffer,
   type Offer,
+  platformLeftOut,
   type SettingsOffer,
 } from "../places.ts";
 import { currentProduct } from "../product.ts";
@@ -118,6 +120,24 @@ const placesOut = z.object({
       ),
     }),
   ),
+  /**
+   * Settings → Platform (ADR 1430): the pages of the machinery the product shows its admins, in
+   * its order, each with the words of its card. Empty for anyone but an admin.
+   */
+  platform: z.array(
+    z.object({
+      id: z.string(),
+      label: z.string(),
+      description: z.string(),
+      icon: z.string(),
+      route: z.string(),
+    }),
+  ),
+  /**
+   * The addresses of the Platform pages the product leaves out of Settings, which search does not
+   * offer. Each still opens by its address for someone with the right to what it shows.
+   */
+  platformLeftOut: z.array(z.string()),
 });
 export type MyPlaces = z.infer<typeof placesOut>;
 
@@ -322,7 +342,8 @@ export const placesMine = defineOperation({
     "order and words, each with its tabs (a pack screen, a list or a core page, with its route), " +
     "how they group into the business's slices (the links across the top: each slice's places, " +
     "its settings link and its packs; the landing place; the places across every slice), " +
-    "and Settings → Your business grouped by the same places. Only what is installed and the " +
+    "Settings → Your business grouped by the same places, and for an admin the pages of " +
+    "Settings → Platform the product shows. Only what is installed and the " +
     "person may open is listed. Empty for anyone but a person. Read-only.",
   input: z.object({}),
   output: placesOut,
@@ -341,6 +362,8 @@ export const placesMine = defineOperation({
         slices: [],
         across: [],
         settings: [],
+        platform: [],
+        platformLeftOut: [],
       };
     }
     const [rights, rows] = await Promise.all([
@@ -370,6 +393,8 @@ export const placesMine = defineOperation({
       places,
       ...buildSlices(menu, places, business),
       settings: business,
+      platform: buildPlatform(menu, ctx.user.role === "admin" && rights.packRole === null),
+      platformLeftOut: platformLeftOut(menu),
     };
   },
 });

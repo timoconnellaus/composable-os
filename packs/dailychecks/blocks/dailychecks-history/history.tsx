@@ -33,6 +33,9 @@ import {
 
 export type HistoryHooks = Pick<DailyChecksHooks, "useHistory" | "useDay">;
 
+/** A cell of a day on a phone: a line of its block, in the left column, free to wrap. */
+const STACKED = "max-md:col-start-1 max-md:block max-md:p-0 max-md:whitespace-normal";
+
 export function ChecklistHistory({
   dailychecks,
   locale = "en-AU",
@@ -80,24 +83,46 @@ export function ChecklistHistory({
         <EmptyState data-empty="history" title="No checklist was due in these days." />
       ) : null}
       {data?.days.length ? (
-        <Table className="w-full text-sm">
-          <TableHeader>
-            <TableRow className="text-left">
-              <TableHead scope="col">Day</TableHead>
-              <TableHead scope="col">Checklist</TableHead>
-              <TableHead scope="col">How it went</TableHead>
-              <TableHead scope="col">Steps</TableHead>
-              <TableHead scope="col">
+        // On a phone the five columns were wider than the screen and "Open" sat off its right
+        // edge. Under 768 px each day is a block: the day and checklist, how it went and its
+        // steps down the left, Open on the right. Still a table to a screen reader: the roles
+        // are said outright, because a row drawn as a grid loses the table's own.
+        <Table className="w-full text-sm max-md:block" role="table">
+          <TableHeader className="max-md:sr-only" role="rowgroup">
+            <TableRow className="text-left" role="row">
+              <TableHead scope="col" role="columnheader">
+                Day
+              </TableHead>
+              <TableHead scope="col" role="columnheader">
+                Checklist
+              </TableHead>
+              <TableHead scope="col" role="columnheader">
+                How it went
+              </TableHead>
+              <TableHead scope="col" role="columnheader">
+                Steps
+              </TableHead>
+              <TableHead scope="col" role="columnheader">
                 <span className="sr-only">Open</span>
               </TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody className="max-md:block" role="rowgroup">
             {data.days.map((d) => (
-              <TableRow key={d.run} data-history-run={d.run} data-state={d.state}>
-                <TableCell>{dateLabel(d.date, locale)}</TableCell>
-                <TableCell>{d.template.name}</TableCell>
-                <TableCell>
+              <TableRow
+                key={d.run}
+                role="row"
+                className="max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:py-3"
+                data-history-run={d.run}
+                data-state={d.state}
+              >
+                <TableCell role="cell" className={`${STACKED} max-md:text-muted-foreground`}>
+                  {dateLabel(d.date, locale)}
+                </TableCell>
+                <TableCell role="cell" className={`${STACKED} max-md:font-medium`}>
+                  {d.template.name}
+                </TableCell>
+                <TableCell role="cell" className={STACKED}>
                   {dayStateLabel(d.state)}
                   {d.state === "done" && d.finishedBy
                     ? ` by ${d.finishedBy}${d.finishedFor ? ` for ${d.finishedFor}` : ""}${
@@ -111,13 +136,19 @@ export function ChecklistHistory({
                     : ""}
                   {d.onBehalf ? ` · ${d.onBehalf} ticked for someone` : ""}
                 </TableCell>
-                <TableCell>
+                <TableCell role="cell" className={`${STACKED} max-md:text-muted-foreground`}>
                   {d.ticked} of {d.steps}
+                  {/* The column's heading is not drawn on a phone, so the number says what it counts. */}
+                  <span className="md:hidden"> steps</span>
                 </TableCell>
-                <TableCell>
+                <TableCell
+                  role="cell"
+                  className="max-md:col-start-2 max-md:row-span-4 max-md:row-start-1 max-md:block max-md:self-center max-md:p-0"
+                >
                   <Button
                     type="button"
                     variant="outline"
+                    className="max-md:h-11"
                     aria-label={`${open?.run === d.run ? "Close" : "Open"} ${d.template.name} on ${dateLabel(d.date, locale)}`}
                     aria-expanded={open?.run === d.run}
                     onClick={() => setOpen(open?.run === d.run ? null : d)}

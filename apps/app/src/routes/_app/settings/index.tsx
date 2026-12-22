@@ -26,6 +26,7 @@ import {
   PlugZapIcon,
   PuzzleIcon,
   ScrollTextIcon,
+  SettingsIcon,
   ShieldCheckIcon,
   SparklesIcon,
   TabletSmartphoneIcon,
@@ -156,90 +157,63 @@ function peopleAndAccess(isAdmin: boolean): Entry[] {
   ].filter((e) => isAdmin || !e.adminOnly) as Entry[];
 }
 
-/** Platform: the machinery, for admins (U14, U15). */
-const PLATFORM: Entry[] = [
-  {
-    icon: icon(PuzzleIcon),
-    title: "Installed features",
-    description: "What is installed, its permissions, runs and versions, and each one's switch.",
-    to: "/settings/extensions",
-    testId: "settings-installed-features",
-  },
-  {
-    icon: icon(ZapIcon),
-    title: "Automations",
-    description: "What runs on its own when something happens, and every run.",
-    to: "/automations",
-  },
-  {
-    icon: icon(WorkflowIcon),
-    title: "Automation settings",
-    description: "The kill switch, the schedule timezone and the debounce window.",
-    to: "/settings/automations",
-  },
-  {
-    icon: icon(Trash2Icon),
-    title: "Trash",
-    description: "Deleted records, restorable for 30 days.",
-    to: "/trash",
-  },
-  {
-    icon: icon(ActivityIcon),
-    title: "System status",
-    description: "Whether every part of the system is working.",
-    to: "/status",
-  },
-  {
-    icon: icon(PlugZapIcon),
-    title: "Integrations",
-    description:
-      "Connect mailboxes, calendars and other services, choose what syncs, and enable integrations.",
-    to: "/settings/integrations",
-  },
-  {
-    icon: icon(BotIcon),
-    title: "Agents",
-    description: "The kinds of agent the assistant can start, and the limits on them.",
-    to: "/settings/agents",
-  },
-  {
-    icon: icon(SparklesIcon),
-    title: "AI",
-    description: "Which model each AI feature uses, provider keys, usage and semantic search.",
-    to: "/settings/ai",
-  },
-  {
-    icon: icon(GavelIcon),
-    title: "Policy adjudicator",
-    description:
-      "An AI reviewer for changes waiting for approval: your written policy, shadow mode and its agreement rate.",
-    to: "/settings/adjudicator",
-  },
-  {
-    icon: icon(ScrollTextIcon),
-    title: "Audit log",
-    description: "Every change, who made it and how.",
-    to: "/settings/audit",
-  },
-  {
-    icon: icon(DatabaseIcon),
-    title: "Storage",
-    description: "Database size against its 10 GB limit, and how long history is kept.",
-    to: "/settings/storage",
-  },
-  {
-    icon: icon(DownloadCloudIcon),
-    title: "Updates",
-    description: "The installed version, new releases and their changelogs, update and roll back.",
-    to: "/settings/updates",
-  },
-  {
-    icon: icon(CreditCardIcon),
-    title: "Plan",
-    description: "Your plan's limits on users, records and AI, and how much you use.",
-    to: "/settings/plan",
-  },
-];
+/**
+ * The icons a Platform page may name (`PLATFORM_PAGES`, ADR 1430), held here so the build carries
+ * only these. A name not here draws the default.
+ */
+const PLATFORM_ICONS: Readonly<Record<string, typeof CoinsIcon>> = {
+  activity: ActivityIcon,
+  bot: BotIcon,
+  "credit-card": CreditCardIcon,
+  database: DatabaseIcon,
+  "download-cloud": DownloadCloudIcon,
+  gavel: GavelIcon,
+  "plug-zap": PlugZapIcon,
+  puzzle: PuzzleIcon,
+  "scroll-text": ScrollTextIcon,
+  sparkles: SparklesIcon,
+  "trash-2": Trash2Icon,
+  workflow: WorkflowIcon,
+  zap: ZapIcon,
+};
+
+const PLATFORM_DESCRIPTION =
+  "How the system runs: what is installed, automations, AI, storage and updates.";
+
+/**
+ * Platform: the machinery, for admins (U14, U15). The pages are the product's, as `places.mine`
+ * gives them (`menu.platform`, ADR 1430): nothing here decides which there are, or their words.
+ */
+function Platform() {
+  const places = useMyPlaces();
+  const pages = places.data?.platform ?? [];
+  if (places.isPending) {
+    return (
+      <SettingsSection title="Platform" description={PLATFORM_DESCRIPTION}>
+        <Skeleton className="h-24" />
+      </SettingsSection>
+    );
+  }
+  // A product that shows none has no Platform section.
+  if (!pages.length) return null;
+  return (
+    <SettingsSection title="Platform" description={PLATFORM_DESCRIPTION}>
+      {pages.map((page) => (
+        <EntryCard
+          key={page.id}
+          entry={{
+            icon: icon(PLATFORM_ICONS[page.icon] ?? SettingsIcon),
+            title: page.label,
+            description: page.description,
+            // An address the admin has today, given by the host as a tab's route is.
+            to: page.route as LinkProps["to"],
+            testId: `settings-platform-${page.id}`,
+          }}
+        />
+      ))}
+    </SettingsSection>
+  );
+}
 
 /** Your business: one group per place of the menu, as `places.mine` files the set-up. */
 function YourBusiness() {
@@ -300,16 +274,7 @@ function SettingsPage() {
             <EntryCard key={entry.title} entry={entry} />
           ))}
         </SettingsSection>
-        {isAdmin && (
-          <SettingsSection
-            title="Platform"
-            description="How the system runs: what is installed, automations, AI, storage and updates."
-          >
-            {PLATFORM.map((entry) => (
-              <EntryCard key={entry.title} entry={entry} />
-            ))}
-          </SettingsSection>
-        )}
+        {isAdmin && <Platform />}
       </div>
     </PageLayout>
   );
