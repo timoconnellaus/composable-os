@@ -5057,6 +5057,53 @@ Every minute, AMRAP, Intervals, For time, Practice, Ladder, Death by), and a cla
 no weights (ADR 1300, being built).
 _Avoid_: programme, plan (alone), workout, program text, shorthand
 
+### Client
+
+(Programs)
+
+A person, or a small group, that a coach writes programs for: who they are and the days they
+train (who looks after them is the coach on their program). A client's own program has no Publish: saving it changes their sessions that are not
+yet done. The next program is lined up to start the day after the current one ends (ADR 1360).
+_Avoid_: PT client (on screens), customer, assignee
+
+### Start rule
+
+(Programs)
+
+When an online program starts for a person: their first day, one date for everyone, or a number of
+days or weeks before or after a date of theirs (when they joined, got the program, finished another
+program, or a date of their own such as a competition). A person whose date is not known yet waits
+(ADR 1360).
+_Avoid_: schedule (alone), offset, anchor
+
+### Sales page
+
+(Programs, Courses)
+
+The page of an online program or a course as a visitor reads it before buying: a banner, who it is
+for, what they can do by the end, a session to try, the coach, what is inside, members' reviews, and
+the price with Buy (the web only; the app shows neither). Its words are the course's, written from
+the program on the Online screen; one shared page draws both (ADR 1360).
+_Avoid_: landing page, product page, listing
+
+### Review
+
+(Courses)
+
+What a member who has a course or an online program says of it: stars and a few words under their
+first name, one a person, after a third of it is done. It is the member's record: nobody on the
+staff side changes it, and everyone reads it once a person at the business shows it (publishes it,
+ADR 0810) and not after they hide it. Never sample data. Not a **Review comment** (Feedback).
+_Avoid_: testimonial, rating (alone), feedback
+
+### Library mark
+
+(Programs)
+
+What a block added from the library says beside its name: "Library" while it is written as it was
+added, "Changed for Nina" once it is written over (ADR 1360).
+_Avoid_: origin, source, linked block
+
 ### Phase
 
 (Programs)
