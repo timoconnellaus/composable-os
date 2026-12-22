@@ -13,9 +13,11 @@
 // (INSERT … SELECT … WHERE), and a guard row after it fails the whole batch when it was not
 // (migration 1071): so "what was shown" is checked against the record as it is at commit, and a
 // write that slipped in between refuses the acceptance (`changed`) with nothing written.
+
 import { type CoreDatabase, typed } from "@composable-os/db";
 import type { RecordPointSpec } from "@composable-os/sdk";
 import { type Compilable, type CompiledQuery, type Kysely, sql } from "kysely";
+import { sha256Hex } from "../digest.ts";
 import { ConflictError, NotFoundError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { FieldDefinition, ObjectDefinition } from "../fields/types.ts";
@@ -23,6 +25,9 @@ import { newId } from "../ids.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { paperCopyAddress } from "./copy.ts";
+import { canonicalJson } from "./documents.ts";
+
+export { canonicalJson };
 
 type Db = Kysely<CoreDatabase>;
 
@@ -289,23 +294,9 @@ export async function readShown(db: Db, rp: RecordPoint, id: string): Promise<Re
   };
 }
 
-/** JSON with every object's keys in order: the same snapshot always reads the same. */
-export function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-  const entries = Object.entries(value as Record<string, unknown>)
-    .filter(([, v]) => v !== undefined)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(",")}}`;
-}
-
 /** SHA-256 of the snapshot's canonical JSON, in hex. */
 export async function fingerprintOf(snapshot: Snapshot): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(canonicalJson(snapshot)),
-  );
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+  return sha256Hex(canonicalJson(snapshot));
 }
 
 /** The record's customer: its relation to person, here or one step through a relation. */

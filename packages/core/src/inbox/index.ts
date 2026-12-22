@@ -13,9 +13,11 @@
 // timelines and activity reads (operations/activity.ts), summaries and embeddings (which read as
 // nobody and so leave a private conversation out), and the rec_* views and search, which leave
 // private conversations' messages out for everyone (migration 1430), as for a private activity.
+
 import { type CoreDatabase, flag } from "@composable-os/db";
 import { type Compilable, type Kysely, type RawBuilder, type Selectable, sql } from "kysely";
 import { z } from "zod";
+import { sha256Hex } from "../digest.ts";
 import { newId } from "../ids.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import type { Role } from "../principals.ts";
@@ -78,11 +80,7 @@ export function notInPrivateConversation(alias = "a"): RawBuilder<boolean> {
 
 /** The SHA-256 of an address, lower-cased: how an unknown sender's conversation is found again. */
 export async function senderHash(address: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(address.trim().toLowerCase()),
-  );
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return sha256Hex(address.trim().toLowerCase());
 }
 
 // --- Writing ----------------------------------------------------------------------------------

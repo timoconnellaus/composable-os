@@ -4,7 +4,9 @@
 // not exported) opens with the private key. "Can seal, cannot open" holds because only the host's
 // environment holds the private key; this module keeps the suite's `open` and the private-key
 // helpers out of the exported module besides.
+
 import { Aes256Gcm, CipherSuite, DhkemX25519HkdfSha256, HkdfSha256 } from "@hpke/core";
+import { base64url, toHex } from "./digest.ts";
 
 /** The suite every given secret is sealed with: RFC 9180 base mode, X25519, SHA-256, AES-256-GCM. */
 export const SEALING_SUITE = new CipherSuite({
@@ -40,7 +42,7 @@ export async function keyPairOf(text: string, name: string): Promise<CryptoKeyPa
 /** The id of a public key: `k2-` and the first 8 bytes of its SHA-256, in hex. */
 async function keyIdOf(raw: Uint8Array<ArrayBuffer>): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", raw));
-  return `k2-${hex(digest.subarray(0, 8))}`;
+  return `k2-${toHex(digest.subarray(0, 8))}`;
 }
 
 /** What the operator's command holds: the host's public key, and its id. */
@@ -66,16 +68,6 @@ export async function hostKeyPair(
   const pair = await keyPairOf(privateText, name);
   const raw = new Uint8Array(await SEALING_SUITE.kem.serializePublicKey(pair.publicKey));
   return { privateKey: pair.privateKey, publicKey: await sealingPublicKey(base64url(raw)) };
-}
-
-export function hex(bytes: Uint8Array): string {
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-export function base64url(bytes: Uint8Array): string {
-  let text = "";
-  for (const b of bytes) text += String.fromCharCode(b);
-  return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 function fromBase64url(text: string): Uint8Array<ArrayBuffer> | null {
