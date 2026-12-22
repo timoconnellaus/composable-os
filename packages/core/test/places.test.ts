@@ -2,7 +2,12 @@
 // installed and its menu (stage 92 Part D). An admin, a member, a coach and a crew account each get
 // their places; an uninstalled pack's tabs are absent; an organisation's own extension's list lands
 // where it suggests; and the read is two statements whatever is installed.
-import type { Menu, Product } from "@composable-os/products";
+import {
+  type Menu,
+  PLATFORM_PAGE_IDS,
+  PLATFORM_PAGES,
+  type Product,
+} from "@composable-os/products";
 import { PRODUCTS } from "@composable-os/products/built";
 import { defineExtension, screenGateFingerprint, toManifest } from "@composable-os/sdk";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -19,11 +24,13 @@ import {
 import type { MyPlaces } from "../src/operations/places.ts";
 import {
   buildPlaces,
+  buildPlatform,
   buildSettings,
   buildSlices,
   corePageOffer,
   type MyPlace,
   type Offer,
+  platformLeftOut,
   type SettingsOffer,
 } from "../src/places.ts";
 import { meterDatabase, rawSql } from "./database.ts";
@@ -491,6 +498,56 @@ describe("Today's parts (buildPlaces)", () => {
     expect(places.flatMap((p) => p.tabs.flatMap((t) => t.parts.map((x) => x.ref)))).toEqual([
       "tasks",
     ]);
+  });
+});
+
+describe("Settings → Platform from the product (ADR 1430)", () => {
+  it("gives an admin every Platform page, in the catalogue's order, when the product names none", async () => {
+    const answer = await placesOf(await account("admin"));
+    expect(answer.platform.map((p) => p.id)).toEqual(PLATFORM_PAGE_IDS);
+    expect(answer.platform).toHaveLength(13);
+    expect(answer.platform[0]).toEqual({
+      id: "installedFeatures",
+      label: "Installed features",
+      description: PLATFORM_PAGES.installedFeatures.description,
+      icon: "puzzle",
+      route: "/settings/extensions",
+    });
+    expect(answer.platformLeftOut).toEqual([]);
+  });
+
+  it("gives anyone but an admin none: a member, a viewer, a pack role and an assistant", async () => {
+    for (const user of [
+      await account("member"),
+      await account("viewer"),
+      await account("viewer", "bookings.staffmember"),
+      await account("admin", "bookings.staffmember"),
+    ]) {
+      expect((await placesOf(user)).platform).toEqual([]);
+    }
+    const assistant = await placesOf(await account("admin"), { actor: "assistant" });
+    expect(assistant.platform).toEqual([]);
+  });
+
+  it("shows the pages a menu names, in its order, and says which addresses it leaves out", () => {
+    const menu = { platform: ["status", "installedFeatures", "trash"] as const };
+    expect(buildPlatform(menu, true).map((p) => p.label)).toEqual([
+      "System status",
+      "Installed features",
+      "Trash",
+    ]);
+    expect(buildPlatform(menu, false)).toEqual([]);
+    const left = platformLeftOut(menu);
+    expect(left).toHaveLength(10);
+    expect(left).toContain("/settings/ai");
+    expect(left).not.toContain("/status");
+  });
+
+  it("shows no Platform section for an empty list, and every page with no product", () => {
+    expect(buildPlatform({ platform: [] }, true)).toEqual([]);
+    expect(platformLeftOut({ platform: [] })).toHaveLength(13);
+    expect(buildPlatform(null, true)).toHaveLength(13);
+    expect(platformLeftOut(null)).toEqual([]);
   });
 });
 

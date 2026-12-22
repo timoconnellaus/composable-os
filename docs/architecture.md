@@ -259,7 +259,9 @@ clients each `c_<client id>` beside the `registry` schema in one database. No ta
 client's id.
 
 - **The handle** (`CrmDb`, `createPostgresCrmDb` in `@composable-os/db/postgres`): `query` (Kysely
-  over Postgres's dialect), `batch(statements)`, `readOnly()` and `size()`. A unit of work goes to
+  over Postgres's dialect), `batch(statements)`, `readOnly()`, `size()`, and
+  `readWithSettings(settings, query)`, a read whose unit sets transaction-local server settings
+  first (`pgvectorStore`'s iterative index scan, issue #923). A unit of work goes to
   the server as one message group with one Sync: the isolation level (`READ COMMITTED`, `READ ONLY`
   for a read), for a write the client's advisory lock (keyed on the schema's name), the schema path
   (transaction-local, never left on a connection), then the statements. Postgres runs the group as
@@ -4143,7 +4145,12 @@ the page (`components/places/place-tabs.tsx`, links to today's routes, so URLs d
 list opened on a saved view by `?view=` applies that view), the approvals count on the place
 holding Approvals and the duplicates count on the place holding Duplicates, and no entry for the
 machinery (Assistant: the header's Ask AI; Automations, Trash, System status: their addresses and
-search; Installed features: Settings, all in Settings → Platform). The fixed-role shell draws the
+search; Installed features: Settings, all in Settings → Platform). Settings → Platform is the
+product's too ([ADR 1430](adr/1430-settings-platform-pages-from-the-product.md)): its 13 pages are
+written once (`PLATFORM_PAGES` in `products/src/platform-pages.ts`), a menu names the ones it shows
+(`menu.platform`; left out, all of them), `places.mine` gives them to an admin (`platform`) with
+the addresses a product leaves out (`platformLeftOut`, which search does not offer), and the
+settings page draws that answer. A page left out is hidden, never forbidden. The fixed-role shell draws the
 same places (`PlacesSidebar`, step 12): a coach's are the preset's coach menu, each holding only
 what the role may open and no record list, and the route guard opens only the routes its places
 give.

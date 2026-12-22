@@ -24,8 +24,12 @@ import {
   CORE_PAGES,
   type CorePageId,
   type Menu,
+  PLATFORM_PAGE_IDS,
+  PLATFORM_PAGES,
   type PlaceItem,
+  type PlatformPageId,
   placeForSuggestion,
+  platformPagesOf,
   sliceOfPlace,
   tabItems,
 } from "@composable-os/products";
@@ -120,6 +124,39 @@ export const CORE_SETTINGS: Readonly<
   orders: { label: "Order settings", route: "/settings/orders", suggests: "payments" },
   inbox: { label: "Inbox settings", route: "/settings/inbox", suggests: "inbox" },
 });
+
+/** One page of Settings → Platform, as the app draws its card (ADR 1430). */
+export interface PlatformEntry {
+  /** The page's id in `PLATFORM_PAGES`: `installedFeatures`. */
+  id: PlatformPageId;
+  label: string;
+  description: string;
+  /** A lucide icon name. */
+  icon: string;
+  route: string;
+}
+
+/**
+ * Settings → Platform for the caller (ADR 1430): the pages the product's menu names, in its
+ * order (every page when it names none, and with no product), for an admin; none for anyone else
+ * (U14). It arranges what Settings shows and decides no right: each page's operations keep theirs.
+ */
+export function buildPlatform(
+  menu: Pick<Menu, "platform"> | null,
+  isAdmin: boolean,
+): PlatformEntry[] {
+  if (!isAdmin) return [];
+  return platformPagesOf(menu).map((id) => ({ id, ...PLATFORM_PAGES[id] }));
+}
+
+/**
+ * The addresses of the Platform pages the product leaves out of Settings (ADR 1430), which search
+ * does not offer either. None when the menu names no pages, and with no product.
+ */
+export function platformLeftOut(menu: Pick<Menu, "platform"> | null): string[] {
+  const shown = new Set(platformPagesOf(menu));
+  return PLATFORM_PAGE_IDS.filter((id) => !shown.has(id)).map((id) => PLATFORM_PAGES[id].route);
+}
 
 const KIND_ORDER: Readonly<Record<SettingsEntry["kind"], number>> = {
   packSettings: 0,

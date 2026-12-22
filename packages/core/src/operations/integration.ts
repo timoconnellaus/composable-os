@@ -775,12 +775,22 @@ export const connectionUnbindResource = defineOperation({
   },
 });
 
+/**
+ * A write (issue #921): a configurator method may save a connection's secrets and settings (the
+ * payments connection's Stripe keys, a webhook endpoint's signing secret), so every call is
+ * audited and judged as a write by the gate. It is never queued: a waiting call keeps its whole
+ * input, and `args` may be a key, so where a deploy floor or a policy would hold it, it is refused
+ * with the reason and nothing of it is stored. `args` is redacted wherever an input is kept or
+ * shown (the audit row names the connection and the method only). A picker's lookups, which only
+ * read, go through connection.configureRead and are not held.
+ */
 export const connectionConfigure = defineOperation({
   name: "connection.configure",
   description:
     "Resource picker plumbing: call a method of the gatekeeper's resource configurator " +
-    "capability (listing drives, labels, channels …) for a resource type. People only, from " +
-    "Settings → Integrations.",
+    "capability for a resource type, one that may save something (a connection's keys, an " +
+    "endpoint's signing secret). Never waits for approval: where it would, it is refused. " +
+    "People only, from Settings → Integrations.",
   input: z.object({
     id: connectionId,
     pattern: z.string().min(1).max(500),
@@ -788,6 +798,51 @@ export const connectionConfigure = defineOperation({
       .string()
       .regex(/^[a-zA-Z][a-zA-Z0-9]{0,60}$/)
       .describe("A configurator method"),
+    args: z.array(z.unknown()).max(10).default([]),
+  }),
+  output: z.object({ value: z.unknown() }),
+  permission: "records:read",
+  risk: "write",
+  actors: ["human"],
+  mcp: { expose: false },
+  neverQueued: true,
+  // The arguments may carry a key under any name: none of them is kept or shown anywhere.
+  redact: ["args"],
+  auditSummary: (_output, input) => ({ connection: input.id, method: input.method }),
+  async handler(input, ctx) {
+    const integrations = requireIntegrations(ctx);
+    const row = await loadIntegrationConnection(ctx.db, input.id);
+    assertManage(ctx, row);
+    const value = await integrations.configure({
+      connectionId: row.id,
+      pattern: input.pattern,
+      method: input.method,
+      args: input.args,
+    });
+    return { value: JSON.parse(JSON.stringify(value ?? null)) as unknown };
+  },
+});
+
+/**
+ * The picker's lookups (listing calendars, a resource's URL, an endpoint's status): the
+ * configurator methods the gatekeeper names as reading only (connection.resourceTypes lists them
+ * as `reads`). The connections process refuses any other method here, so nothing is saved through
+ * a read, and a hold on people's writes does not stop a picker from listing.
+ */
+export const connectionConfigureRead = defineOperation({
+  name: "connection.configureRead",
+  description:
+    "Resource picker plumbing: call a method of the gatekeeper's resource configurator " +
+    "capability that only reads (listing calendars, drives, labels, channels …) for a resource " +
+    "type. A method that saves something is refused: that is connection.configure. People only, " +
+    "from Settings → Integrations.",
+  input: z.object({
+    id: connectionId,
+    pattern: z.string().min(1).max(500),
+    method: z
+      .string()
+      .regex(/^[a-zA-Z][a-zA-Z0-9]{0,60}$/)
+      .describe("A configurator method that only reads"),
     args: z.array(z.unknown()).max(10).default([]),
   }),
   output: z.object({ value: z.unknown() }),
@@ -804,6 +859,7 @@ export const connectionConfigure = defineOperation({
       pattern: input.pattern,
       method: input.method,
       args: input.args,
+      readsOnly: true,
     });
     return { value: JSON.parse(JSON.stringify(value ?? null)) as unknown };
   },
@@ -824,6 +880,9 @@ export const connectionResourceTypes = defineOperation({
         grantable: z.boolean(),
         vendor: z.string(),
         syncKind: z.enum(["mail", "calendar"]).nullable(),
+        reads: z
+          .array(z.string())
+          .describe("The configurator methods that only read (connection.configureRead)"),
       }),
     ),
   }),
@@ -839,6 +898,7 @@ export const connectionResourceTypes = defineOperation({
     return {
       items: items.map((i) => ({
         ...i,
+        reads: i.reads ?? [],
         syncKind: syncKindOf(row.vendor, i.urlPattern.replace(/:[^/]+.*$/, "")),
       })),
     };
@@ -1205,6 +1265,7 @@ export const integrationOperations = [
   connectionBindResource,
   connectionUnbindResource,
   connectionConfigure,
+  connectionConfigureRead,
   connectionResourceTypes,
   connectionSetSync,
   connectionSyncNow,

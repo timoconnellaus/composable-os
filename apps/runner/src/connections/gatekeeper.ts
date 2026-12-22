@@ -218,6 +218,12 @@ export interface Gatekeeper {
     options: { links?: Record<string, string> },
   ): Promise<void>;
   reject(context: ResourceContext, action: number): Promise<{ restart?: boolean } | undefined>;
+  /**
+   * The `configure` methods that only read (a picker's lookups): the ones connection.configureRead
+   * may call. Any other method saves something and goes through connection.configure, a write.
+   * Name a method here only if it changes nothing and returns no secret.
+   */
+  configureReads?: readonly string[];
   /** A resource picker's call (Settings, Integrations). */
   configure?(
     account: AccountContext,

@@ -18,6 +18,8 @@
 //               answered locally with this version
 //   smoke       the host's health through CloudFront, on the callback hostname
 //   record      /<name>/release: what is on the box now, and what was before (step 5's rollback)
+//   tidy        the fleet's host images the box no longer needs removed: every one but this
+//               release's and the one before (issue #927). A failure here is said, never thrown
 //
 // Nothing here requires a payments setting: a fleet with no Stripe keys installs, upgrades and
 // runs, and payments are simply not offered (the owner, 2026-12-15).
@@ -34,6 +36,7 @@ import { compareVersions } from "../semver.ts";
 import { healthSmoke } from "../update.ts";
 import type { AwsApiOptions } from "./api.ts";
 import {
+  type BoxDisk,
   type BoxRelease,
   FLEET_SECRETS,
   type FleetSettings,
@@ -43,6 +46,7 @@ import {
   pullScript,
   settingsScript,
   stopScript,
+  tidyImagesScript,
   unitsScript,
 } from "./box.ts";
 import { LambdaClient, lambdaCodeSha256, sameVpc } from "./lambda.ts";
@@ -135,6 +139,8 @@ export interface FleetDeployResult {
   /** What stops the fleet's mail (SES's sandbox, the mail domain unverified); empty when nothing. */
   mail: string[];
   smoke: string;
+  /** The old host images this deploy removed from the box, by reference. */
+  imagesRemoved: string[];
 }
 
 /** A deploy refused before anything changed, or stopped at a step: every problem named. */
@@ -561,6 +567,10 @@ async function deploy(
     overwrite: true,
   });
   context.log(`${name} runs ${version}`);
+  const imagesRemoved = await tidyImages(context, clients, deployment, [
+    image,
+    ...(record && record.image !== image ? [record.image] : []),
+  ]);
   const mail = await mailChecks(context, deployment);
   for (const line of mail) context.log(`  mail: ${line}`);
   return {
@@ -575,7 +585,51 @@ async function deploy(
     breaking,
     smoke: smokeUrl,
     mail,
+    imagesRemoved,
   };
+}
+
+/** Bytes as a person reads them: `1.2 GB`, `340 MB`. */
+export function bytesText(bytes: number): string {
+  const gb = bytes / 1024 ** 3;
+  return gb >= 1 ? `${gb.toFixed(1)} GB` : `${Math.round(bytes / 1024 ** 2)} MB`;
+}
+
+/**
+ * The last step of a deploy (issue #927): the fleet's host images the box no longer needs removed,
+ * keeping `keep` (the release now running and the one before, which `cos fleet rollback` restarts).
+ * It runs only once the release is recorded, so a deploy that stopped earlier leaves the box's
+ * images as they were. The release is already running: a failure here is said and never thrown.
+ */
+async function tidyImages(
+  context: AwsFleetContext,
+  clients: Clients,
+  deployment: Deployment,
+  keep: string[],
+): Promise<string[]> {
+  context.log("Clearing old host images from the box");
+  try {
+    const { run, result } = await onBox<{
+      removed: string[];
+      kept: string[];
+      disk: BoxDisk | null;
+    }>(clients.ssm, deployment, "tidy", tidyImagesScript(keep), 300);
+    if (!result || !run.ok) {
+      context.log(
+        `  the old images were not cleared (the box's command ended ${run.status}, exit ${run.code}): the release runs, and the next upgrade tries again`,
+      );
+      return [];
+    }
+    const removed = result.removed ?? [];
+    const free = result.disk ? `; ${bytesText(result.disk.freeBytes)} free on the root disk` : "";
+    context.log(`  ${removed.length} removed, ${(result.kept ?? []).length} kept${free}`);
+    return removed;
+  } catch (error) {
+    context.log(
+      `  the old images were not cleared (${(error as Error).message}): the release runs, and the next upgrade tries again`,
+    );
+    return [];
+  }
 }
 
 /**

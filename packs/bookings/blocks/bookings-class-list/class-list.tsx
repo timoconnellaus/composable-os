@@ -63,19 +63,23 @@ function TodayClasses({
   if (day.error || !day.data) return <FieldError>We could not load today's classes.</FieldError>;
   if (!day.data.classes.length) return <EmptyState role="status" title="No classes today." />;
   return (
-    <ul className="grid gap-2 p-4" aria-label="Today's classes">
+    <ul className="grid grid-cols-1 gap-2 p-4" aria-label="Today's classes">
       {day.data.classes.map((klass) => (
-        <li key={klass.id}>
+        <li key={klass.id} className="min-w-0">
+          {/* The name and time wrap inside the row, which grows with them and is never under 44
+              high (U10): on one line the row ran 128 px past a phone's right edge. */}
           <Button
             type="button"
             variant="outline"
-            className="w-full justify-between"
+            className="h-auto min-h-11 w-full justify-between gap-3 py-2 text-left whitespace-normal"
             onClick={() => onOpen(klass.id)}
           >
-            <span>
+            <span className="min-w-0">
               {klass.title ?? "Class"} · {classTime(klass)}
             </span>
-            <span>{klass.state === "scheduled" ? `${klass.booked} booked` : klass.state}</span>
+            <span className="shrink-0 whitespace-nowrap">
+              {klass.state === "scheduled" ? `${klass.booked} booked` : klass.state}
+            </span>
           </Button>
         </li>
       ))}

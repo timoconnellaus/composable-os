@@ -92,6 +92,17 @@ export interface BoxRelease {
 
 const dirOf = (name: string) => `/srv/cos/${name}`;
 
+/** The root disk's size and free space in kilobytes, as `disk="<size> <free>"` (empty: unread). */
+const ROOT_DISK = `disk=$(df -Pk / 2>/dev/null | awk 'NR==2 {print $2, $4}' || true)`;
+/** Python: that line as `{ totalBytes, freeBytes }`, or None when it could not be read. */
+const DISK_OF = `(lambda p: {"totalBytes": int(p[0]) * 1024, "freeBytes": int(p[1]) * 1024} if len(p) == 2 and all(x.isdigit() for x in p) else None)(disk.split())`;
+
+/** A disk's size and free space, as a box script answers them. */
+export interface BoxDisk {
+  totalBytes: number;
+  freeBytes: number;
+}
+
 /** Single-quoted for bash. */
 export function shellQuote(value: string): string {
   return `'${value.replaceAll("'", `'\\''`)}'`;
@@ -264,6 +275,56 @@ else
 fi
 docker image inspect ${shellQuote(image)} >/dev/null
 echo 'COS-RESULT {"ok":true}'
+`,
+  );
+}
+
+/** An image's repository on the box: its reference without the digest. */
+function repositoryOf(image: string): string {
+  const at = image.lastIndexOf("@");
+  return at === -1 ? image : image.slice(0, at);
+}
+
+/**
+ * After a deploy is recorded: the fleet's host images the box no longer needs removed (issue #927;
+ * each release's image is pulled by digest and nothing else takes one away). Kept: the images in
+ * `keep` (the running release's and the one before, which a rollback restarts) and any image a
+ * unit of any fleet on the box names, running or in previous/, so the box's own files have the
+ * last word and a second fleet sharing the repository loses nothing. Only references in this
+ * fleet's repository are looked at. An image Docker will not remove (a container still uses it)
+ * stays. Then Docker's build cache is pruned, and the root disk's free space answered.
+ */
+export function tidyImagesScript(keep: string[]): string {
+  const repository = repositoryOf(keep[0] as string);
+  return boxScript(
+    "tidy",
+    `
+repository=${shellQuote(repository)}
+keep=(${keep.map(shellQuote).join(" ")})
+units=$(cat /srv/cos/*/units/*.service /srv/cos/*/previous/*.service 2>/dev/null || true)
+removed=()
+kept=()
+while IFS= read -r ref; do
+  [ -n "$ref" ] || continue
+  case "$ref" in *"@<none>") continue ;; esac
+  wanted=no
+  for k in "\${keep[@]}"; do
+    if [ "$k" = "$ref" ]; then wanted=yes; fi
+  done
+  if [ "$wanted" = no ] && grep -qF -- "$ref" <<<"$units"; then wanted=yes; fi
+  if [ "$wanted" = no ] && docker image rm "$ref" >/dev/null 2>&1; then
+    removed+=("$ref")
+  else
+    kept+=("$ref")
+  fi
+done < <(docker image ls --digests --format '{{.Repository}}@{{.Digest}}' "$repository" 2>/dev/null | sort -u)
+docker builder prune --force >/dev/null 2>&1 || true
+${ROOT_DISK}
+python3 - "$disk" "\${#removed[@]}" "\${removed[@]+"\${removed[@]}"}" "\${kept[@]+"\${kept[@]}"}" <<'PY'
+import json, sys
+disk, count, refs = sys.argv[1], int(sys.argv[2]), sys.argv[3:]
+print("${"COS-RESULT "}" + json.dumps({"ok": True, "removed": refs[:count], "kept": refs[count:], "disk": ${DISK_OF}}))
+PY
 `,
   );
 }
@@ -522,7 +583,10 @@ echo 'COS-RESULT {"ok":true}'
   );
 }
 
-/** `cos fleet status`'s look at the box: each process's unit and container, and the release's files. */
+/**
+ * `cos fleet status`'s look at the box: each process's unit and container, the release's files and
+ * the root disk's free space.
+ */
 export function statusScript(name: string): string {
   const dir = dirOf(name);
   const units = PROCESSES.map((p) => unitName(name, p));
@@ -537,11 +601,13 @@ done
 containers=$(docker ps --filter ${shellQuote(`name=^${name}-`)} --format '{{.Names}} {{.Status}}' 2>/dev/null || true)
 previous=no
 [ -f "$dir/previous/host.env" ] && previous=yes
-python3 - "$out" "$containers" "$previous" <<'PY'
+${ROOT_DISK}
+python3 - "$out" "$containers" "$previous" "$disk" <<'PY'
 import json, sys
 units = dict(l.split(" ", 1) for l in open(sys.argv[1]).read().splitlines() if " " in l)
 containers = dict(l.split(" ", 1) for l in sys.argv[2].splitlines() if " " in l)
-print("COS-RESULT " + json.dumps({"ok": True, "units": units, "containers": containers, "previous": sys.argv[3] == "yes"}))
+disk = sys.argv[4]
+print("COS-RESULT " + json.dumps({"ok": True, "units": units, "containers": containers, "previous": sys.argv[3] == "yes", "disk": ${DISK_OF}}))
 PY
 rm -f "$out"
 `,

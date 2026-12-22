@@ -373,6 +373,8 @@ export function calendarGatekeeper(
       };
     },
 
+    configureReads: ["listCalendars"],
+
     async configure(account, _pattern, method, args) {
       if (method !== "listCalendars") throw new Error("Not a configurator method");
       const query = String(args[0] ?? "")

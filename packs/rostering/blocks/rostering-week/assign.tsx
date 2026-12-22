@@ -130,7 +130,13 @@ export function Assign({
             {shift.place ? ` · ${shift.place}` : ""}
           </p>
         </div>
-        <Button type="button" variant="outline" onClick={onClose} aria-label="Close the shift">
+        <Button
+          type="button"
+          className="max-md:h-11"
+          variant="outline"
+          onClick={onClose}
+          aria-label="Close the shift"
+        >
           Close
         </Button>
       </header>
@@ -169,6 +175,7 @@ export function Assign({
               {data.pattern.own ? (
                 <Button
                   type="button"
+                  className="max-md:h-11"
                   variant="outline"
                   disabled={busy}
                   onClick={() =>
@@ -187,6 +194,7 @@ export function Assign({
             {data.current.account ? (
               <Button
                 type="button"
+                className="max-md:h-11"
                 variant="outline"
                 disabled={busy}
                 onClick={() =>
@@ -202,6 +210,7 @@ export function Assign({
             {shift.offer ? null : (
               <Button
                 type="button"
+                className="max-md:h-11"
                 variant="outline"
                 disabled={busy}
                 onClick={() =>
@@ -255,6 +264,7 @@ export function Assign({
                       {p.account === data.current.account ? null : (
                         <Button
                           type="button"
+                          className="max-md:h-11"
                           size="sm"
                           variant={p.eligible ? "default" : "outline"}
                           disabled={busy || Boolean(p.clash) || p.noProfile}
@@ -295,7 +305,7 @@ export function Assign({
                   onChange={(e) => setReason(e.target.value)}
                 />
               </Field>
-              <Button type="submit" variant="outline" disabled={busy}>
+              <Button type="submit" className="max-md:h-11" variant="outline" disabled={busy}>
                 Mark not worked
               </Button>
             </form>
