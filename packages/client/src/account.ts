@@ -203,6 +203,7 @@ export const ATTENTION_KINDS = [
   "pass_used_up",
   "trial_ending",
   "form_to_fill",
+  "document_new",
 ] as const;
 export type AttentionKind = (typeof ATTENTION_KINDS)[number];
 
@@ -1270,6 +1271,10 @@ export function attentionWords(
         day ? `Open until ${day}` : "The business asked you to fill it in",
         "Fill it in",
       );
+    case "document_new":
+      // Stage 56 step 5 (ADR 1730): the host's title is the same for every note. No action until
+      // the Documents section is built; the item then opens it.
+      return words(title, "A note or file for you to read", null);
     default:
       return words(title, "", null);
   }
@@ -1329,6 +1334,8 @@ export function attentionTarget(
       return packSection(sub ? packOf(sub.planObject) : null) ?? section("payment");
     case "form_to_fill":
       return item.link ? { kind: "form", link: item.link } : null;
+    case "document_new":
+      return section("documents");
     default:
       return null;
   }
