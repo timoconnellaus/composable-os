@@ -267,8 +267,8 @@ describe("the address field", () => {
     draw(<Screen need="required" onSent={() => sent++} />);
     expect(all("label").map((l) => l.textContent?.replace(/\s+/g, " ").trim())).toEqual([
       "Address",
-      "Address, second line (optional)",
-      "Town or city (optional)",
+      "Address line 2 (optional)",
+      "Suburb (optional)",
       "State or region (optional)",
       "Postcode (optional)",
       "Country",

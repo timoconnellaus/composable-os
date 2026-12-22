@@ -10,7 +10,7 @@ export const width = 560;
 /** The states and postcodes of the two countries the picture uses, as the host would give them. */
 const rules = {
   ...openAddressRules(["AU", "NZ"]),
-  regionNamesOf: (country: string | null | undefined) =>
+  regionNamesOf: (country: string | null | undefined): Record<string, string> | null =>
     country === "AU"
       ? { NSW: "New South Wales", QLD: "Queensland", VIC: "Victoria" }
       : country === "NZ"

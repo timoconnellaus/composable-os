@@ -656,8 +656,8 @@
   "shop-checkout": {
     "skin": "web",
     "width": 640,
-    "height": 966,
-    "fingerprint": "7ee8d94cd3090383"
+    "height": 888,
+    "fingerprint": "5e22277ffeae837e"
   },
   "shop-item": {
     "skin": "web",
@@ -736,6 +736,12 @@
     "width": 640,
     "height": 240,
     "fingerprint": "86271bcf8ff41c43"
+  },
+  "ui-address-field": {
+    "skin": "web",
+    "width": 560,
+    "height": 392,
+    "fingerprint": "934dc515189a79b2"
   },
   "ui-alert": {
     "skin": "web",
@@ -922,6 +928,12 @@
     "width": 480,
     "height": 232,
     "fingerprint": "2d840fffd1566ae5"
+  },
+  "ui-place-inputs": {
+    "skin": "web",
+    "width": 400,
+    "height": 282,
+    "fingerprint": "c30e2952929577f4"
   },
   "ui-plan-grid": {
     "skin": "web",

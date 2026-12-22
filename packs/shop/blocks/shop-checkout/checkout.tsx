@@ -108,7 +108,7 @@ export function Checkout({
   rules,
 }: {
   /**
-   * The host's address lookup (`addressLookupOf(api)` from `@composable-os/client`): the address
+   * The host's address lookup (`addressLookupOf(api)` from the `ui-address-field` block): the address
    * suggests as it is typed. Left out, it is typed in full.
    */
   addresses?: AddressLookup | undefined;

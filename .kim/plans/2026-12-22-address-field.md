@@ -44,21 +44,42 @@ same thing everywhere."
 - Attribution: the words "Google Maps" (not translated, not wrapped) in the same box as the
   suggestions.
 
-## Where an address is typed today
+## Where an address is typed (surveyed 2026-12-22: main, and the branches `tradies-build`, `gym-setup-build`, `form-fields`)
 
-Being listed (a survey of main and the branches `tradies-build`, `gym-setup-build`,
-`form-fields`). Known on main:
+| Place | File | Stored as | Now |
+| --- | --- | --- | --- |
+| Organisation details card | `apps/app/src/components/organisations/organisation-details-card.tsx` | `organisation.update` `addresses[]` (`core_organisation_addresses`) | the address field |
+| Job site (new-record form and the record's field card) | `packs/jobs/index.ts`, object `site` | record fields `line1`, `line2`, `suburb`, `region`, `postcode`, `country` | the address field, by `format: "address"` |
+| Ticketing event's tax address | `packs/ticketing/index.ts`, object `event` | record fields `taxAddress`, `taxCity`, `taxRegion`, `taxPostcode`, `taxCountry` | the address field, by `format: "address"` |
+| Shop checkout, post delivery (public) | `packs/shop/blocks/shop-checkout/checkout.tsx` | `order.start` `delivery.address` (`core_order_delivery`) | the address field; the app passes the lookup as `addresses` |
+| Invoice settings | `packages/core/src/invoices/settings.ts`, `business.addressLines` | settings JSON, up to 6 lines | no screen yet; the business details page uses the field when built |
+| Location | `packages/core/src/fields/location.ts`, `address` | one line of text | no screen yet |
+| Jobs `enquire` tool (`siteInput`) | `packs/jobs/tools.ts` | makes a site record | an assistant's input, not a screen |
 
-| Place | File | Stored as |
-| --- | --- | --- |
-| Organisation details card | `apps/app/src/components/organisations/organisation-details-card.tsx` | `organisation.update` `addresses[]` |
-| Job site | `packs/jobs/index.ts` (object `site`: `line1`, `line2`, suburb, region, postcode, country) | `x_` record fields |
-| Shop checkout, post delivery | `packs/shop/blocks/shop-checkout/checkout.tsx` | `order.place` `delivery.address` |
-| Invoice settings | `packages/core/src/invoices/settings.ts` `business.addressLines` | settings JSON, up to 6 lines |
+Not found anywhere: an address typed on a phone screen, in the forms pack (it has no address
+question kind), bookings, gym details or the crew and customer screens. The three branches add no
+address entry: `tradies-build` only reads a site's address, `gym-setup-build` touches
+`create-record-dialog.tsx` (a merge will meet the address group there), `form-fields` (PR 962)
+is merged into this branch.
+
+Free-text "where" fields that are not street addresses and were left alone: a person's location
+("Sydney, Australia"), a meeting's location, a ticketing event's venue.
+
+## What is built (see ADR 1690)
+
+- `packages/core/src/addresses/lookup.ts`, `operations/address.ts`, migration 1960, the app's
+  adapter `apps/app/src/server/addresses.ts`.
+- `packages/ui/src/components/address-field.tsx`, in the blocks' base layer as `ui-address-field`
+  (with `ui-place-inputs` and `ui-places`).
+- The four screens above, the `address` format in the SDK, the lint rule in
+  `scripts/check-shared-parts.mjs`, `docs/address-lookup-runbook.md`.
 
 ## Pick-up note
 
-Nothing is built yet at the time of this note. Order of work: the lookup (core operations, the
-Google provider and its fake, limits), the web field, the phone field, the replacements above, the
-lint check, the ADR, tests, a security review by a separate agent, then one PR. It merges after
-PR 962 (`form-fields`), whose `<Field need=…>` rule the field must follow.
+Everything above is committed and pushed on `timoconnellaus/address-field`. Left, in order:
+1. `pnpm lint` green locally (docs `generate`, pictures for `ui-address-field`,
+   `ui-place-inputs`, `shop-checkout`).
+2. The security review by a separate agent, and its fixes.
+3. Open the PR, wait for PR 962 to merge, merge `main` in, CI green, squash-merge.
+4. Not run locally: Playwright (`apps/app/e2e/organisations.spec.ts` was changed to the new
+   labels). The nightly run is its first real run.

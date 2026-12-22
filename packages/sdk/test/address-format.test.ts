@@ -48,7 +48,10 @@ describe("an address in the contract (ADR 1690)", () => {
       "objects.site.fields.line1.addressFields: An address format names the fields that hold its other parts (addressFields), and only it does",
     ]);
     expect(
-      issues({ line1: { type: "text", label: "Address", addressFields: { city: "suburb" } }, ...parts }),
+      issues({
+        line1: { type: "text", label: "Address", addressFields: { city: "suburb" } },
+        ...parts,
+      }),
     ).toEqual([
       "objects.site.fields.line1.addressFields: An address format names the fields that hold its other parts (addressFields), and only it does",
     ]);
@@ -63,9 +66,9 @@ describe("an address in the contract (ADR 1690)", () => {
         ...parts,
       }),
     ).toEqual([
+      'objects.site.fields.line1.addressFields.line2: "line1" is not a text field of this object',
       'objects.site.fields.line1.addressFields.city: "town" is not a text field of this object',
       'objects.site.fields.line1.addressFields.postalCode: "country" is not a text field of this object',
-      'objects.site.fields.line1.addressFields.line2: "line1" is not a text field of this object',
     ]);
   });
 });

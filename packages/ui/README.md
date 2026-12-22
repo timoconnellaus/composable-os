@@ -115,7 +115,7 @@ One field wherever a person types a street address (ADR 1690):
 - `value` is the one shape: `line1`, `line2`, `city`, `region`, `postalCode`, `country`, a part
   not given being `""`. A screen whose store names a part another way maps it there.
 - `lookup` is the host's (`address.suggest`, `address.pick`): `addressLookup` from
-  `#/lib/address-lookup` in the app, `addressLookupOf(api)` from `@composable-os/client` in a
+  `#/lib/address-lookup` in the app, `addressLookupOf(api)` from the `ui-address-field` block in a
   client app. Left out, or when the host has none, the address is typed; nothing else changes.
 - `rules` are the host's countries, states and postcodes: `ADDRESS_RULES` in the app,
   `openAddressRules(countries)` in a client app, which does not hold the lists.

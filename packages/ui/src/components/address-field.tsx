@@ -90,6 +90,24 @@ interface AddressLookup {
   }>;
 }
 
+/**
+ * The host's lookup over a client app's generated client (`api`), or undefined when the client
+ * does not hold both operations: the address is then typed by hand.
+ */
+function addressLookupOf(api: {
+  readonly operations: object;
+  // biome-ignore lint/suspicious/noExplicitAny: any generated client fits; the two names are checked below.
+  call: (name: any, input: any) => Promise<unknown>;
+}): AddressLookup | undefined {
+  if (!("address.suggest" in api.operations) || !("address.pick" in api.operations)) {
+    return undefined;
+  }
+  return {
+    suggest: (query) => api.call("address.suggest", query) as ReturnType<AddressLookup["suggest"]>,
+    pick: (query) => api.call("address.pick", query) as ReturnType<AddressLookup["pick"]>,
+  };
+}
+
 /** Characters typed before the lookup is asked, and how long typing rests first. */
 const MIN_TYPED = 3;
 const REST_MS = 250;
@@ -371,7 +389,7 @@ function AddressField({
         </Field>
         {without.includes("line2") ? null : (
           <Field className="gap-1" need={part}>
-            <FieldLabel>Address, second line</FieldLabel>
+            <FieldLabel>Address line 2</FieldLabel>
             <Input
               autoComplete="address-line2"
               maxLength={200}
@@ -384,7 +402,7 @@ function AddressField({
         <div className="grid gap-3 sm:grid-cols-3">
           {without.includes("city") ? null : (
             <Field className="gap-1" need={part}>
-              <FieldLabel>{cityLabel(value.country)}</FieldLabel>
+              <FieldLabel>{cityLabel(value.country || businessCountry || "")}</FieldLabel>
               <Input
                 autoComplete="address-level2"
                 maxLength={200}
@@ -453,6 +471,7 @@ export {
   type AddressRules,
   type AddressSuggestion,
   type AddressValue,
+  addressLookupOf,
   EMPTY_ADDRESS,
   openAddressRules,
 };

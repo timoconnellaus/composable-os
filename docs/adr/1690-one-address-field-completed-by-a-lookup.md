@@ -82,7 +82,7 @@ No phone screen asks for an address.
 - On a host of many clients the key is the host's (`SHARED` in `ENV_NAMES`): one Google project
   and one bill. Each client's day count is in its own database and its rate count is keyed apart.
 - A client app passes the lookup to a block that asks for an address
-  (`addressLookupOf(api)` from `@composable-os/client`); the shop checkout takes it as
+  (`addressLookupOf(api)` from the `ui-address-field` block); the shop checkout takes it as
   `addresses`. A client app does not hold the host's lists of states, so a state is typed there
   and the host checks it.
 - An assistant does not call the lookup (`actors: ["human"]`, not on MCP): it writes the parts it
