@@ -2,7 +2,7 @@
   "name": "programs-native-today",
   "pack": "programs",
   "skin": "native",
-  "operations": ["x.programs.today"],
+  "operations": ["x.programs.today", "settings.timezone"],
   "files": ["today-screen.tsx", "LICENSE"],
   "dependsOn": ["native-base"],
   "packages": {

@@ -10,6 +10,7 @@ import {
   type Block,
   type BlockFormat,
   type BlockKind,
+  type EmptyBlock,
   type Item,
   type Layout,
   type Level,
@@ -871,6 +872,15 @@ export function redoLabel<T>(stack: UndoStack<T>): string | null {
 }
 
 /** The words a change is named by in undo's tooltip and in Publish's list. */
+/** Why a program with an empty block is not published, in words that name the block. */
+export function emptyBlockWords(empty: EmptyBlock): string {
+  return t("gym.programs.emptyBlock", {
+    block: empty.name ? `${empty.label} (${empty.name})` : empty.label,
+    week: empty.week,
+    session: empty.sessionName ?? t("gym.programs.sessionN", { n: empty.session }),
+  });
+}
+
 export const changeWords = {
   /** `Compression lift 8 → 10`. */
   value: (what: string, from: string, to: string) => `${what} ${from} → ${to}`,
@@ -1446,4 +1456,47 @@ export function acrossTheWeeks(
       };
     }),
   };
+}
+
+// --- The exercise picker ------------------------------------------------------------------------
+
+/** What a picker row adds: a bank exercise or a progression, by its id. */
+export interface PickerRow {
+  kind: "exercise" | "progression";
+  id: string;
+}
+
+/**
+ * A picker row's key: what it adds, never the list it is in. An exercise shown under both Recent
+ * and All is one row ticked in both places, so it is added once (issue #910).
+ */
+export function pickerKey(row: PickerRow): string {
+  return row.kind === "progression" ? `p:${row.id}` : row.id;
+}
+
+/** The rows ticked once `row` is ticked or unticked, in the order they were ticked. */
+export function pickerTick<R extends PickerRow>(ticked: readonly R[], row: R): R[] {
+  const key = pickerKey(row);
+  return ticked.some((r) => pickerKey(r) === key)
+    ? ticked.filter((r) => pickerKey(r) !== key)
+    : [...ticked, row];
+}
+
+/**
+ * When each class program runs next (review 2, finding 8): of its runs (queue entries), the first
+ * not over before `from` (this week's Monday), whatever order they are given in. What tells two
+ * programs of one name apart in the Next program box.
+ */
+export function nextRuns(
+  runs: readonly { program: string; startDate: string; endDate: string | null }[],
+  from: string,
+): Map<string, { startDate: string; endDate: string | null }> {
+  const next = new Map<string, { startDate: string; endDate: string | null }>();
+  for (const r of runs) {
+    if (!r.program || !r.startDate || (r.endDate && r.endDate < from)) continue;
+    const had = next.get(r.program);
+    if (!had || r.startDate < had.startDate)
+      next.set(r.program, { startDate: r.startDate, endDate: r.endDate });
+  }
+  return next;
 }

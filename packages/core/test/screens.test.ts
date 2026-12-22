@@ -106,6 +106,9 @@ const MEMBER_ELSE = [
   "programs/bank",
   "programs/builder",
   "programs/client",
+  // The class plan and the library of blocks and sessions (stage 100).
+  "programs/library",
+  "programs/plan",
 ];
 
 let owner: ActingUser;

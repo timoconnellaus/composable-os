@@ -12,8 +12,10 @@ import { assertFormQuestions, assertSubmissionByHost } from "../intake/declared.
 import { assertLocationRules } from "../locations/index.ts";
 import { type HandlerContext, personsTool } from "../operation.ts";
 import { assertMayChangeMustRead } from "../records/acknowledge.ts";
+import { assertDocumentRules } from "../records/document-rules.ts";
 import { assertMayChangeGatedStages } from "../records/host-facts.ts";
 import { applyTransition, callerMover } from "../records/lifecycle.ts";
+import { recordFileWrites } from "../records/record-files.ts";
 import { redirectWrites, slugsForCreate } from "../records/slug.ts";
 import type { StageCache } from "../records/stages.ts";
 import { resolveStateRequest } from "../records/states.ts";
@@ -124,6 +126,8 @@ export async function createRecord(
   await assertFollowerRoom(ctx, object, null, valuesOf(prepared));
   assertOneOf(object, valuesOf(prepared));
   assertDiffer(object, valuesOf(prepared));
+  // A document's declared rules on its content (ADR 1340).
+  assertDocumentRules(object, valuesOf(prepared), null, "write");
   assertPlaceValues(object, valuesOf(prepared), new Set(Object.keys(valuesOf(prepared))));
   assertRuleValues(object, valuesOf(prepared));
   // A form's questions, with its anonymous flag and destination (ADR 0720).
@@ -183,6 +187,8 @@ export async function createRecord(
     ...sideWrites(id, prepared),
     ...outcome.history,
   );
+  // Its file fields' uploads attached to it (ADR 0834, amended 2026-12-16).
+  ctx.write(...(await recordFileWrites(ctx, object, id, valuesOf(prepared), null)));
   // The record's capacity counter (ADR 0431), after the record it belongs to.
   const counter = await counterWrite(ctx, object, id, valuesOf(prepared), "create");
   if (counter) ctx.write(counter);

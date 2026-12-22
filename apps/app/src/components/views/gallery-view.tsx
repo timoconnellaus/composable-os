@@ -3,6 +3,7 @@
 // (VirtualFeed) and the next page loads as the end comes near.
 import type { Filter, Sort } from "@composable-os/core/client";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { named } from "@composable-os/ui/lib/cos-name";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { LayoutGridIcon } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -66,6 +67,7 @@ export function GalleryView({ info, spec }: { info: ObjectInfo; spec: GallerySpe
       ref={ref}
       className="px-4 pt-4 pb-6 sm:px-6"
       data-testid="gallery"
+      {...named("list", info.name)}
       {...pointAt({
         kind: "list",
         object: info.name,
