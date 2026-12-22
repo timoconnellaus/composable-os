@@ -232,9 +232,11 @@ export function PageHeader({
     >
       {back}
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <div className="flex min-w-0 flex-[1_1_10rem] items-center gap-2">
+        {/* The title is never squeezed narrower than its words (a phone broke "People" into
+            "PEOPL" and "E"): it wraps between words, and the count and addon go under it. */}
+        <div className="flex min-w-0 flex-[1_1_10rem] flex-wrap items-center gap-2">
           <h1
-            className="min-w-0 font-heading text-xl tracking-tight break-words outline-none sm:text-2xl"
+            className="max-w-full min-w-0 shrink-0 font-heading text-xl tracking-tight break-words outline-none sm:text-2xl"
             tabIndex={-1}
             data-page-title
           >

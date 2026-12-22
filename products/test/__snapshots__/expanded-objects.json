@@ -4579,7 +4579,7 @@
       "from": [
         "item"
       ],
-      "suffix": "fault"
+      "suffix": " fault"
     },
     "titleField": "title",
     "unique": [
@@ -6809,7 +6809,7 @@
       "from": [
         "job"
       ],
-      "suffix": "visit"
+      "suffix": " visit"
     },
     "titleField": "title",
     "unique": [

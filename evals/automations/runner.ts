@@ -33,9 +33,9 @@ import {
 import { loadEvalEnvFile } from "@composable-os/evals-mcp/lib/env-file.ts";
 import { openMcpSession } from "@composable-os/evals-mcp/lib/mcp.ts";
 import {
-  chatCompletionsModel,
   isFatalModelError,
   type ModelParams,
+  modelClient,
 } from "@composable-os/evals-mcp/lib/model.ts";
 import { authorize, type EvalUser, signIn } from "@composable-os/evals-mcp/lib/oauth.ts";
 import { summaryLine } from "@composable-os/evals-mcp/lib/report.ts";
@@ -175,7 +175,7 @@ async function main(): Promise<number> {
     }
     provider = credentials.provider.label;
     judgeModel = {
-      client: chatCompletionsModel(credentials.provider, {
+      client: modelClient(credentials.provider, {
         onRetry: ({ attempt, delayMs, reason }) =>
           console.error(
             `judge request failed (${reason}); retry ${attempt} in ${Math.round(delayMs / 1000)} s`,

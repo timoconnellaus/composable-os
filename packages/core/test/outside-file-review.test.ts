@@ -384,12 +384,15 @@ describe("M3: a file whose first row is data", () => {
 
   it("keeps the shape of a saved mapping as a keyed hash, and an admin clears one", async () => {
     const tag = unique("rs").toLowerCase();
-    const file = utf8(`E-mail,Plan,Secret column ${tag}\ns@${tag}.example.com,Gold,x\n`);
+    // The column's name holds letters only. `unique` ends in digits, and six of them in a row
+    // make a header look like a row of data (a long number), which the load rightly refuses.
+    const column = `Secret column ${tag.replace(/\d/g, (d) => "abcdefghij"[Number(d)] ?? "")}`;
+    const file = utf8(`E-mail,Plan,${column}\ns@${tag}.example.com,Gold,x\n`);
     await load(admin, "members", file);
     const stored = await rawSql.first<{
       mappings: string;
     }>("SELECT mappings FROM core_outside_settings");
-    expect(stored?.mappings).not.toContain(`Secret column ${tag}`);
+    expect(stored?.mappings).not.toContain(column);
     expect(jsonColumn(stored?.mappings ?? "{}").members.shape).toMatch(/^[0-9a-f]{64}$/);
     expect(
       (

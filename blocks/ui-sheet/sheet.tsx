@@ -1,3 +1,4 @@
+import { useReturnFocus } from "../ui-hooks/use-return-focus.ts";
 import { cn } from "../ui-utils/utils.ts";
 import { XIcon } from "lucide-react";
 import { Dialog as SheetPrimitive } from "radix-ui";
@@ -36,24 +37,38 @@ function SheetOverlay({
   );
 }
 
-function SheetContent({
+type SheetContentProps = React.ComponentProps<typeof SheetPrimitive.Content> & {
+  side?: "top" | "right" | "bottom" | "left";
+  /** Not upstream's: a side sheet's width at a desk, default (384px) or wide (480px). */
+  size?: "default" | "wide";
+  showCloseButton?: boolean;
+};
+
+function SheetContent(props: SheetContentProps) {
+  return (
+    <SheetPortal>
+      {/* Inside the portal, so it mounts when the sheet opens and sees what had focus then. */}
+      <SheetContentOpen {...props} />
+    </SheetPortal>
+  );
+}
+
+function SheetContentOpen({
   className,
   children,
   side = "right",
   size = "default",
   showCloseButton = true,
+  onCloseAutoFocus,
   ...props
-}: React.ComponentProps<typeof SheetPrimitive.Content> & {
-  side?: "top" | "right" | "bottom" | "left";
-  /** Not upstream's: a side sheet's width at a desk, default (384px) or wide (480px). */
-  size?: "default" | "wide";
-  showCloseButton?: boolean;
-}) {
+}: SheetContentProps) {
+  const returnFocus = useReturnFocus(onCloseAutoFocus);
   return (
-    <SheetPortal>
+    <>
       <SheetOverlay />
       <SheetPrimitive.Content
         data-slot="sheet-content"
+        onCloseAutoFocus={returnFocus}
         className={cn(
           "fixed z-50 flex flex-col gap-4 bg-background shadow-lg transition ease-in-out data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:animate-in data-[state=open]:duration-500",
           side === "right" &&
@@ -82,7 +97,7 @@ function SheetContent({
           </SheetPrimitive.Close>
         )}
       </SheetPrimitive.Content>
-    </SheetPortal>
+    </>
   );
 }
 

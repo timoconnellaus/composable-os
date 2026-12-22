@@ -301,7 +301,7 @@ export default defineExtension({
       plural: "Faults",
       icon: "triangle-alert",
       titleField: "title",
-      titleDefault: { from: ["item"], suffix: "fault" },
+      titleDefault: { from: ["item"], suffix: " fault" },
       description:
         "A report that something is wrong with an item: what is wrong and how bad. Reported by " +
         "staff or a signed-in member, then acknowledged and closed as fixed, not a fault or a " +

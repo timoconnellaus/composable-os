@@ -189,7 +189,7 @@ test("a member reads and confirms what is theirs to read, and the owner sees who
 
     // The owner: Read status, who has confirmed this version and who has not.
     await openScreen(page, "team", "Read status");
-    await page.getByRole("button", { name: `Who has read ${title}` }).click();
+    await page.getByRole("button", { name: `Who has read it: ${title}` }).click();
     await waitForScreen(page);
     const table = page.getByRole("table", { name: `Who has read ${title}` });
     await expect(table.locator(`tr[data-person="${member.id}"]`)).toHaveAttribute(

@@ -263,7 +263,9 @@ clients each `c_<client id>` beside the `registry` schema in one database. No ta
 client's id.
 
 - **The handle** (`CrmDb`, `createPostgresCrmDb` in `@composable-os/db/postgres`): `query` (Kysely
-  over Postgres's dialect), `batch(statements)`, `readOnly()` and `size()`. A unit of work goes to
+  over Postgres's dialect), `batch(statements)`, `readOnly()`, `size()`, and
+  `readWithSettings(settings, query)`, a read whose unit sets transaction-local server settings
+  first (`pgvectorStore`'s iterative index scan, issue #923). A unit of work goes to
   the server as one message group with one Sync: the isolation level (`READ COMMITTED`, `READ ONLY`
   for a read), for a write the client's advisory lock (keyed on the schema's name), the schema path
   (transaction-local, never left on a connection), then the statements. Postgres runs the group as
