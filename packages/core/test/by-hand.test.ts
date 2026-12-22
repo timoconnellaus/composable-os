@@ -78,6 +78,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "programs.progression": "New progression | name, ladder",
   "programs.session": { none: "made by assigning a program" },
   "programs.warmup": "New warm-up | name, content",
+  "rostering.dayoff": { none: "set in a person's usual hours (the setUsualHours tool)" },
   "rostering.duty": "New duty | name, lengthMinutes, colour",
   "rostering.dutyseries": "New weekly duty | duty, weekdays, time, length, firstDate, staff",
   "rostering.shift": "Add a shift | duty, startsAt, endsAt, staff",

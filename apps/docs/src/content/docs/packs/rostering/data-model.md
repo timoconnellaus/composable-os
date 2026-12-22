@@ -33,6 +33,7 @@ A kind of work that is not a class: cleaning, opening up. Its shifts are made by
 | `instructions` | `longText` | What to do |   |   |   |
 | `checklist` | `checklist` | Checklist |   | a person's to change | Ticked off on each of its shifts by whoever is on it. Empty: none. |
 | `active` | `boolean` | Active |   | default `true` |   |
+| `usualHours` | `boolean` | Usual hours |   | default `false` | Its weekly series are when each person usually works. |
 
 ### Behaviour declarations
 
@@ -79,6 +80,7 @@ A duty on chosen weekdays at a local time, from a date, with its regular person.
 | `firstDate` | `date` | First date | yes |   |   |
 | `lastDate` | `date` | Last date |   |   | Empty: ongoing. |
 | `timezone` | `timezone` | Time zone |   |   |   |
+| `breakMinutes` | `number` | Unpaid break (minutes) |   | min 0; max 600 | Taken off the paid hours of each day. Empty: none. |
 | `staff` | `user` | Regular person |   | a person's to change | Who works it every week. Empty: each shift is made with nobody on it. |
 | `state` | `select` | State |   | one of `active`, `ended` |   |
 
@@ -139,7 +141,8 @@ A duty on chosen weekdays at a local time, from a date, with its regular person.
     "copy": {
       "title": "title",
       "duty": "duty",
-      "staff": "staff"
+      "staff": "staff",
+      "breakMinutes": "breakMinutes"
     },
     "cancel": "cancelled",
     "ended": {
@@ -181,6 +184,7 @@ One dated duty shift: made by a duty series, or a one-off. Its person works it; 
 | `timezone` | `timezone` | Time zone | yes |   |   |
 | `staff` | `user` | Person |   | a person's to change |   |
 | `notes` | `longText` | Notes |   |   |   |
+| `breakMinutes` | `number` | Unpaid break (minutes) |   | min 0; max 600 |   |
 | `state` | `select` | State |   | one of `scheduled`, `cancelled` |   |
 | `changed` | `boolean` | Changed from its series |   | read-only | Moved, or its state changed, by hand: its series no longer changes it. A person changed by hand alone stays this shift's own, and later changes to its series still reach the rest. |
 
@@ -252,6 +256,47 @@ One dated duty shift: made by a duty series, or a one-off. Its person works it; 
       "scheduled"
     ]
   }
+}
+```
+
+</details>
+
+## Day not worked (`rostering.dayoff`)
+
+A weekday someone does not usually work, and the reason when one was given (TAFE, training, a rostered day off). Set in the person's usual hours.
+
+|  |  |
+| --- | --- |
+| Plural | Days not worked |
+| Title field | `title` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique) |
+| Indexes | `staff` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   |   |   |
+| `staff` | `user` | Person | yes |   |   |
+| `weekday` | `select` | Day | yes | one of `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun` |   |
+| `reason` | `select` | Reason | yes | one of `tafe`, `training`, `rdo`, `other` |   |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "staff",
+        "weekday"
+      ]
+    }
+  ]
 }
 ```
 

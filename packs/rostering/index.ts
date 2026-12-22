@@ -59,6 +59,13 @@
 // the host's (the `checklists` declaration below); every checklist tool is a person's own.
 import { defineExtension } from "@composable-os/sdk";
 import {
+  addException,
+  hoursWeek,
+  setUsualHours,
+  undoException,
+  usualHours,
+} from "./hours-tools.ts";
+import {
   adjustBalance,
   approveLeave,
   approveTime,
@@ -136,6 +143,14 @@ const WEEKDAYS = [
   { value: "fri", label: "Friday" },
   { value: "sat", label: "Saturday" },
   { value: "sun", label: "Sunday" },
+];
+
+/** Why someone does not work a weekday, when a reason was given (stage 104 step 8). */
+const DAY_OFF_REASONS = [
+  { value: "tafe", label: "TAFE" },
+  { value: "training", label: "Training" },
+  { value: "rdo", label: "RDO" },
+  { value: "other", label: "Other" },
 ];
 
 const COLOURS = ["slate", "red", "orange", "amber", "green", "teal", "blue", "violet", "pink"].map(
@@ -254,6 +269,14 @@ export default defineExtension({
           personApproves: true,
         },
         active: { type: "boolean", label: "Active", default: true },
+        // A person's usual hours (stage 104 step 8, ADR 1389): the weekly series of this duty are
+        // when each person works, not work to fill. One duty is; the hours tools make it.
+        usualHours: {
+          type: "boolean",
+          label: "Usual hours",
+          default: false,
+          description: "Its weekly series are when each person usually works.",
+        },
       },
     },
     dutyseries: {
@@ -294,6 +317,14 @@ export default defineExtension({
         firstDate: { type: "date", label: "First date", required: true },
         lastDate: { type: "date", label: "Last date", description: "Empty: ongoing." },
         timezone: { type: "timezone", label: "Time zone" },
+        breakMinutes: {
+          type: "number",
+          label: "Unpaid break (minutes)",
+          min: 0,
+          max: 600,
+          step: 1,
+          description: "Taken off the paid hours of each day. Empty: none.",
+        },
         // The pattern's person: a person's to change (an assistant's change waits for a person).
         staff: {
           type: "user",
@@ -328,7 +359,7 @@ export default defineExtension({
           zone: "timezone",
         },
         into: { starts: "startsAt", ends: "endsAt", zone: "timezone", changed: "changed" },
-        copy: { title: "title", duty: "duty", staff: "staff" },
+        copy: { title: "title", duty: "duty", staff: "staff", breakMinutes: "breakMinutes" },
         cancel: "cancelled",
         ended: { field: "state", in: ["ended"] },
         // Eight weeks ahead (decision 17), unless the duty horizon setting says otherwise.
@@ -378,6 +409,13 @@ export default defineExtension({
         // Who works it: a person's to change (ADR 0626). Empty: nobody (uncovered).
         staff: { type: "user", label: "Person", personApproves: true },
         notes: { type: "longText", label: "Notes" },
+        breakMinutes: {
+          type: "number",
+          label: "Unpaid break (minutes)",
+          min: 0,
+          max: 600,
+          step: 1,
+        },
         state: {
           type: "select",
           label: "State",
@@ -427,6 +465,27 @@ export default defineExtension({
         live: ["scheduled"],
       },
       indexes: [["startsAt"], ["staff"], ["state", "startsAt"], ["series"]],
+    },
+    // A day of the week someone does not work, with why (stage 104 step 8, ADR 1389): Liam's
+    // Thursdays at TAFE. Part of a person's usual hours and set with them. Read by whoever
+    // manages hours and by nobody held to a role: a reason can be private.
+    dayoff: {
+      label: "Day not worked",
+      plural: "Days not worked",
+      icon: "calendar-off",
+      titleField: "title",
+      description:
+        "A weekday someone does not usually work, and the reason when one was given (TAFE, " +
+        "training, a rostered day off). Set in the person's usual hours.",
+      navigation: "none",
+      fields: {
+        title: { type: "text", label: "Title" },
+        staff: { type: "user", label: "Person", required: true },
+        weekday: { type: "select", label: "Day", options: WEEKDAYS, required: true },
+        reason: { type: "select", label: "Reason", options: DAY_OFF_REASONS, required: true },
+      },
+      unique: [{ fields: ["staff", "weekday"] }],
+      indexes: [["staff"]],
     },
   },
   views: {
@@ -630,6 +689,11 @@ export default defineExtension({
   restricted: ["rostering:manage", "rostering:pay"],
   tools: {
     me,
+    usualHours,
+    setUsualHours,
+    hoursWeek,
+    addException,
+    undoException,
     week,
     mine,
     offers,

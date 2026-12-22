@@ -2821,6 +2821,14 @@ never part of the session's own times or of pay. Classes keep none: two classes 
 fine. A session's provider must have an account; a profile with none is never booked for one.
 _Avoid_: margin (the code's word), padding, slot
 
+**Usual hours** (the Rostering pack; stage 104 step 8, ADR 1389)
+When a person works each week, for a business whose people work the same hours every week: lines
+of some weekdays, a start, a length and an unpaid break, changed from a date. Kept as duty series
+of the duty marked as hours, so the roster, the time claim and pay periods read them as any
+shift. An **exception** is one day with other hours, that day only. A **day not worked** can
+carry a reason (TAFE, training, RDO); hours on it warn first and can go ahead. Not a **Roster**,
+which is the shifts themselves, and not **time off**, which is dated.
+
 **Roster** (stage 45, built in step 4: ADR 0626)
 Every shift in a range, with who works each (`staffing.week`, through Rostering's `week` and
 `mine`): never a class's bookings, places or members. A **rosterer** may roster others: an admin,

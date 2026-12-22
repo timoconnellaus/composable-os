@@ -422,6 +422,7 @@
       "label": "Rostering, rosters others: put people on shifts, say who may do which work, record others' time off, see shifts with nobody on them, mark a shift not worked, see everyone's checklists, and approve time and leave. Admins hold it.",
       "restricted": true,
       "operations": [
+        "x.rostering.addException",
         "x.rostering.approveLeave",
         "x.rostering.approveTime",
         "x.rostering.assign",
@@ -436,6 +437,7 @@
         "x.rostering.differences",
         "x.rostering.enterTimeFor",
         "x.rostering.follow",
+        "x.rostering.hoursWeek",
         "x.rostering.leavePending",
         "x.rostering.markNotWorked",
         "x.rostering.patterns",
@@ -447,8 +449,11 @@
         "x.rostering.reopenTime",
         "x.rostering.requestLeaveFor",
         "x.rostering.setPattern",
+        "x.rostering.setUsualHours",
         "x.rostering.timeWaiting",
-        "x.rostering.uncovered"
+        "x.rostering.uncovered",
+        "x.rostering.undoException",
+        "x.rostering.usualHours"
       ]
     },
     {

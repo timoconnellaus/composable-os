@@ -37,6 +37,211 @@ No fields.
 | `cutoffMinutes` | number | yes |   |   |
 | `uncoveredDays` | number | yes |   |   |
 
+### usualHours
+
+One person's usual hours: the days they work each week, when each starts, its length and its unpaid break, hours set to start on a later date, and the weekdays they do not work that carry a reason (TAFE, training, a rostered day off). Whoever rosters.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `rostering:manage` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `account` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `account` | string | yes |   |   |
+| `lines` | array of object | yes |   | The hours that apply today |
+| `lines[].days` | array of `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes | at least 1, at most 7 |   |
+| `lines[].starts` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$` |   |
+| `lines[].length` | integer | yes | ≥ 5, ≤ 1440 | Minutes from start to finish |
+| `lines[].breakMinutes` | integer | yes | ≥ 0, ≤ 600, default `0` | Unpaid |
+| `lines[].id` | string | yes |   |   |
+| `lines[].firstDate` | string | yes |   |   |
+| `lines[].lastDate` | string or null | yes |   |   |
+| `later` | array of object | yes |   | Hours set to start on a later date |
+| `later[].days` | array of `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes | at least 1, at most 7 |   |
+| `later[].starts` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$` |   |
+| `later[].length` | integer | yes | ≥ 5, ≤ 1440 | Minutes from start to finish |
+| `later[].breakMinutes` | integer | yes | ≥ 0, ≤ 600, default `0` | Unpaid |
+| `later[].id` | string | yes |   |   |
+| `later[].firstDate` | string | yes |   |   |
+| `later[].lastDate` | string or null | yes |   |   |
+| `daysOff` | array of object | yes |   | Weekdays not worked that carry a reason |
+| `daysOff[].weekday` | `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes |   |   |
+| `daysOff[].reason` | `"tafe"`, `"training"`, `"rdo"`, `"other"` | yes |   |   |
+| `paidMinutes` | number | yes |   | Paid minutes in a usual week |
+
+### setUsualHours
+
+Set one person's usual hours from a date (today when left out, never earlier): every set of days with its start, length and unpaid break, and the weekdays not worked that carry a reason. Their shifts from that date follow; hours that do not change are left as they are, with any day changed by hand. No lines: the person has no usual hours from then. Refused if two sets overlap on a day or a day is both worked and not worked; the host refuses hours that would put them on two shifts at once. Whoever rosters; an assistant may ask, and a person applies it.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:manage` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `account` | string | yes | min length 1, max length 64 |   |
+| `lines` | array of object | yes | at most 14 |   |
+| `lines[].days` | array of `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes | at least 1, at most 7 |   |
+| `lines[].starts` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$` |   |
+| `lines[].length` | integer | yes | ≥ 5, ≤ 1440 | Minutes from start to finish |
+| `lines[].breakMinutes` | integer |   | ≥ 0, ≤ 600, default `0` | Unpaid |
+| `daysOff` | array of object |   | at most 7, default `[]` |   |
+| `daysOff[].weekday` | `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes |   |   |
+| `daysOff[].reason` | `"tafe"`, `"training"`, `"rdo"`, `"other"` | yes |   |   |
+| `from` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `account` | string | yes |   |   |
+| `lines` | array of object | yes |   | The hours that apply today |
+| `lines[].days` | array of `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes | at least 1, at most 7 |   |
+| `lines[].starts` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$` |   |
+| `lines[].length` | integer | yes | ≥ 5, ≤ 1440 | Minutes from start to finish |
+| `lines[].breakMinutes` | integer | yes | ≥ 0, ≤ 600, default `0` | Unpaid |
+| `lines[].id` | string | yes |   |   |
+| `lines[].firstDate` | string | yes |   |   |
+| `lines[].lastDate` | string or null | yes |   |   |
+| `later` | array of object | yes |   | Hours set to start on a later date |
+| `later[].days` | array of `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes | at least 1, at most 7 |   |
+| `later[].starts` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$` |   |
+| `later[].length` | integer | yes | ≥ 5, ≤ 1440 | Minutes from start to finish |
+| `later[].breakMinutes` | integer | yes | ≥ 0, ≤ 600, default `0` | Unpaid |
+| `later[].id` | string | yes |   |   |
+| `later[].firstDate` | string | yes |   |   |
+| `later[].lastDate` | string or null | yes |   |   |
+| `daysOff` | array of object | yes |   | Weekdays not worked that carry a reason |
+| `daysOff[].weekday` | `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes |   |   |
+| `daysOff[].reason` | `"tafe"`, `"training"`, `"rdo"`, `"other"` | yes |   |   |
+| `paidMinutes` | number | yes |   | Paid minutes in a usual week |
+
+### hoursWeek
+
+Seven days of everyone's hours from a date: for each person with usual hours, their usual lines and paid minutes a week, and for each day what they usually work, why not when a reason was given, and the hours they are down for that day, marked when they differ from the usual (an exception), with the week's paid minutes. Whoever rosters.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `rostering:manage` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `from` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `zone` | string | yes |   |   |
+| `dates` | array of string | yes |   |   |
+| `people` | array of object | yes |   |   |
+| `people[].account` | string | yes |   |   |
+| `people[].name` | string or null | yes |   |   |
+| `people[].lines` | array of object | yes |   |   |
+| `people[].lines[].days` | array of `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes | at least 1, at most 7 |   |
+| `people[].lines[].starts` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$` |   |
+| `people[].lines[].length` | integer | yes | ≥ 5, ≤ 1440 | Minutes from start to finish |
+| `people[].lines[].breakMinutes` | integer | yes | ≥ 0, ≤ 600, default `0` | Unpaid |
+| `people[].lines[].id` | string | yes |   |   |
+| `people[].lines[].firstDate` | string | yes |   |   |
+| `people[].lines[].lastDate` | string or null | yes |   |   |
+| `people[].usualMinutes` | number | yes |   |   |
+| `people[].weekMinutes` | number | yes |   |   |
+| `people[].days` | array of object | yes |   |   |
+| `people[].days[].date` | string | yes |   |   |
+| `people[].days[].weekday` | `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` | yes |   |   |
+| `people[].days[].usual` | object or null | yes |   | What they usually work that day; null on a day not usually worked |
+| `people[].days[].usual.starts` | string | yes |   |   |
+| `people[].days[].usual.length` | number | yes |   |   |
+| `people[].days[].usual.breakMinutes` | number | yes |   |   |
+| `people[].days[].off` | `"tafe"`, `"training"`, `"rdo"`, `"other"` or null | yes |   | Why the day is not usually worked, when a reason was given |
+| `people[].days[].shifts` | array of object | yes |   |   |
+| `people[].days[].shifts[].id` | string | yes |   |   |
+| `people[].days[].shifts[].startsAt` | string | yes |   |   |
+| `people[].days[].shifts[].endsAt` | string | yes |   |   |
+| `people[].days[].shifts[].breakMinutes` | number | yes |   |   |
+| `people[].days[].shifts[].paidMinutes` | number | yes |   |   |
+| `people[].days[].shifts[].asUsual` | boolean | yes |   | False: an exception, that day only |
+
+### addException
+
+Give one person different hours on one day, that day only: an extra morning, an early finish, a Saturday. A day they already work has its hours changed; a day they do not gets hours of its own. Their usual hours stay as they are. On a weekday marked not worked with a reason (TAFE) it is refused once, saying why (`usually_off`), and goes ahead with `anyway`. The host refuses hours that would put them on two shifts at once. Answers what the day was, for `undoException`. Whoever rosters; an assistant may ask, and a person applies it.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:manage` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `account` | string | yes | min length 1, max length 64 |   |
+| `date` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The local date the hours start on |
+| `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` |   |
+| `endsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` |   |
+| `breakMinutes` | integer |   | ≥ 0, ≤ 600, default `0` |   |
+| `anyway` | boolean |   |   | Go ahead on a day marked not worked |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `shiftId` | string | yes |   |   |
+| `was` | object or null | yes |   | The day's hours before the exception; null when the day had none |
+| `was.startsAt` | string | yes |   |   |
+| `was.endsAt` | string | yes |   |   |
+| `was.breakMinutes` | number | yes |   |   |
+
+### undoException
+
+Take back an exception just added: the day goes back to the hours it had (`was`, as addException answered), or to none when it had none. Only a shift of someone's hours. Whoever rosters; an assistant may ask, and a person applies it.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:manage` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `shiftId` | string | yes | min length 1, max length 64 |   |
+| `was` | object or null | yes |   | The day's hours before the exception; null when the day had none |
+| `was.startsAt` | string | yes |   |   |
+| `was.endsAt` | string | yes |   |   |
+| `was.breakMinutes` | number | yes |   |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `shiftId` | string | yes |   |   |
+| `removed` | boolean | yes |   |   |
+
 ### week
 
 The roster: every shift from `from` to `to` (local dates, both included, at most 62 days; a week from today when left out), classes and duty shifts alike, each with its kind, time, place and who is on it (or nobody), and its open offer. Someone who rosters also sees each shift's warnings. Shows nothing of a class's bookings or members.

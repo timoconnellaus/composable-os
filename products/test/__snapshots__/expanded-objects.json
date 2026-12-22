@@ -14081,6 +14081,12 @@
         "default": true,
         "label": "Active",
         "type": "boolean"
+      },
+      "usualHours": {
+        "default": false,
+        "description": "Its weekly series are when each person usually works.",
+        "label": "Usual hours",
+        "type": "boolean"
       }
     },
     "icon": "clipboard-list",
@@ -14181,6 +14187,14 @@
         "label": "Time zone",
         "type": "timezone"
       },
+      "breakMinutes": {
+        "description": "Taken off the paid hours of each day. Empty: none.",
+        "label": "Unpaid break (minutes)",
+        "max": 600,
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      },
       "staff": {
         "description": "Who works it every week. Empty: each shift is made with nobody on it.",
         "label": "Regular person",
@@ -14221,6 +14235,7 @@
     "recurring": {
       "cancel": "cancelled",
       "copy": {
+        "breakMinutes": "breakMinutes",
         "duty": "duty",
         "staff": "staff",
         "title": "title"
@@ -14338,6 +14353,13 @@
         "label": "Notes",
         "type": "longText"
       },
+      "breakMinutes": {
+        "label": "Unpaid break (minutes)",
+        "max": 600,
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      },
       "state": {
         "label": "State",
         "options": [
@@ -14429,6 +14451,96 @@
       ]
     },
     "titleField": "title"
+  },
+  "rostering.dayoff": {
+    "description": "A weekday someone does not usually work, and the reason when one was given (TAFE, training, a rostered day off). Set in the person's usual hours.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "type": "text"
+      },
+      "staff": {
+        "label": "Person",
+        "required": true,
+        "type": "user"
+      },
+      "weekday": {
+        "label": "Day",
+        "options": [
+          {
+            "label": "Monday",
+            "value": "mon"
+          },
+          {
+            "label": "Tuesday",
+            "value": "tue"
+          },
+          {
+            "label": "Wednesday",
+            "value": "wed"
+          },
+          {
+            "label": "Thursday",
+            "value": "thu"
+          },
+          {
+            "label": "Friday",
+            "value": "fri"
+          },
+          {
+            "label": "Saturday",
+            "value": "sat"
+          },
+          {
+            "label": "Sunday",
+            "value": "sun"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "reason": {
+        "label": "Reason",
+        "options": [
+          {
+            "label": "TAFE",
+            "value": "tafe"
+          },
+          {
+            "label": "Training",
+            "value": "training"
+          },
+          {
+            "label": "RDO",
+            "value": "rdo"
+          },
+          {
+            "label": "Other",
+            "value": "other"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      }
+    },
+    "icon": "calendar-off",
+    "indexes": [
+      [
+        "staff"
+      ]
+    ],
+    "label": "Day not worked",
+    "navigation": "none",
+    "plural": "Days not worked",
+    "titleField": "title",
+    "unique": [
+      {
+        "fields": [
+          "staff",
+          "weekday"
+        ]
+      }
+    ]
   },
   "shop.item": {
     "byHand": {

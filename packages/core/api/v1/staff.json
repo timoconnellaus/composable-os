@@ -143932,6 +143932,145 @@
       "pack": "programs"
     },
     {
+      "name": "x.rostering.addException",
+      "description": "Give one person different hours on one day, that day only: an extra morning, an early finish, a Saturday. A day they already work has its hours changed; a day they do not gets hours of its own. Their usual hours stay as they are. On a weekday marked not worked with a reason (TAFE) it is refused once, saying why (`usually_off`), and goes ahead with `anyway`. The host refuses hours that would put them on two shifts at once. Answers what the day was, for `undoException`. Whoever rosters; an assistant may ask, and a person applies it. (Extension tool from Rostering 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The local date the hours start on"
+          },
+          "startsAt": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              }
+            ]
+          },
+          "endsAt": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              }
+            ]
+          },
+          "breakMinutes": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 600
+          },
+          "anyway": {
+            "type": "boolean",
+            "description": "Go ahead on a day marked not worked"
+          }
+        },
+        "required": [
+          "account",
+          "date",
+          "startsAt",
+          "endsAt"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "shiftId": {
+            "type": "string"
+          },
+          "was": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "startsAt": {
+                    "type": "string"
+                  },
+                  "endsAt": {
+                    "type": "string"
+                  },
+                  "breakMinutes": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "startsAt",
+                  "endsAt",
+                  "breakMinutes"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day's hours before the exception; null when the day had none"
+          }
+        },
+        "required": [
+          "shiftId",
+          "was"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.rostering.awayList",
+        "x.rostering.candidates",
+        "x.rostering.check",
+        "x.rostering.checklist",
+        "x.rostering.checklistRuns",
+        "x.rostering.differences",
+        "x.rostering.export",
+        "x.rostering.feed",
+        "x.rostering.hoursWeek",
+        "x.rostering.leaveBalances",
+        "x.rostering.leavePending",
+        "x.rostering.leaveTypes",
+        "x.rostering.me",
+        "x.rostering.mine",
+        "x.rostering.myAway",
+        "x.rostering.myBalances",
+        "x.rostering.myLeave",
+        "x.rostering.myPay",
+        "x.rostering.myPayPeriods",
+        "x.rostering.myTime",
+        "x.rostering.offers",
+        "x.rostering.patterns",
+        "x.rostering.payBases",
+        "x.rostering.people",
+        "x.rostering.periodTotals",
+        "x.rostering.periods",
+        "x.rostering.planCheck",
+        "x.rostering.qualifications",
+        "x.rostering.timeWaiting",
+        "x.rostering.uncovered",
+        "x.rostering.usualHours",
+        "x.rostering.week"
+      ],
+      "pack": "rostering"
+    },
+    {
       "name": "x.rostering.adjustBalance",
       "description": "Add to or take from someone's balance of a leave type (a signed amount in the type's unit, such as what the business worked out for a fortnight), with a note: an entry of the ledger. Nothing accrues. They are told, never the amount. Whoever handles pay, a person only. (Extension tool from Rostering 0.1.0.)",
       "risk": "write",
@@ -144000,6 +144139,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -144021,6 +144161,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -144336,6 +144477,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -144357,6 +144499,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -144630,6 +144773,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -144651,6 +144795,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -144790,6 +144935,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -144811,6 +144957,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -144961,6 +145108,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -144982,6 +145130,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -145138,6 +145287,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -145159,6 +145309,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -145337,6 +145488,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -145358,6 +145510,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -145572,6 +145725,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -145593,6 +145747,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -145801,6 +145956,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -145822,6 +145978,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -146713,6 +146870,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -146734,6 +146892,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -146796,6 +146955,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -146817,6 +146977,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -147235,6 +147396,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -147256,6 +147418,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -147490,6 +147653,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -147511,6 +147675,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -147725,6 +147890,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -147746,6 +147912,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -148354,6 +148521,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -148375,6 +148543,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -148653,6 +148822,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -148674,6 +148844,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -148964,6 +149135,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -148985,6 +149157,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -149131,6 +149304,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -149152,6 +149326,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -149195,6 +149370,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -149216,6 +149392,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -149315,6 +149492,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -149336,8 +149514,261 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
+      "pack": "rostering"
+    },
+    {
+      "name": "x.rostering.hoursWeek",
+      "description": "Seven days of everyone's hours from a date: for each person with usual hours, their usual lines and paid minutes a week, and for each day what they usually work, why not when a reason was given, and the hours they are down for that day, marked when they differ from the usual (an exception), with the week's paid minutes. Whoever rosters. (Extension tool from Rostering 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": [
+          "from"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string"
+          },
+          "dates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "account": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "days": {
+                        "minItems": 1,
+                        "maxItems": 7,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "mon",
+                            "tue",
+                            "wed",
+                            "thu",
+                            "fri",
+                            "sat",
+                            "sun"
+                          ]
+                        }
+                      },
+                      "starts": {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                      },
+                      "length": {
+                        "type": "integer",
+                        "minimum": 5,
+                        "maximum": 1440,
+                        "description": "Minutes from start to finish"
+                      },
+                      "breakMinutes": {
+                        "default": 0,
+                        "description": "Unpaid",
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 600
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "firstDate": {
+                        "type": "string"
+                      },
+                      "lastDate": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "days",
+                      "starts",
+                      "length",
+                      "breakMinutes",
+                      "id",
+                      "firstDate",
+                      "lastDate"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "usualMinutes": {
+                  "type": "number"
+                },
+                "weekMinutes": {
+                  "type": "number"
+                },
+                "days": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string"
+                      },
+                      "weekday": {
+                        "type": "string",
+                        "enum": [
+                          "mon",
+                          "tue",
+                          "wed",
+                          "thu",
+                          "fri",
+                          "sat",
+                          "sun"
+                        ]
+                      },
+                      "usual": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "starts": {
+                                "type": "string"
+                              },
+                              "length": {
+                                "type": "number"
+                              },
+                              "breakMinutes": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "starts",
+                              "length",
+                              "breakMinutes"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "What they usually work that day; null on a day not usually worked"
+                      },
+                      "off": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "tafe",
+                              "training",
+                              "rdo",
+                              "other"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Why the day is not usually worked, when a reason was given"
+                      },
+                      "shifts": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "startsAt": {
+                              "type": "string"
+                            },
+                            "endsAt": {
+                              "type": "string"
+                            },
+                            "breakMinutes": {
+                              "type": "number"
+                            },
+                            "paidMinutes": {
+                              "type": "number"
+                            },
+                            "asUsual": {
+                              "type": "boolean",
+                              "description": "False: an exception, that day only"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "startsAt",
+                            "endsAt",
+                            "breakMinutes",
+                            "paidMinutes",
+                            "asUsual"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "weekday",
+                      "usual",
+                      "off",
+                      "shifts"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "account",
+                "name",
+                "lines",
+                "usualMinutes",
+                "weekMinutes",
+                "days"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "zone",
+          "dates",
+          "people"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "rostering"
     },
     {
@@ -149855,6 +150286,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -149876,6 +150308,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -149950,6 +150383,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -149971,6 +150405,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -151743,6 +152178,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -151764,6 +152200,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -152322,6 +152759,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -152343,6 +152781,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -153367,6 +153806,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -153388,6 +153828,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -153623,6 +154064,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -153644,6 +154086,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -153704,6 +154147,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -153725,6 +154169,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -153960,6 +154405,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -153981,6 +154427,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -154339,6 +154786,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -154360,6 +154808,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -154789,6 +155238,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -154810,6 +155260,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -154944,6 +155395,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -154965,6 +155417,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -155038,6 +155491,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -155059,6 +155513,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -155145,6 +155600,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -155166,6 +155622,340 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
+        "x.rostering.week"
+      ],
+      "pack": "rostering"
+    },
+    {
+      "name": "x.rostering.setUsualHours",
+      "description": "Set one person's usual hours from a date (today when left out, never earlier): every set of days with its start, length and unpaid break, and the weekdays not worked that carry a reason. Their shifts from that date follow; hours that do not change are left as they are, with any day changed by hand. No lines: the person has no usual hours from then. Refused if two sets overlap on a day or a day is both worked and not worked; the host refuses hours that would put them on two shifts at once. Whoever rosters; an assistant may ask, and a person applies it. (Extension tool from Rostering 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "lines": {
+            "maxItems": 14,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "days": {
+                  "minItems": 1,
+                  "maxItems": 7,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "mon",
+                      "tue",
+                      "wed",
+                      "thu",
+                      "fri",
+                      "sat",
+                      "sun"
+                    ]
+                  }
+                },
+                "starts": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "length": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 1440,
+                  "description": "Minutes from start to finish"
+                },
+                "breakMinutes": {
+                  "default": 0,
+                  "description": "Unpaid",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 600
+                }
+              },
+              "required": [
+                "days",
+                "starts",
+                "length"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "daysOff": {
+            "default": [],
+            "maxItems": 7,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "weekday": {
+                  "type": "string",
+                  "enum": [
+                    "mon",
+                    "tue",
+                    "wed",
+                    "thu",
+                    "fri",
+                    "sat",
+                    "sun"
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "tafe",
+                    "training",
+                    "rdo",
+                    "other"
+                  ]
+                }
+              },
+              "required": [
+                "weekday",
+                "reason"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": [
+          "account",
+          "lines"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "days": {
+                  "minItems": 1,
+                  "maxItems": 7,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "mon",
+                      "tue",
+                      "wed",
+                      "thu",
+                      "fri",
+                      "sat",
+                      "sun"
+                    ]
+                  }
+                },
+                "starts": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "length": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 1440,
+                  "description": "Minutes from start to finish"
+                },
+                "breakMinutes": {
+                  "default": 0,
+                  "description": "Unpaid",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 600
+                },
+                "id": {
+                  "type": "string"
+                },
+                "firstDate": {
+                  "type": "string"
+                },
+                "lastDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "days",
+                "starts",
+                "length",
+                "breakMinutes",
+                "id",
+                "firstDate",
+                "lastDate"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The hours that apply today"
+          },
+          "later": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "days": {
+                  "minItems": 1,
+                  "maxItems": 7,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "mon",
+                      "tue",
+                      "wed",
+                      "thu",
+                      "fri",
+                      "sat",
+                      "sun"
+                    ]
+                  }
+                },
+                "starts": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "length": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 1440,
+                  "description": "Minutes from start to finish"
+                },
+                "breakMinutes": {
+                  "default": 0,
+                  "description": "Unpaid",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 600
+                },
+                "id": {
+                  "type": "string"
+                },
+                "firstDate": {
+                  "type": "string"
+                },
+                "lastDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "days",
+                "starts",
+                "length",
+                "breakMinutes",
+                "id",
+                "firstDate",
+                "lastDate"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Hours set to start on a later date"
+          },
+          "daysOff": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "weekday": {
+                  "type": "string",
+                  "enum": [
+                    "mon",
+                    "tue",
+                    "wed",
+                    "thu",
+                    "fri",
+                    "sat",
+                    "sun"
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "tafe",
+                    "training",
+                    "rdo",
+                    "other"
+                  ]
+                }
+              },
+              "required": [
+                "weekday",
+                "reason"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Weekdays not worked that carry a reason"
+          },
+          "paidMinutes": {
+            "type": "number",
+            "description": "Paid minutes in a usual week"
+          }
+        },
+        "required": [
+          "account",
+          "lines",
+          "later",
+          "daysOff",
+          "paidMinutes"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.rostering.awayList",
+        "x.rostering.candidates",
+        "x.rostering.check",
+        "x.rostering.checklist",
+        "x.rostering.checklistRuns",
+        "x.rostering.differences",
+        "x.rostering.export",
+        "x.rostering.feed",
+        "x.rostering.hoursWeek",
+        "x.rostering.leaveBalances",
+        "x.rostering.leavePending",
+        "x.rostering.leaveTypes",
+        "x.rostering.me",
+        "x.rostering.mine",
+        "x.rostering.myAway",
+        "x.rostering.myBalances",
+        "x.rostering.myLeave",
+        "x.rostering.myPay",
+        "x.rostering.myPayPeriods",
+        "x.rostering.myTime",
+        "x.rostering.offers",
+        "x.rostering.patterns",
+        "x.rostering.payBases",
+        "x.rostering.people",
+        "x.rostering.periodTotals",
+        "x.rostering.periods",
+        "x.rostering.planCheck",
+        "x.rostering.qualifications",
+        "x.rostering.timeWaiting",
+        "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -155293,6 +156083,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -155314,6 +156105,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -155415,6 +156207,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -155436,6 +156229,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -155843,6 +156637,319 @@
         },
         "required": [
           "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "rostering"
+    },
+    {
+      "name": "x.rostering.undoException",
+      "description": "Take back an exception just added: the day goes back to the hours it had (`was`, as addException answered), or to none when it had none. Only a shift of someone's hours. Whoever rosters; an assistant may ask, and a person applies it. (Extension tool from Rostering 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "shiftId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "was": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "startsAt": {
+                    "type": "string"
+                  },
+                  "endsAt": {
+                    "type": "string"
+                  },
+                  "breakMinutes": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "startsAt",
+                  "endsAt",
+                  "breakMinutes"
+                ],
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day's hours before the exception; null when the day had none"
+          }
+        },
+        "required": [
+          "shiftId",
+          "was"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "shiftId": {
+            "type": "string"
+          },
+          "removed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "shiftId",
+          "removed"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.rostering.awayList",
+        "x.rostering.candidates",
+        "x.rostering.check",
+        "x.rostering.checklist",
+        "x.rostering.checklistRuns",
+        "x.rostering.differences",
+        "x.rostering.export",
+        "x.rostering.feed",
+        "x.rostering.hoursWeek",
+        "x.rostering.leaveBalances",
+        "x.rostering.leavePending",
+        "x.rostering.leaveTypes",
+        "x.rostering.me",
+        "x.rostering.mine",
+        "x.rostering.myAway",
+        "x.rostering.myBalances",
+        "x.rostering.myLeave",
+        "x.rostering.myPay",
+        "x.rostering.myPayPeriods",
+        "x.rostering.myTime",
+        "x.rostering.offers",
+        "x.rostering.patterns",
+        "x.rostering.payBases",
+        "x.rostering.people",
+        "x.rostering.periodTotals",
+        "x.rostering.periods",
+        "x.rostering.planCheck",
+        "x.rostering.qualifications",
+        "x.rostering.timeWaiting",
+        "x.rostering.uncovered",
+        "x.rostering.usualHours",
+        "x.rostering.week"
+      ],
+      "pack": "rostering"
+    },
+    {
+      "name": "x.rostering.usualHours",
+      "description": "One person's usual hours: the days they work each week, when each starts, its length and its unpaid break, hours set to start on a later date, and the weekdays they do not work that carry a reason (TAFE, training, a rostered day off). Whoever rosters. (Extension tool from Rostering 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "account"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "days": {
+                  "minItems": 1,
+                  "maxItems": 7,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "mon",
+                      "tue",
+                      "wed",
+                      "thu",
+                      "fri",
+                      "sat",
+                      "sun"
+                    ]
+                  }
+                },
+                "starts": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "length": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 1440,
+                  "description": "Minutes from start to finish"
+                },
+                "breakMinutes": {
+                  "default": 0,
+                  "description": "Unpaid",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 600
+                },
+                "id": {
+                  "type": "string"
+                },
+                "firstDate": {
+                  "type": "string"
+                },
+                "lastDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "days",
+                "starts",
+                "length",
+                "breakMinutes",
+                "id",
+                "firstDate",
+                "lastDate"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The hours that apply today"
+          },
+          "later": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "days": {
+                  "minItems": 1,
+                  "maxItems": 7,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "mon",
+                      "tue",
+                      "wed",
+                      "thu",
+                      "fri",
+                      "sat",
+                      "sun"
+                    ]
+                  }
+                },
+                "starts": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "length": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 1440,
+                  "description": "Minutes from start to finish"
+                },
+                "breakMinutes": {
+                  "default": 0,
+                  "description": "Unpaid",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 600
+                },
+                "id": {
+                  "type": "string"
+                },
+                "firstDate": {
+                  "type": "string"
+                },
+                "lastDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "days",
+                "starts",
+                "length",
+                "breakMinutes",
+                "id",
+                "firstDate",
+                "lastDate"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Hours set to start on a later date"
+          },
+          "daysOff": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "weekday": {
+                  "type": "string",
+                  "enum": [
+                    "mon",
+                    "tue",
+                    "wed",
+                    "thu",
+                    "fri",
+                    "sat",
+                    "sun"
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "tafe",
+                    "training",
+                    "rdo",
+                    "other"
+                  ]
+                }
+              },
+              "required": [
+                "weekday",
+                "reason"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Weekdays not worked that carry a reason"
+          },
+          "paidMinutes": {
+            "type": "number",
+            "description": "Paid minutes in a usual week"
+          }
+        },
+        "required": [
+          "account",
+          "lines",
+          "later",
+          "daysOff",
+          "paidMinutes"
         ],
         "additionalProperties": false
       },
@@ -156290,6 +157397,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -156311,6 +157419,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
@@ -156358,6 +157467,7 @@
         "x.rostering.differences",
         "x.rostering.export",
         "x.rostering.feed",
+        "x.rostering.hoursWeek",
         "x.rostering.leaveBalances",
         "x.rostering.leavePending",
         "x.rostering.leaveTypes",
@@ -156379,6 +157489,7 @@
         "x.rostering.qualifications",
         "x.rostering.timeWaiting",
         "x.rostering.uncovered",
+        "x.rostering.usualHours",
         "x.rostering.week"
       ],
       "pack": "rostering"
