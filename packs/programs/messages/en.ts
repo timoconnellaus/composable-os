@@ -1017,6 +1017,7 @@ export const WORDS: Record<string, string> = {
   "gym.programs.builder.levelChanged": "{name} level {n} changed",
   "gym.programs.builder.levelSets": "Sets for level {n}",
   "gym.programs.builder.levelSetsChanged": "{name} level {n} sets",
+  "gym.programs.builder.levelRxChanged": "{name} level {n} target",
   "gym.programs.builder.newWarmup": "New warm-up",
   "gym.programs.builder.progressionNameTaken": "The library has a progression called {name}",
   "gym.programs.builder.removeNamed": "Remove {name}",

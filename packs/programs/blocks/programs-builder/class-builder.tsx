@@ -108,7 +108,10 @@ export function ClassBuilder({
         <DropdownMenuCheckboxItem
           checked={sameSession}
           onCheckedChange={(on) =>
-            void copy.setSetup({ sameSession: on === true, ...(on === true ? { inTurn: false } : {}) })
+            void copy.setSetup({
+              sameSession: on === true,
+              ...(on === true ? { inTurn: false } : {}),
+            })
           }
         >
           {t("gym.programs.sameSession")}
@@ -116,7 +119,10 @@ export function ClassBuilder({
         <DropdownMenuCheckboxItem
           checked={inTurn}
           onCheckedChange={(on) =>
-            void copy.setSetup({ inTurn: on === true, ...(on === true ? { sameSession: false } : {}) })
+            void copy.setSetup({
+              inTurn: on === true,
+              ...(on === true ? { sameSession: false } : {}),
+            })
           }
         >
           {t("gym.programs.inTurn")}

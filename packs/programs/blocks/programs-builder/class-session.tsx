@@ -35,6 +35,7 @@ import {
   ladderOf,
   lastUsedSets,
   levelExercises,
+  levelRx,
   levelSets,
   libraryState,
   newPrescription,
@@ -55,6 +56,7 @@ import {
   type WarmupContent,
   withItemRest,
   withLevelExercise,
+  withLevelRx,
   withLevelSets,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
@@ -1572,6 +1574,7 @@ function LevelTable({
       exercise: ids[0] ?? "",
       name: ids.map((id) => lookup.exercise(id)?.name ?? "").join(joiner),
       sets: levelSets(item, l.level),
+      rx: levelRx(item, l.level),
     };
   });
   const pick = (level: number, exercise: ExerciseInfo) => {
@@ -1637,7 +1640,7 @@ function LevelTable({
                   {r.level}
                 </span>
               </TableCell>
-              <TableCell>
+              <TableCell className="whitespace-normal">
                 <Pressable
                   className="text-left text-base hover:underline"
                   press={{
@@ -1660,7 +1663,12 @@ function LevelTable({
                     "aria-label": t("gym.programs.builder.levelSets", { n: r.level }),
                   }}
                 >
-                  {cardSummary({ exercise: "", sets: r.sets }, inRounds).text}
+                  {
+                    cardSummary(
+                      { exercise: "", sets: r.sets, ...(r.rx ? { rx: r.rx } : {}) },
+                      inRounds,
+                    ).text
+                  }
                 </Pressable>
               </TableCell>
             </TableRow>
@@ -1700,6 +1708,18 @@ function LevelTable({
             {openLevel === r.level ? (
               <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={3}>
+                  <NoteLine
+                    icon={<QuoteIcon className="size-4" aria-hidden />}
+                    label={t("gym.programs.builder.rx")}
+                    value={r.rx}
+                    maxLength={160}
+                    onCommit={(text) =>
+                      onChange(
+                        withLevelRx(item, r.level, text),
+                        t("gym.programs.builder.levelRxChanged", { name, n: r.level }),
+                      )
+                    }
+                  />
                   <SetTable
                     sets={r.sets}
                     byRound={false}

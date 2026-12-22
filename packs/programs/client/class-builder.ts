@@ -1320,6 +1320,35 @@ export function withLevelSets(item: Item, level: number, sets: SetTarget[]): Ite
   return item;
 }
 
+/** A level's target as the coach wrote it: its first exercise's, or a progression level's own. */
+export function levelRx(item: Item, level: number): string {
+  if (item.kind === "progression") return item.levels.find((l) => l.level === level)?.rx ?? "";
+  if (item.kind !== "levels") return "";
+  const found = item.levels.find((l) => l.level === level);
+  return (found ? levelExercises(found)[0]?.rx : undefined) ?? "";
+}
+
+/** A level with its target as written set, or taken away when the words are empty. */
+export function withLevelRx(item: Item, level: number, text: string): Item {
+  const words = text.trim();
+  const set = <T extends { rx?: string }>(x: T): T => {
+    const { rx: _was, ...rest } = x;
+    return (words ? { ...rest, rx: words } : rest) as T;
+  };
+  if (item.kind === "progression")
+    return { ...item, levels: item.levels.map((l) => (l.level === level ? set(l) : l)) };
+  if (item.kind !== "levels") return item;
+  return {
+    ...item,
+    levels: item.levels.map((l): Level => {
+      if (l.level !== level) return l;
+      if (l.mode === "one") return { ...l, exercise: set(l.exercise) };
+      const [first, ...rest] = l.exercises;
+      return first ? { ...l, exercises: [set(first), ...rest] } : l;
+    }),
+  };
+}
+
 /** A program's own progression with one level's exercise changed, its sets kept. */
 export function withLevelExercise(item: Item, level: number, exercise: string): Item {
   if (item.kind !== "levels") return item;

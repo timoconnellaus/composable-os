@@ -10836,6 +10836,11 @@
         "label": "Same session every day",
         "type": "boolean"
       },
+      "inTurn": {
+        "description": "A class program: its sessions are one list, and each class of the week takes the next, starting again after the last. Never on with Same session every day.",
+        "label": "Sessions run in turn",
+        "type": "boolean"
+      },
       "starts": {
         "description": "Online: when each person starts. Their first day (the day they get it), one date for everyone, or so long before or after a date of theirs.",
         "label": "Starts",
@@ -11221,7 +11226,7 @@
                       "type": "text"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 1,
                       "of": {
                         "def": "prescription",
@@ -11257,7 +11262,7 @@
                     },
                     "exercises": {
                       "description": "Done by everyone, whatever level they take",
-                      "max": 3,
+                      "max": 5,
                       "min": 1,
                       "of": {
                         "def": "prescription",
@@ -11359,7 +11364,7 @@
                       "type": "number"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 2,
                       "of": {
                         "def": "prescription",
@@ -11412,7 +11417,7 @@
                       "type": "number"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 2,
                       "of": {
                         "def": "prescription",
@@ -11978,7 +11983,8 @@
         "sessionsPerWeek",
         "where",
         "startLevel",
-        "sameSession"
+        "sameSession",
+        "inTurn"
       ]
     },
     "titleField": "title",
@@ -12123,6 +12129,7 @@
         "startLevel",
         "weekly",
         "sameSession",
+        "inTurn",
         "waitingOn",
         "waitingName"
       ],
@@ -12204,6 +12211,11 @@
       },
       "sameSession": {
         "label": "Same session every day",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "inTurn": {
+        "label": "Sessions run in turn",
         "readOnly": true,
         "type": "boolean"
       },
@@ -12365,7 +12377,8 @@
         "endDate",
         "state",
         "weekly",
-        "sameSession"
+        "sameSession",
+        "inTurn"
       ],
       "when": {
         "field": "kind",
@@ -12826,7 +12839,7 @@
                       "type": "text"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 1,
                       "of": {
                         "def": "prescription",
@@ -12862,7 +12875,7 @@
                     },
                     "exercises": {
                       "description": "Done by everyone, whatever level they take",
-                      "max": 3,
+                      "max": 5,
                       "min": 1,
                       "of": {
                         "def": "prescription",
@@ -12964,7 +12977,7 @@
                       "type": "number"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 2,
                       "of": {
                         "def": "prescription",
@@ -13017,7 +13030,7 @@
                       "type": "number"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 2,
                       "of": {
                         "def": "prescription",
@@ -14641,7 +14654,7 @@
                       "type": "text"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 1,
                       "of": {
                         "def": "prescription",
@@ -14677,7 +14690,7 @@
                     },
                     "exercises": {
                       "description": "Done by everyone, whatever level they take",
-                      "max": 3,
+                      "max": 5,
                       "min": 1,
                       "of": {
                         "def": "prescription",
@@ -14779,7 +14792,7 @@
                       "type": "number"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 2,
                       "of": {
                         "def": "prescription",
@@ -14832,7 +14845,7 @@
                       "type": "number"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 2,
                       "of": {
                         "def": "prescription",
