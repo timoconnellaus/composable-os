@@ -473,6 +473,18 @@ describe("one person, the coach's work and the desk's (issue #258)", () => {
       ["thread.open", {}],
       ["thread.search", { query: "Given" }],
       ["x.bookings.cancelClass", { classId: today, reason: "No coach" }],
+      // Setting classes up (stage 102): not a coach's, with the desk granted or not.
+      ["x.bookings.streams", {}],
+      [
+        "x.bookings.classAdd",
+        {
+          name: "Coach's own",
+          times: [{ weekdays: ["mon"], time: "06:00", length: 60 }],
+          places: 10,
+          firstDate: "2027-01-04",
+        },
+      ],
+      ["record.create", { object: "bookings.stream", values: { name: "Coach's stream" } }],
       ["x.memberships.givePass", { personId: who.personId, passTypeId: "x", reason: "Free" }],
       ["x.deskrelay.relay", { classId: today }],
     ] as const) {
