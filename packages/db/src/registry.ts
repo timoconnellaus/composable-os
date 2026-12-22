@@ -479,8 +479,7 @@ const NOT_APP_SCHEMES = new Set([
  * A changed setting is served within the registry's refresh (`REGISTRY_REFRESH_MS`, 10 seconds).
  * `policy` marks an identity or approval setting: who may sign in and how, which origins may call
  * the API with a session, what needs approval. AGENTS.md: those are not AI-configurable, so the
- * operator's workflow sets one only as the owner's own reviewed change (confirmed by
- * `<client id>:<NAME>`, scripts/fleet-operate.mjs), and never at `add`.
+ * operator sets one only as the owner's own reviewed change, and never at `add`.
  */
 export const OPERATOR_SETTINGS: Readonly<
   Record<

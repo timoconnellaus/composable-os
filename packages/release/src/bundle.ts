@@ -28,6 +28,8 @@ export interface ReleaseBundle {
   clientFiles: Map<string, Uint8Array>;
   /** The Postgres files (path inside packages/db/postgres → text), verified. Empty when none. */
   postgresFiles: Map<string, string>;
+  /** The sandbox function's package (the manifest's `sandbox`), verified; null when it has none. */
+  sandboxPackage: Uint8Array | null;
 }
 
 /** Writes a bundle. Every module/asset/migration the manifest names must be supplied. */
@@ -40,6 +42,8 @@ export async function writeBundle(input: {
   client?: Map<string, Uint8Array>;
   /** The Postgres files, by path inside packages/db/postgres; the manifest's `postgres` lists each. */
   postgres?: Map<string, string>;
+  /** The sandbox function's zip; the manifest's `sandbox` names it. */
+  sandbox?: Uint8Array;
 }): Promise<{ bytes: Uint8Array; manifestText: string }> {
   const manifestText = `${stableStringify(input.manifest)}\n`;
   const encoder = new TextEncoder();
@@ -52,6 +56,9 @@ export async function writeBundle(input: {
   for (const [path, bytes] of input.client ?? []) entries.push({ path: `client/${path}`, bytes });
   for (const [name, text] of input.postgres ?? []) {
     entries.push({ path: `postgres/${name}`, bytes: encoder.encode(text) });
+  }
+  if (input.sandbox && input.manifest.sandbox) {
+    entries.push({ path: sandboxPath(input.manifest.sandbox), bytes: input.sandbox });
   }
   return { bytes: await gzip(writeTar(entries)), manifestText };
 }
@@ -136,6 +143,20 @@ export async function openBundle(bytes: Uint8Array): Promise<ReleaseBundle> {
     }
     postgresFiles.set(file.name, decoder.decode(data));
   }
+  let sandboxPackage: Uint8Array | null = null;
+  if (manifest.sandbox) {
+    const path = sandboxPath(manifest.sandbox);
+    expected.add(path);
+    const data = files.get(path);
+    if (
+      !data ||
+      data.length !== manifest.sandbox.size ||
+      (await sha256Hex(data)) !== manifest.sandbox.sha256
+    ) {
+      throw new BundleError(`the sandbox package ${path} is missing or does not match its hash`);
+    }
+    sandboxPackage = data;
+  }
   for (const path of files.keys()) {
     if (!expected.has(path)) throw new BundleError(`unexpected file in bundle: ${path}`);
   }
@@ -153,7 +174,21 @@ export async function openBundle(bytes: Uint8Array): Promise<ReleaseBundle> {
     migration: (name) => decoder.decode(get(`migrations/${name}`)),
     clientFiles,
     postgresFiles,
+    sandboxPackage,
   };
+}
+
+/** Where a bundle keeps the sandbox function's package. */
+export function sandboxPath(sandbox: { file: string }): string {
+  return `sandbox/${sandbox.file}`;
+}
+
+/** The manifest's `sandbox` entry for a package's bytes. */
+export async function sandboxEntry(
+  file: string,
+  bytes: Uint8Array,
+): Promise<NonNullable<ReleaseManifest["sandbox"]>> {
+  return { file, sha256: await sha256Hex(bytes), size: bytes.length };
 }
 
 /** The manifest's `postgres` entry for the Postgres files (path → text), sorted by path. */

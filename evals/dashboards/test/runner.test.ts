@@ -128,7 +128,7 @@ describe("report", () => {
     const md = renderMarkdown(report([result("tasks-by-status"), failed]));
     expect(md).toContain("**1/2 passed (target ≥8: below)**");
     expect(md).toContain("- Mode: agent (MCP tool loop, widget.preview)");
-    expect(md).toContain("`@cf/moonshotai/kimi-k2.6` via Workers AI (temperature 0)");
+    expect(md).toContain(`\`${DEFAULT_MODEL}\` via Workers AI (temperature 0)`);
     expect(md).toContain("| `tasks-by-status` | pass | bar (bar) | 2 | 1 |  |");
     expect(md).toContain("| `overdue-tasks` | **fail** | bar (kpi) | error | 1 |");
     expect(md).toContain("- chart type does not fit the prompt: 1 (`overdue-tasks`)");

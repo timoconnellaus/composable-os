@@ -19,7 +19,10 @@ import { type InfiniteSource, VirtualFeed } from "#/components/layout/infinite";
 import { PageCount, PageLayout } from "#/components/layout/page-layout";
 import { formatDateTime } from "#/lib/format";
 
-export const Route = createFileRoute("/_app/automations/")({ component: AutomationsPage });
+export const Route = createFileRoute("/_app/automations/")({
+  staticData: { pageWidth: "wide" },
+  component: AutomationsPage,
+});
 
 /** The whole list comes in one call: nothing more to load. */
 const COMPLETE: InfiniteSource = {
@@ -36,7 +39,6 @@ function AutomationsPage() {
   return (
     <PageLayout
       title="Automations"
-      width="xl"
       count={
         <PageCount
           value={list.data ? items.length : undefined}

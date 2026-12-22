@@ -4,8 +4,8 @@
 // 11 (never in the media library), 16's Trash purge, 17 (no file name or bytes in the audit), 20
 // (bounded statements), and the step's own rules: an upload waits for its note and is purged if
 // none takes it, the limits are held before and after the bytes arrive, the cap, erase. Against a
-// real local R2 bucket.
-import { env } from "cloudflare:workers";
+// bucket in memory (bucket.ts) until stage 68 step 9.
+
 import { jsonColumn } from "@composable-os/db";
 import { RECORD_FILES_PER_NOTE } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -22,13 +22,14 @@ import {
   purgeRecordFiles,
 } from "../src/index.ts";
 import { packRoleReaches } from "../src/pack-roles.ts";
+import { localBucket } from "./bucket.ts";
 import { outside, PUBLIC } from "./customer-fixtures.ts";
 import { rawSql } from "./database.ts";
 import { GPS_JPEG, GPS_PNG, GPS_WEBP } from "./fixtures/record-files/photos.ts";
 import { context, createUser, db, refusal, unique } from "./helpers.ts";
 import { meterStatements } from "./statement-meter.ts";
 
-const bucket = (env as unknown as { MEDIA_TEST: R2Bucket }).MEDIA_TEST;
+const bucket = localBucket();
 const store: MediaStore = {
   put: async (key, bytes, type) => {
     await bucket.put(key, bytes, { httpMetadata: { contentType: type } });

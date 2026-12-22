@@ -1,4 +1,3 @@
-import { catalogue } from "@composable-os/db";
 // Stage 65 step 10 (ADR 0926): the third review's scenarios (S1 to S18), each a real test of
 // what an erase does to the booking system's copy, then at the next loads, and on consent.
 // Against real Postgres.
@@ -6,7 +5,8 @@ import {
   directSession,
   FakeBookingSystem,
   fakeBookingSystemState,
-} from "@composable-os/gatekeeper-booking-system";
+} from "@composable-os/booking-system";
+import { catalogue } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type Actor, type InvocationContext, invokeByName } from "../src/index.ts";
 import {

@@ -4,22 +4,21 @@
   "license": "FSL-1.1-ALv2",
   "private": true,
   "type": "module",
-  "description": "Stage 87 step 4 (ADR 1092): the checks sandbox. A container built from the platform's checkout that runs cos ext test and the screen lint on a business's extension with no network, and cos-checks, the Worker that holds it.",
+  "description": "Stage 87 step 4 (ADR 1092), stage 69 step 8 (ADR 1310 decision 26): the builder's checks. The checks image, built from the platform's checkout, runs as a Lambda function with no route out: one invocation per check run reads an extension's files through the host's door, runs cos ext test (its tests in Node) and the screen lint, and posts the answer there. The same checks as a development server for COS_CHECKS_URL.",
   "scripts": {
     "dev": "node scripts/build.mjs && PORT=8788 node bundle/server.mjs",
     "image": "node scripts/build-image.mjs cos-checks",
     "image:test": "node scripts/image-test.mjs",
-    "types": "wrangler types --strict-vars=false",
-    "typecheck": "wrangler types --strict-vars=false --check && tsgo --noEmit && tsgo --noEmit -p tsconfig.worker.json",
+    "typecheck": "tsgo --noEmit",
     "test": "vitest run",
-    "build": "node scripts/build.mjs && wrangler deploy --dry-run --outdir dist --containers-rollout=none"
+    "build": "node scripts/build.mjs"
   },
   "dependencies": {
-    "@cloudflare/containers": "0.3.7",
-    "@cloudflare/vitest-plugin": "1.5.1",
+    "@composable-os/aws": "workspace:*",
     "@composable-os/config": "workspace:*",
     "@composable-os/core": "workspace:*",
     "@composable-os/extension-check": "workspace:*",
+    "@composable-os/sandbox": "workspace:*",
     "@composable-os/sdk": "workspace:*",
     "esbuild": "0.28.2",
     "typescript": "6.0.3",
@@ -27,7 +26,6 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261104.1",
-    "@types/node": "24.19.2",
-    "wrangler": "4.157.0"
+    "@types/node": "24.19.2"
   }
 }

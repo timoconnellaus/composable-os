@@ -1,5 +1,6 @@
-// A run of the checks, from the server (stage 87 step 4, ADR 1092): one job process (job.ts) a
-// run, started in a process group of its own. The group is killed when the job answers, when the
+// A run of the checks, from the checks function or the development server (stage 87 step 4, ADR
+// 1092; stage 69 step 8): one job process (job.ts) a run, started in a process group of its own,
+// with none of the caller's environment (the function's holds its credentials). The group is killed when the job answers, when the
 // run passes its deadline, and when the request is cancelled, so vitest, workerd and anything they
 // started end with the run. A run stopped at its deadline answers with an issue on the extension
 // it stopped in, as a test that hangs does: the builder is told and can fix it.
@@ -8,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import type { ChecksAnswer, SandboxExtension } from "./run.ts";
-import { PACKAGE_DIR } from "./run-paths.ts";
+import { PACKAGE_DIR, WORK_ROOT } from "./run-paths.ts";
 
 /** How long one run may take, every extension in it together. */
 export const RUN_DEADLINE_MS = 5 * 60_000;
@@ -21,7 +22,7 @@ export interface RunOptions {
   job?: { command: string; args: string[] };
   /** Told the job's process group as it starts (tests check that nothing outlives it). */
   onStart?: (pgid: number) => void;
-  /** Where runs write their folders (this package's work/). */
+  /** Where runs write their folders (WORK_ROOT, in the system's temporary folder). */
   workRoot?: string;
 }
 
@@ -51,9 +52,14 @@ export function runChecks(
     }
     const begun = Date.now();
     const tag = randomUUID();
-    const workRoot = join(options.workRoot ?? join(PACKAGE_DIR, "work"), tag);
+    const workRoot = join(options.workRoot ?? WORK_ROOT, tag);
     const child = spawn(job.command, job.args, {
       cwd: PACKAGE_DIR,
+      env: {
+        PATH: process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin",
+        TZ: "UTC",
+        LANG: "C.UTF-8",
+      },
       detached: true,
       stdio: ["pipe", "pipe", "pipe"],
     });

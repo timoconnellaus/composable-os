@@ -1,8 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 import { e2ePort } from "./dev-database.ts";
 
-// The e2e suite runs against `vite dev`: both Workers, the local Postgres and the hello Workflow.
-// dev-server.mjs builds a fresh schema for the run before the server starts (apps/app/dev-database.ts).
+// The e2e suite runs against the host on Node as `pnpm dev` runs it (node/dev.mjs, stage 68 step
+// 12): the role `all`, the local sandbox, the local Postgres and the local S3, with Vite's dev
+// server for the app. dev-server.mjs builds a fresh schema for the run before the server starts
+// (apps/app/dev-database.ts). A test that needs what a later stage brings back on the Node host is
+// tagged with that stage and skipped until it lands (CONTRIBUTING.md, End-to-end tests).
 // - `smoke` signs in through the UI itself, at desktop size.
 // - `desktop` (1280 px) runs every app spec signed in, from the storage state global-setup saves.
 // - `phone` (390 px) runs only the tests tagged `@phone`: `test("…", { tag: "@phone" }, …)`, on
@@ -31,8 +34,7 @@ export default defineConfig({
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
-  // dev-server-reporter.ts names a failure that happened while the dev server crashed (not the
-  // product's); dev-server.mjs, the web server, records the crashes.
+  // dev-server-reporter.ts records, in CI, what Postgres was doing when a test failed.
   reporter: process.env.CI
     ? [["list"], ["html", { open: "never" }], ["./e2e/dev-server-reporter.ts"]]
     : [["list"], ["./e2e/dev-server-reporter.ts"]],

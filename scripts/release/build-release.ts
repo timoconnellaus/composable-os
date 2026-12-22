@@ -1,11 +1,19 @@
 #!/usr/bin/env node
 // Builds a release (ADR 0053, ADR 0160): every Worker bundled exactly as `wrangler deploy` would
-// upload it (`wrangler deploy --dry-run --outdir`, the repository's pinned wrangler), cos-app's
-// static assets, the core migrations and the manifest, packed into one deterministic tar.gz.
+// upload it (`wrangler deploy --dry-run --outdir`, the repository's pinned wrangler), the Postgres
+// files, the client kit and the manifest, packed into one deterministic tar.gz. The app and the
+// runner are not among its Workers since stage 68 (ADR 1310): they run on Node, and stage 70
+// builds and deploys them on AWS.
 //
 //   <out>/<prefix>-<version>.tar.gz          the bundle (manifest.json, modules/, assets/, migrations/)
 //   <out>/<prefix>-<version>.manifest.json   the manifest alone, for preflight without the bundle
-//   <out>/SHA256SUMS                         sha256 of both
+//   <out>/deployment-contract.schema.json    the deployment contract's JSON Schema (stage 70)
+//
+// The bundle also carries, for a fleet on AWS (stage 70 step 2, deployables.ts): the host image's
+// record (--image-file, written by build-image.ts after it pushed the image; the manifest's
+// `image`), the sandbox function's package (`sandbox/sandbox.zip`, the manifest's `sandbox`) and
+// the lowest deployment contract the release runs on (the manifest's `contract`).
+//   <out>/SHA256SUMS                         sha256 of the three
 //
 // <prefix> comes from the product (releaseFilePrefix in packages/product).
 //
@@ -13,12 +21,15 @@
 // building twice). Nothing about the output depends on time, the machine or build order.
 //
 // Usage: node scripts/release/build-release.ts --version 1.2.3 [--host crm] [--out release-out]
-//          [--repository owner/repo] [--skip-build] [--images-pushed]
+//          [--repository owner/repo] [--skip-build]
+//          [--image-file <image.json> [--image-host <id>]] [--sandbox-package <zip>]
+//          [--checks-file <checks.json>]
 //        node scripts/release/build-release.ts --version 1.2.3 --hosts all [--out release-out]
 //
-// --images-pushed: release.yml pushed this version's container images (the checks sandbox's) to
-// the fleet's registry, so the manifest names them; without it, it names none and a fleet runs
-// without the sandbox (ADR 1092).
+// --checks-file: the checks image's record (stage 69 step 8), which release.yml's checks-image job
+// wrote after it pushed the image (apps/checks/scripts/build-image.mjs --record): the manifest's
+// `checks`, which a fleet's deploy copies into its ECR repository and points its checks function at.
+// Without it the release names none, and a fleet's checks function is left as it is.
 //
 // --commit and --platform-version (stage 92 Part C, what `cos release build` gives in a product
 // repository): the commit the manifest names (the product repository's) and the platform version
@@ -62,19 +73,24 @@ import { repositoryPackIds } from "@composable-os/product/packs";
 import { type KitCatalog, kitProducts, type Product } from "@composable-os/products";
 import {
   assertUnresolved,
-  assetHash,
   clientKitEntry,
+  DEPLOYMENT_CONTRACT_SCHEMA_FILE,
+  deploymentContractSchemaText,
   formatSums,
   isVersion,
   type ManifestModule,
   normaliseGzipHeader,
   postgresEntry,
+  RELEASE_CONTRACT,
   releaseAssetNames,
+  sandboxEntry,
+  sandboxPath,
   sha256Hex,
   stableStringify,
   writeTar,
 } from "@composable-os/release";
 import { collectClientKit } from "./client-kit.ts";
+import { findSandboxPackage, readChecksRecord, readImageRecord } from "./deployables.ts";
 import {
   generateManifest,
   readDeployablePackages,
@@ -118,32 +134,6 @@ async function collectModules(outDir: string) {
   if (problems.length)
     throw new Error(`unresolved module imports in ${outDir}:\n- ${problems.join("\n- ")}`);
   return { mainModule: main.name, modules };
-}
-
-/** Reads a static-asset directory, honouring its .assetsignore (exact names). */
-export async function collectAssets(dir: string) {
-  let ignore = new Set<string>([".assetsignore"]);
-  try {
-    ignore = new Set([
-      ".assetsignore",
-      ...readFileSync(join(dir, ".assetsignore"), "utf8")
-        .split("\n")
-        .map((l) => l.trim())
-        .filter(Boolean),
-    ]);
-  } catch {}
-  const files: Record<string, { hash: string; size: number }> = {};
-  const blobs = new Map<string, Uint8Array>();
-  for (const file of walk(dir)) {
-    const rel = posix(relative(dir, file));
-    if (ignore.has(rel)) continue;
-    const bytes = new Uint8Array(readFileSync(file));
-    const path = `/${rel}`;
-    const hash = await assetHash(bytes, path);
-    files[path] = { hash, size: bytes.length };
-    blobs.set(hash, bytes);
-  }
-  return { files, blobs };
 }
 
 function run(cwd: string, command: string, args: string[], env: Record<string, string> = {}) {
@@ -314,11 +304,13 @@ async function buildOne(
     })();
   const commit =
     typeof args.commit === "string" ? args.commit : (process.env.GITHUB_SHA ?? platformCommit);
+  // The pinned wrangler, as the runner has it: no package has a released Worker since stage 73
+  // step 9 (decision 29), and stage 97 step 4 deletes this tooling.
   const wranglerVersion = JSON.parse(
-    readFileSync(join(ROOT, "apps/app/node_modules/wrangler/package.json"), "utf8"),
+    readFileSync(join(ROOT, "apps/runner/node_modules/wrangler/package.json"), "utf8"),
   ).version as string;
 
-  // 1. Build every package (turbo): the runner and gatekeepers write their dry-run bundles to dist/.
+  // 1. Build every package (turbo): each released Worker writes its dry-run bundle to dist/.
   // CORE_SCHEMA_VERSION is written from the migration files first, whatever turbo's cache holds.
   if (!args["skip-build"]) {
     run(ROOT, "node", ["packages/db/scripts/schema-version.mjs"]);
@@ -326,42 +318,14 @@ async function buildOne(
   }
 
   const packages = readDeployablePackages(ROOT);
-  const scratch = mkdtempSync(join(tmpdir(), "cos-release-"));
   const builds: WorkerBuild[] = [];
   const moduleBlobs = new Map<string, Uint8Array>();
+  // Static assets: none since stage 68 (cos-app's were the only ones), kept as the bundle's format.
   const assetBlobs = new Map<string, Uint8Array>();
-  try {
-    for (const pkg of packages) {
-      const dir = join(ROOT, pkg.dir);
-      let outDir = join(dir, "dist");
-      let assets: WorkerBuild["assets"];
-      if (pkg.role === "app") {
-        // vite build wrote dist/server (the Worker) and dist/client (assets); wrangler bundles the
-        // redirected config the Cloudflare Vite plugin left in .wrangler/deploy.
-        outDir = join(scratch, "app");
-        run(
-          dir,
-          "pnpm",
-          ["exec", "wrangler", "deploy", "--dry-run", "--outdir", outDir],
-          productEnv,
-        );
-        const collected = await collectAssets(join(dir, "dist/client"));
-        const generated = JSON.parse(readFileSync(join(dir, "dist/server/wrangler.json"), "utf8"));
-        const { directory: _directory, binding: _binding, ...config } = generated.assets ?? {};
-        assets = { config, files: collected.files };
-        for (const [hash, bytes] of collected.blobs) assetBlobs.set(hash, bytes);
-      }
-      const { mainModule, modules } = await collectModules(outDir);
-      for (const m of modules) moduleBlobs.set(m.sha256, m.bytes);
-      builds.push({
-        pkg,
-        mainModule,
-        modules: modules.map(({ bytes: _bytes, ...m }) => m),
-        ...(assets ? { assets } : {}),
-      });
-    }
-  } finally {
-    rmSync(scratch, { recursive: true, force: true });
+  for (const pkg of packages) {
+    const { mainModule, modules } = await collectModules(join(ROOT, pkg.dir, "dist"));
+    for (const m of modules) moduleBlobs.set(m.sha256, m.bytes);
+    builds.push({ pkg, mainModule, modules: modules.map(({ bytes: _bytes, ...m }) => m) });
   }
 
   const manifest = await generateManifest(
@@ -372,8 +336,6 @@ async function buildOne(
       commit,
       repository,
       wranglerVersion,
-      // release.yml passes it only when its checks-image-push job pushed this version's image.
-      imagesPushed: args["images-pushed"] === true,
     },
     builds,
   );
@@ -400,6 +362,28 @@ async function buildOne(
   };
   // The host it is built for, as data (stage 92 Part B): a CLI that does not carry it reads it here.
   manifest.host = JSON.parse(JSON.stringify(product)) as Record<string, unknown>;
+  // What a fleet on AWS deploys (stage 70 step 2): the lowest contract this release's cos reads,
+  // the image pushed before this build, and the sandbox function's package.
+  manifest.contract = RELEASE_CONTRACT;
+  // With --hosts all, the image is one host's (--image-host, release.yml's fixture host).
+  const imageHost = typeof args["image-host"] === "string" ? args["image-host"] : null;
+  if (typeof args["image-file"] === "string" && (!imageHost || imageHost === product.id)) {
+    manifest.image = readImageRecord(args["image-file"]);
+  }
+  // The checks image (stage 69 step 8): the platform's own, the same for every host's release.
+  if (typeof args["checks-file"] === "string") {
+    manifest.checks = readChecksRecord(args["checks-file"]);
+  }
+  const sandbox = findSandboxPackage(
+    ROOT,
+    typeof args["sandbox-package"] === "string" ? args["sandbox-package"] : undefined,
+  );
+  if (sandbox) {
+    manifest.sandbox = await sandboxEntry(sandbox.file, sandbox.bytes);
+    console.log(`sandbox package: ${sandbox.from} (${sandbox.bytes.length} bytes)`);
+  } else {
+    console.log("sandbox package: none declared (stage 69 builds it); the release carries none");
+  }
 
   const manifestText = `${stableStringify(manifest)}\n`;
   const enc = new TextEncoder();
@@ -412,6 +396,9 @@ async function buildOne(
   for (const [name, sql] of postgres) {
     entries.push({ path: `postgres/${name}`, bytes: enc.encode(sql) });
   }
+  if (sandbox && manifest.sandbox) {
+    entries.push({ path: sandboxPath(manifest.sandbox), bytes: sandbox.bytes });
+  }
   // node:zlib at a fixed level; the header's time and OS bytes are pinned.
   const bundle = normaliseGzipHeader(new Uint8Array(gzipSync(writeTar(entries), { level: 9 })));
 
@@ -420,10 +407,15 @@ async function buildOne(
   const names = releaseAssetNames(product.id, version);
   writeFileSync(join(out, names.bundle), bundle);
   writeFileSync(join(out, names.manifest), manifestText);
+  // The deployment contract's schema (stage 70 step 3): what the infrastructure's tests check the
+  // parameter `/<name>/deployment` against, published with the release whose `cos` reads it.
+  const contractSchema = deploymentContractSchemaText();
+  writeFileSync(join(out, DEPLOYMENT_CONTRACT_SCHEMA_FILE), contractSchema);
   const sums = formatSums(
     new Map([
       [names.bundle, await sha256Hex(bundle)],
       [names.manifest, await sha256Hex(manifestText)],
+      [DEPLOYMENT_CONTRACT_SCHEMA_FILE, await sha256Hex(contractSchema)],
     ]),
   );
   writeFileSync(join(out, names.sums), sums);

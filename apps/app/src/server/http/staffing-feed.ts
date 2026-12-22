@@ -5,7 +5,7 @@
 //
 // The token in the address is the only credential (a bearer secret): 32 random bytes, which the
 // host keeps only as a hash (`core_staff_feed`). The path sits under the HTTP surface's
-// `/api/v1/*`, which Cloudflare Access bypasses (src/server/access-layout.ts): a calendar app
+// `/api/v1/*`: a calendar app
 // cannot sign in. It is served here, before the surface, and nothing else is: any other path
 // under `/api/v1/staffing/feed/` is answered as the surface answers a missing route.
 //

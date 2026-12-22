@@ -116,17 +116,19 @@ describe("the assistant's turn loop", () => {
     const first = await turn(chat, [], "Who is Ada?", [lookupTool([])]);
     // Stored in a thread as the DO stores it, then replayed from it.
     const store = new MemoryMessageStore();
-    store.append([
+    await store.append([
       { turn: 1, role: "user", via: "text", parts: [{ type: "text", text: "Who is Ada?" }] },
       ...messagesFromResponse(1, "text", first.result.messages.slice(1)),
     ]);
     // The stored tool-call message keeps its reasoning part.
-    const toolCallMessage = store
-      .list()
-      .find((m) => m.role === "assistant" && m.parts.some((p) => p.type === "tool-call"));
+    const toolCallMessage = (await store.list()).find(
+      (m) => m.role === "assistant" && m.parts.some((p) => p.type === "tool-call"),
+    );
     expect(toolCallMessage?.parts.some((p) => p.type === "reasoning")).toBe(true);
 
-    const second = await turn(chat, historyForModel(store.list()), "And Grace?", [lookupTool([])]);
+    const second = await turn(chat, historyForModel(await store.list()), "And Grace?", [
+      lookupTool([]),
+    ]);
     expect(second.result.status).toBe("done");
     expect(server.calls.every((c) => c.status === 200)).toBe(true);
     const replayed = server.calls[2]?.body.messages?.find(
@@ -218,23 +220,23 @@ describe("the history policy", () => {
     expect(JSON.stringify(answer?.content)).not.toContain("answer now");
   });
 
-  it("drops the oldest whole turns over the budget, never splitting a tool call from its result", () => {
+  it("drops the oldest whole turns over the budget, never splitting a tool call from its result", async () => {
     const store = new MemoryMessageStore();
-    store.append([
+    await store.append([
       { turn: 1, role: "user", via: "text", parts: [{ type: "text", text: "Who is Ada?" }] },
       ...messagesFromResponse(1, "text", toolTurn.slice(1)),
       { turn: 2, role: "user", via: "text", parts: [{ type: "text", text: "x".repeat(500) }] },
       { turn: 2, role: "assistant", via: "text", parts: [{ type: "text", text: "ok" }] },
     ]);
-    expect(historyForModel(store.list())).toHaveLength(6);
-    const small = historyForModel(store.list(), 600);
+    expect(historyForModel(await store.list())).toHaveLength(6);
+    const small = historyForModel(await store.list(), 600);
     expect(small).toHaveLength(2);
     expect(small[0]).toMatchObject({ role: "user", content: "x".repeat(500) });
   });
 
-  it("shows the thread as a transcript, with pending changes recognised", () => {
+  it("shows the thread as a transcript, with pending changes recognised", async () => {
     const store = new MemoryMessageStore();
-    store.append([
+    await store.append([
       {
         turn: 1,
         role: "user",
@@ -281,7 +283,7 @@ describe("the history policy", () => {
       },
       { turn: 1, role: "assistant", via: "text", parts: [{ type: "text", text: "It waits." }] },
     ]);
-    const items = transcriptFromThread(store.list());
+    const items = transcriptFromThread(await store.list());
     expect(items.map((i) => i.kind)).toEqual(["user", "tool", "assistant"]);
     // The tail block is never shown.
     expect(items[0]).toMatchObject({ text: "Delete Ada", seq: 1 });
@@ -360,11 +362,12 @@ describe("the instructions and the page context", () => {
 function memoryThreads(): AssistantThreadStore & { seen: Map<string, number> } {
   const stores = new Map<string, MemoryMessageStore>();
   const seen = new Map<string, number>();
-  const of = (userId: string) => {
+  const of = async (userId: string) => {
     let store = stores.get(userId);
     if (!store) {
       store = new MemoryMessageStore();
-      store.append([
+      stores.set(userId, store);
+      await store.append([
         {
           turn: 1,
           role: "user",
@@ -373,25 +376,29 @@ function memoryThreads(): AssistantThreadStore & { seen: Map<string, number> } {
         },
         { turn: 1, role: "assistant", via: "text", parts: [{ type: "text", text: "Not yet." }] },
       ]);
-      stores.set(userId, store);
     }
     return store;
   };
   return {
     seen,
     async search(userId, query, limit) {
-      return of(userId)
-        .search(query, limit)
-        .map((h) => ({ seq: h.seq, turn: h.turn, role: h.role, at: h.createdAt, text: h.text }));
+      return (await (await of(userId)).search(query, limit)).map((h) => ({
+        seq: h.seq,
+        turn: h.turn,
+        role: h.role,
+        at: h.createdAt,
+        text: h.text,
+      }));
     },
     async deleteMessage(userId, seq) {
-      const message: ThreadMessage | null = of(userId).get(seq);
+      const store = await of(userId);
+      const message: ThreadMessage | null = await store.get(seq);
       if (!message || message.deletedAt) return { deleted: [] };
-      of(userId).delete([seq], "2026-11-06T00:00:00Z");
+      await store.delete([seq], "2026-11-06T00:00:00Z");
       return { deleted: [seq] };
     },
     async markSeen(userId, seq) {
-      const last = seq ?? of(userId).lastSeq();
+      const last = seq ?? (await (await of(userId)).lastSeq());
       seen.set(userId, last);
       return { unread: 0, lastSeenSeq: last };
     },

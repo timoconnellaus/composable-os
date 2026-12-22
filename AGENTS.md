@@ -75,7 +75,9 @@ screen pictures up to date in the same PR: [`apps/docs/README.md`](apps/docs/REA
 
 - pnpm + Turborepo; Biome only (no ESLint or Prettier). Run `pnpm lint`, `pnpm typecheck` and
   `pnpm test` before pushing.
-- Tests run in workerd (`@cloudflare/vitest-pool-workers`), against real bindings over mocks.
+- Tests run against real bindings over mocks: `packages/core` and `packages/db` in Node against a
+  real Postgres (stage 68), the rest in workerd (`@cloudflare/vitest-plugin`) until stage 68 moves
+  them.
 - TypeScript strict; no `any` without a comment saying why. `Env` types come from `wrangler types`.
 - E2E: CI on a pull request runs none (the nightly full suite does, ADR 1170); locally run your area's specs (`pnpm --filter @composable-os/app exec playwright test
   <spec>`); one test per user journey (CONTRIBUTING.md, End-to-end tests).

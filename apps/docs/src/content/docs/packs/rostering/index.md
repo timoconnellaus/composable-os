@@ -153,6 +153,8 @@ All of stage 45's build steps, as the code has them:
 - from stage 58: time entries, differences from the roster and approval, leave types, requests and
   the balance ledger, as the pack's tools and settings (`recordsTime`, `matchMinutes`,
   `enterDays`, `finishMissingHours`), and the morning summary of time waiting.
+- a live roster (stage 74): a duty shift's duty is a live field and the week is a live read, so
+  the Roster shows a change to a shift of a duty on it within a couple of seconds, with no reload.
 
 Checklists without a roster (a daily check on its own) are the [Daily checklists](/packs/dailychecks/)
 pack's.

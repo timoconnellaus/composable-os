@@ -6,12 +6,13 @@
 // email clears only what that email showed and its own address, and a rejection marks nothing
 // (E1). Also: an erased person's orders keep no mark.
 
-import { env } from "cloudflare:workers";
 import { jsonColumn } from "@composable-os/db";
-import { describe, expect, it, vi } from "vitest";
+import { env } from "@composable-os/db/testing/env";
+import { describe, expect, it } from "vitest";
 import { runMomentDateRelative } from "../src/automations/schedule.ts";
 import { rawSql } from "./database.ts";
 import { run, unique } from "./helpers.ts";
+import { waitWithJobs } from "./jobs.ts";
 import {
   booked,
   CLASS,
@@ -163,7 +164,7 @@ describe("every relation on the way is shown (the third review, B1)", { timeout:
     const startsAt = Date.parse(String((await get(CLASS, k)).startsAt));
     await runMomentDateRelative(env, new Date(startsAt - 180 * 60_000));
     let reminder: Row | undefined;
-    await vi.waitFor(
+    await waitWithJobs(
       async () => {
         const rows = (
           await rawSql.all<Row>(
@@ -307,7 +308,7 @@ describe("an approval clears only its own email (the third review, E1)", {
       await reject();
       await approve();
     }
-    await vi.waitFor(async () => expect(await mailTo(kidEmail)).toHaveLength(1), {
+    await waitWithJobs(async () => expect(await mailTo(kidEmail)).toHaveLength(1), {
       timeout: 30_000,
       interval: 200,
     });
@@ -316,7 +317,7 @@ describe("an approval clears only its own email (the third review, E1)", {
     // A person moves the class: the child is told on its own, the attacker's address waits.
     await moveClass(k, 3);
     let all: Row[] = [];
-    await vi.waitFor(
+    await waitWithJobs(
       async () => {
         all = (
           await rawSql.all<Row>(

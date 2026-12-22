@@ -3,7 +3,7 @@
 // Pure data and functions, no Worker or SDK imports, so the eval harnesses (plain Node) can import
 // it through `@composable-os/core/ai-roles` and resolve the same defaults the app uses.
 //
-//   shipped defaults (all Workers AI)  →  deploy config (AI_MODEL_ROLES)  →  admin overrides (D1)
+//   shipped defaults (Bedrock)  →  deploy config (AI_MODEL_ROLES)  →  admin overrides (database)
 //
 // Each layer may set a role's provider, model, params and fallback. Every resolved choice, and
 // its fallback, is checked against what the role needs (tool use, JSON schema, context size,
@@ -67,17 +67,18 @@ export function resetLegacyRoleWarnings(): void {
   warnedLegacy.clear();
 }
 
-/** Providers a role can use. Workers AI is the default for every role; the rest are optional. */
+/**
+ * Providers a role can use. Amazon Bedrock is the default for every text role and embeddings
+ * (stage 71); the rest are optional, each with a key the operator sets as a secret.
+ */
 export const PROVIDERS = [
-  "workers-ai",
-  "platform",
+  "bedrock",
   "openai",
   "google",
   "openrouter",
   "deepseek",
   "anthropic",
   "openai-compatible",
-  "custom",
   // Speech only (ADR 0349): speech-to-text and text-to-speech, one key.
   "assemblyai",
 ] as const;
@@ -86,36 +87,25 @@ export type ProviderId = (typeof PROVIDERS)[number];
 export interface ProviderInfo {
   id: ProviderId;
   label: string;
-  /** Needs a key (a Workers secret or AI Gateway BYOK). Workers AI uses the `AI` binding. */
-  needsKey: boolean;
-  /** The Workers secret that holds the key (ADR 0151). */
-  secretName?: string;
-  /** Direct OpenAI-compatible base URL, used when no AI Gateway is configured. */
-  baseURL?: string;
   /**
-   * The provider's name in AI Gateway: the `{provider}/` prefix of a model id on the unified
-   * (compat) endpoint, the provider-native path, and the BYOK provider config slug (ADR 0203).
+   * Needs a key: a secret the operator sets (`AI_KEY_<PROVIDER>`, ADR 0151). Bedrock needs none:
+   * the host signs as the box's role, which may invoke the catalogue's models (stage 70).
    */
-  gatewaySlug?: string;
-  /** Reachable only through AI Gateway (custom providers): no direct base URL, key is BYOK. */
-  gatewayOnly?: boolean;
+  needsKey: boolean;
+  /** The secret that holds the key (ADR 0151). */
+  secretName?: string;
+  /** The provider's OpenAI-compatible base URL. */
+  baseURL?: string;
   /** Serves only the speech roles: its key alone does not make text AI "configured". */
   speechOnly?: boolean;
 }
 
 export const PROVIDER_INFO: Record<ProviderId, ProviderInfo> = {
-  "workers-ai": {
-    id: "workers-ai",
-    label: "Workers AI",
-    needsKey: false,
-    gatewaySlug: "workers-ai",
-  },
-  // Platform AI (ADR 0213 amendment): the AI a hosted deployment's plan pays for. Workers AI's
-  // models (`@cf/…`, the same catalogue entries), called through the one shared platform gateway
-  // with a tenant tag. Only on hosted deployments, where every Workers AI role becomes this.
-  platform: {
-    id: "platform",
-    label: "Platform AI",
+  // Amazon Bedrock (stage 71, ADR 1310 decision 23): the shipped models, through the Australian
+  // inference profile where a model has one, otherwise the US profile (`bedrockRoute`).
+  bedrock: {
+    id: "bedrock",
+    label: "Amazon Bedrock",
     needsKey: false,
   },
   openai: {
@@ -124,7 +114,6 @@ export const PROVIDER_INFO: Record<ProviderId, ProviderInfo> = {
     needsKey: true,
     secretName: "AI_KEY_OPENAI",
     baseURL: "https://api.openai.com/v1",
-    gatewaySlug: "openai",
   },
   google: {
     id: "google",
@@ -132,7 +121,6 @@ export const PROVIDER_INFO: Record<ProviderId, ProviderInfo> = {
     needsKey: true,
     secretName: "AI_KEY_GOOGLE",
     baseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
-    gatewaySlug: "google-ai-studio",
   },
   openrouter: {
     id: "openrouter",
@@ -140,28 +128,23 @@ export const PROVIDER_INFO: Record<ProviderId, ProviderInfo> = {
     needsKey: true,
     secretName: "AI_KEY_OPENROUTER",
     baseURL: "https://openrouter.ai/api/v1",
-    gatewaySlug: "openrouter",
   },
-  // A built-in AI Gateway provider, slug `deepseek`
-  // (https://developers.cloudflare.com/ai-gateway/usage/providers/deepseek/), OpenAI-compatible
-  // at https://api.deepseek.com. Optional: a deployment chooses it (the `deepseek-flash` preset,
-  // ADR 0192). Never a shipped default.
+  // OpenAI-compatible at https://api.deepseek.com. Optional: a deployment chooses it (the
+  // `deepseek-flash` preset, ADR 0192). Never a shipped default.
   deepseek: {
     id: "deepseek",
     label: "DeepSeek",
     needsKey: true,
     secretName: "AI_KEY_DEEPSEEK",
     baseURL: "https://api.deepseek.com",
-    gatewaySlug: "deepseek",
   },
-  // Optional, admin-configured only. Never a default for any role.
+  // Optional, operator-configured only. Never a default for any role.
   anthropic: {
     id: "anthropic",
     label: "Anthropic",
     needsKey: true,
     secretName: "AI_KEY_ANTHROPIC",
     baseURL: "https://api.anthropic.com/v1",
-    gatewaySlug: "anthropic",
   },
   // Any OpenAI-compatible endpoint; base URL from deploy config (AI_PROVIDERS).
   "openai-compatible": {
@@ -170,20 +153,9 @@ export const PROVIDER_INFO: Record<ProviderId, ProviderInfo> = {
     needsKey: true,
     secretName: "AI_KEY_CUSTOM",
   },
-  // An AI Gateway custom provider (ADR 0180, ADR 0203). The model id names it, exactly as the
-  // gateway's unified endpoint wants it: `custom-<slug>/<model>`. Only reachable through the
-  // gateway, and its key is BYOK, stored under the provider slug `custom-<slug>`. Models must
-  // declare their capabilities.
-  custom: {
-    id: "custom",
-    label: "AI Gateway custom provider",
-    needsKey: true,
-    gatewayOnly: true,
-  },
   // AssemblyAI (ADR 0349): Universal-Streaming speech-to-text and AssemblyAI-TTS-1 text-to-speech
-  // over streaming WebSockets. Configured when the AI_KEY_ASSEMBLYAI secret is set. Called
-  // directly (no gateway slug): AI Gateway cannot carry these sockets (ADR 0349's amendment), so
-  // usage is logged by us in core_voice_usage.
+  // over streaming WebSockets. Configured when the AI_KEY_ASSEMBLYAI secret is set. Usage is
+  // counted by us in core_voice_usage.
   assemblyai: {
     id: "assemblyai",
     label: "AssemblyAI",
@@ -194,26 +166,55 @@ export const PROVIDER_INFO: Record<ProviderId, ProviderInfo> = {
   },
 };
 
-/** A custom provider's model id: `custom-<slug>/<model>` (the gateway's own naming). */
-const CUSTOM_MODEL = /^(custom-[a-z0-9][a-z0-9-]*)\/(.+)$/;
+// ---- Bedrock's routes (stage 71, ADR 1310 decisions 10 and 23) ------------------------------
+
+/** Sydney: where Bedrock is called for a model with the Australian profile or on demand here. */
+export const BEDROCK_SYDNEY = "ap-southeast-2";
+/** The US profile's home region. */
+export const BEDROCK_US = "us-east-1";
 
 /**
- * The AI Gateway provider slug a custom provider's model belongs to (`custom-together` for
- * `custom-together/deepseek-ai/…`), or null when the id is not in that form.
+ * Where a Bedrock model can be called, from Bedrock's catalogue: its system inference profiles
+ * that qualify (`au`, Sydney and Melbourne; `us`), and whether it runs on demand in Sydney
+ * itself. APAC and Global profiles never qualify: they are neither Australian nor US.
  */
-export function customProviderSlug(model: string): string | null {
-  return CUSTOM_MODEL.exec(model.trim())?.[1] ?? null;
+export interface BedrockAvailability {
+  profiles: readonly ("au" | "us")[];
+  /** On demand in Sydney, with no profile (the call never leaves Sydney). */
+  inSydney?: boolean;
+}
+
+/** One call's route: the id Bedrock is called with and the region its endpoint is in. */
+export interface BedrockRoute {
+  /** The inference profile's id (`au.…`, `us.…`) or the model's own id (in Sydney). */
+  modelId: string;
+  region: string;
+  /** In words, for Settings → AI and the residency statement. */
+  profile: "Australian" | "Sydney" | "US";
 }
 
 /**
- * A model's id on AI Gateway's unified (compat) endpoint, `{provider}/{model}` (ADR 0203):
- * `deepseek/deepseek-flash`, `google-ai-studio/gemini-2.5-flash`; a custom provider's model id is
- * already in that form. Null for a provider the gateway does not know (openai-compatible).
+ * The route for a model (decision 23): the Australian profile, else on demand in Sydney, else
+ * the US profile. Null when it has none of them. A model id that already names a profile
+ * (`us.amazon.…`) is called as it is, in its profile's home region.
  */
-export function gatewayModelId(provider: ProviderId, model: string): string | null {
-  if (provider === "custom") return customProviderSlug(model) ? model.trim() : null;
-  const slug = PROVIDER_INFO[provider].gatewaySlug;
-  return slug ? `${slug}/${model}` : null;
+export function bedrockRoute(
+  model: string,
+  availability: BedrockAvailability | undefined,
+): BedrockRoute | null {
+  const id = model.trim();
+  if (id.startsWith("au.")) return { modelId: id, region: BEDROCK_SYDNEY, profile: "Australian" };
+  if (id.startsWith("us.")) return { modelId: id, region: BEDROCK_US, profile: "US" };
+  if (/^(apac|global|eu|jp|ca)\./.test(id)) return null;
+  if (!availability) return { modelId: id, region: BEDROCK_SYDNEY, profile: "Sydney" };
+  if (availability.profiles.includes("au")) {
+    return { modelId: `au.${id}`, region: BEDROCK_SYDNEY, profile: "Australian" };
+  }
+  if (availability.inSydney) return { modelId: id, region: BEDROCK_SYDNEY, profile: "Sydney" };
+  if (availability.profiles.includes("us")) {
+    return { modelId: `us.${id}`, region: BEDROCK_US, profile: "US" };
+  }
+  return null;
 }
 
 /** What a model can do. Unknown models must declare this before a role accepts them. */
@@ -272,13 +273,13 @@ export interface CatalogueModel {
   cacheLifetimeSeconds?: number;
   /** Speech models (ADR 0351): their own price unit. */
   speechPrice?: SpeechPrice;
+  /** A Bedrock model: where it can be called (`bedrockRoute` picks the route). */
+  bedrock?: BedrockAvailability;
   /**
-   * A Workers AI reasoning model's `reasoning_effort` for each `params.thinking` (ADR 1003): the
-   * value for thinking off and for each level. Thinking on (`true`) sends nothing, so the model's
-   * own default applies. Only catalogued Workers AI models with this map get a reasoning switch;
-   * the others ignore `params.thinking`, as before.
+   * The model refuses a temperature (Ergo: "This model doesn't support the temperature field",
+   * stage 71's probe, 2026-12-15): a call to it leaves the role's temperature out.
    */
-  reasoningEffort?: { off: string } & Record<ThinkingLevel, string>;
+  noTemperature?: true;
   note?: string;
 }
 
@@ -318,133 +319,63 @@ const embedding = (dimensions: number, contextTokens: number): ModelCapabilities
 });
 
 /**
- * Known models and their capabilities. Workers AI entries are from the model catalogue
- * (https://developers.cloudflare.com/workers-ai/models/, read 2026-11-05) with prices from
- * https://developers.cloudflare.com/workers-ai/platform/pricing/. Other providers' entries are a
- * convenience; any model can be used by declaring its capabilities.
+ * The size of every stored vector: migration 1760's `vector(512)` (stage 71 step 3), the shipped
+ * embed model's size (Titan Text Embeddings V2 at 512). The embed role refuses another size.
+ */
+export const VECTOR_DIMENSIONS = 512;
+
+/**
+ * The step 1 probe has not run yet (stage 71): what the catalogue says of these Bedrock models
+ * (their profiles, context and prices) is from AWS's documentation and the spike's reading, to be
+ * confirmed by `scripts/spikes/bedrock/probe.mjs` in the owner's account.
+ */
+const UNPROBED = "Not yet probed in the fleet's account (stage 71 step 1).";
+
+/**
+ * Known models and their capabilities. Bedrock's entries are Amazon's own models (the owner's
+ * direction, 2026-12-14: no Anthropic model is a default): Ergo for the text roles, Nova for
+ * images and as the text roles' fallback, Titan for embeddings. Prices are on-demand USD per
+ * million tokens (https://aws.amazon.com/bedrock/pricing/, read 2026-12-14). Other providers'
+ * entries are a convenience; any model can be used by declaring its capabilities.
  */
 export const MODEL_CATALOGUE: readonly CatalogueModel[] = [
   {
-    provider: "workers-ai",
-    model: "@cf/openai/gpt-oss-120b",
-    label: "gpt-oss 120B",
+    provider: "bedrock",
+    model: "amazon.ergo-1.0",
+    label: "Amazon Ergo 1.0",
+    // Text only; tool use and structured output (the spike's reading of AWS's announcement).
     capabilities: chat(128_000, { toolUse: true, jsonSchema: true }),
-    price: { input: 0.35, output: 0.75 },
+    // US and Global profiles only: no Australian one, no model in Sydney.
+    bedrock: { profiles: ["us"] },
+    noTemperature: true,
+    note: `Called through the US profile: Ergo has no Australian one. No published price read yet. ${UNPROBED}`,
   },
   {
-    provider: "workers-ai",
-    model: "@cf/openai/gpt-oss-20b",
-    label: "gpt-oss 20B",
-    capabilities: chat(128_000, { toolUse: true, jsonSchema: true }),
-    price: { input: 0.2, output: 0.3 },
+    provider: "bedrock",
+    model: "amazon.nova-pro-v1:0",
+    label: "Amazon Nova Pro",
+    capabilities: chat(300_000, { toolUse: true, jsonObject: true, vision: true }),
+    price: { input: 0.8, output: 3.2 },
+    bedrock: { profiles: ["us"] },
+    note: UNPROBED,
   },
   {
-    provider: "workers-ai",
-    model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-    label: "Llama 3.3 70B (fast)",
-    capabilities: chat(24_000, { toolUse: true, jsonSchema: true }),
-    price: { input: 0.293, output: 2.253 },
+    provider: "bedrock",
+    model: "amazon.nova-lite-v1:0",
+    label: "Amazon Nova Lite",
+    capabilities: chat(300_000, { toolUse: true, jsonObject: true, vision: true }),
+    price: { input: 0.06, output: 0.24 },
+    bedrock: { profiles: ["us"] },
+    note: UNPROBED,
   },
   {
-    provider: "workers-ai",
-    model: "@cf/meta/llama-4-scout-17b-16e-instruct",
-    label: "Llama 4 Scout",
-    capabilities: chat(131_000, { toolUse: true, jsonSchema: true, vision: true }),
-    price: { input: 0.27, output: 0.85 },
-  },
-  {
-    provider: "workers-ai",
-    model: "@cf/moonshotai/kimi-k2.6",
-    label: "Kimi K2.6",
-    capabilities: chat(262_144, { toolUse: true, jsonSchema: true, vision: true }),
-    note: "Needs the Workers Paid plan.",
-  },
-  {
-    provider: "workers-ai",
-    model: "@cf/zai-org/glm-4.7-flash",
-    label: "GLM 4.7 Flash",
-    capabilities: chat(131_072, { toolUse: true, jsonSchema: true }),
-    price: { input: 0.06, output: 0.4 },
-  },
-  {
-    provider: "workers-ai",
-    model: "@cf/qwen/qwen3-30b-a3b-fp8",
-    label: "Qwen3 30B A3B",
-    capabilities: chat(32_768, { toolUse: true, jsonSchema: true }),
-    price: { input: 0.051, output: 0.335 },
-  },
-  {
-    provider: "workers-ai",
-    model: "@cf/ibm-granite/granite-4.0-h-micro",
-    label: "Granite 4.0 Micro",
-    capabilities: chat(131_000, { toolUse: true, jsonSchema: true }),
-    price: { input: 0.017, output: 0.112 },
-  },
-  {
-    provider: "workers-ai",
-    model: "@cf/google/gemma-4-26b-a4b-it",
-    label: "Gemma 4 26B",
-    capabilities: chat(256_000, { toolUse: true, jsonSchema: true, vision: true }),
-    price: { input: 0.1, output: 0.3 },
-  },
-  // DeepSeek V4.1 Flash hosted by Cloudflare (ADR 1003): no third-party key, the `AI` binding or
-  // Workers AI's REST endpoint. From the model page and its JSON schemas
-  // (https://developers.cloudflare.com/workers-ai/models/deepseek-v4.1-flash-1017/, read
-  // 2026-12-01), NOT probed (no account was used): a 1,048,576-token context; function calling;
-  // vision (image_url parts); `response_format` json_object and json_schema; `reasoning_effort`
-  // none | low | high (default) | max; paid access only (the Workers Paid plan or prepaid AI
-  // Gateway credits). The page states no maximum output, no reasoning field in the reply (only
-  // `usage.completion_tokens_details.reasoning_tokens`) and no rule for passing reasoning back
-  // between tool-call turns, and it also lists `chat_template_kwargs.enable_thinking` (default
-  // false) without saying how it combines with `reasoning_effort`. To probe on staging before
-  // relying on it: json_schema, thinking with multi-turn tool calls, image input by data URI,
-  // and whether `reasoning_effort: "none"` alone turns thinking off. It replaces
-  // `@cf/deepseek-ai/deepseek-v4-flash-0731`, deprecated 2026-11-20, which is not catalogued.
-  {
-    provider: "workers-ai",
-    model: "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
-    label: "DeepSeek V4.1 Flash (Workers AI)",
-    capabilities: chat(1_048_576, { toolUse: true, jsonSchema: true, vision: true }),
-    // The model page's unit prices (also the pricing page, modified 2026-11-18).
-    price: { input: 0.3, cachedInput: 0.006, output: 1.2 },
-    // Thinking off is `none`; our levels map onto the model's (it has no `medium`, which the page
-    // says maps to `high`). `max` is never sent: no level of ours asks for it.
-    reasoningEffort: { off: "none", low: "low", medium: "high", high: "high" },
-    note: "Needs the Workers Paid plan (or prepaid AI Gateway credits). Thinks by default (reasoning_effort high). From Cloudflare's model page; not yet probed.",
-  },
-  {
-    provider: "workers-ai",
-    model: "@cf/qwen/qwen2.5-coder-32b-instruct",
-    label: "Qwen2.5 Coder 32B",
-    capabilities: chat(32_768),
-  },
-  {
-    provider: "workers-ai",
-    model: "@cf/meta/llama-3.2-11b-vision-instruct",
-    label: "Llama 3.2 11B Vision",
-    capabilities: chat(128_000, { vision: true }),
-    price: { input: 0.049, output: 0.676 },
-  },
-  {
-    provider: "workers-ai",
-    model: "@cf/baai/bge-small-en-v1.5",
-    label: "BGE small (384)",
-    capabilities: embedding(384, 512),
+    provider: "bedrock",
+    model: "amazon.titan-embed-text-v2:0",
+    label: "Amazon Titan Text Embeddings V2 (512)",
+    capabilities: { ...embedding(VECTOR_DIMENSIONS, 8_192), maxBatch: 1 },
     price: { input: 0.02, output: 0 },
-  },
-  {
-    provider: "workers-ai",
-    model: "@cf/baai/bge-base-en-v1.5",
-    label: "BGE base (768)",
-    capabilities: embedding(768, 512),
-    price: { input: 0.067, output: 0 },
-  },
-  {
-    provider: "workers-ai",
-    model: "@cf/baai/bge-large-en-v1.5",
-    label: "BGE large (1024)",
-    capabilities: embedding(1024, 512),
-    price: { input: 0.204, output: 0 },
+    bedrock: { profiles: [], inSydney: true },
+    note: `Asked for ${VECTOR_DIMENSIONS} dimensions, normalised. ${UNPROBED}`,
   },
   {
     provider: "openai",
@@ -563,7 +494,7 @@ export const ROLE_REQUIREMENTS: Record<ModelRole, RoleRequirements> = {
     minContextTokens: 4_000,
   },
   embed: {
-    description: "Embeddings for semantic search (Vectorize)",
+    description: "Embeddings for search by meaning",
     embedding: true,
     minContextTokens: 256,
   },
@@ -611,8 +542,7 @@ export interface ModelParams {
    * Reasoning models (ADR 0351): false asks the provider to skip thinking (DeepSeek:
    * `thinking: {"type":"disabled"}`), true turns it on, and a level also says how much
    * (`reasoning_effort` on OpenAI-compatible providers). Unset keeps the provider's default.
-   * Providers without such a switch ignore it, as do Workers AI models without a
-   * `reasoningEffort` map in the catalogue (ADR 1003: those with one get `reasoning_effort`).
+   * Providers without such a switch (Bedrock's Amazon models) ignore it.
    */
   thinking?: Thinking;
 }
@@ -634,71 +564,71 @@ export interface RoleConfig extends ModelRef {
   fallback?: ModelRef | null;
 }
 
+/** The text roles' model (the owner's direction, 2026-12-14): Amazon Ergo, through the US profile. */
+const ERGO = "amazon.ergo-1.0";
+const NOVA_PRO = "amazon.nova-pro-v1:0";
+const NOVA_LITE = "amazon.nova-lite-v1:0";
+
+const onBedrock = (model: string): ModelRef => ({ provider: "bedrock", model });
+
 /**
- * Shipped defaults: every role on Workers AI, so a deployment needs no third-party key. Chosen
- * for cost (cost audit U6, U9): small fast models where quality allows, 384-dim embeddings.
+ * Shipped defaults (stage 71): every text role on Amazon Ergo, with an Amazon Nova model as the
+ * fallback, images on Nova Pro and embeddings on Titan V2 at 512 in Sydney, so a deployment needs
+ * no third-party key. No Anthropic model (the owner's direction). The record of each choice is
+ * docs/research/models-vectors-mail-spike.md.
  */
 export const SHIPPED_ROLES: Record<ModelRole, RoleConfig> = {
   build: {
-    provider: "workers-ai",
-    model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    ...onBedrock(ERGO),
     params: { maxTokens: 1200, temperature: 0.1 },
-    fallback: { provider: "workers-ai", model: "@cf/openai/gpt-oss-120b" },
+    fallback: onBedrock(NOVA_PRO),
   },
   "assistant.core": {
-    provider: "workers-ai",
-    model: "@cf/moonshotai/kimi-k2.6",
+    ...onBedrock(ERGO),
     params: { maxTokens: 2000, temperature: 0.2 },
-    fallback: { provider: "workers-ai", model: "@cf/openai/gpt-oss-120b" },
+    fallback: onBedrock(NOVA_PRO),
   },
   // The same as the front agent unless a deployment chooses otherwise (ADR 0351).
   "assistant.subagent": {
-    provider: "workers-ai",
-    model: "@cf/moonshotai/kimi-k2.6",
+    ...onBedrock(ERGO),
     params: { maxTokens: 2000, temperature: 0.2 },
-    fallback: { provider: "workers-ai", model: "@cf/openai/gpt-oss-120b" },
+    fallback: onBedrock(NOVA_PRO),
   },
   summarise: {
-    provider: "workers-ai",
-    model: "@cf/zai-org/glm-4.7-flash",
+    ...onBedrock(ERGO),
     params: { maxTokens: 500, temperature: 0.2 },
-    fallback: { provider: "workers-ai", model: "@cf/openai/gpt-oss-20b" },
+    fallback: onBedrock(NOVA_LITE),
   },
   extract: {
-    provider: "workers-ai",
-    model: "@cf/zai-org/glm-4.7-flash",
+    ...onBedrock(ERGO),
     params: { maxTokens: 512, temperature: 0 },
-    fallback: { provider: "workers-ai", model: "@cf/openai/gpt-oss-20b" },
+    fallback: onBedrock(NOVA_LITE),
   },
+  // Ergo reasons before it answers: at 20 tokens the probe got no label at all (2026-12-15).
   classify: {
-    provider: "workers-ai",
-    model: "@cf/ibm-granite/granite-4.0-h-micro",
-    params: { maxTokens: 64, temperature: 0 },
-    fallback: { provider: "workers-ai", model: "@cf/zai-org/glm-4.7-flash" },
-  },
-  embed: {
-    provider: "workers-ai",
-    model: "@cf/baai/bge-small-en-v1.5",
-    fallback: null,
-  },
-  vision: {
-    provider: "workers-ai",
-    model: "@cf/meta/llama-4-scout-17b-16e-instruct",
-    params: { maxTokens: 800, temperature: 0.1 },
-    fallback: null,
-  },
-  review: {
-    provider: "workers-ai",
-    model: "@cf/openai/gpt-oss-120b",
+    ...onBedrock(ERGO),
     params: { maxTokens: 400, temperature: 0 },
-    fallback: { provider: "workers-ai", model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast" },
+    fallback: onBedrock(NOVA_LITE),
+  },
+  embed: { ...onBedrock("amazon.titan-embed-text-v2:0"), fallback: null },
+  // Ergo reads no images.
+  vision: {
+    ...onBedrock(NOVA_PRO),
+    params: { maxTokens: 800, temperature: 0.1 },
+    fallback: onBedrock(NOVA_LITE),
+  },
+  // The owner's direction puts every text role on Ergo, so the adjudicator shares the
+  // assistant's model and Settings → AI warns (reviewIndependence, ADR 0031).
+  review: {
+    ...onBedrock(ERGO),
+    params: { maxTokens: 400, temperature: 0 },
+    fallback: onBedrock(NOVA_PRO),
   },
   // Quick and literal: thinking off (ADR 0351).
   "dictation.cleanup": {
-    provider: "workers-ai",
-    model: "@cf/zai-org/glm-4.7-flash",
+    ...onBedrock(ERGO),
     params: { maxTokens: 1000, temperature: 0, thinking: false },
-    fallback: { provider: "workers-ai", model: "@cf/openai/gpt-oss-20b" },
+    fallback: onBedrock(NOVA_LITE),
   },
   // Voice is off until AI_KEY_ASSEMBLYAI is set (ADR 0349).
   transcribe: { provider: "assemblyai", model: "universal-streaming", fallback: null },
@@ -711,33 +641,13 @@ export function shippedModel(role: ModelRole): string {
 }
 
 export function catalogueModel(provider: ProviderId, model: string): CatalogueModel | undefined {
-  // Platform AI serves Workers AI's models: the same entries.
-  const listed = provider === "platform" ? "workers-ai" : provider;
-  return MODEL_CATALOGUE.find((m) => m.provider === listed && m.model === model);
+  return MODEL_CATALOGUE.find((m) => m.provider === provider && m.model === model);
 }
 
-/**
- * Resolved roles as a hosted deployment runs them (ADR 0213 amendment): every Workers AI model,
- * primary or fallback, is Platform AI, so it goes through the shared platform gateway with the
- * tenant tag and is billed to the plan. A hosted deployment never calls Workers AI untagged.
- */
-export function onPlatform(
-  roles: Record<ModelRole, ResolvedRole>,
-): Record<ModelRole, ResolvedRole> {
-  const out = {} as Record<ModelRole, ResolvedRole>;
-  for (const role of MODEL_ROLES) {
-    const r = roles[role];
-    out[role] = {
-      ...platformRef(r),
-      fallback: r.fallback ? platformRef(r.fallback) : null,
-    };
-  }
-  return out;
-}
-
-/** One model reference on a hosted deployment: Workers AI becomes Platform AI. */
-export function platformRef<T extends { provider: ProviderId }>(ref: T): T {
-  return ref.provider === "workers-ai" ? { ...ref, provider: "platform" } : ref;
+/** Where a Bedrock model is called: its catalogue entry's route, or its id's (`us.…`). */
+export function routeOf(ref: ModelRef): BedrockRoute | null {
+  if (ref.provider !== "bedrock") return null;
+  return bedrockRoute(ref.model, catalogueModel("bedrock", ref.model)?.bedrock);
 }
 
 /** A model's capabilities: the catalogue's, else what the configuration declares, else none. */
@@ -746,8 +656,8 @@ export function capabilitiesOf(ref: ModelRef): ModelCapabilities | null {
 }
 
 /**
- * Why `ref` cannot serve `role` (empty when it can). `vectorDimensions`, when given, is the
- * Vectorize index's size: an embedding model must produce exactly that.
+ * Why `ref` cannot serve `role` (empty when it can). An embedding model must make vectors of the
+ * stored size (`vectorDimensions`, VECTOR_DIMENSIONS unless a test says otherwise).
  */
 export function capabilityProblems(
   role: ModelRole,
@@ -759,12 +669,13 @@ export function capabilityProblems(
     if ((ref.provider as string) === "jev") {
       return ['"jev" is no longer a model provider: Jev is the judge (Settings → AI, Judge)'];
     }
+    // A provider removed since (stage 71 took the Cloudflare ones) reads as unknown: ignored.
     return [`unknown provider "${ref.provider}"`];
   }
   if (!ref.model?.trim()) return ["no model given"];
-  if (ref.provider === "custom" && !customProviderSlug(ref.model)) {
+  if (ref.provider === "bedrock" && !routeOf(ref)) {
     return [
-      `an AI Gateway custom provider's model is written custom-<slug>/<model> (got "${ref.model}")`,
+      `Amazon Bedrock ${ref.model} has neither an Australian nor a US profile, nor a model in Sydney`,
     ];
   }
   const caps = capabilitiesOf(ref);
@@ -799,15 +710,11 @@ export function capabilityProblems(
         `needs at least ${need.minContextTokens.toLocaleString("en")}`,
     );
   }
-  if (
-    need.embedding &&
-    options.vectorDimensions !== undefined &&
-    caps.dimensions !== undefined &&
-    caps.dimensions !== options.vectorDimensions
-  ) {
+  const stored = options.vectorDimensions ?? VECTOR_DIMENSIONS;
+  if (need.embedding && caps.dimensions !== undefined && caps.dimensions !== stored) {
     problems.push(
-      `${name} makes ${caps.dimensions}-dimension vectors but the search index has ` +
-        `${options.vectorDimensions}; create a new index to change the embedding size`,
+      `${name} makes ${caps.dimensions}-dimension vectors but stored vectors have ${stored}; ` +
+        "another size needs a migration of the vector table",
     );
   }
   return problems;
@@ -1017,31 +924,16 @@ export function parseRoleLayer(
 // `create-composable-os --model-roles <name>` or `COS_AI_MODEL_ROLES=<name> pnpm run deploy`. The shipped
 // defaults never change: a preset is per-deployment config.
 
-/** A role on DeepSeek V4.1 Flash, falling back to the role's shipped Workers AI model. */
+/** A role on DeepSeek V4.1 Flash, falling back to the role's shipped model. */
 function onDeepSeekFlash(role: ModelRole, params: ModelParams): Partial<RoleConfig> {
+  const shipped = SHIPPED_ROLES[role];
   return {
     provider: "deepseek",
     model: "deepseek-flash",
     params,
-    fallback: { provider: "workers-ai", model: SHIPPED_ROLES[role].model },
+    fallback: { provider: shipped.provider, model: shipped.model },
   };
 }
-
-/**
- * A role on DeepSeek V4.1 Flash hosted by Workers AI (ADR 1003), falling back to the role's
- * shipped Workers AI model. No third-party key and no gateway are needed.
- */
-function onWorkersDeepSeekFlash(role: ModelRole, params: ModelParams): Partial<RoleConfig> {
-  return {
-    provider: "workers-ai",
-    model: WORKERS_DEEPSEEK_FLASH,
-    params,
-    fallback: { provider: "workers-ai", model: SHIPPED_ROLES[role].model },
-  };
-}
-
-/** The Workers AI model id of DeepSeek V4.1 Flash (ADR 1003). */
-export const WORKERS_DEEPSEEK_FLASH = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
 
 export interface RolePreset {
   description: string;
@@ -1051,11 +943,11 @@ export interface RolePreset {
 export const ROLE_PRESETS: Record<string, RolePreset> = {
   // Every text role on deepseek-flash, with thinking off where a short, direct answer is wanted
   // (it costs tokens and latency, and counts against maxTokens). The assistant, its agents and
-  // the reviewer keep thinking, with room for it. `embed` stays on Workers AI (bge-small, 384
-  // dims), because DeepSeek has no embedding model; the speech roles stay on AssemblyAI.
+  // the reviewer keep thinking, with room for it. `embed` stays on Bedrock, because DeepSeek has
+  // no embedding model; the speech roles stay on AssemblyAI.
   "deepseek-flash": {
     description:
-      "DeepSeek V4.1 Flash for every text role, each with its Workers AI default as the fallback; embed stays on Workers AI and voice on AssemblyAI",
+      "DeepSeek V4.1 Flash for every text role, each with its shipped Bedrock model as the fallback; embed stays on Bedrock and voice on AssemblyAI",
     roles: {
       build: onDeepSeekFlash("build", { maxTokens: 1200, temperature: 0.1, thinking: false }),
       "assistant.core": onDeepSeekFlash("assistant.core", { maxTokens: 8000, temperature: 0.2 }),
@@ -1073,58 +965,6 @@ export const ROLE_PRESETS: Record<string, RolePreset> = {
       vision: onDeepSeekFlash("vision", { maxTokens: 800, temperature: 0.1, thinking: false }),
       review: onDeepSeekFlash("review", { maxTokens: 4000, temperature: 0 }),
       "dictation.cleanup": onDeepSeekFlash("dictation.cleanup", {
-        maxTokens: 1000,
-        temperature: 0,
-        thinking: false,
-      }),
-    },
-  },
-  // `workers-deepseek-flash` (ADR 1003): the same model as `deepseek-flash`, but hosted by Cloudflare
-  // and reached through the deployment's own `AI` binding (or Workers AI's REST endpoint through its
-  // gateway), so it needs no DeepSeek key, no BYOK and no third-party provider. A different name, so
-  // a deployment that chose `deepseek-flash` (DeepSeek's own platform) never changes under it.
-  // The params are `deepseek-flash`'s, except:
-  // - `review` is not set, so the policy adjudicator stays on its shipped model (gpt-oss 120B): ADR
-  //   0031 wants it on a different model from the assistant's (`reviewIndependence`);
-  // - `embed` stays on Workers AI (bge-small, 384 dims) and voice on AssemblyAI, as there.
-  "workers-deepseek-flash": {
-    description:
-      "DeepSeek V4.1 Flash on Workers AI (no third-party key) for every text role but review, each with its Workers AI default as the fallback; review keeps its own model, embed stays on Workers AI and voice on AssemblyAI. Needs the Workers Paid plan",
-    roles: {
-      build: onWorkersDeepSeekFlash("build", {
-        maxTokens: 1200,
-        temperature: 0.1,
-        thinking: false,
-      }),
-      "assistant.core": onWorkersDeepSeekFlash("assistant.core", {
-        maxTokens: 8000,
-        temperature: 0.2,
-      }),
-      "assistant.subagent": onWorkersDeepSeekFlash("assistant.subagent", {
-        maxTokens: 8000,
-        temperature: 0.2,
-      }),
-      summarise: onWorkersDeepSeekFlash("summarise", {
-        maxTokens: 500,
-        temperature: 0.2,
-        thinking: false,
-      }),
-      extract: onWorkersDeepSeekFlash("extract", {
-        maxTokens: 512,
-        temperature: 0,
-        thinking: false,
-      }),
-      classify: onWorkersDeepSeekFlash("classify", {
-        maxTokens: 64,
-        temperature: 0,
-        thinking: false,
-      }),
-      vision: onWorkersDeepSeekFlash("vision", {
-        maxTokens: 800,
-        temperature: 0.1,
-        thinking: false,
-      }),
-      "dictation.cleanup": onWorkersDeepSeekFlash("dictation.cleanup", {
         maxTokens: 1000,
         temperature: 0,
         thinking: false,

@@ -199,6 +199,9 @@ Stage 31a's steps 3 to 9, as the code has them:
 - today's classes on a wall screen (stage 83's step 5): the `bookings.classes` view, read from
   the booking system's timetable as last loaded from its file, with each class's times, name and
   coach's first name.
+- live staff screens (stage 74): a booking's class and an appointment's coach are live fields,
+  and the day view, a class's lists and the coaches' day are live reads, so the Front desk and a
+  class's list show a booking made anywhere else within a couple of seconds, with no reload.
 
 Not in the code: `cos bookings import` (31a's step 10), and members booking appointments
 themselves, appointment emails, outside practitioners, paying per session and standing

@@ -9,7 +9,7 @@
 // member keeps the plan paid for until the next period's verified read; staff pause a membership:
 // the provider's paused read pauses it (no booking spends it), and ending the pause resumes it; and
 // the dashboard's numbers.
-import { env, exports } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -20,12 +20,16 @@ import {
   type OutsideInvocationContext,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { env } from "@composable-os/db/testing/env";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { signatureHeader } from "../../../packages/gatekeeper-payments/src/signature.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
+import { executionContext } from "./execution-context.ts";
 import { createAdmin, db, host, newCustomer, refusal, run, unique } from "./helpers.ts";
+import { waitDelivered } from "./jobs.ts";
 import { filesByName, packFiles } from "./pack-files.ts";
 
 const files: Record<string, Record<string, string>> = {
@@ -59,9 +63,7 @@ const shippedHost: ExtensionHost = {
 };
 
 const integrations = integrationRuntime(env);
-const runner = exports.default as unknown as {
-  gatekeeperFetch(vendor: string, request: Request): Promise<Response>;
-};
+const runner = new Runner(executionContext(), env as unknown as Env);
 const FAKE_SECRET = "fake-payments-test-secret";
 const RETURN = "https://gym.test/account";
 const PLAN = "memberships.plan";
@@ -127,7 +129,7 @@ async function subscribed(label: string, plan: string) {
     }),
   );
   expect(paid.status).toBe(303);
-  await vi.waitFor(
+  await waitDelivered(
     async () => expect((await membershipOf(started.subscriptionId))?.status).toBe("active"),
     { timeout: 20_000 },
   );
@@ -210,7 +212,7 @@ describe("plan changes through the fake provider (decision 12)", () => {
       as(ann.member as CustomerPrincipal),
     );
     expect(asked.kind).toBe("upgrade");
-    await vi.waitFor(
+    await waitDelivered(
       async () => expect(await membershipOf(ann.id)).toMatchObject({ plan: unlimited, uses: null }),
       { timeout: 20_000 },
     );
@@ -222,7 +224,7 @@ describe("plan changes through the fake provider (decision 12)", () => {
       );
     // The first period, then the rest of it at the difference: nearly a whole month was left. The
     // proration's order comes from the provider's own event, which may land after the plan's.
-    await vi.waitFor(async () => expect(await ordered()).toHaveLength(2), { timeout: 20_000 });
+    await waitDelivered(async () => expect(await ordered()).toHaveLength(2), { timeout: 20_000 });
     const orders = await ordered();
     expect(orders).toHaveLength(2);
     expect(orders[0]).toMatchObject({ total: 3000, period_flag: null });
@@ -242,7 +244,7 @@ describe("plan changes through the fake provider (decision 12)", () => {
       as(member),
     );
     expect(asked.kind).toBe("downgrade");
-    await vi.waitFor(
+    await waitDelivered(
       async () =>
         expect(
           (
@@ -317,7 +319,7 @@ describe("plan changes through the fake provider (decision 12)", () => {
         },
       },
     });
-    await vi.waitFor(
+    await waitDelivered(
       async () => expect(await membershipOf(ben.id)).toMatchObject({ plan: one, uses: 1 }),
       { timeout: 20_000 },
     );
@@ -348,7 +350,7 @@ describe("a pause through the fake provider (decision 10)", () => {
     );
     expect(long.details).toMatchObject({ rule: "pause_length", max: 60 });
     await run("subscription.pause", { id: cat.id, until, reason: "Injury" }, staff(admin));
-    await vi.waitFor(async () => expect((await membershipOf(cat.id))?.status).toBe("paused"), {
+    await waitDelivered(async () => expect((await membershipOf(cat.id))?.status).toBe("paused"), {
       timeout: 20_000,
     });
     expect((await subscription(cat.id))?.state).toBe("paused");
@@ -379,7 +381,7 @@ describe("the Memberships dashboard (criterion 16)", () => {
     // One more: subscribed, then ended by staff at once.
     const eve = await subscribed("eve", three);
     await run("subscription.cancel", { id: eve.id, now: true, reason: "Moved away" }, staff(admin));
-    await vi.waitFor(async () => expect((await subscription(eve.id))?.state).toBe("ended"), {
+    await waitDelivered(async () => expect((await subscription(eve.id))?.state).toBe("ended"), {
       timeout: 20_000,
     });
 
@@ -428,7 +430,7 @@ describe("the Memberships dashboard (criterion 16)", () => {
 describe("ending a pause", () => {
   it("staff end it early: the provider resumes it and charges a new period, and the membership runs again", async () => {
     await run("subscription.unpause", { id: cat.id, reason: "Back early" }, staff(admin));
-    await vi.waitFor(async () => expect((await membershipOf(cat.id))?.status).toBe("active"), {
+    await waitDelivered(async () => expect((await membershipOf(cat.id))?.status).toBe("active"), {
       timeout: 20_000,
     });
     expect((await subscription(cat.id))?.state).toBe("active");

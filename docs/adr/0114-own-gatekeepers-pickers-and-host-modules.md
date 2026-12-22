@@ -46,3 +46,10 @@ connection, so extension code reaches org connections only.
 (not a guest, bot, app user, deactivated account or Slack Connect stranger) is auto-approvable, so
 an admin can let the CRM's fixed-template notices to colleagues through (cost audit U8). Other DMs
 remain `slack.dm` and channel posts `slack.post`, never auto-approvable.
+
+## Amended 2026-12-15 (stage 73 step 9, ADR 1314)
+
+Our own gatekeepers are modules of the connections process on our own interface, not Workers on
+the vendored kit. `gatekeeper-slack-post` is deleted with the vendored Slack gatekeeper (ADR 1310
+decision 29); the pickers and `codemode:<gatekeeper>` host modules stand, offered only for a
+gatekeeper the host offers ([ADR 1314](1314-connections-on-aws-as-built.md)).

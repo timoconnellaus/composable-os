@@ -23,13 +23,7 @@ if (!upstreamArg) {
 const upstreamRoot = resolve(upstreamArg);
 
 /** Upstream package scope -> our package. Specifiers are rewritten by prefix. */
-const SPECIFIERS = [
-  ["@gadgets/workshop-shared/gatekeeper", "@composable-os/gatekeeper-interface/gatekeeper"],
-  ["@gadgets/observability/", "@composable-os/gatekeeper-observability/"],
-  ["@gadgets/configurator-ui", "@composable-os/gatekeeper-configurator-ui"],
-  ["@gadgets/gatekeeper-kit", "@composable-os/gatekeeper-kit"],
-  ["@gadgets/mcp-shared", "@composable-os/mcp-shared"],
-];
+const SPECIFIERS = [["@gadgets/configurator-ui", "@composable-os/gatekeeper-configurator-ui"]];
 
 const TEXT_EXTENSIONS = [".ts", ".tsx", ".mts", ".js", ".mjs", ".md", ".json", ".txt"];
 const HEADER_EXTENSIONS = [".ts", ".tsx", ".mts"];

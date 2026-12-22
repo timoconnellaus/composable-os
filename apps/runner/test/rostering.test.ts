@@ -14,7 +14,7 @@
 // Bookings' coach fields a person's to change.
 //
 // Clocks: a tool's own calls read the real clock, so shifts are placed from now.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type AnyOperation,
@@ -27,6 +27,7 @@ import {
   readStaffFeed,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { atLocal } from "./at-local.ts";

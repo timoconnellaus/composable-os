@@ -1,34 +1,17 @@
-// A host of many clients on Cloudflare's edge (stage 66 step 8, ADR 0619): how the hostnames the
-// registry records reach the right Worker, set by `cos` alone with the account's token.
+// A host of many clients' hostnames (stage 66 step 8, ADR 0619; on AWS since stage 70 step 7,
+// aws-edge.ts): what the client commands need of the edge, and the DNS records a client's own
+// domain needs.
 //
-// - **The fleet's own hostnames** (each client's staff and desk hostnames, and the deployment's
-//   callback hostname, all on the fleet's domain) reach cos-app, which decides the client from the
-//   registry (ADR 0615). Two ways, chosen at `cos fleet install` (`--attach`):
-//   - `custom-domains` (the default): a Workers Custom Domain per hostname, one API call each,
-//     made by `cos client add` and removed by `cos client remove`. Cloudflare makes its DNS record
-//     and its certificate, at any depth; at most 100 a zone (Cloudflare's limit).
-//   - `wildcard`: one proxied `*.<domain>` record and one `*.<domain>/*` route to cos-app, made
-//     at install; nothing per client. Only where the domain is the zone's apex (Universal SSL
-//     covers one level under it) and the zone is the fleet's alone (the route takes every name).
-// - **A client's own domain** (its web hostname) is a Cloudflare for SaaS custom hostname on the
-//   fleet's zone, validated in real time once the client's CNAME to `clients.<domain>` (the zone's
-//   fallback origin, `fleetClientTarget`) exists, its certificate by HTTP; and once Cloudflare
-//   reports both active and the client's `_cos-client` TXT names it (`recordsFor`), a route
-//   `<hostname>/*` to cos-front.
-// - **A staff or desk hostname on the client's own domain** (stage 67 step 13, ADR 0619 amended
-//   2026-12-09) takes the same path, the same CNAME and TXT, and once verified a route
-//   `<hostname>/*` to **cos-app** instead: our code only, deciding the client from the registry as
-//   on the fleet's own hostnames. Its CNAME must be DNS only: a proxied one (Orange-to-Orange)
-//   carries no WebSockets, and the staff app's assistant uses one.
+// - **The fleet's own hostnames** (each client's staff, desk and preview hostnames, and the
+//   callback hostname, all under the fleet's domain) reach the web process, which decides the
+//   client from the registry (ADR 0615).
+// - **A client's own domain** (its web hostname, or a staff or desk hostname on its own domain,
+//   stage 67 step 13) is made known to the edge by `cos client hostname add`, served once
+//   `verify` finds its certificate issued and its `_cos-client` TXT naming the client
+//   (`recordsFor`): a web hostname through the front rules in the web process, a staff or desk
+//   one as the app.
 //
 // Every call here finds before it makes, so a re-run of any command converges.
-import type {
-  CloudflareClient,
-  CustomHostname,
-  FleetAttach,
-  FleetState,
-} from "@composable-os/release";
-import { fleetClientTarget, RouteTakenError } from "@composable-os/release";
 
 /** What the client adds to its DNS for its own domain, line by line. */
 export interface DnsRecordLine {
@@ -71,6 +54,13 @@ export class NotOursError extends Error {
 export interface FleetEdge {
   /** Whether the zone serves clients' own domains (Cloudflare for SaaS set up, `clientDomains`). */
   readonly clientDomains: boolean;
+  /**
+   * Where a client domain's CNAME points, when not `clients.<domain>` (AWS: the connection
+   * group's routing endpoint, stage 70 step 7).
+   */
+  readonly target?: string | null;
+  /** Why the fleet takes no client domains, when `clientDomains` is false and it is not SaaS's. */
+  readonly noClientDomains?: string;
   /** A hostname on the fleet's domain, to cos-app. */
   attachFleetHostname(hostname: string): Promise<string>;
   /** Detaches it, only from this deployment's cos-app. */
@@ -78,13 +68,14 @@ export interface FleetEdge {
   /**
    * A client's own domain as a custom hostname: made, or the one `ours` names. One already on the
    * zone that is not `ours` is refused (`NotOursError`), unless `adopt` (the operator's word that
-   * this deployment made it and lost its id to a crash).
+   * this deployment made it and lost its id to a crash). A null id: nothing made yet, because the
+   * domain does not point at the fleet yet (CloudFront, stage 70 step 7); `verify` makes it.
    */
   addCustomHostname(
     hostname: string,
     ours: string | null,
     adopt?: boolean,
-  ): Promise<{ id: string; state: CustomHostnameState }>;
+  ): Promise<{ id: string | null; state: CustomHostnameState }>;
   /** Its state, when the zone's custom hostname is `ours`; null when there is none. */
   customHostnameState(hostname: string, ours: string): Promise<CustomHostnameState | null>;
   /** Its route to cos-front, made once; another Worker's route of it is refused (`NotOursError`). */
@@ -113,16 +104,6 @@ export interface FleetEdge {
    * teardown can leave it so): what was done, or null when there was nothing to do.
    */
   repairFallbackOrigin(): Promise<string | null>;
-}
-
-export interface EdgeInput {
-  api: CloudflareClient;
-  accountId: string;
-  fleet: FleetState;
-  /** cos-app's deployed name. */
-  appWorker: string;
-  /** cos-front's deployed name, or null when the installed release has none. */
-  frontWorker: string | null;
 }
 
 /** The name of the TXT record that says which client a hostname is for. */
@@ -171,12 +152,6 @@ export function recordsFor(
       why: "says which client of the host, and which environment, the domain is for",
     },
   ];
-}
-
-function stateOf(found: CustomHostname): Omit<CustomHostnameState, "records"> {
-  const status = found.status;
-  const certificate = found.ssl?.status ?? "unknown";
-  return { status, certificate, active: status === "active" && certificate === "active" };
 }
 
 /** A TXT lookup: every TXT value at `name` (strings of one record joined), or []. */
@@ -243,208 +218,4 @@ export async function reachable(
     }
     await sleep(streak ? 3_000 : (options.intervalMs ?? 10_000));
   }
-}
-
-/** The edge over Cloudflare's API, or null for a fleet whose zone is not known. */
-export function cloudflareEdge(input: EdgeInput): FleetEdge | null {
-  const { api, accountId, fleet, appWorker, frontWorker } = input;
-  const zone = fleet.zone;
-  if (!zone) return null;
-  const attach: FleetAttach = fleet.attach ?? "custom-domains";
-  const front = () => {
-    if (!frontWorker) {
-      throw new Error("the installed release has no cos-front: upgrade the fleet first");
-    }
-    return frontWorker;
-  };
-  return {
-    clientDomains: fleet.clientDomains === true,
-    async attachFleetHostname(hostname) {
-      if (attach === "wildcard") return `${hostname}: reached through the fleet's wildcard route`;
-      const held = (await api.listDomains(accountId)).find((d) => d.hostname === hostname);
-      if (held && held.service !== appWorker) {
-        throw new NotOursError(
-          `${hostname} is a Custom Domain of ${held.service}, not of ${appWorker}: never re-pointed`,
-        );
-      }
-      await api.putDomain(accountId, hostname, appWorker, zone.id);
-      return `${hostname}: a Custom Domain of ${appWorker}`;
-    },
-    async detachFleetHostname(hostname) {
-      if (attach === "wildcard") return `${hostname}: nothing to detach (the wildcard route)`;
-      const found = (await api.listDomains(accountId)).filter((d) => d.hostname === hostname);
-      const ours = found.filter((d) => d.service === appWorker);
-      for (const d of ours) await api.deleteDomain(accountId, d.id);
-      if (ours.length) return `${hostname}: detached`;
-      return found.length
-        ? `${hostname}: another Worker's Custom Domain (${found.map((d) => d.service).join(", ")}), left as it is`
-        : `${hostname}: was not attached`;
-    },
-    async addCustomHostname(hostname, ours, adopt = false) {
-      const found = await api.findCustomHostname(zone.id, hostname);
-      if (found) {
-        if (found.id === ours || (adopt && ours === null)) {
-          return { id: found.id, state: stateOf(found) };
-        }
-        throw new NotOursError(
-          `${hostname} is already a custom hostname on ${zone.name}, which this deployment did not make (another deployment's on the same zone, or someone's own): it is never taken over. Nothing was changed.`,
-        );
-      }
-      const made = await api.createCustomHostnameForCname(zone.id, hostname);
-      return { id: made.id, state: stateOf(made) };
-    },
-    async customHostnameState(hostname, ours) {
-      const found = await api.findCustomHostname(zone.id, hostname);
-      if (!found) return null;
-      if (found.id !== ours) {
-        throw new NotOursError(
-          `${hostname}'s custom hostname on ${zone.name} is not the one this deployment made: nothing was changed`,
-        );
-      }
-      return stateOf(found);
-    },
-    async routeToFront(hostname) {
-      try {
-        await api.putRoute(zone.id, `${hostname}/*`, front());
-      } catch (error) {
-        if (error instanceof RouteTakenError) throw new NotOursError(error.message);
-        throw error;
-      }
-    },
-    async routeToApp(hostname) {
-      // A route, whatever `attach` is: the wildcard covers the fleet's own domain only.
-      try {
-        await api.putRoute(zone.id, `${hostname}/*`, appWorker);
-      } catch (error) {
-        if (error instanceof RouteTakenError) throw new NotOursError(error.message);
-        throw error;
-      }
-    },
-    async otherRouteWorker(hostname, worker = "front") {
-      const mine = worker === "app" ? appWorker : frontWorker;
-      const route = (await api.listRoutes(zone.id)).find((r) => r.pattern === `${hostname}/*`);
-      if (!route || route.script === mine) return null;
-      return route.script ?? "another Worker";
-    },
-    async repairFallbackOrigin() {
-      const target = fleetClientTarget(fleet.domain);
-      if (await api.getFallbackOrigin(zone.id)) return null;
-      await api.ensureProxiedPlaceholder(zone.id, target);
-      await api.putFallbackOrigin(zone.id, target);
-      return `the zone had no fallback origin: set to ${target}`;
-    },
-    async removeCustomHostname(hostname, ours, worker = "front") {
-      const mine = worker === "app" ? appWorker : frontWorker;
-      const routed = mine ? await api.deleteRoute(zone.id, `${hostname}/*`, mine) : false;
-      const found = ours ? await api.findCustomHostname(zone.id, hostname) : null;
-      const deleted = Boolean(found && found.id === ours);
-      if (found && deleted) await api.deleteCustomHostname(zone.id, found.id);
-      return `${hostname}: ${routed ? "its route" : "no route of this deployment's"} and ${
-        deleted
-          ? "its custom hostname removed"
-          : "no custom hostname of this deployment's to remove"
-      }`;
-    },
-  };
-}
-
-/**
- * The zone of the account the fleet's domain is on: the longest zone name the domain is or is
- * under, or the one named (which must hold it). Null when no zone of the account holds it.
- */
-export async function zoneOf(
-  api: CloudflareClient,
-  accountId: string,
-  domain: string,
-  named?: string,
-): Promise<{ id: string; name: string } | null> {
-  const zones = await api.listZones(accountId);
-  const holds = (z: { name: string }) => domain === z.name || domain.endsWith(`.${z.name}`);
-  if (named) {
-    const zone = zones.find((z) => z.name === named);
-    if (!zone) throw new Error(`no active zone ${named} in this account`);
-    if (!holds(zone)) throw new Error(`the zone ${named} does not hold ${domain}`);
-    return { id: zone.id, name: zone.name };
-  }
-  const best = zones.filter(holds).sort((a, b) => b.name.length - a.name.length)[0];
-  return best ? { id: best.id, name: best.name } : null;
-}
-
-/** What the operator does to let a fleet serve clients' own domains (ADR 0619). */
-export function saasStep(zoneName: string): string {
-  return `enable Cloudflare for SaaS on the zone ${zoneName} in the dashboard (the zone's Custom Hostnames page, Enable; a payment method on file), then run cos fleet install again`;
-}
-
-/**
- * What `cos fleet install` sets on the fleet's zone, each made once, so a re-run converges:
- * - the callback hostname to cos-app (a Custom Domain, or the wildcard route and record);
- * - for clients' own domains, only when the zone has Cloudflare for SaaS: the CNAME target
- *   `clients.<domain>` (a proxied placeholder record), the zone's fallback origin set to it, and
- *   its route to cos-front (so a proxied CNAME from a client's Cloudflare zone, which reaches the
- *   target's route, is answered by cos-front too, and the target itself is a 404 there).
- * On a zone without Cloudflare for SaaS (Cloudflare answers 1456 or 1404) none of the second part
- * is made: the fleet's own hostnames work, it says what to do, and returns false. cos-front is
- * deployed with the release either way and is reached by nothing until then.
- */
-export async function setUpFleetZone(
-  input: EdgeInput,
-  log: (line: string) => void,
-): Promise<{ clientDomains: boolean }> {
-  const { api, fleet, appWorker, frontWorker } = input;
-  const zone = fleet.zone;
-  if (!zone) return { clientDomains: false };
-  const attach = fleet.attach ?? "custom-domains";
-  if (attach === "wildcard") {
-    const made = await api.ensureProxiedPlaceholder(zone.id, `*.${fleet.domain}`);
-    await api.putRoute(zone.id, `*.${fleet.domain}/*`, appWorker);
-    log(`  zone ${zone.name}: *.${fleet.domain} (${made}) routed to ${appWorker}`);
-  } else {
-    const held = (await api.listDomains(input.accountId)).find(
-      (d) => d.hostname === fleet.callbackHostname,
-    );
-    if (held && held.service !== appWorker) {
-      throw new NotOursError(
-        `${fleet.callbackHostname} is a Custom Domain of ${held.service}, not of ${appWorker}: never re-pointed`,
-      );
-    }
-    await api.putDomain(input.accountId, fleet.callbackHostname, appWorker, zone.id);
-    log(`  zone ${zone.name}: ${fleet.callbackHostname}, a Custom Domain of ${appWorker}`);
-  }
-  if (!frontWorker) {
-    log("  clients' own domains: this release has no cos-front; none can be added yet");
-    return { clientDomains: false };
-  }
-  if (!(await api.saasEnabled(zone.id))) {
-    log(
-      `  clients' own domains: not set up, Cloudflare for SaaS is not enabled on ${zone.name}. The fleet's own hostnames work. To serve clients' own domains, ${saasStep(zone.name)}.`,
-    );
-    return { clientDomains: false };
-  }
-  const target = fleetClientTarget(fleet.domain);
-  const made = await api.ensureProxiedPlaceholder(zone.id, target);
-  // A zone's fallback origin is the zone's, not the fleet's alone: one set to something else that
-  // has a record on the zone is left as it is (a route on each verified hostname reaches cos-front
-  // before any origin); one whose record is gone (a deleted fleet's, a staging check's) is
-  // replaced, and said.
-  const fallback = await api.getFallbackOrigin(zone.id);
-  let note: string;
-  if (!fallback || fallback === target) {
-    await api.putFallbackOrigin(zone.id, target);
-    note = `is ${target}`;
-  } else if ((await api.listDnsRecords(zone.id, fallback)).length === 0) {
-    await api.putFallbackOrigin(zone.id, target);
-    note = `was ${fallback}, which has no DNS record on the zone: replaced by ${target}`;
-  } else {
-    note = `stays ${fallback} (another's, not changed)`;
-  }
-  try {
-    await api.putRoute(zone.id, `${target}/*`, frontWorker);
-  } catch (error) {
-    if (error instanceof RouteTakenError) throw new NotOursError(error.message);
-    throw error;
-  }
-  log(
-    `  clients' own domains: CNAME to ${target} (${made}), routed to ${frontWorker}; the zone's fallback origin ${note}`,
-  );
-  return { clientDomains: true };
 }

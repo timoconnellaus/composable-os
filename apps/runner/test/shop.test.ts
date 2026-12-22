@@ -13,7 +13,7 @@
 // held while the order is unpaid; collect goes ready, then collected; erasing the buyer clears
 // the shipment's buyer and keeps the shipment (acceptance criteria 1, 3, 4, 5, 6, 7, 8, 18 and 19
 // for the pack).
-import { env, exports } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -28,10 +28,14 @@ import {
   type OutsideInvocationContext,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { env } from "@composable-os/db/testing/env";
+import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner from "../src/runner.ts";
 import { rawSql } from "./database.ts";
+import { executionContext } from "./execution-context.ts";
 import { createAdmin, db, host, newCustomer, refusal, run, unique } from "./helpers.ts";
+import { waitDelivered } from "./jobs.ts";
 import { packFiles } from "./pack-files.ts";
 
 const files = packFiles("shop");
@@ -55,9 +59,7 @@ const shippedHost: ExtensionHost = {
 };
 
 const integrations = integrationRuntime(env);
-const runner = exports.default as unknown as {
-  gatekeeperFetch(vendor: string, request: Request): Promise<Response>;
-};
+const runner = new Runner(executionContext(), env as unknown as Env);
 const RETURN = "https://gym.test/thanks";
 const ITEM = "shop.item";
 const VARIANT = "shop.variant";
@@ -176,7 +178,7 @@ async function checkoutAndPay(order: Order, ctx: OutsideInvocationContext) {
     }),
   );
   expect(paid.status).toBe(303);
-  await vi.waitFor(
+  await waitDelivered(
     async () =>
       expect(
         (await run<{ state: string }>("order.get", { id: order.id }, staff(admin))).state,

@@ -1,5 +1,5 @@
-// Compaction of the person's one thread (ADR 0341): everything the AssistantAgent does about it,
-// behind a few hook points. agent-core holds the maths and the thread helpers; this holds the
+// Compaction of the person's one thread (ADR 0341): everything the thread (thread.ts) does about
+// it, behind a few hook points. agent-core holds the maths and the thread helpers; this holds the
 // state and the timing.
 //
 // At each turn's end it turns the provider's usage into cache observations and usage stats, runs
@@ -9,7 +9,7 @@
 //
 // A compaction asks the model for a "where we left off" note over the same prefix and history the
 // last turn sent, so the call reads them from the cache, and then commits two values in one
-// transaction: the note and the seq it covers. The thread's messages are never touched, so they all
+// write: the note and the seq it covers. The thread's messages are never touched, so they all
 // stay searchable. Nothing else changes until that commit, which is why a turn arriving during
 // the summary call simply runs on the pre-compaction context: the compaction then commits, and
 // that turn's messages, being after the seq, are the messages since the compaction.
@@ -24,6 +24,7 @@ import {
   emptyUsageState,
   historyForModel,
   type LastRequest,
+  type MessageStore,
   messageChars,
   NOTE_REQUEST,
   NOTE_TOKENS,
@@ -33,7 +34,6 @@ import {
   type PlanInput,
   planCompaction,
   runTurn,
-  type SqliteMessageStore,
   type StepUsage,
   type TurnModel,
   type TurnTool,
@@ -86,13 +86,14 @@ export interface SummaryRequest {
   close(): Promise<void>;
 }
 
-/** The AssistantAgent, as compaction sees it. */
+/** The thread, as compaction sees it (thread.ts). */
 export interface CompactionHost {
-  meta(key: string): string | null;
-  setMeta(key: string, value: string): void;
-  store: SqliteMessageStore;
-  transaction(run: () => void): void;
-  turnRunning(): boolean;
+  meta(key: string): Promise<string | null>;
+  /** Writes the values together, in one transaction. */
+  setMeta(values: Record<string, string>): Promise<void>;
+  store: MessageStore;
+  /** Whether a turn is running on the thread, in this process or another. */
+  turnRunning(): Promise<boolean>;
   setAlarm(at: Date): Promise<string>;
   cancelAlarm(id: string): Promise<void>;
   rails(): Promise<CacheRails>;
@@ -185,25 +186,25 @@ export class ThreadCompaction {
 
   constructor(private readonly host: CompactionHost) {}
 
-  #state(): CompactionState {
-    const raw = this.host.meta("compaction_state");
+  async #state(): Promise<CompactionState> {
+    const raw = await this.host.meta("compaction_state");
     return raw
       ? { ...emptyState(), ...(JSON.parse(raw) as Partial<CompactionState>) }
       : emptyState();
   }
 
-  #save(state: CompactionState) {
-    this.host.setMeta("compaction_state", JSON.stringify(state));
+  #save(state: CompactionState): Promise<void> {
+    return this.host.setMeta({ compaction_state: JSON.stringify(state) });
   }
 
   /** The note of the last compaction, for the prefix. */
-  note(): string | undefined {
-    return this.host.meta("compaction_note") || undefined;
+  async note(): Promise<string | undefined> {
+    return (await this.host.meta("compaction_note")) || undefined;
   }
 
   /** The seq the last compaction covers: the model sees the messages after it. */
-  since(): number {
-    return Number(this.host.meta("compaction_seq") ?? 0);
+  async since(): Promise<number> {
+    return Number((await this.host.meta("compaction_seq")) ?? 0);
   }
 
   get compacting(): boolean {
@@ -212,18 +213,18 @@ export class ThreadCompaction {
 
   /** A new turn cancels the idle alarm (ADR 0341). Most threads never have one. */
   async turnStarted() {
-    const state = this.#state();
+    const state = await this.#state();
     if (!state.alarmId) return;
     const id = state.alarmId;
-    this.#save({ ...state, alarmId: null });
+    await this.#save({ ...state, alarmId: null });
     await this.host.cancelAlarm(id).catch((error: unknown) => {
       console.warn("assistant: could not cancel the idle alarm", error);
     });
   }
 
   /** The live messages since the last compaction. */
-  #live() {
-    return this.host.store.list({ afterSeq: this.since() });
+  async #live() {
+    return this.host.store.list({ afterSeq: await this.since() });
   }
 
   #lifetime(state: CompactionState, model: PlanModel): PlanInput["lifetime"] {
@@ -236,15 +237,15 @@ export class ThreadCompaction {
   }
 
   /** The planner over the thread as it stands, and the cut a compaction would make. */
-  #plan(
+  async #plan(
     state: CompactionState,
     model: PlanModel,
     rails: CacheRails,
     moment: PlanInput["moment"],
     now: number,
     lastRequestAt: number,
-  ): { input: PlanInput; plan: PlanDecision; cut: CompactionCut | null } {
-    const live = this.#live();
+  ): Promise<{ input: PlanInput; plan: PlanDecision; cut: CompactionCut | null }> {
+    const live = await this.#live();
     const historyChars = live.reduce((n, m) => n + messageChars(m), 0);
     const size = (keptChars: number) =>
       compactedTokens({
@@ -316,7 +317,7 @@ export class ThreadCompaction {
    * write. Only local work and one read of the rails, so the turn's end is not held up.
    */
   async finishTurn(turn: FinishedTurn): Promise<CacheReview> {
-    const state = this.#state();
+    const state = await this.#state();
     const review: CacheReview = {
       role: COMPACTION_ROLE,
       model: reviewModel(turn.model),
@@ -329,12 +330,16 @@ export class ThreadCompaction {
     state.last = last;
 
     // A compaction that committed during this turn: the turn's sizes are of the older context.
-    const rebased = this.since() !== turn.since;
-    const historyChars = () =>
-      this.host.store.list({ afterSeq: turn.since }).reduce((n, m) => n + messageChars(m), 0);
+    const rebased = (await this.since()) !== turn.since;
+    const historyChars = async () =>
+      (await this.host.store.list({ afterSeq: turn.since })).reduce(
+        (n, m) => n + messageChars(m),
+        0,
+      );
     const measured = contextTokensAfter(turn.steps);
     const before = usageProfile(state.usage);
-    const tokens = measured ?? Math.round((turn.prefixChars + historyChars()) / CHARS_PER_TOKEN);
+    const tokens =
+      measured ?? Math.round((turn.prefixChars + (await historyChars())) / CHARS_PER_TOKEN);
     const first = turn.steps[0];
     if (first) {
       const added =
@@ -356,8 +361,8 @@ export class ThreadCompaction {
       ? compactedTokens({
           contextTokens: tokens,
           prefixChars: turn.prefixChars,
-          historyChars: historyChars(),
-          keptChars: this.#live().reduce((n, m) => n + messageChars(m), 0),
+          historyChars: await historyChars(),
+          keptChars: (await this.#live()).reduce((n, m) => n + messageChars(m), 0),
         })
       : tokens;
     state.measured = measured !== null && !rebased;
@@ -372,7 +377,7 @@ export class ThreadCompaction {
     // A compaction is under way: it decides this thread's size, so there is nothing to plan.
     if (!this.#flight) {
       const rails = await this.host.rails();
-      const { input, plan, cut } = this.#plan(
+      const { input, plan, cut } = await this.#plan(
         state,
         turn.model,
         rails,
@@ -387,14 +392,14 @@ export class ThreadCompaction {
       }
       this.#next = { plan, cut };
     }
-    this.#save(state);
+    await this.#save(state);
     return review;
   }
 
   /** Keeps the estimate the turn's write answered with, for the next plan. */
-  rememberEstimate(estimate: CacheEstimate | null) {
+  async rememberEstimate(estimate: CacheEstimate | null) {
     if (!estimate) return;
-    const state = this.#state();
+    const state = await this.#state();
     const e = state.estimate;
     if (
       e?.seconds === estimate.seconds &&
@@ -405,42 +410,57 @@ export class ThreadCompaction {
     ) {
       return;
     }
-    this.#save({ ...state, estimate });
+    await this.#save({ ...state, estimate });
   }
 
-  /** After the turn has ended for its readers: compact, or set the idle alarm. Never throws. */
-  async afterTurn() {
+  /**
+   * Once the turn's rows are written, before the thread is let go: sets the idle alarm, or starts
+   * the compaction, which runs on in the background (`compaction`: kept alive by the caller) and
+   * rebases on any turn that arrives meanwhile. Never throws.
+   */
+  async afterTurn(): Promise<{ compaction: Promise<void> | null }> {
     const next = this.#next;
     this.#next = null;
-    if (!next) return;
+    if (!next) return { compaction: null };
+    if (next.plan.decision === "compact") {
+      if (!next.cut) return { compaction: null };
+      // The flight is taken at once, so the thread's next turn already finds it under way.
+      const compaction = this.#compact(next.cut, { afterTurn: true }).catch((error: unknown) => {
+        console.warn("assistant: compaction failed", error);
+      });
+      return { compaction };
+    }
     try {
-      await this.#act(next.plan, next.cut);
+      await this.#act(next.plan, next.cut, { afterTurn: true });
     } catch (error) {
       console.warn("assistant: compaction failed", error);
     }
+    return { compaction: null };
   }
 
-  async #act(plan: PlanDecision, cut: CompactionCut | null) {
+  /** Compacts, or sets the idle alarm. After a turn, the thread is still its own: no turn runs. */
+  async #act(plan: PlanDecision, cut: CompactionCut | null, options: { afterTurn?: boolean } = {}) {
     if (plan.decision === "compact") {
-      if (cut) await this.#compact(cut);
+      if (cut) await this.#compact(cut, options);
       return;
     }
-    if (plan.nextAlarmAt === null || this.host.turnRunning()) return;
+    if (plan.nextAlarmAt === null) return;
+    if (!options.afterTurn && (await this.host.turnRunning())) return;
     const id = await this.host.setAlarm(new Date(plan.nextAlarmAt));
-    this.#save({ ...this.#state(), alarmId: id });
+    await this.#save({ ...(await this.#state()), alarmId: id });
   }
 
   /** The idle alarm fired: the cache is about to expire. Ask the planner again. */
   async idleAlarm() {
     try {
-      const state = this.#state();
+      const state = await this.#state();
       state.alarmId = null;
-      this.#save(state);
+      await this.#save(state);
       // A turn's end plans again, and a compaction under way is already the answer.
-      if (this.host.turnRunning() || this.#flight || !state.model || !state.last) return;
+      if (this.#flight || !state.model || !state.last || (await this.host.turnRunning())) return;
       const rails = await this.host.rails();
       const now = Date.now();
-      const { input, plan, cut } = this.#plan(
+      const { input, plan, cut } = await this.#plan(
         state,
         state.model,
         rails,
@@ -450,7 +470,7 @@ export class ThreadCompaction {
       );
       const id = crypto.randomUUID();
       if (state.model.pricing) {
-        this.#save({
+        await this.#save({
           ...state,
           open: [...state.open, { id, target: Math.ceil(plan.horizonTurns), turns: 0, cost: 0 }],
         });
@@ -468,11 +488,12 @@ export class ThreadCompaction {
     }
   }
 
-  async #compact(cut: CompactionCut) {
-    if (this.#flight || this.host.turnRunning()) return;
+  async #compact(cut: CompactionCut, options: { afterTurn?: boolean } = {}) {
+    if (this.#flight) return;
     const flight: Flight = { cut, abandoned: false, scrubs: [] };
     this.#flight = flight;
     try {
+      if (!options.afterTurn && (await this.host.turnRunning())) return;
       await this.#run(flight);
     } finally {
       this.#flight = null;
@@ -480,8 +501,8 @@ export class ThreadCompaction {
   }
 
   async #run(flight: Flight) {
-    const before = this.#state();
-    const live = this.#live();
+    const before = await this.#state();
+    const live = await this.#live();
     const request = await this.host.openSummary();
     let steps: StepUsage[];
     let note: string;
@@ -511,7 +532,7 @@ export class ThreadCompaction {
     if (note) await this.host.foldPendingLines();
 
     // Read now: a turn may have finished during the summary call, and it counts too.
-    const state = this.#state();
+    const state = await this.#state();
     const { observations, last } = cacheObservations(steps, request.prefixHash, state.last);
     const newest = last && state.last && last.at < state.last.at ? state.last : last;
     const spent = turnCost(steps, state.model?.pricing ?? null);
@@ -530,10 +551,11 @@ export class ThreadCompaction {
     if (commit) {
       for (const pattern of flight.scrubs) note = scrubText(note, pattern);
     }
-    this.host.transaction(() => {
+    {
       const next: CompactionState = { ...state, last: newest, open: advanced.open };
+      const values: Record<string, string> = {};
       if (commit) {
-        const messages = this.#live();
+        const messages = await this.#live();
         const historyChars = messages.reduce((n, m) => n + messageChars(m), 0);
         const keptChars = messages
           .filter((m) => m.seq > flight.cut.boundary)
@@ -545,11 +567,12 @@ export class ThreadCompaction {
           keptChars,
         });
         next.measured = false;
-        this.host.setMeta("compaction_note", note);
-        this.host.setMeta("compaction_seq", String(flight.cut.boundary));
+        values.compaction_note = note;
+        values.compaction_seq = String(flight.cut.boundary);
       }
-      this.#save(next);
-    });
+      // The note, its seq and the state in one write.
+      await this.host.setMeta({ ...values, compaction_state: JSON.stringify(next) });
+    }
     if (review?.observations.length) await this.host.record(review);
     if (!commit) console.warn("assistant: compaction wrote no note; the thread stays as it is");
   }
@@ -559,20 +582,21 @@ export class ThreadCompaction {
    * from what the model sees, so a note covering one is dropped: the messages it covered stay
    * searchable and the next compaction starts afresh.
    */
-  deleted(seqs: readonly number[]) {
+  async deleted(seqs: readonly number[]) {
     const flight = this.#flight;
     if (flight && seqs.some((s) => s <= flight.cut.boundary)) flight.abandoned = true;
-    if (seqs.some((s) => s <= this.since()) && this.note()) {
-      this.host.setMeta("compaction_note", "");
+    const since = await this.since();
+    if (seqs.some((s) => s <= since) && (await this.note())) {
+      await this.host.setMeta({ compaction_note: "" });
     }
   }
 
   /** An erase: the note loses the subject too, and so does one being written. */
-  scrub(pattern: RegExp) {
+  async scrub(pattern: RegExp) {
     this.#flight?.scrubs.push(pattern);
-    const note = this.note();
+    const note = await this.note();
     if (!note) return;
     const scrubbed = scrubText(note, pattern);
-    if (scrubbed !== note) this.host.setMeta("compaction_note", scrubbed);
+    if (scrubbed !== note) await this.host.setMeta({ compaction_note: scrubbed });
   }
 }

@@ -228,10 +228,6 @@ describe("a fleet on Postgres", () => {
         bindingKey: "binding-key-binding-key-binding-key-bindin",
         propsKey: "props-key-props-key-props-key-props-key-pro",
       },
-      props: {
-        runnerCaller: { caller: "a", proof: "p" },
-        operatorCaller: { caller: "o", proof: "p" },
-      },
     };
     const database = memoryDeployment();
     const result = await installRelease({

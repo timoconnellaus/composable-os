@@ -9,7 +9,9 @@
     "./tsconfig.react.json": "./tsconfig.react.json",
     "./tsconfig.vendored.json": "./tsconfig.vendored.json",
     "./biome-preset.json": "./biome-preset.json",
-    "./vitest": "./vitest.ts"
+    "./vitest": "./vitest.ts",
+    "./extension-test": "./extension-test.ts",
+    "./text-modules": "./text-modules.ts"
   },
   "dependencies": {
     "@cloudflare/vitest-plugin": "1.5.1",

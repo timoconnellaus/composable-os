@@ -2,8 +2,8 @@
 // gatekeeper's final page sends the popup here with a one-time ticket in the fragment (never sent
 // to a server). This page redeems it over the signed-in user's own session, with the nonce the
 // opener wrote into this popup's sessionStorage before sending it to the provider, so a connect
-// link phished into someone else's browser activates nothing. A companion gatekeeper (Slack
-// posting) may connect next in the same popup.
+// link phished into someone else's browser activates nothing. A companion gatekeeper may
+// connect next in the same popup (none ships since Slack posting went in stage 73 step 9).
 
 import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import { createFileRoute } from "@tanstack/react-router";

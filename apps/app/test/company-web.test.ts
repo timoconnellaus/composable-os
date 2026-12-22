@@ -8,9 +8,10 @@
 // - Criterion 4's customer half: the cookie the browser gets is the web app's, host-only.
 // - Criterion 3 over the real binding: the web app forwarding a staff cookie or a staff token
 //   gets nothing a staff session would.
-import { env } from "cloudflare:workers";
+
 import { createIdentityProvider } from "@composable-os/auth";
 import { inviteCustomer, issueDeviceSession } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { formPageRoute } from "../../../templates/client/apps/web/src/host.ts";
 import { runOperation } from "../src/server/operations.ts";

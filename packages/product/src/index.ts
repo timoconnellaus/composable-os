@@ -230,12 +230,6 @@ export interface ClientProductDefinition {
      * adopted site does today, and `cos deploy` only checks it; its wrangler config binds HOST.
      */
     deploy?: "cos" | "own";
-    /**
-     * The web app's routes that reach the host, for the edge rate-limit rule `cos` prints (so it
-     * names only those): the sign-in route (default `/auth/`) and the operation route
-     * (`operationRoute`, default `/api/v1/op/`).
-     */
-    routes?: { signIn?: string; operations?: string };
   };
   /**
    * The mobile app, if the repo has one: its folder, where its generated client is, and the pack
@@ -649,13 +643,16 @@ export function clientLocation(
  * `cos deploy` says which are missing. `{}` installs a gatekeeper with its defaults.
  */
 export interface GatekeeperSettings {
-  /** Outbound email through Cloudflare Email Service (packages/gatekeeper-email-send). */
+  /** Outbound email through Amazon SES (packages/gatekeeper-email-send, stage 71). */
   "email-send"?: {
     /** Domains mail may be sent from, comma separated (`gym.example`). */
     ALLOWED_SENDER_DOMAINS?: string;
     /** The org's own domains, comma separated: mail to them is internal. */
     INTERNAL_DOMAINS?: string;
-    /** The `send_email` binding's limits (Cloudflare Email Service). */
+    /**
+     * Limits for a Cloudflare deploy's mail binding. The gatekeeper has sent through SES since
+     * stage 71 and has no such binding; stage 97 deletes this with the Cloudflare deploy.
+     */
     sendEmail?: {
       allowedSenderAddresses?: string[];
       destinationAddress?: string;

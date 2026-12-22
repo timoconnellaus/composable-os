@@ -11,7 +11,6 @@ declare global {
     interface Env {
       BLOBS: R2Bucket;
       EXPORTS: R2Bucket;
-      OAUTH_KV: KVNamespace;
       WORKER_ENV_NAMES: string[];
       TEST_PROPS_KEY: string;
       /** Empty Durable Objects, for what a client may reach of a namespace (testing/vitest.ts). */

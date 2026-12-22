@@ -54,6 +54,8 @@ export function buildPreviewFor(env: object, appOrigin?: string): BuildPreview |
   const scope = () => copy.environment<Env>();
   return {
     origin: previewOriginOf(own, appOrigin),
+    // The client's copy: one rebuild of it at a time in this process (rebuildCopy).
+    key: own.COS_CLIENT_ID ?? "",
     async fill() {
       const filled = await copy.fill();
       return {

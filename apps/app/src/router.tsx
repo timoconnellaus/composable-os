@@ -1,3 +1,4 @@
+import type { PageWidth } from "@composable-os/ui/components/page-layout";
 import { dehydrate, hydrate } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { PagePending } from "./components/page-pending.tsx";
@@ -57,5 +58,13 @@ export function getRouter() {
 declare module "@tanstack/react-router" {
   interface Register {
     router: ReturnType<typeof getRouter>;
+  }
+  interface StaticDataRouteOption {
+    /**
+     * The page's width, by its kind (docs/screen-standards.md, "Page widths"; ADR 1316): every
+     * page in the shell (a route under `_app`) says which, once, here. Its frame (PageLayout), its
+     * record layout and its loading page all read it.
+     */
+    pageWidth?: PageWidth;
   }
 }

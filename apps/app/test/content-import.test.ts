@@ -7,7 +7,7 @@
 // not overwritten; a bad file stops the run before any write; the upload route takes a staff
 // device token only, and no MCP, assistant or automation caller can upload; --publish keeps the
 // posts' dates, and the public list is in their order.
-import { env } from "cloudflare:workers";
+
 import { type Tokens, tokenSession } from "@composable-os/client";
 import {
   type ActingUser,
@@ -21,6 +21,7 @@ import {
   planReconcile,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {

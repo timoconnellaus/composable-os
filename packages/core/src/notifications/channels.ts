@@ -29,8 +29,9 @@ export interface ChannelTarget {
 
 /**
  * Bound resources a channel can send through, by URL pattern: the real gatekeepers, and the fake
- * provider's outbox and Slack workspace (development and tests only; they exist only when the fake
- * provider is on).
+ * provider's outbox (development and tests only; it exists only when the fake provider is on).
+ * Slack is dormant since stage 73 step 9 deleted its gatekeepers and the fake's Slack workspace
+ * (ADR 1310 decision 29): no connection can serve it, so nothing is posted. Kept for a later port.
  */
 export const CHANNEL_RESOURCE_PATTERNS: Record<ExternalChannelId, readonly string[]> = {
   email: ["email-send://sender/:address", "fake://outbox/:address"],

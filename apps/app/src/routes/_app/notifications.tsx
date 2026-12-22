@@ -17,6 +17,7 @@ import { NotificationEntry } from "#/components/notifications/notification-bell"
 import { errorMessage } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/notifications")({
+  staticData: { pageWidth: "narrow" },
   validateSearch: (search: Record<string, unknown>): { unread?: true } =>
     search.unread === true || search.unread === "true" || search.unread === 1
       ? { unread: true }
@@ -45,7 +46,6 @@ function NotificationsPage() {
   return (
     <PageLayout
       title="Notifications"
-      width="md"
       count={<PageCount value={unread} isPending={query.isPending} noun="unread" />}
       actions={
         <Button

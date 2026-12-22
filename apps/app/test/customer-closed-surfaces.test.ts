@@ -2,9 +2,10 @@
 // exactly the answer a request with no session gets from the admin pages, the server functions
 // (through which the UI runs query.sql, dashboards and exports), the API routes and /mcp. A staff
 // session, for contrast, is let in. The customer session here is a real one: a code, a sign-in.
-import { env } from "cloudflare:workers";
+
 import { createCustomerAuth, customerIdentity } from "@composable-os/auth";
 import { inviteCustomer } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { authorize, refusesAnonymous, unauthorized } from "../src/server/identity.ts";
 import { appFor, ORIGIN, signUp, type TestUser, testEnv, unique } from "./mcp-helpers.ts";

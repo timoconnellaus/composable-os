@@ -129,19 +129,19 @@ const WITH_DATABASES = [TWO_CLIENTS.a, TWO_CLIENTS.b, TWO_CLIENTS.paused, TWO_CL
  * The same deployment on Postgres, built once for the run in its template (in Node,
  * two-clients-postgres-setup.ts): the registry made from registry.sql and written in Postgres's
  * forms, and each client's schema made from the baseline as `cos client add` makes it
- * (createClientSchema, then migrateClientSchema), its version the latest migration's.
+ * (createClientSchema), then brought up to date with the migrations after it as a release brings
+ * it (migrateClientSchema, stage 68 step 4 on), its version the highest of them.
  */
 export async function buildTwoClients(connection: PostgresConnection): Promise<void> {
-  const [fleet, operator, { baseline, migrations, read, schemaVersion }, { CompiledQuery }] =
-    await Promise.all([
-      import("../src/postgres-fleet.ts"),
-      import("../src/postgres-operator.ts"),
-      import("./postgres-baseline.ts"),
-      import("kysely"),
-    ]);
+  const [fleet, { baseline, migrationFiles, read }, { CompiledQuery }] = await Promise.all([
+    import("../src/postgres-fleet.ts"),
+    import("./postgres-baseline.ts"),
+    import("kysely"),
+  ]);
   const raw = (text: string, parameters: unknown[] = []) => CompiledQuery.raw(text, parameters);
   await fleet.prepareFleetDatabase(connection, read("registry.sql"));
-  const version = schemaVersion();
+  const { migrateClientSchema, expectedVersion } = await import("../src/postgres-operator.ts");
+  const version = expectedVersion(baseline().version, migrationFiles());
   const { a, b, paused, moving, behind } = TWO_CLIENTS;
   // The registry writes a client's generation itself (registry.sql: secret_generation_ours and
   // filled); the suites' clients have known ones, so the stand-in turns the two off for its
@@ -201,14 +201,14 @@ export async function buildTwoClients(connection: PostgresConnection): Promise<v
   ]);
   // As the operator's `cos client add` makes each (stage 67 step 11), one at a time: a schema's
   // whole baseline is one transaction, and the lock table is the server's.
+  // Then the files after the baseline, as its `migrate` applies them.
   for (const c of WITH_DATABASES) {
     await fleet.createClientSchema(connection, c.id, baseline());
-    // Then the migrations after the baseline, as `cos client add` applies them.
-    const report = await operator.migrateClientSchema(
+    const report = await migrateClientSchema(
       fleet.clientDatabase(connection, c.id),
-      migrations(),
+      migrationFiles(),
       { expected: version },
     );
-    if (report.failed) throw new Error(`migrating ${c.id}: ${report.failed.error}`);
+    if (report.failed) throw new Error(`${c.id}: ${report.failed.name}: ${report.failed.error}`);
   }
 }

@@ -128,3 +128,30 @@ The gatekeeper also reads the account's payouts and what each settled (`listPayo
 `payoutLines`): read only, nothing moves, the bank destination never read, and the host's own call
 only (`callAsHost`, purpose `orders`), for its finance reports. A key that may not read payouts is
 answered `unavailable`, never thrown. See ADR 0793.
+
+## Amendment, 2026-12-15 (stage 73 step 4, ADR 1310 decision 17): a module of the connections process
+The gatekeeper is no longer a Worker. Its provider code runs as a module of the connections process
+on the Node host, and the `cos-gatekeeper-payments` Worker and its Durable Objects are deleted.
+Stripe's keys are no longer the Worker's secrets: a business's secret key, webhook signing secret
+and connected account are set on its Payments connection through the configurator
+(`setStripeKeys`), sealed in the client's schema (`core_connection_secret`) with the connections
+process's key, and never read back. On a host of one business the process's own `STRIPE_*` settings
+stand in until the connection has its own; on a host of many, none do, and the fake provider is off.
+A verified event is stored once under its id in `core_connection_event` with the job that delivers
+it to the host, where it is recorded and applied as above; no hook is bound, and no observation is
+recorded for a delivered event. Refunds and the other actions are journalled in
+`core_connection_action` and applied once, a claim taken before the provider is called. The fake
+provider's books are the bound fake resource's own rows, so each business's fake is its own.
+
+## Amendment, 2026-12-15: a business with no payment provider
+A business may take no money online at all (the owner, 2026-12-15): no Stripe keys on the host or
+the connections process, and no Payments connection. That is a choice, not a fault. Every call
+that would take money online (`order.checkout`, `subscription.start`) is refused as not on sale
+(`ConflictError`, `rule: "not_for_sale"`, `reason: "payments_not_connected"`), before the return
+address is checked, and so is a sale before an admin set the orders' currency (`reason:
+"no_currency"`, `order.quote`, `order.start`, `order.startHeld` and the rest). Neither is a
+configuration error any more: neither is logged, and a buyer sees the words their screen already
+has for `not_for_sale` rather than "Internal error". What takes no money (passes given at the desk,
+bookings on them, the timetable, the lists) works as before, and the minute's orders and payouts
+steps ask no provider. The demo connects the pretend provider only where the host runs it; where it
+does not, it skips the paid parts and leaves the payments switch and connections as it found them.

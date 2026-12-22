@@ -1,5 +1,5 @@
-// Agents as operations see them (ADR 0344): the limits, the queue, and the port to the AgentJob
-// Durable Objects. Starting a job only writes a queued row; a slot is taken here, in one statement,
+// Agents as operations see them (ADR 0344): the limits, the queue, and the port to the agents' work
+// (the app runs each a slice at a time on the client's queue, stage 72 step 4). Starting a job only writes a queued row; a slot is taken here, in one statement,
 // so the limits hold however many jobs start at once, and a job that frees a slot starts the next.
 import type { JobBudget } from "@composable-os/agent-core";
 import { type CoreDatabase, type CrmDb, jsonColumn, jsonColumnOf } from "@composable-os/db";
@@ -59,15 +59,15 @@ export async function loadAgentSettings(db: Kysely<CoreDatabase>): Promise<Agent
   }
 }
 
-/** The AgentJob objects as operations reach them. cos-app implements it with the namespace. */
+/** Agents' work as operations reach it. The app implements it over the queue (job-host.ts). */
 export interface AgentJobHost {
-  /** Tells the object to start or resume. Idempotent: its alarm owns the work from here. */
+  /** Starts or resumes the agent (wakes its next slice). Idempotent: its slices own the work. */
   begin(jobId: string): Promise<void>;
   /** Stops it after its current step. */
   stop(jobId: string): Promise<void>;
   /** Waits up to `ms` for it to finish; true when it has. */
   wait(jobId: string, ms: number): Promise<boolean>;
-  /** Redacts an erased subject from what the object still holds. Idempotent. */
+  /** Redacts an erased subject from what the agent's working rows still hold. Idempotent. */
   scrub(jobId: string, scrub: ConversationScrub): Promise<void>;
 }
 
@@ -126,12 +126,12 @@ export async function dispatchAgentJobs(
   return started;
 }
 
-/** How long a running job may go without a word before the cron nudges its object. */
+/** How long a running job may go without a word before the cron nudges it. */
 export const STALE_JOB_MINUTES = 5;
 
 /**
- * The cron's sweep: starts what is queued, and nudges running jobs whose object has gone quiet
- * (`begin` is idempotent, and the alarm normally needs no help).
+ * The cron's sweep: starts what is queued, and nudges running jobs gone quiet (`begin` is
+ * idempotent, and the slices normally need no help).
  */
 export async function sweepAgentJobs(
   crm: CrmDb,
@@ -176,9 +176,9 @@ const PARALLEL = 8;
 
 /**
  * The agents' side of an erase (ADR 0320, ADR 0344): every finished job that named the subject, by
- * the ref index, and every job still alive, whose object may have read them since. Rows are
- * redacted in the erase's own batch; objects are scrubbed now, before the commit, so an unreachable
- * one fails the erase and it can be retried. Returns how many jobs named the subject.
+ * the ref index, and every job still alive, whose working rows may hold them since. Job rows are
+ * redacted in the erase's own batch; working rows are scrubbed now, before the commit, so a scrub
+ * that fails fails the erase and it can be retried. Returns how many jobs named the subject.
  */
 export async function queueScrubAgentJobs(
   ctx: HandlerContext,
@@ -249,6 +249,39 @@ export async function queueScrubAgentJobs(
         })
         .where("id", "=", row.id),
     );
+  }
+  // A finished job whose changes still wait for review keeps its brief in its working row
+  // (core_agent_job_work, stage 72 step 4) until they are decided: redacted here, in this batch.
+  // A live job's is scrubbed by its host above.
+  const resting = rows
+    .filter((r) => !(LIVE_STATES as readonly string[]).includes(r.state) && mentions(r, pattern))
+    .map((r) => r.id);
+  for (const ids of chunk(resting)) {
+    const work = await ctx.db
+      .selectFrom("core_agent_job_work")
+      .select(["job_id", "spec"])
+      .where("job_id", "in", ids)
+      .execute();
+    for (const row of work) {
+      const spec = jsonColumn<{
+        title?: string;
+        brief?: string;
+        records?: { object: string; id: string }[];
+      }>(row.spec);
+      const after = {
+        ...scrubValue(spec, pattern),
+        ...(spec.records
+          ? { records: spec.records.filter((r) => !scrub.terms.includes(r.id)) }
+          : {}),
+      };
+      if (JSON.stringify(after) === JSON.stringify(spec)) continue;
+      ctx.write(
+        ctx.db
+          .updateTable("core_agent_job_work")
+          .set({ spec: JSON.stringify(after) })
+          .where("job_id", "=", row.job_id),
+      );
+    }
   }
   if (refs.length) {
     ctx.write(ctx.db.deleteFrom("core_agent_job_refs").where("ref", "in", jsonList(refs)));

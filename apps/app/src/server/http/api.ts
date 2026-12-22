@@ -5,7 +5,7 @@
 //
 // - A bearer access token (a native app's, ADR 0419) is its session's: a staff user's or a
 //   customer's. When one is sent, no cookie is read.
-// - A staff session (Better Auth's cookie, or Cloudflare Access's JWT, or hosted support access)
+// - A staff session (Better Auth's cookie, or hosted support access)
 //   is staff, with the context the UI's server functions build (`staffContext`), origin `client`.
 // - A customer session (`cos-customer.*`, its own secret and table, stage 22) is that customer.
 // - A practitioner session (`cos-practitioner.*`, its own key and table, stage 43, ADR 0581) is
@@ -20,6 +20,7 @@
 // Every call goes through `coreInvoker`, which is `invoke()`. A customer's or the public's call
 // gets an outside context: a principal and the database for the pipeline, never a staff user.
 // The screens this build holds, for screens.mine (stage 47).
+import { callerAddress, stampCallerAddress } from "@composable-os/core";
 import "../built-screens.ts";
 import {
   addressKey,
@@ -83,7 +84,7 @@ import { perClientMissing } from "@composable-os/db/client-entries";
 import { type PreviewEnv, previewPrincipal } from "../build/preview.ts";
 import { sendSignInCode, signInMailProblem } from "../host-mail.ts";
 import { integrationRuntimeFor } from "../integrations.ts";
-import { type LiveEnv, liveCommitHook, liveSignerFor } from "../live/index.ts";
+import { type LiveEnv, liveSignerFor } from "../live/index.ts";
 import {
   automationWiring,
   duringShippedInstall,
@@ -121,13 +122,13 @@ export async function clientAddressOf(
 }
 
 /**
- * The address of a call on the public HTTP surface: the connection's, `cf-connecting-ip`, which
- * Cloudflare sets and a client cannot. A header naming a visitor (`cos-visitor-address`) is never
+ * The address of a call on the public HTTP surface: the connection's, as the entry decided it
+ * (`callerAddress`), which a client cannot set. A header naming a visitor (`cos-visitor-address`) is never
  * read here: only a client app's Worker, over the binding, may say who its visitor is (bound.ts).
  * No address (local development): the shared unknown bucket.
  */
 export async function connectionAddress(request: Request, env: ApiEnv): Promise<ClientAddress> {
-  return (await clientAddressOf(request.headers.get("cf-connecting-ip"), env)) ?? UNKNOWN_ADDRESS;
+  return (await clientAddressOf(callerAddress(request), env)) ?? UNKNOWN_ADDRESS;
 }
 
 /**
@@ -257,15 +258,7 @@ export async function outsideContext(
     ...(integrations ? { integrations } : {}),
     // Likewise: me.code and me.pin.set (stage 51, ADR 0783).
     ...personCodeKeysEntry(env),
-    // What a commit changed reaches the client's live room (stage 83, ADR 1030).
-    ...liveCommitEntry(env),
   };
-}
-
-/** `{ onCommitted }` telling the client's live room what a commit changed, or nothing. */
-function liveCommitEntry(env: ApiEnv) {
-  const onCommitted = liveCommitHook(env as LiveEnv);
-  return onCommitted ? { onCommitted } : {};
 }
 
 /** `{ live }`: the signer of a live read's ticket, or nothing. */
@@ -399,14 +392,12 @@ const notSetUp = (message: string) =>
  */
 function nativeHeaders(request: Request): Headers {
   const headers = new Headers();
-  const address = request.headers.get("cf-connecting-ip");
-  if (address) headers.set("cf-connecting-ip", address);
-  return headers;
+  return stampCallerAddress(headers, callerAddress(request));
 }
 
 /** Sign-in attempts, exchanges and sign-outs per client address, as code requests are limited. */
 async function limitAttempts(request: Request, env: ApiEnv): Promise<void> {
-  const address = request.headers.get("cf-connecting-ip");
+  const address = callerAddress(request);
   if (!address || !env.CUSTOMER_CODE_ADDRESS_RATE_LIMIT) return;
   const limited = await rateLimit(
     env.CUSTOMER_CODE_ADDRESS_RATE_LIMIT,
@@ -520,9 +511,9 @@ async function nativeRoute(
       await issueDeviceSession(db, { audience: "staff", subjectId }, deviceName, now),
     );
   }
-  // Staff sign-in by code: the host's own sign-in only (Better Auth); under Access there is none.
+  // Staff sign-in by code: the host's own sign-in (Better Auth).
   const auth = getBetterAuth(env);
-  if (!auth) throw notSetUp("Staff sign in through Cloudflare Access here, not by code");
+  if (!auth) throw notSetUp("Staff sign-in by code is not set up here");
   const email = field(input, "email", 254);
   if (route === "/auth/staff/code") {
     return requestCode(() => requestStaffCode(auth, email, headers));

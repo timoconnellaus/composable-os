@@ -2,7 +2,7 @@
 // all day: the live fleet's database used up its monthly network allowance in four days when two
 // of its steps read the packs' whole manifests (hundreds of kilobytes) each tick. It reads only
 // the parts of a manifest it needs, by path (`manifest -> 'routineMail'`), never the column whole.
-import { env } from "cloudflare:workers";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
 import { minuteTick } from "../src/runner.ts";
 import { meterStatements } from "./statement-meter.ts";

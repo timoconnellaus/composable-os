@@ -1,28 +1,25 @@
 // Stage 5 engine (ADR 0130, ADR 0133): triggers per type (AC1), durability (AC2), rails (AC3),
 // idempotency (AC4), review pause (AC5), test mode (AC6), event batching, and the executor's
-// stable worker ids. Real Postgres, Queues message batches, Workflows (introspected) and Worker Loader.
+// stable worker ids. Real Postgres, the queue of our own, the workflow engine (driven by
+// the test) and Worker Loader.
 
 import {
-  createExecutionContext,
-  createMessageBatch,
-  getQueueResult,
-  introspectWorkflow,
-  type WorkflowInstanceModifier,
-} from "cloudflare:test";
-import { env } from "cloudflare:workers";
-import {
   type ActingUser,
-  type AutomationQueueMessage,
+  AUTOMATION_EVENT_KIND,
   type AutomationTestReport,
   defineOperation,
   invokeOperation,
+  memoryEventSink,
   memoryRateLimit,
-  queueEventSink,
   type RecordEventMessage,
   SAMPLE_ACTION_ID,
   sampleApproval,
 } from "@composable-os/core";
+import { enqueue } from "@composable-os/core/queue";
 import { flag, jsonColumn } from "@composable-os/db";
+import { jobScopeOf } from "@composable-os/db/job-scopes";
+import type { Sandbox } from "@composable-os/db/sandbox";
+import { env } from "@composable-os/db/testing/env";
 import { z } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -35,7 +32,6 @@ import { advanceRun, startRun } from "../src/automations/run.ts";
 import { runAutomationCron, runDateRelative } from "../src/automations/schedule.ts";
 import { Executor } from "../src/executor/executor.ts";
 import { toolWorkerId } from "../src/executor/worker-code.ts";
-import Runner from "../src/runner.ts";
 import {
   dispatch,
   FIXTURE_FILES,
@@ -50,6 +46,7 @@ import {
 } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { call, context, createAdmin, db, install } from "./helpers.ts";
+import { drainJobs, type FastEngines, type FastOptions, fastEngines } from "./jobs.ts";
 
 let admin: ActingUser;
 
@@ -283,11 +280,7 @@ describe("AC2: durability", () => {
           object: ITEM,
           recordIds: [item.id],
         }),
-      {
-        modify: async (m) => {
-          await m.mockStepError({ name: "advance:0" }, new Error("transient"), 2);
-        },
-      },
+      { fail: { name: "advance:0", times: 2 } },
     );
     expect(await tasksOn(item.id)).toEqual(["Before sleep", "After sleep"]);
   });
@@ -433,20 +426,14 @@ describe("AC3: rails", () => {
 });
 
 describe("AC4: idempotency", () => {
-  it("a duplicate queue delivery of the same event starts one run", async () => {
+  it("a duplicate delivery of the same event starts one run", async () => {
     const { result: item, messages } = await createItem({ name: "Twice", level: 9 });
-    const runner = new Runner(createExecutionContext(), env);
-    const first = createMessageBatch<AutomationQueueMessage>("cos-automation-events", [
-      { id: "m1", timestamp: new Date(), attempts: 1, body: messages[0] as AutomationQueueMessage },
-    ]);
-    const second = createMessageBatch<AutomationQueueMessage>("cos-automation-events", [
-      { id: "m1", timestamp: new Date(), attempts: 2, body: messages[0] as AutomationQueueMessage },
-    ]);
+    // The same event as two jobs (a redelivery after a lost ack), each run in its own drain.
+    const again = { kind: AUTOMATION_EVENT_KIND, payload: messages[0] };
     await runWorkflows(async () => {
-      const ctx = createExecutionContext();
-      await runner.queue(first);
-      expect((await getQueueResult(first, ctx)).ackAll).toBe(true);
-      await runner.queue(second);
+      await enqueue(db, [again], { clientId: jobScopeOf(env) });
+      await drainJobs();
+      await enqueue(db, [again], { clientId: jobScopeOf(env) });
     });
     const runs = (await runsOf(`${FIXTURE_ID}.onCreate`)).filter((r) => r.record_id === item.id);
     expect(runs).toHaveLength(1);
@@ -455,8 +442,8 @@ describe("AC4: idempotency", () => {
 });
 
 describe("AC5: review pause", () => {
-  let active: { dispose(): Promise<void> } | null = null;
-  async function bulkRun(modify?: (m: WorkflowInstanceModifier) => Promise<void>) {
+  let active: FastEngines | null = null;
+  async function bulkRun(options: FastOptions = {}) {
     await setPreset("cautious");
     await Promise.all(
       [1, 2].map((n) =>
@@ -464,24 +451,19 @@ describe("AC5: review pause", () => {
       ),
     );
     const { result: item } = await createItem({ name: "Bulky", level: 1 });
-    const introspector = await introspectWorkflow(env.AUTOMATION_WORKFLOW);
-    active = introspector;
-    await introspector.modifyAll(async (m) => {
-      await m.disableSleeps();
-      await m.disableRetryDelays();
-      if (modify) await modify(m);
-    });
+    const jobs = fastEngines(options);
+    active = jobs;
     const { runIds } = await call<{ runIds: string[] }>(admin, "automation.run", {
       id: `${FIXTURE_ID}.bulkUpdate`,
       object: ITEM,
       recordIds: [item.id],
     });
-    const [instance] = await introspector.get();
-    return { item, runId: runIds[0] as string, instance, introspector };
+    return { item, runId: runIds[0] as string, jobs };
   }
 
   async function waitFor(runId: string, status: string) {
     for (let i = 0; i < 100; i++) {
+      await active?.drain();
       if ((await runRow(runId)).status === status) return;
       await new Promise((r) => setTimeout(r, 50));
     }
@@ -490,7 +472,7 @@ describe("AC5: review pause", () => {
 
   it("a bulk write pauses the run; approval resumes it", async () => {
     try {
-      const { item, runId, instance } = await bulkRun();
+      const { item, runId, jobs } = await bulkRun();
       await waitFor(runId, "review");
       const run = await runRow(runId);
       expect(run.change_set_id).toMatch(/^chs_/);
@@ -506,11 +488,11 @@ describe("AC5: review pause", () => {
         actionIds: [pending[0]?.id as string],
       });
       await dispatch(approved.messages);
-      await instance?.waitForStatus("complete");
+      await jobs.drain();
       expect((await runRow(runId)).status).toBe("completed");
       expect(await tasksOn(item.id)).toEqual(["After bulk"]);
     } finally {
-      await active?.dispose();
+      await active?.[Symbol.asyncDispose]();
       active = null;
       await setPreset("balanced");
     }
@@ -518,18 +500,18 @@ describe("AC5: review pause", () => {
 
   it("rejection follows onRejected (stop: cancelled)", async () => {
     try {
-      const { item, runId, instance } = await bulkRun();
+      const { item, runId, jobs } = await bulkRun();
       await waitFor(runId, "review");
       const run = await runRow(runId);
       const rejected = await withEvents(admin, "approval.reject", {
         changeSetId: run.change_set_id as string,
       });
       await dispatch(rejected.messages);
-      await instance?.waitForStatus("complete");
+      await jobs.drain();
       expect(await runRow(runId)).toMatchObject({ status: "cancelled" });
       expect(await tasksOn(item.id)).toEqual([]);
     } finally {
-      await active?.dispose();
+      await active?.[Symbol.asyncDispose]();
       active = null;
       await setPreset("balanced");
     }
@@ -537,13 +519,11 @@ describe("AC5: review pause", () => {
 
   it("expiry ends the run cleanly (expired)", async () => {
     try {
-      const { runId, instance } = await bulkRun(async (m) => {
-        await m.forceEventTimeout({ name: "decision:0:0" });
-      });
-      await instance?.waitForStatus("complete");
+      const { runId, jobs } = await bulkRun({ timeOut: ["decision:0:0"] });
+      await jobs.drain();
       expect(await runRow(runId)).toMatchObject({ status: "expired" });
     } finally {
-      await active?.dispose();
+      await active?.[Symbol.asyncDispose]();
       active = null;
       await setPreset("balanced");
     }
@@ -692,21 +672,11 @@ describe("event batching", () => {
     },
   });
 
-  it("a 5k-row operation sends ≤ 50 messages in ≤ 50 sendBatch calls, and starts no runs", async () => {
-    const sent: unknown[][] = [];
-    const queue = {
-      async sendBatch(messages: Iterable<{ body: unknown }>) {
-        sent.push([...messages].map((m) => m.body));
-      },
-    };
-    await invokeOperation(
-      bulkOp,
-      { n: 5000 },
-      { ...context(admin), events: queueEventSink(queue) },
-    );
-    const messages = sent.flat() as RecordEventMessage[];
+  it("a 5k-row operation enqueues ≤ 50 event jobs, and starts no runs", async () => {
+    const sink = memoryEventSink();
+    await invokeOperation(bulkOp, { n: 5000 }, { ...context(admin), events: sink });
+    const messages = sink.messages as RecordEventMessage[];
     expect(messages.length).toBeLessThanOrEqual(50);
-    expect(sent.length).toBeLessThanOrEqual(50);
     expect(messages.reduce((n, m) => n + m.changes.length, 0)).toBe(5000);
     expect(messages.every((m) => m.origin.bulk)).toBe(true);
     // onCreate does not set includeBulk: one import must not start thousands of runs.
@@ -727,19 +697,19 @@ describe("event batching", () => {
 });
 
 describe("executor", () => {
-  it("automation advances use LOADER.get with the tool worker's stable id, never load()", async () => {
+  it("automation advances use the Sandbox port's get with the tool worker's stable id, never load()", async () => {
     const gets: string[] = [];
     let loads = 0;
     const loader = {
-      get: (id: string, code: Parameters<WorkerLoader["get"]>[1]) => {
+      get: (id: string, code: Parameters<Sandbox["get"]>[1]) => {
         gets.push(id);
-        return env.LOADER.get(id, code);
+        return (env.SANDBOX as unknown as Sandbox).get(id, code);
       },
-      load: (code: Parameters<WorkerLoader["load"]>[0]) => {
+      load: (code: Parameters<Sandbox["load"]>[0]) => {
         loads += 1;
-        return env.LOADER.load(code);
+        return (env.SANDBOX as unknown as Sandbox).load(code);
       },
-    } as WorkerLoader;
+    } as Sandbox;
     const { result: item } = await createItem({ name: "Loader", level: 1 });
     const ext = await db.query
       .selectFrom("core_extensions")

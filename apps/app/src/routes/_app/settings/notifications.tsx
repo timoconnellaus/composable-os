@@ -31,6 +31,7 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/notifications")({
+  staticData: { pageWidth: "narrow" },
   component: NotificationSettingsPage,
 });
 
@@ -56,7 +57,6 @@ function NotificationSettingsPage() {
   return (
     <PageLayout
       title="Notifications"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description="Every notification shows in the app. Choose which also reach you by email or Slack, and whether you get a daily digest."
     >

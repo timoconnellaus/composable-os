@@ -130,3 +130,9 @@ goes (migration 0210). "With no channel configured a tick reads one settings row
 
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands.
+
+## Amended 2026-12-15 (stage 73 step 9, ADR 1314)
+
+The Slack gatekeepers are deleted (ADR 1310 decision 29), so the Slack channel, a person's Slack
+choice and the admin's channel routes are dormant: with no Slack connection, nothing is posted.
+Email delivery goes through the connections process ([ADR 1314](1314-connections-on-aws-as-built.md)).

@@ -981,9 +981,6 @@
             "slug": "reference/operations/duplicate"
           },
           {
-            "slug": "reference/operations/enrichment"
-          },
-          {
             "slug": "reference/operations/eraserequest"
           },
           {
@@ -1111,6 +1108,9 @@
           },
           {
             "slug": "reference/operations/recurring"
+          },
+          {
+            "slug": "reference/operations/residency"
           },
           {
             "slug": "reference/operations/rooms"

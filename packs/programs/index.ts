@@ -1252,6 +1252,7 @@ export default defineExtension({
       label: "Exercise bank",
       block: "programs-bank",
       export: "ExerciseBank",
+      width: "wide",
       place: { key: "programs", order: 10 },
       writes: ["programs.exercise"],
     },
@@ -1262,6 +1263,7 @@ export default defineExtension({
       label: "Programs",
       block: "programs-builder",
       export: "ProgramWorkspace",
+      width: "wide",
       place: { key: "programs", order: 5 },
       // Whoever makes or changes programs (a coach too, ADR 1001); its draft is
       // offered to whoever may call them (`access.mine`).
@@ -1290,6 +1292,7 @@ export default defineExtension({
       label: "Programs",
       block: "programs-coach-client",
       export: "CoachClient",
+      width: "standard",
       opens: ["logAdd", "logRemove", "sessionComplete"],
       record: { object: "person", as: "personId", tab: "training" },
     },

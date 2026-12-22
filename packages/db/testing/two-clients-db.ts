@@ -5,10 +5,14 @@
 // the names the vitest configs read in Node.
 import type { CrmDb } from "../src/handle.ts";
 import { clientDatabase, createClientSchema, registryDb } from "../src/postgres-fleet.ts";
-import { migrateClientSchema, registryStatements } from "../src/postgres-operator.ts";
+import {
+  expectedVersion,
+  migrateClientSchema,
+  registryStatements,
+} from "../src/postgres-operator.ts";
 import { fleetConnection } from "../src/registry-kind.ts";
 import type { RegistryStatements } from "../src/registry-statements.ts";
-import { baseline, migrations, schemaVersion } from "./postgres-baseline.ts";
+import { baseline, migrationFiles } from "./postgres-baseline.ts";
 
 /** A schema's handle in the shape of the statements the tests write. */
 export function asD1(db: CrmDb): RegistryStatements {
@@ -27,17 +31,14 @@ export function twoClientDatabase(env: object, client: string): CrmDb {
 
 /**
  * Makes a client's database as `cos client add` does, for a client a test adds of its own: its
- * schema from the baseline and the migrations after it. Returns the schema version the operator then records
+ * schema from the baseline, then the files after it. Returns the schema version the operator then records
  * (`recordSchemaVersion`).
  */
 export async function makeTwoClientDatabase(env: object, client: string): Promise<number> {
   await createClientSchema(fleetConnection(env), client, baseline());
-  // Then the migrations after the baseline, as `cos client add` applies them.
-  const report = await migrateClientSchema(
-    clientDatabase(fleetConnection(env), client),
-    migrations(),
-    { expected: schemaVersion() },
-  );
-  if (report.failed) throw new Error(`migrating ${client}: ${report.failed.error}`);
-  return schemaVersion();
+  const report = await migrateClientSchema(twoClientDatabase(env, client), migrationFiles(), {
+    expected: expectedVersion(baseline().version, migrationFiles()),
+  });
+  if (report.failed) throw new Error(`${report.failed.name}: ${report.failed.error}`);
+  return report.level.schemaVersion ?? baseline().version;
 }

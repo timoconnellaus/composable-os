@@ -8,7 +8,7 @@ import type { EmailAgreement } from "./agreement";
 import type { EmailCalendarEvent } from "./calendar";
 import type { EmailSendMessage } from "./types";
 
-/** Recipients across `to`, `cc` and `bcc`; Email Service's own limit. */
+/** Recipients across `to`, `cc` and `bcc`; SES's own limit. */
 export const MAX_RECIPIENTS = 50;
 /** Bytes per body part. Two full parts still fit the 96 KiB approval description. */
 export const MAX_BODY_BYTES = 32 * 1024;

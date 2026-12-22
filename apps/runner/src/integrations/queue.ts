@@ -1,5 +1,6 @@
-// The integration host's ApprovalQueue (the Workshop side of the gatekeeper interface, ADR 0050,
-// ADR 0051, ADR 0111). One per session (or hook firing), bound to whoever is calling: an actor
+// The connections process's ApprovalQueue (our gatekeeper interface's, connections/gatekeeper.ts;
+// ADR 0050, ADR 0051, ADR 0111): a plain object since stage 73 step 9, no RPC target. One per
+// session (or hook firing), bound to whoever is calling: an actor
 // (MCP, assistant, extension, automation, a person) or the system (sync, webhooks).
 //
 // - authorizeObservation: reads by actors are counted (ADR 0090); a read the gatekeeper flags
@@ -9,7 +10,6 @@
 //   mirrors it into the caller's change set; auto applies it right after the call; deny rejects.
 // - bindHook: system hooks (sync, webhooks) are enabled at once (their owner consented when
 //   turning sync on or creating the endpoint); hooks agents ask for wait (stage 5 binds them).
-import { RpcTarget } from "cloudflare:workers";
 import {
   type ActingUser,
   type ApplyOutcome,
@@ -142,7 +142,7 @@ export interface QueueHost {
   ): Promise<void>;
 }
 
-export class HostQueue extends RpcTarget {
+export class HostQueue {
   readonly #host: QueueHost;
   readonly #caller: QueueCaller;
   readonly tracker = new ObservationTracker();
@@ -172,7 +172,6 @@ export class HostQueue extends RpcTarget {
   readonly deferred: Promise<unknown>[] = [];
 
   constructor(host: QueueHost, caller: QueueCaller) {
-    super();
     this.#host = host;
     this.#caller = caller;
   }

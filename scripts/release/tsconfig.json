@@ -2,7 +2,9 @@
   "extends": "@composable-os/config/tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["@types/node"]
+    // @composable-os/release's AWS operator imports @composable-os/db's Postgres modules, which name
+    // Workers types (as packages/release's own tsconfig says).
+    "types": ["@cloudflare/workers-types", "@types/node"]
   },
   "include": ["*.ts", "test"]
 }

@@ -174,7 +174,6 @@ export function ImportWizard({ initialObject = "person" }: { initialObject?: Imp
   return (
     <PageLayout
       title="Import CSV"
-      width="xl"
       description="Bring people or organisations in from a spreadsheet. Nothing changes until the last step."
       toolbar={
         <ol className="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="Import steps">

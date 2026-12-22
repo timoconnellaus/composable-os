@@ -283,7 +283,13 @@ describe("erase (ADR 0019)", () => {
 describe("embedding from stage 5 record events (ADR 0154 amendment)", () => {
   function sink() {
     const sent: AutomationQueueMessage[] = [];
-    return { sent, events: { send: async (m: AutomationQueueMessage[]) => void sent.push(...m) } };
+    return {
+      sent,
+      events: {
+        statements: () => [],
+        committed: (m: readonly AutomationQueueMessage[]) => void sent.push(...m),
+      },
+    };
   }
 
   it("writes no queue row when the events consumer embeds, and embeds once from the event", async () => {
@@ -335,7 +341,7 @@ describe("embedding from stage 5 record events (ADR 0154 amendment)", () => {
     expect(await queued()).toEqual([]);
   });
 
-  it("still queues when events are sent but nothing embeds from them (no Vectorize)", async () => {
+  it("still queues when events are sent but nothing embeds from them (no embed role)", async () => {
     const { events } = sink();
     const person = await invoke(
       "person.create",

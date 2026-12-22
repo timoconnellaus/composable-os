@@ -159,7 +159,7 @@ export async function assertRecordCapacity(
   );
 }
 
-/** May model calls use the platform's AI (Workers AI, Workers-secret keys)? True when unmanaged. */
+/** May model calls use the models the fleet pays for (Bedrock)? True when unmanaged. */
 export async function platformAiAllowed(db: Kysely<CoreDatabase>): Promise<boolean> {
   const e = await loadEntitlements(db);
   return e ? e.platformAi : true;

@@ -1,7 +1,8 @@
 // The scheduled Trash purge entry (src/server/purge.ts), run in workerd against real Postgres.
-import { env } from "cloudflare:workers";
+
 import { GateDeniedError } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
 import { runScheduledMaintenance, runScheduledPurge } from "../src/server/purge.ts";
 import { rawSql } from "./database.ts";

@@ -2,8 +2,9 @@
 // under the default policy and the most permissive one the request waits for a person; a person
 // approves it in the app and the post goes live; a request whose post changed since is refused;
 // the client can never approve its own request.
-import { env } from "cloudflare:workers";
+
 import { applyPlan, planReconcile, refreshSchemaRegistry } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { manifestSchema } from "@composable-os/sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runOperation } from "../src/server/operations.ts";

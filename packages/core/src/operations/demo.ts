@@ -25,7 +25,7 @@
 // not with this operation's batch at its end: a step's records are committed by its own nested
 // call, and a job cut off mid-run must still know them.
 
-import { jsonColumn } from "@composable-os/db";
+import { flag, jsonColumn } from "@composable-os/db";
 import {
   DEMO_SEED,
   type DemoDataset,
@@ -385,23 +385,38 @@ async function readyPayments(ctx: HandlerContext, dataset: string, made: Made): 
     return;
   }
   if (!existing) {
+    // A business with no payment provider is left as it was (the owner, 2026-12-15): the
+    // payments switch as it found it, and no connection where the pretend provider is not run.
+    const vendor = await ctx.db
+      .selectFrom("core_integration_vendor")
+      .select("enabled")
+      .where("vendor", "=", "payments")
+      .executeTakeFirst();
+    let created: string | null = null;
     try {
-      await invoke("integration.setVendor", { vendor: "payments", enabled: true });
-      const created = await invoke<{ connection: { id: string } }>("connection.create", {
-        vendor: "payments",
-        scope: "org",
-        title: "Pretend payments (demo)",
-      });
-      await track(ctx, dataset, made, "payments:connection", "connection", created.connection.id);
-      await invoke("connection.bindResource", {
-        id: created.connection.id,
-        url: "payments://merchant/fake",
-      });
+      if (!flag(vendor?.enabled)) {
+        await invoke("integration.setVendor", { vendor: "payments", enabled: true });
+      }
+      created = (
+        await invoke<{ connection: { id: string } }>("connection.create", {
+          vendor: "payments",
+          scope: "org",
+          title: "Pretend payments (demo)",
+        })
+      ).connection.id;
+      await invoke("connection.bindResource", { id: created, url: "payments://merchant/fake" });
     } catch {
-      // The pretend provider is not run here: the paid parts are skipped.
+      // The pretend provider is not run here: the paid parts are skipped, and nothing is kept.
+      if (created) await invoke("connection.disconnect", { id: created }).catch(() => undefined);
+      if (!flag(vendor?.enabled)) {
+        await invoke("integration.setVendor", { vendor: "payments", enabled: false }).catch(
+          () => undefined,
+        );
+      }
       await track(ctx, dataset, made, PAYMENTS_SKIPPED, "marker", "unavailable");
       return;
     }
+    await track(ctx, dataset, made, "payments:connection", "connection", created);
   }
   const settings = await invoke<{ currency: string | null; returnOrigins: string[] }>(
     "order.settings.get",
@@ -565,8 +580,8 @@ export const demoStatus = defineOperation({
     "(to clear). Also whether " +
     "this client may load one: never on a live client, and only with confirm on a client that " +
     "already holds more than a handful of people, and whether a load's paid parts go through a " +
-    "pretend payment provider (connected by the demo when none is) or are skipped (a real one " +
-    "is connected). Read-only.",
+    "pretend payment provider (connected by the demo when none is and the host has one) or are " +
+    "skipped (a real one is connected, or the host has no pretend one). Read-only.",
   input: z.object({}),
   output: z.object({
     datasets: z.array(jobOut),

@@ -12,7 +12,7 @@
 //   client address, by its own bindings; the token never in a log line; not through the binding.
 // What the feed shows, and who makes one, are tested in packages/core/test/customer-calendar-feed.test.ts.
 // All names are fixture names.
-import { env } from "cloudflare:workers";
+
 import {
   applyPlan,
   invokeByName,
@@ -22,6 +22,7 @@ import {
   refreshSchemaRegistry,
 } from "@composable-os/core";
 import type { CrmDb } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { manifestSchema } from "@composable-os/sdk";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ApiEnv } from "../src/server/http/api.ts";

@@ -1,12 +1,15 @@
-// The gatekeepers this release ships (ADR 0007, ADR 0050). Each is a Worker bound to cos-runner as
-// `GATEKEEPER_<NAME>` (entrypoint `GatekeeperVendor`); an admin enables them per deployment. The
-// catalogue is static so Settings → Integrations can list them without waking any gatekeeper.
+// The gatekeepers this release ships (ADR 0007, ADR 0050): each a module of the connections process
+// (stage 73), offered where its provider's settings are set; an admin enables them per deployment.
+// The catalogue is static so Settings → Integrations can list them without reaching the process.
+// The gatekeepers no product used (Slack, Slack posting, MCP, ZoomInfo, web search, accounting and
+// the booking system) were deleted in stage 73 step 9 (ADR 1310 decision 29); one comes back, ported
+// onto the connections process, when a product needs it.
 
 export type ConnectKind = "oauth" | "auto";
 export type SyncKind = "mail" | "calendar";
 
 export interface CatalogueEntry {
-  /** The vendor name: `GATEKEEPER_<UPPER_SNAKE>` binding, `/gatekeeper/<vendor>/*` routes. */
+  /** The vendor name: the connections process's module, `/gatekeeper/<vendor>/*` routes. */
   vendor: string;
   title: string;
   description: string;
@@ -14,18 +17,19 @@ export interface CatalogueEntry {
   connect: ConnectKind;
   /** Who may create connections: personal (any member) and/or org (admins). */
   scopes: readonly ("personal" | "org")[];
-  /** An auto-provisioned singleton exposed to every actor (web search, ADR 0050 amendment). */
+  /** An auto-provisioned singleton exposed to every actor (ADR 0050 amendment; none ships now). */
   singleton?: boolean;
   /** Resource kinds the sync service reads, by urlPattern prefix. */
   sync?: Partial<Record<SyncKind, readonly string[]>>;
-  /** Another gatekeeper connected in the same flow and connection (Slack posting). */
+  /** Another gatekeeper connected in the same flow and connection (none ships now). */
   companion?: string;
   /** Only offered in development and tests (the fake OAuth provider). */
   devOnly?: boolean;
   /**
    * A contract the gatekeeper serves, beyond the gatekeeper interface: `accounting`, the
-   * accounting session (`packages/gatekeeper-accounting`, stage 61, ADR 0880); `booking-system`,
-   * the read-only booking-system session (`packages/gatekeeper-booking-system`, stage 65, ADR 0920).
+   * accounting session (stage 61, ADR 0880); `booking-system`, the read-only booking-system
+   * session (stage 65, ADR 0920). No gatekeeper that ships implements either since stage 73 step 9:
+   * the host's accounting sync has no books to post to, and the booking-system copy reads files.
    */
   implements?: "accounting" | "booking-system";
 }
@@ -33,78 +37,33 @@ export interface CatalogueEntry {
 export const CATALOGUE: readonly CatalogueEntry[] = [
   {
     vendor: "google",
-    title: "Google Workspace",
-    description: "Gmail, Google Calendar and Drive. Syncs mail and meetings onto timelines.",
+    title: "Google Calendar",
+    description: "Your Google calendar, read only. Syncs meetings onto timelines.",
     connect: "oauth",
     scopes: ["personal", "org"],
-    sync: {
-      mail: ["https://mail.google.com/"],
-      calendar: ["https://calendar.google.com/"],
-    },
+    sync: { calendar: ["https://calendar.google.com/"] },
   },
   {
     vendor: "microsoft",
-    title: "Microsoft 365",
-    description: "Outlook mail, Outlook Calendar and SharePoint. Syncs mail and meetings.",
+    title: "Outlook calendar",
+    description: "Your Microsoft 365 calendar, read only. Syncs meetings onto timelines.",
     connect: "oauth",
     scopes: ["personal", "org"],
-    sync: {
-      mail: ["https://outlook.office.com/"],
-      calendar: ["https://outlook.office.com/calendar"],
-    },
-  },
-  {
-    vendor: "slack",
-    title: "Slack",
-    description:
-      "Read channels and threads, and post messages and DMs (with the Slack posting gatekeeper, " +
-      "through the same Slack app).",
-    connect: "oauth",
-    scopes: ["personal", "org"],
-    companion: "slack-post",
-  },
-  {
-    vendor: "slack-post",
-    title: "Slack (post messages)",
-    description: "Post to channels and send DMs as your Slack bot.",
-    connect: "oauth",
-    scopes: ["org"],
-  },
-  {
-    vendor: "mcp",
-    title: "MCP server",
-    description: "Connect any remote MCP server and use its tools through a gatekeeper.",
-    connect: "oauth",
-    scopes: ["personal", "org"],
+    sync: { calendar: ["https://outlook.office.com/calendar/"] },
   },
   {
     vendor: "email",
     title: "Inbound email",
-    description: "Receive mail at an address of yours (Cloudflare Email Routing).",
-    connect: "oauth",
+    description: "Receive mail at an address of yours (Amazon SES receiving).",
+    connect: "auto",
     scopes: ["org"],
   },
   {
     vendor: "email-send",
     title: "Email sending",
-    description: "Send email from your own addresses (Cloudflare Email Service).",
+    description: "Send email from your own addresses.",
     connect: "auto",
     scopes: ["org"],
-  },
-  {
-    vendor: "zoominfo",
-    title: "ZoomInfo",
-    description: "Manual, approved 'Enrich now' on people and organisations. No polling.",
-    connect: "oauth",
-    scopes: ["org"],
-  },
-  {
-    vendor: "websearch",
-    title: "Web search",
-    description: "Search the public web (Cloudflare Web Search). Searches are observations.",
-    connect: "auto",
-    scopes: ["personal", "org"],
-    singleton: true,
   },
   {
     vendor: "webhook",
@@ -135,26 +94,6 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
     scopes: ["org"],
   },
   {
-    vendor: "accounting-fake",
-    title: "Fake books (development)",
-    description:
-      "Fake accounting books with invented accounts, tax rates and contacts, for development and tests.",
-    connect: "auto",
-    scopes: ["org"],
-    devOnly: true,
-    implements: "accounting",
-  },
-  {
-    vendor: "booking-system-fake",
-    title: "Fake booking system (development)",
-    description:
-      "A fake booking system with invented people, memberships, classes and bookings, read only, for development and tests.",
-    connect: "auto",
-    scopes: ["org"],
-    devOnly: true,
-    implements: "booking-system",
-  },
-  {
     vendor: "fake",
     title: "Fake provider (development)",
     description: "A fake OAuth provider with a mailbox and calendar, for development and tests.",
@@ -182,9 +121,14 @@ export function keepsBooks(vendor: string): boolean {
   return catalogueEntry(vendor)?.implements === "accounting";
 }
 
-/** `GATEKEEPER_<NAME>`: the cos-runner service binding of a vendor. */
-export function vendorBinding(vendor: string): string {
-  return `GATEKEEPER_${vendor.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}`;
+/**
+ * Why extension code may not use `codemode:<vendor>` here (stage 73 step 7): the gatekeeper is
+ * not offered to this business (the host has none, or its provider's settings are not set). The
+ * same words at install and at the call.
+ */
+export function gatekeeperNotOffered(vendor: string): string {
+  const title = catalogueEntry(vendor)?.title ?? vendor;
+  return `codemode:${vendor} is not available: the ${title} gatekeeper is not offered on this host`;
 }
 
 /** Which sync kind a resource URL feeds, for a vendor, if any. */

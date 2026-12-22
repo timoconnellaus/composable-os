@@ -3,7 +3,7 @@
 // a customer, a practitioner or the public must give it the limiter and the caller's address. This
 // test fails when a new entry builds such a context anywhere else, or one of the known builders
 // stops passing the limits; and checks the builder's output at run time.
-import { env } from "cloudflare:workers";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
 import { type ApiEnv, outsideContext } from "../src/server/http/api.ts";
 

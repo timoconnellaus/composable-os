@@ -6,7 +6,7 @@
 //
 // To update the files after changing the API on purpose:
 //   pnpm --filter @composable-os/core api-contract
-import { env } from "cloudflare:workers";
+import { env } from "@composable-os/db/testing/env";
 import { partsSummary, toManifest, withAllParts } from "@composable-os/sdk";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";

@@ -1,9 +1,9 @@
 import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
-// The fake provider's HTML responses. The handoff page mirrors gatekeeper-kit's
-// connectHandoffPageHtml (the final page of every connect flow): it sends the popup to
-// `<targetOrigin>/connect/handoff#<ticket>`, where the CRM redeems the ticket over the
-// initiating user's session with the popup's nonce. The fragment never reaches a server.
+// The fake provider's HTML responses. The handoff page follows the vendored kit's
+// connectHandoffPageHtml (the final page of every connect flow; the kit went in stage 73 step 9):
+// it sends the popup to `<targetOrigin>/connect/handoff#<ticket>`, where the CRM redeems the
+// ticket over the initiating user's session with the popup's nonce. The fragment never reaches a server.
 
 export function htmlResponse(body: string, status = 200): Response {
   return new Response(body, {
@@ -18,7 +18,7 @@ export function htmlResponse(body: string, status = 200): Response {
   });
 }
 
-/** Text or a quoted attribute value, escaped for HTML (as gatekeeper-kit's escapeHtml). */
+/** Text or a quoted attribute value, escaped for HTML (as the vendored kit's escapeHtml was). */
 export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }

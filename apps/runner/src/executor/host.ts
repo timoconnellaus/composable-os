@@ -1,7 +1,11 @@
-// The host side of one run (ADR 0025, ADR 0043): a per-run RpcTarget the executor passes to the
-// Dynamic Worker as an argument. It holds everything about the run (who it acts as, the declared
-// modules and permissions, the deadline, the logs and operations it collects), so a reused worker
-// carries no run state of its own, and two concurrent runs on one worker cannot see each other's.
+// The host side of one run (ADR 0025, ADR 0043): a per-run object the executor passes to the
+// sandbox as an argument, which the run reaches through the door with its token (stage 69). It is
+// an RpcTarget only for the Workers test pool's Worker Loader, which the runner's products and
+// two-client suites still run packs on until they move to Node (stage 97 step 4); on the Node host
+// `cloudflare:workers` is a stand-in and RpcTarget a plain class.
+//
+// It holds everything about the run (who it acts as, the declared modules and permissions, the
+// deadline, the logs and operations it collects), so the sandbox carries no run state of its own.
 //
 // `call(module, method, args)` is the only way extension code reaches the CRM:
 // - only the declared modules answer (the entry module also only wires those);
@@ -14,14 +18,15 @@ import {
   type ActingUser,
   type ClientAddress,
   type CodeCaller,
-  type CommitEvent,
   coreOperations,
   type EventSink,
   type ExtensionHost,
   ForbiddenError,
+  gatekeeperNotOffered,
   type IntakeRuntime,
   intakeRuntime,
   invokeByName,
+  jobsEventSink,
   type LooksAfterLimit,
   type MineLimit,
   OperationError,
@@ -32,9 +37,7 @@ import {
   parseFloor,
   prepareRoutineMail,
   publicLimitBindings,
-  queueEventSink,
   type RateLimitBinding,
-  type RoutineDeliveryMessage,
   refreshSchemaRegistry,
   resolveExtensionOperation,
   sendReadyTexts,
@@ -45,8 +48,10 @@ import {
   type WritesLimit,
 } from "@composable-os/core";
 import { type CrmDb, jsonColumnOf } from "@composable-os/db";
+import { jobScopeOf } from "@composable-os/db/job-scopes";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { inClientScope } from "../client-scope.ts";
+import { connectionsOf, connectionsRuntime } from "../connections/client.ts";
 import { runModelRole } from "../extensions/ai.ts";
 import { CODE_MAX_CALLS } from "../extensions/code-mode.ts";
 import { embedsFromEvents } from "../extensions/embeddings.ts";
@@ -57,8 +62,7 @@ import {
   routineMailConnection,
   WOULD_HAVE_SENT,
 } from "../integrations/code.ts";
-import { hostFor, integrationRuntime } from "../integrations/runtime.ts";
-import { liveQueueHook } from "../live.ts";
+import { integrationRuntime } from "../integrations/runtime.ts";
 import { HOST_METHODS, type HostModule, isGatekeeperModule, isHostModule } from "./worker-code.ts";
 
 export const MAX_LOGS = 200;
@@ -66,14 +70,6 @@ export const MAX_LOGS = 200;
 export interface HostEnv {
   DB: CrmDb;
   APPROVAL_FLOOR?: string;
-  /**
-   * The automation events queue (ADR 0130): what a tool's own operation calls commit starts
-   * automations, as the same write made from the admin does (stage 42: a student's first
-   * progress row, written by the Courses `progress` tool, assigns their session programs).
-   */
-  AUTOMATION_EVENTS?: Queue;
-  AI?: unknown;
-  AI_GATEWAY_ID?: string;
   /**
    * The public-write door's spam check (stage 29, ADR 0722): an optional secret, env-only. Unset,
    * forms take no answers from the public.
@@ -85,8 +81,6 @@ export interface HostEnv {
    */
   PUBLIC_CALLER_RATE_LIMIT?: RateLimitBinding;
   PUBLIC_CODE_SURGE_RATE_LIMIT?: RateLimitBinding;
-  /** cos-runner's way to cos-app (ADR 0343), which also carries live topics (ADR 1031). */
-  ROUTINE_DELIVERY?: Queue<RoutineDeliveryMessage>;
 }
 
 /** A Code Mode run (ADR 0042): the script acts as the connected user, not as an extension. */
@@ -135,7 +129,7 @@ export interface RunOperation {
  * (ADR 0133) they run against `simulate` and send no events.
  */
 /** Gatekeepers whose answers carry no outside text (a sent message's id): ADR 0590. */
-const SEND_ONLY: ReadonlySet<string> = new Set(["email-send", "slack-post"]);
+const SEND_ONLY: ReadonlySet<string> = new Set(["email-send"]);
 
 export interface AutomationRunContext {
   automationId: string;
@@ -234,11 +228,6 @@ export interface RunState {
    * extension's: it does not count towards quarantine, and the step is not tried again.
    */
   wouldHaveSent?: string;
-  /**
-   * A tool run's live topics its calls committed (ADR 1030), returned with its answer for the
-   * calling Worker to announce. Absent on runs that announce through the queue instead.
-   */
-  changed?: Set<string>;
 }
 
 type Envelope =
@@ -267,6 +256,8 @@ export class RunHost extends RpcTarget {
   readonly #env: HostEnv;
   readonly #run: RunState;
   #closed = false;
+  /** The gatekeepers offered to the run's business, read once a run (stage 73 step 7). */
+  #offered: Promise<ReadonlySet<string>> | undefined;
 
   constructor(env: HostEnv, run: RunState) {
     super();
@@ -280,9 +271,8 @@ export class RunHost extends RpcTarget {
   }
 
   /**
-   * A host module's call from the extension's worker. Worker Loader calls back with no client
-   * scope (the runtime does not carry the run's AsyncLocalStorage into an RpcTarget's callback), so
-   * each call enters its client's scope again (stage 66 step 5, ADR 0617).
+   * A host module's call from the run, through the door: a request of its own, with no client
+   * scope, so each call enters its client's scope again (stage 66 step 5, ADR 0617).
    */
   call(module: string, method: string, args: unknown[]): Promise<unknown> {
     return inClientScope(this.#env, () => this.#call(module, method, args));
@@ -368,32 +358,14 @@ export class RunHost extends RpcTarget {
     return tool?.risk === "read";
   }
 
-  /**
-   * A tool run's commits (ADR 1030): their live topics go back with the tool's answer, and the
-   * calling Worker announces them. A dry run's calls commit nothing.
-   */
-  #collect(): { onCommitted?: (event: CommitEvent) => void } {
-    const run = this.#run;
-    if (run.simulate) return {};
-    return {
-      onCommitted: (event) => {
-        if (!event.topics.length) return;
-        run.changed ??= new Set();
-        for (const topic of event.topics) run.changed.add(topic);
-      },
-    };
-  }
-
   /** The public-write door's runtime, from this Worker's Turnstile secret (ADR 0722). */
   #intake(): IntakeRuntime {
     return intakeRuntime(this.#env.TURNSTILE_SECRET_KEY);
   }
 
-  /** The events queue for a tool's own calls, where this Worker has one. */
+  /** Where a tool's own calls' events go: jobs in the client's queue (stage 68 step 8). */
   #events(): { events?: EventSink } {
-    return this.#env.AUTOMATION_EVENTS
-      ? { events: queueEventSink(this.#env.AUTOMATION_EVENTS) }
-      : {};
+    return { events: jobsEventSink(jobScopeOf(this.#env)) };
   }
 
   /**
@@ -454,7 +426,6 @@ export class RunHost extends RpcTarget {
             // Counted per caller, and wrong codes per caller (ADR 0940).
             publicLimits: publicLimitBindings(this.#env),
             ...(run.outside.clientAddress ? { clientAddress: run.outside.clientAddress } : {}),
-            ...this.#collect(),
             origin: this.#toolOrigin(),
             db: this.#env.DB,
             floor: parseFloor(this.#env.APPROVAL_FLOOR),
@@ -486,7 +457,6 @@ export class RunHost extends RpcTarget {
             ...(run.deskOrigin ? { deskOrigin: run.deskOrigin } : {}),
             // Who stands behind what the tool writes (ADR 0590): its caller, not the extension.
             ...this.#marks(),
-            ...this.#collect(),
             ...(run.simulate ? { simulate: run.simulate } : this.#events()),
             ...(await this.#tools(operation)),
           });
@@ -539,8 +509,6 @@ export class RunHost extends RpcTarget {
         extension: { id: run.extensionId, permissions: run.permissions },
         reason: `Automation ${automation.automationId}`,
         ...this.#marks(),
-        // An automation's commits reach the live room through the queue (ADR 1031).
-        ...(automation.simulate ? {} : liveQueueHook(this.#env)),
         ...(await this.#tools(operation)),
         ...(automation.events ? { events: automation.events } : {}),
         ...(automation.events && embedsFromEvents(this.#env) ? { embedViaEvents: true } : {}),
@@ -632,7 +600,6 @@ export class RunHost extends RpcTarget {
           reason: caller.reason ?? "Code Mode script",
           // A script's integration.call checks recipients against the person's words, too.
           ...(caller.request ? { personsWords: caller.request } : {}),
-          ...liveQueueHook(this.#env),
           approvalExpiryDays: caller.approvalExpiryDays,
         });
         reply = { ok: true, value };
@@ -765,7 +732,12 @@ export class RunHost extends RpcTarget {
       }
       let off = prepared.off;
       for (const row of prepared.toSend) {
-        const outcome = await hostFor(env, connection.connectionId).sendRoutineMail({
+        // Through the connections process (stage 73), untyped: its back-pressure refusal
+        // (`rate_limited`) must reach the run as it is, so the run waits rather than fails.
+        const connections = connectionsOf(env);
+        if (!connections) throw new Error("This host has no connections process");
+        const outcome = await connectionsRuntime(env, connections).sendRoutineMessage({
+          connectionId: connection.connectionId,
           id: row.id,
           resource: connection.resource,
         });
@@ -801,6 +773,13 @@ export class RunHost extends RpcTarget {
   async #gatekeeper(vendor: string, method: string, args: unknown[]): Promise<unknown> {
     const run = this.#run;
     const code = run.code;
+    // Only a gatekeeper the host offers this business answers (stage 73 step 7): one it does not
+    // (none here, or its provider's settings not set) is refused before any connection is read.
+    if (!(await this.#offeredVendors()).has(vendor)) {
+      const message = gatekeeperNotOffered(vendor);
+      if (method === "call") return { ok: false, error: { code: "forbidden", message } };
+      throw new Error(message);
+    }
     if (run.automation) return this.#runAs(run.automation, vendor, method, args);
     const reply = json(
       await gatekeeperCall(this.#env as unknown as Env, {
@@ -817,6 +796,17 @@ export class RunHost extends RpcTarget {
     const refused = (reply as { error?: { code?: string; message?: string } } | null)?.error;
     if (refused?.code === WOULD_HAVE_SENT) run.wouldHaveSent ??= refused.message ?? WOULD_HAVE_SENT;
     return reply;
+  }
+
+  /** What `availableVendors` answers for the run's business; read again after a failure. */
+  #offeredVendors(): Promise<ReadonlySet<string>> {
+    this.#offered ??= integrationRuntime(this.#env as unknown as Env)
+      .availableVendors()
+      .then((vendors) => new Set(vendors));
+    return this.#offered.catch((error: unknown) => {
+      this.#offered = undefined;
+      throw error;
+    });
   }
 
   /**

@@ -748,8 +748,12 @@ permissions are `records:publish` (a coach who is a member publishing programs) 
 
 A **shipped pack** (in `packs/<id>/`, never one written in the app) may show its staff web blocks
 in the product's admin by declaring **screens** (`screens`, `ScreenSpec` in `contract.ts`, ADR
-0660): `screens: { desk: { label: "Front desk", block: "<id>-desk", export: "FrontDesk", place:
-{ key: "bookings", order: 10 }, opens: ["findPeople", "bookFor"] } }`. `place` suggests where the
+0660): `screens: { desk: { label: "Front desk", block: "<id>-desk", export: "FrontDesk", width:
+"narrow", place: { key: "bookings", order: 10 }, opens: ["findPeople", "bookFor"] } }`. `width` is
+the page's width by the screen's kind (ADR 1316; `docs/screen-standards.md`, Page widths): `wide`
+for a table, a list, a board, a timetable, a roster or a builder, `standard` for a record's or a
+detail page and a dashboard, `narrow` for settings, a form or a feed. Every screen names one, the
+check refuses a screen without it, and a block never centres a column at a width of its own. `place` suggests where the
 screen goes, as an object's does (step 8): a neutral key, never a heading of the pack's own. `block` is a web
 block of the same pack and `export` a component one of its files exports; the admin's build fails
 if either is missing. `opens` names the pack's own tools that decide who may open it, its main read and the write its
@@ -763,6 +767,31 @@ leading it, given the record's id as that prop; with `place` too it is also in t
 the pack's hooks as the prop named for the pack and nothing else, so a screen whose block needs
 other props gets a small wrapper export that works them out (Bookings' `FrontDesk` around `Desk`).
 A runtime extension declaring `screens` is refused. See Bookings and Rostering: `screens`.
+
+### Live screens (shipped packs only)
+
+A screen that must show another person's change without a reload (a Front desk, a roster) is
+made live by its read, never by the screen or the block (ADR 1030, ADR 1312):
+
+1. **Declare the live field** on the object the screen lists: `live: ["<field>"]`, a relation to
+   one record or a user field, whose value is an id (Bookings' booking `live: ["class"]`,
+   Rostering's shift `live: ["duty"]`). A change to a record announces the topic
+   `<object>.<field>=<id>` for its value before and after; the notice never carries a field's
+   content. Pick the field the screen is scoped by, not one every record shares.
+2. **Mark the read tool `live: true`** and have it watch what it showed:
+   `ctx.live.watch("<id>.<object>", "<field>", value)` for each value its answer covers (each
+   class on the day, each duty with a shift in the week). A watch on an undeclared field is
+   refused. Watch what the answer depends on; a record added under a value the read did not
+   watch shows at the next read.
+3. **Nothing else.** The host answers the read with a ticket beside its data, the staff admin hands
+   it to the tab's socket and reads again when a watched topic changes (at most once a second),
+   and polls while the socket is down. Every write, in the web, the worker or a sandboxed tool,
+   announces its own topics in its own transaction; there is no relay to call for a record
+   change (`ctx.live.relay` is only for a topic that is not one, a screen's showing).
+
+Test it with the pack's tests: the read's answer names the topics it watched, and a write to a
+watched record changes that topic. A runtime extension declaring `live` is refused. See Bookings'
+`day` and `classList` and Rostering's `week`.
 
 ### Numbers on Today (shipped packs only)
 

@@ -6,7 +6,6 @@ import type { AuditChangeAction, CoreDatabase, CrmDb } from "@composable-os/db";
 import type { PermissionsManifest } from "@composable-os/sdk";
 import type { Compilable, CompiledQuery, Kysely } from "kysely";
 import type { z } from "zod";
-import type { AiAdmin } from "./ai/admin.ts";
 import type { AiEnv } from "./ai/client.ts";
 import type { VectorStore } from "./ai/vectors.ts";
 import type { AgentJobHost } from "./assistant/agent-jobs.ts";
@@ -340,9 +339,7 @@ export interface HandlerContext {
   readonly updater?: UpdaterRuntime;
   /** Record embeddings (ADR 0154). Absent: semantic search is not configured. */
   readonly vectors?: VectorStore;
-  /** Cloudflare API access for Settings → AI (ADR 0151, 0152), when configured. */
-  readonly aiAdmin?: AiAdmin;
-  /** The AI part of the Worker environment (bindings present, deploy config). */
+  /** The AI part of the environment (Bedrock on or not, deploy config, which keys are set). */
   readonly aiEnv?: AiEnv;
   /** Post-commit automation events (ADR 0130), for operations that emit their own (approvals). */
   readonly events?: EventSink;

@@ -14,6 +14,7 @@ import { ExtensionSettingsForm } from "#/components/settings/extension-settings"
 import { useMyPlaces } from "#/lib/places";
 
 export const Route = createFileRoute("/_app/settings/business/$place")({
+  staticData: { pageWidth: "narrow" },
   component: BusinessPlacePage,
 });
 
@@ -24,14 +25,14 @@ function BusinessPlacePage() {
   const back = { to: "/settings" as const, label: "Settings" };
   if (places.isPending) {
     return (
-      <PageLayout title="Settings" width="md" back={back}>
+      <PageLayout title="Settings" back={back}>
         <Skeleton className="h-40" />
       </PageLayout>
     );
   }
   if (!group) {
     return (
-      <PageLayout title="Settings" width="md" back={back}>
+      <PageLayout title="Settings" back={back}>
         <EmptyState
           title="Nothing to set up here"
           description="This part of the menu has nothing you may set up. Choose another from Settings."
@@ -45,7 +46,6 @@ function BusinessPlacePage() {
   return (
     <PageLayout
       title={group.label}
-      width="md"
       back={back}
       description={`What ${group.label} offers and its rules.`}
     >

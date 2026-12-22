@@ -8,6 +8,7 @@
 // globals (Date, Math.random, timers, fetch, console), so a warm isolate starts every run the same.
 //
 // scripts/bundle.mjs hashes this file into RUNTIME_HASH, so editing the entry changes every id.
+import type { SandboxCode } from "@composable-os/db/sandbox";
 import {
   GATEKEEPER_MODULES,
   type GatekeeperModuleName,
@@ -122,7 +123,7 @@ export default class extends WorkerEntrypoint {
 export function extensionWorkerCode(
   built: Record<string, string>,
   modules: readonly HostModule[],
-): WorkerLoaderWorkerCode {
+): SandboxCode {
   const code: Record<string, string> = {
     [ENTRY]: entryModule(modules),
     [SDK_MODULE]: SDK_BUNDLE,
@@ -147,10 +148,8 @@ export async function sha256(text: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** A content hash of source files (path order independent). */
-export function contentHash(files: Record<string, string>): Promise<string> {
-  return sha256(JSON.stringify(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1))));
-}
+/** A content hash of source files (path order independent): the workspace's, which stores it. */
+export { contentHash } from "@composable-os/core/extension-source";
 
 /** What every extension worker id shares: the runtime, the SDK, the contract and compatibility. */
 function runtimeKey() {

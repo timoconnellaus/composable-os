@@ -78,7 +78,6 @@ export function TodayPage({
   return (
     <PageLayout
       title="Today"
-      width="xl"
       scrollId="today"
       description={today.data ? todayDayWords(today.data) : <Skeleton className="h-5 w-40" />}
     >

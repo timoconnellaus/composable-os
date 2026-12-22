@@ -1,105 +1,47 @@
-// `cos fleet …` and `cos client <add|pause|resume|list|secret|export|import|remove> …` (stage 66
-// step 7, ADR 0618): the operator's commands for a host of many clients, over the account's token.
+// `cos fleet …` and `cos client …` (stage 66 step 7, ADR 0618; on AWS since stage 70): the
+// operator's commands for a host of many clients. `cos fleet install`, `upgrade`, `rollback` and
+// `status` are aws.ts and aws-clients.ts over the engine in @composable-os/release (aws/); the
+// client commands are clients.ts and settings.ts, reaching the fleet through aws-clients.ts.
 //
-//   cos fleet keys --env <live|staging> --out <file>
-//   cos fleet install --env <e> --keys-file <file> --callback-hostname <h> --domain <d> [--version]
-//                     [--location <hint>] [--ai on|off] [--model-roles <preset|file|default>]
-//   cos fleet upgrade --env <e> --keys-file <file> [--version] [--model-roles …] [--skip-staging]
-//                     [--dry-run] [--yes]
-//   cos client add <id> [--env] [--tier] [--repository] [--location] [--staff-hostname]
-//                  [--web-hostname] [--setting NAME=VALUE]… [--dry-run]
-//   cos client pause|resume <id>, cos client list
-//   cos client secret set <id> <NAME> [--value-file <f>], cos client secret remove <id> <NAME>
-//   cos client export <id> [--out <dir>] [--leaving], cos client import <id> --from <dir>
-//   cos client remove <id>
+//   cos fleet install|upgrade|rollback|status --env <live|staging> …
+//   cos client add|list|pause|resume|secret|setting|product|sender|hostname|preview|first-admin|
+//              export|remove …
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { ROLE_PRESETS } from "@composable-os/core/ai-roles";
 import type { Migration } from "@composable-os/db";
-import { operatorCallerProps, runnerCallerProps } from "@composable-os/db/client-proofs";
 import { splitPostgresStatements } from "@composable-os/db/postgres-files";
-import type { RegistryStatements } from "@composable-os/db/postgres-operator";
-import { firstAdminEmail } from "@composable-os/db/registry";
+import { type ClientId, firstAdminEmail } from "@composable-os/db/registry";
+import { readClient } from "@composable-os/db/registry-writes";
+import type { ReleaseBundle } from "@composable-os/release";
+import { CliError, type Deps, type Flags, parseArgs, str } from "../main.ts";
+import { releasePostgresMigrations } from "../postgres-deployment.ts";
+import { fleetInstallAws, fleetUpgradeAws } from "./aws.ts";
 import {
-  BACKUP_NEEDED,
-  compareVersions,
-  type DeploymentState,
-  deployWorkers,
-  FLEET_PACKAGES,
-  type FleetAttach,
-  type FleetDeployInput,
-  type FleetEnvironment,
-  fleetDeploymentNames,
-  hasPostgresFiles,
-  healthSmoke,
-  installRelease,
-  MODEL_ROLES_VAR,
-  placementFor,
-  provisionDeployment,
-  provisionFleet,
-  provisionHyperdrive,
-  type ReleaseBundle,
-  withDeploymentVar,
-} from "@composable-os/release";
-import {
-  aiChoice,
-  CliError,
-  type Deps,
-  type Flags,
-  latestVersion,
-  locationChoice,
-  modelRolesChoice,
-  parseArgs,
-  productOf,
-  refuseOtherProduct,
-  type Session,
-  session,
-  str,
-  verified,
-} from "../main.ts";
-import {
-  BACKUP_QUESTION,
-  databaseUrl,
-  FLEET_DATABASE_URL_ENV,
-  findDeployment,
-  openDeploymentDatabase,
-  originOf,
-  releasePostgresMigrations,
-  STAGING_DATABASE_URL_ENV,
-} from "../postgres-deployment.ts";
+  type AwsFleet,
+  afterAwsAdd,
+  afterAwsRemove,
+  awsSenderCommand,
+  fleetCheckAws,
+  fleetRollbackAws,
+  fleetStatusAws,
+  ownSenderDomains,
+  refuseOnAws,
+  withAwsContext,
+} from "./aws-clients.ts";
 import {
   addClient,
-  canonicalDomain,
   exportClient,
   type FleetContext,
   FleetError,
   hostnameCommand,
   importClient,
   listClientsCommand,
-  packCatalogue,
   pauseClient,
   previewHostnameCommand,
-  REACHABLE_WAIT_MS,
-  releaseCarries,
   removeClient,
   removeSecret,
   resumeClient,
-  senderCommand,
   setSecret,
 } from "./clients.ts";
-import { FORCE_FAILURE_VAR, forcedFailure, withForcedMigration } from "./forced-failure.ts";
-import { fleetGatekeepers } from "./gatekeepers.ts";
-import { cloudflareEdge, dohTxt, reachable, setUpFleetZone, zoneOf } from "./hostnames.ts";
-import {
-  type KeysFile,
-  keysFingerprint,
-  keysMismatch,
-  newFleetKeys,
-  readKeysFile,
-  writeKeysFile,
-} from "./keys.ts";
-import { openOperator, STALE_NOTE } from "./operator-client.ts";
-import { lazyOperator } from "./session.ts";
 import {
   addSettingsProblems,
   firstAdminCommand,
@@ -113,8 +55,6 @@ import {
   settingCommand,
   setupTokenSource,
 } from "./settings.ts";
-import { streamSettingsOf } from "./stream.ts";
-import { fleetUpdate } from "./update.ts";
 
 export const CLIENT_COMMANDS = [
   "add",
@@ -134,52 +74,60 @@ export const CLIENT_COMMANDS = [
   "preview",
 ] as const;
 
-export const FLEET_USAGE = `cos fleet: a host of many clients (stage 66, docs/deploying.md "A host of many clients")
-  cos fleet keys --env <live|staging> --out <file>     the deployment's keys, into <file> (0600, outside any repository)
-  cos fleet install --env <e> --keys-file <file> --callback-hostname <h> --domain <d> [--version x.y.z]
-                 [--location <hint>] (at the first install only) [--ai on|off]
-                 (--ai on also on a re-run, to turn AI on; never off once on)
-                 [--model-roles <preset|file|default>]   every client's model roles (AI_MODEL_ROLES),
-                 e.g. workers-deepseek-flash; kept by upgrades
-                 [--zone <zone>] [--attach custom-domains|wildcard]
-                 the zone is the account's zone that holds --domain (learnt when not named);
-                 wildcard: one route for the whole domain, only when it is the zone's apex and
-                 the zone is the fleet's alone
-                 [--stream-account-id <id> --stream-customer-code <c> --stream-signing-key-id <id>
-                  --stream-token-file <f> --stream-jwk-file <f>]   the operator's Stream account
-  cos fleet upgrade --env <e> --keys-file <file> [--version x.y.z] [--model-roles <m>] [--dry-run] [--yes] [--skip-staging]
-                 [--backup-taken]   on Postgres: you took the database's backup with its provider first
-  On Postgres (stage 67): cos fleet install --postgres, or with COS_FLEET_DATABASE_URL set; the
-  connection string is COS_FLEET_DATABASE_URL or asked hidden, never a flag (staging's, read by a
-  live upgrade: COS_FLEET_STAGING_DATABASE_URL)
-cos client: the clients of a host of many clients (each takes --env <live|staging>, default live)
+export const FLEET_USAGE = `cos fleet: a host of many clients on AWS (stage 70, docs/deploying-to-aws.md)
+  cos fleet install --env <live|staging> --domain <d> --callback-hostname <h> [--version x.y.z]
+                 [--region <r>] (default AWS_REGION, else ap-southeast-2)
+                 the fleet <host id>-<env> on its box, from /<name>/deployment (the module's);
+                 its keys and secrets made once into /<name>/secret/; AWS keys from the
+                 environment (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN)
+  cos fleet upgrade --env <e> [--version x.y.z] [--again] [--region <r>]
+                 a newer release on the box: images, sandbox functions, migrations, restart,
+                 the smoke check through CloudFront; --again deploys the running version again;
+                 a release with a breaking migration stops the processes before it migrates
+  cos fleet rollback --env <e> [--yes]   the release before restarted (the database not rewound;
+                 refused across a breaking migration)
+  cos fleet status --env <e>     the release, the box's processes, each client's sandbox
+                 version, whether a rollback is possible, the newest backup
+  cos fleet check --env <e> [--client <id>] [--no-conformance]
+                 the sandbox's boundary, from the fleet's worker on the box: from inside a
+                 client's sandbox function and the checks function, nothing out but the door,
+                 and the door only with the run's token; the host role invokes its own
+                 functions only and reads, changes or creates none; the conformance suite through
+                 the client's function. PASS or FAIL each; exits 1 on any failure
+cos client: the clients of a fleet (each takes --env <live|staging>, default live). Each reaches
+  the registry and the operator process through SSM on the box, with the same release flags as
+  the deploy (the release the fleet runs). Not on AWS: export --out, import.
   cos client add <id> --product <gym|crm> [--add <pack>]… [--name <name>]
                  [--tier standard|bespoke] [--repository o/r] [--location oc] [--staff-hostname h]
                  [--desk | --desk-hostname h] [--web-hostname h] [--preview-hostname h]
                  [--setting NAME=VALUE]… [--dry-run]
-                 the client runs the product and what it adds; its packs are derived from both.
+                 the client runs the product and what it adds; its packs are derived from both;
+                 its sandbox function <prefix>-<id> made and published, and its sender
+                 <id>.<mail domain> added verified (a fleet whose deployment names its mail).
                  --staff-hostname on the client's own domain (admin.<its domain>): added
                  unverified, its DNS records printed, <id>-admin.<domain> its address until it
                  is verified; --desk then gives desk.<its domain>; no first admin until then
   cos client hostname add|verify|remove <id> <hostname> [--surface web|staff|desk] | hostname list <id>
-                 a hostname on the client's own domain: its web hostname (served by cos-front),
-                 or a staff or desk hostname (served by cos-app, its address once verified):
-                 added unverified (the DNS records it needs are printed), verified once
-                 Cloudflare reports it active and its TXT names the client
+                 a hostname on the client's own domain: its web hostname (the front rules in
+                 the web process), or a staff or desk hostname (its address once verified): a
+                 CloudFront tenant made, added unverified (its CNAME and TXT printed), verified
+                 once its certificate is issued and its TXT names the client
   cos client preview <id> [--preview-hostname h]
                  a client added before stage 87 gets its builder's preview hostname,
                  <id>-preview.<domain>, which add gives every new client
   cos client pause <id> | resume <id> | list
   cos client secret set <id> <NAME> [--value-file <f>] | secret remove <id> <NAME>
-  cos client export <id> [--out <dir>] [--leaving]
+  cos client export <id> [--leaving]  to the files bucket, under exports/
   cos client import <id> --from <dir> [--without-secrets] [--staff-hostname h] [--web-hostname h]
                  (no video is re-stamped: one that is not already the client's refuses it)
                  [--product <id>] (needed for an export made before one carried its product: the
                  packs it had beyond the product's become its additions)
-  cos client remove <id>
+  cos client remove <id>          exported, then erased, with its sandbox function and its SES
+                 identities
   cos client sender add|verify|unverify|remove <id> <domain>
-                 a client's sender domains; verify is your confirmation that the domain is
-                 onboarded to Email Sending in this account with valid records
+                 a client's own sender domain: add makes an SES identity tagged with the fleet
+                 and prints its DKIM and MAIL FROM records; verify marks it verified once SES
+                 has seen them; remove deletes the identity
   cos client setting list <id> | setting set <id> <NAME> <value> | setting unset <id> <NAME>
                  a running client's settings: COS_ADDITIONS (only wider), API_ALLOWED_ORIGINS,
                  NATIVE_REDIRECT_URIS, APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME,
@@ -198,13 +146,7 @@ cos client: the clients of a host of many clients (each takes --env <live|stagin
                  --admin-token-sha256 <sha256> and --name <name> too
 Every command takes --host <id>: a fleet is installed as the hosted product, --host composable.
 Every command that removes or overwrites asks for the client's id (or --yes); --dry-run changes nothing.
-One command at a time uses the operator's Worker; --take-over takes it from one that was killed.`;
-
-function environmentOf(flags: Flags): FleetEnvironment {
-  const env = str(flags, "env") ?? "live";
-  if (env !== "live" && env !== "staging") throw new CliError("--env is live or staging");
-  return env;
-}
+One cos client command at a time holds the fleet; --take-over takes it from one that was killed.`;
 
 /**
  * A release's Postgres migrations after its baseline (stage 67 step 12: `postgres/migrations/`),
@@ -215,594 +157,6 @@ export function bundlePostgresMigrations(bundle: ReleaseBundle): Migration[] {
     name,
     queries: splitPostgresStatements(bundle.postgresFiles.get(`migrations/${name}`) ?? ""),
   }));
-}
-
-function fleetInput(keys: KeysFile, environment: FleetEnvironment): FleetDeployInput {
-  return {
-    keys,
-    props: {
-      runnerCaller: runnerCallerProps(keys.propsKey, environment),
-      operatorCaller: operatorCallerProps(keys.propsKey, environment),
-    },
-  };
-}
-
-function databaseName(s: Session, environment: FleetEnvironment): string {
-  return environment === "staging"
-    ? `${s.product.names.database}-staging`
-    : s.product.names.database;
-}
-
-async function locateFleet(s: Session, environment: FleetEnvironment, deps: Deps, flags: Flags) {
-  // Its state is in its database (stage 67 step 12).
-  const located = await findDeployment(
-    s.api,
-    s.accountId,
-    databaseName(s, environment),
-    deps,
-    flags,
-    { fleet: true, urlEnv: FLEET_DATABASE_URL_ENV },
-  );
-  const state = located?.state;
-  if (!located || !state?.fleet) {
-    throw new CliError(
-      `No ${environment} host of many clients of ${s.product.label} in this account: run cos fleet install --env ${environment} first.`,
-    );
-  }
-  if (state.fleet.environment !== environment) {
-    throw new CliError(
-      `The ${databaseName(s, environment)} deployment is ${state.fleet.environment}'s`,
-    );
-  }
-  refuseOtherProduct(state, s.product, deps, databaseName(s, environment));
-  return { state, database: located.database };
-}
-
-async function readKeys(flags: Flags, deps: Deps, environment: FleetEnvironment) {
-  const path = str(flags, "keys-file");
-  if (!path)
-    throw new CliError("--keys-file <file>: the deployment's keys (cos fleet keys made it)");
-  const keys = await readKeysFile(path, (v) => deps.redactor.add(v));
-  if (keys.environment !== environment) {
-    throw new CliError(
-      `${path} holds the ${keys.environment} deployment's keys, not ${environment}'s`,
-    );
-  }
-  return keys;
-}
-
-// --- cos fleet -----------------------------------------------------------------------------------
-
-async function fleetKeys(flags: Flags, deps: Deps): Promise<number> {
-  const environment = environmentOf(flags);
-  const out = str(flags, "out");
-  if (!out) throw new CliError("--out <file>: where the keys are written (outside any repository)");
-  const keys = await newFleetKeys(environment);
-  for (const v of [keys.rootKey, keys.secretsPrivateKey, keys.bindingKey, keys.propsKey]) {
-    deps.redactor.add(v);
-  }
-  writeKeysFile(resolve(out), keys);
-  deps.io.out(`Wrote the ${environment} deployment's keys to ${resolve(out)} (mode 0600).`);
-  deps.io.out(`  sealing public key: ${keys.secretsPublicKey}`);
-  deps.io.out("  Keep the file as you keep the account's token: every fleet deploy reads it.");
-  return 0;
-}
-
-/**
- * A fleet that exists is installed again only as it is (a re-run to finish an install that
- * stopped): another version would upload new code with no client's database migrated, and another
- * domain or callback hostname would move what clients rely on (review of #547, M1).
- */
-function refuseReinstall(
-  state: DeploymentState | null | undefined,
-  wanted: { version: string; domain: string; callbackHostname: string },
-): void {
-  const fleet = state?.fleet;
-  if (!state || !fleet) return;
-  const differs = [
-    wanted.version !== state.version &&
-      `version ${state.version} (an upgrade is cos fleet upgrade, which migrates every client)`,
-    wanted.domain !== fleet.domain && `domain ${fleet.domain}`,
-    wanted.callbackHostname !== fleet.callbackHostname &&
-      `callback hostname ${fleet.callbackHostname}`,
-  ].filter(Boolean);
-  if (differs.length) {
-    throw new CliError(
-      `This ${fleet.environment} fleet is already installed, with ${differs.join(", ")}: a re-run of cos fleet install names what is installed, and nothing was changed.`,
-    );
-  }
-}
-
-async function fleetInstall(flags: Flags, deps: Deps): Promise<number> {
-  const environment = environmentOf(flags);
-  const keys = await readKeys(flags, deps, environment);
-  const callbackHostname = str(flags, "callback-hostname");
-  const domain = str(flags, "domain");
-  if (!callbackHostname || !domain) {
-    throw new CliError("--callback-hostname <h> and --domain <d> are needed for a fleet");
-  }
-  // The fleet's domain in the registry's one form (case, a trailing dot, an IDN), so no other
-  // spelling of it can turn off the rule that keeps clients' web apps off it (S3).
-  const fleetDomain = canonicalDomain(domain);
-  if (!fleetDomain) throw new CliError(`--domain ${domain} is not a hostname`);
-  const { callbackHostname: canonical } = await import("@composable-os/db/callbacks");
-  if (canonical({ COS_CALLBACK_HOSTNAME: callbackHostname }) !== callbackHostname) {
-    throw new CliError(`${callbackHostname} is not a canonical hostname`);
-  }
-  const s = await session(flags, deps);
-  // Found by its database's name (stage 67 step 12).
-  const existing = await findDeployment(
-    s.api,
-    s.accountId,
-    databaseName(s, environment),
-    deps,
-    flags,
-    { fleet: true, urlEnv: FLEET_DATABASE_URL_ENV },
-  );
-  if (existing?.state && !existing.state.fleet) {
-    throw new CliError(
-      "That deployment is a single-client one: a fleet is installed apart from it",
-    );
-  }
-  refuseOtherProduct(existing?.state, s.product, deps, databaseName(s, environment));
-  const version =
-    str(flags, "version") ?? existing?.state?.version ?? (await latestVersion(s, "stable"));
-  refuseReinstall(existing?.state, { version, domain: fleetDomain, callbackHostname });
-  // The connection string (COS_FLEET_DATABASE_URL or asked hidden, never a flag) and the database
-  // the registry and the deployment's state are in. The clients' schemas are the operator's (cos
-  // client add).
-  const postgres = existing
-    ? { url: existing.url, name: existing.hyperdrive.name }
-    : {
-        url: await databaseUrl(deps, flags, "A fleet", FLEET_DATABASE_URL_ENV),
-        name: databaseName(s, environment),
-      };
-  const origin = originOf(postgres.url);
-  const { bundle, digest } = await verified(s, version, deps);
-  const manifest = bundle.manifest;
-  if (!hasPostgresFiles(manifest)) {
-    throw new CliError(
-      `${manifest.productLabel} ${version} carries no Postgres baseline: it cannot be installed on Postgres. Nothing was changed.`,
-    );
-  }
-  const app = manifest.workers.find((w) => w.role === "app");
-  if (!app) throw new CliError("The release has no app Worker.");
-  const names = fleetDeploymentNames(manifest, environment);
-  const subdomain = await s.api.workersSubdomain(s.accountId);
-  // The location is chosen at the first install only, as for a single-client one: a store's place
-  // is where it was made. AI may be turned on later by a re-run with `--ai on` (ADR 1003): its
-  // index and bindings are made then, as a single-client install's re-run does. It is never turned
-  // off this way: the index and every client's vectors would be left behind.
-  const ai = aiChoice(flags, deps.env);
-  const location = locationChoice(flags);
-  if (existing?.state && location !== undefined) {
-    throw new CliError(
-      "--location is chosen at the first install of a fleet: this one exists, and nothing was changed",
-    );
-  }
-  if (existing?.state && ai === false && existing.state.ai !== false) {
-    throw new CliError(
-      "AI is on for this fleet, and --ai off does not turn it off: nothing was changed",
-    );
-  }
-  // Every client's model roles (ADR 1003): the deployment's AI_MODEL_ROLES, which a client
-  // inherits (it cannot set its own: per-client AI waits for usage). Checked against the registry
-  // here, so a typo fails before anything is changed.
-  const modelRoles = modelRolesChoice(flags);
-  const aiOn = ai ?? existing?.state?.ai !== false;
-  if (modelRoles && !aiOn) {
-    throw new CliError("--model-roles needs AI on for the fleet (--ai on): nothing was changed");
-  }
-  const state: DeploymentState = existing?.state ?? {
-    version,
-    accountId: s.accountId,
-    hostname: `${names.workers[app.name] ?? app.name}.${subdomain ?? "workers"}.workers.dev`,
-    hostnameMode: "workers.dev",
-    identityProvider: "better-auth",
-    channel: "stable",
-    gatekeepers: [],
-    workerNames: names.workers,
-    resourceNames: names.resources,
-    vars: {},
-    resources: {},
-    bundleDigest: digest,
-    installedAt: new Date().toISOString(),
-    ...(ai === false ? { ai: false } : {}),
-    ...(location && location !== "none" ? { locationHint: location } : {}),
-  };
-  // A fleet's gatekeepers are the platform's fixed list (ADR 0618), on a re-run too.
-  state.gatekeepers = fleetGatekeepers(manifest);
-  if (existing?.state && ai === true && state.ai === false) {
-    delete state.ai;
-    deps.io.out("  AI: turned on (the Workers AI binding and the Vectorize index, made now)");
-  }
-  if (modelRoles !== undefined) {
-    // Per deployment, in its state: upgrades keep it, as for a single-client one (ADR 0192).
-    state.vars = withDeploymentVar(state.vars, manifest, MODEL_ROLES_VAR, modelRoles);
-    deps.io.out(`  model roles: ${modelRolesLabel(flags, modelRoles)}`);
-  }
-  // The operator's Stream account (stage 66 step 9): its ids kept in the state, so every upload
-  // sets them again; its token and signing key the app Worker's secrets, kept by every upload.
-  const stream = streamSettingsOf(flags, (v) => deps.redactor.add(v));
-  if (stream) state.vars[app.name] = { ...state.vars[app.name], ...stream.vars };
-  // The keys file must be the one this deployment was installed with (S2): never re-keyed here.
-  if (state.fleet) {
-    const mismatch = keysMismatch(state.fleet, keys);
-    if (mismatch) {
-      throw new CliError(
-        `The keys file is not this ${environment} deployment's: ${mismatch}. Nothing was changed. Use the file it was installed with.`,
-      );
-    }
-  }
-  // The zone the fleet's domain is on (stage 66 step 8, ADR 0619): where its hostnames are
-  // attached. None: nothing is attached, and the commands say so.
-  const attachFlag = str(flags, "attach");
-  if (attachFlag && attachFlag !== "custom-domains" && attachFlag !== "wildcard") {
-    throw new CliError("--attach is custom-domains or wildcard");
-  }
-  let zone: { id: string; name: string } | null;
-  try {
-    zone = await zoneOf(s.api, s.accountId, fleetDomain, str(flags, "zone"));
-  } catch (error) {
-    throw new CliError((error as Error).message);
-  }
-  const attach =
-    (attachFlag as FleetAttach | undefined) ?? existing?.state?.fleet?.attach ?? "custom-domains";
-  if (attach === "wildcard" && zone?.name !== fleetDomain) {
-    throw new CliError(
-      `--attach wildcard needs --domain to be its zone's apex (${zone?.name ?? "no zone holds it"}): Universal SSL covers only one level under the apex, and the route takes every name of the zone. Use custom-domains.`,
-    );
-  }
-  if (zone && !callbackHostname.endsWith(`.${fleetDomain}`)) {
-    throw new CliError(
-      `--callback-hostname ${callbackHostname} must be under --domain ${fleetDomain}`,
-    );
-  }
-  state.fleet = {
-    environment,
-    callbackHostname,
-    domain: fleetDomain,
-    secretsPublicKey: state.fleet?.secretsPublicKey ?? keys.secretsPublicKey,
-    keysFingerprint: state.fleet?.keysFingerprint ?? keysFingerprint(keys),
-    ...(zone ? { zone } : {}),
-    attach,
-  };
-  const log = (l: string) => deps.io.out(l);
-  deps.io.out(`Installing a ${environment} host of many clients of ${s.product.label} ${version}:`);
-  // The Hyperdrive configuration first (made or adopted by the deployment's name). The registry is
-  // a schema, made by the database's `prepare` before any Worker (installRelease).
-  const hyperdrive = await provisionHyperdrive(s.api, s.accountId, postgres.name, origin, log);
-  const placement = placementFor(origin);
-  state.postgres = {
-    hyperdrive: { id: hyperdrive.id, name: hyperdrive.name },
-    ...(placement ? { placement } : {}),
-  };
-  // What a fleet adds: the exports bucket, the queues.
-  state.resources = { ...state.resources, ...(await provisionFleet(s.api, manifest, state, log)) };
-  // The single-client staff secret the release declares is required of the app: a fleet derives
-  // every client's, so a random one is set once and never used.
-  const appSecrets: Record<string, string> = {};
-  const appName = state.workerNames[app.name] ?? app.name;
-  const set = (await s.api.listScripts(s.accountId)).some((sc) => sc.id === appName)
-    ? await s.api.listSecrets(s.accountId, appName)
-    : [];
-  if (!set.includes("BETTER_AUTH_SECRET")) {
-    appSecrets.BETTER_AUTH_SECRET = Buffer.from(
-      crypto.getRandomValues(new Uint8Array(32)),
-    ).toString("hex");
-    deps.redactor.add(appSecrets.BETTER_AUTH_SECRET);
-  }
-  if (stream) {
-    Object.assign(appSecrets, stream.secrets);
-    deps.io.out("  Stream: the account's ids kept with the deployment, its token and key set");
-  }
-  const result = await installRelease({
-    api: s.api,
-    bundle,
-    state,
-    secrets: { [app.name]: appSecrets },
-    fleet: fleetInput(keys, environment),
-    postgres: {
-      origin,
-      database: await openDeploymentDatabase(postgres.url, { fleet: true }, deps),
-    },
-    log,
-  });
-  // The fleet's zone, once its Workers exist: the callback hostname, and where clients' own
-  // domains point (each made once, so a re-run converges).
-  if (state.fleet.zone) {
-    const set = await setUpFleetZone(
-      { api: s.api, accountId: s.accountId, fleet: state.fleet, ...edgeWorkers(manifest, state) },
-      log,
-    );
-    // Whether clients' own domains can be served (Cloudflare for SaaS on the zone), kept in the
-    // state so `cos client hostname add` refuses plainly until it is (ADR 0619).
-    const installed = result.state.fleet ?? state.fleet;
-    await result.database.writeState({
-      ...result.state,
-      fleet: { ...installed, clientDomains: set.clientDomains },
-    });
-  } else {
-    deps.io.err(
-      `  no zone of this account holds ${fleetDomain}: no hostname is attached (add the zone and run this again)`,
-    );
-  }
-  deps.io.out(
-    `\nDone: the ${environment} host is ${version}. Add a client with cos client add <id> --env ${environment}.`,
-  );
-  void result;
-  return 0;
-}
-
-async function fleetUpgrade(flags: Flags, deps: Deps): Promise<number> {
-  const environment = environmentOf(flags);
-  // The staging check's forced failure, refused before anything is read anywhere else.
-  const forced = forcedFailure(deps.env, { environment, product: productOf(flags, deps) });
-  const keys = await readKeys(flags, deps, environment);
-  const s = await session(flags, deps);
-  const { state, database } = await locateFleet(s, environment, deps, flags);
-  const mismatch = keysMismatch(state.fleet as NonNullable<typeof state.fleet>, keys);
-  if (mismatch) {
-    throw new CliError(
-      `The keys file is not this ${environment} deployment's: ${mismatch}. Nothing was changed. Use the file it was installed with.`,
-    );
-  }
-  const to = str(flags, "version") ?? (await latestVersion(s, state.channel));
-  const modelRoles = modelRolesChoice(flags);
-  if (modelRoles && state.ai === false) {
-    throw new CliError(
-      "--model-roles needs AI on for the fleet: turn it on with cos fleet install --ai on (a re-run)",
-    );
-  }
-  if (compareVersions(to, state.version) <= 0) {
-    if (modelRoles !== undefined) {
-      throw new CliError(
-        `${state.version} is installed; nothing newer, so nothing is deployed. To change the model roles at this version, run cos fleet install again with --model-roles (a re-run).`,
-      );
-    }
-    deps.io.out(`${state.version} is installed; nothing newer.`);
-    return 0;
-  }
-  // The provider's backup of the database comes first (stage 67 step 12), confirmed, before
-  // anything else is read or changed.
-  let backupTaken = Boolean(flags["backup-taken"]);
-  if (!backupTaken) {
-    const answer =
-      deps.io.interactive && !flags.yes
-        ? await deps.io.ask(BACKUP_QUESTION, { default: "no" })
-        : "no";
-    if (answer.toLowerCase() !== "yes") {
-      throw new CliError(
-        `${BACKUP_NEEDED} Run again with --backup-taken once it is. Nothing was changed.`,
-      );
-    }
-    backupTaken = true;
-  }
-  // Staging first (decision 10): live takes a release only once staging runs it.
-  if (environment === "live" && !flags["skip-staging"]) {
-    // Staging's state is in its own database: its connection string is
-    // COS_FLEET_STAGING_DATABASE_URL (or asked for).
-    const staging = await findDeployment(
-      s.api,
-      s.accountId,
-      databaseName(s, "staging"),
-      deps,
-      flags,
-      { fleet: true, urlEnv: STAGING_DATABASE_URL_ENV },
-    );
-    if (!staging?.state || compareVersions(staging.state.version, to) < 0) {
-      throw new CliError(
-        `Staging is at ${staging?.state?.version ?? "nothing"}: update staging to ${to} first (or --skip-staging, deliberately).`,
-      );
-    }
-  }
-  const target = await verified(s, to, deps);
-  // The new release's fleet gatekeepers (ADR 0618): a fleet installed before them gains them here.
-  const upgraded: DeploymentState = {
-    ...state,
-    product: target.bundle.manifest.product,
-    gatekeepers: fleetGatekeepers(target.bundle.manifest),
-    // Every client's model roles (ADR 1003), deployed with the new release and kept in its state.
-    ...(modelRoles !== undefined
-      ? { vars: withDeploymentVar(state.vars, target.bundle.manifest, MODEL_ROLES_VAR, modelRoles) }
-      : {}),
-  };
-  if (modelRoles !== undefined) deps.io.out(`  model roles: ${modelRolesLabel(flags, modelRoles)}`);
-  let previous: ReleaseBundle | null = null;
-  const fleet = fleetInput(keys, environment);
-  return withContext(`fleet upgrade ${environment}`, flags, deps, s, state, async (context) => {
-    let ctx = context;
-    if (forced?.migration) {
-      deps.io.err(
-        `  ${FORCE_FAILURE_VAR}: ${forced.migration}'s migration is made to fail (the staging check)`,
-      );
-      ctx = { ...context, operator: withForcedMigration(context.operator, forced.migration) };
-    }
-    const outcome = await fleetUpdate(ctx, {
-      from: state.version,
-      to,
-      migrations: bundlePostgresMigrations(target.bundle),
-      backupTaken,
-      supportedContracts: target.bundle.manifest.extensionContract.supported,
-      carries: releaseCarries(target.bundle.clientFiles),
-      upload: async () => {
-        // The registry made ready first (idempotent: a release may add to it); each client's
-        // schema was migrated by the operator above (step 11's `migrate`).
-        await database.prepare(target.bundle, (l) => deps.io.out(l));
-        // What the new release declares that this fleet lacks, made as an install makes it, named
-        // as the fleet's others and kept in the state recordVersion writes. A re-run finds it by
-        // name.
-        const provisioned = await provisionDeployment(s.api, target.bundle.manifest, upgraded, {
-          log: (l) => deps.io.out(l),
-          only: "missing",
-        });
-        upgraded.resources = provisioned.resources;
-        if (provisioned.resourceNames) upgraded.resourceNames = provisioned.resourceNames;
-        await deployWorkers({
-          api: s.api,
-          bundle: target.bundle,
-          state: upgraded,
-          secrets: {},
-          fleet,
-          log: (l) => deps.io.out(l),
-        });
-      },
-      uploadPrevious: async () => {
-        previous ??= (await verified(s, state.version, deps)).bundle;
-        await deployWorkers({
-          api: s.api,
-          bundle: previous,
-          state,
-          secrets: {},
-          fleet,
-          log: (l) => deps.io.out(l),
-        });
-      },
-      smoke: async (hostname) => {
-        await healthSmoke(hostname, to, {
-          ...(deps.fetch ? { fetch: deps.fetch } : {}),
-          ...(deps.env.COS_HEALTH_ORIGIN ? { origin: deps.env.COS_HEALTH_ORIGIN } : {}),
-          ...(deps.smokeDelayMs !== undefined ? { delayMs: deps.smokeDelayMs } : {}),
-        });
-        // After the real check, so the run shows the new Workers answered before the rollback.
-        if (forced?.smoke) {
-          throw new Error(`${FORCE_FAILURE_VAR}=smoke: made to fail (the staging check)`);
-        }
-      },
-      recordVersion: async (version) => {
-        const next = {
-          ...upgraded,
-          version,
-          bundleDigest: target.digest,
-          updatedAt: new Date().toISOString(),
-        };
-        // The state is in the fleet's own database (its `deployment` schema).
-        await database.writeState(next);
-      },
-    });
-    return outcome === "succeeded" || outcome === "nothing" ? 0 : 1;
-  });
-}
-
-/** What `--model-roles` chose, for the log: a preset's name, the defaults, or custom JSON. */
-function modelRolesLabel(flags: Flags, value: string): string {
-  const name = str(flags, "model-roles")?.trim() ?? "";
-  if (!value) return "the shipped defaults";
-  return ROLE_PRESETS[name] ? name : "custom JSON";
-}
-
-/** cos-app's and cos-front's deployed names (the release names them from the product). */
-function edgeWorkers(
-  manifest: ReleaseBundle["manifest"],
-  state: DeploymentState,
-): { appWorker: string; frontWorker: string | null } {
-  const app = manifest.workers.find((w) => w.role === "app");
-  if (!app) throw new CliError("The release has no app Worker.");
-  const front = manifest.workers.find((w) => w.package === FLEET_PACKAGES.front);
-  return {
-    appWorker: state.workerNames[app.name] ?? app.name,
-    frontWorker: front ? (state.workerNames[front.name] ?? front.name) : null,
-  };
-}
-
-// --- cos client ----------------------------------------------------------------------------------
-
-/** Runs `body` with a fleet context: the registry's schema and an operator session. */
-async function withContext(
-  command: string,
-  flags: Flags,
-  deps: Deps,
-  s: Session,
-  state: DeploymentState,
-  body: (ctx: FleetContext) => Promise<number>,
-): Promise<number> {
-  const fleet = state.fleet;
-  if (!fleet) throw new CliError("Not a host of many clients");
-  const installed = await verified(s, state.version, deps);
-  const manifest = installed.bundle.manifest;
-  // The registry is the database's `registry` schema (stage 67 step 11), reached from here with
-  // the fleet's connection string: COS_FLEET_DATABASE_URL or asked hidden.
-  const fleetUrl = await databaseUrl(deps, flags, "The fleet", FLEET_DATABASE_URL_ENV);
-  const operatorWorker = manifest.workers.find((w) => w.package === FLEET_PACKAGES.operator);
-  if (!operatorWorker) throw new CliError("The release has no operator's Worker");
-  const script = state.workerNames[operatorWorker.name] ?? operatorWorker.name;
-  const subdomain = await s.api.workersSubdomain(s.accountId);
-  const origin = deps.env.COS_OPERATOR_ORIGIN ?? `https://${script}.${subdomain}.workers.dev`;
-  const postgres = await (deps.openRegistry ?? postgresRegistry)(fleetUrl);
-  const registry = postgres.registry;
-  // Opened (and the operator's session taken) only on the command's first call to it (S1).
-  const operator = lazyOperator(
-    registry,
-    (session) =>
-      openOperator({
-        api: s.api,
-        accountId: s.accountId,
-        script,
-        origin,
-        ...(deps.fetch ? { fetch: deps.fetch } : {}),
-        redact: (v) => deps.redactor.add(v),
-        stale: {
-          onStale: (what, n) => n === 1 && deps.io.err(`  ${what}: ${STALE_NOTE}`),
-          stillHolds: session.stillHolds,
-        },
-      }),
-    { command, ...(flags["take-over"] ? { takeOver: true } : {}) },
-  );
-  const edge = cloudflareEdge({
-    api: s.api,
-    accountId: s.accountId,
-    fleet,
-    ...edgeWorkers(manifest, state),
-  });
-  try {
-    return await body({
-      registry,
-      operator,
-      fleet,
-      ...(edge ? { edge } : {}),
-      // The `_cos-client` record of a client's own domain, read over DNS over HTTPS.
-      txt: dohTxt(deps.fetch ?? fetch),
-      // A new hostname's DNS and certificate can take minutes: waited for, unless --no-wait.
-      ...(flags["no-wait"]
-        ? {}
-        : {
-            reach: (hostname: string) =>
-              reachable(hostname, {
-                ...(deps.fetch ? { fetch: deps.fetch } : {}),
-                timeoutMs: REACHABLE_WAIT_MS,
-              }),
-          }),
-      // The files after the baseline the release carries (step 12).
-      migrations: bundlePostgresMigrations(installed.bundle),
-      packs: packCatalogue(installed.bundle.clientFiles),
-      io: deps.io,
-      yes: Boolean(flags.yes),
-      dryRun: Boolean(flags["dry-run"]),
-      videos: {
-        creatorOf: (uid) => s.api.streamVideoCreator(s.accountId, uid),
-      },
-    });
-  } finally {
-    await operator.close().catch(() => {});
-    await postgres?.end().catch(() => {});
-  }
-}
-
-/**
- * The registry's schema of a fleet, from `cos`: a small pool over the fleet's connection string,
- * behind the registry writers' statements (`registryStatements`). Loaded only when asked for, so a
- * command that reaches no database never loads pg.
- */
-async function postgresRegistry(
-  url: string,
-): Promise<{ registry: RegistryStatements; end(): Promise<void> }> {
-  const [{ createPostgresPool }, { registryDb }, { registryStatements }] = await Promise.all([
-    import("@composable-os/db/postgres"),
-    import("@composable-os/db/postgres-fleet"),
-    import("@composable-os/db/postgres-operator"),
-  ]);
-  const pool = createPostgresPool(url, { max: 2 });
-  return { registry: registryStatements(registryDb(pool)), end: () => pool.end() };
 }
 
 function settingsOf(flags: Flags): Record<string, string> {
@@ -922,31 +276,180 @@ function afterAdd(ctx: FleetContext, id: string | undefined, plan: FirstAdminPla
   };
 }
 
-/** `cos client <command>`. */
-export async function runClientCommand(argv: string[], deps: Deps): Promise<number> {
+/** One `cos client` command, on its fleet's context. */
+/** One `cos client` command on an opened fleet (exported for its tests). */
+export async function clientCommand(
+  ctx: FleetContext,
+  command: string | undefined,
+  positional: string[],
+  flags: Flags,
+  deps: Deps,
+  aws: AwsFleet,
+): Promise<number> {
+  // `--label` and `--admin` (stage 66 step 9), and every setting checked, before anything.
+  const firstAdmin = command === "add" ? prepareAdd(ctx, positional[0], flags, deps) : null;
+  switch (command) {
+    case "add":
+      return addClient(ctx, {
+        id: positional[0] as string,
+        ...(str(flags, "tier") ? { tier: str(flags, "tier") as "standard" | "bespoke" } : {}),
+        ...(str(flags, "repository") ? { repository: str(flags, "repository") as string } : {}),
+        ...(str(flags, "location") ? { locationHint: str(flags, "location") as string } : {}),
+        ...(str(flags, "staff-hostname")
+          ? { staffHostname: str(flags, "staff-hostname") as string }
+          : {}),
+        ...(str(flags, "web-hostname")
+          ? { webHostname: str(flags, "web-hostname") as string }
+          : {}),
+        ...(flags.desk ? { desk: true } : {}),
+        ...(str(flags, "desk-hostname")
+          ? { deskHostname: str(flags, "desk-hostname") as string }
+          : {}),
+        ...(str(flags, "preview-hostname")
+          ? { previewHostname: str(flags, "preview-hostname") as string }
+          : {}),
+        settings: settingsOf(flags),
+      })
+        .then(async (code) => {
+          // Its sandbox function and its sender on the fleet's mail domain.
+          if (code === 0 && !ctx.dryRun) await afterAwsAdd(ctx, aws, positional[0] as string);
+          return code;
+        })
+        .then(afterAdd(ctx, positional[0], firstAdmin));
+    case "preview": {
+      const [id] = positional;
+      if (!id) throw new CliError("cos client preview <id> [--preview-hostname h]");
+      return previewHostnameCommand(ctx, id, str(flags, "preview-hostname"));
+    }
+    case "hostname": {
+      const [verb, id, name] = positional;
+      if (!verb || !id) {
+        throw new CliError(
+          "cos client hostname add|verify|remove <id> <hostname> [--surface web|staff|desk] | list <id>",
+        );
+      }
+      return hostnameCommand(ctx, verb, id, name, {
+        adopt: Boolean(flags.adopt),
+        ...(str(flags, "surface") !== undefined ? { surface: str(flags, "surface") } : {}),
+      });
+    }
+    case "pause":
+      return pauseClient(ctx, positional[0] as string);
+    case "resume":
+      return resumeClient(ctx, positional[0] as string);
+    case "list":
+      return listClientsCommand(ctx);
+    case "secret": {
+      const [verb, id, name] = positional;
+      if (!id || !name || (verb !== "set" && verb !== "remove")) {
+        throw new CliError("cos client secret set|remove <id> <NAME>");
+      }
+      return verb === "set"
+        ? setSecret(ctx, id, name, ctx.dryRun ? "-" : await secretValue(flags, deps, name))
+        : removeSecret(ctx, id, name);
+    }
+    case "export":
+      return exportClient(ctx, {
+        id: positional[0] as string,
+        ...(str(flags, "out") ? { out: str(flags, "out") as string } : {}),
+        leaving: Boolean(flags.leaving),
+      });
+    case "import": {
+      const from = str(flags, "from");
+      if (!from) throw new CliError("--from <dir>: the export to import");
+      return importClient(ctx, {
+        id: positional[0] as string,
+        from,
+        withoutSecrets: Boolean(flags["without-secrets"]),
+        settings: {
+          ...settingsOf(flags),
+          ...(str(flags, "product") ? { COS_PRODUCT: str(flags, "product") as string } : {}),
+        },
+        ...(str(flags, "staff-hostname")
+          ? { staffHostname: str(flags, "staff-hostname") as string }
+          : {}),
+        ...(str(flags, "web-hostname")
+          ? { webHostname: str(flags, "web-hostname") as string }
+          : {}),
+      });
+    }
+    case "remove": {
+      const id = positional[0] as string;
+      if (ctx.dryRun) return removeClient(ctx, id);
+      // Its own sending domains, read while its rows still name them.
+      const senders = (await readClient(ctx.registry, id as ClientId))
+        ? await ownSenderDomains(ctx, aws, id)
+        : [];
+      const code = await removeClient(ctx, id);
+      if (code === 0) await afterAwsRemove(ctx, aws, id, senders);
+      return code;
+    }
+    case "product": {
+      const [verb, id, product] = positional;
+      return productCommand(ctx, verb, id, product);
+    }
+    case "setting": {
+      const [verb, id, name, value] = positional;
+      return settingCommand(ctx, ctx.packs, verb, id, name, value, {
+        showEmail: Boolean(flags["show-email"]),
+      });
+    }
+    case "first-admin":
+      return firstAdminCommand(ctx, positional[0], str(flags, "email") ?? positional[1], {
+        source: setupTokenSource(
+          str(flags, "token-sha256"),
+          Boolean(flags["print-link"]),
+          deps.env,
+          "--token-sha256",
+        ),
+      });
+    case "sender": {
+      const [verb, id, domain] = positional;
+      if (!verb || !id || !domain) {
+        throw new CliError("cos client sender add|verify|unverify|remove <id> <domain>");
+      }
+      return awsSenderCommand(ctx, aws, verb, id, domain);
+    }
+    default:
+      throw new CliError(FLEET_USAGE);
+  }
+}
+
+/** `cos client <command> <positional…> --flags`: --setting and --add may be given more than once. */
+export function clientArgs(argv: string[]): {
+  command: string | undefined;
+  positional: string[];
+  flags: Flags;
+} {
   const [command, ...rest] = argv;
   const positional: string[] = [];
   while (rest[0] && !rest[0].startsWith("-")) positional.push(rest.shift() as string);
-  let flags: Flags;
+  const settings: string[] = [];
+  const adds: string[] = [];
+  const others: string[] = [];
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === "--setting") settings.push(rest[++i] ?? "");
+    else if (rest[i]?.startsWith("--setting=")) settings.push((rest[i] as string).slice(10));
+    else if (rest[i] === "--add") adds.push(rest[++i] ?? "");
+    else if (rest[i]?.startsWith("--add=")) adds.push((rest[i] as string).slice(6));
+    else others.push(rest[i] as string);
+  }
+  const { flags } = parseArgs(["client", ...others]);
+  if (settings.length) flags.setting = settings;
+  if (adds.length) flags.add = adds;
+  return { command, positional, flags };
+}
+
+/** `cos client <command>`. */
+export async function runClientCommand(argv: string[], deps: Deps): Promise<number> {
+  let parsed: ReturnType<typeof clientArgs>;
   try {
-    // --setting and --add may be given more than once.
-    const settings: string[] = [];
-    const adds: string[] = [];
-    const others: string[] = [];
-    for (let i = 0; i < rest.length; i++) {
-      if (rest[i] === "--setting") settings.push(rest[++i] ?? "");
-      else if (rest[i]?.startsWith("--setting=")) settings.push((rest[i] as string).slice(10));
-      else if (rest[i] === "--add") adds.push(rest[++i] ?? "");
-      else if (rest[i]?.startsWith("--add=")) adds.push((rest[i] as string).slice(6));
-      else others.push(rest[i] as string);
-    }
-    ({ flags } = parseArgs(["client", ...others]));
-    if (settings.length) flags.setting = settings;
-    if (adds.length) flags.add = adds;
+    parsed = clientArgs(argv);
   } catch (error) {
     deps.io.err((error as Error).message);
     return 2;
   }
+  const { command, positional, flags } = parsed;
   if (flags.help) {
     deps.io.out(FLEET_USAGE);
     return 0;
@@ -956,123 +459,10 @@ export async function runClientCommand(argv: string[], deps: Deps): Promise<numb
     if (command === "first-admin-token") {
       return firstAdminTokenCommand(deps.io, deps.env, str(flags, "staff-hostname"));
     }
-    const environment = environmentOf(flags);
-    const s = await session(flags, deps);
-    const { state } = await locateFleet(s, environment, deps, flags);
-    return await withContext(`client ${command}`, flags, deps, s, state, async (ctx) => {
-      // `--label` and `--admin` (stage 66 step 9), and every setting checked, before anything.
-      const firstAdmin = command === "add" ? prepareAdd(ctx, positional[0], flags, deps) : null;
-      switch (command) {
-        case "add":
-          return addClient(ctx, {
-            id: positional[0] as string,
-            ...(str(flags, "tier") ? { tier: str(flags, "tier") as "standard" | "bespoke" } : {}),
-            ...(str(flags, "repository") ? { repository: str(flags, "repository") as string } : {}),
-            ...(str(flags, "location") ? { locationHint: str(flags, "location") as string } : {}),
-            ...(str(flags, "staff-hostname")
-              ? { staffHostname: str(flags, "staff-hostname") as string }
-              : {}),
-            ...(str(flags, "web-hostname")
-              ? { webHostname: str(flags, "web-hostname") as string }
-              : {}),
-            ...(flags.desk ? { desk: true } : {}),
-            ...(str(flags, "desk-hostname")
-              ? { deskHostname: str(flags, "desk-hostname") as string }
-              : {}),
-            ...(str(flags, "preview-hostname")
-              ? { previewHostname: str(flags, "preview-hostname") as string }
-              : {}),
-            settings: settingsOf(flags),
-          }).then(afterAdd(ctx, positional[0], firstAdmin));
-        case "preview": {
-          const [id] = positional;
-          if (!id) throw new CliError("cos client preview <id> [--preview-hostname h]");
-          return previewHostnameCommand(ctx, id, str(flags, "preview-hostname"));
-        }
-        case "hostname": {
-          const [verb, id, name] = positional;
-          if (!verb || !id) {
-            throw new CliError(
-              "cos client hostname add|verify|remove <id> <hostname> [--surface web|staff|desk] | list <id>",
-            );
-          }
-          return hostnameCommand(ctx, verb, id, name, {
-            adopt: Boolean(flags.adopt),
-            ...(str(flags, "surface") !== undefined ? { surface: str(flags, "surface") } : {}),
-          });
-        }
-        case "pause":
-          return pauseClient(ctx, positional[0] as string);
-        case "resume":
-          return resumeClient(ctx, positional[0] as string);
-        case "list":
-          return listClientsCommand(ctx);
-        case "secret": {
-          const [verb, id, name] = positional;
-          if (!id || !name || (verb !== "set" && verb !== "remove")) {
-            throw new CliError("cos client secret set|remove <id> <NAME>");
-          }
-          return verb === "set"
-            ? setSecret(ctx, id, name, ctx.dryRun ? "-" : await secretValue(flags, deps, name))
-            : removeSecret(ctx, id, name);
-        }
-        case "export":
-          return exportClient(ctx, {
-            id: positional[0] as string,
-            ...(str(flags, "out") ? { out: str(flags, "out") as string } : {}),
-            leaving: Boolean(flags.leaving),
-          });
-        case "import": {
-          const from = str(flags, "from");
-          if (!from) throw new CliError("--from <dir>: the export to import");
-          return importClient(ctx, {
-            id: positional[0] as string,
-            from,
-            withoutSecrets: Boolean(flags["without-secrets"]),
-            settings: {
-              ...settingsOf(flags),
-              ...(str(flags, "product") ? { COS_PRODUCT: str(flags, "product") as string } : {}),
-            },
-            ...(str(flags, "staff-hostname")
-              ? { staffHostname: str(flags, "staff-hostname") as string }
-              : {}),
-            ...(str(flags, "web-hostname")
-              ? { webHostname: str(flags, "web-hostname") as string }
-              : {}),
-          });
-        }
-        case "remove":
-          return removeClient(ctx, positional[0] as string);
-        case "product": {
-          const [verb, id, product] = positional;
-          return productCommand(ctx, verb, id, product);
-        }
-        case "setting": {
-          const [verb, id, name, value] = positional;
-          return settingCommand(ctx, ctx.packs, verb, id, name, value, {
-            showEmail: Boolean(flags["show-email"]),
-          });
-        }
-        case "first-admin":
-          return firstAdminCommand(ctx, positional[0], str(flags, "email") ?? positional[1], {
-            source: setupTokenSource(
-              str(flags, "token-sha256"),
-              Boolean(flags["print-link"]),
-              deps.env,
-              "--token-sha256",
-            ),
-          });
-        case "sender": {
-          const [verb, id, domain] = positional;
-          if (!verb || !id || !domain) {
-            throw new CliError("cos client sender add|verify|unverify|remove <id> <domain>");
-          }
-          return senderCommand(ctx, verb, id, domain);
-        }
-        default:
-          throw new CliError(FLEET_USAGE);
-      }
-    });
+    if (command === "export" || command === "import") refuseOnAws(command, flags);
+    return await withAwsContext(`client ${command}`, flags, deps, (ctx, aws) =>
+      clientCommand(ctx, command, positional, flags, deps, aws),
+    );
   } catch (error) {
     if (error instanceof FleetError || error instanceof CliError || error instanceof Error) {
       deps.io.err(`Error: ${error.message}`);
@@ -1097,9 +487,11 @@ export async function runFleetCommand(argv: string[], deps: Deps): Promise<numbe
     return command ? 0 : 2;
   }
   try {
-    if (command === "keys") return await fleetKeys(flags, deps);
-    if (command === "install") return await fleetInstall(flags, deps);
-    if (command === "upgrade") return await fleetUpgrade(flags, deps);
+    if (command === "install") return await fleetInstallAws(flags, deps);
+    if (command === "upgrade") return await fleetUpgradeAws(flags, deps);
+    if (command === "rollback") return await fleetRollbackAws(flags, deps);
+    if (command === "status") return await fleetStatusAws(flags, deps);
+    if (command === "check") return await fleetCheckAws(flags, deps);
     deps.io.err(FLEET_USAGE);
     return 2;
   } catch (error) {

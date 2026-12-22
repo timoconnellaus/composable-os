@@ -12,7 +12,6 @@
 // on a class minutes away runs at its start, so its day is the coach's today even when the run
 // crosses local midnight (#290).
 
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -24,6 +23,7 @@ import {
   refreshSchemaRegistry,
 } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";

@@ -15,7 +15,6 @@
 // (10); approving needs the customer, confirmed (11). Who may start one: the crew on the job or
 // the office, never an AI. All text here is fixture text.
 
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type DeskHost,
@@ -27,10 +26,11 @@ import {
   sendAgreementCopies,
 } from "@composable-os/core";
 import { jsonColumn, tableColumns } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { toManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import jobsPack from "../../../packs/jobs/index.ts";
-import { fakeProviderStub } from "../src/integrations/fake.ts";
+import { fakeProviderStub } from "../src/connections/modules/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";

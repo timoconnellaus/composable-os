@@ -2,7 +2,7 @@
   "extends": "@composable-os/config/tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2023", "DOM"],
-    "types": ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types"]
+    "types": ["@cloudflare/workers-types"]
   },
   "include": ["src", "test"]
 }

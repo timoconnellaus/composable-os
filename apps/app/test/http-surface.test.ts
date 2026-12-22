@@ -8,7 +8,7 @@
 //   cookie is that customer, none is the public, and both at once are refused.
 // - Acceptance criterion 4's last part: a customer's session on a staff operation gets the answer
 //   no session gets.
-import { env } from "cloudflare:workers";
+
 import { createCustomerAuth, createIdentityProvider, customerIdentity } from "@composable-os/auth";
 import {
   coreInvoker,
@@ -18,6 +18,7 @@ import {
   type OpenOperationsFile,
 } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import openOperations from "../../../packages/core/open-operations.json";
 import { type ApiEnv, handleApi, handleCustomerAuth } from "../src/server/http/api.ts";

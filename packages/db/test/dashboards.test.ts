@@ -4,7 +4,7 @@
 // switch, stage 67 step 14), for anyone and for one owner. The
 // packs' dashboards read extension views that exist on Postgres only once step 7 makes them
 // (packages/db/postgres/README.md, "Query SQL" lists each with what it needs).
-import { env } from "cloudflare:workers";
+
 import { CompiledQuery } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bookingsDashboards } from "../../../packs/bookings/dashboards.ts";
@@ -21,6 +21,7 @@ import {
   hyperdriveConnection,
 } from "../src/postgres-fleet.ts";
 import { runQuerySql, validateQuerySql } from "../src/query-sql.ts";
+import { env } from "../testing/env.ts";
 import { baseline } from "../testing/postgres-baseline.ts";
 
 const connection = hyperdriveConnection(env.HYPERDRIVE);

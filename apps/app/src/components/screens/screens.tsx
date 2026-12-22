@@ -5,12 +5,14 @@
 //
 // A screen's code is built into the admin (screens-plugin.ts) as one chunk each, loaded when it
 // is opened. It is given its pack's hooks over the staff client (#/lib/staff-client: the host's
-// HTTP surface on this origin, with the staff session) and nothing from the shell but its record's
+// HTTP surface on this origin, with the staff session; a live read's screen is read again when what
+// it read changes, stage 74) and nothing from the shell but its record's
 // id and its links (where its pack's screens and a record's page are, stage 96 step 7). Each screen is wrapped in an error boundary, so one that throws leaves the shell standing.
 // When a screen closes, everything its client read or sent is forgotten (`forgetScreen`).
 
-import { OWN_HEADER, SCREEN_BLOCKS, SCREENS } from "virtual:cos-screens";
+import { OWN_HEADER, SCREEN_BLOCKS, SCREEN_WIDTHS, SCREENS } from "virtual:cos-screens";
 import type { HookCalls, ScreenLinks } from "@composable-os/client";
+import type { PageWidth } from "@composable-os/ui/components/page-layout";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { named } from "@composable-os/ui/lib/cos-name";
 import {
@@ -36,6 +38,7 @@ import { EmptyState } from "#/components/empty-state";
 export { NotFoundPage } from "#/components/not-found";
 
 import type { CoreOutput } from "@composable-os/core";
+import { useLiveRefresh } from "#/lib/live";
 import { callOp } from "#/lib/operations";
 import { pointAt } from "#/lib/point";
 import { readCached } from "#/lib/query";
@@ -66,6 +69,16 @@ export function readMyScreens(client: QueryClient, userId: string) {
 export function useMyScreens() {
   const { user } = useRouteContext({ from: "/_app" });
   return useQuery(myScreensQuery(user.id));
+}
+
+/**
+ * A screen's `useQuery`: TanStack Query's, and read again when what it read changes, for a read
+ * that answers with a ticket (a pack's live read, stage 74; lib/live.ts).
+ */
+function useScreenQuery(options: Parameters<typeof useQuery>[0]) {
+  const result = useQuery(options);
+  useLiveRefresh(options.queryKey, result.refetch);
+  return result;
 }
 
 /** Every account's `screens.mine` (the key's prefix). */
@@ -175,6 +188,29 @@ export const isBuiltScreen = (pack: string, key: string) =>
  */
 export const drawsOwnHeader = (pack: string, key: string) =>
   pack !== "core" && OWN_HEADER.includes(`${pack}/${key}`);
+
+/** Core's own screens' page widths, as a pack's manifest gives its screens'. */
+const CORE_SCREEN_WIDTHS: Readonly<Record<string, PageWidth>> = {
+  // Sign at the desk: a form.
+  desk: "narrow",
+};
+
+/**
+ * A screen's page width (docs/screen-standards.md, "Page widths"; ADR 1316): a pack's screen says
+ * it in its manifest (`width`), and the build refuses one that says none (screens-plugin.ts). A
+ * screen this build does not hold draws "not found", at the standard width.
+ */
+export function screenWidth(pack: string, key: string): PageWidth {
+  const width =
+    pack === "core"
+      ? Object.hasOwn(CORE_SCREEN_WIDTHS, key)
+        ? CORE_SCREEN_WIDTHS[key]
+        : undefined
+      : Object.hasOwn(SCREEN_WIDTHS, `${pack}/${key}`)
+        ? SCREEN_WIDTHS[`${pack}/${key}`]
+        : undefined;
+  return width ?? "standard";
+}
 
 /** One of core's screens, loaded when shown, in the same boundary as a pack's. */
 function CoreScreenView({ screen }: { screen: MyScreen }) {
@@ -324,7 +360,7 @@ function PackScreenView({
     () =>
       loaded
         ? loaded.createHooks(
-            { useQuery, useMutation, useState, useEffect },
+            { useQuery: useScreenQuery, useMutation, useState, useEffect },
             staffClient(loaded.calls as Record<string, HookCalls>, scope, () => {
               // A refusal can mean a right was taken away: ask the host again at once, so a
               // screen that is no longer theirs goes now, not when the cached list goes stale.

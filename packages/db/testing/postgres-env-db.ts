@@ -4,11 +4,12 @@
 // run's template made before the file and dropped after it (ADR 1190, file-database.ts). The old
 // setup (applying the SQLite migrations to `env.DB`) is not run. A test that still reaches `env.DB`
 // as SQLite (`env.DB.prepare`) fails, as it would on a fleet.
-import { env } from "cloudflare:workers";
+
 import { afterAll, beforeAll } from "vitest";
 import { buildDraftEnvironment, PREVIEW_COPY_NAME } from "../src/client-draft.ts";
 import { singleClientDraftSchema } from "../src/postgres-draft.ts";
 import { previewCopyOverSchema } from "../src/postgres-preview.ts";
+import { env } from "./env.ts";
 import { dropFileDatabase, makeFileDatabase } from "./file-database.ts";
 import { connection, db, schema } from "./postgres-schema.ts";
 

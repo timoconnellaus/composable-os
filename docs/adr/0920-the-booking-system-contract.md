@@ -158,3 +158,10 @@ review of PR #519: an address too (`cleanAddress`, then the host's own check thr
 `normaliseAddress`); a row whose address the host does not take is left out, never read without
 it; a booking's address given beside its id is passed on (`bookingAddresses`); cells are sliced,
 not built a character at a time, and `readHeader` reads the first row alone.
+
+## Amended 2026-12-15 (stage 73 step 9, ADR 1314)
+
+The booking-system gatekeeper and its fake are deleted (ADR 1310 decision 29). The contract, the
+file source, the matching rules and the conformance suite stay as `packages/booking-system`
+(`@composable-os/booking-system`), a library core's `outside.*` operations read through, no longer
+a gatekeeper ([ADR 1314](1314-connections-on-aws-as-built.md)).

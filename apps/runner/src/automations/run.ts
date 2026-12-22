@@ -6,17 +6,18 @@ import {
   type AutomationDefinition,
   coreRegistry,
   errorForLog,
+  jobsEventSink,
   loadAutomationSettings,
   loadTriggerRecord,
   notifyStatements,
   parseSpec,
-  queueEventSink,
   type RunOperationRecord,
   type RunStatus,
   type RunStepRecord,
   TERMINAL_RUN_STATUSES,
 } from "@composable-os/core";
 import type { CrmDb } from "@composable-os/db";
+import { jobScopeOf } from "@composable-os/db/job-scopes";
 import type {
   AutomationAdvance,
   AutomationEvent,
@@ -33,7 +34,6 @@ const JOURNAL_VALUE_MAX = 64_000;
 
 export interface RunEnv {
   DB: CrmDb;
-  AUTOMATION_EVENTS?: Queue;
 }
 
 /** A step failure retrying cannot fix. The Workflow treats it as non-retryable. */
@@ -219,7 +219,7 @@ export async function advanceRun(
       depth: params.depth,
       chain: params.chain,
       rootEventId: params.rootEventId,
-      ...(env.AUTOMATION_EVENTS ? { events: queueEventSink(env.AUTOMATION_EVENTS) } : {}),
+      events: jobsEventSink(jobScopeOf(env)),
     },
   });
   if (!exec.response.ok) {
