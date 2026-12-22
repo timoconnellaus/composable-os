@@ -102,6 +102,8 @@ export function ClientsScreen({ programs }: { programs: ClientsHooks }) {
   const [next, setNext] = useState<{ clientId: string; from: string } | null>(null);
   const [added, setAdded] = useState<(ClientProgramStarted & { clientId: string }) | null>(null);
   const [said, setSaid] = useState<string | null>(null);
+  // Days just set, shown at once: a read begun before the change may still answer after it.
+  const [daysSet, setDaysSet] = useState<Record<string, number[]>>({});
   const detail = programs.useClient(open);
   const update = programs.useUpdateClient();
   const undo = programs.useClientUndo();
@@ -131,15 +133,18 @@ export function ClientsScreen({ programs }: { programs: ClientsHooks }) {
     );
   }
 
-  const clients = list.data?.clients ?? [];
+  const clients = (list.data?.clients ?? []).map((c) =>
+    daysSet[c.id] ? { ...c, days: daysSet[c.id] ?? c.days } : c,
+  );
   const reread = async () => {
     await Promise.all([list.refetch?.(), detail.refetch?.()]);
   };
   // The panel's client: read whole once it is in, the list's row until then.
-  const client: Client | null =
+  const read =
     (open ? detail.data?.clients.find((c) => c.id === open) : null) ??
     clients.find((c) => c.id === open) ??
     null;
+  const client: Client | null = read ? { ...read, days: daysSet[read.id] ?? read.days } : null;
   const mine = client ? [...(client.now ? [client.now] : []), ...client.next] : [];
   const sessions = (client?.sessions ?? [])
     .filter(
@@ -281,14 +286,18 @@ export function ClientsScreen({ programs }: { programs: ClientsHooks }) {
                 className="flex-wrap"
                 disabled={update.isPending}
                 value={client.days.map(String)}
-                onValueChange={(v) =>
+                onValueChange={(v) => {
+                  const days = v.map(Number).sort((a, b) => a - b);
+                  const was = client.days;
+                  setDaysSet((d) => ({ ...d, [client.id]: days }));
                   void update
-                    .mutateAsync({ clientId: client.id, days: v.map(Number) })
-                    .catch((error: { message?: string }) =>
-                      setSaid(error.message ?? t("gym.programs.clients.daysNotSaved")),
-                    )
-                    .then(reread)
-                }
+                    .mutateAsync({ clientId: client.id, days })
+                    .catch((error: { message?: string }) => {
+                      setDaysSet((d) => ({ ...d, [client.id]: was }));
+                      setSaid(error.message ?? t("gym.programs.clients.daysNotSaved"));
+                    })
+                    .then(reread);
+                }}
               >
                 {DAYS.map((d) => (
                   <ToggleGroupItem

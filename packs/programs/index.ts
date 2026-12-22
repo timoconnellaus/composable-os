@@ -1443,6 +1443,15 @@ export default defineExtension({
       writes: ["programs.client"],
       opens: ["clients", "clientProgram", "clientRefresh", "clientUndo", "clientDid"],
     },
+    // The gym's online programs: how each is offered, when people start and who is on it.
+    online: {
+      label: "Online",
+      block: "programs-builder",
+      export: "OnlineScreen",
+      place: { key: "programs", order: 9 },
+      writes: ["programs.program"],
+      opens: ["onlineList", "onlineStartWaiting", "keyDateSet"],
+    },
     client: {
       label: "Programs",
       block: "programs-coach-client",

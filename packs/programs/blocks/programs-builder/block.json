@@ -35,7 +35,10 @@
     "x.programs.clientProgram",
     "x.programs.clientRefresh",
     "x.programs.clientUndo",
-    "person.create"
+    "person.create",
+    "x.programs.onlineList",
+    "x.programs.onlineStartWaiting",
+    "x.programs.keyDateSet"
   ],
   "files": [
     "program-editor.tsx",
@@ -53,6 +56,7 @@
     "online-builder.tsx",
     "give-program.tsx",
     "clients-screen.tsx",
+    "online-screen.tsx",
     "client-program-palette.tsx",
     "class-session.tsx",
     "class-reorder.tsx",
@@ -102,7 +106,8 @@
     "ui-pressable",
     "ui-kbd",
     "ui-avatar",
-    "ui-side-dock"
+    "ui-side-dock",
+    "ui-radio-group"
   ],
   "packages": {
     "@composable-os/pack-programs": "*"

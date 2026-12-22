@@ -73,6 +73,9 @@ import type {
 } from "../client-tools.ts";
 import { dayKeys, groupName } from "../clients.ts";
 import { MAX_PROGRESSION_LEVELS, progressionEntry } from "../layout.ts";
+import type { StartRule } from "../online.ts";
+import { programsNamedIn } from "../online.ts";
+import type { keyDateSet, onlineList, onlineStartWaiting } from "../online-tools.ts";
 import type {
   assign,
   bankUsage,
@@ -121,11 +124,18 @@ export {
   trainingDays,
 } from "../clients.ts";
 export { EXERCISE_OPTIONS } from "../exercise-options.ts";
+export {
+  type OnlineStarts,
+  programsNamedIn,
+  type StartRule,
+  startRuleOf,
+} from "../online.ts";
 export * from "../training.ts";
 export * from "./builder.ts";
 export * from "./class-builder.ts";
 export * from "./library.ts";
 export * from "./logging.ts";
+export * from "./online.ts";
 export * from "./sheet.ts";
 export type {
   Block,
@@ -203,6 +213,9 @@ export type ProgramsOperations = {
   "x.programs.clientProgram": { kind: "mutation" } & Io<typeof clientProgram>;
   "x.programs.clientRefresh": { kind: "mutation" } & Io<typeof clientRefresh>;
   "x.programs.clientUndo": { kind: "mutation" } & Io<typeof clientUndo>;
+  "x.programs.onlineList": { kind: "query" } & Io<typeof onlineList>;
+  "x.programs.onlineStartWaiting": { kind: "mutation" } & Io<typeof onlineStartWaiting>;
+  "x.programs.keyDateSet": { kind: "mutation" } & Io<typeof keyDateSet>;
   /** A person put on file: a new client who is not on file yet. */
   "person.create": {
     kind: "mutation";
@@ -1629,6 +1642,13 @@ export const PROGRAMS_HOOKS_CALL = {
   useClientProgram: ["x.programs.clientProgram", "record.delete"],
   useClientRefresh: ["x.programs.clientRefresh", "record.delete"],
   useClientUndo: ["x.programs.clientUndo", "x.programs.clientRefresh", "record.delete"],
+  // The gym's online programs (stage 101).
+  useOnlinePrograms: ["x.programs.onlineList"],
+  useOnlineProgram: ["x.programs.onlineList"],
+  useOnlineSettings: ["record.update"],
+  useOnlineStartWaiting: ["x.programs.onlineStartWaiting"],
+  useKeyDateSet: ["x.programs.keyDateSet"],
+  useCoursesOffering: ["record.list"],
 } as const;
 
 type ProgramsReact = {
@@ -2348,6 +2368,80 @@ function allProgramsHooks(
         },
         isPending: undo.isPending || refresh.isPending || remove.isPending,
       };
+    },
+    // The gym's online programs (stage 101, ADR 1350).
+    /** Every online program: its length, when people start, and its people by week. */
+    useOnlinePrograms() {
+      return useQuery(api.query("x.programs.onlineList", {}));
+    },
+    /** One online program, with the people who wait for a date, by name. */
+    useOnlineProgram(programId: string | null) {
+      return useQuery({
+        ...api.query("x.programs.onlineList", { programId: programId ?? "" }),
+        enabled: Boolean(programId),
+      });
+    },
+    /**
+     * When people start an online program, and the program they go on to. A setting of how it is
+     * run, not part of what is published: it holds for whoever gets the program from then on.
+     */
+    useOnlineSettings() {
+      const update = useMutation(api.mutation("record.update"));
+      return {
+        mutateAsync: (input: {
+          programId: string;
+          starts?: "join" | "date" | "rule" | undefined;
+          startsOn?: string | null | undefined;
+          rule?: StartRule | undefined;
+          after?: string | null | undefined;
+        }) =>
+          update.mutateAsync({
+            object: PROGRAM,
+            id: input.programId,
+            values: {
+              ...(input.starts ? { starts: input.starts } : {}),
+              ...(input.startsOn !== undefined ? { startsOn: input.startsOn } : {}),
+              ...(input.rule ? { startRule: input.rule } : {}),
+              ...(input.after !== undefined ? { after: input.after } : {}),
+            },
+          }),
+        isPending: update.isPending,
+      };
+    },
+    /** Starts whoever was waiting for a date and now has it. */
+    useOnlineStartWaiting() {
+      return useMutation(api.mutation("x.programs.onlineStartWaiting"));
+    },
+    /** A date kept for a person by name (Competition); whoever waited for it is started. */
+    useKeyDateSet() {
+      return useMutation(api.mutation("x.programs.keyDateSet"));
+    },
+    /**
+     * The courses that sell each online program (Courses, ADR 1280): a program is sold as the
+     * course whose outline names it. Empty where the host has no Courses.
+     */
+    useCoursesOffering() {
+      const found = useQuery(
+        api.query("record.list", {
+          object: "courses.course",
+          sort: { field: "title", direction: "asc" },
+          limit: 200,
+        }),
+      );
+      const by = new Map<string, { id: string; title: string; price: number | null }[]>();
+      for (const course of found.data?.items ?? []) {
+        for (const programId of programsNamedIn(course.values.outline)) {
+          const list = by.get(programId) ?? [];
+          const price = course.values.price as { amount?: number } | number | null | undefined;
+          list.push({
+            id: course.id,
+            title: String(course.values.title ?? course.title ?? ""),
+            price: typeof price === "number" ? price : (price?.amount ?? null),
+          });
+          by.set(programId, list);
+        }
+      }
+      return { isPending: found.isPending, data: by };
     },
     /** The session number a weekly class runs (Programs' field on it); null runs 1. */
     useSetSeriesSession() {
