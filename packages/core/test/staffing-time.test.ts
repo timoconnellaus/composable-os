@@ -678,18 +678,45 @@ describe("the review's sequences (PR #364)", () => {
       { startsAt: "2026-06-09T13:00", endsAt: "2026-06-09T16:00" },
       who,
     );
-    const results = await Promise.allSettled([
-      time("edit", { id: e.id, breakMinutes: 10 }, who),
-      time("edit", { id: e.id, breakMinutes: 50 }, who),
+    // The first correction has read the entry and is about to write when the second is saved.
+    // Left to race, the two can also land one after the other, where both are rightly saved, so
+    // the test holds the first one's write until the second has landed.
+    let release = () => {};
+    let arrived = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const waiting = new Promise<void>((resolve) => {
+      arrived = resolve;
+    });
+    const held = new Proxy(db, {
+      get(target, key) {
+        const value = Reflect.get(target, key, target);
+        if (typeof value !== "function") return value;
+        if (key !== "batch") return value.bind(target);
+        return async (statements: { sql: string }[]) => {
+          if (statements.some((s) => /update "?core_time_entry/i.test(s.sql))) {
+            arrived();
+            await gate;
+          }
+          return value.call(target, statements);
+        };
+      },
+    });
+    const first = Promise.allSettled([
+      invokeByName(
+        "staffing.time.edit",
+        { id: e.id, breakMinutes: 10 },
+        { ...tool(who), db: held },
+      ) as Promise<Answer>,
     ]);
-    const saved = (await rows(who.id)).find((r) => r.id === e.id)?.break_minutes;
-    const answered = results.flatMap((r) =>
-      r.status === "fulfilled" ? [r.value.entry.breakMinutes] : [],
-    );
-    expect(answered).toEqual([saved]);
-    for (const r of results) {
-      if (r.status === "rejected") expect((r.reason as { code: string }).code).toBe("conflict");
-    }
+    await waiting;
+    const second = await time("edit", { id: e.id, breakMinutes: 50 }, who);
+    release();
+    const [lost] = await first;
+    expect(second.entry.breakMinutes).toBe(50);
+    expect(lost).toMatchObject({ status: "rejected", reason: { code: "conflict" } });
+    expect((await rows(who.id)).find((r) => r.id === e.id)?.break_minutes).toBe(50);
   });
 
   it("an entry against a shift given to someone else since is not corrected as this person's", async () => {
