@@ -719,7 +719,8 @@ function DataTableRowImpl<Row extends { id: string }>({
       {...pointAt({ kind: "record", object, record: row.id, label: title })}
       selectProps={{ className: cn("left-0", STICKY_CELL, STICKY_RING_START) }}
       checkboxProps={{
-        "aria-label": "Select row",
+        // Named for its row, so a screen reader's list of checkboxes says whose each is.
+        "aria-label": `Select ${title}`,
         checked: selected,
         onCheckedChange: () => onToggle(row.id),
         onClick: (event) => event.stopPropagation(),

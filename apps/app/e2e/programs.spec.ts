@@ -684,6 +684,11 @@ async function memberLogsTheirSession(
   const history = memberPage.getByTestId("session-history");
   const past = history.getByTestId("past-session").first();
   await expect(past.getByTestId("sets-done")).toHaveText("1 of 1 sets");
+  // Its date as a reader sees it (the display helper's "8 Feb 2028"), not the stored 2028-02-08.
+  await expect(past.getByRole("button", { name: /Press/ })).toContainText(
+    /\d{1,2} [A-Z][a-z]{2} \d{4}/,
+  );
+  await expect(past).not.toContainText(/\d{4}-\d{2}-\d{2}/);
   await past.getByRole("button", { name: /Press/ }).click();
   const pastSet = past.getByTestId("past-set").first();
   await expect(pastSet.getByTestId("past-set-done")).toHaveText("7 reps @ 20 kg · RPE 8.5");

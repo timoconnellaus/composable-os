@@ -194,7 +194,7 @@ export function ReadStatus({ knowledge, locale }: { knowledge: ReadStatusHooks; 
               type="button"
               variant="outline"
               onClick={() => setOpen(p.id)}
-              aria-label={`Who has read ${p.title ?? "the procedure"}`}
+              aria-label={`Who has read it: ${p.title ?? "the procedure"}`}
             >
               Who has read it
             </Button>
