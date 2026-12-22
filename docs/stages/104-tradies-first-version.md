@@ -162,10 +162,10 @@ missing. A screen counts as done only once it has been used in the running app.
 | --- | --- | --- |
 | The screens drawn (counting, entering a count, differences, finished; the office's list) | Done | `.kim/mockups/trade/crew-app-storeperson-stocktake/` and `stocktakes/` |
 | Stock the host keeps from a ledger, and a count that sets it (`stock`, `stockMoves`) | Part | Stock in several places is built and tested on the branch `timoconnellaus/stock-pack` (stage 105 step 1, ADR 1387, draft pull request 1033): each place holds its own number and a stocktake sets one place. Not reviewed, not merged |
-| A Stock pack: parts, stock places, counts, a stocktake and its differences | Part | The data and the tools are built and tested on the branch `timoconnellaus/stock-pack` (stage 105 step 2, `packs/stockkeeping`): places and who holds each, parts, a stocktake of one place, counts, what is short and over, finishing, and undoing a finish for ten minutes. They run against the real host. No screen exists yet, in the office or on the phone. Not reviewed, not merged |
+| A Stock pack: parts, stock places, counts, a stocktake and its differences | Part | Built and tested on the branch `timoconnellaus/stock-pack` (stage 105 steps 2 and 3, `packs/stockkeeping`, draft pull request 1033): places and who holds each, parts, a stocktake of one place, counts, what is short and over, finishing, undoing a finish for ten minutes, and the office's Stocktakes screen, which has run in the app (a van counted, finished and undone). Missing: a screen for a place's stock and for opening stock at a place (today through the host's operation only), the phone's screens. Not merged |
 | The spec for the pack | Part | Written: [stage 105](105-stock-and-stocktakes.md). The owner has not read it |
 | Counting on site with poor signal | Not done | Settled in the spec: counts are kept on the phone and sent when signal returns. Not built |
-| A fresh security review of the pack | Not done | |
+| A fresh security review of the pack | Part | Done on steps 1 and 2 by an agent that wrote none of it: nothing critical or high, five findings fixed, one known gap recorded in the spec. The Stocktakes screen and one tool were added after it and are not reviewed |
 
 ### What is not programming
 
@@ -440,8 +440,11 @@ Where the branch stands, for whoever builds next.
      not `stock`, which the host keeps for its own permission), on that same branch, pushed.
      Tests: `pnpm cos ext test packs/stockkeeping` and, in `apps/runner`,
      `vitest run --config vitest.node.config.ts test/stockkeeping.test.ts`.
-  2a. Next on that branch: the fresh security review of steps 1 and 2 (stage 105 step 6), then
-     the office's screens (step 3), the phone's (step 4) and counts kept with no signal (step 5).
+  2a. Done on that branch: the security review of steps 1 and 2 and its fixes; the office's
+     Stocktakes screen, run in the app (`e2e/stocktakes.spec.ts`).
+  2b. Next on that branch: CI green on pull request 1033; a second review of what was added
+     after the first (the screen, the `places` tool), then merge; a screen for a place's stock
+     and opening stock; the phone's screens (step 4); counts kept with no signal (step 5).
   3. The new job form typed in by the office, when pull request 964 is on `main` (it was open and
      blocked at 8:40 pm).
   4. For the owner to say: whether a tradie moves their own visit from the phone.
