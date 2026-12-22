@@ -385,6 +385,49 @@ describe("single-use codes (kept as their hash)", () => {
   });
 });
 
+describe("what the review of the pack found (2026-12-22)", () => {
+  it("two batches made without a name in the same minute are two batches", async () => {
+    const id = await liveDiscount({ kind: "amount", amount: 10 });
+    const make = () =>
+      run<{ batch: string; codes: string[] }>(
+        "x.offers.generateCodes",
+        { discountId: id, count: 2 },
+        staff(),
+      );
+    const newsletter = await make();
+    const partner = await make();
+    expect(partner.batch).not.toBe(newsletter.batch);
+    const batches = await run<{ batches: { batch: string; made: number }[] }>(
+      "x.offers.codeBatches",
+      { discountId: id },
+      staff(),
+    );
+    expect(batches.batches.map((b) => b.made)).toEqual([2, 2]);
+    // Voiding the newsletter's leaves the partner's codes working.
+    expect(
+      await run("x.offers.voidBatch", { discountId: id, batch: newsletter.batch }, staff()),
+    ).toEqual({ voided: 2, remaining: 0 });
+    expect((await refusal(buyTicket(newsletter.codes[0]))).message).toBe(NOT_VALID);
+    expect(await buyTicket(partner.codes[0])).toMatchObject({ total: 3_500, discount: 1_000 });
+  });
+
+  it("a discount with no percentage is not made live, and says why", async () => {
+    const draft = await run<{ id: string }>(
+      "x.offers.draftDiscount",
+      { name: unique("Deal"), kind: "percent", code: word("NOPERCENT") },
+      staff(),
+    );
+    const refused = await refusal(
+      run("x.offers.activateDiscount", { discountId: draft.id }, staff()),
+    );
+    expect(refused.message).toMatch(/no percentage/);
+    expect(await stateOf(draft.id)).toBe("draft");
+    await run("x.offers.changeDiscount", { discountId: draft.id, percent: 10 }, staff());
+    await run("x.offers.activateDiscount", { discountId: draft.id }, staff());
+    expect(await stateOf(draft.id)).toBe("active");
+  });
+});
+
 describe("one per person, across addresses (criterion 6, through the pack)", () => {
   it("a per-person code works once for a person, a +tag address counting as the same", async () => {
     const code = word("FRIEND");
