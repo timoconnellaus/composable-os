@@ -30,6 +30,8 @@ import {
   SESSION_PLAN_SCHEMA,
   WARMUP_SCHEMA,
 } from "./layout.ts";
+import { START_RULE_SCHEMA } from "./online.ts";
+import { keyDateSet, onlineList, onlineStartWaiting } from "./online-tools.ts";
 import { PHASE_COLOUR_OPTIONS, PHASE_SEEDS } from "./timetable.ts";
 import {
   assign,
@@ -340,6 +342,42 @@ export default defineExtension({
             "A class program: every class of the week runs session 1, whatever number its " +
             "timetable line names.",
         },
+        // When each person starts an online program (stage 101, ADR 1350). Not part of what is
+        // published: it is a setting of how the program is run, changed on the Online screen.
+        starts: {
+          type: "select",
+          label: "Starts",
+          description:
+            "Online: when each person starts. Their first day (the day they get it), one date " +
+            "for everyone, or so long before or after a date of theirs.",
+          options: [
+            { value: "join", label: "Each person's first day" },
+            { value: "date", label: "On a date" },
+            { value: "rule", label: "Before or after a date" },
+          ],
+        },
+        startsOn: {
+          type: "date",
+          label: "Start date",
+          description: "Online, starting on a date: the day everyone starts.",
+        },
+        startRule: {
+          type: "document",
+          label: "Start rule",
+          description:
+            "Online, starting before or after a date: { n, unit: days|weeks, side: before|after, " +
+            "from: gym|got|finish|own, program?, own?, late: fit|first }. From the day they " +
+            "joined the gym, got the program, finished another program (program), or a date " +
+            "kept for them by name (own, such as Competition).",
+          schema: START_RULE_SCHEMA,
+          maxBytes: 2_048,
+        },
+        after: {
+          type: "relation",
+          label: "Next program",
+          to: "programs.program",
+          description: "Online: the program each person goes on to when they finish this one.",
+        },
         // Reuse (decision 39): the program it was copied from, and whether it is in the library.
         copiedFrom: { type: "relation", label: "Copied from", to: "programs.program" },
         library: {
@@ -455,6 +493,31 @@ export default defineExtension({
       },
       indexes: [["coach"]],
     },
+    // A date kept for a person (stage 101): a competition, a holiday. An online program may start
+    // so long before or after it.
+    keydate: {
+      label: "Date",
+      plural: "Dates",
+      icon: "calendar-heart",
+      titleField: "name",
+      description:
+        "A date kept for a person, by name: a competition, a holiday. An online program may " +
+        "start a number of days or weeks before or after it.",
+      navigation: "none",
+      fields: {
+        name: {
+          type: "text",
+          label: "Name",
+          required: true,
+          description: "What the date is: Competition.",
+        },
+        person: { type: "relation", label: "Person", to: "person", required: true },
+        date: { type: "date", label: "Date", required: true },
+      },
+      unique: [{ fields: ["person", "name"] }],
+      timelineLinks: ["person"],
+      indexes: [["person"]],
+    },
     assignment: {
       label: "Assignment",
       plural: "Assignments",
@@ -522,6 +585,8 @@ export default defineExtension({
           track: "timeline",
           options: [
             { value: "generating", label: "Making sessions" },
+            // An online program that starts from a date the person does not have yet.
+            { value: "waiting", label: "Waiting for a date" },
             { value: "active", label: "Active" },
             { value: "ended", label: "Ended" },
             { value: "cancelled", label: "Cancelled" },
@@ -549,8 +614,14 @@ export default defineExtension({
         initial: "generating",
         moves: [
           { from: "generating", to: "active", by: ["staff"] },
+          { from: "generating", to: "waiting", by: ["staff"] },
           { from: "active", to: "ended", by: ["staff"], final: true },
-          { from: ["generating", "active"], to: "cancelled", by: ["staff"], final: true },
+          {
+            from: ["generating", "waiting", "active"],
+            to: "cancelled",
+            by: ["staff"],
+            final: true,
+          },
         ],
       },
       customer: {
@@ -1315,6 +1386,9 @@ export default defineExtension({
     clientRefresh,
     clientUndo,
     clientDid,
+    onlineList,
+    onlineStartWaiting,
+    keyDateSet,
   },
   // Staff screens in the product's admin (stage 47, ADR 0660), each gated by what it writes or
   // calls: the bank its exercises and the builder its programs (core record writes: any member,

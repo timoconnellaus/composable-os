@@ -58,6 +58,7 @@ import {
   nameTaken,
   sameWritten,
 } from "./library.ts";
+import { onlineStart, type PersonDates, type StartSettings, startSettingsOf } from "./online.ts";
 import { dataOf, layoutOf, PROGRAM_DATA, type ProgramData } from "./program-data.ts";
 import {
   currentOf,
@@ -432,13 +433,24 @@ export const assign = defineTool({
       .object({ assignmentId: z.string(), endDate: z.string() })
       .nullable()
       .describe("The queued program cutShort ended early, and its new last day"),
+    waiting: z
+      .enum(["finish", "own", "gym"])
+      .nullable()
+      .optional()
+      .describe(
+        "An online program that starts from a date this person does not have yet (the other " +
+          "program not finished, no date of that name kept for them): no sessions are made " +
+          "until x.programs.onlineStartWaiting finds the date",
+      ),
   }),
   // Many sessions in one call.
   risk: "bulk-write",
   // Staff, and a coach through the role (stage 79 step 12): their own clients only, the role's
   // limit on assignments (a new one must be about someone they look after).
   permission: "programs:assign",
-  async handler(input, ctx) {
+  async handler(given, ctx) {
+    // An online program's start is worked out below, from the day given.
+    let input = given;
     const program = await ctx.ops.call<RecordShape>("record.get", {
       object: PROGRAM,
       id: input.programId,
@@ -488,7 +500,53 @@ export const assign = defineTool({
     if (startLevel === "test") {
       throw new OpsCallError("invalid_input", TEST_START_PROBLEM.message);
     }
+    // An online program starts when it says (stage 101, ADR 1350): the day they get it (the date
+    // given), one date for everyone, or so long before or after a date of theirs. Someone who
+    // joins part-way begins at the week everyone is on (`fromWeek`).
+    let fromWeek = 1;
     if (online) {
+      const settings = startSettingsOf(program.values);
+      const start =
+        settings.starts === "join"
+          ? { startDate: input.startDate, fromWeek: 1 }
+          : onlineStart(
+              settings,
+              await personDates(ctx, input.personId as string, input.startDate, settings),
+              runWeeks.length,
+            );
+      if ("waiting" in start) {
+        const held = await ctx.ops.call<RecordShape>("record.create", {
+          object: ASSIGNMENT,
+          values: {
+            title: text(version.values.title) ?? program.title ?? "Program",
+            program: input.programId,
+            programVersion: version.version,
+            kind,
+            person: input.personId,
+            startDate: input.startDate,
+            numbered: true,
+            startLevel,
+          },
+        });
+        await ctx.ops.call("record.update", {
+          object: ASSIGNMENT,
+          id: held.id,
+          from: "generating",
+          values: { state: "waiting" },
+        });
+        return {
+          assignmentId: held.id,
+          programVersion: version.version,
+          sessions: 0,
+          startDate: input.startDate,
+          endDate: input.startDate,
+          weekly: false,
+          shortened: null,
+          waiting: start.waiting,
+        };
+      }
+      input = { ...input, startDate: start.startDate };
+      fromWeek = start.fromWeek;
       const total = runWeeks.reduce((n, w) => n + w.sessions.length, 0);
       endDate = addDays(input.startDate, Math.max(0, Math.floor(((total - 1) * 7) / perWeek)));
     }
@@ -605,6 +663,8 @@ export const assign = defineTool({
         number += 1;
         const key = `${assignmentId}:${w + 1}:${position}`;
         if (made.has(key)) return;
+        // Joined part-way (an online program on one date): the weeks gone by are not theirs.
+        if (w + 1 < fromWeek) return;
         const session = withWarmup(written, saved);
         // A queued class program's session: dated by its week's Monday, run on any day of it.
         const dated = weekly
@@ -673,6 +733,68 @@ export const assign = defineTool({
     };
   },
 });
+
+/** The dates of a person an online program's start may count from (stage 101). */
+export async function personDates(
+  ctx: ExtensionContext,
+  personId: string,
+  today: string,
+  settings: StartSettings,
+): Promise<PersonDates> {
+  const rule = settings.rule;
+  const dates: PersonDates = { today };
+  if (!rule) return dates;
+  if (rule.from === "gym") {
+    const person = await ctx.ops.call<{ createdAt?: string | null }>("person.get", {
+      id: personId,
+    });
+    dates.joined = person.createdAt
+      ? dateInZone(new Date(person.createdAt), await gymZone(ctx))
+      : null;
+  }
+  if (rule.from === "own" && rule.own) {
+    const kept = await list(ctx, "programs.keydate", {
+      filter: and(
+        { field: "person", op: "eq", value: personId },
+        { field: "name", op: "eq", value: rule.own },
+      ) as Filter,
+      limit: 1,
+    });
+    dates.own = text(kept.items[0]?.values.date);
+  }
+  if (rule.from === "finish" && rule.program) {
+    // Finished: an assignment of it with no session left to do, on the day the last was marked.
+    const theirs = await list(ctx, ASSIGNMENT, {
+      filter: and(
+        { field: "person", op: "eq", value: personId },
+        { field: "program", op: "eq", value: rule.program },
+        { field: "state", op: "in", value: ["active", "ended"] },
+      ) as Filter,
+      sort: { field: "startDate", direction: "desc" },
+      limit: 5,
+    });
+    const zone = await gymZone(ctx);
+    for (const assignment of theirs.items) {
+      const sessions = await all(
+        ctx,
+        SESSION,
+        { field: "assignment", op: "eq", value: assignment.id },
+        { field: "date", direction: "asc" },
+        2_000,
+      );
+      if (!sessions.items.length) continue;
+      if (sessions.items.some((s) => (text(s.values.state) ?? "planned") === "planned")) continue;
+      const marked = sessions.items
+        .map((s) => text(s.values.completedAt))
+        .filter((at): at is string => Boolean(at))
+        .sort()
+        .at(-1);
+      dates.finished = marked ? dateInZone(new Date(marked), zone) : today;
+      break;
+    }
+  }
+  return dates;
+}
 
 // --- Reading sessions ----------------------------------------------------------------------------
 
@@ -875,6 +997,8 @@ async function withNumbered(
     filter: and(
       { field: "numbered", op: "eq", value: true },
       { field: "state", op: "eq", value: "active" },
+      // One that starts on a later day is not today's yet (stage 101).
+      { field: "startDate", op: "lte", value: day },
       person,
     ) as Filter,
     sort: { field: "startDate", direction: "asc" },
