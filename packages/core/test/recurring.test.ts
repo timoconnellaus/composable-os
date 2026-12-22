@@ -1806,6 +1806,10 @@ describe("a preview of a change, and a weekday swapped for another (stage 102)",
     await expect(
       invoke("recurring.split", { ...split, weekdays: ["tue", "thu"] }, as(now)),
     ).rejects.toMatchObject({ code: "invalid_input" });
+    // A new series that starts before the split would make the leaving day twice: refused.
+    await expect(
+      invoke("recurring.split", { ...split, from: "2028-11-10", confirm: 1 }, as(now)),
+    ).rejects.toMatchObject({ code: "invalid_input", details: { reason: "first_date" } });
     const done = (await invoke("recurring.split", { ...split, confirm: 1 }, as(now))) as {
       id: string;
       made: string;

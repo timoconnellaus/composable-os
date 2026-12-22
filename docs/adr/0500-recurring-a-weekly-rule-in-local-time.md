@@ -181,3 +181,8 @@ the new series', and everything that follows it stays. A record changed by hand 
 times and goes too. A record whose new day is closed, has passed or is before `from` is cancelled
 or removed as a dropped day's is. It previews, counts and is confirmed as `recurring.change` is,
 and is granted and approved as it is (a human-only field among `values` waits for a person).
+The new series' first date must be on or after `from` (refused otherwise, reason `first_date`):
+one that started earlier would make the leaving days a second time beside the records that stay
+with the first series before `from` (the review, 2026-12-22). The operation does not check that
+the new series keeps the old one's other fields; whoever may write the series could change them
+with `record.update` too.

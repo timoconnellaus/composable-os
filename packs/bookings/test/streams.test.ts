@@ -61,6 +61,8 @@ const RECORDS = {
       room: "room_1",
       places: 14,
       state: "active",
+      // It ends: a day split off it ends then too.
+      lastDate: "2031-12-31",
     },
     {
       id: "ser_2",
@@ -240,7 +242,7 @@ describe("streams (test host)", () => {
             room: "The floor",
             roomId: "room_1",
             places: 14,
-            until: null,
+            until: "2031-12-31",
           },
         ],
       },
@@ -357,9 +359,12 @@ describe("streams (test host)", () => {
 
   describe("classTimes: a class's times changed from a date", () => {
     /** The host's recurring.change: a preview refusal per series, then the change. */
-    function changing(booked: Record<string, { action: string; followers: number }[]>) {
+    function changing(
+      booked: Record<string, { action: string; followers: number }[]>,
+      records: typeof RECORDS = RECORDS,
+    ) {
       return createTestHost(bookings, {
-        records: RECORDS,
+        records,
         operations: {
           "recurring.change": (input) => {
             const records = booked[String(input.id)] ?? [];
@@ -485,6 +490,7 @@ describe("streams (test host)", () => {
             places: 14,
             firstDate: "2027-01-04",
             room: "room_1",
+            lastDate: "2031-12-31",
           },
           from: "2027-01-04",
           confirm: 1,
@@ -492,6 +498,63 @@ describe("streams (test host)", () => {
       ]);
       expect(changes(h)).toEqual([]);
       expect(h.calls.some((c) => c.operation === "record.createMany")).toBe(false);
+    });
+
+    it("a day split off keeps the location, capacity and last date of the time it leaves", async () => {
+      // The class's first time is small and in another room: the day leaves the second.
+      const h = changing(
+        {},
+        {
+          ...RECORDS,
+          "bookings.series": [
+            {
+              id: "ser_a",
+              classType: "ct_hips",
+              weekdays: ["tue"],
+              time: "06:00",
+              length: 60,
+              room: "room_1",
+              places: 10,
+              state: "active",
+            },
+            {
+              id: "ser_b",
+              classType: "ct_hips",
+              weekdays: ["mon", "wed"],
+              time: "18:00",
+              length: 60,
+              room: "room_2",
+              places: 30,
+              state: "active",
+              lastDate: "2027-06-30",
+            },
+          ],
+        },
+      );
+      await h.runTool(
+        "classTimes",
+        {
+          classTypeId: "ct_hips",
+          from: "2027-01-04",
+          times: [
+            { id: "ser_a", weekdays: ["tue"], time: "06:00", length: 60 },
+            { id: "ser_b", weekdays: ["wed"], time: "18:00", length: 60 },
+            { weekdays: ["mon"], time: "19:00", length: 60 },
+          ],
+        },
+        { caller: STAFF },
+      );
+      const split = h.calls.find(
+        (c) => c.operation === "recurring.split" && !(c.input as Row).preview,
+      )?.input as { id: string; values: Row };
+      expect(split.id).toBe("ser_b");
+      expect(split.values).toMatchObject({
+        weekdays: ["mon"],
+        time: "19:00",
+        room: "room_2",
+        places: 30,
+        lastDate: "2027-06-30",
+      });
     });
 
     it("with people booked: changes nothing and says how many move and are cancelled, then does it once confirmed", async () => {
@@ -721,6 +784,7 @@ describe("streams (test host)", () => {
             places: 14,
             firstDate: "2030-01-09",
             room: "room_1",
+            lastDate: "2031-12-31",
           },
           from: "2030-01-09",
         },
@@ -795,7 +859,7 @@ describe("streams (test host)", () => {
           { ...input, reason: "Australia Day", confirm: 2 },
           { caller: STAFF },
         ),
-      ).toMatchObject({ result: "closed", id: "clo_new" });
+      ).toEqual({ result: "closed", id: "clo_new", cancelled: { classes: 2, bookings: 6 } });
       expect(h.calls.find((c) => c.operation === "recurring.close")?.input).toEqual({
         object: "bookings.closure",
         values: { name: "Australia Day", fromDate: "2030-01-26", untilDate: "2030-01-28" },

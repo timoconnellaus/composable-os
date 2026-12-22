@@ -115,7 +115,8 @@ export const recurringSplit = defineOperation({
     "changed: refused (rule recurring_preview) with the count, the followers and the records " +
     "with places taken it would move or cancel. Without confirm, a split that moves or cancels " +
     "nothing with places taken is made; any other is refused with the count (rule " +
-    "recurring_confirm): call again with confirm set to it. Returns the series and the one made.",
+    "recurring_confirm): call again with confirm set to it. The new series' first date is on or " +
+    "after from. Returns the series and the one made.",
   input: z.object({
     object: objectName,
     id: recordId,
@@ -160,6 +161,15 @@ export const recurringSplit = defineOperation({
       throw new ValidationError("The new series needs as many weekdays as leave.", {
         reason: "weekdays",
       });
+    }
+    // The new series starts where the split does: one that started earlier would make the leaving
+    // days a second time, beside the records that stay with the first series before `from`.
+    const starts = input.values[object.recurring?.rule.from ?? ""];
+    if (typeof starts !== "string" || (input.from && starts < input.from)) {
+      throw new ValidationError(
+        "The new series needs a first date, on or after the date the split applies from.",
+        { reason: "first_date" },
+      );
     }
     const made = await createRecord(ctx, object, input.values);
     await updateRecord(

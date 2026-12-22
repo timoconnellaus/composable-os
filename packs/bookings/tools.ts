@@ -2022,13 +2022,20 @@ export const classTimes = defineTool({
         fresh.push(row);
         continue;
       }
+      // Its days keep what the time they leave has: its location and capacity unless the call
+      // gives them, its coach, its zone and the date it ends.
       const from = byId.get(step.id)?.values ?? {};
+      const { room: _room, ...own } = made(row);
+      const roomOf = input.roomId !== undefined ? input.roomId : text(from.room);
       step.split = {
         weekdays: days,
         values: {
-          ...made(row),
+          ...own,
+          places: input.places ?? num(from.places) ?? 0,
+          ...(roomOf ? { room: roomOf } : {}),
           ...(text(from.staffMember) ? { staffMember: text(from.staffMember) } : {}),
           ...(text(from.timezone) ? { timezone: text(from.timezone) } : {}),
+          ...(text(from.lastDate) ? { lastDate: text(from.lastDate) } : {}),
         },
       };
     }
@@ -2117,6 +2124,24 @@ export const closeGym = defineTool({
       }
     }
     try {
+      // Asked once more for what it cancels, so the answer says the bookings too; with nobody
+      // booked any more the gym is closed by this call.
+      let bookings = 0;
+      try {
+        const made = await ctx.ops.call<RecordShape>("record.create", { object: CLOSURE, values });
+        return { result: "closed" as const, id: made.id, cancelled: none };
+      } catch (error) {
+        const details = detailsOf(error);
+        if (details.rule !== "recurring_confirm") throw error;
+        bookings =
+          num(details.followers) ??
+          (Array.isArray(details.records)
+            ? (details.records as { followers?: number }[]).reduce(
+                (n, r) => n + (r.followers ?? 0),
+                0,
+              )
+            : 0);
+      }
       const made = await ctx.ops.call<RecordShape>("recurring.close", {
         object: CLOSURE,
         values,
@@ -2125,7 +2150,7 @@ export const closeGym = defineTool({
       return {
         result: "closed" as const,
         id: made.id,
-        cancelled: { classes: input.confirm, bookings: 0 },
+        cancelled: { classes: input.confirm, bookings },
       };
     } catch (error) {
       // Booked or cancelled meanwhile: the count the person confirmed no longer holds.
@@ -2348,6 +2373,8 @@ export const classMove = defineTool({
                   ? { staffMember: text(series.values.staffMember) }
                   : {}),
                 ...(text(series.values.timezone) ? { timezone: text(series.values.timezone) } : {}),
+                // It ends when the weekly class it leaves ends.
+                ...(text(series.values.lastDate) ? { lastDate: text(series.values.lastDate) } : {}),
               },
             },
           }
