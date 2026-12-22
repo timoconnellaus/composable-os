@@ -108,7 +108,7 @@ export function OnlineBuilder({
         onOpenChange={setGiving}
         onGiven={setSaid}
       />
-      <span className="sr-only" aria-live="polite" data-testid="program-given">
+      <span className="sr-only" aria-live="polite" data-cos="part:programs.program.given">
         {said ?? ""}
       </span>
     </>

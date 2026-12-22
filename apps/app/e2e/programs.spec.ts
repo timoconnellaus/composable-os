@@ -186,7 +186,9 @@ test("a coach builds a program, publishes it and assigns it", async ({ page }) =
 
   // Published by the coach (an admin here), then given to the client from the first day offered.
   await publishAndGive(page, builder, clientName);
-  await expect(page.getByTestId("program-given")).toContainText("Assigned version 1: 2 sessions");
+  await expect(byName(page, "part:programs.program.given")).toContainText(
+    "Assigned version 1: 2 sessions",
+  );
 
   const sessions = await op<{ items: { id: string; values: Record<string, unknown> }[] }>(
     page.request,
@@ -507,7 +509,7 @@ test("a coach builds a program for their client, publishes and assigns it, and a
     await coach.page.reload();
     await expect(builder.getByTestId("class-card").first()).toContainText(rowName);
     await publishAndGive(coach.page, builder, clientName);
-    await expect(coach.page.getByTestId("program-given")).toContainText(
+    await expect(byName(coach.page, "part:programs.program.given")).toContainText(
       "Assigned version 1: 1 session",
     );
     await watch.settled();

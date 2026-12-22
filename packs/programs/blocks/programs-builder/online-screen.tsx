@@ -18,6 +18,7 @@ import {
 import { t } from "@composable-os/pack-programs/messages";
 import { PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Alert, AlertDescription } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import {
   Dialog,
@@ -252,14 +253,12 @@ export function OnlineScreen({ programs }: { programs: OnlineHooks }) {
                 }}
               >
                 {(["join", "date", "rule"] as const).map((v) => (
-                  <label
-                    key={v}
-                    htmlFor={`online-starts-${v}`}
-                    className="flex cursor-pointer items-center gap-2 text-sm"
-                  >
+                  <Field key={v} orientation="horizontal">
                     <RadioGroupItem id={`online-starts-${v}`} value={v} />
-                    {t(`gym.programs.online.starts.${v}`)}
-                  </label>
+                    <FieldLabel htmlFor={`online-starts-${v}`} className="font-normal">
+                      {t(`gym.programs.online.starts.${v}`)}
+                    </FieldLabel>
+                  </Field>
                 ))}
               </RadioGroup>
               {program.starts === "rule" ? (
@@ -410,12 +409,12 @@ export function OnlineScreen({ programs }: { programs: OnlineHooks }) {
         }}
       />
       {said ? (
-        <div
-          className="fixed right-6 bottom-6 z-30 rounded-lg border border-border bg-background px-5 py-4 text-sm font-medium shadow-lg phone:inset-x-4 phone:right-4"
-          role="alert"
+        <Alert
+          variant="destructive"
+          className="fixed right-6 bottom-6 z-30 w-auto bg-background shadow-lg phone:inset-x-4 phone:right-4"
         >
-          {said}
-        </div>
+          <AlertDescription>{said}</AlertDescription>
+        </Alert>
       ) : null}
     </SideDock>
   );

@@ -22,6 +22,7 @@ import {
 import { t } from "@composable-os/pack-programs/messages";
 import { useRef, useState } from "react";
 import { DropdownMenuItem, DropdownMenuSeparator } from "../ui-dropdown-menu/dropdown-menu.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { type GiveHooks, GiveProgram } from "./give-program.tsx";
 import {
@@ -131,11 +132,9 @@ export function ClientBuilder({
           ),
         aside:
           status || people.length > 1 || notUpdated ? (
-            <span className="flex items-center gap-3">
+            <div className="flex items-center gap-3">
               {notUpdated ? (
-                <span role="alert" className="text-sm text-destructive">
-                  {t("gym.programs.clients.sessionsNotUpdated")}
-                </span>
+                <FieldError>{t("gym.programs.clients.sessionsNotUpdated")}</FieldError>
               ) : null}
               {status ? (
                 <span className="text-sm text-foreground" data-cos="part:programs.client.status">
@@ -158,7 +157,7 @@ export function ClientBuilder({
                   ))}
                 </ToggleGroup>
               ) : null}
-            </span>
+            </div>
           ) : null,
         menu: onTrash ? (
           <DropdownMenuItem variant="destructive" onSelect={onTrash}>
@@ -210,7 +209,7 @@ export function ClientBuilder({
           onGiven={setSaid}
         />
       )}
-      <span className="sr-only" aria-live="polite" data-testid="program-given">
+      <span className="sr-only" aria-live="polite" data-cos="part:programs.program.given">
         {said ?? ""}
       </span>
     </>
