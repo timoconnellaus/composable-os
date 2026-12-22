@@ -1462,6 +1462,8 @@ command, which can overwrite but never read, and opened only into that client's 
 The one hostname of a host that serves many clients where every gatekeeper's OAuth redirects and
 webhooks arrive (`COS_CALLBACK_HOSTNAME`), no client's. What a callback carries is checked by the
 gatekeeper against what that client's connection stored, so it can only reach that connection.
+Which client's gatekeeper is asked is named by the callback's state, with a MAC under that client's
+own secret (`CALLBACK_STATE_SECRET`, ADR 1600); the name routes and authorises nothing.
 
 **Fleet's domain** (stage 66; ADRs 0618, 0619)
 The domain a fleet deployment's own hostnames are under (`composableos.app` for live): each
