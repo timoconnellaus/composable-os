@@ -229,3 +229,7 @@ reviewed.
 - **Step 9** — built — commit 4543b1e1e — `closeGym`, `openGym`, closed days, Undo, the location filter, the phone's strip; real-host test in 3f3e29703
 
 - **Step 10** — built — commit 225055ab0 — The stream on a member's bookings; the chosen colour's tick and ring, dark ink on light colours
+
+- **Step 11** — built — commit 1b17375b3 — `recurring.split` on the platform (ADR 0500 amended); `classMove` and `classTimes` use it, so one day's time changed on a class that is on several days keeps its bookings; core and real-host tests
+
+- **Step 12** — built — commit 0d2c84435 — An empty half hour of the calendar adds a class there; Undo after a class moved every week and after a class's saved change; the browser check presses a slot at 1024 and 390
