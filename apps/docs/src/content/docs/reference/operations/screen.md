@@ -161,6 +161,7 @@ No fields.
 | `views[].description` | string or null | yes |   |   |
 | `views[].selfSelect` | boolean | yes |   | The screen may choose it itself, from its remote |
 | `views[].over` | boolean | yes |   | It may run over the view a screen shows (a timer) |
+| `now` | string | yes |   | The host's time: a timer started or paused from here is timed by it, as a screen's is |
 
 ## screen.pair
 

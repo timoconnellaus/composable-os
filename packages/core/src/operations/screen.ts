@@ -607,6 +607,9 @@ export const screenList = defineOperation({
       }),
     ),
     views: z.array(viewOut),
+    now: z
+      .string()
+      .describe("The host's time: a timer started or paused from here is timed by it, as a screen's is"),
   }),
   permission: "screens:control",
   risk: "read",
@@ -635,6 +638,7 @@ export const screenList = defineOperation({
       });
     }
     return {
+      now: ctx.now,
       screens,
       views: views.map((v) => ({
         key: v.key,
