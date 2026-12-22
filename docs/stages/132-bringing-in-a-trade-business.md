@@ -113,14 +113,13 @@ runs (1 to 200 letters, digits or `._:-`). A row names another file's row by tha
 | `urgent` | optional | `yes` or `no` |
 | `description` | optional | |
 | `order_number` | optional | The ordering business's work order number; needs `business_key` |
-| `received` | optional | The date it came in (`YYYY-MM-DD`). Empty: the day of the import |
 
 ### `work-types.csv`
 
 | Column | | What |
 | --- | --- | --- |
 | `name` | required | Also its key: a type of work of that name is used, else one is added |
-| `minutes` | optional | The usual length, 15 to 600. Empty: 60 |
+| `minutes` | optional | The usual length, 15 to 1440. Empty: 60 |
 | `pricing` | optional | `callout`, `fixed` or `quote` |
 
 ### `parts.csv`
@@ -130,7 +129,7 @@ runs (1 to 200 letters, digits or `._:-`). A row names another file's row by tha
 | `key` | required | |
 | `name` | required | |
 | `code` | optional | The business's or the supplier's part number |
-| `unit` | optional | `each`, `m`, `box`, `roll` |
+| `unit` | optional | Any words: `each`, `m`, `box`, `roll` |
 
 ## The command
 
@@ -140,7 +139,9 @@ cos jobs import ./export --host https://admin.example.com --apply      # writes
 ```
 
 It is a dry run unless `--apply`, as the roster import is. `--email` works as for content. It exits
-0 when the folder went through, 1 on a problem (nothing written) and 2 on a wrong command line.
+0 when every row went through, 1 on a problem found before writing (nothing written), 2 on a wrong
+command line, and 3 when it wrote and some rows were left: a conflict, a customer who may be on
+file, or a row whose parent was refused. The report lists each.
 
 1. **Reads the folder and checks it,** before anyone signs in: every column, every value, every
    key named by another file. Each problem names its file and line (`sites.csv:14`), never a
@@ -169,8 +170,9 @@ and skipped, then lists each row that is not new or unchanged with its line and 
 A new customer goes through the host's check for someone already on file, the same check the New
 job form uses:
 
-- **The same email as someone on file:** the row is that person. Their key is recorded; nothing of
-  theirs is overwritten, and a mobile they did not have is added.
+- **The same email as someone on file:** the row is that person. Their key is recorded and nothing
+  they have is changed; a mobile they did not have is added. This is a choice of this plan: the
+  New job form is refused in the same case and the office picks the person.
 - **The same mobile or the same name:** reported as "may already be on file" with the line, and
   not written. The person running it decides: `customers.csv` takes one more optional column,
   `same_as` (`new`, or the id the report printed), and the next run does as it says.
@@ -193,7 +195,9 @@ emails at `example.com`).
 
 Reused as it is: the import door's sign-in, host client and record writer
 (`packages/create-composable-os/src/import-door/`), `record.import` (keys, dry run, conflicts) for
-sites, jobs, visit types and parts, and the duplicate check. A parts list can already come in
+sites, visit types and parts, and the duplicate check. A row may name a row this run has not
+written yet: `record.import` leaves that check to the write (`checkReferences: false`), as the
+courses import relies on. A parts list can already come in
 from a CSV file on the Parts page (the host's import for any pack's records); `parts.csv` here is
 the same list with a key, so a second run updates it.
 
@@ -204,20 +208,25 @@ Missing, and platform work (ADR 0405: never a workaround in the command):
    Needed: people and organisations through the import door with a source key, a dry run, the
    duplicate check's answer for each row, and conflicts left alone. This is the first build step
    and wants an ADR.
-2. **A relation to a row of the same run.** A site names its customer and a job its site by key;
-   the dry run must accept a key that this run will make. The content import does this for
-   pictures; confirm it holds for relations (`record.import`'s reference check can be left to the
-   write).
-3. **A job made at its first stage with its request key,** as `enquire` makes one, so an imported
-   job behaves as a typed one (stage rules, the waiting list on the Schedule). Either
-   `record.import` on `jobs.job` gives that, or the import calls `enquire` with the key as its
-   request id. To be settled in step 1 by reading both.
+2. **A job written by key.** `record.import` cannot write a job as the office's form does: a
+   job's type of work, its way to price and its request key are read-only to a person's write,
+   and only `enquire` sets them. `enquire` in turn has no import key, no update and no conflict
+   answer; sent again, it only finds the job. Needed: a keyed write of a job in the Jobs pack (a
+   tool the command calls, in the pack, never the database) that makes it at its first stage as
+   `enquire` does, updates it only while it is still as the import left it, and answers a
+   conflict otherwise.
+3. **A job the office has worked on is left alone.** `record.import` compares only the fields the
+   import wrote, so a job that has since been booked or moved on a stage would still take an
+   update. The keyed write of item 2 refuses to change a job with a visit, or one past its first
+   stage, and says so.
+4. **The day a job came in.** A job has no field for it; the host sets when the record was made.
+   Not in the file format until a job has one.
 
 ## Build steps
 
 | # | Step | Needs |
 | --- | --- | --- |
-| 1 | People and organisations through the import door, by key (the ADR, the operation, its tests on the real host) | this plan agreed |
+| 1 | People and organisations through the import door, by key, and a job written by key in the Jobs pack (the ADR, the operations, their tests on the real host) | this plan agreed |
 | 2 | The folder's reader and checker, with the made-up folder and a test for every refusal | nothing |
 | 3 | `cos jobs import`: dry run and report, for work types, businesses, customers, sites, jobs and parts | 1, 2 |
 | 4 | `--apply`, a second run, conflicts, a customer already on file and `same_as` | 3 |

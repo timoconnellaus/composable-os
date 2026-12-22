@@ -2,7 +2,8 @@
 // (`/s/rostering/hours`): the office sets a person's usual hours with Thursday at TAFE; next week
 // reads 32 hours with Thursday "At TAFE"; hours on that Thursday warn first and go ahead with
 // "Add anyway", for that week only; Undo puts the TAFE day back; and the office's Schedule says
-// the tradie's crew does not work that Thursday. All text is fixture text.
+// the tradie's crew does not work that Thursday, on the week and, with a visit booked, on the Day.
+// All text is fixture text.
 import { type APIRequestContext, expect, test } from "@playwright/test";
 import { installShipped, staffAccount, unique } from "./helpers.ts";
 
