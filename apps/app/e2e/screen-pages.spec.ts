@@ -1,9 +1,11 @@
 // The pages of the packs' screens, at a desk's width and a phone's (2026-12-11): one title per
 // page (a screen drawn from its design brings its own header, and the page then draws none), and
 // the exercise bank fits a phone: its filters wrap inside the page, nothing scrolls sideways, and
-// each row is one block of text on a phone and lines up in columns on a desk.
+// each row is one block of text on a phone and lines up in columns on a desk. Two screens that ran
+// past a phone's right edge once they held something (2026-12-22) stay inside it: the class list's
+// choice of today's classes, and the slide editor.
 import { expect, type Page, test } from "@playwright/test";
-import { expectNoHorizontalScroll, isPhone, open, unique } from "./helpers.ts";
+import { expectNoHorizontalScroll, installShipped, isPhone, open, unique } from "./helpers.ts";
 
 async function op<T>(page: Page, name: string, input: unknown): Promise<T> {
   const response = await page.request.post(`/api/v1/op/${name}`, {
@@ -171,4 +173,52 @@ test("the exercise bank fits a phone and lines up on a desk", { tag: "@phone" },
     const seconds = new Set(boxes.map((row) => Math.round(row.kids[1]?.left ?? -1)));
     expect(seconds.size).toBe(1);
   }
+});
+
+test("today's classes to choose a list from fit a phone", { tag: "@phone" }, async ({ page }) => {
+  await op(page, "extension.install", { id: "bookings", shipped: true }).catch(() => undefined);
+  // A class a minute from now, so it is one of today's. Today is the browser's day: in the minute
+  // before midnight the class would be tomorrow's, and there is nothing to look at.
+  const startsAt = new Date(Date.now() + 60_000);
+  test.skip(startsAt.getDate() !== new Date().getDate(), "the class would start tomorrow");
+  const name = unique("Handstands and ring strength for beginners ");
+  const classType = await op<{ id: string }>(page, "record.create", {
+    object: "bookings.classtype",
+    values: { name },
+  });
+  await op(page, "record.create", {
+    object: "bookings.class",
+    values: {
+      classType: classType.id,
+      startsAt: startsAt.toISOString(),
+      endsAt: new Date(startsAt.getTime() + 3_600_000).toISOString(),
+      timezone: "UTC",
+      places: 6,
+    },
+  });
+  await open(page, "/s/bookings/classList");
+  const row = page.getByRole("button", { name: new RegExp(name) });
+  await expect(row).toBeVisible();
+  // The long name wraps inside its row: the row, and how many are booked, stay on the screen.
+  const width = page.viewportSize()?.width ?? 1280;
+  const box = await row.boundingBox();
+  expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
+  await expect(row.getByText("0 booked")).toBeInViewport();
+  if (isPhone(page)) expect(box?.height).toBeGreaterThanOrEqual(44);
+  await expectBodyFits(page);
+});
+
+test("the slide editor fits a phone", { tag: "@phone" }, async ({ page }) => {
+  await installShipped(page.request, "signage");
+  await open(page, "/s/signage/slides");
+  await page.getByRole("button", { name: "Add a slide" }).click();
+  const editor = page.getByRole("form", { name: "New slide" });
+  await expect(editor).toBeVisible();
+  // The HTML box holds lines longer than a phone is wide: they wrap inside it.
+  const width = page.viewportSize()?.width ?? 1280;
+  for (const part of [editor, editor.getByLabel("HTML"), page.getByLabel("Search slides")]) {
+    const box = await part.boundingBox();
+    expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
+  }
+  await expectBodyFits(page);
 });
