@@ -92,6 +92,72 @@ No fields.
 | `matches[].candidates[].archived` | boolean | yes |   | Archived in the books: chosen only by a person |
 | `matches[].createdAt` | string | yes |   |   |
 
+## accounting.issues
+
+What needs a person before the books are right, as counts: entries held (by reason), entries waiting for a day to be approved, entries whose outcome is unknown, customers waiting to be matched to a contact, and payments the books show that nobody recorded here. Reads only this business's own record; the books are not called.
+
+|  |  |
+| --- | --- |
+| Permission | `accounting:manage` |
+| Risk | `read` |
+| Audiences | `staff` |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `held` | array of object | yes |   |   |
+| `held[].code` | string or null | yes |   |   |
+| `held[].count` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `awaitingApproval` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `unknown` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `contactsToMatch` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `paidInBooks` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+
+## accounting.log
+
+What was sent to the books and what waits: one entry per daily summary, payout, customer, invoice, payment, credit note and refund, newest day first, with its state, the books' record once sent, why it waits when it does, and its lines exactly as sent. Filter by state or by day. Reads only this business's own record; the books are not called.
+
+|  |  |
+| --- | --- |
+| Permission | `accounting:manage` |
+| Risk | `read` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `state` | `"awaiting_approval"`, `"queued"`, `"sending"`, `"sent"`, `"retrying"`, `"held"`, `"unknown"`, `"skipped"` |   |   |   |
+| `from` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | First day (YYYY-MM-DD) |
+| `to` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Last day (YYYY-MM-DD) |
+| `limit` | integer |   | ≥ 1, ≤ 200, default `50` |   |
+| `offset` | integer |   | ≥ 0, ≤ 100000, default `0` |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `entries` | array of object | yes |   |   |
+| `entries[].id` | string | yes |   |   |
+| `entries[].kind` | string | yes |   | summary, transfer, contact, invoice, credit_note, payment, refund |
+| `entries[].reference` | string | yes |   | The reference the entry carries in the books |
+| `entries[].day` | string | yes |   | The day it is dated in the books (YYYY-MM-DD) |
+| `entries[].amount` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | In the currency's minor unit (cents) |
+| `entries[].state` | `"awaiting_approval"`, `"queued"`, `"sending"`, `"sent"`, `"retrying"`, `"held"`, `"unknown"`, `"skipped"` | yes |   |   |
+| `entries[].problem` | object or null | yes |   | Why it waits, when it does |
+| `entries[].problem.code` | string or null | yes |   |   |
+| `entries[].problem.text` | string or null | yes |   |   |
+| `entries[].booksRef` | string or null | yes |   | The books' own record, once sent |
+| `entries[].sentAt` | string or null | yes |   |   |
+| `entries[].skipReason` | string or null | yes |   |   |
+| `entries[].lines` | array of any | yes |   | Exactly what was sent, or will be |
+| `more` | boolean | yes |   |   |
+
 ## accounting.map.clear
 
 Forget which books account or tax rate one kind of host money goes to. Entries not yet sent that need it are held until it is mapped again; nothing sent changes. A person only.
@@ -151,6 +217,28 @@ Choose which of the books' accounts (or, for a tax code, which tax rate) one kin
 | `row.booksName` | string | yes |   |   |
 | `row.setBy` | string | yes |   |   |
 | `row.setAt` | string | yes |   |   |
+
+## accounting.options
+
+The books' own lists, read live from the connected books: their name, currency and lock date, their accounts and their tax rates, for choosing where each kind of money goes. Nothing is written. Fails when no books are connected or they cannot be reached.
+
+|  |  |
+| --- | --- |
+| Permission | `accounting:manage` |
+| Risk | `read` |
+| Audiences | `staff` |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `books` | any | yes |   | Name, base currency and lock date, as the books give them |
+| `accounts` | array of any | yes |   |   |
+| `taxRates` | array of any | yes |   |   |
 
 ## accounting.paidInBooks.list
 

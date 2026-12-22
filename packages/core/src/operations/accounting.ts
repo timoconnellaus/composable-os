@@ -1233,6 +1233,221 @@ export const accountingPaidInBooksResolve = defineOperation({
   },
 });
 
+const logState = z.enum([
+  "awaiting_approval",
+  "queued",
+  "sending",
+  "sent",
+  "retrying",
+  "held",
+  "unknown",
+  "skipped",
+]);
+
+const logEntry = z.object({
+  id: z.string(),
+  kind: z.string().describe("summary, transfer, contact, invoice, credit_note, payment, refund"),
+  reference: z.string().describe("The reference the entry carries in the books"),
+  day: z.string().describe("The day it is dated in the books (YYYY-MM-DD)"),
+  amount: z.number().int().describe("In the currency's minor unit (cents)"),
+  state: logState,
+  problem: z
+    .object({ code: z.string().nullable(), text: z.string().nullable() })
+    .nullable()
+    .describe("Why it waits, when it does"),
+  booksRef: z.string().nullable().describe("The books' own record, once sent"),
+  sentAt: z.string().nullable(),
+  skipReason: z.string().nullable(),
+  lines: z.array(z.unknown()).describe("Exactly what was sent, or will be"),
+});
+
+export const accountingLog = defineOperation({
+  name: "accounting.log",
+  description:
+    "What was sent to the books and what waits: one entry per daily summary, payout, customer, " +
+    "invoice, payment, credit note and refund, newest day first, with its state, the books' " +
+    "record once sent, why it waits when it does, and its lines exactly as sent. Filter by state " +
+    "or by day. Reads only this business's own record; the books are not called.",
+  input: z.object({
+    state: logState.optional(),
+    from: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional()
+      .describe("First day (YYYY-MM-DD)"),
+    to: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional()
+      .describe("Last day (YYYY-MM-DD)"),
+    limit: z.number().int().min(1).max(200).default(50),
+    offset: z.number().int().min(0).max(100_000).default(0),
+  }),
+  output: z.object({ entries: z.array(logEntry), more: z.boolean() }),
+  permission: "accounting:manage",
+  risk: "read",
+  mcp: { idempotent: true },
+  async handler(input, ctx) {
+    const settings = await loadAccountingSettings(ctx.db);
+    if (!settings.connectionId) return { entries: [], more: false };
+    let query = ctx.db
+      .selectFrom("core_accounting_post")
+      .select([
+        "id",
+        "kind",
+        "reference",
+        "carries_date",
+        "amount",
+        "state",
+        "error_code",
+        "error_text",
+        "books_ref",
+        "sent_at",
+        "skip_reason",
+        "lines",
+      ])
+      .where("connection_id", "=", settings.connectionId)
+      .orderBy("carries_date", "desc")
+      .orderBy("created_at", "desc")
+      .orderBy("id")
+      .limit(input.limit + 1)
+      .offset(input.offset);
+    if (input.state) query = query.where("state", "=", input.state);
+    if (input.from) query = query.where("carries_date", ">=", input.from);
+    if (input.to) query = query.where("carries_date", "<=", input.to);
+    const rows = await query.execute();
+    const instant = (value: unknown) =>
+      value === null || value === undefined ? null : new Date(value as string).toISOString();
+    return {
+      entries: rows.slice(0, input.limit).map((row) => {
+        const lines = jsonColumn(row.lines);
+        return {
+          id: row.id,
+          kind: row.kind,
+          reference: row.reference,
+          day: String(row.carries_date).slice(0, 10),
+          amount: Number(row.amount),
+          state: row.state,
+          problem:
+            row.state === "sent" || row.state === "skipped" || (!row.error_code && !row.error_text)
+              ? null
+              : { code: row.error_code ?? null, text: row.error_text ?? null },
+          booksRef: row.books_ref ?? null,
+          sentAt: instant(row.sent_at),
+          skipReason: row.skip_reason ?? null,
+          lines: Array.isArray(lines) ? lines : [],
+        };
+      }),
+      more: rows.length > input.limit,
+    };
+  },
+});
+
+export const accountingIssues = defineOperation({
+  name: "accounting.issues",
+  description:
+    "What needs a person before the books are right, as counts: entries held (by reason), " +
+    "entries waiting for a day to be approved, entries whose outcome is unknown, customers " +
+    "waiting to be matched to a contact, and payments the books show that nobody recorded " +
+    "here. Reads only this business's own record; the books are not called.",
+  input: z.object({}),
+  output: z.object({
+    held: z.array(z.object({ code: z.string().nullable(), count: z.number().int() })),
+    awaitingApproval: z.number().int(),
+    unknown: z.number().int(),
+    contactsToMatch: z.number().int(),
+    paidInBooks: z.number().int(),
+  }),
+  permission: "accounting:manage",
+  risk: "read",
+  mcp: { idempotent: true },
+  async handler(_input, ctx) {
+    const settings = await loadAccountingSettings(ctx.db);
+    const none = { held: [], awaitingApproval: 0, unknown: 0, contactsToMatch: 0, paidInBooks: 0 };
+    if (!settings.connectionId) return none;
+    const connectionId = settings.connectionId;
+    const posts = await ctx.db
+      .selectFrom("core_accounting_post")
+      .select(["state", "error_code"])
+      .select((eb) => eb.fn.countAll<number>().as("count"))
+      .where("connection_id", "=", connectionId)
+      .where("state", "in", ["held", "awaiting_approval", "unknown"])
+      .groupBy(["state", "error_code"])
+      .execute();
+    const count = async (table: "core_accounting_match" | "core_accounting_readback") =>
+      Number(
+        (
+          await ctx.db
+            .selectFrom(table)
+            .select((eb) => eb.fn.countAll<number>().as("count"))
+            .where("connection_id", "=", connectionId)
+            .where("state", "=", "open")
+            .executeTakeFirst()
+        )?.count ?? 0,
+      );
+    const total = (state: string) =>
+      posts.filter((p) => p.state === state).reduce((sum, p) => sum + Number(p.count), 0);
+    return {
+      held: posts
+        .filter((p) => p.state === "held")
+        .map((p) => ({ code: p.error_code ?? null, count: Number(p.count) })),
+      awaitingApproval: total("awaiting_approval"),
+      unknown: total("unknown"),
+      contactsToMatch: await count("core_accounting_match"),
+      paidInBooks: await count("core_accounting_readback"),
+    };
+  },
+});
+
+export const accountingOptions = defineOperation({
+  name: "accounting.options",
+  description:
+    "The books' own lists, read live from the connected books: their name, currency and lock " +
+    "date, their accounts and their tax rates, for choosing where each kind of money goes. " +
+    "Nothing is written. Fails when no books are connected or they cannot be reached.",
+  input: z.object({}),
+  output: z.object({
+    books: z.unknown().describe("Name, base currency and lock date, as the books give them"),
+    accounts: z.array(z.unknown()),
+    taxRates: z.array(z.unknown()),
+  }),
+  permission: "accounting:manage",
+  risk: "read",
+  async handler(_input, ctx) {
+    const settings = await loadAccountingSettings(ctx.db);
+    const call = ctx.integrations?.callAsHost?.bind(ctx.integrations);
+    if (!call || !settings.connectionId || !settings.resource) {
+      throw new ConflictError("No books are connected", { rule: "accounting_no_books" });
+    }
+    const { connectionId, resource } = settings;
+    const ask = async (method: string) => {
+      const result = await call({
+        connectionId,
+        resource,
+        method,
+        args: [],
+        purpose: "accounting",
+      });
+      if ((result.failed?.length ?? 0) > 0 || (result.denied?.length ?? 0) > 0) {
+        throw new ConflictError("The books could not be read just now", {
+          rule: "accounting_books_unreachable",
+        });
+      }
+      return result.value;
+    };
+    const [books, accounts, taxRates] = [
+      await ask("describeBooks"),
+      await ask("listAccounts"),
+      await ask("listTaxRates"),
+    ];
+    return {
+      books: books ?? null,
+      accounts: Array.isArray(accounts) ? accounts : [],
+      taxRates: Array.isArray(taxRates) ? taxRates : [],
+    };
+  },
+});
+
 export const accountingOperations = [
   accountingSettingsGet,
   accountingSettingsUpdate,
@@ -1246,4 +1461,7 @@ export const accountingOperations = [
   accountingVoidRequest,
   accountingPaidInBooksList,
   accountingPaidInBooksResolve,
+  accountingLog,
+  accountingIssues,
+  accountingOptions,
 ] as const;

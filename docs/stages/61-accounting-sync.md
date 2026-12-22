@@ -103,7 +103,8 @@ steps 1 to 4 and 8; summaries wait for stage 52, documents for stage 35.
   a person chooses when only a name is alike (decision 8, `accounting.contacts.pending`,
   `accounting.contact.match`); `accounting.void.request` (always waits in Approvals); paid in
   the books (decision 5, migration 1960 in place of 1331, `accounting/readback.ts`,
-  `accounting.paidInBooks.list` and `.resolve`). Left: updating a linked contact, the merged
+  `accounting.paidInBooks.list` and `.resolve`); step 7's reads (`accounting.log`,
+  `accounting.issues`, `accounting.options`). Left: updating a linked contact, the merged
   contact case, telling payments staff of a payment in the books (the invoice page and the daily
   digest), and a line's category from a price-list item
   (stage 35 leaves `source_category` empty, so every line goes to `invoice_default`).

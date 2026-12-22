@@ -48,7 +48,7 @@ Branch `cloud/s9-xero-fake`, from `main`. No Xero account was made, connected or
 
 ## Second pull request, branch `cloud/s9-xero-fake-2` (from `cloud/s9-xero-fake`)
 
-Built, each with a test in `apps/runner/test/accounting-documents.test.ts` (6 tests):
+Built, each with a test in `apps/runner/test/accounting-documents.test.ts` (7 tests):
 
 - **A customer the books already hold** (decision 8): one contact with the same tax number or
   email is linked; contacts alike only by name wait for a person (`accounting.contacts.pending`,
@@ -63,8 +63,9 @@ Built, each with a test in `apps/runner/test/accounting-documents.test.ts` (6 te
 
 Not built, in this order:
 
-1. The two Accounts screens from the mock-ups, with `accounting.options`, `accounting.log` and
-   `accounting.issues`. The pages need the mock-ups agreed first (AGENTS.md, Screens).
+1. The two Accounts screens from the mock-ups. Their reads are built and tested
+   (`accounting.log`, `accounting.issues`, `accounting.options`); the pages themselves need the
+   mock-ups agreed first (AGENTS.md, Screens).
 2. Telling payments staff of a payment in the books: the line on the invoice page and the daily
    digest. The one press that opens `invoice.recordPayment` filled in belongs to the screen.
 3. Stage 61 step 5: daily card-sales summaries and payouts.

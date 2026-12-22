@@ -390,3 +390,33 @@ describe("an invoice paid in the books", () => {
     expect(payments2.map((r) => r.reference)).toEqual([null]);
   });
 });
+
+describe("the Accounts pages' reads", () => {
+  it("list what was sent and what waits, count what needs a person, and read the books' lists", async () => {
+    const log = await op<{
+      entries: { kind: string; state: string; booksRef: string | null; lines: unknown[] }[];
+    }>("accounting.log", { state: "sent", limit: 200 }, b.admin);
+    expect(log.entries.length).toBeGreaterThan(0);
+    expect(log.entries.every((e) => e.state === "sent" && e.booksRef !== null)).toBe(true);
+    expect(log.entries.some((e) => e.kind === "invoice" && e.lines.length > 0)).toBe(true);
+
+    const issues = await op<{
+      held: { code: string | null; count: number }[];
+      contactsToMatch: number;
+      paidInBooks: number;
+    }>("accounting.issues", {}, b.admin);
+    const open = await rawSql.all<{ n: number }>(
+      "SELECT count(*) AS n FROM core_accounting_readback WHERE state = 'open'",
+    );
+    expect(issues.paidInBooks).toBe(Number(open[0]?.n));
+    expect(issues.contactsToMatch).toBe(0);
+
+    const options = await op<{ accounts: { ref: string }[]; taxRates: unknown[] }>(
+      "accounting.options",
+      {},
+      b.admin,
+    );
+    expect(options.accounts.map((a) => a.ref)).toContain("acc-sales");
+    expect(options.taxRates.length).toBeGreaterThan(0);
+  });
+});
