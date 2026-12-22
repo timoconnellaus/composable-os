@@ -8,6 +8,8 @@ import { type CrmDb, flag } from "@composable-os/db";
 import { type JourneySignalSpec, journeySignalFires, validateManifest } from "@composable-os/sdk";
 import type { Compilable, CompiledQuery } from "kysely";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { recordEventChange } from "../src/automations/events.ts";
+import { messageObjects, recordTriggerSource } from "../src/automations/sources.ts";
 import {
   type ActingUser,
   applyPlan,
@@ -428,6 +430,108 @@ describe("a signal that is no longer declared, and a dropped object", () => {
     await applyPlan((statements) => db.batch(statements), plan);
     await refreshSchemaRegistry(db.query);
     expect(await mine()).toEqual(["joined"]);
+  });
+});
+
+describe("a signal starts automations that wait for one (ADR 1370, amended)", () => {
+  const waiting = (id: string, signalIds?: string[], includeBulk = false) =>
+    ({
+      id,
+      extensionId: id.split(".")[0] as string,
+      key: id.split(".")[1] as string,
+      commit: "c",
+      spec: {
+        label: id,
+        description: id,
+        steps: [{ name: "s" }],
+        trigger: {
+          type: "signal",
+          ...(signalIds ? { signals: signalIds } : {}),
+          ...(includeBulk ? { includeBulk } : {}),
+        },
+      },
+    }) as never;
+  const origin = (bulk = false, imported = false) => ({
+    actor: "human" as const,
+    userId: "u",
+    surface: "ui" as const,
+    operation: "record.update",
+    rootEventId: "aud_1",
+    depth: 0,
+    chain: [],
+    bulk,
+    ...(imported ? { imported: true as const } : {}),
+  });
+
+  it("the change's event names its signals and their Person; a change that is none names none", () => {
+    const joined = recordEventChange({
+      object: MEMBER,
+      id: "rec_1",
+      action: "create",
+      after: { title: "M", person: "per_1", state: "trial" },
+    } as never);
+    expect(joined?.signals).toEqual([{ id: `${ext}.joined`, person: "per_1" }]);
+    const converted = recordEventChange({
+      object: MEMBER,
+      id: "rec_1",
+      action: "update",
+      before: { title: "M", person: "per_1", state: "trial" },
+      after: { title: "M", person: "per_1", state: "active" },
+    } as never);
+    expect(converted?.signals).toEqual([{ id: `${ext}.converted`, person: "per_1" }]);
+    const renamed = recordEventChange({
+      object: MEMBER,
+      id: "rec_1",
+      action: "update",
+      before: { title: "M", person: "per_1", state: "active" },
+      after: { title: "N", person: "per_1", state: "active" },
+    } as never);
+    expect(renamed?.signals).toBeUndefined();
+    // Nobody's record is nobody's signal.
+    const guest = recordEventChange({
+      object: MEMBER,
+      id: "rec_2",
+      action: "create",
+      after: { title: "M", person: null, state: "trial" },
+    } as never);
+    expect(guest?.signals).toBeUndefined();
+  });
+
+  it("matches by signal, with the Person as the trigger record; never a bulk write or an import", () => {
+    const changes = [
+      {
+        object: MEMBER,
+        id: "rec_1",
+        action: "updated" as const,
+        diff: {},
+        signals: [{ id: `${ext}.converted`, person: "per_1" }],
+      },
+    ];
+    const message = (bulk = false, imported = false) => ({
+      v: 1 as const,
+      kind: "record" as const,
+      id: "aud_1:0",
+      at: "2026-12-22T00:00:00Z",
+      origin: origin(bulk, imported),
+      changes,
+    });
+    const any = waiting("a.any");
+    const named = waiting("a.named", [`${ext}.converted`]);
+    const other = waiting("a.other", [`${ext}.ended`]);
+    const bulky = waiting("a.bulky", undefined, true);
+    const found = recordTriggerSource.match(message(), [any, named, other]);
+    expect(found.map((c) => c.automation.id)).toEqual(["a.any", "a.named"]);
+    expect(found[0]).toMatchObject({
+      idempotencyKey: `aud_1:0:rec_1:${ext}.converted`,
+      record: { object: "person", id: "per_1" },
+      signal: { id: `${ext}.converted`, record: { object: MEMBER, id: "rec_1" } },
+    });
+    expect(
+      recordTriggerSource.match(message(true), [any, bulky]).map((c) => c.automation.id),
+    ).toEqual(["a.bulky"]);
+    expect(recordTriggerSource.match(message(true, true), [any, bulky])).toEqual([]);
+    // The automations for a message are loaded by object: a signal's are filed under the Person.
+    expect(messageObjects(message())).toEqual([MEMBER, "person"]);
   });
 });
 

@@ -3127,6 +3127,53 @@ core_text_message	occurred_at	-	timestamptz	judgment	migration 1890 (stage 98 st
 core_text_message	delivered_at	-	timestamptz	judgment	migration 1890 (stage 98 step 1): no SQLite column
 core_text_message	created_at	-	timestamptz	judgment	migration 1890 (stage 98 step 1): no SQLite column
 core_text_message	updated_at	-	timestamptz	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_follow_up_plan	key	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up_plan	items	-	jsonb	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up_plan	stop_on_reply	-	bigint	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up_plan	marketing	-	bigint	judgment	migration 1952 (stage 103): no SQLite column
+core_follow_up_plan	updated_at	-	timestamptz	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up_plan	updated_by	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	seq	-	bigint identity	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	id	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	plan_key	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	item_id	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	group_key	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	person_id	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	kind	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	words	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	assignee_id	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	owner_id	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	label	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	about	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	record_object	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	record_id	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	answers	-	bigint	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	stop_on_reply	-	bigint	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	due_at	-	timestamptz	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	wait_until	-	timestamptz	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	status	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	reason	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	detail	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	text_id	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	task_id	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	settled_at	-	timestamptz	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	settled_by	-	text	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	created_at	-	timestamptz	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_follow_up	updated_at	-	timestamptz	judgment	migration 1950 (stage 103 step 2): no SQLite column
+core_campaign	seq	-	bigint identity	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign	id	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign	name	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign	words	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign	sent_by	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign	sent_at	-	timestamptz	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign	created_at	-	timestamptz	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign_recipient	campaign_id	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign_recipient	person_id	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign_recipient	outcome	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign_recipient	reason	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign_recipient	detail	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign_recipient	text_id	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column
+core_campaign_recipient	settled_at	-	timestamptz	judgment	migration 1953 (stage 103 step 7): no SQLite column
 core_record_link	id	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
 core_record_link	object	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
 core_record_link	record_id	-	text	judgment	migration 1970 (ADR 1640): no SQLite column

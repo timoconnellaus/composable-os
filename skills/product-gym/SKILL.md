@@ -34,6 +34,7 @@ unchanged) or **domain** (serves one kind of business); see
 | `forms` | general | Enquiry, sign-up and feedback forms and their answers |
 | `knowledge` | general | Staff procedures read and confirmed, and help pages for members |
 | `memberships` | general | Membership plans paid monthly and class passes bought once |
+| `pipelines` | general | Boards of enquiries and members to win back: a card per person, the sources people arrive from, and follow-ups on each step |
 | `programs` | domain | The exercise bank, programs and logged training |
 | `rostering` | general | Who works when: duties, shifts, offers, time off |
 | `shop` | general | Things sold online or in person, stock, and shipments to send |
@@ -62,6 +63,10 @@ The gym's `glossary` in `product.ts` gives its words for the platform's terms
 platform's words. No shipped pack refers to a term yet (stage 78 step 10), so the packs still
 spell the gym's words out. The menu labels are the gym's words too, written out (for example
 "Timetable", "Weekly classes", "Everyone").
+
+`words` in `product.ts` holds the gym's words for what a pack names neutrally, by
+`<pack>.<key>`: for Pipelines, the offers question ("Want free trials and offers by text?"), the
+line about terms and the hint for an ending's name. A pack's screen is given its own.
 
 ## Screens
 
@@ -94,7 +99,7 @@ the sidebar with its settings link, then the places across the business. The own
   builder is Hevy-like cards: the gym's phases as labels on a strip of weeks, looped
   repeats, block kinds, no weights, saving as you go with Publish. Mockups:
   `.kim/mockups/class-builder-*.html`.
-- **Members**: Members (everyone, memberships to sort, memberships, passes) and Inbox; Member
+- **Members**: Members (everyone, pipelines, campaigns, memberships to sort, memberships, passes) and Inbox; Member
   settings. The Inbox has three tabs: Conversations, **Texts** (everyone the gym has texts with;
   a person opens their whole text history as a chat, with the shared message writer under it) and
   **Saved messages** (the texts the gym keeps to use again). Texts are read and sent by admins
@@ -203,7 +208,14 @@ it. A richer setup is issue #930.
 
 ## Where things live
 
-- `products/gym/product.ts`: packs, menu, glossary (its words), theme.
+- `products/gym/product.ts`: packs, menu, glossary (its words), `words` for what a pack names neutrally, theme.
+- `products/gym/setup.ts` also holds what a gym's Pipelines start from (ADR 1370 as amended
+  2026-12-22): six moves (what moves a card, each naming Bookings' or Memberships' journey
+  signals), four pipelines to start from (Enquiries, Online coaching, Win back, Member check-in)
+  with their follow-ups, and six sources. They are ordinary records the gym changes or removes
+  in Pipeline settings; each is an `upgrade` entry with a `find`, so a gym already running gets
+  them once and one it already has is left alone. The Pipelines pack itself names nothing of a
+  gym's.
 - `products/gym/setup.ts`: the set-up records every gym starts with (safety and front-desk
   sections, two help topics, the News category), and one upgrade for gyms already running:
   `equipment:location-from-place`, which carries each item's old free-text place into its

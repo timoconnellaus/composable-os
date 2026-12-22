@@ -94,6 +94,9 @@ and `pass` as the platform's defaults. Stage 78 step 10, settled later (ADR 1130
 ## Consequences
 
 - `Product.words` is gone; nothing read it.
+  (Amended 2026-12-23: `Product.words` stays beside `glossary`. Pipelines reads it for whole
+  lines a product words itself, by `<pack>.<key>`, which a term cannot give: ADR 1370 as amended
+  2026-12-22. The two were built at the same time on separate branches.)
 - A release's `products.json` carries each product's `glossary` when it has one.
 - `places.mine` has a new field, `glossary` (the staff API contract is regenerated).
 - A pinned bespoke product with a glossary that names something other than a term is refused
