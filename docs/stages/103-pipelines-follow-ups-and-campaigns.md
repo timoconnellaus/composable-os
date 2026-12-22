@@ -172,7 +172,7 @@ Working in parallel).
 
 - **Step 2** — built — branch `timoconnellaus/gym-crm-build` — Follow-ups in the host: `packages/core/src/follow-ups` (plans, the queue, the send decision, the limit shared with campaigns, what a reply stops), the `followUp.*` operations, the minute's step in the runner and the reply hook; migration 1950. A follow-up's and a campaign's text go through the staff text's delivery (`deliverText`). `task.create` by the system makes a task with no author. Only the stand-in provider was used
 
-- **Step 3** — not built — needs: step 1, step 2 — What moves a card
+- **Step 3** — built — branch `timoconnellaus/gym-crm-build` — What moves a card: the pack's six automations for a class booking, a check-in, an appointment, a membership, a pass and a membership ending (step 1's files), with the rule for what counts as a trial (ADR 1370 decision 3) and `apps/runner/test/pipelines.test.ts`, which runs the pack and the host's follow-ups in the real runtime
 
 - **Step 4** — not built — needs: step 1, step 2 — The board
 

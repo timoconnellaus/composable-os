@@ -45,6 +45,10 @@ hang off a step, a mark on a card nobody has spoken to, campaigns, and a yes to 
    - a card that ended is not moved, except back to that first step when its trigger happens
      again (a member whose membership ends a second time is on the win-back board again).
    A person arriving from a source starts where the source says, not by a trigger.
+   **What counts as a trial.** Bookings has no kind of booking called a trial, and none is added:
+   a step that waits for a trial class booked moves on the first class booking of a person whose
+   card is before it, and one that waits for a trial class attended moves when they are ticked
+   off at a class. An enquirer who books a class has booked their trial.
 
 4. **A reply is not a trigger yet.** The mock-ups list "when they reply to a message". A reply is
    the host's (ADR 1320) and reaches no pack code. It stops follow-ups (decision 8) and is shown
