@@ -576,6 +576,27 @@ describe("deleting a phase (issue #908)", () => {
     await del(base);
   });
 
+  it("a program back from the Trash names its deleted phase's replacement, or is refused with none", async () => {
+    // The finding: a program in the Trash holds nothing, so its phase could be deleted, and the
+    // program came back naming a phase in the Trash.
+    const base = await phase("Base");
+    const build = await phase("Build");
+    const id = await program("Trashed term", base);
+    await run("record.delete", { object: PROGRAM, id }, staff(admin));
+    await screenDelete(base, build);
+    await run("record.restore", { object: PROGRAM, id }, staff(admin));
+    expect(await phaseOf(id)).toBe(build);
+    // Deleted with no replacement: the program stays in the Trash, and says why.
+    const test = await phase("Test");
+    const other = await program("Trashed again", test);
+    await run("record.delete", { object: PROGRAM, id: other }, staff(admin));
+    await del(test);
+    const refused = await refusal(
+      run("record.restore", { object: PROGRAM, id: other }, staff(admin)),
+    );
+    expect(refused.message).toBe(`layout.phases.0.phase: no live programs.phase with id ${test}`);
+  });
+
   it("is not given a replacement by anyone but the pack's own tool", async () => {
     const base = await phase("Base");
     const build = await phase("Build");

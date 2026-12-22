@@ -79,7 +79,12 @@ import { assertMayChangeMustRead } from "../records/acknowledge.ts";
 import { assertAuthorOpen, assertAuthorWrite, staffRefusedFields } from "../records/authored.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { jsonList, restorableUntil, TRASH_RETENTION_DAYS } from "../records/common.ts";
-import { assertDocumentRules, assertNotInUse, recordUsers } from "../records/document-rules.ts";
+import {
+  assertDocumentRules,
+  assertNotInUse,
+  recordUsers,
+  replacedRefs,
+} from "../records/document-rules.ts";
 import {
   FOLLOWERS_MAX,
   type Follower,
@@ -761,6 +766,47 @@ async function assertDocumentRefs(
     }
     if (to === "media") await assertMediaKinds(ctx, field, list);
   }
+}
+
+/**
+ * A record back from the Trash may name, by a ref that refuses its record's delete (ADR 1340), a
+ * record put in the Trash meanwhile (its phase, while the program was in the Trash): the ref is
+ * written as the deleted record's replacement, as a restored version's is, and with none the
+ * restore is refused naming the path, as a write would be (the builder's review, finding 3).
+ * Returns the writes that put the replacements in.
+ */
+async function restoredDocumentRefs(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  id: string,
+): Promise<CompiledQuery[]> {
+  const fields = object.fields.filter((f) => f.options?.document?.schema);
+  if (!fields.length) return [];
+  const table = objectTableOf(object.name);
+  if (!table) return [];
+  const writes: CompiledQuery[] = [];
+  for (const field of fields) {
+    const storage = fieldStorage(object.name, field.name);
+    if (!storage?.column || !storage.own) continue;
+    const schema = field.options?.document?.schema as unknown as DocumentSchema;
+    const row = await sql<{ doc: unknown }>`
+      SELECT ${sql.ref(storage.column)} AS doc FROM ${sql.table(table)} WHERE id = ${id}
+    `.execute(ctx.db);
+    const value = jsonColumn<unknown>(row.rows[0]?.doc ?? null);
+    if (value === null || !documentRefs(schema, value).some((r) => r.refuseDelete)) continue;
+    const { values, replaced } = await replacedRefs(ctx, object, { [field.name]: value });
+    const restored = values[field.name];
+    await assertDocumentRefs(ctx, field, restored);
+    if (replaced.length) {
+      writes.push(
+        CompiledQuery.raw(`UPDATE ${table} SET ${storage.column} = ? WHERE id = ?`, [
+          JSON.stringify(restored),
+          id,
+        ]),
+      );
+    }
+  }
+  return writes;
 }
 
 /**
@@ -2369,10 +2415,13 @@ export const recordRestore = defineOperation({
       // Never back live onto a parent that moved it meanwhile (ADR 0841).
       await assertFollowerRestorable(ctx, object, stored.rows[0]);
     }
+    // Its documents may name a record put in the Trash meanwhile (ADR 1340): its replacement.
+    const replaced = await restoredDocumentRefs(ctx, object, input.id);
     ctx.write(
       CompiledQuery.raw(`UPDATE ${table} SET deleted_at = NULL, deleted_by = NULL WHERE id = ?`, [
         input.id,
       ]),
+      ...replaced,
       ...(await holderTrash(ctx, object, input.id)),
     );
     ctx.recordChange({ object: object.name, id: input.id, action: "restore", diff: {} });
