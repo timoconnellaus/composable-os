@@ -20,9 +20,11 @@ import { Display } from "../native-base/display.tsx";
 import { EmptyState } from "../native-base/empty-state.tsx";
 import { GroupHeading } from "../native-base/group-heading.tsx";
 import { Keypad, keypadNext } from "../native-base/keypad.tsx";
+import { Notice } from "../native-base/notice.tsx";
 import { SearchField } from "../native-base/search-field.tsx";
 import { Sheet } from "../native-base/sheet.tsx";
 import { Text } from "../native-base/text.tsx";
+import type { Entered } from "./kept.ts";
 
 /** A part being counted: one the place holds, one already counted, or one found by name. */
 interface Counting {
@@ -39,19 +41,57 @@ type Find = (input: { placeId: string; search: string } | null) => {
   isPending: boolean;
 };
 
+/** A count the host would not take. */
+export interface RefusedCount {
+  id: string;
+  name: string | null;
+  words: string;
+}
+
+/** Counts the host would not take, each with its words until the person dismisses it. */
+export function RefusedCounts({
+  refused,
+  onDismiss,
+}: {
+  refused: readonly RefusedCount[];
+  onDismiss?: ((id: string) => void) | undefined;
+}) {
+  return (
+    <>
+      {refused.map((count) => (
+        <Notice
+          key={count.id}
+          tone="failed"
+          message={`${count.name ?? "A count"}: ${count.words}`}
+          action="Dismiss"
+          onAction={onDismiss ? () => onDismiss(count.id) : undefined}
+        />
+      ))}
+    </>
+  );
+}
+
 export function CountingParts({
   detail,
   useFind,
   onSave,
   saving,
+  notSent,
+  refused = [],
+  onDismiss,
   more,
 }: {
   detail: StocktakeDetail;
   /** The screen's read of parts by name: a hook, called here. */
   useFind: Find;
   /** Enters one count; the screen reads the stocktake again. A refusal is thrown. */
-  onSave: (count: { partId: string; counted: number; countId: string }) => Promise<unknown>;
+  onSave: (count: Entered) => Promise<unknown>;
   saving: boolean;
+  /** The parts whose count is kept on the phone and not yet sent. */
+  notSent?: ReadonlySet<string>;
+  /** Counts the host would not take, with its words, until the person dismisses each. */
+  refused?: readonly RefusedCount[];
+  onDismiss?: (id: string) => void;
   /** What else the screen offers, given how many parts are left and how many are counted. */
   more?: (left: number, counted: number) => ReactNode;
 }) {
@@ -78,7 +118,13 @@ export function CountingParts({
   async function save() {
     if (!part) return;
     try {
-      await onSave({ partId: part.partId, counted: Number(entered), countId });
+      await onSave({
+        partId: part.partId,
+        counted: Number(entered),
+        countId,
+        name: part.name,
+        unit: part.unit,
+      });
       setPart(null);
     } catch (error) {
       setRefusal(refusalWords(error));
@@ -105,8 +151,10 @@ export function CountingParts({
       key={row.partId}
       divider={i > 0}
       title={row.name}
-      hasDetail={Boolean(row.unit)}
-      detail={row.unit ?? ""}
+      hasDetail={Boolean(row.unit) || Boolean(notSent?.has(row.partId))}
+      detail={[row.unit, notSent?.has(row.partId) ? "Not sent yet" : null]
+        .filter(Boolean)
+        .join(" · ")}
       state={row.counted === null ? "waiting" : "counted"}
       count={row.counted === null ? "" : String(row.counted)}
       onPress={() => open(row)}
@@ -116,6 +164,7 @@ export function CountingParts({
   return (
     <>
       <Text tone="muted">{progressWords(detail)}.</Text>
+      <RefusedCounts refused={refused} onDismiss={onDismiss} />
       {left.length > 0 ? (
         <View>
           <GroupHeading label="Parts left to count" hasCount count={String(left.length)} />

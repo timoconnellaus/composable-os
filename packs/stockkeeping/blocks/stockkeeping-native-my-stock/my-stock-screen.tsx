@@ -6,6 +6,7 @@
 
 import {
   type MyStockHooks,
+  noSignal,
   refusalWords,
   startedWords,
   stocktakeTitle,
@@ -16,17 +17,31 @@ import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
 import { EmptyState } from "../native-base/empty-state.tsx";
 import { ItemRow } from "../native-base/item-row.tsx";
+import { Banner } from "../native-base/notice.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { StockRow } from "../native-base/stock-row.tsx";
 import { Text } from "../native-base/text.tsx";
 import { CountingParts } from "../stockkeeping-native-parts/counting.tsx";
+import {
+  type KeptCounts,
+  useKeptCounts,
+  useRemembered,
+} from "../stockkeeping-native-parts/kept.ts";
 
 type Hooks = MyStockHooks;
 
-export function MyStockScreen({ stockkeeping: stock }: { stockkeeping: Hooks }) {
+export function MyStockScreen({
+  stockkeeping: stock,
+  kept,
+}: {
+  stockkeeping: Hooks;
+  /** Given, counts are kept on the phone and sent when the host can be reached. */
+  kept?: KeptCounts;
+}) {
   const mine = stock.useMyPlaces();
   const [placeId, setPlaceId] = useState<string | null>(null);
-  const places = mine.data?.places ?? [];
+  const listed = useRemembered(kept, "myPlaces", mine);
+  const places = listed.data?.places ?? [];
   // Someone with one van opens straight on it.
   const only = places.length === 1 ? places[0] : undefined;
   const place = places.find((p) => p.id === placeId) ?? only ?? null;
@@ -35,6 +50,7 @@ export function MyStockScreen({ stockkeeping: stock }: { stockkeeping: Hooks }) 
     return (
       <Place
         stock={stock}
+        kept={kept}
         place={place}
         onBack={
           only
@@ -49,13 +65,15 @@ export function MyStockScreen({ stockkeeping: stock }: { stockkeeping: Hooks }) 
   }
   return (
     <Screen title="My stock">
-      {mine.error ? <Text accessibilityRole="alert">{refusalWords(mine.error)}</Text> : null}
+      {mine.error && !listed.offline ? (
+        <Text accessibilityRole="alert">{refusalWords(mine.error)}</Text>
+      ) : null}
       {mine.isPending ? (
         <Text tone="muted" accessibilityRole="progressbar">
           Loading your stock…
         </Text>
       ) : null}
-      {mine.data && places.length === 0 ? <EmptyState title="You hold no stock" /> : null}
+      {listed.data && places.length === 0 ? <EmptyState title="You hold no stock" /> : null}
       <View>
         {places.map((p, i) => (
           <ItemRow
@@ -75,10 +93,12 @@ export function MyStockScreen({ stockkeeping: stock }: { stockkeeping: Hooks }) 
 /** One place the person holds: its stocktake to count when one is open, else what it holds. */
 function Place({
   stock,
+  kept,
   place,
   onBack,
 }: {
   stock: Pick<Hooks, "useMyStockAt" | "useMyStocktake" | "useCountMine">;
+  kept: KeptCounts | undefined;
   place: { id: string; name: string | null };
   /** Back to the person's places; null when this is their only one. */
   onBack: (() => void) | null;
@@ -86,7 +106,13 @@ function Place({
   const take = stock.useMyStocktake(place.id);
   const count = stock.useCountMine();
   const [counting, setCounting] = useState(false);
-  const detail = take.data?.stocktake ?? null;
+  const counts = useKeptCounts({
+    kept,
+    read: { data: take.data?.stocktake, error: take.error, refetch: take.refetch },
+    at: { placeId: place.id },
+    send: (entered) => count.mutateAsync(entered),
+  });
+  const detail = counts.detail;
   const held = stock.useMyStockAt(counting && detail ? null : { placeId: place.id });
   const name = place.name ?? "Place";
 
@@ -99,14 +125,19 @@ function Place({
           title={stocktakeTitle(detail)}
           line={startedWords(detail)}
         />
+        {counts.offline ? <Banner message="No signal. Counts are kept on this phone." /> : null}
         <CountingParts
           detail={detail}
           useFind={stock.useMyStockAt}
           saving={count.isPending}
-          onSave={async (entered) => {
-            await count.mutateAsync({ stocktakeId: detail.id, ...entered });
-            void take.refetch?.();
-          }}
+          notSent={counts.notSent}
+          refused={counts.refused.map((w) => ({
+            id: w.id,
+            name: w.input.name,
+            words: w.refusal ?? "",
+          }))}
+          onDismiss={(id) => void counts.dismiss(id)}
+          onSave={(entered) => counts.save(entered, detail.id)}
         />
       </Screen>
     );
@@ -116,9 +147,15 @@ function Place({
   return (
     <Screen title={onBack ? undefined : name}>
       {onBack ? <BackHeader back="My stock" onBack={onBack} title={name} /> : null}
-      {take.error ? <Text accessibilityRole="alert">{refusalWords(take.error)}</Text> : null}
+      {take.error && !noSignal(take.error) ? (
+        <Text accessibilityRole="alert">{refusalWords(take.error)}</Text>
+      ) : null}
       {detail ? <Button label={`Count ${name}`} onPress={() => setCounting(true)} /> : null}
-      {held.error ? <Text accessibilityRole="alert">{refusalWords(held.error)}</Text> : null}
+      {noSignal(held.error) ? (
+        <Banner message="No signal" />
+      ) : held.error ? (
+        <Text accessibilityRole="alert">{refusalWords(held.error)}</Text>
+      ) : null}
       {held.isPending ? (
         <Text tone="muted" accessibilityRole="progressbar">
           Loading the stock…

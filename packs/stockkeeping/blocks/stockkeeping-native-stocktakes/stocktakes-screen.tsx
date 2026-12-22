@@ -14,6 +14,7 @@ import {
   leftWords,
   movedWords,
   notCountedWords,
+  notSentWords,
   placeLine,
   progressWords,
   recordedCountedWords,
@@ -42,7 +43,12 @@ import { Screen } from "../native-base/screen.tsx";
 import { Sheet } from "../native-base/sheet.tsx";
 import { StockRow } from "../native-base/stock-row.tsx";
 import { Text } from "../native-base/text.tsx";
-import { CountingParts } from "../stockkeeping-native-parts/counting.tsx";
+import { CountingParts, RefusedCounts } from "../stockkeeping-native-parts/counting.tsx";
+import {
+  type KeptCounts,
+  useKeptCounts,
+  useRemembered,
+} from "../stockkeeping-native-parts/kept.ts";
 
 type Hooks = Pick<
   StockHooks,
@@ -56,8 +62,16 @@ type Hooks = Pick<
   | "useUndoFinish"
 >;
 
-export function StocktakesScreen({ stockkeeping: stock }: { stockkeeping: Hooks }) {
+export function StocktakesScreen({
+  stockkeeping: stock,
+  kept,
+}: {
+  stockkeeping: Hooks;
+  /** Given, counts are kept on the phone and sent when the host can be reached. */
+  kept?: KeptCounts;
+}) {
   const list = stock.useStocktakes();
+  const listed = useRemembered(kept, "stocktakes", list);
   const [choosing, setChoosing] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const refetch = () => void list.refetch?.();
@@ -68,6 +82,7 @@ export function StocktakesScreen({ stockkeeping: stock }: { stockkeeping: Hooks 
         // A stocktake that carries on from an undone one is a screen of its own.
         key={openId}
         stock={stock}
+        kept={kept}
         stocktakeId={openId}
         onBack={() => {
           setOpenId(null);
@@ -78,7 +93,7 @@ export function StocktakesScreen({ stockkeeping: stock }: { stockkeeping: Hooks 
     );
   }
 
-  const takes = list.data?.stocktakes ?? [];
+  const takes = listed.data?.stocktakes ?? [];
   const counting = takes.filter((take) => take.state === "counting");
   const finished = takes.filter((take) => take.state === "finished");
   const row = (take: StocktakeRow, i: number) => {
@@ -102,13 +117,16 @@ export function StocktakesScreen({ stockkeeping: stock }: { stockkeeping: Hooks 
 
   return (
     <Screen title="Stocktakes">
-      {list.error ? <Text accessibilityRole="alert">{refusalWords(list.error)}</Text> : null}
+      {listed.offline ? <Banner message="No signal. This is the list as last read." /> : null}
+      {list.error && !listed.offline ? (
+        <Text accessibilityRole="alert">{refusalWords(list.error)}</Text>
+      ) : null}
       {list.isPending ? (
         <Text tone="muted" accessibilityRole="progressbar">
           Loading the stocktakes…
         </Text>
       ) : null}
-      {list.data && takes.length === 0 ? (
+      {listed.data && takes.length === 0 ? (
         <EmptyState
           title="No stocktakes yet"
           action={{ label: "New stocktake", onPress: () => setChoosing(true) }}
@@ -223,6 +241,7 @@ function NewStocktake({
 
 function Stocktake({
   stock,
+  kept,
   stocktakeId,
   onBack,
   onCarriedOn,
@@ -231,6 +250,7 @@ function Stocktake({
     Hooks,
     "useStocktake" | "useStockAt" | "useCount" | "useFinishStocktake" | "useUndoFinish"
   >;
+  kept: KeptCounts | undefined;
   stocktakeId: string;
   onBack: () => void;
   /** A finish was undone: the counts carry on in this stocktake. */
@@ -242,11 +262,28 @@ function Stocktake({
   const undo = stock.useUndoFinish();
   const [differences, setDifferences] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
-  const detail = read.data;
+  const counts = useKeptCounts({
+    kept,
+    read,
+    at: { stocktakeId },
+    send: (entered) => count.mutateAsync(entered),
+  });
+  const detail = counts.detail;
+  const refused = counts.refused.map((w) => ({
+    id: w.id,
+    name: w.input.name,
+    words: w.refusal ?? "",
+  }));
 
   async function finishIt() {
     try {
       setRefusal(null);
+      // Finishing sets the place's stock, so every count must have reached the host first.
+      const waiting = await counts.flush(stocktakeId);
+      if (waiting > 0) {
+        setRefusal(`${notSentWords(waiting)}. Finishing needs signal.`);
+        return;
+      }
       await finish.mutateAsync({ stocktakeId });
       setDifferences(false);
       void read.refetch?.();
@@ -271,7 +308,7 @@ function Stocktake({
     </Text>
   ) : null;
 
-  if (read.error || !detail) {
+  if (!detail) {
     return (
       <Screen>
         <BackHeader back="Stocktakes" onBack={onBack} title={title} />
@@ -295,6 +332,7 @@ function Stocktake({
             message={`The finish was undone. ${detail.place.name}'s stock went back to what was recorded.`}
           />
         ) : null}
+        <RefusedCounts refused={refused} onDismiss={(id) => void counts.dismiss(id)} />
         <Differences detail={detail} />
         {said}
         {detail.undoUntil ? (
@@ -335,14 +373,15 @@ function Stocktake({
   return (
     <Screen>
       <BackHeader back="Stocktakes" onBack={onBack} title={title} line={startedWords(detail)} />
+      {counts.offline ? <Banner message="No signal. Counts are kept on this phone." /> : null}
       <CountingParts
         detail={detail}
         useFind={stock.useStockAt}
         saving={count.isPending}
-        onSave={async (entered) => {
-          await count.mutateAsync({ stocktakeId, ...entered });
-          void read.refetch?.();
-        }}
+        notSent={counts.notSent}
+        refused={refused}
+        onDismiss={(id) => void counts.dismiss(id)}
+        onSave={(entered) => counts.save(entered, stocktakeId)}
         more={(left, counted) =>
           counted > 0 ? (
             <Button

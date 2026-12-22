@@ -14,5 +14,5 @@
     "types": ["react-native"],
     "rootDirs": [".", "../../../blocks"]
   },
-  "include": ["stockkeeping-native-*/*.tsx"]
+  "include": ["stockkeeping-native-*/*.tsx", "stockkeeping-native-*/*.ts"]
 }

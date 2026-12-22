@@ -8,9 +8,13 @@
 // their answers and their refusals, and words them with the functions here.
 import {
   type ClientHolding,
+  createOutbox,
   formatClock,
   formatDay,
   formatDayTime,
+  type KeptWrite,
+  type Outbox,
+  type OutboxStorage,
   type PackClient,
   packHooks,
   type UseMutation,
@@ -271,6 +275,147 @@ export function refusalWords(error: unknown): string {
   const inner = e?.details?.message;
   if (typeof inner === "string" && inner) return inner;
   return typeof e?.message === "string" && e.message ? e.message : "That did not work. Try again.";
+}
+
+// --- Counts kept on the phone (stage 105 step 5) -------------------------------------------------
+
+/** One count as the phone keeps it until it reaches the host: the count tool's input, and the
+ * part's name and unit so it can be drawn with no signal. */
+export interface KeptCount {
+  stocktakeId: string;
+  partId: string;
+  counted: number;
+  countId: string;
+  /** When it was counted, on the phone's clock: of two counts of a part the later is kept. */
+  countedAt: string;
+  name: string | null;
+  unit: string | null;
+}
+export type CountOutbox = Outbox<KeptCount>;
+
+/** What the count tools take of a kept count. */
+export function countInputOf(kept: KeptCount) {
+  const { stocktakeId, partId, counted, countId, countedAt } = kept;
+  return { stocktakeId, partId, counted, countId, countedAt };
+}
+
+/**
+ * A stocktake as the phone shows it while counts wait to be sent: each kept count of it drawn as
+ * counted (the latest of a part), `notSent` naming those parts, and `refused` the counts the host
+ * would not take, with its words. What the host says of a part (recorded, moved since) is left as
+ * it last answered: the kept count is what was found, and the host works out the rest.
+ */
+export function withKeptCounts(
+  detail: StocktakeDetail,
+  kept: readonly KeptWrite<KeptCount>[],
+): { detail: StocktakeDetail; notSent: ReadonlySet<string>; refused: KeptWrite<KeptCount>[] } {
+  const mine = kept.filter((w) => w.input.stocktakeId === detail.id);
+  const refused = mine.filter((w) => w.refusal !== null);
+  const waiting = new Map<string, KeptCount>();
+  for (const w of mine) if (w.refusal === null) waiting.set(w.input.partId, w.input);
+  if (waiting.size === 0) return { detail, notSent: new Set(), refused };
+  const lines = detail.lines.map((line) => {
+    const count = waiting.get(line.partId);
+    return count
+      ? { ...line, counted: count.counted, difference: count.counted - line.recorded }
+      : line;
+  });
+  const counted = new Set(detail.lines.map((line) => line.partId));
+  const left = new Map(detail.notCounted.map((row) => [row.partId, row]));
+  for (const count of waiting.values()) {
+    if (counted.has(count.partId)) continue;
+    const row = left.get(count.partId);
+    const recorded = row?.onHand ?? 0;
+    lines.push({
+      id: `kept:${count.countId}`,
+      partId: count.partId,
+      name: row?.name ?? count.name,
+      code: row?.code ?? null,
+      unit: row?.unit ?? count.unit,
+      counted: count.counted,
+      recorded,
+      moved: 0,
+      final: count.counted,
+      difference: count.counted - recorded,
+      countedBy: null,
+      countedByName: null,
+      countedAt: count.countedAt,
+      firstCountedByName: null,
+    });
+  }
+  const notCounted = detail.notCounted.filter((row) => !waiting.has(row.partId));
+  return {
+    detail: {
+      ...detail,
+      lines,
+      notCounted,
+      partsCounted: lines.length,
+      partsLeft: notCounted.length,
+    },
+    notSent: new Set(waiting.keys()),
+    refused,
+  };
+}
+
+/** How many counts of one stocktake still wait to be sent. */
+export function countsWaiting(kept: readonly KeptWrite<KeptCount>[], id: string): number {
+  return kept.filter((w) => w.refusal === null && w.input.stocktakeId === id).length;
+}
+
+/** How many counts wait to be sent: "2 counts not sent yet". */
+export function notSentWords(count: number): string {
+  return `${count} ${count === 1 ? "count" : "counts"} not sent yet`;
+}
+
+const stocktakeKey = (id: string) => `stockkeeping.stocktake.${id}`;
+const openKey = (placeId: string) => `stockkeeping.open.${placeId}`;
+
+/**
+ * Keeps a stocktake as the host last answered it, so its screen opens with no signal: by its id,
+ * and while it is being counted as the open stocktake of its place.
+ */
+export async function rememberStocktake(storage: OutboxStorage, detail: StocktakeDetail) {
+  await storage.setItem(stocktakeKey(detail.id), JSON.stringify(detail));
+  await storage.setItem(openKey(detail.place.id), detail.state === "counting" ? detail.id : "");
+}
+
+/** The stocktake as the host last answered it on this phone, if it was ever opened here. */
+export async function rememberedStocktake(
+  storage: OutboxStorage,
+  at: { stocktakeId: string } | { placeId: string },
+): Promise<StocktakeDetail | null> {
+  try {
+    const id = "stocktakeId" in at ? at.stocktakeId : await storage.getItem(openKey(at.placeId));
+    if (!id) return null;
+    const text = await storage.getItem(stocktakeKey(id));
+    const detail = text ? (JSON.parse(text) as StocktakeDetail) : null;
+    return detail && detail.id === id && Array.isArray(detail.lines) ? detail : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a call failed because the host could not be reached (no signal), not a refusal. */
+export function noSignal(error: unknown): boolean {
+  return (error as { name?: unknown } | null)?.name === "NetworkError";
+}
+
+/**
+ * The outbox a phone keeps its counts in. `count` sends one to the host: the app's call of
+ * x.stockkeeping.count, or countMine for a place's holder. `key` names the signed-in person and
+ * the host, so nobody's phone sends another's counts.
+ */
+export function createCountOutbox(options: {
+  storage: OutboxStorage;
+  key: string;
+  count: (input: ReturnType<typeof countInputOf>) => Promise<unknown>;
+}): CountOutbox {
+  return createOutbox<KeptCount>({
+    storage: options.storage,
+    key: options.key,
+    send: (write) => options.count(countInputOf(write.input)),
+    words: refusalWords,
+  });
 }
 
 // --- Hooks ---------------------------------------------------------------------------------------

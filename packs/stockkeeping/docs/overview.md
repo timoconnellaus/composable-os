@@ -97,3 +97,11 @@ place or correct it with why. **Stocktakes** shows the stocktakes not finished a
 stocktake" choosing the place, and one stocktake opened beside the page to count each part, see
 the differences, finish it and undo the finish. Parts, stock places and place holders are lists in
 the Stock place of the menu.
+
+Two screens for a phone app. **Stocktakes** (`stockkeeping-native-stocktakes`) is the
+storeperson's: the list, a new stocktake for a place, each part counted on a keypad, the
+differences, finishing and the finish's undo. **My stock** (`stockkeeping-native-my-stock`) is a
+place holder's: what their van has in it, and counting it while a stocktake of it is open. Given
+somewhere to keep them (`kept`: an outbox and storage, `createCountOutbox`), both keep counts on
+the phone when there is no signal, mark each "Not sent yet" and send them when the host can be
+reached; starting and finishing need signal. No phone app runs them yet.

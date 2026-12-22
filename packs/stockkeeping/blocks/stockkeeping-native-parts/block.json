@@ -3,7 +3,7 @@
   "pack": "stockkeeping",
   "skin": "native",
   "operations": [],
-  "files": ["counting.tsx", "LICENSE"],
+  "files": ["counting.tsx", "kept.ts", "LICENSE"],
   "dependsOn": ["native-base"],
   "packages": {
     "@composable-os/client": "*",

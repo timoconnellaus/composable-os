@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | native |
 | Pack | [stockkeeping](/packs/stockkeeping/screens/) |
 | Add it | `cos add stockkeeping-native-parts` |
-| Files | `counting.tsx`, `LICENSE` |
+| Files | `counting.tsx`, `kept.ts`, `LICENSE` |
 | Depends on | [native-base](/reference/blocks/native-base/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-stockkeeping` |
 
