@@ -532,7 +532,8 @@ function NewClassPanel({
             label="Class capacity"
             need="required"
             missing="Enter the class capacity"
-            empty={size === null}
+            empty={!capacity.trim()}
+            error={capacity.trim() && size === null ? "Enter a whole number" : null}
           >
             <Input
               id={`${id}-capacity`}
@@ -654,8 +655,9 @@ function ClassPanel({
     JSON.stringify([was, first?.roomId ?? NONE, capacityWas]);
   const renamed = name.trim() !== (klass.name ?? "") || stream !== (mine?.id ?? NONE);
   const busy = change.isPending || retime.isPending;
-  // Held for a reason that is not a missing field: a taken name, or a date that has passed.
-  const wrong = clash || (retimed && from < today);
+  // Not sent for a reason that is not a missing field: a taken name, a date that has passed, or
+  // a capacity that is not a whole number. Each says so at its field.
+  const wrong = clash || (retimed && (from < today || size === null));
   const existing = new Set(klass.times.map((time) => time.id));
   /** The times as wanted, or none to end the class; asked again with the count once confirmed. */
   const send = async (ends: boolean, confirm?: number) => {
@@ -815,7 +817,8 @@ function ClassPanel({
             label="Class capacity"
             need="required"
             missing="Enter the class capacity"
-            empty={retimed && size === null}
+            empty={retimed && !capacity.trim()}
+            error={retimed && capacity.trim() && size === null ? "Enter a whole number" : null}
           >
             <Input
               id={`${id}-capacity`}

@@ -327,7 +327,13 @@ try {
     // Its times are filled, so their words have gone; the capacity's are still there.
     await panel.getByText("Choose the days", { exact: true }).waitFor({ state: "detached" });
     await panel.getByText("Enter the class capacity").waitFor();
+    // A number that is not whole says so, and is not sent.
+    await panel.getByLabel("Class capacity").fill("2.5");
+    await panel.getByText("Enter a whole number").waitFor();
+    await addClass.click();
+    await panel.getByLabel("Name").waitFor();
     await panel.getByLabel("Class capacity").fill("14");
+    await panel.getByText("Enter a whole number").waitFor({ state: "detached" });
     await panel.getByText("Enter the class capacity").waitFor({ state: "detached" });
     await shot("3-new-class");
 
