@@ -33,6 +33,7 @@
 import { glossaryIssues } from "@composable-os/sdk/messages";
 import type { Catalog, PackFacts } from "./catalog.ts";
 import { CORE_PAGES, CORE_ROLE_KEYS, CORE_SCREEN_KEYS, coreRecordSections } from "./core-pages.ts";
+import { platformProblems } from "./platform-pages.ts";
 import {
   isProductTheme,
   itemRef,
@@ -387,6 +388,9 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
       holdOnce(`list ${list}`, `list ${list}`, at);
     }
   }
+
+  // Settings → Platform: known pages, each once (ADR 1430).
+  for (const problem of platformProblems(menu.platform)) issue("platform", problem);
 
   // What is left to search.
   const left = new Set<string>();
@@ -807,6 +811,8 @@ export function checkBespokeProduct(
   }
 
   if (menu) issues.push(...checkSlices(menu));
+
+  for (const problem of platformProblems(menu?.platform)) issue("platform", problem);
 
   for (const ref of menu?.leaves ?? []) {
     known(ref.split(/[./]/)[0] ?? null, "leaves", () => missingLeft(ref, catalog));

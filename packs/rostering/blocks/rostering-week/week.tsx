@@ -103,17 +103,19 @@ export function RosterWeek({
         <nav aria-label="Weeks" className="flex flex-wrap gap-2">
           <Button
             type="button"
+            className="max-md:h-11"
             variant="outline"
             onClick={() => first && go(addDays(first, -7))}
             aria-label="Previous week"
           >
             ‹ Previous
           </Button>
-          <Button type="button" variant="outline" onClick={() => go(today)}>
+          <Button type="button" className="max-md:h-11" variant="outline" onClick={() => go(today)}>
             This week
           </Button>
           <Button
             type="button"
+            className="max-md:h-11"
             variant="outline"
             onClick={() => first && go(addDays(first, 7))}
             aria-label="Next week"

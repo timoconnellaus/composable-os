@@ -27062,7 +27062,7 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
+        "connection.configureRead",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -27314,7 +27314,7 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
+        "connection.configureRead",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -27322,7 +27322,65 @@
     },
     {
       "name": "connection.configure",
-      "description": "Resource picker plumbing: call a method of the gatekeeper's resource configurator capability (listing drives, labels, channels …) for a resource type. People only, from Settings → Integrations.",
+      "description": "Resource picker plumbing: call a method of the gatekeeper's resource configurator capability for a resource type, one that may save something (a connection's keys, an endpoint's signing secret). Never waits for approval: where it would, it is refused. People only, from Settings → Integrations.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^con_.*",
+            "description": "Connection id (con_…)"
+          },
+          "pattern": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "method": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9]{0,60}$",
+            "description": "A configurator method"
+          },
+          "args": {
+            "default": [],
+            "maxItems": 10,
+            "type": "array",
+            "items": {}
+          }
+        },
+        "required": [
+          "id",
+          "pattern",
+          "method"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "value": {}
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "connection.configureRead",
+        "connection.get",
+        "connection.list",
+        "connection.resourceTypes"
+      ]
+    },
+    {
+      "name": "connection.configureRead",
+      "description": "Resource picker plumbing: call a method of the gatekeeper's resource configurator capability that only reads (listing calendars, drives, labels, channels …) for a resource type. A method that saves something is refused: that is connection.configure. People only, from Settings → Integrations.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -27346,7 +27404,7 @@
           "method": {
             "type": "string",
             "pattern": "^[a-zA-Z][a-zA-Z0-9]{0,60}$",
-            "description": "A configurator method"
+            "description": "A configurator method that only reads"
           },
           "args": {
             "default": [],
@@ -27624,7 +27682,7 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
+        "connection.configureRead",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -27827,7 +27885,7 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
+        "connection.configureRead",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -28294,7 +28352,7 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
+        "connection.configureRead",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -28359,6 +28417,13 @@
                       "type": "null"
                     }
                   ]
+                },
+                "reads": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The configurator methods that only read (connection.configureRead)"
                 }
               },
               "required": [
@@ -28367,7 +28432,8 @@
                 "description",
                 "grantable",
                 "vendor",
-                "syncKind"
+                "syncKind",
+                "reads"
               ],
               "additionalProperties": false
             }
@@ -28609,7 +28675,7 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
+        "connection.configureRead",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -28652,7 +28718,7 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
+        "connection.configureRead",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -28861,7 +28927,7 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
+        "connection.configureRead",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -29078,7 +29144,7 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
+        "connection.configureRead",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -82639,7 +82705,7 @@
     },
     {
       "name": "places.mine",
-      "description": "The signed-in person's menu in the admin: the places their role sees, in the business's order and words, each with its tabs (a pack screen, a list or a core page, with its route), how they group into the business's slices (the links across the top: each slice's places, its settings link and its packs; the landing place; the places across every slice), and Settings → Your business grouped by the same places. Only what is installed and the person may open is listed. Empty for anyone but a person. Read-only.",
+      "description": "The signed-in person's menu in the admin: the places their role sees, in the business's order and words, each with its tabs (a pack screen, a list or a core page, with its route), how they group into the business's slices (the links across the top: each slice's places, its settings link and its packs; the landing place; the places across every slice), Settings → Your business grouped by the same places, and for an admin the pages of Settings → Platform the product shows. Only what is installed and the person may open is listed. Empty for anyone but a person. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -82896,6 +82962,43 @@
               ],
               "additionalProperties": false
             }
+          },
+          "platform": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "icon": {
+                  "type": "string"
+                },
+                "route": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "description",
+                "icon",
+                "route"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "platformLeftOut": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -82906,7 +83009,9 @@
           "landing",
           "slices",
           "across",
-          "settings"
+          "settings",
+          "platform",
+          "platformLeftOut"
         ],
         "additionalProperties": false
       },
@@ -89998,7 +90103,7 @@
     },
     {
       "name": "record.groups",
-      "description": "Count live records of an object per value of a single-select field or a single relation to an extension object (e.g. tasks per status, deals per stage), optionally summing a number or currency field per group, for records matching an optional filter. Board columns use it for their totals. Like record.count it reads at most 10000 matching records and reports capped above that. Read-only.",
+      "description": "Count live records of an object per value of a single-select field or a single relation to an extension object (e.g. tasks per status, deals per stage), optionally summing a number or currency field per group, for records matching an optional filter, in order of value with records without one last. Board columns use it for their totals. Like record.count it reads at most 10000 matching records and reports capped above that. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"

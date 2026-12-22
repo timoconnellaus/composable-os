@@ -9,6 +9,7 @@
 // the release's packs really declare.
 import type { Glossary } from "@composable-os/sdk/messages";
 import type { CorePageId } from "./core-pages.ts";
+import type { PlatformPageId } from "./platform-pages.ts";
 import type { SetupEntry } from "./setup.ts";
 
 /**
@@ -114,6 +115,13 @@ export interface Menu {
    * by slice key in a menu with slices (a slice's settings link opens its group).
    */
   settings?: Record<string, MenuPlaceSettings>;
+  /**
+   * Settings → Platform (ADR 1430): the pages of the machinery this product's admins see there,
+   * in this order, each an id of `PLATFORM_PAGES`. Left out: every page, in the catalogue's order.
+   * An empty list: no Platform section. A page left out is not shown or offered by search; its
+   * address still opens for an admin, and no permission changes.
+   */
+  platform?: readonly PlatformPageId[];
   /**
    * What a pack of the product offers that the menu puts in no place, reached by links and
    * search only: `<pack>/<screen>` or `<pack>.<object>`.
