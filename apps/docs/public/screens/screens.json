@@ -51,7 +51,7 @@
     "skin": "web",
     "width": 1024,
     "height": 1319,
-    "fingerprint": "3d5dc50c9555bb3f"
+    "fingerprint": "5eb647de9c0a07f8"
   },
   "bookings-screen-classes": {
     "skin": "web",
@@ -63,7 +63,7 @@
     "skin": "web",
     "width": 1280,
     "height": 487,
-    "fingerprint": "781b0013ca8acb26"
+    "fingerprint": "4f29afa1cd308447"
   },
   "bookings-timetable": {
     "skin": "web",
@@ -237,7 +237,7 @@
     "skin": "web",
     "width": 1280,
     "height": 923,
-    "fingerprint": "721dd10a3b9bbdb2"
+    "fingerprint": "aa470d84086daa90"
   },
   "jobs-texts": {
     "skin": "web",
@@ -249,7 +249,7 @@
     "skin": "web",
     "width": 1024,
     "height": 495,
-    "fingerprint": "7d2146ec2d9a113c"
+    "fingerprint": "a2aa15987b71cb2b"
   },
   "knowledge-help-centre": {
     "skin": "web",
@@ -525,7 +525,7 @@
     "skin": "web",
     "width": 1248,
     "height": 723,
-    "fingerprint": "a9059b79dca7b4d4"
+    "fingerprint": "ade5e22dbdda2deb"
   },
   "programs-session": {
     "skin": "web",
@@ -543,7 +543,7 @@
     "skin": "web",
     "width": 800,
     "height": 1059,
-    "fingerprint": "a0db7c7e950c8072"
+    "fingerprint": "390d00923e4bd6ba"
   },
   "rostering-checklist": {
     "skin": "web",
@@ -651,13 +651,13 @@
     "skin": "web",
     "width": 1440,
     "height": 611,
-    "fingerprint": "ee13d3cfda043d3b"
+    "fingerprint": "9b21d5572dc3ca2f"
   },
   "rostering-week": {
     "skin": "web",
     "width": 1440,
     "height": 988,
-    "fingerprint": "02e8e93ad8f5bb33"
+    "fingerprint": "c92c364d8e46a041"
   },
   "shop-basket": {
     "skin": "web",
@@ -873,7 +873,7 @@
     "skin": "web",
     "width": 640,
     "height": 528,
-    "fingerprint": "99ed60423094eae6"
+    "fingerprint": "0d80179f2921633c"
   },
   "ui-kbd": {
     "skin": "web",
@@ -1025,6 +1025,12 @@
     "height": 528,
     "fingerprint": "dae2d6ed463a412d"
   },
+  "ui-side-dock": {
+    "skin": "web",
+    "width": 1280,
+    "height": 432,
+    "fingerprint": "d27d2c01aff7a76d"
+  },
   "ui-side-panel": {
     "skin": "web",
     "width": 400,
@@ -1138,6 +1144,12 @@
     "width": 640,
     "height": 188,
     "fingerprint": "d45898314acce343"
+  },
+  "ui-weekly-times": {
+    "skin": "web",
+    "width": 440,
+    "height": 308,
+    "fingerprint": "dc54a38275e11de2"
   },
   "web-account": {
     "skin": "web",
