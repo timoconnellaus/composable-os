@@ -392,6 +392,19 @@ export function awayWords(
 }
 
 /**
+ * The same for a crew's column on the day, as one line under its name: "Not working: Liam Kelly",
+ * "Not working: the whole crew". Everyone works: "".
+ */
+export function awayLine(
+  day: Pick<CrewDay, "notWorking" | "nobody"> | undefined,
+  people: readonly { account: string; name: string }[],
+): string {
+  const who = awayWords(day, people);
+  if (!who) return "";
+  return `Not working: ${who === "The whole crew" ? "the whole crew" : who}`;
+}
+
+/**
  * Who a booking left off, in words, for the note after it: a crew follows its people's usual
  * hours, so someone who does not work a day is not on that day's visit (stage 104 step 8). One
  * visit says "that day"; a booking for several days names each person's days. Nobody: "".

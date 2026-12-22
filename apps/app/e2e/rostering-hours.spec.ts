@@ -104,6 +104,48 @@ test("the office sets usual hours with a TAFE day, gives hours on it for one wee
     await expect(
       schedule.getByText("Not working", { exact: true }).locator("visible=true").first(),
     ).toBeVisible();
+
+    // A second person joins the crew and a visit is booked for it that Thursday: the tradie at
+    // TAFE is left off, and the Day says so under the crew's name.
+    const mate = await staffAccount(browser, page, baseURL ?? "", unique("Hours Dale "), {
+      packRole: "jobs.crew",
+    });
+    try {
+      await op(page.request, "record.create", {
+        object: "jobs.crewmember",
+        values: { crew: van.id, staff: mate.id, lead: false },
+      });
+      const type = await op<{ id: string }>(page.request, "record.create", {
+        object: "jobs.visittype",
+        values: { name: unique("Service call "), defaultMinutes: 60 },
+      });
+      const job = await op<{ jobId: string }>(page.request, "x.jobs.enquire", {
+        title: unique("Hours fixture job "),
+        site: { line1: "88 Fixture Street" },
+      });
+      await op(page.request, "x.jobs.bookVisit", {
+        jobId: job.jobId,
+        visitTypeId: type.id,
+        starts: `${thursday}T10:00:00.000Z`,
+        crewTeamId: van.id,
+      });
+      // The page is opened again: the crew changed behind it.
+      await page.goto("/s/jobs/schedule");
+      await schedule.getByRole("tab", { name: "Day", exact: true }).click();
+      // Day by day to that Thursday, told by the heading.
+      const heading = schedule.getByRole("heading", { level: 1 }).locator("visible=true");
+      const there = new RegExp(`^Thursday ${Number(thursday.slice(8))} `);
+      const next = schedule.getByRole("button", { name: "Next day" }).locator("visible=true");
+      for (let day = 0; day < 14; day += 1) {
+        if (there.test((await heading.first().textContent()) ?? "")) break;
+        await next.first().click();
+      }
+      await expect(heading.first()).toHaveText(there);
+      const line = schedule.getByText(`Not working: ${tradie.name}`).locator("visible=true");
+      await expect(line.first()).toBeVisible({ timeout: 30_000 });
+    } finally {
+      await mate.context.close();
+    }
   } finally {
     await tradie.context.close();
   }

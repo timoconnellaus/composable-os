@@ -4,6 +4,7 @@
 import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
 import {
+  awayLine,
   awayWords,
   crewChoices,
   crewLoad,
@@ -687,6 +688,13 @@ describe("who of a crew does not work a day, in the week's box", () => {
     expect(awayWords({ notWorking: ["usr_b", "usr_c"], nobody: false }, crew)).toBe(
       "Liam Kelly and Sam Lee",
     );
+  });
+  it("says it as one line for the day's column", () => {
+    expect(awayLine({ notWorking: [], nobody: false }, crew)).toBe("");
+    expect(awayLine({ notWorking: ["usr_b"], nobody: false }, crew)).toBe(
+      "Not working: Liam Kelly",
+    );
+    expect(awayLine({ notWorking: [], nobody: true }, crew)).toBe("Not working: the whole crew");
   });
   it("nobody working is the whole crew, and a crew of one is named", () => {
     expect(awayWords({ notWorking: ["usr_a", "usr_b", "usr_c"], nobody: true }, crew)).toBe(
