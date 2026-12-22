@@ -335,6 +335,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "records/links.ts": [10, WHY.part],
   // A publish's guard that its record is still in a state it may be published in (ADR 0810).
   "records/publish.ts": [2, WHY.write],
+  // A write's guard that its record is still in the state its rule read (the same shape as a
+  // publish's guard above).
+  "records/still-in-state.ts": [1, WHY.write],
   "records/tags.ts": [1, WHY.part],
   "retention.ts": [1, WHY.org],
   // Routine mail (ADR 0590): the host reads the record it is about, its order, its person and
