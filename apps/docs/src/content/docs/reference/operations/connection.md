@@ -128,7 +128,7 @@ Finish a connect flow: redeem the ticket the gatekeeper's final page handed to /
 
 ## connection.configure
 
-Resource picker plumbing: call a method of the gatekeeper's resource configurator capability (listing drives, labels, channels …, or saving a connection's keys) for a resource type. People only, from Settings → Integrations.
+Resource picker plumbing: call a method of the gatekeeper's resource configurator capability for a resource type, one that may save something (a connection's keys, an endpoint's signing secret). Never waits for approval: where it would, it is refused. People only, from Settings → Integrations.
 
 |  |  |
 | --- | --- |
@@ -145,6 +145,33 @@ Resource picker plumbing: call a method of the gatekeeper's resource configurato
 | `id` | string (starts_with) | yes | max length 64, pattern `^con_.*` | Connection id (con_…) |
 | `pattern` | string | yes | min length 1, max length 500 |   |
 | `method` | string | yes | pattern `^[a-zA-Z][a-zA-Z0-9]{0,60}$` | A configurator method |
+| `args` | array of any |   | at most 10, default `[]` |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `value` | any | yes |   |   |
+
+## connection.configureRead
+
+Resource picker plumbing: call a method of the gatekeeper's resource configurator capability that only reads (listing calendars, drives, labels, channels …) for a resource type. A method that saves something is refused: that is connection.configure. People only, from Settings → Integrations.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string (starts_with) | yes | max length 64, pattern `^con_.*` | Connection id (con_…) |
+| `pattern` | string | yes | min length 1, max length 500 |   |
+| `method` | string | yes | pattern `^[a-zA-Z][a-zA-Z0-9]{0,60}$` | A configurator method that only reads |
 | `args` | array of any |   | at most 10, default `[]` |   |
 
 ### Output
@@ -417,6 +444,7 @@ The kinds of resource a connection's account can grant (a mailbox, calendars, Dr
 | `items[].grantable` | boolean | yes |   |   |
 | `items[].vendor` | string | yes |   |   |
 | `items[].syncKind` | `"mail"`, `"calendar"` or null | yes |   |   |
+| `items[].reads` | array of string | yes |   | The configurator methods that only read (connection.configureRead) |
 
 ## connection.setSync
 

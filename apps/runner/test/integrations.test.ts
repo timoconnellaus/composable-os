@@ -12,6 +12,7 @@ import { connectionsOf } from "../src/connections/client.ts";
 import { fakeProviderStub } from "../src/connections/modules/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
 import Runner, { extensionHost } from "../src/runner.ts";
+import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { executionContext } from "./execution-context.ts";
 import { createAdmin, createMember, db, unique } from "./helpers.ts";
@@ -645,7 +646,7 @@ describe("inbound webhooks (the real webhook gatekeeper)", () => {
   });
 
   // Issue #921: a configurator method can save a connection's secret, so configure is a write.
-  it("audits saving an endpoint's secret as a write, keeps no argument, and a floor holds it", async () => {
+  it("audits saving an endpoint's secret as a write and keeps no argument", async () => {
     await op(admin, "integration.setVendor", { vendor: "webhook", enabled: true });
     const created = await op<{ connection: ConnectionView }>(admin, "connection.create", {
       vendor: "webhook",
@@ -669,11 +670,91 @@ describe("inbound webhooks (the real webhook gatekeeper)", () => {
     expect(audited.args).toBe("[redacted]");
     expect(JSON.stringify(audited)).not.toContain(endpointId);
     expect(jsonColumn(row?.result)).toEqual({ connection: id, method: "configure" });
+  });
 
-    // A deploy floor that holds people's writes holds a change of keys too.
-    await expect(
-      op(admin, "connection.configure", input, { floor: { human: { write: "review" } } }),
-    ).rejects.toBeInstanceOf(PendingApprovalError);
+  // A waiting call keeps its whole input, and this one's may be a key: it is refused, not queued.
+  it("refuses a held change of keys and stores none of its arguments; the picker's reads go on", async () => {
+    await op(admin, "integration.setVendor", { vendor: "webhook", enabled: true });
+    const created = await op<{ connection: ConnectionView }>(admin, "connection.create", {
+      vendor: "webhook",
+      scope: "org",
+    });
+    const id = created.connection.id;
+    const pattern = "webhook://endpoint/:endpointId";
+    const endpointId = unique("held").toLowerCase().slice(0, 30);
+    const secret = `${unique("key")}0123456789abcdef0123456789abcdef`;
+    const floor = { human: { write: "review" } };
+    const input = {
+      id,
+      pattern,
+      method: "configure",
+      args: [{ endpointId, scheme: "hmac-sha256", secret }],
+    };
+    for (const preset of ["cautious", "balanced", "autonomous"] as const) {
+      await setPreset(preset);
+      const refused = await op(admin, "connection.configure", input, { floor }).then(
+        () => undefined,
+        (error: unknown) => error as { code?: string; details?: unknown; message?: string },
+      );
+      expect(refused, preset).not.toBeInstanceOf(PendingApprovalError);
+      expect(refused?.code, preset).toBe("denied");
+      expect(refused?.details).toMatchObject({ rule: "never_queued" });
+      expect(refused?.message).not.toContain(secret);
+    }
+    await setPreset("balanced");
+
+    // Nothing waits, and no row a held call writes (a pending action, the audit) holds an argument.
+    expect(
+      await rawSql.first<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM core_pending_action WHERE operation = 'connection.configure' AND CAST(input AS text) LIKE ?",
+        `%${id}%`,
+      ),
+    ).toEqual({ n: 0 });
+    for (const table of ["core_pending_action", "core_audit"]) {
+      for (const argument of [secret, endpointId]) {
+        expect(
+          await rawSql.first<{ n: number }>(
+            `SELECT COUNT(*) AS n FROM ${table} AS t WHERE CAST(row_to_json(t) AS text) LIKE ?`,
+            `%${argument}%`,
+          ),
+          `${table} holds ${argument === secret ? "the secret" : "the endpoint's id"}`,
+        ).toEqual({ n: 0 });
+      }
+    }
+    const denied = await rawSql.first<{ outcome: string; input: unknown }>(
+      "SELECT outcome, input FROM core_audit WHERE operation = 'connection.configure' AND outcome = 'denied' AND CAST(input AS text) LIKE ?",
+      `%${id}%`,
+    );
+    expect((jsonColumn(denied?.input) as Record<string, unknown>).args).toBe("[redacted]");
+
+    // The secret was not set, and the picker's reads still answer under the same hold.
+    const status = await op<{ value: { configured: boolean } }>(
+      admin,
+      "connection.configureRead",
+      { id, pattern, method: "status", args: [endpointId] },
+      { floor },
+    );
+    expect(status.value.configured).toBe(false);
+    const types = await op<{ items: { urlPattern: string; reads: string[] }[] }>(
+      admin,
+      "connection.resourceTypes",
+      { id },
+      { floor },
+    );
+    expect(types.items.find((t) => t.urlPattern === pattern)?.reads).toEqual([
+      "resourceUrl",
+      "status",
+    ]);
+
+    // A read never saves: the method that sets the secret is refused there, floor or none.
+    await expect(op(admin, "connection.configureRead", input)).rejects.toThrow(/only reads/);
+    const after = await op<{ value: { configured: boolean } }>(admin, "connection.configureRead", {
+      id,
+      pattern,
+      method: "status",
+      args: [endpointId],
+    });
+    expect(after.value.configured).toBe(false);
   });
 });
 
