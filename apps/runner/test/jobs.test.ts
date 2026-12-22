@@ -436,6 +436,13 @@ describe("the job's stages and the host's facts (AC 1)", () => {
 });
 
 describe("visits and their crew (AC 2, 3, 4)", () => {
+  // The host joins the job's title and the pack's suffix as they are ("Smith kitchenvisit" before).
+  it('a visit booked with no title is named after its job: "Smith kitchen visit"', async () => {
+    const job = await newJob("Smith kitchen");
+    const visit = await newVisit(job.jobId, 9, 1);
+    expect((await get(VISIT, visit.visitId)).values.title).toBe("Smith kitchen visit");
+  });
+
   it("a visit booked with three crew moved by record.update moves all three; a clash refuses it whole naming the person", async () => {
     const job = await newJob("Three-person install");
     const visit = await newVisit(job.jobId, 3, 1, [crewA, crewB, crewC]);
@@ -830,6 +837,32 @@ describe("the crew's reach (AC 6)", () => {
       );
       expect(refused.inner ?? refused.code, name).toBe("not_found");
     }
+  });
+
+  it("a work order is made with its job, once, and a crew account cannot read it", async () => {
+    const org = await run<{ id: string }>(
+      "organisation.create",
+      { name: unique("River Realty ") },
+      staff(admin),
+    );
+    const input = {
+      organisationId: org.id,
+      order: { number: "WO-20418", spendingLimit: 500 },
+      requestId: unique("req-order-"),
+    };
+    const job = await newJob("Leaking tap, unit 3", input);
+    const again = await newJob("Leaking tap, unit 3", input);
+    const orders = await rawSql.all<{ id: string; number: string }>(
+      "SELECT id, number FROM rec_x_jobs_order WHERE job = ?",
+      job.jobId,
+    );
+    expect(orders).toHaveLength(1);
+    expect(orders[0]?.number).toBe("WO-20418");
+    expect(again).toMatchObject({ jobId: job.jobId, orderId: orders[0]?.id, existing: true });
+    const refused = await refusal(
+      run("record.list", { object: "jobs.order", limit: 5 }, staff(crewD)),
+    );
+    expect(["forbidden", "not_found"]).toContain(refused.inner ?? refused.code);
   });
 
   it("marks its own visit on the way, on site and done; another's is not found; the assistant cannot", async () => {

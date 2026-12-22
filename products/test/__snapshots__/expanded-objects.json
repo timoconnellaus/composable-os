@@ -4579,7 +4579,7 @@
       "from": [
         "item"
       ],
-      "suffix": "fault"
+      "suffix": " fault"
     },
     "titleField": "title",
     "unique": [
@@ -6886,7 +6886,7 @@
       "from": [
         "job"
       ],
-      "suffix": "visit"
+      "suffix": " visit"
     },
     "titleField": "title",
     "unique": [
@@ -7639,6 +7639,69 @@
       {
         "fields": [
           "visitType"
+        ]
+      }
+    ]
+  },
+  "jobs.order": {
+    "description": "What another business sent when it ordered a job (an agency, a strata manager, a builder): its own number for the work and the most it lets be spent without asking. One for a job. The business itself is the job's organisation, and its people are the job's parties. The crew does not read it.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "type": "text"
+      },
+      "job": {
+        "label": "Job",
+        "required": true,
+        "to": "jobs.job",
+        "type": "relation"
+      },
+      "number": {
+        "description": "The ordering business's own reference, quoted on the invoice.",
+        "label": "Their number",
+        "type": "text"
+      },
+      "spendingLimit": {
+        "description": "The most the work may cost before the ordering business is asked, in the base currency, before tax. Empty: it gave none.",
+        "label": "Spending limit",
+        "max": 10000000,
+        "min": 0,
+        "type": "currency"
+      },
+      "received": {
+        "default": "typed",
+        "label": "How it came",
+        "options": [
+          {
+            "label": "Typed in",
+            "value": "typed"
+          },
+          {
+            "label": "By phone",
+            "value": "phone"
+          },
+          {
+            "label": "By email",
+            "value": "email"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "clipboard-list",
+    "label": "Work order",
+    "plural": "Work orders",
+    "titleDefault": {
+      "from": [
+        "job"
+      ],
+      "suffix": "work order"
+    },
+    "titleField": "title",
+    "unique": [
+      {
+        "fields": [
+          "job"
         ]
       }
     ]

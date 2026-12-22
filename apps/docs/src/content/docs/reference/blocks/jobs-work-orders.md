@@ -4,7 +4,7 @@ description: "The work orders list (stage 96 step 2): the open jobs by stage, fr
 editUrl: false
 ---
 
-The work orders list (stage 96 step 2): the open jobs by stage, from the host's answer (record.list on jobs and their stages, through the Jobs pack's hooks). What the trades product adds to a work order (the agency's number, its spending limit) is not in this repository: those facts are drawn when the host gives them (Questions, 2). Taking a new work order waits on the sheet's choices (agency, property) being wired; until then the screen reads.
+The work orders list (stage 96 step 2): the open jobs by stage, from the host's answer (record.list on jobs and their stages, through the Jobs pack's hooks). A row says the ordering business's spending limit and its own number when the job has a work order (jobs.order, stage 104 step 3). Taking a new work order waits on the sheet's choices (agency, property) being wired; until then the screen reads.
 
 <img class="cos-screen" src="/screens/jobs-work-orders.png" alt="jobs-work-orders, drawn with dummy data" width="1024" height="432" loading="lazy" decoding="async" />
 

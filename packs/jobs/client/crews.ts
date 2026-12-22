@@ -203,3 +203,57 @@ export function crewRunsOfDay<S extends ScheduleShift>(
     return [{ key: row.key, name: row.name, crew, visits }];
   });
 }
+
+/** Who a visit can be given to: a crew (its usual people), or a person on no crew. */
+export interface CrewChoice {
+  /** "crew:<id>" or "person:<account>". */
+  value: string;
+  crewId: string | null;
+  /** The crew's name, or the person's. */
+  title: string;
+  /** A crew's people, the one who leads first; "" for a person. */
+  line: string;
+  accounts: string[];
+}
+
+/**
+ * The choices for a booking's crew, from the crews and the people on the roster: each crew with
+ * someone on it, in the crews' order, then everyone on no crew, by name. A crew whose people are
+ * not on the roster any more is left out.
+ */
+export function crewChoices(
+  crews: Crew[],
+  people: readonly { account: string; name: string }[],
+): CrewChoice[] {
+  const names = new Map(people.map((p) => [p.account, p.name]));
+  const taken = new Set<string>();
+  const out: CrewChoice[] = [];
+  for (const crew of crews) {
+    const members = crew.members.filter((m) => names.has(m.account));
+    if (!members.length) continue;
+    for (const m of members) taken.add(m.account);
+    out.push({
+      value: `crew:${crew.id}`,
+      crewId: crew.id,
+      title: crew.name,
+      line: crewPeople({
+        crewId: crew.id,
+        people: members.map((m) => ({ ...m, name: names.get(m.account) ?? "" })),
+      }),
+      accounts: members.map((m) => m.account),
+    });
+  }
+  const alone = people
+    .filter((p) => !taken.has(p.account))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  for (const p of alone) {
+    out.push({
+      value: `person:${p.account}`,
+      crewId: null,
+      title: p.name,
+      line: "",
+      accounts: [p.account],
+    });
+  }
+  return out;
+}

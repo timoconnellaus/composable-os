@@ -152,6 +152,27 @@ const visits = [
   ).values(),
 ];
 
+/** The crews: Sam in Van 1, Dale leading Van 2 with Liam, Priya in Van 3. */
+const crews = [
+  { id: "crew_1", values: { name: "Van 1" } },
+  { id: "crew_2", values: { name: "Van 2" } },
+  { id: "crew_3", values: { name: "Van 3" } },
+];
+const crewMembers = [
+  { id: "cm_1", values: { crew: "crew_1", staff: sam[0], lead: true } },
+  { id: "cm_2", values: { crew: "crew_2", staff: dale[0], lead: true } },
+  { id: "cm_3", values: { crew: "crew_2", staff: liam[0] } },
+  { id: "cm_4", values: { crew: "crew_3", staff: priya[0], lead: true } },
+];
+
 export const jobsAnswers: Answers<JobsOperations> = {
-  "record.list": { items: visits, nextCursor: null },
+  "record.list": (input) => ({
+    items:
+      input.object === "jobs.crewteam"
+        ? crews
+        : input.object === "jobs.crewmember"
+          ? crewMembers
+          : visits,
+    nextCursor: null,
+  }),
 };

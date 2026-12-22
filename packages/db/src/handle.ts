@@ -20,6 +20,17 @@ export interface CrmDb {
    * (ADR 0022 amendment, 2026-11-22).
    */
   readOnly?(): CrmDb;
+  /**
+   * Runs one read with server settings that hold for it alone (`set_config(name, value, true)`,
+   * in the read's own unit), for a read whose plan needs one: pgvector's iterative index scan
+   * (issue #923). Interactive transactions are refused (ADR 0014), so a `SET LOCAL` before the
+   * read could not reach it. Left out by a handle with no server (a test's fake): the caller
+   * then reads without the settings.
+   */
+  readWithSettings?<R>(
+    settings: Readonly<Record<string, string>>,
+    query: CompiledQuery,
+  ): Promise<R[]>;
 }
 
 /**

@@ -148,6 +148,8 @@ export const webhookGatekeeper: Gatekeeper = {
     };
   },
 
+  configureReads: ["resourceUrl", "status"],
+
   /** The configurator: host and Settings only. The only way to set an endpoint's secret. */
   async configure(account, _pattern, method, args) {
     if (method === "resourceUrl") return endpointUrl(assertEndpointId(args[0]));

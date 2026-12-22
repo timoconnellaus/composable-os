@@ -2,11 +2,11 @@
 // The stage 4a dashboards eval: for each of the 10 "build me a chart of…" prompts in prompts.ts,
 // a model connected to a running deployment produces a dashboard widget, and the grader re-runs
 // it through widget.preview and checks that its SQL runs, its chart type fits the prompt and its
-// mapping names real columns. Writes a pass/fail report to reports/. The model is reached over an
-// OpenAI-compatible chat-completions endpoint, Workers AI by default (evals/mcp's client).
+// mapping names real columns. Writes a pass/fail report to reports/. The model is Amazon Bedrock's
+// by default, or any OpenAI-compatible chat-completions endpoint (evals/mcp's client).
 // @composable-os/core needs Node's type transforms (Node >= 24):
 //
-//   CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_API_TOKEN=… node --experimental-transform-types evals/dashboards/runner.ts --base-url http://localhost:5173
+//   AWS_ACCESS_KEY_ID=… AWS_SECRET_ACCESS_KEY=… node --experimental-transform-types evals/dashboards/runner.ts --base-url http://localhost:5173
 //   node --experimental-transform-types evals/dashboards/runner.ts --mode describe --only tasks-by-status
 //
 // See README.md.
@@ -24,9 +24,9 @@ import {
 import { loadEvalEnvFile } from "@composable-os/evals-mcp/lib/env-file.ts";
 import { openMcpSession } from "@composable-os/evals-mcp/lib/mcp.ts";
 import {
-  chatCompletionsModel,
   isFatalModelError,
   type ModelParams,
+  modelClient,
 } from "@composable-os/evals-mcp/lib/model.ts";
 import { authorize, type EvalUser, signIn } from "@composable-os/evals-mcp/lib/oauth.ts";
 import { summaryLine } from "@composable-os/evals-mcp/lib/report.ts";
@@ -138,7 +138,7 @@ async function main(): Promise<number> {
   const deps: DashboardsHarnessDeps = {
     openSession,
     core,
-    model: chatCompletionsModel(provider),
+    model: modelClient(provider),
     modelId: options.model,
     params: options.params,
     maxTurns: options.maxTurns,

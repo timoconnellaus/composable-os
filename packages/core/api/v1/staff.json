@@ -27062,7 +27062,7 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
+        "connection.configureRead",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -27314,7 +27314,7 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
+        "connection.configureRead",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -27322,7 +27322,65 @@
     },
     {
       "name": "connection.configure",
-      "description": "Resource picker plumbing: call a method of the gatekeeper's resource configurator capability (listing drives, labels, channels …) for a resource type. People only, from Settings → Integrations.",
+      "description": "Resource picker plumbing: call a method of the gatekeeper's resource configurator capability for a resource type, one that may save something (a connection's keys, an endpoint's signing secret). Never waits for approval: where it would, it is refused. People only, from Settings → Integrations.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^con_.*",
+            "description": "Connection id (con_…)"
+          },
+          "pattern": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "method": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9]{0,60}$",
+            "description": "A configurator method"
+          },
+          "args": {
+            "default": [],
+            "maxItems": 10,
+            "type": "array",
+            "items": {}
+          }
+        },
+        "required": [
+          "id",
+          "pattern",
+          "method"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "value": {}
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "connection.configureRead",
+        "connection.get",
+        "connection.list",
+        "connection.resourceTypes"
+      ]
+    },
+    {
+      "name": "connection.configureRead",
+      "description": "Resource picker plumbing: call a method of the gatekeeper's resource configurator capability that only reads (listing calendars, drives, labels, channels …) for a resource type. A method that saves something is refused: that is connection.configure. People only, from Settings → Integrations.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -27346,7 +27404,7 @@
           "method": {
             "type": "string",
             "pattern": "^[a-zA-Z][a-zA-Z0-9]{0,60}$",
-            "description": "A configurator method"
+            "description": "A configurator method that only reads"
           },
           "args": {
             "default": [],
@@ -27624,7 +27682,7 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
+        "connection.configureRead",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -27827,7 +27885,7 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
+        "connection.configureRead",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -28294,7 +28352,7 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
+        "connection.configureRead",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -28359,6 +28417,13 @@
                       "type": "null"
                     }
                   ]
+                },
+                "reads": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The configurator methods that only read (connection.configureRead)"
                 }
               },
               "required": [
@@ -28367,7 +28432,8 @@
                 "description",
                 "grantable",
                 "vendor",
-                "syncKind"
+                "syncKind",
+                "reads"
               ],
               "additionalProperties": false
             }
@@ -28609,7 +28675,7 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
+        "connection.configureRead",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -28652,7 +28718,7 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
+        "connection.configureRead",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -28861,7 +28927,7 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
+        "connection.configureRead",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -29078,7 +29144,7 @@
         "additionalProperties": false
       },
       "invalidates": [
-        "connection.configure",
+        "connection.configureRead",
         "connection.get",
         "connection.list",
         "connection.resourceTypes"
@@ -89975,7 +90041,7 @@
     },
     {
       "name": "record.groups",
-      "description": "Count live records of an object per value of a single-select field or a single relation to an extension object (e.g. tasks per status, deals per stage), optionally summing a number or currency field per group, for records matching an optional filter. Board columns use it for their totals. Like record.count it reads at most 10000 matching records and reports capped above that. Read-only.",
+      "description": "Count live records of an object per value of a single-select field or a single relation to an extension object (e.g. tasks per status, deals per stage), optionally summing a number or currency field per group, for records matching an optional filter, in order of value with records without one last. Board columns use it for their totals. Like record.count it reads at most 10000 matching records and reports capped above that. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -126592,7 +126658,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -126666,7 +126733,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -126793,7 +126861,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -126868,7 +126937,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -126952,7 +127022,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -127155,7 +127226,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -127344,7 +127416,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -127397,7 +127470,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -127472,7 +127546,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -127666,13 +127741,14 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
     {
       "name": "x.jobs.enquire",
-      "description": "Takes an enquiry: a new job at the first stage of its pipeline (Trades unless another is named), for a customer (a Person id) and at a site (an existing site's id, or a new site's address, made for the same customer). A plain project names no site and the Projects pipeline. Pass requestId to make it safe to send again. Opens the new job. (Extension tool from Jobs 0.1.0.)",
+      "description": "Takes an enquiry: a new job at the first stage of its pipeline (Trades unless another is named), for a customer (a Person id) and at a site (an existing site's id, or a new site's address, made for the same customer). A plain project names no site and the Projects pipeline. When another business ordered the work, name it (organisationId) and give its order: its own number and its spending limit. Pass requestId to make it safe to send again. Opens the new job. (Extension tool from Jobs 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -127786,6 +127862,31 @@
             "type": "string",
             "maxLength": 5000
           },
+          "order": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "spendingLimit": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000000,
+                "description": "In the base currency, before tax"
+              },
+              "received": {
+                "type": "string",
+                "enum": [
+                  "typed",
+                  "phone",
+                  "email"
+                ]
+              }
+            },
+            "additionalProperties": {},
+            "description": "The ordering business's work order; needs organisationId"
+          },
           "requestId": {
             "type": "string",
             "minLength": 8,
@@ -127803,6 +127904,12 @@
         "properties": {
           "jobId": {
             "type": "string"
+          },
+          "orderId": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "siteId": {
             "type": [
@@ -127840,6 +127947,7 @@
         },
         "required": [
           "jobId",
+          "orderId",
           "siteId",
           "stageId",
           "existing",
@@ -127853,7 +127961,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -128498,7 +128607,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -128551,7 +128661,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -128604,7 +128715,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -128657,7 +128769,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -128773,7 +128886,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -129387,7 +129501,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -129498,7 +129613,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -129587,7 +129703,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -129635,7 +129752,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -129730,7 +129848,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -129784,7 +129903,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -129834,7 +129954,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -129995,6 +130116,156 @@
       "pack": "jobs"
     },
     {
+      "name": "x.jobs.visitsToArrange",
+      "description": "What the office still has to book. toMove: booked visits in the next 60 days with nobody on them (their crew was taken off, or is away), soonest first. toArrange: open jobs at a site with no visit booked, on the way, on site or done, oldest first; missed says the last visit was missed, accepted that the customer has accepted the work. At most 200 of each (truncated says when there were more). Read-only. (Extension tool from Jobs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "toMove": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "visitId": {
+                  "type": "string"
+                },
+                "jobId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "starts": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ends": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "arrivalWindow": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "wholeDay": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "visitId",
+                "jobId",
+                "title",
+                "starts",
+                "ends",
+                "arrivalWindow",
+                "wholeDay"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "toArrange": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "jobId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "site": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "customer": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "organisation": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "stage": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "accepted": {
+                  "type": "boolean"
+                },
+                "missed": {
+                  "type": "boolean"
+                },
+                "since": {
+                  "description": "When the job was made",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "jobId",
+                "title",
+                "site",
+                "customer",
+                "organisation",
+                "stage",
+                "accepted",
+                "missed",
+                "since"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "toMove",
+          "toArrange",
+          "truncated"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "jobs"
+    },
+    {
       "name": "x.jobs.voidLine",
       "description": "Voids a draft or approved line: it no longer counts. A line on an invoice is refused (on_invoice, naming it) until it is taken off the draft; a billed line is given back only when its invoice is voided. An assistant's call waits for a person. (Extension tool from Jobs 0.1.0.)",
       "risk": "write",
@@ -130117,7 +130388,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -130185,7 +130457,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -130242,7 +130515,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },

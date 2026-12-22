@@ -1,11 +1,18 @@
-// The OpenAI-compatible client and provider selection, against a fake fetch.
+// The model clients (Bedrock, the default, and any OpenAI-compatible endpoint) and provider
+// selection, against a fake fetch.
+
+import { routeOf } from "@composable-os/core/ai-roles";
 import { describe, expect, it } from "vitest";
+import { bedrockTarget, toConverseRequest } from "../lib/bedrock.ts";
 import {
   chatCompletionsModel,
+  DEFAULT_MODEL,
   describeError,
   isFatalModelError,
+  MISSING_CREDENTIALS_MESSAGE,
   ModelApiError,
   ModelNetworkError,
+  modelClient,
   type Provider,
   resolveProvider,
   samplingFields,
@@ -27,48 +34,230 @@ const completion = {
   choices: [{ message: { role: "assistant", content: "hi" }, finish_reason: "stop" }],
 };
 
+const AWS = { AWS_ACCESS_KEY_ID: "AKIDEXAMPLE", AWS_SECRET_ACCESS_KEY: "secret" };
+
 describe("resolveProvider", () => {
-  it("targets Workers AI by default", () => {
-    const p = provider({ CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_API_TOKEN: "tok" });
-    expect(p.url).toBe("https://api.cloudflare.com/client/v4/accounts/acc/ai/v1/chat/completions");
-    expect(p.headers).toEqual({ authorization: "Bearer tok" });
-    expect(p.modelId("@cf/x/y")).toBe("@cf/x/y");
-    expect(p.label).toBe("Workers AI");
+  it("targets Amazon Bedrock by default, with the host's credentials", () => {
+    const p = provider(AWS);
+    expect(p.kind).toBe("bedrock");
+    expect(p.label).toBe("Amazon Bedrock");
+    expect(provider({ COS_AWS_CREDENTIALS_FILE: "/run/creds.json" }).kind).toBe("bedrock");
+    expect(provider({ AI_BEDROCK: "true" }).kind).toBe("bedrock");
   });
 
-  it("routes through AI Gateway's compat endpoint with a workers-ai/ model prefix", () => {
-    const p = provider({
-      CLOUDFLARE_ACCOUNT_ID: "acc",
-      CLOUDFLARE_API_TOKEN: "tok",
-      CF_AI_GATEWAY_ID: "evals",
-      CF_AIG_TOKEN: "gw",
-    });
-    expect(p.url).toBe("https://gateway.ai.cloudflare.com/v1/acc/evals/compat/chat/completions");
-    expect(p.headers).toEqual({
-      authorization: "Bearer tok",
-      "cf-aig-authorization": "Bearer gw",
-    });
-    expect(p.modelId("@cf/x/y")).toBe("workers-ai/@cf/x/y");
-    expect(p.modelId("workers-ai/@cf/x/y")).toBe("workers-ai/@cf/x/y");
+  it("asks for credentials when there are none, and no Cloudflare variable counts", () => {
+    const missing = resolveProvider({ CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_API_TOKEN: "tok" });
+    expect(missing).toEqual({ ok: false, message: MISSING_CREDENTIALS_MESSAGE });
+    expect(MISSING_CREDENTIALS_MESSAGE).not.toMatch(/Workers AI|CLOUDFLARE/);
   });
 
   it("uses any OpenAI-compatible endpoint when EVAL_BASE_URL is set", () => {
     const p = provider({
       EVAL_BASE_URL: "http://localhost:11434/v1/",
       EVAL_API_KEY: "none",
-      CLOUDFLARE_ACCOUNT_ID: "ignored",
+      ...AWS,
     });
+    if (p.kind !== "openai-compatible") throw new Error("expected the compatible endpoint");
     expect(p.url).toBe("http://localhost:11434/v1/chat/completions");
-    expect(
-      provider({ EVAL_BASE_URL: "https://x.test/v1/chat/completions", EVAL_API_KEY: "k" }).url,
-    ).toBe("https://x.test/v1/chat/completions");
+    expect(p.headers).toEqual({ authorization: "Bearer none" });
+    const other = provider({
+      EVAL_BASE_URL: "https://x.test/v1/chat/completions",
+      EVAL_API_KEY: "k",
+    });
+    expect(other.kind === "openai-compatible" && other.url).toBe(
+      "https://x.test/v1/chat/completions",
+    );
     const missing = resolveProvider({ EVAL_BASE_URL: "https://x.test/v1" });
     expect(missing.ok).toBe(false);
   });
 });
 
+describe("bedrockModel", () => {
+  const converseAnswer = {
+    output: {
+      message: {
+        role: "assistant",
+        content: [
+          { text: "Looking." },
+          { toolUse: { toolUseId: "t2", name: "search_global", input: { q: "Ada" } } },
+        ],
+      },
+    },
+    stopReason: "tool_use",
+    usage: { inputTokens: 120, outputTokens: 30 },
+  };
+
+  it("calls the shipped model through its route, signed, and answers as a chat completion", async () => {
+    const seen: { url: string; init: RequestInit }[] = [];
+    const model = modelClient(provider(AWS), {
+      fetch: async (url, init) => {
+        seen.push({ url: String(url), init: init ?? {} });
+        return ok(converseAnswer);
+      },
+    });
+    const response = await model.createCompletion({
+      model: DEFAULT_MODEL,
+      messages: [{ role: "user", content: "Find Ada" }],
+      temperature: 0,
+    });
+    const route = routeOf({ provider: "bedrock", model: DEFAULT_MODEL });
+    if (!route) throw new Error("the shipped model has no route");
+    const [request] = seen;
+    if (!request) throw new Error("no request was sent");
+    expect(request.url).toBe(
+      `https://bedrock-runtime.${route.region}.amazonaws.com/model/${encodeURIComponent(route.modelId)}/converse`,
+    );
+    const headers = request.init.headers as Record<string, string>;
+    expect(headers.authorization).toMatch(
+      new RegExp(
+        `^AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/\\d{8}/${route.region}/bedrock/aws4_request`,
+      ),
+    );
+    expect(request.init.signal).toBeInstanceOf(AbortSignal);
+    expect(response).toEqual({
+      model: DEFAULT_MODEL,
+      choices: [
+        {
+          index: 0,
+          message: {
+            role: "assistant",
+            content: "Looking.",
+            tool_calls: [
+              {
+                id: "t2",
+                type: "function",
+                function: { name: "search_global", arguments: '{"q":"Ada"}' },
+              },
+            ],
+          },
+          finish_reason: "tool_calls",
+        },
+      ],
+      usage: { prompt_tokens: 120, completion_tokens: 30 },
+    });
+  });
+
+  it("retries Bedrock's throttling and stops on a refusal", async () => {
+    const statuses = [429];
+    const model = modelClient(provider(AWS), {
+      sleep: async () => {},
+      fetch: async () => {
+        const status = statuses.shift();
+        return status ? new Response("ThrottlingException", { status }) : ok(converseAnswer);
+      },
+    });
+    await expect(
+      model.createCompletion({ model: DEFAULT_MODEL, messages: [] }),
+    ).resolves.toBeTruthy();
+    const denied = modelClient(provider(AWS), {
+      fetch: async () => new Response("AccessDeniedException", { status: 403 }),
+    });
+    const error = await denied
+      .createCompletion({ model: DEFAULT_MODEL, messages: [] })
+      .catch((e) => e);
+    expect(isFatalModelError(error)).toBe(true);
+  });
+
+  it("refuses a model Bedrock has no Australian or US route for, before sending", async () => {
+    let sent = 0;
+    const model = modelClient(provider(AWS), {
+      fetch: async () => {
+        sent += 1;
+        return ok(converseAnswer);
+      },
+    });
+    const error = await model
+      .createCompletion({ model: "eu.amazon.nova-pro-v1:0", messages: [] })
+      .catch((e) => e);
+    expect(isFatalModelError(error)).toBe(true);
+    expect(sent).toBe(0);
+  });
+});
+
+describe("toConverseRequest", () => {
+  it("moves system text out, alternates turns and puts tool results in the user's turn", () => {
+    const request = toConverseRequest(
+      {
+        model: "m",
+        max_tokens: 500,
+        temperature: 0.2,
+        messages: [
+          { role: "system", content: "Be brief." },
+          { role: "user", content: "Find Ada" },
+          {
+            role: "assistant",
+            content: null,
+            tool_calls: [
+              { id: "a", type: "function", function: { name: "one", arguments: '{"x":1}' } },
+              { id: "b", type: "function", function: { name: "two", arguments: "" } },
+            ],
+          },
+          { role: "tool", tool_call_id: "a", content: "1" },
+          { role: "tool", tool_call_id: "b", content: "" },
+          { role: "user", content: "and?" },
+        ],
+        tools: [
+          {
+            type: "function",
+            function: { name: "one", description: "One", parameters: { type: "object" } },
+          },
+        ],
+      },
+      { noTemperature: false },
+    );
+    expect(request).toEqual({
+      system: [{ text: "Be brief." }],
+      messages: [
+        { role: "user", content: [{ text: "Find Ada" }] },
+        {
+          role: "assistant",
+          content: [
+            { toolUse: { toolUseId: "a", name: "one", input: { x: 1 } } },
+            { toolUse: { toolUseId: "b", name: "two", input: {} } },
+          ],
+        },
+        {
+          role: "user",
+          content: [
+            { toolResult: { toolUseId: "a", content: [{ text: "1" }] } },
+            { toolResult: { toolUseId: "b", content: [{ text: "(empty)" }] } },
+            { text: "and?" },
+          ],
+        },
+      ],
+      inferenceConfig: { maxTokens: 500, temperature: 0.2 },
+      toolConfig: {
+        tools: [
+          {
+            toolSpec: {
+              name: "one",
+              description: "One",
+              inputSchema: { json: { type: "object" } },
+            },
+          },
+        ],
+      },
+    });
+  });
+
+  it("leaves the temperature out for a model that refuses one", () => {
+    const shipped = bedrockTarget(DEFAULT_MODEL);
+    const request = toConverseRequest(
+      { model: DEFAULT_MODEL, messages: [{ role: "user", content: "hi" }], temperature: 0 },
+      { noTemperature: true },
+    );
+    expect(request.inferenceConfig).toBeUndefined();
+    expect(shipped).not.toBeNull();
+  });
+});
+
 describe("chatCompletionsModel", () => {
-  const p = provider({ CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_API_TOKEN: "tok" });
+  const compatible = provider({
+    EVAL_BASE_URL: "https://llm.example.test/v1",
+    EVAL_API_KEY: "tok",
+  });
+  if (compatible.kind !== "openai-compatible") throw new Error("expected the compatible endpoint");
+  const p = compatible;
 
   it("posts the request with the provider's headers and model id", async () => {
     const seen: { url: string; init: RequestInit }[] = [];
@@ -95,7 +284,7 @@ describe("chatCompletionsModel", () => {
     });
   });
 
-  it("unwraps Cloudflare's result envelope", async () => {
+  it("unwraps a result envelope", async () => {
     const model = chatCompletionsModel(p, {
       fetch: async () => ok({ success: true, result: completion }),
     });

@@ -859,6 +859,8 @@ export const emailSendGatekeeper: Gatekeeper = {
     };
   },
 
+  configureReads: ["allowedDomains"],
+
   /** The sender configurator: the domains a sender may use here. */
   async configure(account, pattern, method) {
     if (pattern !== SENDER_URL_PATTERN) {

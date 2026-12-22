@@ -11,6 +11,8 @@
 import { formatClockRange, formatDay, formatMinutes } from "@composable-os/client";
 import {
   bookingWindows,
+  crewChoices,
+  crewsOf,
   type JobsHooks,
   visitLengths,
   visitTypeOf,
@@ -20,7 +22,9 @@ import { useState } from "react";
 import { SelectItem } from "../ui-select/select.tsx";
 import { BookVisitView } from "./book-view.tsx";
 
-type Jobs = Pick<JobsHooks, "useVisitTypes" | "useJobSummary" | "useBookVisit" | "useCancelVisit">;
+type Jobs = Pick<JobsHooks, "useVisitTypes" | "useJobSummary" | "useBookVisit" | "useCancelVisit"> &
+  // With the crews, a crew is chosen and its usual people go (stage 104 step 7).
+  Partial<Pick<JobsHooks, "useCrews" | "useCrewMembers">>;
 type Rostering = Pick<RosteringHooks, "usePeople">;
 
 /** What was booked, for the page's note with its undo. */
@@ -65,6 +69,8 @@ export function BookVisit({
   const job = jobs.useJobSummary(open ? jobId : null);
   const types = jobs.useVisitTypes();
   const people = rostering.usePeople();
+  const teams = jobs.useCrews?.();
+  const members = jobs.useCrewMembers?.();
   const book = jobs.useBookVisit();
   const cancel = jobs.useCancelVisit();
   const [typeId, setTypeId] = useState<string | null>(null);
@@ -80,6 +86,8 @@ export function BookVisit({
   const slot = windows.find((w) => w.key === windowKey) ?? windows[0] ?? null;
   const length = minutes ?? type?.minutes ?? 60;
   const staff = people.data?.people ?? [];
+  const choices = crewChoices(crewsOf(teams?.data?.items ?? [], members?.data?.items ?? []), staff);
+  const chosen = choices.find((c) => c.value === lead) ?? null;
   const summary = job.data;
   const place = [summary?.site?.address ?? summary?.site?.name, summary?.title]
     .filter(Boolean)
@@ -97,7 +105,12 @@ export function BookVisit({
         starts: startsAt,
         ends: endsAt,
         zone,
-        crew: lead ? [{ staffId: lead, lead: true }] : [],
+        // A crew's usual people go, its lead leading; a person on no crew goes alone and leads.
+        ...(chosen?.crewId ? { crewTeamId: chosen.crewId } : {}),
+        crew:
+          chosen && !chosen.crewId
+            ? chosen.accounts.map((staffId) => ({ staffId, lead: true }))
+            : [],
         requestId: `${jobId}:${startsAt}:${lead ?? ""}`,
       });
       onOpenChange(false);
@@ -106,7 +119,7 @@ export function BookVisit({
         startsAt,
         endsAt,
         zone,
-        crew: staff.filter((p) => p.account === lead).map((p) => p.name),
+        crew: staff.filter((p) => chosen?.accounts.includes(p.account)).map((p) => p.name),
         undo: () => cancel.mutateAsync({ visitId: answer.visitId }),
       });
     } catch (error) {
@@ -183,20 +196,20 @@ export function BookVisit({
         radioGroupRadioGroup={{ "aria-label": "Crew" }}
         radioGroupValue={lead ?? ""}
         radioGroupOnValueChange={setLead}
-        optionCards={staff.map((person) => {
-          const chosen = person.account === lead;
+        optionCards={choices.map((choice) => {
+          const on = choice.value === lead;
           return {
-            id: person.account,
-            title: person.name,
-            // Who is free then, and after which visit, is the host's answer on booking.
-            line: "",
-            value: person.account,
-            kind: chosen ? "chosen" : "open",
+            id: choice.value,
+            title: choice.title,
+            // A crew's people. Who is free then is the host's answer on booking.
+            line: choice.line,
+            value: choice.value,
+            kind: on ? "chosen" : "open",
             optionCardPress: {
               role: "radio",
-              "aria-checked": chosen,
+              "aria-checked": on,
               tabIndex: 0,
-              onClick: () => setLead(person.account),
+              onClick: () => setLead(choice.value),
             },
           };
         })}

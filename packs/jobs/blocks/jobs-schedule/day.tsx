@@ -161,8 +161,8 @@ export function RunList({
     <>
       <RunHead
         className="self-stretch"
-        crew={crewNames(run)}
-        van={run.name ?? ""}
+        crew={run.name ?? crewNames(run)}
+        van={run.name ? crewNames(run) : ""}
         licence={kindsOf(run)}
         start={startOf(run, zone)}
       />
@@ -269,8 +269,8 @@ export function ScheduleDay({
         runHeads={runs.map((run) => ({
           id: run.key,
           // The crew's name, and who is on its visits today.
-          crew: crewNames(run),
-          van: run.name ?? "",
+          crew: run.name ?? crewNames(run),
+          van: run.name ? crewNames(run) : "",
           licence: kindsOf(run),
           start: startOf(run, zone),
         }))}

@@ -791,6 +791,20 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         track: "timeline",
         type: "select",
       },
+      wholeDay: {
+        description:
+          "Booked for the working day, not a window: the schedule draws it across the day.",
+        label: "A whole day",
+        readOnly: true,
+        type: "boolean",
+      },
+      span: {
+        description:
+          "Shared by the visits of one booking over several days (set by bookDays): the schedule draws them as one bar. Each day can still be moved or cancelled alone.",
+        label: "Booked together",
+        readOnly: true,
+        type: "text",
+      },
       requestKey: {
         description: "Set by bookVisit: the same booking sent again finds this visit.",
         label: "Request key",
@@ -844,13 +858,13 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           final: true,
           from: ["booked", "on_the_way", "on_site"],
           to: "cancelled",
-          tools: ["cancelVisit", "bookVisit"],
+          tools: ["cancelVisit", "bookVisit", "bookDays"],
         },
       ],
     },
     titleDefault: {
       from: ["job"],
-      suffix: "visit",
+      suffix: " visit",
     },
     titleField: "title",
     unique: [
