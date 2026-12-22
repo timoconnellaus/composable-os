@@ -26,6 +26,7 @@ import { TEXT_STATUSES } from "../texts/history.ts";
 import {
   fillText,
   sendStaffText,
+  staffTextRefusal,
   TEXT_DETAILS,
   TEXT_REFUSALS,
   textDetailValues,
@@ -353,9 +354,24 @@ export const textSend = defineOperation({
   risk: "outbound",
   actors: ["human"],
   mcp: { expose: false },
+  // The words are a person's text: never in the audit row, and the row is for people to read.
+  redact: ["words"],
+  auditForPeople: true,
   async handler(input, ctx) {
     const person = await requireTextPerson(ctx, input.personId);
     const integrations = ctx.integrations;
+    const asked = {
+      personId: person.id,
+      user: { id: ctx.user.id, name: ctx.user.name },
+      words: input.words,
+      when: input.when,
+      now: ctx.now,
+    };
+    // Refused here, before the commit, so the audit row records the refusal and not a send.
+    const refusal = await staffTextRefusal({ db: ctx.db, integrations }, asked);
+    if (refusal) {
+      throw new ConflictError(`This text was not sent: ${refusal.detail}`, { refusal });
+    }
     return ctx.afterCommit(async () => {
       const result = await sendStaffText(
         { db: ctx.db, integrations },

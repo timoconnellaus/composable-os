@@ -26,6 +26,7 @@ import {
   recordSentText,
   settleRoutineText,
 } from "../src/index.ts";
+import { purgeUnmatchedTexts, UNMATCHED_TEXT_KEEP_DAYS } from "../src/texts/history.ts";
 import { db, rawSql } from "./database.ts";
 import { context, createUser, refusal, unique } from "./helpers.ts";
 import { asOtherClient, otherClient, otherDb, otherRawSql } from "./other-client.ts";
@@ -444,7 +445,26 @@ describe("who may read", () => {
       "UPDATE core_user SET pack_role = 'bookings.staffmember' WHERE id = ?",
       coach.id,
     );
-    expect((await refusal(thread(p.id, coach))).code).toBe("forbidden");
+    // Refused as the role, before the person is looked at.
+    expect(await refusal(thread(p.id, coach))).toMatchObject({
+      code: "forbidden",
+      details: { packRole: "bookings.staffmember" },
+    });
+    // An extension's code, whoever it runs for.
+    expect(
+      (
+        await refusal(
+          invoke(
+            "text.thread",
+            { personId: p.id, limit: 100 },
+            context(admin, {
+              actor: "extension",
+              origin: { surface: "extension", extensionId: "deals", runId: unique("run") },
+            } as never),
+          ),
+        )
+      ).code,
+    ).toBe("forbidden");
 
     for (const actor of ["assistant", "mcp", "automation"] as const) {
       const refused = await refusal(
@@ -481,7 +501,8 @@ describe("who may read", () => {
     const refused = await refusal(
       invokeByName("text.thread", { personId: p.id, limit: 100 }, outside),
     );
-    expect(["forbidden", "unknown_operation", "not_found"]).toContain(refused.code);
+    // Not open to customers at all: to them the operation is not there.
+    expect(refused.code).toBe("unknown_operation");
   });
 
   it("a granted permission does not open it: texts:read is not grantable", async () => {
@@ -517,6 +538,149 @@ describe("erase and merge", () => {
       p.id,
     );
     expect(left?.n).toBe(0);
+  });
+});
+
+// The review of 2026-12-22: what an erase leaves, who a reply is for after a number changes
+// hands, and replies the database or the clock would trip on.
+describe("erasing a person: the replies that matched no one", () => {
+  it("a reply from a person in the Trash is stored unmatched, and goes when they are erased", async () => {
+    const number = mobile();
+    const p = await person(number);
+    await invokeByName("person.delete", { id: p.id }, context(admin));
+    const words = `From the Trash ${unique("w")}`;
+    await applyTextEvent(db.query, reply(number, words, at(0)));
+    const stored = await rawSql.all<{ person_id: string | null; from_number: string | null }>(
+      "SELECT person_id, from_number FROM core_text_message WHERE body = ?",
+      words,
+    );
+    expect(stored).toEqual([{ person_id: null, from_number: number }]);
+    // Someone else's unmatched reply stays.
+    const other = mobile();
+    await applyTextEvent(db.query, reply(other, `Nobody's ${words}`, at(0)));
+
+    await invokeByName("person.erase", { id: p.id }, context(admin));
+    const left = await rawSql.all<{ body: string }>(
+      "SELECT body FROM core_text_message WHERE body LIKE ?",
+      `%${words}`,
+    );
+    expect(left.map((r) => r.body)).toEqual([`Nobody's ${words}`]);
+  });
+
+  it("an unmatched reply is kept for its days and then deleted; a person's replies are not", async () => {
+    const number = mobile();
+    const p = await person(number);
+    await applyTextEvent(db.query, reply(number, "Kept: theirs", at(0)));
+    const stray = mobile();
+    const old = `Old stray ${unique("w")}`;
+    const fresh = `Fresh stray ${unique("w")}`;
+    await applyTextEvent(db.query, reply(stray, old, at(0)));
+    await applyTextEvent(db.query, reply(stray, fresh, at(0)));
+    const longAgo = new Date(Date.now() - (UNMATCHED_TEXT_KEEP_DAYS + 1) * 86_400_000);
+    await rawSql.run(
+      "UPDATE core_text_message SET created_at = ? WHERE body = ? OR person_id = ?",
+      longAgo.toISOString(),
+      old,
+      p.id,
+    );
+    expect(await purgeUnmatchedTexts(db.query)).toBeGreaterThanOrEqual(1);
+    const left = await rawSql.all<{ body: string }>(
+      "SELECT body FROM core_text_message WHERE body IN (?, ?) OR person_id = ? ORDER BY body",
+      old,
+      fresh,
+      p.id,
+    );
+    expect(left.map((r) => r.body)).toEqual([fresh, "Kept: theirs"].sort());
+  });
+});
+
+describe("a number that changed hands", () => {
+  const sentTo = (personId: string, number: string, status: "sent" | "failed" = "sent") =>
+    recordSentText(db.query, {
+      personId,
+      body: "From the business",
+      source: "staff",
+      authorUserId: member.id,
+      status,
+      segments: 1,
+      numberHash: "",
+      externalKey: `staff:${unique("k")}`,
+      occurredAt: at(0),
+    }).then(async (id) => {
+      const hash = await numberHash(db.query, number);
+      await rawSql.run("UPDATE core_text_message SET number_hash = ? WHERE id = ?", hash, id);
+    });
+
+  it("the new holder's reply is theirs, not the person last texted at it", async () => {
+    const number = mobile();
+    const before = await person(number, "Had the number");
+    await sentTo(before.id, number);
+    // The number moves: the first person has another, and someone new holds this one.
+    await invokeByName(
+      "person.update",
+      { id: before.id, phones: [{ number: mobile(), primary: true }] },
+      context(member),
+    );
+    const now = await person(number, "Has the number");
+    await applyTextEvent(db.query, reply(number, "From the new holder", at(1)));
+    expect((await thread(now.id)).items.map((m) => m.body)).toEqual(["From the new holder"]);
+    expect((await thread(before.id)).items.map((m) => m.body)).toEqual(["From the business"]);
+  });
+
+  it("nobody holds it any more: the reply matches no one", async () => {
+    const number = mobile();
+    const before = await person(number);
+    await sentTo(before.id, number);
+    await invokeByName(
+      "person.update",
+      { id: before.id, phones: [{ number: mobile(), primary: true }] },
+      context(member),
+    );
+    const words = `To nobody ${unique("w")}`;
+    await applyTextEvent(db.query, reply(number, words, at(1)));
+    expect((await thread(before.id)).items.map((m) => m.body)).toEqual(["From the business"]);
+    const row = await rawSql.first<{ person_id: string | null }>(
+      "SELECT person_id FROM core_text_message WHERE body = ?",
+      words,
+    );
+    expect(row?.person_id).toBeNull();
+  });
+
+  it("two hold it, and a text that never went is not texting them: the reply matches no one", async () => {
+    const number = mobile();
+    const one = await person(number);
+    await person(number);
+    await sentTo(one.id, number, "failed");
+    const words = `Shared ${unique("w")}`;
+    await applyTextEvent(db.query, reply(number, words, at(1)));
+    const row = await rawSql.first<{ person_id: string | null }>(
+      "SELECT person_id FROM core_text_message WHERE body = ?",
+      words,
+    );
+    expect(row?.person_id).toBeNull();
+  });
+});
+
+describe("replies the database or the clock would trip on", () => {
+  it("a NUL character is dropped, and the reply is stored", async () => {
+    const number = mobile();
+    const p = await person(number);
+    expect(await applyTextEvent(db.query, reply(number, "Yes\u0000 please", at(0)))).toBe(
+      "received",
+    );
+    expect((await thread(p.id)).items.map((m) => m.body)).toEqual(["Yes please"]);
+  });
+
+  it("a reply the provider stamps in the future arrived now", async () => {
+    const number = mobile();
+    const p = await person(number);
+    const future = new Date(Date.now() + 6 * 3_600_000).toISOString();
+    await applyTextEvent(db.query, reply(number, "From tomorrow", future));
+    const row = await rawSql.first<{ occurred_at: string | Date }>(
+      "SELECT occurred_at FROM core_text_message WHERE person_id = ?",
+      p.id,
+    );
+    expect(new Date(row?.occurred_at as string).getTime()).toBeLessThanOrEqual(Date.now());
   });
 });
 

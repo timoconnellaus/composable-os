@@ -141,23 +141,8 @@ export async function settleSentText(
     .execute();
 }
 
-/**
- * The person a reply from `number` is for (ADR 1320 decision 6): the person most recently texted
- * at it, else the only person who holds it, else null. People in the Trash are not matched.
- */
-export async function personOfNumber(db: Db, number: string, hash: string): Promise<string | null> {
-  const last = await db
-    .selectFrom("core_text_message as t")
-    .innerJoin("core_person as p", "p.id", "t.person_id")
-    .select("t.person_id")
-    .where("t.number_hash", "=", hash)
-    .where("t.direction", "=", "out")
-    .where("p.deleted_at", "is", null)
-    .orderBy("t.occurred_at", "desc")
-    .orderBy("t.seq", "desc")
-    .limit(1)
-    .executeTakeFirst();
-  if (last?.person_id) return last.person_id;
+/** The people not in the Trash who hold `number` (international form) as a mobile texts may go to. */
+async function holdersOf(db: Db, number: string): Promise<Set<string>> {
   const settings = await loadRoutineMailSettings(db);
   // People write a number many ways: the last eight digits find the candidates, and the same
   // reading the send uses (`mobileInCountries`) decides.
@@ -170,12 +155,76 @@ export async function personOfNumber(db: Db, number: string, hash: string): Prom
     .where(sql<boolean>`regexp_replace(n.number, '[^0-9]', '', 'g') LIKE ${`%${tail}`}`)
     .limit(50)
     .execute();
-  const people = new Set(
+  return new Set(
     holders
       .filter((h) => mobileInCountries(h.number, settings.textCountries) === number)
       .map((h) => h.person_id),
   );
-  return people.size === 1 ? ([...people][0] as string) : null;
+}
+
+/**
+ * The person a reply from `number` is for (ADR 1320 decision 6): of the people who hold the
+ * number now, the one most recently texted at it; else the only one who holds it; else null.
+ * A person who no longer holds the number is never matched, however lately they were texted at
+ * it (a number changes hands), and a text that never went (failed, still scheduled) does not
+ * count as texting them. People in the Trash are not matched.
+ */
+export async function personOfNumber(db: Db, number: string, hash: string): Promise<string | null> {
+  const people = await holdersOf(db, number);
+  if (people.size === 0) return null;
+  if (people.size === 1) return [...people][0] as string;
+  const last = await db
+    .selectFrom("core_text_message as t")
+    .select("t.person_id")
+    .where("t.number_hash", "=", hash)
+    .where("t.direction", "=", "out")
+    .where("t.status", "in", ["sending", "sent", "delivered"])
+    .where("t.person_id", "in", [...people])
+    .orderBy("t.occurred_at", "desc")
+    .orderBy("t.seq", "desc")
+    .limit(1)
+    .executeTakeFirst();
+  return last?.person_id ?? null;
+}
+
+/**
+ * How long a reply that matches no one is kept (days). It holds a number and words that belong
+ * to nobody on file, so it is not kept for ever: long enough for an admin to see it and give it
+ * to a person, then deleted by the minute's step.
+ */
+export const UNMATCHED_TEXT_KEEP_DAYS = 30;
+
+/** Deletes the unmatched replies older than `UNMATCHED_TEXT_KEEP_DAYS`. Returns how many. */
+export async function purgeUnmatchedTexts(db: Db, now = new Date().toISOString()): Promise<number> {
+  const before = new Date(Date.parse(now) - UNMATCHED_TEXT_KEEP_DAYS * 86_400_000).toISOString();
+  const gone = await db
+    .deleteFrom("core_text_message")
+    .where("person_id", "is", null)
+    .where("direction", "=", "in")
+    .where("created_at", "<", before)
+    .executeTakeFirst();
+  return Number(gone.numDeletedRows);
+}
+
+/**
+ * The salted hashes of the numbers `personIds` hold, as a reply from each would be keyed: what an
+ * erase deletes unmatched replies by (a reply from someone in the Trash matches nobody, so it is
+ * stored with no person).
+ */
+export async function numberHashesOf(db: Db, personIds: readonly string[]): Promise<string[]> {
+  if (!personIds.length) return [];
+  const settings = await loadRoutineMailSettings(db);
+  const phones = await db
+    .selectFrom("core_person_phones")
+    .select("number")
+    .where("person_id", "in", [...personIds])
+    .execute();
+  const numbers = new Set<string>();
+  for (const phone of phones) {
+    const to = mobileInCountries(phone.number, settings.textCountries);
+    if (to) numbers.add(to);
+  }
+  return Promise.all([...numbers].map((n) => saltedHash(db, n)));
 }
 
 export interface ReceivedText {
@@ -207,13 +256,18 @@ export async function recordReceivedText(
   if (seen) return { duplicate: true };
   const hash = await saltedHash(db, reply.from);
   const personId = await personOfNumber(db, reply.from, hash);
-  const body = reply.body.trim().slice(0, TEXT_BODY_MAX) || "(no words)";
+  // Postgres stores no NUL in text: one in a reply would fail the insert on every try.
+  const body = reply.body.replaceAll("\u0000", "").trim().slice(0, TEXT_BODY_MAX) || "(no words)";
   // A provider's time is often in whole seconds, while a text we sent is stamped to the
   // millisecond. A whole second is read as the end of that second, so an answer that comes back
   // in the same second as the text it answers still reads after it (ADR 1320 decision 8).
-  const at = new Date(reply.at);
-  const occurredAt =
-    at.getUTCMilliseconds() === 0 ? new Date(at.getTime() + 999).toISOString() : reply.at;
+  // A provider's clock is not ours: a reply stamped after now arrived now, so it never opens the
+  // window for answering in quiet hours longer than a real reply would.
+  const stamped = new Date(reply.at);
+  const whole = stamped.getUTCMilliseconds() === 0 ? stamped.getTime() + 999 : stamped.getTime();
+  const occurredAt = new Date(
+    Number.isFinite(whole) ? Math.min(whole, Date.parse(now)) : Date.parse(now),
+  ).toISOString();
   const written = await db
     .insertInto("core_text_message")
     .values({
