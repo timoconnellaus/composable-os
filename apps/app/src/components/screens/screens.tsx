@@ -38,6 +38,7 @@ import { EmptyState } from "#/components/empty-state";
 export { NotFoundPage } from "#/components/not-found";
 
 import type { CoreOutput } from "@composable-os/core";
+import { ADDRESS_RULES, addressLookup } from "#/lib/address-lookup";
 import { useLiveRefresh } from "#/lib/live";
 import { callOp } from "#/lib/operations";
 import { pointAt } from "#/lib/point";
@@ -171,6 +172,9 @@ export function preloadScreen(pack: string, key: string): Promise<void> {
     () => undefined,
   );
 }
+
+/** What a screen is given to ask for an address: the host's rules and its lookup (ADR 1690). */
+const ADDRESSES = { rules: ADDRESS_RULES, lookup: addressLookup };
 
 /**
  * Core's own staff screens (`pack: "core"`, `CORE_SCREENS` in screens.mine): the admin's own
@@ -413,6 +417,8 @@ function PackScreenView({
   // pack places: the host decides each call, whatever the screen.
   props.texts = textsHooks;
   props.words = words;
+  // The host's rules and lookup for an address (ADR 1690), for a screen that asks for one.
+  props.addresses = ADDRESSES;
   return (
     <ScreenBoundary label={screen.label}>
       <div

@@ -278,6 +278,98 @@ describe("enquire", () => {
     expect(rowsOf(host, SITE)).toHaveLength(1);
   });
 
+  /** A host that makes a person with a record as the real one does, refusing someone on file. */
+  const withPeople = (onFile: { id: string; name: string; mobile: string }[] = []) => {
+    let made = 0;
+    const built = hostWith({}, undefined, {
+      "person.createWith": (input) => {
+        const person = input.person as { phones?: { number: string }[] };
+        const same = onFile.filter((p) => person.phones?.some((ph) => ph.number === p.mobile));
+        if (same.length && input.allowDuplicates !== true) {
+          throw Object.assign(new Error("This may be someone already on file"), {
+            code: "conflict",
+            details: { rule: "possible_duplicates", people: same },
+          });
+        }
+        made += 1;
+        const personId = `per_new${made}`;
+        const object = String(input.object);
+        const table = built.host.records.get(object) ?? new Map();
+        built.host.records.set(object, table);
+        const id = `${object}_new${made}`;
+        table.set(id, { id, ...(input.values as object), [String(input.field)]: personId });
+        const people = built.host.records.get("person") ?? new Map();
+        built.host.records.set("person", people);
+        people.set(personId, { id: personId, ...person });
+        return { personId, id };
+      },
+    });
+    return built.host;
+  };
+
+  it("a new customer typed in with the job is made with their site, and the job is theirs", async () => {
+    const host = withPeople();
+    const out = await host.runTool<{ jobId: string; siteId: string }>("enquire", {
+      title: "Power point not working",
+      customer: { firstName: "Mel", mobile: "0400 000 001" },
+      site: { line1: "9 Example Rd" },
+      urgent: true,
+    });
+    const site = rowOf(host, SITE, out.siteId);
+    expect(site).toMatchObject({ name: "9 Example Rd" });
+    expect(rowOf(host, "person", String(site.customer))).toMatchObject({
+      givenName: "Mel",
+      phones: [{ number: "0400 000 001", label: "mobile", primary: true }],
+    });
+    expect(rowOf(host, JOB, out.jobId)).toMatchObject({
+      customer: site.customer,
+      site: out.siteId,
+      urgent: true,
+    });
+    // With no site (a plain project), the person is made with the job itself.
+    const plain = await host.runTool<{ jobId: string }>("enquire", {
+      title: "Plan the fit-out",
+      customer: { firstName: "Sam", lastName: "Lee", email: "sam@example.com" },
+    });
+    const job = rowOf(host, JOB, plain.jobId);
+    expect(rowOf(host, "person", String(job.customer))).toMatchObject({
+      givenName: "Sam",
+      familyName: "Lee",
+    });
+  });
+
+  it("someone who may be on file is refused with who, and nothing is made; confirmed, they are new", async () => {
+    const host = withPeople([{ id: "per_1", name: "Mel Tran", mobile: "0400 000 001" }]);
+    const input = {
+      title: "Power point not working",
+      customer: { firstName: "Mel", mobile: "0400 000 001" },
+      site: { line1: "9 Example Rd" },
+    };
+    await expect(host.runTool("enquire", input)).rejects.toMatchObject({
+      code: "conflict",
+      details: { rule: "possible_duplicates", people: [{ id: "per_1" }] },
+    });
+    expect(rowsOf(host, JOB)).toHaveLength(0);
+    expect(rowsOf(host, SITE)).toHaveLength(0);
+    await host.runTool("enquire", { ...input, confirmNew: true });
+    expect(rowsOf(host, JOB)).toHaveLength(1);
+  });
+
+  it("a new customer needs a mobile or an email, and is not given with a customer id", async () => {
+    const host = withPeople();
+    await expect(
+      host.runTool("enquire", { title: "x", customer: { firstName: "Mel" } }),
+    ).rejects.toMatchObject({ code: "invalid_input", details: { field: "mobile" } });
+    await expect(
+      host.runTool("enquire", {
+        title: "x",
+        customerId: "per_1",
+        customer: { firstName: "Mel", mobile: "0400 000 001" },
+      }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    expect(rowsOf(host, "person")).toHaveLength(0);
+  });
+
   it("refuses a site id and a new site together", async () => {
     const { host } = hostWith();
     await expect(

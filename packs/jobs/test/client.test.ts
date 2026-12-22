@@ -61,8 +61,13 @@ describe("the schedule's plain functions", () => {
       id: "vt_1",
       name: "Plumbing",
       minutes: 240,
+      pricing: null,
     });
     expect(visitTypeOf({ id: "vt_2", values: { name: "Quote" } }).minutes).toBeNull();
+    // The way it is priced, where Jobs settings gave it one.
+    expect(visitTypeOf({ id: "vt_3", values: { name: "Service", pricing: "fixed" } }).pricing).toBe(
+      "fixed",
+    );
   });
 
   it("offers two-hour windows on a date in the zone, and the lengths with the type's own", () => {
