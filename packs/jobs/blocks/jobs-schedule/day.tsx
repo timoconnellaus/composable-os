@@ -25,7 +25,9 @@ import {
   type Run,
   runsOfDay,
   type ScheduleShift,
+  type Visit,
   visitAt,
+  visitIsDone,
   visitOf,
 } from "@composable-os/pack-jobs/client";
 import { type RosteringHooks, rosterRefusal } from "@composable-os/pack-rostering/client";
@@ -61,10 +63,11 @@ export function hoursOf(runs: Run[], zone: string): { first: number; last: numbe
 }
 
 /** A visit as its block shows it: when and where, the job, its window and kind of work. */
-function blockOf(visit: DayVisit, zone: string, now: string | null) {
-  // What is done is drawn done. Who is on site now, and how late, is the crew's to say (their
-  // phones, a later stage): the block's own "now" state, with its note, waits for that.
-  const done = now !== null && visit.endsAt !== null && visit.endsAt <= now;
+function blockOf(visit: DayVisit, zone: string, now: string | null, record?: Visit | null) {
+  // What the crew marked done is drawn done; a booking with no visit record goes by the clock.
+  // Who is on site now, and how late, is not drawn yet: the block's own "now" state, with its
+  // note, waits for that.
+  const done = visitIsDone(record, visit.endsAt, now);
   const at = formatClock(visit.startsAt, zone);
   return {
     state: done ? ("done" as const) : ("default" as const),
@@ -92,12 +95,15 @@ export function DayDrawing({
   runs,
   zone,
   now = null,
+  listed = [],
   onOpen,
 }: {
   runs: Run[];
   zone: string;
   /** Now (ISO), when the day is today: the now line, and what is done. */
   now?: string | null;
+  /** The visit records, for what the crew marked done. */
+  listed?: Visit[];
   onOpen?: (visit: DayVisit) => void;
 }) {
   const { first, last } = hoursOf(runs, zone);
@@ -119,7 +125,7 @@ export function DayDrawing({
             {run.visits.map((visit) => {
               const s = minuteOf(visit.startsAt, zone) ?? first * 60;
               const e = minuteOf(visit.endsAt, zone) ?? s + 60;
-              const block = blockOf(visit, zone, now);
+              const block = blockOf(visit, zone, now, visitAt(visit, listed));
               return (
                 <VisitBlock
                   key={visit.key}
@@ -149,11 +155,13 @@ export function RunList({
   run,
   zone,
   now = null,
+  listed = [],
   onOpen,
 }: {
   run: CrewRun | undefined;
   zone: string;
   now?: string | null;
+  listed?: Visit[];
   onOpen?: (visit: DayVisit) => void;
 }) {
   if (!run) return null;
@@ -171,7 +179,7 @@ export function RunList({
           <VisitBlock
             key={visit.key}
             className="h-auto self-stretch"
-            {...blockOf(visit, zone, now)}
+            {...blockOf(visit, zone, now, visitAt(visit, listed))}
             {...(onOpen ? { role: "button", tabIndex: 0, onClick: () => onOpen(visit) } : {})}
           />
         ))}
@@ -280,8 +288,8 @@ export function ScheduleDay({
           pressed: run.key === shown?.key,
           toggleGroupItemPress: { onClick: () => setChosen(run.key) },
         }))}
-        day={<DayDrawing runs={runs} zone={zone} now={now} onOpen={open} />}
-        run={<RunList run={shown} zone={zone} now={now} onOpen={open} />}
+        day={<DayDrawing runs={runs} zone={zone} now={now} listed={listed} onOpen={open} />}
+        run={<RunList run={shown} zone={zone} now={now} listed={listed} onOpen={open} />}
       />
     </>
   );

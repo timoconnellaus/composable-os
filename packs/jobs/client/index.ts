@@ -542,6 +542,19 @@ export function visitLengths(usual: number | null): number[] {
 }
 
 /**
+ * Whether a visit is drawn done. A visit the crew marked done is; one still booked, on the way or
+ * on site is not, however late it is. A booking with no visit record to say goes by the clock.
+ */
+export function visitIsDone(
+  visit: Pick<Visit, "state"> | null | undefined,
+  endsAt: string | null,
+  now: string | null,
+): boolean {
+  if (visit?.state) return visit.state === "done";
+  return now !== null && endsAt !== null && endsAt <= now;
+}
+
+/**
  * The visit a day's crew places are on: the one of `visits` at the same times (the places are its
  * shifts, copied from it by the host), else null.
  */

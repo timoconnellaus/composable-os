@@ -144,7 +144,7 @@ missing. A screen counts as done only once it has been used in the running app.
 | Crews: a name, a vehicle, their people and who leads | Done | |
 | A visit moved, cancelled, its crew changed (`moveVisit`, `cancelVisit`, `assignCrew`) | Done | |
 | The tradie's own visits, and on the way, on site, done (`myVisits`, `markOnTheWay`, `markOnSite`, `markDone`) | Done | Run against the app with the tradie's own sign-in (`jobs-crew-day`) |
-| The week by crew, the day by crew, the Book sheet and the Move sheet, as blocks | Part | The week and the Book sheet have run in the app (journey tests: a booking with its undo, a person taken off a visit). The Move sheet and the day by crew have been seen as pictures only |
+| The week by crew, the day by crew, the Book sheet and the Move sheet, as blocks | Part | The week and the Book sheet have run in the app (journey tests: a booking with its undo, a person taken off a visit). The Move sheet has run there too (a visit moved and the move undone). The day by crew has been seen as pictures only |
 | The schedule as a place in the office's menu | Done | Schedule is the first tab of Jobs in the staff app, where Rostering is installed too (a screen names the other packs it reads, ADR 1385) |
 | One Schedule page that joins them: the week, "Book a visit" choosing the job and the day, a visit pressed to move it, what was just booked or moved with its undo | Part | Booking a waiting job, undoing it, moving a booked visit and undoing the move all run in the app (`apps/app/e2e/jobs-schedule.spec.ts`). The day by crew is not on it. On a week with nothing booked the button reads "Open Visits to arrange" and opens the same sheet, which is the drawn view's wording and wants the owner's eye |
 | A new customer and job typed in by the office | Not done | `enquire` makes all three and no screen calls it: the pack's client has no hook for it. The designed form (beside the page, with the shared name part) waits on pull request 964 |
@@ -152,7 +152,7 @@ missing. A screen counts as done only once it has been used in the running app.
 | The tradie's day on the phone (`jobs-native-my-day`) | Part | The block is built and pictured. It has never run in a phone app |
 | A Tradies phone app a tradie signs in to | Not done | A client's phone app is made from the template in the product's repository; none exists for Tradies |
 | A tradie moving their own visit from the phone | Not done | Moving is the office's (`jobs:schedule`). A one-person business holds every permission, so the tools allow it; the phone has no Move |
-| The office seeing a visit marked done on the week | Part | The office's read of the visit says done (journey test `jobs-crew-day`). The week greys a visit by the clock, not by what the tradie marked |
+| The office seeing a visit marked done on the week | Part | The office's read of the visit says done (journey test `jobs-crew-day`). The week and the day now draw a visit done when its crew marked it, and a late visit nobody marked stays as still to do (tested as a rule in the pack; not yet watched in the app after a phone marks one) |
 | Usual hours for each person (who works which days) | Not done | Step 8; waits on pull request 964. The Book sheet says who is already booked, not who is at work |
 | A text to the customer when a visit is booked or moved | Not done | Waits on the blanks a pack declares; not needed to start |
 

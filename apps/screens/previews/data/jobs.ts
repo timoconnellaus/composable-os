@@ -145,7 +145,8 @@ const visits = [
           starts: s.startsAt,
           ends: s.endsAt,
           zone: TIME_ZONE,
-          state: "booked",
+          // What ended before the picture's time has been marked done by its crew.
+          state: s.endsAt <= at("09:30") ? "done" : "booked",
         },
       },
     ]),

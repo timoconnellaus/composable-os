@@ -12,6 +12,7 @@ import {
   type ScheduleShift,
   VISIT_OBJECT,
   visitAt,
+  visitIsDone,
   visitLengths,
   visitOf,
   visitsBetween,
@@ -87,6 +88,18 @@ describe("the schedule's plain functions", () => {
     expect(visitAt({ ...at, title: "Leaking tap" }, visits)?.id).toBe("vis_2");
     expect(visitAt({ ...at, title: "Other" }, visits)?.id).toBe("vis_1");
     expect(visitAt({ ...at, startsAt: "2026-12-09T21:00:00Z" }, visits)).toBeNull();
+  });
+
+  it("draws a visit done when the crew marked it, and goes by the clock only with no record", () => {
+    const ended = "2026-12-09T22:00:00Z";
+    const now = "2026-12-10T00:00:00Z";
+    expect(visitIsDone({ state: "done" }, "2026-12-11T00:00:00Z", now)).toBe(true);
+    // Late and not marked: still to do.
+    expect(visitIsDone({ state: "booked" }, ended, now)).toBe(false);
+    expect(visitIsDone({ state: "on_site" }, ended, now)).toBe(false);
+    expect(visitIsDone(null, ended, now)).toBe(true);
+    expect(visitIsDone(null, ended, "2026-12-09T21:00:00Z")).toBe(false);
+    expect(visitIsDone(null, ended, null)).toBe(false);
   });
 
   it("makes a day's runs: one visit for its crew's places, one run a person, a shared visit in each", () => {

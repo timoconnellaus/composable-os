@@ -25,6 +25,7 @@ import {
   runsOfDay,
   type ScheduleShift,
   visitAt,
+  visitIsDone,
   visitOf,
 } from "@composable-os/pack-jobs/client";
 import { type RosteringHooks, rosterRefusal } from "@composable-os/pack-rostering/client";
@@ -212,7 +213,7 @@ export function ScheduleWeek({
     state:
       opened?.key === visit.key
         ? "selected"
-        : visit.endsAt !== null && visit.endsAt <= now
+        : visitIsDone(visitAt(visit, listed), visit.endsAt, now)
           ? "done"
           : "default",
     ...(jobs ? { visitChipPress: press(() => setOpened(visit)) } : {}),
