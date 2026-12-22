@@ -40,7 +40,7 @@ export function isEmptyAnswer(value: unknown, key: string): boolean {
   return v === undefined || v === null || v === false || (Array.isArray(v) && v.length === 0);
 }
 
-/** The audit summary's own keys (pipeline.ts): a tool's `redactResult` never hides them. */
+/** The audit summary's own keys (pipeline/audit.ts): a tool's `redactResult` never hides them. */
 const AUDIT_SUMMARY_KEYS: readonly string[] = ["id", "count", "records"];
 
 /** The operation for one tool of an installed manifest. */
