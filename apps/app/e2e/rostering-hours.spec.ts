@@ -1,7 +1,8 @@
 // Usual hours (stage 104 step 8, ADR 1389), one journey on Rostering's Hours screen
 // (`/s/rostering/hours`): the office sets a person's usual hours with Thursday at TAFE; next week
 // reads 32 hours with Thursday "At TAFE"; hours on that Thursday warn first and go ahead with
-// "Add anyway", for that week only; Undo puts the TAFE day back. All text is fixture text.
+// "Add anyway", for that week only; Undo puts the TAFE day back; and the office's Schedule says
+// the tradie's crew does not work that Thursday. All text is fixture text.
 import { type APIRequestContext, expect, test } from "@playwright/test";
 import { installShipped, staffAccount, unique } from "./helpers.ts";
 
@@ -80,6 +81,26 @@ test("the office sets usual hours with a TAFE day, gives hours on it for one wee
     await said.getByRole("button", { name: "Undo" }).click();
     await expect(row).toContainText("32 h this week", { timeout: 30_000 });
     await expect(row).toContainText("At TAFE");
+
+    // The same hours on the office's Schedule: the tradie's crew says who does not work the
+    // Thursday, before anything is booked on it.
+    await installShipped(page.request, "jobs");
+    const van = await op<{ id: string }>(page.request, "record.create", {
+      object: "jobs.crewteam",
+      values: { name: unique("Van ") },
+    });
+    await op(page.request, "record.create", {
+      object: "jobs.crewmember",
+      values: { crew: van.id, staff: tradie.id, lead: true },
+    });
+    await page.goto("/s/jobs/schedule");
+    const schedule = page.locator('[data-screen="jobs/schedule"]');
+    await schedule.getByRole("button", { name: "Next week" }).locator("visible=true").click();
+    const away = schedule.getByText("Not working", { exact: true }).locator("visible=true");
+    await expect(away).toHaveCount(1, { timeout: 30_000 });
+    await expect(
+      schedule.getByText(tradie.name, { exact: true }).locator("visible=true").first(),
+    ).toBeVisible();
   } finally {
     await tradie.context.close();
   }

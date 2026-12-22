@@ -14,6 +14,7 @@
 
 import { addDays, formatClockRange, formatDay, plural, weekOf } from "@composable-os/client";
 import {
+  awayWords,
   type CrewRow,
   crewPeople,
   crewsOf,
@@ -27,6 +28,7 @@ import {
   visitAt,
   visitIsDone,
   visitOf,
+  workingDaysFrom,
 } from "@composable-os/pack-jobs/client";
 import { type RosteringHooks, rosterRefusal } from "@composable-os/pack-rostering/client";
 import { useEffect, useState } from "react";
@@ -34,13 +36,16 @@ import { FieldError } from "../ui-field/field.tsx";
 import { type Moved, MoveVisit, type MovingVisit } from "./move.tsx";
 import { WeekByPersonView } from "./week-view.tsx";
 
-type Hooks = Pick<RosteringHooks, "useMe" | "useWeek">;
+type Hooks = Pick<RosteringHooks, "useMe" | "useWeek"> &
+  // With the people, a crew's line names everyone on it, booked this week or not.
+  Partial<Pick<RosteringHooks, "usePeople">>;
 type Jobs = Pick<
   JobsHooks,
   "useVisits" | "useMoveVisit" | "useJobSummary" | "useAssignCrew" | "useRemoveCrew"
 > &
   // The crews are the rows; a client without them (an older app) has one row a person.
-  Partial<Pick<JobsHooks, "useCrews" | "useCrewMembers" | "useAssignCrewTeam">>;
+  // With the crews' days, a day's box says who of the crew does not work it.
+  Partial<Pick<JobsHooks, "useCrews" | "useCrewMembers" | "useAssignCrewTeam" | "useCrewDays">>;
 type Shift = ScheduleShift & { object: string; kind: { name: string } | null };
 type Press = { onClick: () => void; role: "button"; tabIndex: 0 };
 type Chip = {
@@ -48,7 +53,7 @@ type Chip = {
   time: string;
   what: string;
   where: string;
-  state: "default" | "done" | "selected";
+  state: "default" | "done" | "selected" | "away";
   visitChipPress?: Press;
 };
 
@@ -173,6 +178,14 @@ export function ScheduleWeek({
   const summary = jobs?.useJobSummary(openVisit?.job ?? null);
   const teams = jobs?.useCrews?.();
   const members = jobs?.useCrewMembers?.();
+  const staff = rostering.usePeople?.();
+  // Who of each crew does not work each day of the week: the host says, from their usual hours.
+  const working = jobs?.useCrewDays?.(
+    (teams?.data?.items ?? []).map((team) => team.id),
+    workingDaysFrom(first, days.length, zoneNow).map((day) => day.starts),
+    zoneNow,
+    date !== "",
+  );
   const assign = jobs?.useAssignCrew();
   const assignTeam = jobs?.useAssignCrewTeam?.();
   const remove = jobs?.useRemoveCrew();
@@ -186,7 +199,24 @@ export function ScheduleWeek({
   const runsByDay = days.map((day) => (roster ? runsOfDay(roster, day) : []));
   const crews = crewsOf(teams?.data?.items ?? [], members?.data?.items ?? []);
   const kinds = new Map(peopleOfWeek(runsByDay).map((p) => [p.account, p.kinds]));
-  const people = crewsOfWeek(runsByDay, crews);
+  const names = new Map((staff?.data?.people ?? []).map((p) => [p.account, p.name]));
+  const people = crewsOfWeek(runsByDay, crews, names);
+  const awayOf = new Map((working?.data?.crews ?? []).map((crew) => [crew.crewTeamId, crew.days]));
+  /** The box that says who of a crew does not work a day; none when everyone does. */
+  const away = (p: CrewRow, at: number): Chip[] => {
+    const who = p.crewId ? awayWords(awayOf.get(p.crewId)?.[at], p.people) : "";
+    return who
+      ? [
+          {
+            id: `${p.key}:${days[at]}:away`,
+            time: "Not working",
+            what: who,
+            where: "",
+            state: "away",
+          },
+        ]
+      : [];
+  };
   const shownDay = days.includes(chosenDay ?? "")
     ? (chosenDay as string)
     : (days.find((d) => d === today) ?? first);
@@ -274,10 +304,13 @@ export function ScheduleWeek({
     ...row(p),
     weekDays: p.days.map((visits, i) => ({
       id: days[i] ?? String(i),
-      visitChips: visits.map(chip),
+      visitChips: [...away(p, i), ...visits.map(chip)],
     })),
   }));
-  const phone = people.map((p) => ({ ...row(p), visitChips: (p.days[shownAt] ?? []).map(chip) }));
+  const phone = people.map((p) => ({
+    ...row(p),
+    visitChips: [...away(p, shownAt), ...(p.days[shownAt] ?? []).map(chip)],
+  }));
   // On a phone the last row is drawn apart (no line under it).
   const lastRow = phone[phone.length - 1];
   const book = onBook ? { onClick: onBook } : { disabled: true };
