@@ -378,6 +378,18 @@ describe("streams (test host)", () => {
             }
             return { id: input.id, values: {} };
           },
+          // Days split off: asked as a change is, and the weekly class made is named.
+          "recurring.split": (input) => {
+            const records = booked[String(input.id)] ?? [];
+            if (input.preview) {
+              throw new ExtensionToolError("conflict", "A preview: nothing was changed.", {
+                rule: "recurring_preview",
+                count: records.length,
+                records,
+              });
+            }
+            return { id: input.id, made: "ser_split" };
+          },
         },
       });
     }
@@ -434,6 +446,52 @@ describe("streams (test host)", () => {
           },
         ],
       });
+    });
+
+    it("a day taken off a time and given a time of its own goes there with its bookings", async () => {
+      const h = changing({ ser_1: [{ action: "update", followers: 3 }] });
+      const input = {
+        classTypeId: "ct_hips",
+        from: "2027-01-04",
+        times: [
+          { id: "ser_1", weekdays: ["mon"], time: "09:30", length: 60 },
+          { id: "ser_2", weekdays: ["mon"], time: "06:00", length: 45 },
+          { weekdays: ["wed"], time: "18:00", length: 45 },
+        ],
+      };
+      expect(await h.runTool("classTimes", input, { caller: STAFF })).toEqual({
+        result: "confirm",
+        classes: 1,
+        moved: { classes: 1, bookings: 3 },
+        cancelled: { classes: 0, bookings: 0 },
+      });
+      const out = await h.runTool("classTimes", { ...input, confirm: 1 }, { caller: STAFF });
+      expect(out).toMatchObject({ result: "changed", added: ["ser_split"] });
+      expect(
+        h.calls
+          .filter((c) => c.operation === "recurring.split" && !(c.input as Row).preview)
+          .map((c) => c.input),
+      ).toEqual([
+        {
+          object: "bookings.series",
+          id: "ser_1",
+          weekdays: ["wed"],
+          values: {
+            title: "Hips and Hammies",
+            classType: "ct_hips",
+            weekdays: ["wed"],
+            time: "18:00",
+            length: 45,
+            places: 14,
+            firstDate: "2027-01-04",
+            room: "room_1",
+          },
+          from: "2027-01-04",
+          confirm: 1,
+        },
+      ]);
+      expect(changes(h)).toEqual([]);
+      expect(h.calls.some((c) => c.operation === "record.createMany")).toBe(false);
     });
 
     it("with people booked: changes nothing and says how many move and are cancelled, then does it once confirmed", async () => {
@@ -559,6 +617,16 @@ describe("streams (test host)", () => {
             }
             return { id: input.id, values: {} };
           },
+          "recurring.split": (input) => {
+            if (input.preview) {
+              throw new ExtensionToolError("conflict", "A preview: nothing was changed.", {
+                rule: "recurring_preview",
+                count: 0,
+                records: [],
+              });
+            }
+            return { id: input.id, made: "ser_split" };
+          },
         },
       });
     }
@@ -636,32 +704,28 @@ describe("streams (test host)", () => {
         { classId: "cls_w", date: "2030-01-09", time: "10:00", length: 60, every: true },
         { caller: STAFF },
       );
-      expect(called(h, "recurring.change")).toEqual([
+      expect(called(h, "recurring.change")).toEqual([]);
+      expect(out.added).toEqual(["ser_split"]);
+      // The weekday leaves with its classes and their bookings, for a weekly class of its own.
+      expect(called(h, "recurring.split")).toEqual([
         {
           object: "bookings.series",
           id: "ser_1",
-          values: { weekdays: ["mon"] },
+          weekdays: ["wed"],
+          values: {
+            title: null,
+            classType: "ct_hips",
+            weekdays: ["wed"],
+            time: "10:00",
+            length: 60,
+            places: 14,
+            firstDate: "2030-01-09",
+            room: "room_1",
+          },
           from: "2030-01-09",
         },
       ]);
-      expect(out.added).toHaveLength(1);
-      expect(called(h, "record.createMany")).toEqual([
-        {
-          object: "bookings.series",
-          records: [
-            {
-              title: null,
-              classType: "ct_hips",
-              weekdays: ["wed"],
-              time: "10:00",
-              length: 60,
-              places: 14,
-              firstDate: "2030-01-09",
-              room: "room_1",
-            },
-          ],
-        },
-      ]);
+      expect(called(h, "record.createMany")).toEqual([]);
     });
 
     it("refuses every week for a class that is not weekly, and a class that is not scheduled", async () => {

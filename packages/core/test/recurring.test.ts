@@ -1751,6 +1751,96 @@ describe("a preview of a change, and a weekday swapped for another (stage 102)",
     expect((kept.values as Record<string, unknown>).klass).toBe(thursday.id);
   });
 
+  it("splits a weekday off into a series of its own: its classes go with their bookings, at the new time", async () => {
+    const now = "2028-11-01T00:00:00.000Z";
+    const id = await series({ firstDate: "2028-11-01" }, now);
+    await tick(now);
+    const before = await made(id);
+    const thursdays = before.filter((c) => weekdayOf(c.date) === 4);
+    const [thursday, edited] = thursdays;
+    if (!thursday || !edited) throw new Error("expected Thursday classes");
+    const booking = await bookInto(thursday.id, now);
+    // One Thursday moved by hand: it stays as it is, and goes with the rest.
+    await invoke(
+      "record.update",
+      {
+        object: KLASS,
+        id: edited.id,
+        values: {
+          startsAt: new Date(Date.parse(String(edited.values.startsAt)) + 3_600_000).toISOString(),
+          endsAt: new Date(Date.parse(String(edited.values.endsAt)) + 3_600_000).toISOString(),
+        },
+      },
+      as(now),
+    );
+    const split = {
+      object: SERIES,
+      id,
+      weekdays: ["thu"],
+      values: {
+        name: "Evening class",
+        weekdays: ["thu"],
+        time: "18:00",
+        length: 45,
+        timezone: "Australia/Sydney",
+        coach: "Coach B",
+        places: 12,
+        state: "active",
+        firstDate: "2028-11-01",
+      },
+    };
+    await expect(
+      invoke("recurring.split", { ...split, preview: true }, as(now)),
+    ).rejects.toMatchObject({
+      details: {
+        rule: "recurring_preview",
+        count: 1,
+        records: [{ id: thursday.id, date: thursday.date, action: "update" }],
+      },
+    });
+    // A preview writes nothing: no series made, the weekdays as they were.
+    expect((await made(id)).length).toBe(before.length);
+    await expect(invoke("recurring.split", split, as(now))).rejects.toMatchObject({
+      details: { rule: "recurring_confirm", count: 1 },
+    });
+    await expect(
+      invoke("recurring.split", { ...split, weekdays: ["tue", "thu"] }, as(now)),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    const done = (await invoke("recurring.split", { ...split, confirm: 1 }, as(now))) as {
+      id: string;
+      made: string;
+    };
+    await tick(now);
+    const left = await made(id);
+    const gone = await made(done.made);
+    // The first series keeps its Tuesdays; every Thursday class is the new series', none twice.
+    expect(left.every((c) => weekdayOf(c.date) === 2)).toBe(true);
+    expect(gone.every((c) => weekdayOf(c.date) === 4)).toBe(true);
+    expect(new Set(gone.map((c) => c.date)).size).toBe(gone.length);
+    for (const c of thursdays) expect(gone.map((g) => g.id)).toContain(c.id);
+    const moved = gone.find((c) => c.id === thursday.id);
+    expect(moved?.values).toMatchObject({
+      series: done.made,
+      state: "scheduled",
+      coach: "Coach B",
+    });
+    expect(wallClock(moved?.values.startsAt, "Australia/Sydney")).toBe("18:00");
+    const kept = await invoke("record.get", { object: BOOKING, id: booking.id }, as(now));
+    expect((kept.values as Record<string, unknown>).klass).toBe(thursday.id);
+    // The one changed by hand kept its own time.
+    const own = gone.find((c) => c.id === edited.id);
+    expect(own?.values.series).toBe(done.made);
+    expect(wallClock(own?.values.startsAt, "Australia/Sydney")).toBe("07:00");
+    expect(
+      (
+        (await invoke("record.get", { object: SERIES, id }, as(now))).values as Record<
+          string,
+          unknown
+        >
+      ).weekdays,
+    ).toEqual(["tue"]);
+  });
+
   it("a weekday dropped with none joining still cancels its booked class", async () => {
     const now = "2028-08-01T00:00:00.000Z";
     const id = await series({ firstDate: "2028-08-01" }, now);

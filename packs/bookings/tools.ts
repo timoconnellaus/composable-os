@@ -1717,15 +1717,30 @@ interface WeeklyPreview {
   cancelled: { classes: number; bookings: number };
 }
 
+/** The host's call for a step: a change of the weekly class, or some of its days split off. */
+const weeklyCall = (step: WeeklyStep, from: string) =>
+  step.split
+    ? ([
+        "recurring.split",
+        {
+          object: SERIES,
+          id: step.id,
+          weekdays: step.split.weekdays,
+          values: step.split.values,
+          from,
+        },
+      ] as const)
+    : (["recurring.change", { object: SERIES, id: step.id, values: step.values, from }] as const);
+
 /** Ask the host what a change to a weekly class would do to its booked classes; nothing written. */
 async function previewWeekly(
   ctx: ExtensionContext,
-  id: string,
-  values: Record<string, unknown>,
+  step: WeeklyStep,
   from: string,
 ): Promise<WeeklyPreview> {
   try {
-    await ctx.ops.call("recurring.change", { object: SERIES, id, values, from, preview: true });
+    const [operation, input] = weeklyCall(step, from);
+    await ctx.ops.call(operation, { ...input, preview: true });
   } catch (error) {
     const details = detailsOf(error);
     if (details.rule !== "recurring_preview") throw error;
@@ -1751,6 +1766,11 @@ interface WeeklyStep {
   id: string;
   values: Record<string, unknown>;
   ends: boolean;
+  /**
+   * These days leave it for a weekly class of their own, made from `values`: each week's class on
+   * them goes with its bookings (`recurring.split`). `values` above then says only what it loses.
+   */
+  split?: { weekdays: string[]; values: Record<string, unknown> };
 }
 
 /**
@@ -1766,7 +1786,7 @@ async function changeWeekly(
 ) {
   const previews = new Map<string, WeeklyPreview>();
   for (const step of steps) {
-    previews.set(step.id, await previewWeekly(ctx, step.id, step.values, from));
+    previews.set(step.id, await previewWeekly(ctx, step, from));
   }
   const total = (pick: (p: WeeklyPreview) => { classes: number; bookings: number }) =>
     [...previews.values()].reduce(
@@ -1782,16 +1802,16 @@ async function changeWeekly(
   if (classes > 0 && confirm !== classes) {
     return { result: "confirm" as const, classes, moved, cancelled };
   }
+  const added: string[] = [];
   for (const step of steps) {
     const count = previews.get(step.id)?.count ?? 0;
     try {
-      await ctx.ops.call("recurring.change", {
-        object: SERIES,
-        id: step.id,
-        values: step.values,
-        from,
+      const [operation, input] = weeklyCall(step, from);
+      const done = await ctx.ops.call<{ made?: string }>(operation, {
+        ...input,
         ...(count > 0 ? { confirm: count } : {}),
       });
+      if (step.split && done.made) added.push(done.made);
     } catch (error) {
       // Booked or cancelled meanwhile: the count the person confirmed no longer holds.
       if (detailsOf(error).rule === "recurring_confirm") {
@@ -1802,7 +1822,7 @@ async function changeWeekly(
       throw error;
     }
   }
-  return { result: "changed" as const, moved, cancelled };
+  return { result: "changed" as const, moved, cancelled, added };
 }
 
 const touched = z.object({
@@ -1814,8 +1834,10 @@ export const classTimes = defineTool({
   description:
     "Change when a class is on, from a date: give every weekly time it is to have from then (each " +
     "with its days, start and minutes; one it has now by its id, a new one without). A time left " +
-    "out ends the day before the date; a time changed moves its classes from the date, and a day " +
-    "swapped for another moves each week's class to the new day with its bookings; earlier " +
+    "out ends the day before the date; a time changed moves its classes from the date, a day " +
+    "swapped for another moves each week's class to the new day with its bookings, and days " +
+    "taken off one time and given as a new time of their own take their classes and bookings " +
+    "to it; earlier " +
     "classes stay as they were. roomId and places, when given, are set on every time. When " +
     "classes with people booked or waiting would move or be cancelled, nothing is changed and " +
     "the answer is confirm with how many classes and bookings move and how many are cancelled: " +
@@ -1961,31 +1983,65 @@ export const classTimes = defineTool({
       );
       if (Object.keys(values).length) steps.push({ id: series.id, values, ends: false });
     }
+    // A new time takes the class's room and capacity as given, or as its other times have them.
+    const like = current[0]?.values ?? {};
+    const room = input.roomId !== undefined ? input.roomId : text(like.room);
+    const places = input.places ?? num(like.places) ?? 0;
+    const name = text(type.values.name) ?? "";
+    const made = (row: (typeof input.times)[number]) => ({
+      title: name,
+      classType: input.classTypeId,
+      weekdays: WEEKDAY_ORDER.filter((d) => (row.weekdays as string[]).includes(d)),
+      time: row.time,
+      length: row.length,
+      places,
+      firstDate: input.from,
+      ...(room ? { room } : {}),
+    });
+    // Days taken off one time and given a time of their own (Monday off the 6 am row, a new row
+    // for Monday at 7): those days' classes go to the new time with their bookings, when the
+    // first time changes in nothing else.
+    const fresh: (typeof input.times)[number][] = [];
+    for (const row of input.times.filter((r) => !r.id)) {
+      const days = made(row).weekdays;
+      const step = steps.find((s) => {
+        if (s.ends || s.split || !same(Object.keys(s.values), ["weekdays"])) return false;
+        const now = byId.get(s.id)?.values.weekdays;
+        const left = s.values.weekdays as string[];
+        const was = WEEKDAY_ORDER.filter((d) => (Array.isArray(now) ? now : []).includes(d));
+        return (
+          left.length > 0 &&
+          left.every((d) => was.includes(d)) &&
+          same(
+            was.filter((d) => !left.includes(d)),
+            days,
+          )
+        );
+      });
+      if (!step) {
+        fresh.push(row);
+        continue;
+      }
+      const from = byId.get(step.id)?.values ?? {};
+      step.split = {
+        weekdays: days,
+        values: {
+          ...made(row),
+          ...(text(from.staffMember) ? { staffMember: text(from.staffMember) } : {}),
+          ...(text(from.timezone) ? { timezone: text(from.timezone) } : {}),
+        },
+      };
+    }
     const done = await changeWeekly(ctx, steps, input.from, input.confirm);
     if (done.result === "confirm") return done;
     const { moved, cancelled } = done;
-    const fresh = input.times.filter((row) => !row.id);
-    let added: string[] = [];
+    let added: string[] = [...done.added];
     if (fresh.length) {
-      // A new time takes the class's room and capacity as given, or as its other times have them.
-      const like = current[0]?.values ?? {};
-      const room = input.roomId !== undefined ? input.roomId : text(like.room);
-      const places = input.places ?? num(like.places) ?? 0;
-      const name = text(type.values.name) ?? "";
-      const made = await ctx.ops.call<{ ids: string[] }>("record.createMany", {
+      const created = await ctx.ops.call<{ ids: string[] }>("record.createMany", {
         object: SERIES,
-        records: fresh.map((row) => ({
-          title: name,
-          classType: input.classTypeId,
-          weekdays: WEEKDAY_ORDER.filter((d) => (row.weekdays as string[]).includes(d)),
-          time: row.time,
-          length: row.length,
-          places,
-          firstDate: input.from,
-          ...(room ? { room } : {}),
-        })),
+        records: fresh.map(made),
       });
-      added = made.ids;
+      added = [...added, ...created.ids];
     }
     return {
       result: "changed" as const,
@@ -2156,9 +2212,9 @@ export const classMove = defineTool({
     "Move a scheduled class that has not started to another day or time, or make it longer or " +
     "shorter: this one class (every false), or its weekly class from this date on (every true: " +
     "that weekday's class every week takes the new day, start and minutes, and each week's " +
-    "class keeps its bookings when only the day or only this weekday's own time changes; when " +
-    "the weekly class is on other days too and the time or minutes change, this weekday becomes " +
-    "a weekly class of its own and its booked classes from the date are cancelled). When people " +
+    "class keeps its bookings; when the weekly class is on other days too and the time or " +
+    "minutes change, this weekday becomes a weekly class of its own and its classes from the " +
+    "date go with it, bookings kept). When people " +
     "are booked or waiting, nothing is changed and the answer is confirm with how many classes " +
     "and bookings move and are cancelled: call again with confirm set to that number of " +
     "classes. They are then emailed the new time, or that the class is cancelled. A person's " +
@@ -2273,7 +2329,28 @@ export const classMove = defineTool({
     const apart = retimed && days.some((d) => d !== was.weekday);
     const steps: WeeklyStep[] = [
       apart
-        ? { id: seriesId, values: { weekdays: days.filter((d) => d !== was.weekday) }, ends: false }
+        ? {
+            id: seriesId,
+            values: { weekdays: days.filter((d) => d !== was.weekday) },
+            ends: false,
+            split: {
+              weekdays: [was.weekday],
+              values: {
+                title: text(series.values.title),
+                classType: text(series.values.classType),
+                weekdays: [to],
+                time: input.time,
+                length: input.length,
+                places: num(series.values.places) ?? 0,
+                firstDate: from,
+                ...(text(series.values.room) ? { room: text(series.values.room) } : {}),
+                ...(text(series.values.staffMember)
+                  ? { staffMember: text(series.values.staffMember) }
+                  : {}),
+                ...(text(series.values.timezone) ? { timezone: text(series.values.timezone) } : {}),
+              },
+            },
+          }
         : {
             id: seriesId,
             values: {
@@ -2286,30 +2363,12 @@ export const classMove = defineTool({
     ].filter((step) => Object.keys(step.values).length > 0);
     const done = await changeWeekly(ctx, steps, from, input.confirm);
     if (done.result === "confirm") return done;
-    let added: string[] = [];
-    if (apart) {
-      const made = await ctx.ops.call<{ ids: string[] }>("record.createMany", {
-        object: SERIES,
-        records: [
-          {
-            title: text(series.values.title),
-            classType: text(series.values.classType),
-            weekdays: [to],
-            time: input.time,
-            length: input.length,
-            places: num(series.values.places) ?? 0,
-            firstDate: from,
-            ...(text(series.values.room) ? { room: text(series.values.room) } : {}),
-            ...(text(series.values.staffMember)
-              ? { staffMember: text(series.values.staffMember) }
-              : {}),
-            ...(text(series.values.timezone) ? { timezone: text(series.values.timezone) } : {}),
-          },
-        ],
-      });
-      added = made.ids;
-    }
-    return { result: "changed" as const, added, moved: done.moved, cancelled: done.cancelled };
+    return {
+      result: "changed" as const,
+      added: done.added,
+      moved: done.moved,
+      cancelled: done.cancelled,
+    };
   },
 });
 

@@ -3,7 +3,7 @@
 import type { CrmDb } from "@composable-os/db";
 import { z } from "zod";
 import type { EventSink } from "../automations/types.ts";
-import { NotFoundError } from "../errors.ts";
+import { NotFoundError, ValidationError } from "../errors.ts";
 import type { GateFloor } from "../gate.ts";
 import { invoke } from "../invoke.ts";
 import { defineOperation } from "../operation.ts";
@@ -16,6 +16,7 @@ import {
   RECURRING_MAX_PER_TICK,
   requireClosureObject,
   requireSeriesObject,
+  seriesValuesInBatch,
 } from "../recurring/index.ts";
 import { SYSTEM_USER } from "../users.ts";
 import { createRecord, loadRecord, requireExtensionObject, updateRecord } from "./record.ts";
@@ -99,6 +100,82 @@ export const recurringChange = defineOperation({
       const record = await loadRecord(ctx, object, input.id);
       return { id: input.id, values: record?.values ?? {} };
     });
+  },
+});
+
+export const recurringSplit = defineOperation({
+  name: "recurring.split",
+  description:
+    "Give some of a weekly series' weekdays a series of their own, from a date: the series loses " +
+    "the weekdays named and a new series is made from values (as record.create takes them, with " +
+    "as many weekdays as leave: its own time, length or day). Each week's record on a leaving " +
+    "day becomes the new series' record of that week, with its bookings, at the new series' " +
+    "time; one that cannot (its new day is closed or has passed) is cancelled or removed as a " +
+    "dropped day's is. Records before from keep the series as it was. With preview nothing is " +
+    "changed: refused (rule recurring_preview) with the count, the followers and the records " +
+    "with places taken it would move or cancel. Without confirm, a split that moves or cancels " +
+    "nothing with places taken is made; any other is refused with the count (rule " +
+    "recurring_confirm): call again with confirm set to it. Returns the series and the one made.",
+  input: z.object({
+    object: objectName,
+    id: recordId,
+    weekdays: z.array(z.string().min(1).max(16)).min(1).max(7).describe("The weekdays that leave"),
+    values: z.record(z.string(), z.unknown()).describe("The new series, as record.create takes it"),
+    confirm: z
+      .number()
+      .int()
+      .min(1)
+      .optional()
+      .describe("How many records with places taken the split moves or cancels."),
+    preview: z
+      .boolean()
+      .optional()
+      .describe("Only say what the split would do (refused, rule recurring_preview)."),
+    from: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional()
+      .describe("The local date (YYYY-MM-DD) the split applies from; default today."),
+  }),
+  output: z.object({ id: z.string(), made: z.string() }),
+  permission: "records:write",
+  risk: "destructive",
+  async handler(input, ctx) {
+    const object = requireSeriesObject(input.object);
+    const field = object.recurring?.rule.weekdays;
+    if (!field) throw new ValidationError(`${object.label} has no weekdays to split.`);
+    const before = await loadRecord(ctx, object, input.id);
+    if (!before) throw new NotFoundError(input.object, input.id);
+    const days = Array.isArray(before.values[field]) ? (before.values[field] as unknown[]) : [];
+    const leaving = new Set(input.weekdays);
+    const staying = days.filter((d) => !leaving.has(String(d)));
+    if (![...leaving].every((d) => days.includes(d)) || !staying.length) {
+      throw new ValidationError(
+        "The weekdays that leave must be some of the series' weekdays, not all of them.",
+        { reason: "weekdays" },
+      );
+    }
+    const joining = input.values[field];
+    if (!Array.isArray(joining) || joining.length !== leaving.size) {
+      throw new ValidationError("The new series needs as many weekdays as leave.", {
+        reason: "weekdays",
+      });
+    }
+    const made = await createRecord(ctx, object, input.values);
+    await updateRecord(
+      ctx,
+      object,
+      input.id,
+      { [field]: staying },
+      {
+        recurringConfirm: input.confirm,
+        recurringFrom: input.from,
+        recurringPreview: input.preview,
+        recurringHandTo: { id: made, values: seriesValuesInBatch(ctx, object, made) },
+      },
+    );
+    if (input.preview) throw previewRefusal([]);
+    return { id: input.id, made };
   },
 });
 
@@ -203,6 +280,7 @@ export const recurringFollow = defineOperation({
 export const recurringOperations = [
   recurringGenerate,
   recurringChange,
+  recurringSplit,
   recurringClose,
   recurringExceptions,
   recurringFollow,

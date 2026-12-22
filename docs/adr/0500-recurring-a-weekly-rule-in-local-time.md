@@ -168,3 +168,16 @@ Three changes to how a series is changed.
 
 A pack calls `recurring.*` on its own objects without listing it: the operation is granted by the
 object it names, as `record.*` is.
+
+## Amended 2026-12-22 (stage 102): `recurring.split`, weekdays given a series of their own
+
+Changing the time of one weekday of a series that is on several (Monday's class to 7:00, the
+others staying at 6:00) needs a second series. Dropping the weekday and making a series for it
+cancelled that weekday's booked records. `recurring.split { object, id, weekdays, values, from,
+preview, confirm }` does both in one batch: the series loses the weekdays named, a new series is
+made from `values` (as many weekdays as leave), and each week's record on a leaving day becomes
+the new series' record of that week: its link, its date's key, its times and copied fields are
+the new series', and everything that follows it stays. A record changed by hand keeps its own
+times and goes too. A record whose new day is closed, has passed or is before `from` is cancelled
+or removed as a dropped day's is. It previews, counts and is confirmed as `recurring.change` is,
+and is granted and approved as it is (a human-only field among `values` waits for a person).

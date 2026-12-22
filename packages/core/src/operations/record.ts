@@ -1049,7 +1049,7 @@ export async function createRecord(
   ctx.write(...searchDoc(object.name, id, title == null ? null : String(title)));
   ctx.write(...(await redirectWrites(ctx, object, id, null, valuesOf(prepared))));
   // A new series is due now; a new closure cancels what it covers (ADR 0500).
-  seriesCreated(ctx, object, id);
+  seriesCreated(ctx, object, id, valuesOf(prepared));
   await closureWritten(ctx, object, null, valuesOf(prepared), options.recurringConfirm);
   const assigned = assignment
     ? recordAssignment(ctx, object, id, assignment, {
@@ -1495,6 +1495,8 @@ export async function updateRecord(
     recurringFrom?: string | undefined;
     /** A series change is only previewed: refused with what it would do, nothing written. */
     recurringPreview?: boolean | undefined;
+    /** Weekdays leaving a series go to this one, made in the batch (`recurring.split`). */
+    recurringHandTo?: { id: string; values: Record<string, unknown> } | undefined;
     /** The record this one moves into, made in this batch (`movedFrom`, ADR 0551). */
     movedInto?: string | undefined;
     /** Platform code only: a value names a record made in this same batch (ADR 0560). */
@@ -1736,6 +1738,7 @@ export async function updateRecord(
     confirm: options.recurringConfirm,
     from: options.recurringFrom,
     preview: options.recurringPreview,
+    handTo: options.recurringHandTo,
   });
   await closureWritten(ctx, object, before.values, after, options.recurringConfirm);
   // A published record's old address keeps pointing to it (ADR 0442).

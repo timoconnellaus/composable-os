@@ -1171,6 +1171,73 @@ describe("streams", () => {
     expect(Date.parse(String((await get(CLASS, later.id)).values.startsAt))).toBe(
       Date.parse(String(later.values.startsAt)) + step + HOUR,
     );
+    // A weekly class on two days: one day's time changed every week. That day becomes a weekly
+    // class of its own and its booked class goes with it, the booking kept.
+    const other = new Date(day.getTime() + (day.getUTCDay() === 6 ? -DAY : DAY) * 2);
+    const pair = await add({
+      name: unique("Pair"),
+      times: [
+        {
+          weekdays: [WEEKDAYS[day.getUTCDay()], WEEKDAYS[other.getUTCDay()]],
+          time: "12:00",
+          length: 60,
+        },
+      ],
+    });
+    const both = pair.seriesIds[0] as string;
+    await run("record.update", { object: SERIES, id: both, values: { timezone: "UTC" } }, staff());
+    await run("recurring.generate", { object: SERIES, id: both }, staff({ actor: "automation" }));
+    const ofPair = (
+      await run<{ items: { id: string; values: Record<string, unknown> }[] }>(
+        "record.list",
+        {
+          object: CLASS,
+          filter: { field: "series", op: "eq", value: both },
+          sort: { field: "startsAt", direction: "asc" },
+          limit: 50,
+        },
+        staff(),
+      )
+    ).items;
+    const one = ofPair.find((c) => local(c.values.startsAt).date === local(day).date);
+    if (!one) throw new Error("expected the pair's class on the day");
+    const third = await book(who, one.id);
+    expect(third.result).toBe("booked");
+    const retime = {
+      classId: one.id,
+      date: local(day).date,
+      time: "15:00",
+      length: 60,
+      every: true,
+    };
+    expect(await move(retime)).toEqual({
+      result: "confirm",
+      classes: 1,
+      moved: { classes: 1, bookings: 1 },
+      cancelled: { classes: 0, bookings: 0 },
+    });
+    const apart = await move({ ...retime, confirm: 1 });
+    expect(apart).toMatchObject({ result: "changed", cancelled: { classes: 0, bookings: 0 } });
+    const own = (apart.added as string[])[0];
+    expect(own).toEqual(expect.any(String));
+    const moved = await get(CLASS, one.id);
+    expect(moved.values).toMatchObject({ series: own, state: "scheduled" });
+    expect(local(moved.values.startsAt)).toEqual({ date: local(day).date, time: "15:00" });
+    expect((await get(BOOKING, third.bookingId as string)).values).toMatchObject({
+      class: one.id,
+      state: "booked",
+    });
+    // The day is not made a second time for its new weekly class.
+    await run("recurring.generate", { object: SERIES, id: own }, staff({ actor: "automation" }));
+    const ofOwn = (
+      await run<{ items: { id: string; values: Record<string, unknown> }[] }>(
+        "record.list",
+        { object: CLASS, filter: { field: "series", op: "eq", value: own }, limit: 50 },
+        staff(),
+      )
+    ).items.map((c) => local(c.values.startsAt).date);
+    expect(new Set(ofOwn).size).toBe(ofOwn.length);
+    expect(ofOwn).toContain(local(day).date);
     // Not a member's.
     expect(await refusal(move(input, as(who)))).toMatchObject({ code: expect.any(String) });
   });

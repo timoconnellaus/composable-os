@@ -134,10 +134,12 @@ as on `timoconnellaus/gym-setup-build`, and its block `ui-field-need`. The made-
 7. A new class is kept only by its Add button; Escape or the cross adds nothing (the review's
    item 13). There is no "not added" message with Undo yet.
 8. A tick box on a New form says neither required nor optional.
-9. Changing the day and the time together of one day of a weekly class that is on several days
-   cancels that day's booked classes and starts new ones (the question says how many bookings are
-   cancelled). A day swapped at the same time, or a time changed on every day, moves them with
-   their bookings.
+9. Changing the time of one day of a weekly class that is on several days makes that day a
+   weekly class of its own, and its classes go to it with their bookings (`recurring.split`, ADR
+   0500's note of 2026-12-22). The same holds in the panel when days are taken off one time and
+   given as a new time, while the first time changes in nothing else. A day swapped at the same
+   time, or a time changed on every day, moves them with their bookings too. (Before, that day's
+   booked classes were cancelled.)
 10. Undo is offered where it puts things back exactly: one class moved or stretched alone. A change
     to every week, a class's times and a closure are asked about first and not undone (U20, U11).
 11. Opening the gym again removes the closure; a class it cancelled stays cancelled, and the weekly
