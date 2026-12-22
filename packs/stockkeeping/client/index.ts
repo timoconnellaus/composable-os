@@ -9,6 +9,7 @@
 import {
   type ClientHolding,
   createOutbox,
+  isRefusal,
   formatClock,
   formatDay,
   formatDayTime,
@@ -311,19 +312,32 @@ export function withKeptCounts(
 ): { detail: StocktakeDetail; notSent: ReadonlySet<string>; refused: KeptWrite<KeptCount>[] } {
   const mine = kept.filter((w) => w.input.stocktakeId === detail.id);
   const refused = mine.filter((w) => w.refusal !== null);
+  const lineOf = new Map(detail.lines.map((line) => [line.partId, line]));
+  // The latest kept count of each part. One the host already holds a later count of (someone
+  // else counted the part since) is not drawn over it: the host keeps the later of the two.
   const waiting = new Map<string, KeptCount>();
-  for (const w of mine) if (w.refusal === null) waiting.set(w.input.partId, w.input);
+  for (const w of mine) {
+    if (w.refusal !== null) continue;
+    const held = lineOf.get(w.input.partId)?.countedAt;
+    if (held && Date.parse(held) > Date.parse(w.input.countedAt)) continue;
+    waiting.set(w.input.partId, w.input);
+  }
   if (waiting.size === 0) return { detail, notSent: new Set(), refused };
   const lines = detail.lines.map((line) => {
     const count = waiting.get(line.partId);
     return count
-      ? { ...line, counted: count.counted, difference: count.counted - line.recorded }
+      ? {
+          ...line,
+          counted: count.counted,
+          final: Math.max(0, count.counted + line.moved),
+          difference: count.counted - line.recorded,
+          countedAt: count.countedAt,
+        }
       : line;
   });
-  const counted = new Set(detail.lines.map((line) => line.partId));
   const left = new Map(detail.notCounted.map((row) => [row.partId, row]));
   for (const count of waiting.values()) {
-    if (counted.has(count.partId)) continue;
+    if (lineOf.has(count.partId)) continue;
     const row = left.get(count.partId);
     const recorded = row?.onHand ?? 0;
     lines.push({
@@ -367,8 +381,8 @@ export function notSentWords(count: number): string {
   return `${count} ${count === 1 ? "count" : "counts"} not sent yet`;
 }
 
-const stocktakeKey = (id: string) => `stockkeeping.stocktake.${id}`;
-const openKey = (placeId: string) => `stockkeeping.open.${placeId}`;
+const stocktakeKey = (id: string) => `stocktake.${id}`;
+const openKey = (placeId: string) => `open.${placeId}`;
 
 /**
  * Keeps a stocktake as the host last answered it, so its screen opens with no signal: by its id,
@@ -377,6 +391,11 @@ const openKey = (placeId: string) => `stockkeeping.open.${placeId}`;
 export async function rememberStocktake(storage: OutboxStorage, detail: StocktakeDetail) {
   await storage.setItem(stocktakeKey(detail.id), JSON.stringify(detail));
   await storage.setItem(openKey(detail.place.id), detail.state === "counting" ? detail.id : "");
+}
+
+/** The host answered that a place has no stocktake open: the phone stops saying it has one. */
+export async function forgetOpenStocktake(storage: OutboxStorage, placeId: string) {
+  await storage.setItem(openKey(placeId), "");
 }
 
 /** The stocktake as the host last answered it on this phone, if it was ever opened here. */
@@ -388,8 +407,14 @@ export async function rememberedStocktake(
     const id = "stocktakeId" in at ? at.stocktakeId : await storage.getItem(openKey(at.placeId));
     if (!id) return null;
     const text = await storage.getItem(stocktakeKey(id));
-    const detail = text ? (JSON.parse(text) as StocktakeDetail) : null;
-    return detail && detail.id === id && Array.isArray(detail.lines) ? detail : null;
+    const detail = text ? (JSON.parse(text) as StocktakeDetail | null) : null;
+    if (!detail || typeof detail !== "object" || detail.id !== id) return null;
+    if (!Array.isArray(detail.lines) || !Array.isArray(detail.notCounted)) return null;
+    if (!detail.place || typeof detail.place.id !== "string") return null;
+    if ("placeId" in at && (detail.place.id !== at.placeId || detail.state !== "counting")) {
+      return null;
+    }
+    return detail;
   } catch {
     return null;
   }
@@ -400,22 +425,92 @@ export function noSignal(error: unknown): boolean {
   return (error as { name?: unknown } | null)?.name === "NetworkError";
 }
 
+/** What a tool answers when it has judged a call and turned it down. */
+const TOOL_REFUSALS = new Set(["conflict", "forbidden", "not_found", "invalid_input"]);
+
 /**
- * The outbox a phone keeps its counts in. `count` sends one to the host: the app's call of
- * x.stockkeeping.count, or countMine for a place's holder. `key` names the signed-in person and
- * the host, so nobody's phone sends another's counts.
+ * Whether a count that failed was refused, as against not having got through. A tool's own
+ * refusal reaches the phone inside the host's `extension_error` with the tool's code in its
+ * details (a finished stocktake is a `conflict`); the same envelope with any other code is the
+ * tool failing to run, and the count waits to be sent again.
  */
-export function createCountOutbox(options: {
+export function countRefused(error: unknown): boolean {
+  if (isRefusal(error)) return true;
+  const e = error as { code?: unknown; details?: { code?: unknown } } | null;
+  return (
+    e?.code === "extension_error" &&
+    typeof e.details?.code === "string" &&
+    TOOL_REFUSALS.has(e.details.code)
+  );
+}
+
+/** How many of the host's answers one person's phone keeps: the oldest make way. */
+const KEPT_ANSWERS = 40;
+
+/**
+ * What a phone app gives the counting screens so counts survive poor signal: the outbox its
+ * counts wait in and somewhere to keep the host's answers. Everything is kept under `owner`,
+ * which names the host and the signed-in person, so one person's counts are never sent as
+ * another's and one never reads what the host answered another.
+ *
+ * `count` sends one count to the host: the app's call of x.stockkeeping.count, or countMine for
+ * a place's holder. `forget` is for signing out: it empties the answers kept for this person.
+ * Counts not yet sent are left where they are, to be sent when the same person signs in again.
+ */
+export function createKeptCounts(options: {
   storage: OutboxStorage;
-  key: string;
+  owner: string;
   count: (input: ReturnType<typeof countInputOf>) => Promise<unknown>;
-}): CountOutbox {
-  return createOutbox<KeptCount>({
-    storage: options.storage,
-    key: options.key,
-    send: (write) => options.count(countInputOf(write.input)),
-    words: refusalWords,
-  });
+}): { outbox: CountOutbox; storage: OutboxStorage; forget: () => Promise<void> } {
+  const { storage } = options;
+  const prefix = `stockkeeping.v1.${options.owner}.`;
+  const indexKey = `${prefix}index`;
+  let names: string[] | null = null;
+  let last: Promise<unknown> = Promise.resolve();
+  async function index(): Promise<string[]> {
+    if (names) return names;
+    try {
+      const parsed: unknown = JSON.parse((await storage.getItem(indexKey)) || "[]");
+      names = Array.isArray(parsed) ? parsed.filter((n) => typeof n === "string") : [];
+    } catch {
+      names = [];
+    }
+    return names;
+  }
+  /** One write at a time, so the list of what is kept stays true. */
+  function inTurn(work: () => Promise<void>): Promise<void> {
+    const done = last.then(work);
+    last = done.catch(() => undefined);
+    return done;
+  }
+  const answers: OutboxStorage = {
+    getItem: (name) => storage.getItem(prefix + name),
+    setItem: (name, value) =>
+      inTurn(async () => {
+        const now = [...(await index()).filter((n) => n !== name), name];
+        const gone = now.splice(0, Math.max(0, now.length - KEPT_ANSWERS));
+        for (const old of gone) await storage.setItem(prefix + old, "");
+        await storage.setItem(prefix + name, value);
+        await storage.setItem(indexKey, JSON.stringify(now));
+        names = now;
+      }),
+  };
+  return {
+    outbox: createOutbox<KeptCount>({
+      storage,
+      key: `${prefix}counts`,
+      send: (write) => options.count(countInputOf(write.input)),
+      words: refusalWords,
+      refused: countRefused,
+    }),
+    storage: answers,
+    forget: () =>
+      inTurn(async () => {
+        for (const name of await index()) await storage.setItem(prefix + name, "");
+        await storage.setItem(indexKey, "[]");
+        names = [];
+      }),
+  };
 }
 
 // --- Hooks ---------------------------------------------------------------------------------------

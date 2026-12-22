@@ -20,8 +20,11 @@ the phone had no signal. The client had no place to keep one.
    write sent twice changes nothing. An operation with no such key is not put in an outbox.
 3. **The host still judges every write when it arrives.** What is kept is the call's input and
    nothing the host decides. A write the host refuses stays on the device with the host's words
-   until the person dismisses it, and is not sent again. A write that did not reach the host
-   (`isRetryable`) stays to be sent, and the writes behind it wait their turn.
+   until the person dismisses it, and is not sent again. Only the host's own judgement is a
+   refusal (`isRefusal`: its envelope with a 4xx status, other than one that asks to sign in or
+   to wait; an outbox may name more, as the Stock pack does for a tool's refusal). Anything else
+   (no signal, an answer cut off, a 5xx, an expired session, a bug) keeps the write to be sent
+   again, and the writes behind it wait their turn.
 4. **One storage key for each signed-in person and host.** The app names it. Nobody's phone sends
    another person's writes.
 5. **Only writes whose order does not change what others may do are kept.** A count of a part is
@@ -29,7 +32,11 @@ the phone had no signal. The client had no place to keep one.
    may count, so they need the host, and the screen says so.
 6. **A screen that keeps writes also keeps the reads it draws them on** (the stocktake as the host
    last answered it), in the same storage, and shows them only when the host could not be reached.
-   A refusal is never replaced by the device's copy.
+   A refusal is never replaced by the device's copy, and neither is a read still under way or
+   the host's answer that there is nothing. The reads are kept under the same person and host as
+   the writes, and are emptied when the person signs out.
+7. **The device first.** A write is stored before it is shown as kept; one that cannot be stored
+   is not kept, and the screen says so.
 
 ## Consequences
 

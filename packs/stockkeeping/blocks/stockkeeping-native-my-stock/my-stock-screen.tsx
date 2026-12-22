@@ -40,7 +40,7 @@ export function MyStockScreen({
 }) {
   const mine = stock.useMyPlaces();
   const [placeId, setPlaceId] = useState<string | null>(null);
-  const listed = useRemembered(kept, "myPlaces", mine);
+  const listed = useRemembered(kept, "myPlaces", "places", mine);
   const places = listed.data?.places ?? [];
   // Someone with one van opens straight on it.
   const only = places.length === 1 ? places[0] : undefined;
@@ -136,7 +136,7 @@ function Place({
             name: w.input.name,
             words: w.refusal ?? "",
           }))}
-          onDismiss={(id) => void counts.dismiss(id)}
+          onDismiss={counts.dismiss}
           onSave={(entered) => counts.save(entered, detail.id)}
         />
       </Screen>

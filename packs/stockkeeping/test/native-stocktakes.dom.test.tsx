@@ -4,14 +4,14 @@
 // keypad, the differences read and the stocktake finished. React Native is drawn with plain
 // elements (blocks/test/react-native-shim.tsx); what a place holds is faked as in
 // stockkeeping.test.ts.
-import { NetworkError } from "@composable-os/client";
+import { ApiError, NetworkError } from "@composable-os/client";
 import { createTestHost, type TestHost } from "@composable-os/sdk/testing";
 import { act, type ComponentProps, useCallback, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MyStockScreen } from "../blocks/stockkeeping-native-my-stock/my-stock-screen.tsx";
 import { StocktakesScreen } from "../blocks/stockkeeping-native-stocktakes/stocktakes-screen.tsx";
-import { createCountOutbox } from "../client/index.ts";
+import { createKeptCounts } from "../client/index.ts";
 import stock from "../index.ts";
 import { LINE, PART, PLACE, STOCKTAKE } from "../tools.ts";
 
@@ -246,17 +246,24 @@ describe("counting with no signal", () => {
         text.set(key, value);
       },
     };
-    const open = () => ({
-      storage,
-      outbox: createCountOutbox({
+    /** The app, opened by whoever holds the phone: counts go to the host as the app sends them. */
+    const open = (tool = "count") => {
+      const as = caller;
+      return createKeptCounts({
         storage,
-        key: "counts:usr_sam",
+        owner: `test-host.${as.userId}`,
         count: (input) =>
           offline
             ? Promise.reject(new NetworkError("No signal"))
-            : host.runTool("count", input, { caller }),
-      }),
-    });
+            : host.runTool(tool, input, { caller: as }).catch((error) => {
+                // A tool's refusal as the host answers it: wrapped, with the tool's code inside.
+                throw new ApiError("extension_error", error.message, 502, {
+                  code: error.code,
+                  details: error.details,
+                });
+              }),
+      });
+    };
     return { open };
   }
   const lines = () => [...(host.records.get(LINE)?.values() ?? [])];
@@ -337,5 +344,93 @@ describe("counting with no signal", () => {
     await press("Dismiss");
     expect(kept.outbox.entries()).toEqual([]);
     expect(el.textContent).not.toContain("Dismiss");
+  });
+
+  it("counts a holder's own van with no signal, and drops the phone's copy when the host says there is none", async () => {
+    const { open } = phone();
+    const { stocktakeId } = await host.runTool<{ stocktakeId: string }>(
+      "startStocktake",
+      { placeId: VAN },
+      { caller: SAM },
+    );
+    caller = KIM;
+    const kept = open("countMine");
+    act(() => root.render(<MyStockScreen stockkeeping={myHooks} kept={kept} />));
+    await settle();
+    await press("Count Van 2");
+    offline = true;
+    await press("PTFE tape");
+    await press("3", true);
+    await press("Save 3 counted");
+    expect(el.textContent).toContain("Not sent yet");
+    expect(lines()).toEqual([]);
+
+    // Opened again with no signal: the van, its stocktake and the count are the phone's own.
+    act(() => root.unmount());
+    root = createRoot(el);
+    const again = open("countMine");
+    act(() => root.render(<MyStockScreen stockkeeping={myHooks} kept={again} />));
+    await settle();
+    await press("Count Van 2");
+    expect(el.textContent).toContain("No signal. Counts are kept on this phone.");
+    expect(el.textContent).toContain("1 of 2 parts counted");
+
+    // Signal returns and the count arrives.
+    offline = false;
+    await act(async () => {
+      await again.outbox.flush();
+    });
+    await settle();
+    expect(lines().map((line) => [line.part, line.counted])).toEqual([[TAPE, 3]]);
+
+    // The storeperson finishes it. The host now answers that the van has no stocktake open, so
+    // the phone offers none, with signal and then without.
+    await host.runTool("finishStocktake", { stocktakeId }, { caller: SAM });
+    act(() => root.unmount());
+    root = createRoot(el);
+    act(() => root.render(<MyStockScreen stockkeeping={myHooks} kept={open("countMine")} />));
+    await settle();
+    expect(el.textContent).not.toContain("Count Van 2");
+    offline = true;
+    act(() => root.unmount());
+    root = createRoot(el);
+    act(() => root.render(<MyStockScreen stockkeeping={myHooks} kept={open("countMine")} />));
+    await settle();
+    expect(el.textContent).not.toContain("Count Van 2");
+  });
+
+  it("keeps one person's counts and answers from the next person on the same phone", async () => {
+    const { open } = phone();
+    await host.runTool("startStocktake", { placeId: VAN }, { caller: SAM });
+    const sams = open();
+    act(() => root.render(<StocktakesScreen stockkeeping={hooks} kept={sams} />));
+    await settle();
+    await press("Van 2");
+    offline = true;
+    await press("Flexi hose 450 mm");
+    await press("5", true);
+    await press("Save 5 counted");
+    expect(sams.outbox.entries()).toHaveLength(1);
+
+    // Sam signs out and Kim signs in, still with no signal: nothing of Sam's is shown or sent.
+    await sams.forget();
+    act(() => root.unmount());
+    root = createRoot(el);
+    caller = KIM;
+    const kims = open();
+    await kims.outbox.ready();
+    expect(kims.outbox.entries()).toEqual([]);
+    act(() => root.render(<StocktakesScreen stockkeeping={hooks} kept={kims} />));
+    await settle();
+    expect(el.textContent).not.toContain("Van 2");
+
+    // Sam signs in again: the count still waits, and goes as Sam's.
+    caller = SAM;
+    offline = false;
+    const back = open();
+    await back.outbox.flush();
+    expect(lines().map((line) => [line.part, line.counted, line.countedBy])).toEqual([
+      [HOSE, 5, SAM.userId],
+    ]);
   });
 });

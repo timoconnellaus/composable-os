@@ -145,4 +145,108 @@ describe("the outbox", () => {
     await sam.ready();
     expect(sam.entries()).toEqual([]);
   });
+  it("keeps waiting a write the host never judged: a cut-off answer, a 5xx, an expired session", async () => {
+    const { storage } = device();
+    const got: string[] = [];
+    let fail: Error | null = new ApiError("internal", "The host answered 200 without JSON", 200);
+    const send = async (write: KeptWrite<Count>) => {
+      if (fail) throw fail;
+      got.push(write.id);
+    };
+    const outbox = createOutbox<Count>({ storage, key: "k", send });
+    await outbox.add("count", { part: "hose", counted: 5 }, "c1");
+    for (const error of [
+      fail,
+      new ApiError("internal", "Bad gateway", 502),
+      new ApiError("unauthenticated", "Sign in", 401),
+      new ApiError("rate_limited", "Slow down", 429),
+      new TypeError("undefined is not a function"),
+    ]) {
+      fail = error;
+      await outbox.flush();
+      expect(outbox.entries().map((w) => [w.id, w.refusal])).toEqual([["c1", null]]);
+    }
+    fail = null;
+    await outbox.flush();
+    expect(got).toEqual(["c1"]);
+  });
+
+  it("sends in the same run a write added while another was on its way", async () => {
+    const { storage } = device();
+    const got: string[] = [];
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((done) => {
+      release = done;
+    });
+    const outbox = createOutbox<Count>({
+      storage,
+      key: "k",
+      send: async (write) => {
+        if (write.id === "c1") await held;
+        got.push(write.id);
+      },
+    });
+    await outbox.add("count", { part: "hose", counted: 5 }, "c1");
+    const run = outbox.flush();
+    await outbox.add("count", { part: "tape", counted: 2 }, "c2");
+    const joined = outbox.flush();
+    release();
+    await Promise.all([run, joined]);
+    expect(got).toEqual(["c1", "c2"]);
+    expect(outbox.entries()).toEqual([]);
+  });
+
+  it("starts empty and still works when the device cannot be read", async () => {
+    const { storage } = device();
+    const outbox = createOutbox<Count>({
+      storage: { ...storage, getItem: async () => Promise.reject(new Error("locked")) },
+      key: "k",
+      send: async () => undefined,
+    });
+    await outbox.ready();
+    await outbox.add("count", { part: "hose", counted: 5 }, "c1");
+    expect(outbox.entries().map((w) => w.id)).toEqual(["c1"]);
+  });
+
+  it("does not show as kept a write the device could not store", async () => {
+    const { storage } = device();
+    let full = true;
+    const outbox = createOutbox<Count>({
+      storage: {
+        ...storage,
+        setItem: async (key, value) => {
+          if (full) throw new Error("The device is full");
+          await storage.setItem(key, value);
+        },
+      },
+      key: "k",
+      send: async () => undefined,
+    });
+    await expect(outbox.add("count", { part: "hose", counted: 5 }, "c1")).rejects.toThrow(/full/);
+    expect(outbox.entries()).toEqual([]);
+    // And the outbox goes on once there is room.
+    full = false;
+    await outbox.add("count", { part: "hose", counted: 5 }, "c2");
+    expect(outbox.entries().map((w) => w.id)).toEqual(["c2"]);
+  });
+
+  it("ignores kept text that is not a write of its own shape", async () => {
+    const { storage, kept } = device();
+    kept.set(
+      "k",
+      JSON.stringify([
+        { id: "a", kind: "count", at: "2026-12-04T00:00:00Z" },
+        {
+          id: "b",
+          kind: "count",
+          at: "2026-12-04T00:00:00Z",
+          input: { part: "x", counted: 1 },
+          refusal: null,
+        },
+      ]),
+    );
+    const outbox = createOutbox<Count>({ storage, key: "k", send: async () => undefined });
+    await outbox.ready();
+    expect(outbox.entries().map((w) => w.id)).toEqual(["b"]);
+  });
 });

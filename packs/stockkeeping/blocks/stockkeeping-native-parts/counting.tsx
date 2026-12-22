@@ -226,6 +226,9 @@ export function CountingParts({
           deleteLabel="Delete"
           onKey={(key) => {
             setEntered((value) => keypadNext(value, key));
+            // A changed count is a new count: the host answers a key it has seen with what it
+            // did the first time.
+            setCountId(newCountId());
             setRefusal(null);
           }}
         />

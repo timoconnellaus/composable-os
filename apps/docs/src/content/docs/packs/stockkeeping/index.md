@@ -106,7 +106,7 @@ Two screens for a phone app. **Stocktakes** (`stockkeeping-native-stocktakes`) i
 storeperson's: the list, a new stocktake for a place, each part counted on a keypad, the
 differences, finishing and the finish's undo. **My stock** (`stockkeeping-native-my-stock`) is a
 place holder's: what their van has in it, and counting it while a stocktake of it is open. Given
-somewhere to keep them (`kept`: an outbox and storage, `createCountOutbox`), both keep counts on
+somewhere to keep them (`kept`, from `createKeptCounts`, one for each signed-in person), both keep counts on
 the phone when there is no signal, mark each "Not sent yet" and send them when the host can be
 reached; starting and finishing need signal. No phone app runs them yet.
 

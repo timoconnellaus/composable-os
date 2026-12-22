@@ -7,6 +7,7 @@
 import {
   type CountOutbox,
   countsWaiting,
+  forgetOpenStocktake,
   type KeptCount,
   noSignal,
   rememberedStocktake,
@@ -33,31 +34,42 @@ export interface KeptCounts {
 const NOTHING: readonly never[] = [];
 const NO_OUTBOX = { subscribe: () => () => {}, entries: () => NOTHING };
 
+/** A failure to keep or send something is not the screen's to raise: the count stays kept. */
+const quiet = () => undefined;
+
 /**
  * A read that still answers with no signal: the host's answer is kept on the phone as it arrives
  * (under `name`), and shown again when the host cannot be reached. A refusal is never papered
- * over: only a call that did not reach the host falls back to the phone's copy.
+ * over: only a call that did not reach the host falls back to the phone's copy. `list` names the
+ * list the answer carries; a kept answer without it is not this screen's and is not shown.
  */
-export function useRemembered<T>(
+export function useRemembered<T extends object>(
   kept: KeptCounts | undefined,
   name: string,
+  list: keyof T & string,
   read: { data?: T | undefined; error: unknown },
 ): { data: T | undefined; offline: boolean } {
   const storage = kept?.storage;
-  const [remembered, setRemembered] = useState<T | undefined>(undefined);
+  const [remembered, setRemembered] = useState<{ key: string; data: T } | null>(null);
   const answered = read.data;
-  const key = `stockkeeping.read.${name}`;
+  const key = `read.${name}`;
   useEffect(() => {
     if (!storage) return;
     if (answered !== undefined) {
-      void storage.setItem(key, JSON.stringify(answered));
+      void Promise.resolve()
+        .then(() => storage.setItem(key, JSON.stringify(answered)))
+        .catch(quiet);
       return;
     }
     let live = true;
     void (async () => {
       try {
         const text = await storage.getItem(key);
-        if (live && text) setRemembered(JSON.parse(text) as T);
+        const found: unknown = text ? JSON.parse(text) : null;
+        if (!live || !found || typeof found !== "object") return;
+        if (Array.isArray((found as Record<string, unknown>)[list])) {
+          setRemembered({ key, data: found as T });
+        }
       } catch {
         // Nothing kept, or not this screen's: there is nothing to show.
       }
@@ -65,11 +77,11 @@ export function useRemembered<T>(
     return () => {
       live = false;
     };
-  }, [storage, answered, key]);
-  const offline = noSignal(read.error);
+  }, [storage, answered, key, list]);
   if (answered !== undefined) return { data: answered, offline: false };
-  return offline
-    ? { data: remembered, offline: remembered !== undefined }
+  const mine = storage && remembered?.key === key ? remembered.data : undefined;
+  return noSignal(read.error)
+    ? { data: mine, offline: mine !== undefined }
     : { data: undefined, offline: false };
 }
 
@@ -102,8 +114,10 @@ export function useKeptCounts({
     (outbox ?? NO_OUTBOX).subscribe,
     (outbox ?? NO_OUTBOX).entries,
   );
-  const [remembered, setRemembered] = useState<Take | null>(null);
-  const answered = read.data ?? null;
+  const [remembered, setRemembered] = useState<{ key: string; take: Take } | null>(null);
+  // Three answers, kept apart: a stocktake, none (null: the host says there is none), and no
+  // answer yet (undefined: still reading, or the read failed).
+  const answered = read.data;
   const key = "stocktakeId" in at ? `t:${at.stocktakeId}` : `p:${at.placeId}`;
 
   // The host's answer is kept as it arrives; with none, the phone's own copy is read.
@@ -111,12 +125,18 @@ export function useKeptCounts({
   useEffect(() => {
     if (!storage) return;
     if (answered) {
-      void rememberStocktake(storage, answered);
+      void rememberStocktake(storage, answered).catch(quiet);
+      return;
+    }
+    if (answered === null) {
+      // The host says this place has no stocktake open: the phone's copy is out of date.
+      if ("placeId" in at) void forgetOpenStocktake(storage, at.placeId).catch(quiet);
+      setRemembered(null);
       return;
     }
     let live = true;
     void rememberedStocktake(storage, at).then((found) => {
-      if (live) setRemembered(found);
+      if (live) setRemembered(found ? { key, take: found } : null);
     });
     return () => {
       live = false;
@@ -126,11 +146,14 @@ export function useKeptCounts({
   // What waited from before is sent as the screen opens.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once for each outbox.
   useEffect(() => {
-    if (outbox) void outbox.flush().then(() => read.refetch?.());
+    if (outbox) void outbox.flush().then(() => read.refetch?.(), quiet);
   }, [outbox]);
 
-  const offline = noSignal(read.error);
-  const base = answered ?? (offline || !read.error ? remembered : null);
+  // The phone's copy stands in only when the host could not be reached: never while the read is
+  // still under way, never over a refusal, and never over the host's own answer of none.
+  const offline = answered === undefined && noSignal(read.error);
+  const mine = storage && remembered?.key === key ? remembered.take : null;
+  const base = answered ?? (offline ? mine : null);
   const shown = base ? withKeptCounts(base, entries) : null;
 
   async function save(entered: Entered, stocktakeId: string) {
@@ -145,7 +168,7 @@ export function useKeptCounts({
       { stocktakeId, ...count, countedAt: new Date().toISOString(), name, unit },
       entered.countId,
     );
-    void outbox.flush().then(() => read.refetch?.());
+    void outbox.flush().then(() => read.refetch?.(), quiet);
   }
 
   return {
@@ -156,7 +179,7 @@ export function useKeptCounts({
     /** The stocktake drawn is the phone's copy: the host could not be reached. */
     offline: offline && base !== null,
     save,
-    dismiss: (id: string) => outbox?.dismiss(id),
+    dismiss: (id: string) => void outbox?.dismiss(id).catch(quiet),
     /** Tries to send what waits; answers how many counts still wait. */
     async flush(stocktakeId: string) {
       if (!outbox) return 0;

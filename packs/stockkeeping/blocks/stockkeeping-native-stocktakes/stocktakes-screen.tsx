@@ -71,7 +71,7 @@ export function StocktakesScreen({
   kept?: KeptCounts;
 }) {
   const list = stock.useStocktakes();
-  const listed = useRemembered(kept, "stocktakes", list);
+  const listed = useRemembered(kept, "stocktakes", "stocktakes", list);
   const [choosing, setChoosing] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const refetch = () => void list.refetch?.();

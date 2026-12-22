@@ -11,7 +11,7 @@
 // No React and no storage of its own: an app gives it somewhere to keep text (AsyncStorage on a
 // phone, localStorage in a browser) and the call that sends one write.
 
-import { isRetryable } from "./errors.ts";
+import { ApiError } from "./errors.ts";
 
 /** Somewhere to keep text on the device: AsyncStorage's and localStorage's shape. */
 export interface OutboxStorage {
@@ -37,11 +37,16 @@ export interface Outbox<I> {
   ready(): Promise<void>;
   /** What is kept, oldest first: the same array until something changes. */
   entries(): readonly KeptWrite<I>[];
-  /** Keeps a write. One with the same id and not yet refused is replaced, never doubled. */
+  /**
+   * Keeps a write. One with the same id and not yet refused is replaced, never doubled: that is
+   * for the same input entered again. A changed input takes a new id, because the host answers a
+   * key it has already seen with what it did the first time.
+   */
   add(kind: string, input: I, id: string): Promise<KeptWrite<I>>;
   /**
-   * Sends what waits, oldest first. Stops at the first write that does not reach the host (the
-   * rest wait their turn); a write the host refuses is marked with its words and passed over.
+   * Sends what waits, oldest first, until nothing new waits. Stops at the first write the host
+   * did not answer (the rest wait their turn); a write the host refuses is marked with its words
+   * and passed over.
    */
   flush(): Promise<void>;
   /** Takes a write out: a refused one the person has read. */
@@ -58,7 +63,31 @@ export interface OutboxOptions<I> {
   send: (write: KeptWrite<I>) => Promise<unknown>;
   /** The words of a refusal, for the person. Default: the error's message. */
   words?: (error: unknown) => string;
+  /**
+   * Whether a failed send is the host refusing the write, as against the write not having got
+   * through. Default: `isRefusal`. Anything else keeps the write waiting.
+   */
+  refused?: (error: unknown) => boolean;
   now?: () => Date;
+}
+
+/** A request the host did not judge: asked to wait, to try later, or to sign in first. */
+const NOT_JUDGED = new Set([401, 408, 425, 429]);
+
+/**
+ * Whether an error is the host's own refusal of a write: its envelope, with a code of its own and
+ * a status that says the request was judged and turned down. A dropped connection, an answer cut
+ * off, a proxy's page, a 5xx, an expired session and a bug are none of them a refusal: the write
+ * may not have been judged at all, so it is kept and sent again.
+ */
+export function isRefusal(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status >= 400 &&
+    error.status < 500 &&
+    !NOT_JUDGED.has(error.status) &&
+    error.code !== "internal"
+  );
 }
 
 function messageOf(error: unknown): string {
@@ -77,7 +106,11 @@ function readKept<I>(text: string | null): KeptWrite<I>[] {
         typeof row === "object" &&
         typeof (row as KeptWrite<I>).id === "string" &&
         typeof (row as KeptWrite<I>).kind === "string" &&
-        typeof (row as KeptWrite<I>).at === "string",
+        typeof (row as KeptWrite<I>).at === "string" &&
+        typeof (row as KeptWrite<I>).input === "object" &&
+        (row as KeptWrite<I>).input !== null &&
+        ((row as KeptWrite<I>).refusal === null ||
+          typeof (row as KeptWrite<I>).refusal === "string"),
     );
   } catch {
     // Text this outbox did not write: nothing is kept, and the next change writes it afresh.
@@ -88,38 +121,58 @@ function readKept<I>(text: string | null): KeptWrite<I>[] {
 export function createOutbox<I>(options: OutboxOptions<I>): Outbox<I> {
   const { storage, key, send } = options;
   const words = options.words ?? messageOf;
+  const refused = options.refused ?? isRefusal;
   const now = options.now ?? (() => new Date());
   const listeners = new Set<() => void>();
   let kept: readonly KeptWrite<I>[] = [];
   let flushing: Promise<void> | null = null;
 
+  // Storage that cannot be read starts the outbox empty: counting goes on, and what was kept
+  // before is left as it is until the next write.
   const loaded = (async () => {
-    const before = readKept<I>(await storage.getItem(key));
-    // A write added before the read finished is newer than everything read.
-    kept = [...before.filter((old) => !kept.some((w) => w.id === old.id)), ...kept];
+    try {
+      kept = readKept<I>(await storage.getItem(key));
+    } catch {
+      kept = [];
+    }
     for (const listener of listeners) listener();
   })();
 
-  async function set(next: readonly KeptWrite<I>[]) {
-    kept = next;
-    for (const listener of listeners) listener();
-    await storage.setItem(key, JSON.stringify(next));
+  // One change at a time, and the device first: what is shown as kept is kept. A change that
+  // cannot be stored is not made, and its caller hears why.
+  let last: Promise<unknown> = loaded;
+  function change(make: (now: readonly KeptWrite<I>[]) => readonly KeptWrite<I>[]) {
+    const done = last.then(async () => {
+      const next = make(kept);
+      if (next === kept) return;
+      await storage.setItem(key, JSON.stringify(next));
+      kept = next;
+      for (const listener of listeners) listener();
+    });
+    last = done.catch(() => undefined);
+    return done;
   }
 
   async function sendAll() {
     await loaded;
-    // Each write is looked up again before it is sent: one dismissed or replaced meanwhile is not.
-    for (const id of kept.filter((w) => w.refusal === null).map((w) => w.id)) {
-      const write = kept.find((w) => w.id === id && w.refusal === null);
-      if (!write) continue;
+    // Each waiting write is tried once in a run, oldest first, and one added while the run is
+    // under way is taken up by it too.
+    const tried = new Set<KeptWrite<I>>();
+    for (;;) {
+      const write = kept.find((w) => w.refusal === null && !tried.has(w));
+      if (!write) return;
+      tried.add(write);
       try {
         await send(write);
-        // Only the write that was sent is taken out: one replaced while it was on its way stays.
-        await set(kept.filter((w) => w !== write));
       } catch (error) {
-        if (isRetryable(error)) return;
-        await set(kept.map((w) => (w === write ? { ...w, refusal: words(error) } : w)));
+        // Not judged by the host: this write and those behind it wait for the next run.
+        if (!refused(error)) return;
+        const said = words(error);
+        await change((now) => now.map((w) => (w === write ? { ...w, refusal: said } : w)));
+        continue;
       }
+      // Only the write that was sent is taken out: one replaced while it was on its way stays.
+      await change((now) => (now.includes(write) ? now.filter((w) => w !== write) : now));
     }
   }
 
@@ -127,9 +180,8 @@ export function createOutbox<I>(options: OutboxOptions<I>): Outbox<I> {
     ready: () => loaded,
     entries: () => kept,
     async add(kind, input, id) {
-      await loaded;
       const write: KeptWrite<I> = { id, kind, input, at: now().toISOString(), refusal: null };
-      await set([...kept.filter((w) => w.id !== id || w.refusal !== null), write]);
+      await change((now) => [...now.filter((w) => w.id !== id || w.refusal !== null), write]);
       return write;
     },
     flush() {
@@ -139,8 +191,7 @@ export function createOutbox<I>(options: OutboxOptions<I>): Outbox<I> {
       return flushing;
     },
     async dismiss(id) {
-      await loaded;
-      await set(kept.filter((w) => w.id !== id));
+      await change((now) => (now.some((w) => w.id === id) ? now.filter((w) => w.id !== id) : now));
     },
     subscribe(listener) {
       listeners.add(listener);

@@ -2047,6 +2047,14 @@ Finishing sets the place's stock to what was counted, with what moved since each
 nobody counted are left as recorded. A place has one stocktake not finished at a time. A finish
 can be undone for ten minutes, by rows of its own in the ledger.
 
+### Outbox
+
+Writes a phone keeps until they reach the host (ADR 1388, `createOutbox` in the typed client): a
+count entered with no signal is stored at once, shown as "Not sent yet" and sent when the host
+can be reached, oldest first. Each kept write carries its own id, so one sent twice changes
+nothing. The host still judges it when it arrives; one it refuses stays with the host's words
+until the person dismisses it. _Avoid_: offline mode, sync.
+
 ### Block
 
 A screen, or part of one, for a pack or the base layer, in a web skin or a native skin: a folder
