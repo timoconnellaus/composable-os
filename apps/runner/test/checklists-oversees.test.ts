@@ -248,6 +248,7 @@ describe("who oversees a visit's checklist (P2)", () => {
     const manager = await account(unique("Manager Ma"), ["kit:manage"]);
     const rosterer = await account(unique("Rosterer Ro"), ["rostering:manage"]);
     const other = await account(unique("Other Ot"));
+    const started = Date.now() - 10 * MINUTE;
     const id = await visit(await template(), person.id, -10 * MINUTE);
 
     const seen = await kit("checklist", { object: VISIT, id }, manager);
@@ -266,8 +267,12 @@ describe("who oversees a visit's checklist (P2)", () => {
     await kit("done", { object: VISIT, id, forWhy: "Phone was flat" }, manager);
     expect((await runRow(id))?.state).toBe("done");
 
-    const day = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(new Date());
-    const range = { from: day, to: day };
+    // From the day the visit started to today, in the business's zone: in the ten minutes after
+    // its midnight the visit, which started ten minutes ago, is yesterday's, and a list of
+    // today's runs rightly leaves it out.
+    const dayOf = (at: number) =>
+      new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(new Date(at));
+    const range = { from: dayOf(started), to: dayOf(Date.now()) };
     for (const name of ["runs", "managerRuns"]) {
       const listed = (await kit(name, range, manager)).out as { runs: { record: string }[] };
       expect(listed.runs.map((r) => r.record)).toContain(id);
