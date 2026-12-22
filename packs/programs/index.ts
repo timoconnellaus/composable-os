@@ -22,7 +22,9 @@ import { defineExtension } from "@composable-os/sdk";
 import { programsDashboards } from "./dashboards.ts";
 import { EXERCISE_OPTIONS } from "./exercise-options.ts";
 import {
+  LAYOUT_RULES,
   LAYOUT_SCHEMA,
+  LIBRARY_SCHEMA,
   PROGRESSION_LEVELS_SCHEMA,
   SESSION_PLAN_SCHEMA,
   WARMUP_SCHEMA,
@@ -32,8 +34,11 @@ import {
   assign,
   bankUsage,
   classMove,
+  classNext,
   classQueue,
+  classRefresh,
   classToday,
+  classUnqueue,
   draft,
   exercisesUpsert,
   history,
@@ -42,6 +47,8 @@ import {
   levelPick,
   levelSet,
   levels,
+  libraryFind,
+  librarySave,
   logAdd,
   logRemove,
   logUpdate,
@@ -109,8 +116,14 @@ export default defineExtension({
     // class program is assigned to, its name on the assignment. bookings.series: the weekly
     // classes of a class type and the session number each runs (Programs' own field on it, stage
     // 93 step 20); written only by the one-off move (`classMove`), which sets that number.
-    read: ["person", "bookings.classtype", "bookings.series"],
+    // bookings.class: a dated class's weekly class, the session classToday answers for it.
+    read: ["person", "bookings.classtype", "bookings.series", "bookings.class"],
     write: ["bookings.series"],
+    // settings.timezone: the organisation's time zone alone, for the gym's day each tool counts
+    // today from, for every caller (stage 100; ADR 0402 amended 2026-12-22).
+    // record.usedBy: the programs whose published versions in use name a phase, asked by
+    // phaseDelete before it writes anything (ADR 1340, the review of the class builder).
+    operations: ["settings.timezone", "record.usedBy"],
     modules: ["ops", "ai"],
   },
   // The session number each weekly class runs of its class type's current program (stage 93 step
@@ -127,6 +140,9 @@ export default defineExtension({
         description:
           "The session of its class type's program this class runs each week: 1, 2, 3. Empty " +
           "runs session 1. A number the week does not have runs no session.",
+        // A member reads it with the weekly class's identity (Bookings' signedIn), so the
+        // session their class runs is answered from it (issue #909, ADR 0402 amended 2026-12-22).
+        readWith: ["signedIn"],
       },
     },
   },
@@ -306,6 +322,15 @@ export default defineExtension({
             { value: "first", label: "Everyone at level 1" },
           ],
         },
+        // A class that does one session all week (stage 100, the owner, 2026-12-20): every class
+        // runs session 1, whatever number its timetable line names.
+        sameSession: {
+          type: "boolean",
+          label: "Same session every day",
+          description:
+            "A class program: every class of the week runs session 1, whatever number its " +
+            "timetable line names.",
+        },
         // Reuse (decision 39): the program it was copied from, and whether it is in the library.
         copiedFrom: { type: "relation", label: "Copied from", to: "programs.program" },
         library: {
@@ -329,6 +354,8 @@ export default defineExtension({
           schema: LAYOUT_SCHEMA,
           maxBytes: 524_288,
           paths: { weekCount: { label: "Weeks", path: "weeks", count: true } },
+          // Checked by the host on every write and at publish (ADR 1340, issues #907 and #908).
+          rules: LAYOUT_RULES,
         },
         importKey: {
           type: "text",
@@ -357,7 +384,16 @@ export default defineExtension({
           "sessionsPerWeek",
           "where",
           "startLevel",
+          "sameSession",
         ],
+        // The versions live assignments run (a class's running or queued program, a person's):
+        // a phase one of them names is not deleted (#908, ADR 1340 amended 2026-12-22).
+        pinnedBy: {
+          object: "assignment",
+          field: "program",
+          version: "programVersion",
+          live: { field: "state", in: ["generating", "active"] },
+        },
       },
       // `x.programs.programSave` with a key: one live program per key, however many run at once.
       unique: [{ fields: ["importKey"] }],
@@ -397,6 +433,9 @@ export default defineExtension({
             "A class program in its class type's queue: each weekly class runs the session its " +
             "timetable line names, from the start week until the next program starts.",
         },
+        // The program's "Same session every day" as it was queued (stage 100): every class runs
+        // session 1.
+        sameSession: { type: "boolean", label: "Same session every day", readOnly: true },
         // An online program's (stage 93 step 19): its sessions are done in order on any day, and
         // how a person's starting level is set, as the assigned version had it.
         numbered: { type: "boolean", label: "Done in order", readOnly: true },
@@ -460,6 +499,7 @@ export default defineExtension({
           "numbered",
           "startLevel",
           "weekly",
+          "sameSession",
         ],
         write: [],
       },
@@ -473,6 +513,7 @@ export default defineExtension({
           "endDate",
           "state",
           "weekly",
+          "sameSession",
         ],
         when: { field: "kind", in: ["class"] },
       },
@@ -795,7 +836,17 @@ export default defineExtension({
         },
         purpose: { type: "text", label: "What it is for" },
         order: { type: "number", label: "Order", min: 0, step: 1, internal: true },
+        // Set by `phaseDelete` before the phase goes (ADR 1340): a restored version that names
+        // the deleted phase names this one.
+        replacedBy: {
+          type: "relation",
+          label: "Replaced by",
+          to: "programs.phase",
+          readOnly: true,
+          internal: true,
+        },
       },
+      replacedBy: "replacedBy",
       // A member reads a program's phases by name, as the bank (ADR 0447).
       signedIn: { read: ["name", "colour", "purpose"] },
       unique: [{ fields: ["name"] }],
@@ -823,6 +874,46 @@ export default defineExtension({
         },
       },
       signedIn: { read: ["name", "content"] },
+    },
+    // The library (stage 100): a block or a whole session saved once and added to any program.
+    // What is added is the program's own from then on; changing the library changes no program.
+    libraryitem: {
+      label: "Library item",
+      plural: "Library",
+      icon: "library",
+      titleField: "name",
+      byHand: { label: "New block", fields: ["name", "kind", "content"] },
+      description:
+        "A block or a whole session saved to the gym's library, to add to any program. What is " +
+        "added is that program's own from then on: changing the library changes no program.",
+      place: { key: "programs", order: 29 },
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        kind: {
+          type: "select",
+          label: "Kind",
+          required: true,
+          default: "block",
+          options: [
+            { value: "block", label: "Block" },
+            { value: "session", label: "Session" },
+          ],
+        },
+        content: {
+          type: "document",
+          label: "Blocks",
+          required: true,
+          description:
+            "Its blocks, written as a program's: one for a block, a session's for a session.",
+          schema: LIBRARY_SCHEMA,
+          maxBytes: 131_072,
+        },
+        savedBy: { type: "user", label: "Saved by (coach)" },
+        savedByName: { type: "text", label: "Saved by", snapshotOf: "savedBy" },
+      },
+      // Two blocks, or two sessions, never share a name.
+      unique: [{ fields: ["kind", "name"] }],
+      indexes: [["kind"]],
     },
     log: {
       label: "Logged set",
@@ -1145,6 +1236,11 @@ export default defineExtension({
     classMove,
     phaseList,
     phaseDelete,
+    librarySave,
+    libraryFind,
+    classNext,
+    classRefresh,
+    classUnqueue,
   },
   // Staff screens in the product's admin (stage 47, ADR 0660), each gated by what it writes or
   // calls: the bank its exercises and the builder its programs (core record writes: any member,
@@ -1173,6 +1269,26 @@ export default defineExtension({
       // offered to whoever may call them (`access.mine`).
       writes: ["programs.program"],
       page: { object: "programs.program" },
+    },
+    // The classes' programs along the weeks, and where a class's next one is added (stage 100).
+    plan: {
+      label: "Plan",
+      block: "programs-builder",
+      export: "ClassPlan",
+      width: "wide",
+      place: { key: "programs", order: 6 },
+      opens: ["classQueue", "classNext", "classUnqueue"],
+    },
+    // The blocks and sessions saved to add to any program, made and changed on their own screen
+    // (stage 100). It is a library item's page, so a link to one opens it here.
+    library: {
+      label: "Library",
+      block: "programs-builder",
+      export: "LibraryScreen",
+      width: "wide",
+      place: { key: "programs", order: 7 },
+      writes: ["programs.libraryitem"],
+      page: { object: "programs.libraryitem" },
     },
     client: {
       label: "Programs",

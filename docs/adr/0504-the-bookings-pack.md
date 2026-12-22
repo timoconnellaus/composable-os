@@ -203,3 +203,11 @@ class and booking relate to `bookings.classtype`; `recurring.horizonAtLeast` nam
 `classtype`; the tools, the waitlist's cut-off and the dashboards read Bookings' own object
 (`rec_x_bookings_classtype`). Programs requires Bookings instead (a domain pack on a general one,
 ADR [0980](0980-general-and-domain-packs.md)). No host held class types, so there is no migration.
+
+## Amended 2026-12-22 (issue #909, ADR 0402 amended)
+
+What a member reads grows by two, approved by the owner: of a class they booked, its `series`
+(the weekly class that made it, `customerVia`); and of an active weekly class (`bookings.series`)
+its identity alone (`signedIn`, an empty `read`), which Programs' session number joins
+(`readWith`). Nothing else of a weekly class is a member's: not its coach, places, times, room or
+other classes. Programs' `classToday` answers a member's class from them (ADR 1290).

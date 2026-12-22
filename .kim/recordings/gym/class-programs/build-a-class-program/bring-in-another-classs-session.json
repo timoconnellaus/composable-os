@@ -1,0 +1,42 @@
+{
+  "name": "Bring in another class's session",
+  "description": "Types Kettlebells and adds Tuesday's whole session to Monday; one Undo would take it all out.",
+  "before": [
+    {
+      "click": "Barbell basics"
+    },
+    {
+      "click": "Edit Strong start"
+    }
+  ],
+  "steps": [
+    {
+      "click": "Add before A",
+      "pause": 1300
+    },
+    {
+      "type": "Kettlebells",
+      "into": "css:[data-palette] input",
+      "pause": 1500
+    },
+    {
+      "click": "Add Swing and snatch, Tuesday",
+      "pause": 2600
+    },
+    {
+      "hover": "Undo adding Swing practice",
+      "pause": 2200
+    }
+  ],
+  "video": {
+    "seconds": 14.2,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-17T22:48:01.287Z",
+    "flow": "1e951d093097c15581282160e045f57ddd30421be3eac1f15dc426e971627173",
+    "files": {
+      "mockups/gym/class-programs/build-a-class-program.html": "c9c55b6418d1a990e5df8f60f4211e2ce58043b91edb8817235fc5efbb86eb85",
+      "mockups/gym/class-programs/build-a-class-program.js": "d2ce62ed82508fc7e9230ebaf45317f15796c8d0db722b24c5850bb4269e9bb1"
+    }
+  }
+}

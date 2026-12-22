@@ -137,3 +137,34 @@ signed in alone, and a request carrying two kinds of session is refused. Their c
 outside path (no role, never queued, the risk floor, no raw database unless `hostInternal`); the
 seam gives them nothing on every object until stage 43's practitioner scope. Opening an operation
 to them is listed in `open-operations.json`; the first is `practitioner.me`.
+
+**Amended 2026-12-22** (stage 100, the gym's time zone): the owner approved opening the
+organisation's time zone, and nothing else of its settings, to customers and to every staff account
+(a pack role's included), so a member, a coach and a screen count the same day as the gym. The read
+is `settings.timezone`: `{ timezone, chosen }`, the zone (UTC when none was chosen) and whether one
+was. It is open to `staff` and `customer`, `hostInternal` (one row of `core_settings`, which the
+seam does not cover), listed in `open-operations.json`, and in `PACK_ROLE_CORE_READS`. An enrolled
+screen's tool calls as the extension (ADR 0781), so it reads it through the staff audience; the
+screen itself has its zone from `screen.current`, so no `device` operation was added. `settings.get`
+stays staff only, with `records:read`, and no pack role reaches it.
+
+**Amended 2026-12-22** (issue #909, stage 93 step 20, [ADR 1290](1290-class-programs-follow-the-timetable.md)):
+the owner approved opening to a member, so a member's `classToday` answers the session their class
+runs, exactly these and nothing more:
+- **`bookings.class.series`**, the weekly class that made a class, of a class the member booked
+  (Bookings' `customerVia` from `bookings.booking`, whatever the class's state). A class they only
+  see on the timetable (`public`) does not name it: `public` is the anonymous public's too.
+- **A `bookings.series` record's identity** (its id), while the weekly class is active (Bookings'
+  `signedIn` with an empty `read`). None of its own fields: not its class type, days, time, length,
+  places, room, coach, dates, zone or state, nor can a list be filtered by any of them.
+- **`programs.sessionNumber`** on that weekly class (Programs' field on Bookings' object, joining
+  that `signedIn` with `readWith: ["signedIn"]`, below).
+
+The platform gains `readWith` for this: a field one extension adds to another's object
+(`fields`) names the object's own `signedIn` or `customerVia` it is read with, and is read on
+exactly the records that declaration opens. A runtime extension cannot declare it
+(`outside_audience`); a `signedIn` may now have an empty `read` (a record's identity alone). What it
+leaves open: a signed-in member can list the active weekly classes by id with their session
+numbers (`my.list` of `bookings.series`), and nothing else of them; which class a weekly class
+made, and so its time, class type or coach, they read only of the classes they booked. The owner
+decided on 2026-12-22 that this is fine as built.

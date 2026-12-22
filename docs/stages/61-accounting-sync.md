@@ -29,7 +29,11 @@ steps 1 to 4 and 8; summaries wait for stage 52, documents for stage 35.
 ## Status
 
 - **Step 1** — built — PR #338 — The contract, fake and conformance suite: `packages/gatekeeper-accounting`,
-  the fake in the runner, `implements` in the catalogue.
+  the fake in the runner, `implements` in the catalogue. Deleted in stage 73 step 9 and brought
+  back on the connections process on branch `cloud/s9-xero-fake` (ADR 1660): the library as it
+  was, served by `apps/runner/src/connections/modules/accounting.ts`; the outbox's test
+  `accounting-outbox.test.ts` with it. Its other runner tests (`accounting-fake`, `-host-path`,
+  `-outbox-faults`, `-outbox-rules`, `-outbox-start`, `-approval`) are still to port from history.
 
 - **Step 2** — built — PR #361 — Core records, settings, mapping, `accounting:manage`
   (`feat/stage-61-accounting-core`, migration 1330, no ADR): the core tables
@@ -88,8 +92,17 @@ steps 1 to 4 and 8; summaries wait for stage 52, documents for stage 35.
 - **Step 5** — not built — needs: step 4, stage 52 — Summaries and payouts: daily, late events, the
   reopen adjustment, transfers (needs stage 52's figures, close and payouts).
 
-- **Step 6** — not built — needs: step 4, stage 35, stage 34 step 3 — Contacts, documents, paid in the
-  books (migration 1331).
+- **Step 6** — in progress — branch `cloud/s9-xero-fake` — Documents built (stage 104 piece S9, ADR 1660, no
+  migration): `accounting/documents.ts`, run by the outbox runner before its sends, reads the
+  document event log and queues an invoice issued (its customer's contact first, one contact
+  reference per person or organisation), a payment applied, a payment reversed, a credit note
+  issued and a refund confirmed or paid back, each depending on its document; an event is counted
+  once (`core_accounting_item`, source `invoice_event`), with no cursor; nothing issued before
+  the start date. Tests: `apps/runner/test/accounting-documents.test.ts`. Left: finding a
+  contact the books already hold and Match contacts (decision 8, `accounting.contacts.pending`,
+  `accounting.contact.match`), updating a linked contact, paid in the books (decision 5,
+  migration 1331), `accounting.void.request`, a line's category from a price-list item
+  (stage 35 leaves `source_category` empty, so every line goes to `invoice_default`).
 
 - **Step 7** — not built — needs: step 4 — Admin screens, notifications, e2e, the site.
 

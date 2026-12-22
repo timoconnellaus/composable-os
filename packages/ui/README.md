@@ -31,6 +31,8 @@ What a screen is built from, and the hand-written element each replaces:
 | `button` (`variant="link"`, `ghost`, `size="icon"`) | `<button>` |
 | `table` (`scroll={false}`, ours, in a scroller of its own) | `<table>` |
 | `field` (`Field`, `FieldLabel`, `FieldDescription`, `FieldError`) | a label, its control and its error line in a `div` |
+| `weekly-times` (`WeeklyTimes`, ours: one row per time with its days as buttons; `WeekdayButtons` for the days alone) | a select of days, or a list of days with a time each |
+| `side-dock` (`SideDock` around the page, `DockPanel` in it, ours; an `item-sheet` inside one docks too) | a sheet that hides the list, week or plan it is about: the page narrows instead, and a page under 960px wide gets the sheet |
 | `toggle-group` (`type="single"` or `"multiple"`), `toggle` | a row of buttons whose variant follows what is chosen |
 | `alert` (`variant="destructive"`, or `"warning"`, ours) | a bordered `role="alert"` box: a refusal or a notice with actions |
 | `picker` (ours: several from a list of any length; a search beyond seven, U5) | a wall of toggling buttons |
@@ -91,11 +93,18 @@ Two shadcn parts gain a place of ours for a slot the library draws: `AlertAction
 can do about an alert, under its words) and `SheetBody` (a sheet's content between its header and
 footer, which scrolls).
 
-A generated part's own element takes the rest of its element's props (an `id`, a `data-testid`, an
+A generated part's own element takes the rest of its element's props (an `id`, a `data-cos`, an
 `aria-label`), and its headings, landmarks, roles and links follow the design's conventions
 ([`design/README.md`](../../design/README.md), What a part's layers mean). A part with a link takes
 the link component in its `link` prop (the app gives its router's; an anchor without), so nothing
 here imports a router.
+
+An element's name (ADR 1331, `data-cos="kind:key"`) is passed through to a part's own element
+untouched, as its other props are: the screens that draw from metadata write it with `named`
+(`src/lib/cos-name.ts`: `named("field", "bookings.series.staffMember")`), and `nameChain` reads
+an element's chain of names, the screen first. A part never writes a name of its own; it writes
+`data-slot` and `data-variant`, which say which part it is. A new `data-testid` is refused
+(`scripts/check-test-ids.mjs`).
 
 `pressable` (`Pressable`, `PressProps`) is the pressed layer of a generated part
 (`design/tools/gen.mjs --press`), and `useEditInPlace` (`src/hooks`) the typing in place; a
@@ -106,5 +115,22 @@ Money, dates and clock times are written with the display helpers (`formatMinor`
 formatter of the screen's own: `pnpm lint` refuses one (`scripts/check-display.mjs`).
 
 The hooks a block may use are `src/hooks` (`useForgetOnLeave`: forget what was typed or shown when
-the page is left), written to one block, `ui-hooks`, from `HOOKS` in `blocks/web-base.mjs`.
+the page is left; `useScrollFocus`: a scroller a keyboard reaches while its content runs past it,
+as `table` and `scroll-area` do), written to one block, `ui-hooks`, from `HOOKS` in `blocks/web-base.mjs`.
 
+## Usable by everyone
+
+What the parts do for U23, so a screen does not have to:
+
+- **Motion.** The theme stops every animation and transition for a person who asks their device
+  for less motion (`prefers-reduced-motion`, in `styles/globals.css`). The client template's
+  `styles.css` does not have the rule yet.
+- **A name for every control.** A part that draws a control with no words beside it takes the
+  name from the screen: `closeLabel` on `DialogContent` and `SheetContent`, `label` on
+  `SidebarTrigger`, `checkboxProps` on `TaskRow`, `DataTable` and `Photo`, `aria-label` in a
+  `SettingSentence`'s `selectTriggerProps`. An `OptionCard` is a label, so its radio or checkbox
+  is named by the card's own words.
+- **Scrolling by keyboard.** A `Table` wider than its place and a `ScrollArea` take focus while
+  their content runs past them.
+- **The check.** `node design/tools/parts-a11y.mjs` reads every part's variants with axe-core
+  ([`design/README.md`](../../design/README.md)).

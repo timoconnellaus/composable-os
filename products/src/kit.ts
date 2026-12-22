@@ -26,6 +26,8 @@ export interface KitProduct {
   setup?: string[];
   /** Its staff app's theme (`Product.theme`); absent for the default look and in older kits. */
   theme?: ProductTheme;
+  /** `false` when the product turns Build off (`Product.build`, ADR 1420); absent when it has it. */
+  build?: false;
 }
 
 const parts = (by: Readonly<Record<string, readonly string[]>> | undefined) =>
@@ -50,6 +52,7 @@ export function kitProducts(
           menu: JSON.parse(JSON.stringify(p.menu)) as Menu,
           setup: (p.setup ?? []).map((entry) => entry.key),
           ...(p.theme ? { theme: p.theme } : {}),
+          ...(p.build === false ? { build: false as const } : {}),
         };
         return [id, product];
       }),

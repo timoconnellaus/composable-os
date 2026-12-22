@@ -25,6 +25,7 @@ import {
   type Product,
   type ProductTheme,
   platformProblems,
+  SETUP_REQUIREMENTS,
 } from "@composable-os/products";
 import { productById } from "@composable-os/products/built";
 import { clientScopesHeld, currentClientScope } from "./client-scope.ts";
@@ -106,6 +107,19 @@ export function parseBespokeProduct(value: unknown): Product | string {
   if (product.theme !== undefined && !isProductTheme(product.theme)) {
     return `its theme is not a product theme (${PRODUCT_THEMES.join(", ")})`;
   }
+  if (
+    product.setupRequires !== undefined &&
+    !(
+      isStrings(product.setupRequires) &&
+      product.setupRequires.every((r) => (SETUP_REQUIREMENTS as readonly string[]).includes(r))
+    )
+  ) {
+    return `its setupRequires is not a list of ${SETUP_REQUIREMENTS.join(", ")}`;
+  }
+  // Whether it has Build (ADR 1420) is yes or no; left out, it has.
+  if (product.build !== undefined && typeof product.build !== "boolean") {
+    return "its build is not true or false";
+  }
   return product as unknown as Product;
 }
 
@@ -177,3 +191,16 @@ export function currentProductTheme(): ProductTheme | null {
   const theme = currentProduct()?.theme;
   return isProductTheme(theme) ? theme : null;
 }
+
+/**
+ * Whether the business the code runs under has Build (ADR 1420; the builder, ADR 1090): yes
+ * unless its product says `build: false`. With no product it has. Read by the host wherever Build
+ * is reached: the `build.*` operations (the pipeline), the builder's chat, the session the frame
+ * draws its Build link from, and the Assistant's instructions.
+ */
+export function productHasBuild(): boolean {
+  return currentProduct()?.build !== false;
+}
+
+/** What a caller is told when Build is off for the business's product. */
+export const BUILD_OFF_MESSAGE = "Build is not part of this product";

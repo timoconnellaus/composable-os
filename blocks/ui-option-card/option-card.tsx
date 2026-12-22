@@ -4,7 +4,7 @@ import { RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { cn } from "../ui-utils/utils.ts";
 import type { ComponentProps } from "react";
 
-export interface OptionCardProps extends Omit<ComponentProps<"div">, "children" | "title"> {
+export interface OptionCardProps extends Omit<ComponentProps<"label">, "children" | "title"> {
   control?: "radio" | "check";
   kind?: "open" | "chosen" | "blocked";
   value: string;
@@ -23,7 +23,7 @@ export function OptionCard({
   ...props
 }: OptionCardProps) {
   return (
-    <div
+    <label
       className={cn(
         "flex gap-2.5 px-3 py-2.5 items-start rounded-md",
         kind === "open" && "bg-card",
@@ -57,7 +57,7 @@ export function OptionCard({
         </span>
         <span className="self-stretch text-xs text-muted-foreground">{line}</span>
       </div>
-    </div>
+    </label>
   );
 }
 
