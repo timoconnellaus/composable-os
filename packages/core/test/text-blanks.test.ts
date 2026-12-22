@@ -1,4 +1,4 @@
-// Stage 104 piece S3 (ADR 1470): the blanks a pack declares for a message, filled by the host in
+// Stage 104 piece S3 (ADR 1471): the blanks a pack declares for a message, filled by the host in
 // a staff member's text. Against real Postgres, with a stand-in for the integration host that
 // records what it was handed. No text is sent.
 //   - a pack declares a blank and the record that fills it; `text.blanks` offers it for a record,

@@ -1,4 +1,4 @@
-// Message blanks (stage 104 piece S3, ADR 1470): the places in a message a person writes that the
+// Message blanks (stage 104 piece S3, ADR 1471): the places in a message a person writes that the
 // host fills from a record ("your visit on {day of the visit}"). The pack that owns the record
 // declares them, each a field of the record read as routine mail reads a field slot
 // (`RoutineFieldSlot`): the same formats, the same paths, the same refused field types. The host

@@ -31,6 +31,38 @@ Gives the replies from one unmatched number to a person: the reply named and eve
 | --- | --- | --- | --- | --- |
 | `moved` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 
+## text.blanks
+
+The blanks a text to one person may hold about one record (a visit's day, a job's address), as the pack that owns the record declares them, each with what the host would put in for this record and why not when it has nothing. A blank is written in the text in braces by its key ({day of the visit}); pass the same record as about to text.send. The record is read as the caller and must be this person's. An object that declares no blanks answers none. People only. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `texts:send` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string (starts_with) | yes | max length 64, pattern `^per_.*` | Person id (per_…) |
+| `about` | object | yes |   |   |
+| `about.object` | string | yes | pattern `^[a-z][a-z0-9-]{0,39}\.[a-z][a-zA-Z0-9]{0,39}$` | The object's name: jobs.visit |
+| `about.id` | string | yes | min length 1, max length 64 | The record's id |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].key` | string | yes |   | How it is written in a text, in braces |
+| `items[].name` | string | yes |   | Its name in the pack's declaration: jobs.visit.day |
+| `items[].group` | string | yes |   | The heading it is offered under |
+| `items[].value` | string or null | yes |   | What goes in for this record |
+| `items[].problem` | string or null | yes |   | Why there is nothing to put in |
+
 ## text.people
 
 The people the business has texts with, the one with the newest text first, each with that text and whether it is a reply nobody has answered (needsReply). needsReply: true lists only those. Up to 200. People only. Read-only.
@@ -271,7 +303,7 @@ A saved message the product ships, made once under its key: a second call with t
 
 ## text.send
 
-Sends one text to one person from the business's number, as the staff member calling. words may hold the details {first name}, {business name} and {my first name}, filled by the host. The host checks the number can be texted, that it has not replied STOP, that the person has not turned texts off, that it is at most two texts long, quiet hours, and the day's and the month's limits; a refusal says which (code) and sends nothing. In quiet hours it is refused with the time it may go: pass when 'after_quiet_hours' to send it then. No business name or STOP line is added. People only. Returns the text.
+Sends one text to one person from the business's number, as the staff member calling. words may hold the details {first name}, {business name} and {my first name}, filled by the host, and with about the blanks its pack declares for that record. The host checks the number can be texted, that it has not replied STOP, that the person has not turned texts off, that it is at most two texts long, quiet hours, and the day's and the month's limits; a refusal says which (code) and sends nothing. In quiet hours it is refused with the time it may go: pass when 'after_quiet_hours' to send it then. No business name or STOP line is added. People only. Returns the text.
 
 |  |  |
 | --- | --- |
@@ -288,6 +320,9 @@ Sends one text to one person from the business's number, as the staff member cal
 | `personId` | string (starts_with) | yes | max length 64, pattern `^per_.*` | Person id (per_…) |
 | `words` | string | yes | min length 1, max length 1000 | The words, plain text |
 | `when` | `"now"`, `"after_quiet_hours"` |   | default `"now"` |   |
+| `about` | object |   |   | The record the text is about, when its words hold a blank its pack declares ({day of the visit}): the host fills each from this record, read as the caller. The record must be this person's. text.blanks lists them |
+| `about.object` | string | yes | pattern `^[a-z][a-z0-9-]{0,39}\.[a-z][a-zA-Z0-9]{0,39}$` | The object's name: jobs.visit |
+| `about.id` | string | yes | min length 1, max length 64 | The record's id |
 
 ### Output
 

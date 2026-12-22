@@ -1,4 +1,4 @@
-// Message blanks in a staff member's text (stage 104 piece S3, ADR 1470).
+// Message blanks in a staff member's text (stage 104 piece S3, ADR 1471).
 //
 // A shipped pack declares, for one of its objects, the blanks a message about a record may hold
 // (`messageBlanks`, `@composable-os/sdk`): each a field of the record and the words a person picks

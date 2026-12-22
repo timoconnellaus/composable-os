@@ -647,7 +647,7 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
       message: `A runtime extension cannot declare journey signals. ${why}`,
     });
   }
-  // A message blank says what of a record may be put in a message to a person (ADR 1470): only a
+  // A message blank says what of a record may be put in a message to a person (ADR 1471): only a
   // shipped extension's reviewed declaration says what one is.
   for (const name of Object.keys(manifest.messageBlanks ?? {})) {
     issues.push({

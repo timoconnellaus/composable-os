@@ -2236,6 +2236,14 @@ A value the host puts into a text for the person it goes to, written between bra
 `{first name}`, `{business name}`, `{my first name}`. A detail with no value stops the text.
 _Avoid_: merge field, slot (a saved reply's), variable, placeholder
 
+**Message blank**
+A place in a message that the host fills from a record, declared by the shipped pack that owns the
+record (`messageBlanks`): a label and a field, such as a visit's day. In a text it is written like
+a **Detail**, its label between braces (`{day of the visit}`), offered by the **Message writer**
+when the screen says which record the text is about, and filled by `text.send` as the person
+writing. A blank with nothing to fill it stops the text (ADR 1471).
+_Avoid_: merge field, slot, variable, placeholder, template tag
+
 **Saved message**
 A text the business keeps to start from, shared by everyone who sends texts. A **starter** is one
 its product ships: it can be reworded and its original put back, never removed. A row of
