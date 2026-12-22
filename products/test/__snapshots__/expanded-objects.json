@@ -7,6 +7,15 @@
       ],
       "label": "New class type"
     },
+    "customerVia": {
+      "field": "classType",
+      "from": "bookings.booking",
+      "read": [
+        "name",
+        "order",
+        "stream"
+      ]
+    },
     "description": "A kind of class (Strength, Yoga, Kids): what a series and its classes are of, with its booking rules when they differ from the organisation's.",
     "fields": {
       "name": {
@@ -119,7 +128,11 @@
         "name",
         "order",
         "stream"
-      ]
+      ],
+      "when": {
+        "field": "staffOnly",
+        "is": false
+      }
     },
     "titleField": "name"
   },

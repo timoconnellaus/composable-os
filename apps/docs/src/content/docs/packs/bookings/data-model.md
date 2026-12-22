@@ -20,7 +20,7 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | Title field | `name` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `bookings` |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`public`](/reference/behaviours/#public) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia) |
 
 ### Fields
 
@@ -59,6 +59,19 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
     ]
   },
   "public": {
+    "read": [
+      "name",
+      "order",
+      "stream"
+    ],
+    "when": {
+      "field": "staffOnly",
+      "is": false
+    }
+  },
+  "customerVia": {
+    "from": "bookings.booking",
+    "field": "classType",
     "read": [
       "name",
       "order",

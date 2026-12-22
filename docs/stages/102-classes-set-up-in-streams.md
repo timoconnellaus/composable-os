@@ -276,4 +276,4 @@ reviewed.
 
 - **Step 13** — built — commit 9a20a9b4f — The review's findings fixed (a split keeps the last date, location and capacity of the time it leaves; `recurring.split` refuses a first date before the split; closing the gym says the bookings it cancelled); tests for a split across the end of daylight saving, another client refused, and a weekly move undone on the real host; a phone's side panel keeps focus when it opens as another closes
 
-- **Step 14** — built — A class type booked by staff only is no longer read by the public or by members, but for a member booked into it (the owner, 2026-12-22); `public.when` takes `{ field, is }` (ADR 0438 amended); tests in core and on the real host for a visitor, a member and a coach
+- **Step 14** — built — commit 0c2ddde9b — A class type booked by staff only is no longer read by the public or by members, but for a member booked into it (the owner, 2026-12-22); `public.when` takes `{ field, is }` (ADR 0438 amended); tests in core and on the real host for a visitor, a member and a coach

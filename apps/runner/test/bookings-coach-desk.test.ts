@@ -26,6 +26,7 @@ import { jsonColumn } from "@composable-os/db";
 import { env } from "@composable-os/db/testing/env";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import { atLocal } from "./at-local.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, db, host, unique } from "./helpers.ts";
@@ -409,7 +410,7 @@ describe("who reads a class type (stage 102, the owner 2026-12-22)", () => {
       expect(named.items).toEqual([]);
     }
     // Staff book the member in: that member reads it now, and nobody else does.
-    const startsAt = new Date(Date.now() + 3 * DAY).toISOString();
+    const startsAt = new Date(atLocal(3, 10, ZONE)).toISOString();
     const session = await create(CLASS, {
       classType: closed,
       startsAt,

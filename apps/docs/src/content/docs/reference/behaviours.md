@@ -172,7 +172,7 @@ Declared as `signedIn: SignedInSpec` on an object. Declared by: [`bookings.serie
 
 What a customer may read of a record that one of their own records points to (ADR 0439): the fields in `read`, of the records that a record of `from` (an object of this extension that declares a `customer`) whose customer is the caller points to through its relation `field`. A ticket's holder reads its event's name, times and venue whatever the event's state. Deny by default: left out, a customer reads nothing of this object through their own records. An object that declares a `customer` cannot declare it; one that declares `public` or `signedIn` can, and a customer then reads both. Only shipped extensions and an org's own may declare it.
 
-Declared as `customerVia: CustomerViaSpec` on an object. Declared by: [`bookings.class`](/packs/bookings/data-model/), [`ticketing.event`](/packs/ticketing/data-model/), [`ticketing.tickettype`](/packs/ticketing/data-model/).
+Declared as `customerVia: CustomerViaSpec` on an object. Declared by: [`bookings.classtype`](/packs/bookings/data-model/), [`bookings.class`](/packs/bookings/data-model/), [`ticketing.event`](/packs/ticketing/data-model/), [`ticketing.tickettype`](/packs/ticketing/data-model/).
 
 ## access
 
