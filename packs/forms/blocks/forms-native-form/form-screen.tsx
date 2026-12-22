@@ -200,7 +200,11 @@ export function NativeFormFields({
   filler: Filler;
   Turnstile?: NativeTurnstile | undefined;
 }) {
-  const [token, setToken] = useState<string | null>(null);
+  // The spam check's token, and the send count it was given at: the host uses a token up when it
+  // checks it, so after a send that was not taken the widget is drawn afresh (its `key`) and the
+  // old token is never sent again.
+  const [check, setCheck] = useState<{ at: number; token: string | null } | null>(null);
+  const token = check?.at === filler.refused ? check.token : null;
   const faults = filler.items.filter((item) => filler.errors[item.key]);
   return (
     <View style={styles.body}>
@@ -230,7 +234,10 @@ export function NativeFormFields({
       ))}
       {form.turnstile ? (
         Turnstile ? (
-          <Turnstile onToken={setToken} />
+          <Turnstile
+            key={filler.refused}
+            onToken={(next) => setCheck({ at: filler.refused, token: next })}
+          />
         ) : (
           <Text tone="muted">This form cannot be sent from the app just now.</Text>
         )
