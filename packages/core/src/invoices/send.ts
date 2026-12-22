@@ -124,9 +124,8 @@ export async function emailDocument(
       ? await resolveChannelTarget(deps.db, "email", settings.email)
       : { problem: "No email channel is set in Settings, Notification delivery" };
     if ("problem" in resolved) return NOT_SENT(resolved.problem);
-    const link = options.token
-      ? documentLink(deps.integrations?.appOrigin, kind, id, options.token)
-      : null;
+    const appOrigin = options.token ? await deps.integrations?.appOrigin?.() : null;
+    const link = options.token ? documentLink(appOrigin, kind, id, options.token) : null;
     const message = documentMessage(kind, values, link);
     const result = await call({
       connectionId: resolved.target.connectionId,

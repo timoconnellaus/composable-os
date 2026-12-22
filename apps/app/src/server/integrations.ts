@@ -51,7 +51,11 @@ export function integrationRuntimeFor(
       },
     ]),
   );
-  return { ...runtime, ...(appOrigin ? { appOrigin } : {}) } as unknown as IntegrationRuntime;
+  // The app's own address (ADR 1630) is answered here, not by the runner.
+  return {
+    ...runtime,
+    ...(appOrigin ? { appOrigin: async () => appOrigin } : {}),
+  } as unknown as IntegrationRuntime;
 }
 
 /** The bucket for synced email bodies (ADR 0112). */

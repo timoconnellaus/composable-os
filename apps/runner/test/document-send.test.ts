@@ -17,7 +17,6 @@ import {
 import { jsonColumn } from "@composable-os/db";
 import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
-import { publishAgreement } from "../../../packages/core/test/agreement-fixtures.ts";
 import { fakeProviderStub } from "../src/connections/modules/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
@@ -89,10 +88,24 @@ beforeAll(async () => {
       emails: [{ email: personEmail }],
     })
   ).id;
-  await publishAgreement((name, input) => op(admin, name, input), "terms", {
-    points: ["quote"],
-    title: "Fixture quote terms",
+  // The quote terms a quote is sent with (stage 35 step 6): fixture text.
+  const terms = await op<{ id: string }>(admin, "agreement.create", {
+    title: unique("Fixture quote terms"),
+    kind: "terms",
   });
+  const saved = await op<{ hash: string; rev: number }>(admin, "agreement.draft.save", {
+    id: terms.id,
+    body: { blocks: [{ type: "paragraph", content: [{ type: "text", text: "Fixture text." }] }] },
+    tickLabel: "I have read this fixture",
+  });
+  await op(admin, "agreement.publish", {
+    documentId: terms.id,
+    draftHash: saved.hash,
+    draftRev: saved.rev,
+    number: 1,
+    change: "small",
+  });
+  await op(admin, "agreement.attach", { documentId: terms.id, points: ["quote"] });
 }, 120_000);
 
 describe("the host's invoices mail, through the fake outbox", () => {

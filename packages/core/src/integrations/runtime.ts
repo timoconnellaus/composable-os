@@ -100,9 +100,10 @@ export interface SyncConfig {
 export interface IntegrationRuntime {
   /**
    * The app's own public address, when the adapter knows it: where a link in the host's own mail
-   * points (a quote's page, ADR 1630). Platform code only: no operation input reaches it.
+   * points (a quote's page, ADR 1630). Answered by the adapter itself, never over RPC. Platform
+   * code only: no operation input reaches it. Optional: without it such mail carries no link.
    */
-  readonly appOrigin?: string | undefined;
+  appOrigin?(): Promise<string | null>;
   /** Vendors this host offers: a module of the connections process whose settings are set. */
   availableVendors(): Promise<string[]>;
   /** Starts an OAuth connect flow for a new connection (the database mirror row already exists). */

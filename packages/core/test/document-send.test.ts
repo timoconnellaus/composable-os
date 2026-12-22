@@ -44,7 +44,7 @@ function mailDouble() {
   const modes: Mode[] = [];
   const keys = new Set<string>();
   const runtime = {
-    appOrigin: "https://app.example",
+    appOrigin: async () => "https://app.example",
     async callAsHost(input: {
       method: string;
       purpose: string;
