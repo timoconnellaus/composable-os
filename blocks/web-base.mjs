@@ -35,6 +35,7 @@ export const COMPONENTS = [
   "empty",
   "empty-state",
   "field",
+  "field-need",
   "input",
   "item",
   "item-sheet",
