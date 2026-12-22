@@ -153,7 +153,7 @@ test.describe
       // Rows loaded later show as selected.
       await loadAll(page);
       const last = page.locator("tbody tr").filter({ hasText: `Row${ROWS - 1} ${token}` });
-      await expect(last.getByRole("checkbox", { name: "Select row" })).toBeChecked();
+      await expect(last.getByRole("checkbox", { name: /^Select / })).toBeChecked();
 
       // Tag every match through the batch operation (in calls of up to 100).
       const tag = `bulk${token}`;

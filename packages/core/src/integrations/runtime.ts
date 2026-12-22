@@ -131,17 +131,28 @@ export interface IntegrationRuntime {
   bindResource(input: { connectionId: string; url: string }): Promise<BoundResource>;
   unbindResource(input: { connectionId: string; key: string }): Promise<void>;
   /** The resource types the connection's account offers (and its companion's), for pickers. */
-  supportedResources(input: {
-    connectionId: string;
-  }): Promise<
-    { urlPattern: string; title: string; description: string; grantable: boolean; vendor: string }[]
+  supportedResources(input: { connectionId: string }): Promise<
+    {
+      urlPattern: string;
+      title: string;
+      description: string;
+      grantable: boolean;
+      vendor: string;
+      /** The configurator methods that only read: what `configure` takes with `readsOnly`. */
+      reads?: string[];
+    }[]
   >;
-  /** Calls a method of the account's resource configurator `ui` capability (resource pickers). */
+  /**
+   * Calls a method of the account's resource configurator `ui` capability (resource pickers).
+   * With `readsOnly` (connection.configureRead), only a method the gatekeeper names as reading
+   * only: any other is refused before the gatekeeper is called.
+   */
   configure(input: {
     connectionId: string;
     pattern: string;
     method: string;
     args: unknown[];
+    readsOnly?: boolean;
   }): Promise<unknown>;
   /** Calls a top-level method of a bound resource's session, as `caller`. */
   call(input: {
