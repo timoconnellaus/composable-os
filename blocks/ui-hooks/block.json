@@ -8,6 +8,7 @@
     "use-forget-on-leave.ts",
     "use-mobile.ts",
     "use-return-focus.ts",
+    "use-scroll-focus.ts",
     "LICENSE"
   ],
   "dependsOn": [],

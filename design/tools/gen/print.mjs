@@ -287,6 +287,15 @@ function partJsx(ctx, set, el) {
     const end = openTagEnd(jsx, start);
     const head = jsx.slice(0, end).trimEnd();
     jsx = `${head} {...${given}}${jsx.slice(head.length)}`;
+    // Props that go on the element round the part (a Select round its trigger) leave the part
+    // with no name: it takes the name from them itself (NAME_PROPS).
+    if (given === el.spread && el.spreadOn) {
+      const at = jsx.search(new RegExp(`<${el.link.name}(?![\\w.])`));
+      if (at >= 0) {
+        const partHead = jsx.slice(0, openTagEnd(jsx, at)).trimEnd();
+        jsx = `${partHead} aria-label={${given}?.["aria-label"]} aria-labelledby={${given}?.["aria-labelledby"]}${jsx.slice(partHead.length)}`;
+      }
+    }
   }
   return jsx;
 }
