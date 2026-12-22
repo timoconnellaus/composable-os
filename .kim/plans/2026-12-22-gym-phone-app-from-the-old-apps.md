@@ -85,9 +85,12 @@ have never been in an app a member can install.
 Today a client copies blocks into its repository and restyles them. That is how one gym's app
 drifts from the next, and it is why the first gym's copies carry "Local change" marks. For "update
 every gym's app at once" the gym app's shell and screens must come from the release, with a gym's
-repository holding settings and pictures only. **That is the one real design decision in this
-plan** (step 3 below): where the shared gym app shell lives (recommendation: with the Gym product,
-built once, per ADR 1002) and that a gym's repository adds settings, not screens.
+repository holding settings and pictures only.
+
+**Decided by the owner on 2026-12-22 (by voice, relayed): "Yeah, share screens."** Screens and tabs
+come from the release; a gym's repository holds settings and pictures only. Still open: where the
+shell lives (recommendation: with the Gym product, built once, per ADR 1002), which gets its ADR
+when step 3 starts, and the exact list of what a gym can change.
 
 ### How a new gym's app gets made
 
@@ -165,7 +168,7 @@ Hours are agent hours unless a person is named. Steps 1, 2 and 4 are the January
 | --- | --- | --- | --- |
 | 1 | **Mockups for the members' app from the July look**: Today, session with both timers, session complete, timetable, a class, my bookings, my membership, account. HTML from the shared parts; a neutral default theme and the first gym's theme side by side, to prove the look survives a change of colours | 6 to 10 h | Owner passes each screen |
 | 2 | **Shared blocks brought up to the agreed pictures**: session (stepper rows, rest bar, hold timer, haptics and sounds), a new session-complete block, Today's tiles. Timetable, bookings and membership blocks checked against their pictures | 15 to 25 h | – |
-| 3 | **The shared gym app shell** (decision and ADR first): tabs and navigation from the release, a gym's repository adds settings only. Template and `cos create` follow | 10 to 16 h | Owner agrees the decision |
+| 3 | **The shared gym app shell** (decided 2026-12-22; ADR first): tabs and navigation from the release, a gym's repository adds settings only. Template and `cos create` follow | 10 to 16 h | – |
 | 4 | **The first gym's app on today's release**, in its private repository: take the draft pull request up from its old release, add timetable, booking, my bookings, my membership and the account shell, point it at the current host, give the test build its own package id so the old app stays beside it. Development build on the owner's Android phone | 25 to 40 h (the readiness note's M4; less once step 3 exists) | Owner reviews on his phone, 2 or 3 rounds |
 | 5 | **Brand settings the list needs**: font from a short list, in-app logo, home photos; tabs from the host | 8 to 12 h | Owner confirms the list |
 | 6 | **Publishing, stage 63 steps 4 to 6 and 9**: build header and minimum build, review access, the update-required screen, the first gym through both stores' testing tracks | 20 to 30 h | Owner and the gym: accounts, keys, listing sign-off |
@@ -174,10 +177,12 @@ Hours are agent hours unless a person is named. Steps 1, 2 and 4 are the January
 
 ### Only the owner (or the gym) can do
 
-- Ask the gym to enrol with Apple now: D-U-N-S, then enrolment; allow one to three weeks. Open
-  the Google Play organisation account. Invite us in both.
+- The first gym already has its Apple developer account (the owner, 2026-12-22), so it only needs
+  to invite us. Whether it has a Google Play account is not known: find out, and open an
+  organisation account if not. A later gym enrols with Apple first: D-U-N-S, then enrolment, one
+  to three weeks.
 - Sign-off of each mockup (step 1) and review on the Android phone (step 4).
-- The shell decision (step 3) and the "what a gym can change" list.
+- The "what a gym can change" list.
 - Store listing wording, screenshots sign-off and a yes to each release.
 - Signing: a person makes the keys in the gym's accounts. An Android upload key for the first gym
   already exists on the owner's Mac from July; decide whether to reuse it.
@@ -193,10 +198,10 @@ book and pay on their phones". What a phone app can honestly be in the first wee
   That is steps 1, 2 and 4, about 45 to 75 agent hours plus the owner's reviews across the
   holidays. It also needs main green and a host to point at, which the readiness note covers.
   Step 2 can be thinned to the session block alone if the holidays eat the review time.
-- **Not in early January:** iPhones (Apple enrolment), any store listing, push, payments in the
+- **Not in early January:** iPhones through TestFlight (possible once the gym invites us, but a second platform to review), any store listing, push, payments in the
   app, chat, the coach's side, every-gym publishing (steps 3, 5, 6, 7).
-- **Worth starting in January anyway because they are slow and not ours:** the Apple and Google
-  accounts.
+- **Worth starting in January anyway because it is slow and not ours:** the Google Play account,
+  if the gym has none.
 - **By March:** steps 3, 5 and 6 done, so the first gym is in both stores under its own name and
   a second gym is settings and pictures, not a build project.
 
