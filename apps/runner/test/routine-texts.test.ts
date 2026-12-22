@@ -27,6 +27,7 @@ import {
   prepareRoutineMail,
   refreshSchemaRegistry,
   sendReadyTexts,
+  sendStaffText,
   settleRoutineText,
   textReach,
 } from "@composable-os/core";
@@ -795,6 +796,171 @@ describe("the review of PR #435", { timeout: 60_000 }, () => {
     expect(await run("me.phone.check", { number: phone.typed, code }, as(who))).toEqual({
       checked: false,
     });
+  });
+});
+
+describe("the person's history (ADR 1320)", { timeout: 60_000 }, () => {
+  type Thread = {
+    items: {
+      direction: string;
+      body: string;
+      source: string;
+      sourceLabel: string | null;
+      status: string;
+      keyword: string | null;
+    }[];
+  };
+  const thread = (personId: string) =>
+    run<Thread>("text.thread", { personId, limit: 100 }, staff());
+
+  it("a routine text, its receipt and the person's reply are one history, in order", async () => {
+    const phone = mobile();
+    const who = await member("history", phone);
+    const row = await confirmAndText(await booking(who));
+    expect(row.status).toBe("sent");
+    const sent = (await sentTo(phone.to))[0];
+    let items = (await thread(who.personId)).items;
+    expect(items).toHaveLength(1);
+    // The words the person got, kept after the routine log cleared its own copy.
+    expect(items[0]).toMatchObject({
+      direction: "out",
+      body: sent?.text,
+      source: "program",
+      status: "sent",
+    });
+    expect(items[0]?.sourceLabel).toBeTruthy();
+    expect((await rowById(row.id)).body).toBeNull();
+    await webhook([{ type: "receipt", ref: sent?.providerRef, status: "delivered" }]);
+    await webhook([{ type: "reply", from: phone.to, text: "Can I bring a friend?" }]);
+    await waitWithJobs(async () => expect((await thread(who.personId)).items).toHaveLength(2), {
+      timeout: 10_000,
+    });
+    await waitWithJobs(
+      async () => expect((await thread(who.personId)).items[0]?.status).toBe("delivered"),
+      { timeout: 10_000 },
+    );
+    items = (await thread(who.personId)).items;
+    expect(items[1]).toMatchObject({
+      direction: "in",
+      body: "Can I bring a friend?",
+      source: "person",
+      status: "received",
+      keyword: null,
+    });
+    // The stored event keeps neither the words nor the number once the host has applied it: they
+    // are in the person's history, where an erase reaches them.
+    const kept = await rawSql.all<{ payload: unknown }>(
+      "SELECT payload FROM core_connection_event WHERE connection_id = ? AND delivered_at IS NOT NULL",
+      textConnection,
+    );
+    expect(kept.length).toBeGreaterThan(0);
+    expect(JSON.stringify(kept)).not.toContain("Can I bring a friend?");
+    expect(JSON.stringify(kept)).not.toContain(phone.to);
+    // Not a keyword: it stops nothing.
+    expect(await stopped(phone.to)).toBe(false);
+  });
+
+  it("a reply with half of an emoji is stored, and the replies after it", async () => {
+    const phone = mobile();
+    const who = await member("half-emoji", phone);
+    const res = await webhook([
+      { type: "reply", from: phone.to, text: "See you \ud83d there" },
+      { type: "reply", from: phone.to, text: "And a second one" },
+    ]);
+    expect(res.status).toBe(200);
+    await waitWithJobs(async () => expect((await thread(who.personId)).items).toHaveLength(2), {
+      timeout: 10_000,
+    });
+    // Both carry the same second, so their order is not what is tested here.
+    expect((await thread(who.personId)).items.map((m) => m.body).sort()).toEqual([
+      "And a second one",
+      "See you \ufffd there",
+    ]);
+  });
+
+  it("a held text shows as waiting, then sent once a person approves it", async () => {
+    const phone = mobile();
+    const who = await member("history-held", phone);
+    const k = await klass();
+    const bookingId = await booking(who, k);
+    await run(
+      "record.update",
+      { object: "bookings.class", id: k, values: { title: "Strength+" } },
+      mcp(),
+    );
+    const text = await textOf(bookingId, await confirm(bookingId));
+    await sendReadyTexts({ db: db.query, integrations }, { ids: [text.id] });
+    expect((await thread(who.personId)).items).toMatchObject([{ status: "scheduled" }]);
+    // Gatekeeper actions apply in order: any an earlier test left waiting goes with it.
+    const earlier = await rawSql.all<{ id: string }>(
+      "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' ORDER BY created_at",
+      textConnection,
+    );
+    await run("approval.approve", { actionIds: earlier.map((a) => a.id) }, staff());
+    await waitWithJobs(
+      async () =>
+        expect(["sent", "delivered"]).toContain((await thread(who.personId)).items[0]?.status),
+      { timeout: 10_000 },
+    );
+    expect((await thread(who.personId)).items).toHaveLength(1);
+  });
+
+  it("a staff member's text goes through the real gatekeeper as typed, and STOP then refuses the next", async () => {
+    const phone = mobile();
+    const who = await member("history-staff", phone);
+    const first = await sendStaffText(
+      { db: db.query, integrations },
+      {
+        personId: who.personId,
+        user: { id: admin.id, name: admin.name },
+        words: "Hi, 9 am Thursday works \u2014 see you then.",
+        when: "now",
+        now: middayNow(),
+      },
+    );
+    expect(first.status).toBe("sent");
+    // Exactly the words typed, made plain: no business name first, no STOP line last.
+    expect((await sentTo(phone.to)).map((s) => s.text)).toEqual([
+      "Hi, 9 am Thursday works - see you then.",
+    ]);
+    await webhook([{ type: "reply", from: phone.to, text: "Stop" }]);
+    await waitWithJobs(async () => expect(await stopped(phone.to)).toBe(true), { timeout: 10_000 });
+    const second = await sendStaffText(
+      { db: db.query, integrations },
+      {
+        personId: who.personId,
+        user: { id: admin.id, name: admin.name },
+        words: "Are you sure?",
+        when: "now",
+        now: middayNow(),
+      },
+    );
+    expect(second).toMatchObject({ status: "refused", refusal: { code: "stopped" } });
+    expect(await sentTo(phone.to)).toHaveLength(1);
+    const items = (await thread(who.personId)).items;
+    expect(items.map((m) => [m.direction, m.source, m.keyword])).toEqual([
+      ["out", "staff", null],
+      ["in", "person", "stop"],
+    ]);
+  });
+
+  it("a person's or an AI's own call to the connection cannot send a staff member's text", async () => {
+    const phone = mobile();
+    for (const ctx of [staff(), mcp()]) {
+      await expect(
+        run(
+          "integration.call",
+          {
+            connectionId: textConnection,
+            resource: "TEXT",
+            method: "sendPerson",
+            args: [{ to: phone.to, text: "Hello", idempotencyKey: "staff:txm_x" }],
+          },
+          ctx,
+        ),
+      ).rejects.toThrow(/Refused: a text goes only from the host's own/);
+    }
+    expect(await sentTo(phone.to)).toEqual([]);
   });
 });
 

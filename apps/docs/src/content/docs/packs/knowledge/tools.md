@@ -205,7 +205,7 @@ Write a help page's working copy from notes: a new one, or the draft of one that
 
 ### reviewDue
 
-**Time to review a procedure.** On a published procedure's next review date (its last publish plus its review period, 12 months unless set; never when 0), tells its owner to check it is still right, or the admins when it has no owner.
+**Time to review a procedure.** On a published procedure's next review date (its last publish plus its review period, 12 months unless set; never when 0), tells its owner to check it is still right, or the admins when it has no owner or its owner has left.
 
 |  |  |
 | --- | --- |

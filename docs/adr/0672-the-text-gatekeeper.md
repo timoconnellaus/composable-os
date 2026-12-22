@@ -164,3 +164,14 @@ or not one ever was. The provider's keys and `TEXT_PROVIDER`, `TEXT_SENDER_NUMBE
 `TEXT_FAKE_WEBHOOK_SECRET` are the process's settings. The fake's phones are held in the process's
 memory (development and tests only). Telnyx, the first real provider, is planned and parked: this
 step is built against the fake provider only.
+
+## Amendment, 2026-12-22 (stage 98, ADR 1320)
+
+A reply is no longer dropped when it is not STOP, START or HELP. The module stores every reply as
+a connection event with its words (up to 2,000 characters), and the host writes it to the person's
+text history. A keyword is still applied first, as before.
+
+The module has a fourth purpose, `person-text`, with one method, `sendPerson`: one text a staff
+member wrote to one person. It needs an idempotency key, checks the number against the stops
+itself, and adds no business name and no STOP line. The host decides consent, quiet hours and the
+limits before it asks (ADR 1320 decisions 9 to 11).

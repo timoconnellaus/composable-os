@@ -86,10 +86,16 @@ export async function deliverEvent(env: Env, job: EventJob): Promise<boolean> {
     console.warn(`connections: no delivery for ${row.vendor} events`);
   }
   const now = new Date();
+  // A reply's words and the number it came from are the person's history's now (ADR 1320), where
+  // an erase reaches them: the stored event keeps neither once the host has applied it.
+  const applied =
+    row.vendor === "text" && payload?.kind === "reply"
+      ? { payload: JSON.stringify({ ...payload, body: "", from: "" }) }
+      : {};
   await db.batch([
     db.query
       .updateTable("core_connection_event")
-      .set({ delivered_at: now.toISOString() })
+      .set({ delivered_at: now.toISOString(), ...applied })
       .where("connection_id", "=", job.connectionId)
       .where("event_id", "=", job.eventId),
     // What was delivered long ago goes: its id has done its work against a provider's retries.

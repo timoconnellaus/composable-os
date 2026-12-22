@@ -18,6 +18,9 @@ import {
   moveCard,
   moveSession,
   newClassLayout,
+  nextRuns,
+  pickerKey,
+  pickerTick,
   publishChanges,
   pushEdit,
   readAmount,
@@ -417,5 +420,40 @@ describe("a progression's levels (decision 51)", () => {
     expect(plain.kind === "all" && plain.exercises[0]?.sets).toEqual([
       { kind: "reps", reps: 8, rest: 90 },
     ]);
+  });
+});
+
+describe("the exercise picker (issue #910)", () => {
+  it("an exercise under both Recent and All is one choice, added once", () => {
+    type Row = { kind: "exercise" | "progression"; id: string; list: string };
+    const fromRecent: Row = { kind: "exercise", id: "ex_hollow", list: "recent" };
+    const fromAll: Row = { kind: "exercise", id: "ex_hollow", list: "all" };
+    const ladder: Row = { kind: "progression", id: "ex_hollow", list: "all" };
+    expect(pickerKey(fromRecent)).toBe(pickerKey(fromAll));
+    const once = pickerTick([], fromRecent);
+    // Ticked under Recent, it shows ticked under All, and pressing it there unticks it.
+    expect(once.some((r) => pickerKey(r) === pickerKey(fromAll))).toBe(true);
+    expect(pickerTick(once, fromAll)).toEqual([]);
+    // A progression of the same id is another choice.
+    expect(pickerTick(once, ladder)).toEqual([fromRecent, ladder]);
+  });
+});
+
+describe("the Next program box's dates (review 2, finding 8)", () => {
+  it("are each program's next run, not its earliest, in whatever order the runs come", () => {
+    const runs = [
+      // Still active in the queue, though it ended in October.
+      { program: "rec_a", startDate: "2026-09-07", endDate: "2026-10-25" },
+      { program: "rec_a", startDate: "2027-02-01", endDate: "2027-03-28" },
+      { program: "rec_a", startDate: "2027-01-04", endDate: "2027-01-31" },
+      { program: "rec_b", startDate: "2026-12-14", endDate: null },
+      { program: "rec_c", startDate: "2026-06-01", endDate: "2026-07-26" },
+    ];
+    const next = nextRuns(runs, "2026-12-21");
+    expect(next.get("rec_a")).toEqual({ startDate: "2027-01-04", endDate: "2027-01-31" });
+    // Running this week, with no end: still its run.
+    expect(next.get("rec_b")).toEqual({ startDate: "2026-12-14", endDate: null });
+    // All over: no dates, never an old one.
+    expect(next.has("rec_c")).toBe(false);
   });
 });

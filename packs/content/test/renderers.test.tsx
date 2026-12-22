@@ -6,10 +6,17 @@
 import { RICH_TEXT_BLOCKS, RICH_TEXT_FIXTURE } from "@composable-os/sdk";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { PostScreen } from "../blocks/content-native-post/post-screen.tsx";
 import { RichTextView } from "../blocks/content-native-rich-text/rich-text-view.tsx";
-import { PostHead } from "../blocks/content-post/post-page.tsx";
+import { PostArticle, PostHead } from "../blocks/content-post/post-page.tsx";
+import { PostList } from "../blocks/content-post-list/post-list.tsx";
 import { RichText } from "../blocks/content-rich-text/rich-text.tsx";
-import { headingAnchors, plainText, type RichText as RichTextValue } from "../client/index.ts";
+import {
+  type ContentHooks,
+  headingAnchors,
+  plainText,
+  type RichText as RichTextValue,
+} from "../client/index.ts";
 
 const fixture = RICH_TEXT_FIXTURE as unknown as RichTextValue;
 const words = plainText(fixture)
@@ -170,5 +177,52 @@ describe("a post page's head (ADR 0470)", () => {
     expect(html).toContain("<title>Second week · The Hall</title>");
     expect(html).toContain('content="/api/media/med_cover?w=1200"');
     expect(html).not.toContain("robots");
+  });
+});
+
+describe("a post's date is a day in the business's time zone", () => {
+  // Nine in the morning on 21 November in Sydney is still 20 November in UTC, where a site's
+  // server draws the page, and in most of the world's browsers.
+  const post = {
+    object: "content.post",
+    id: "rec_1",
+    values: { title: "Opening night", slug: "opening-night", date: "2026-11-20T22:00:00.000Z" },
+  };
+  const answer = <T,>(data: unknown) => ({ data, isPending: false, error: null }) as T;
+
+  it("on the post's page", () => {
+    const html = renderToStaticMarkup(<PostArticle post={post} zone="Australia/Sydney" />);
+    expect(html).toContain(">21 Nov 2026</time>");
+    expect(html).toContain('dateTime="2026-11-20T22:00:00.000Z"');
+  });
+
+  it("on the list of posts", () => {
+    const html = renderToStaticMarkup(
+      <PostList
+        content={{
+          usePosts: () =>
+            answer<ReturnType<ContentHooks["usePosts"]>>({ items: [post], nextCursor: null }),
+        }}
+        hrefOf={(slug) => `/blog/${slug}`}
+        zone="Australia/Sydney"
+      />,
+    );
+    expect(html).toContain("21 Nov 2026");
+  });
+
+  it("in the app", () => {
+    const tree = renderToStaticMarkup(
+      <PostScreen
+        content={{
+          usePost: () => answer<ReturnType<ContentHooks["usePost"]>>({ kind: "record", ...post }),
+        }}
+        slug="opening-night"
+        openUrl={() => {}}
+        mediaUrl={() => ""}
+        onRedirect={() => {}}
+        zone="Australia/Sydney"
+      />,
+    );
+    expect(tree).toContain("21 Nov 2026");
   });
 });

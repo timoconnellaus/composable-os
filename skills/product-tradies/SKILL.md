@@ -46,6 +46,18 @@ need:
 
 Whoever agrees a Tradies screen records the choice in this skill.
 
+Texts (stage 98, ADR 1320; the design agreed by the owner on 2026-12-22 as HTML mock-ups,
+`.kim/mockups/messages/3-tradies-texts.html`): texting a customer or a tenant is the shared
+message writer, a chat with the person's whole history, the same in every product. The Jobs pack
+has two screens from the shared block (`web-conversation`): **Texts** (everyone the business has
+texts with, and the open person's chat) and **Saved messages** (the page in Jobs settings, also
+opened from the bookmark menu in the chat). Its moments (`JOBS_TEXT_MOMENTS`) and starters
+(`JOBS_TEXT_STARTERS`, `packs/jobs/client/texts.ts`) are written for every trade: none names a
+plumber or an electrician. A trades product's setup makes each starter with `text.saved.starter`.
+Not built yet: the chat inside the work order, moving a visit and the technician's day (their
+views are generated from the design file and still show the fixed draft), and a technician
+reading a customer's chat (only admins and members read texts).
+
 Settings (2026-12-11, `docs/design/decisions.md`): each slice has one set-up page made of
 sentences (the Set-up page pattern, `SettingSentence`), drawn in `design/apps/trade.figcraft`
 at desk and phone widths, light and dark. Jobs settings and Stock settings are drawn and wait for

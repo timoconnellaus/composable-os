@@ -98,6 +98,12 @@ export interface SyncConfig {
 }
 
 export interface IntegrationRuntime {
+  /**
+   * The app's own public address, when the adapter knows it: where a link in the host's own mail
+   * points (a quote's page, ADR 1630). Answered by the adapter itself, never over RPC. Platform
+   * code only: no operation input reaches it. Optional: without it such mail carries no link.
+   */
+  appOrigin?(): Promise<string | null>;
   /** Vendors this host offers: a module of the connections process whose settings are set. */
   availableVendors(): Promise<string[]>;
   /** Starts an OAuth connect flow for a new connection (the database mirror row already exists). */
@@ -185,9 +191,20 @@ export interface IntegrationRuntime {
      * (stage 61, ADR 0881), the only way into a connection whose gatekeeper implements accounting;
      * a void it asks for still waits for a person. `phone-check`: a checking code sent to, or
      * checked for, a member's own number (ADR 0673); the text gatekeeper takes `startCheck` and
-     * `check` from this queue only.
+     * `check` from this queue only. `person-text`: a staff member's text to one person (ADR
+     * 1320), which `text.send` decided first; the text gatekeeper takes `sendPerson` from this
+     * queue only. `invoices`: a quote's or an invoice's email (stage 35 step 7, ADR 1630), one
+     * send; the queue tells the gatekeeper it may carry the document's PDF, which no other caller
+     * can say, and the send is the system's (no AI writes or reads it).
      */
-    purpose: "orders" | "sign-in" | "agreements" | "accounting" | "phone-check";
+    purpose:
+      | "orders"
+      | "sign-in"
+      | "agreements"
+      | "accounting"
+      | "phone-check"
+      | "person-text"
+      | "invoices";
     origin?: "system.customer-mail" | "system.staff-mail";
   }): Promise<IntegrationCallResult>;
   /**

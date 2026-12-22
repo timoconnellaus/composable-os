@@ -10,6 +10,7 @@ import { handstandProgram, listRead, PROGRAM_ID, staffAccess, versions } from ".
 const programs = createProgramsHooks(
   react,
   fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, {
+    "settings.timezone": { timezone: "Australia/Sydney", chosen: true },
     "record.get": handstandProgram,
     "record.list": listRead,
     "record.versions": versions,
@@ -27,6 +28,14 @@ const programs = createProgramsHooks(
   }),
 );
 
+export const width = 1280;
+
+// A class program's builder fills the screen; here it fills a 1280 by 1340 frame (a transform
+// holds what is fixed).
 export default function Preview() {
-  return <ProgramEditor programs={programs} programId={PROGRAM_ID} />;
+  return (
+    <div className="-m-6 h-[1340px] w-[1280px] [transform:translateZ(0)]">
+      <ProgramEditor programs={programs} programId={PROGRAM_ID} />
+    </div>
+  );
 }

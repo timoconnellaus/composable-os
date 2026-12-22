@@ -62,12 +62,20 @@
 - [Deals: operations and tools](https://docs.composableos.dev/packs/deals/tools/)
 - [Equipment: data model](https://docs.composableos.dev/packs/equipment/data-model/)
 - [Equipment: decisions](https://docs.composableos.dev/packs/equipment/decisions/)
-- [Equipment](https://docs.composableos.dev/packs/equipment/): A register of what a business owns and looks after, with tags, suppliers, costs and warranties; faults reported by staff and signed-in members; items taken out of service by any staff member and put back by a manager; members see what is out of order.
+- [Equipment](https://docs.composableos.dev/packs/equipment/): A register of what a business owns and looks after, with tags, suppliers, costs and warranties; services and inspections on fixed dates, each with its record; faults reported by staff and signed-in members; items taken out of service by any staff member and put back by a manager; members see what is out of order.
 - [Equipment: messages](https://docs.composableos.dev/packs/equipment/messages/)
 - [Equipment: permissions and roles](https://docs.composableos.dev/packs/equipment/permissions/)
 - [Equipment: screens](https://docs.composableos.dev/packs/equipment/screens/)
 - [Equipment: settings](https://docs.composableos.dev/packs/equipment/settings/)
 - [Equipment: operations and tools](https://docs.composableos.dev/packs/equipment/tools/)
+- [Feedback: data model](https://docs.composableos.dev/packs/feedback/data-model/)
+- [Feedback: decisions](https://docs.composableos.dev/packs/feedback/decisions/)
+- [Feedback](https://docs.composableos.dev/packs/feedback/): Review comments on the running app, pinned to what is wrong on a screen, with the element's names, the screen's details, recent errors and a picture; replies, questions that wait for the reviewer, and states from open to done. On local development and staging only.
+- [Feedback: messages](https://docs.composableos.dev/packs/feedback/messages/)
+- [Feedback: permissions and roles](https://docs.composableos.dev/packs/feedback/permissions/)
+- [Feedback: screens](https://docs.composableos.dev/packs/feedback/screens/)
+- [Feedback: settings](https://docs.composableos.dev/packs/feedback/settings/)
+- [Feedback: operations and tools](https://docs.composableos.dev/packs/feedback/tools/)
 - [Forms: data model](https://docs.composableos.dev/packs/forms/data-model/)
 - [Forms: decisions](https://docs.composableos.dev/packs/forms/decisions/)
 - [Forms](https://docs.composableos.dev/packs/forms/): Forms a business builds and publishes (enquiries, sign-ups, surveys, feedback, staff reports), and every answer in one inbox, linked to the person who sent it.
@@ -77,6 +85,14 @@
 - [Forms: settings](https://docs.composableos.dev/packs/forms/settings/)
 - [Forms: operations and tools](https://docs.composableos.dev/packs/forms/tools/)
 - [Packs](https://docs.composableos.dev/packs/)
+- [Invoicing: data model](https://docs.composableos.dev/packs/invoicing/data-model/)
+- [Invoicing: decisions](https://docs.composableos.dev/packs/invoicing/decisions/)
+- [Invoicing](https://docs.composableos.dev/packs/invoicing/): The staff screens over the host's invoices, what is to send, unpaid and paid, with one invoice open as its sheet and a payment recorded when money arrives another way.
+- [Invoicing: messages](https://docs.composableos.dev/packs/invoicing/messages/)
+- [Invoicing: permissions and roles](https://docs.composableos.dev/packs/invoicing/permissions/)
+- [Invoicing: screens](https://docs.composableos.dev/packs/invoicing/screens/)
+- [Invoicing: settings](https://docs.composableos.dev/packs/invoicing/settings/)
+- [Invoicing: operations and tools](https://docs.composableos.dev/packs/invoicing/tools/)
 - [Jobs: data model](https://docs.composableos.dev/packs/jobs/data-model/)
 - [Jobs: decisions](https://docs.composableos.dev/packs/jobs/decisions/)
 - [Jobs](https://docs.composableos.dev/packs/jobs/): Jobs and projects moving through pipelines of stages, with sites, visits booked with a crew who are never in two places at once, lines of what is quoted, added and used, variations, charge-out rates and a download of what is unbilled.
@@ -133,6 +149,14 @@
 - [Programs: screens](https://docs.composableos.dev/packs/programs/screens/)
 - [Programs: settings](https://docs.composableos.dev/packs/programs/settings/)
 - [Programs: operations and tools](https://docs.composableos.dev/packs/programs/tools/)
+- [Reviews: data model](https://docs.composableos.dev/packs/reviews/data-model/)
+- [Reviews: decisions](https://docs.composableos.dev/packs/reviews/decisions/)
+- [Reviews](https://docs.composableos.dev/packs/reviews/): Asks people for a review at the right moment, shows only the reviews their authors agreed to show and a person approved, as written, and keeps what an unhappy customer says privately to the people the business chose. Answering an ask is not built yet.
+- [Reviews: messages](https://docs.composableos.dev/packs/reviews/messages/)
+- [Reviews: permissions and roles](https://docs.composableos.dev/packs/reviews/permissions/)
+- [Reviews: screens](https://docs.composableos.dev/packs/reviews/screens/)
+- [Reviews: settings](https://docs.composableos.dev/packs/reviews/settings/)
+- [Reviews: operations and tools](https://docs.composableos.dev/packs/reviews/tools/)
 - [Rostering: data model](https://docs.composableos.dev/packs/rostering/data-model/)
 - [Rostering: decisions](https://docs.composableos.dev/packs/rostering/decisions/)
 - [Rostering](https://docs.composableos.dev/packs/rostering/): Who works when. Duties that are not classes, their weekly patterns and dated shifts, and the roster of every shift, with offers, takes, time off, checklists, recorded time, leave and pay-period totals.
@@ -249,7 +273,7 @@
 - [bookings-native-timetable](https://docs.composableos.dev/reference/blocks/bookings-native-timetable/): The timetable in the gym's app (stage 31a, decision 9; drawn by ClassesView, ClassView and BookingView, stage 96 step 8): book and cancel with the membership or pass a member already holds.
 - [bookings-parts](https://docs.composableos.dev/reference/blocks/bookings-parts/): @generated by design/tools/gen.mjs: design/apps/gym.figcraft#35082 --name ClassSheet --words @composable-os/pack-bookings/messages
 - [bookings-screen-classes](https://docs.composableos.dev/reference/blocks/bookings-screen-classes/): Today's classes on a wall screen (stage 83 step 5; decision 17): from the booking system's timetable as last loaded from a file (`x.bookings.screenClasses`), not this pack's classes.
-- [bookings-staff-timetable](https://docs.composableos.dev/reference/blocks/bookings-staff-timetable/): The staff timetable (stage 96 step 7): the week's classes, a band each for the morning and the afternoon and evening, drawn by the generated StaffTimetableView (frame 10150; on a phone, one day of it, 16465).
+- [bookings-staff-timetable](https://docs.composableos.dev/reference/blocks/bookings-staff-timetable/): The small card beside a class pressed on the desk's week (the owner, 2026-12-17): what is changed most, who coaches that date, without leaving the week.
 - [bookings-timetable](https://docs.composableos.dev/reference/blocks/bookings-timetable/): The timetable for a gym's site (stage 31a; drawn by TimetableView, stage 96 step 8): the week's classes, and for a signed-in member a Book or Cancel button on each.
 - [bookings-today](https://docs.composableos.dev/reference/blocks/bookings-today/): @generated by design/tools/gen.mjs: design/apps/gym.figcraft#117220 --name TodayClassesView --unwrap --states coach=117222,owner=117224 --words @composable-os/pack-bookings/messages
 - [content-native-post](https://docs.composableos.dev/reference/blocks/content-native-post/): One post, for the mobile app (stage 28): its title, date, cover and body as the public reads it (`usePost`: the published version only).
@@ -275,10 +299,12 @@
 - [forms-form](https://docs.composableos.dev/reference/blocks/forms-form/): A form to fill in, for the business's own website (stage 29 step 4): any published form, with every question kind the question schema has, then its thank-you.
 - [forms-native-form](https://docs.composableos.dev/reference/blocks/forms-native-form/): A form to fill in, for the mobile app (stage 29 step 4): the native skin over the same headless entry as the web block, with every question kind the question schema has, then its thank-you.
 - [Blocks](https://docs.composableos.dev/reference/blocks/)
+- [invoicing-invoices](https://docs.composableos.dev/reference/blocks/invoicing-invoices/): The Invoices screen (stage 35 step 10), for staff: what is to send, unpaid and paid, one invoice open as its sheet beside the list (on a phone the open invoice is the page, with a way back), \"Send invoice to …\" on a draft and \"Record a payment\" on one that is owed.
 - [jobs-native-my-day](https://docs.composableos.dev/reference/blocks/jobs-native-my-day/): My day in the crew's app (stage 96 step 4, drawn by MyDayView): the crew's visits today from myVisits, the one they are on or going to next first.
 - [jobs-native-parts](https://docs.composableos.dev/reference/blocks/jobs-native-parts/): @generated by design/tools/gen.mjs: design/apps/trade.figcraft#135978 --name Arrival --native --words @composable-os/pack-jobs/messages
 - [jobs-parts](https://docs.composableos.dev/reference/blocks/jobs-parts/): @generated by design/tools/gen.mjs: design/apps/trade.figcraft#136226 --name AgencyTilesPhone --words @composable-os/pack-jobs/messages
 - [jobs-schedule](https://docs.composableos.dev/reference/blocks/jobs-schedule/): Day by person (stage 96 step 3): the day's visits in one column per person on them, placed by the clock, with the hours down the side and a line at now; a visit with several people is in each of their columns.
+- [jobs-texts](https://docs.composableos.dev/reference/blocks/jobs-texts/): The office's texts with customers and tenants (stage 98 step 5, ADR 1320): everyone the business has texts with and each person's whole history, and the page its saved messages are edited on.
 - [jobs-work-orders](https://docs.composableos.dev/reference/blocks/jobs-work-orders/): The work orders list (stage 96 step 2): the open jobs by stage, from the host's answer (record.list on jobs and their stages, through the Jobs pack's hooks).
 - [knowledge-help-centre](https://docs.composableos.dev/reference/blocks/knowledge-help-centre/): The help centre (stage 38 step 6, ADR 0708), for a business's own website: a search box with results as the visitor types, and the help topics with their pages; a topic's own page.
 - [knowledge-help-page](https://docs.composableos.dev/reference/blocks/knowledge-help-page/): One help page (stage 38 step 6, ADR 0708), for a site's /help/&lt;address&gt; page: its title, summary and body as the public reads it (`useHelpPage`: the published version only, ADR 0442), and its related pages.
@@ -374,6 +400,7 @@
 - [ui-checkbox](https://docs.composableos.dev/reference/blocks/ui-checkbox/)
 - [ui-command](https://docs.composableos.dev/reference/blocks/ui-command/)
 - [ui-contents](https://docs.composableos.dev/reference/blocks/ui-contents/): @generated by design/tools/gen.mjs: design/library.figcraft#ContentsGroup
+- [ui-conversation](https://docs.composableos.dev/reference/blocks/ui-conversation/)
 - [ui-dialog](https://docs.composableos.dev/reference/blocks/ui-dialog/)
 - [ui-dropdown-menu](https://docs.composableos.dev/reference/blocks/ui-dropdown-menu/)
 - [ui-empty-state](https://docs.composableos.dev/reference/blocks/ui-empty-state/)
@@ -386,6 +413,7 @@
 - [ui-item](https://docs.composableos.dev/reference/blocks/ui-item/)
 - [ui-kbd](https://docs.composableos.dev/reference/blocks/ui-kbd/)
 - [ui-label](https://docs.composableos.dev/reference/blocks/ui-label/)
+- [ui-message-writer](https://docs.composableos.dev/reference/blocks/ui-message-writer/)
 - [ui-messages](https://docs.composableos.dev/reference/blocks/ui-messages/): @generated by design/tools/gen.mjs: design/library.figcraft#TextMessage
 - [ui-option-card](https://docs.composableos.dev/reference/blocks/ui-option-card/): @generated by design/tools/gen.mjs: design/library.figcraft#OptionCard
 - [ui-outline](https://docs.composableos.dev/reference/blocks/ui-outline/): @generated by design/tools/gen.mjs: design/library.figcraft#OutlineGroup
@@ -408,6 +436,7 @@
 - [ui-set-line](https://docs.composableos.dev/reference/blocks/ui-set-line/): @generated by design/tools/gen.mjs: design/library.figcraft#SetLine
 - [ui-setting-sentence](https://docs.composableos.dev/reference/blocks/ui-setting-sentence/): @generated by design/tools/gen.mjs: design/library.figcraft#SettingSentence
 - [ui-sheet](https://docs.composableos.dev/reference/blocks/ui-sheet/)
+- [ui-side-dock](https://docs.composableos.dev/reference/blocks/ui-side-dock/): The place beside a page where a panel opens (the owner, 2026-12-17): the page narrows to make room, so what is being changed and what it is part of are both in sight and in use.
 - [ui-side-panel](https://docs.composableos.dev/reference/blocks/ui-side-panel/): @generated by design/tools/gen.mjs: design/library.figcraft#SidePanel --name SidePanelLook --local --press more,close
 - [ui-sidebar](https://docs.composableos.dev/reference/blocks/ui-sidebar/)
 - [ui-skeleton](https://docs.composableos.dev/reference/blocks/ui-skeleton/)
@@ -428,6 +457,7 @@
 - [ui-utils](https://docs.composableos.dev/reference/blocks/ui-utils/)
 - [ui-wall](https://docs.composableos.dev/reference/blocks/ui-wall/): The parts of a wall screen (stage 83 step 5): what every view on a TV draws the same way, whichever pack's it is: the header with the time, the remote's keys at the foot, an empty state, the time ticking, and a view's keys handed to the page.
 - [ui-week](https://docs.composableos.dev/reference/blocks/ui-week/): @generated by design/tools/gen.mjs: design/library.figcraft#22308 --name WeekHead --literal
+- [ui-weekly-times](https://docs.composableos.dev/reference/blocks/ui-weekly-times/): When something is on each week (the owner, 2026-12-17): one row per time, with the days it is on as buttons, as a repeating event in a calendar app.
 - [web-account-attention](https://docs.composableos.dev/reference/blocks/web-account-attention/): Needs your attention (stage 48), for the web: the top of My account.
 - [web-account-contact](https://docs.composableos.dev/reference/blocks/web-account-contact/): Contact preferences (stage 30, ADR 0675), for the web: each kind of message the signed-in customer may get, on each channel it goes by, and the same for each child they act for.
 - [web-account-delete](https://docs.composableos.dev/reference/blocks/web-account-delete/): Delete my account (stage 48), for the web.
@@ -441,10 +471,12 @@
 - [web-account](https://docs.composableos.dev/reference/blocks/web-account/): My account (stage 48), for the web: the signed-in customer's own area, one page of sections.
 - [web-agree](https://docs.composableos.dev/reference/blocks/web-agree/): Agree to one document (stage 44 step 5), for the web: the version the host gave, its words, a health form's questions, the tick label and its box, the typed name and, for a document agreed to by drawing, the signature pad.
 - [web-agreements-due](https://docs.composableos.dev/reference/blocks/web-agreements-due/): \"Before you go on\" (stage 44 step 5), for the web: shown after sign-in when the host says something is due (me.agreements.due).
+- [web-conversation](https://docs.composableos.dev/reference/blocks/web-conversation/): A person's texts (stage 98, ADR 1320), for the web: every text to and from one person, with the box to write the next one under them.
 - [web-my-agreements](https://docs.composableos.dev/reference/blocks/web-my-agreements/): My agreements (stage 44 step 5), for the web: what the signed-in member, and each child linked to them, has agreed to (each document, the version, when, how and by whom), what is due (with a notice when a document changed and must be agreed to again), the signed PDF, and a health form's answers to update.
 - [web-note-composer](https://docs.composableos.dev/reference/blocks/web-note-composer/): The note composer (stage 56 step 2), for the web: a staff screen writes a note about a Person (and, beside them, a class, a session, a job): it picks a kind, fills the kind's template (or writes the note, for a kind with none) and picks who reads it from the levels the host lists for that kind.
 - [web-sign-in](https://docs.composableos.dev/reference/blocks/web-sign-in/): Sign-in with a code by email, for the web app, built on the web base layer.
 - [The cos command](https://docs.composableos.dev/reference/cli/): Every command of the cos CLI, as its own help gives them.
+- [accounting](https://docs.composableos.dev/reference/gatekeepers/accounting/): The accounting contract every accounting gatekeeper implements: its types, input checks, action descriptions, a fake accounting system and the conformance suite, run as a module of the connections process.
 - [configurator-ui](https://docs.composableos.dev/reference/gatekeepers/configurator-ui/): The authoring API gatekeeper resource-configurator modules import (type-only stubs from cloudflare-os packages/configurator-ui). The upstream sandbox runtime and frame build are not vendored.
 - [email-send](https://docs.composableos.dev/reference/gatekeepers/email-send/): Email sending through Amazon SES: the message rules, the SES transport, the calendar file, the agreement copy and the sender configurator, run as a module of the connections process.
 - [email](https://docs.composableos.dev/reference/gatekeepers/email/): Inbound email: the mailbox rules, the parser and the agent-facing types, run as a module of the connections process (mail arrives through Amazon SES receiving). Vendored from cloudflare-os.
@@ -559,6 +591,7 @@
 - [sync.* operations](https://docs.composableos.dev/reference/operations/sync/): The core operations named sync.*
 - [task.* operations](https://docs.composableos.dev/reference/operations/task/): The core operations named task.*
 - [teamMemory.* operations](https://docs.composableos.dev/reference/operations/teammemory/): The core operations named teamMemory.*
+- [text.* operations](https://docs.composableos.dev/reference/operations/text/): The core operations named text.*
 - [thread.* operations](https://docs.composableos.dev/reference/operations/thread/): The core operations named thread.*
 - [today.* operations](https://docs.composableos.dev/reference/operations/today/): The core operations named today.*
 - [trash.* operations](https://docs.composableos.dev/reference/operations/trash/): The core operations named trash.*

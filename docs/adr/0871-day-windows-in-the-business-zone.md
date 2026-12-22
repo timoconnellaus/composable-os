@@ -41,6 +41,13 @@ Today and stage 52's reports need the same day too, so it is one function.
   for Today's items (step 3) from `localDay`, not added to every widget: a dashboard has its own
   date filter, and a filter with the id `today` would already bind those names.
 
+  *Amended 22 December 2026:* one is added, `:zone`, the organisation's time zone as an IANA
+  name. A widget's statement runs in UTC, so `to_char(paid_at, 'YYYY-MM')` and
+  `date_trunc('week', at)` grouped by UTC's month and week while the window around them was the
+  business's: a payment at 08:00 on the 1st in Sydney was drawn in the month before. A widget
+  that groups by month, week or day now writes `date_trunc('month', timezone(:zone, col))`. The
+  window parameters are unchanged, and the cache key already holds the zone.
+
 ## Consequences
 - **Every dashboard's figures shift on the day this ships** for a business not on UTC: "today",
   "this month" and the rest now start at its midnight. The release note says so

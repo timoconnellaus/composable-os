@@ -43,7 +43,10 @@ export interface TextReceipt {
   segments: number;
 }
 
-/** What the provider reported, verified, for the host (ADR 0672). Never the words. */
+/**
+ * What the provider reported, verified, for the host (ADR 0672). A receipt never carries a text's
+ * words; a reply carries its own (ADR 1320).
+ */
 export type TextEvent =
   | {
       kind: "receipt";
@@ -63,8 +66,13 @@ export type TextEvent =
       provider: string;
       /** The number the reply came from, international form. */
       from: string;
-      /** STOP (all texts off), START (back on), HELP (answered here with a fixed text). */
-      keyword: "stop" | "start" | "help";
+      /**
+       * STOP (all texts off), START (back on), HELP (answered here with a fixed text); null for
+       * any other reply, which the host keeps on the person's history (ADR 1320).
+       */
+      keyword: "stop" | "start" | "help" | null;
+      /** The reply's words, as the provider gave them, at most 2,000 characters. */
+      body: string;
       at: string;
       /** HELP's answer, when one was sent: its segments, for the month's spend. */
       answeredSegments?: number;
@@ -77,6 +85,16 @@ export interface TextEventHook {
 export interface TextSession {
   /** Sends one routine text: only the host's routine messages' queue. */
   send(message: TextMessage): Promise<TextReceipt>;
+  /**
+   * Sends one text a staff member wrote to one person: only the host's `person-text` queue,
+   * after the host decided it may go (ADR 1320). No business name, no stop line; sent at once,
+   * once per `idempotencyKey`, which is required.
+   */
+  sendPerson(message: {
+    to: string;
+    text: string;
+    idempotencyKey: string;
+  }): Promise<{ status: "sent"; segments: number }>;
   /** Sends a checking code to a number: only the host's phone check queue. */
   startCheck(input: { to: string }): Promise<{ started: true }>;
   /** Checks a code a member typed: only the host's phone check queue. */

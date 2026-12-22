@@ -10,6 +10,7 @@ import { historyOf, listRead, progress } from "./data/programs.ts";
 const programs = createProgramsHooks(
   react,
   fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, {
+    "settings.timezone": { timezone: "Australia/Sydney", chosen: true },
     "x.programs.progress": progress,
     "x.programs.history": historyOf,
     "my.list": listRead,

@@ -869,6 +869,20 @@ export interface CoreConnectionSecretTable {
   updated_at: string;
 }
 
+/**
+ * Migration 1970 (ADR 1640): a customer's link to one record, by the hash of its token. Each
+ * email has its own; `revoked_at` ends one for good.
+ */
+export interface CoreRecordLinkTable {
+  id: string;
+  object: string;
+  record_id: string;
+  token_hash: string;
+  created_at: string;
+  created_by: string;
+  revoked_at: string | null;
+}
+
 /** Migration 1790: the action journal: each outbound action a gatekeeper submitted. */
 export interface CoreConnectionActionTable {
   connection_id: string;
@@ -1484,6 +1498,12 @@ export interface CoreNoteKindTable {
  * Migration 1233 (stage 56 step 3, ADR 0834): a photo or PDF attached to a note, kept privately
  * in R2 at `key` (`files/<id>`). Unattached (`note_id` null) until its note is saved.
  */
+export interface CoreNoteShareSeenTable {
+  activity_id: string;
+  customer_id: string;
+  seen_at: string;
+}
+
 export interface CoreRecordFileTable {
   id: string;
   note_id: Defaulted<string | null>;
@@ -1497,6 +1517,10 @@ export interface CoreRecordFileTable {
   uploaded_by: string;
   created_at: string;
   attached_at: Defaulted<string | null>;
+  /** Migration 1910 (ADR 0834, amended): the record it belongs to, and its file field. */
+  object_type: Defaulted<string | null>;
+  record_id: Defaulted<string | null>;
+  field: Defaulted<string | null>;
 }
 
 /**
@@ -2220,6 +2244,35 @@ export interface CoreRoutineMailTable {
   updated_at: string;
 }
 
+/** Migration 1890 (stage 98 step 1, ADR 1320): one text to or from a person, whatever sent it. */
+export interface CoreTextMessageTable {
+  seq: Generated<number>;
+  id: string;
+  person_id: Defaulted<string | null>;
+  direction: "in" | "out";
+  body: string;
+  source: "person" | "staff" | "campaign" | "follow_up" | "program";
+  source_ref: Defaulted<string | null>;
+  source_label: Defaulted<string | null>;
+  author_user_id: Defaulted<string | null>;
+  status: "scheduled" | "sending" | "sent" | "delivered" | "failed" | "received";
+  error: Defaulted<string | null>;
+  keyword: Defaulted<"stop" | "start" | "help" | null>;
+  segments: Defaulted<number>;
+  cost_minor: Defaulted<number | null>;
+  /** The salted hash the consent register keeps a number as. */
+  number_hash: string;
+  /** Only on a reply matched to nobody. */
+  from_number: Defaulted<string | null>;
+  external_key: string;
+  provider_ref: Defaulted<string | null>;
+  send_after: Defaulted<string | null>;
+  occurred_at: string;
+  delivered_at: Defaulted<string | null>;
+  created_at: string;
+  updated_at: string;
+}
+
 /** Migration 0911 (ADR 0672): the month's spend on texts, against the text limit. */
 export interface CoreTextSpendTable {
   /** `YYYY-MM` in the business's zone. */
@@ -2891,6 +2944,11 @@ export interface CoreSavedReplyTable {
   created_at: Timestamp;
   updated_at: Timestamp;
   version: Defaulted<number>;
+  /** Migration 1891 (stage 98 step 4): a product's starter, and when a screen starts with it. */
+  starter_key: Defaulted<string | null>;
+  starter_title: Defaulted<string | null>;
+  starter_body: Defaulted<string | null>;
+  ready_when: Defaulted<string | null>;
 }
 
 /**
@@ -5150,6 +5208,8 @@ export interface CoreAccountingSettingsTable {
   /** What blocks every send now, so the admins are told once: the connection, or the currency. */
   blocked: Defaulted<"connection" | "currency" | "lock" | null>;
   blocked_at: Defaulted<Timestamp | null>;
+  /** When the runner last read the open invoices' payments in the books (migration 1960). */
+  readback_at: Defaulted<Timestamp | null>;
 }
 
 export type AccountingMapKind =
@@ -5256,6 +5316,26 @@ export interface CoreAccountingItemTable {
   post_id: string;
   belongs_date: string;
   amount: number;
+  created_at: Timestamp;
+}
+
+/** Migration 1960: a payment the books show that the host did not send, until a person decides. */
+export interface CoreAccountingReadbackTable {
+  id: string;
+  connection_id: string;
+  post_id: string;
+  invoice_id: string;
+  /** The payment's own ref in the books. */
+  books_ref: string;
+  paid_on: string;
+  amount: number;
+  state: Defaulted<"open" | "recorded" | "dismissed">;
+  /** The payment a person recorded here for it. */
+  payment_id: Defaulted<string | null>;
+  /** Why it was dismissed. */
+  reason: Defaulted<string | null>;
+  decided_by: Defaulted<string | null>;
+  decided_at: Defaulted<Timestamp | null>;
   created_at: Timestamp;
 }
 
@@ -5438,6 +5518,7 @@ export interface CoreDatabase {
   core_workflow_events: CoreWorkflowEventsTable;
   core_connection_state: CoreConnectionStateTable;
   core_connection_secret: CoreConnectionSecretTable;
+  core_record_link: CoreRecordLinkTable;
   core_connection_action: CoreConnectionActionTable;
   core_connection_event: CoreConnectionEventTable;
   core_notification_preference: CoreNotificationPreferenceTable;
@@ -5487,6 +5568,7 @@ export interface CoreDatabase {
   core_person_link: CorePersonLinkTable;
   core_person_carer: CorePersonCarerTable;
   core_note_kind: CoreNoteKindTable;
+  core_note_share_seen: CoreNoteShareSeenTable;
   core_record_file: CoreRecordFileTable;
   core_record_file_guard: { rule: string; ok: number };
   core_party: CorePartyTable;
@@ -5515,6 +5597,7 @@ export interface CoreDatabase {
   core_person_link_guard: CorePersonLinkGuardTable;
   core_sellable_refund_due: CoreSellableRefundDueTable;
   core_routine_mail: CoreRoutineMailTable;
+  core_text_message: CoreTextMessageTable;
   core_text_spend: CoreTextSpendTable;
   core_phone_check: CorePhoneCheckTable;
   core_contact_choice: CoreContactChoiceTable;
@@ -5605,6 +5688,7 @@ export interface CoreDatabase {
   core_accounting_post: CoreAccountingPostTable;
   core_accounting_item: CoreAccountingItemTable;
   core_accounting_match: CoreAccountingMatchTable;
+  core_accounting_readback: CoreAccountingReadbackTable;
   core_journey: CoreJourneyTable;
   core_journey_version: CoreJourneyVersionTable;
   core_journey_entry: CoreJourneyEntryTable;

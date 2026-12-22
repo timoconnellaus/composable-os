@@ -10,6 +10,7 @@ import {
   addDays,
   awayKind,
   awayWhen,
+  dateIn,
   dayLabel,
   type RosteringHooks,
   rosterRefusal,
@@ -53,10 +54,12 @@ export function homeProps(
   },
   locale = "en-AU",
 ): TeamHomeViewProps {
-  const todays = (week?.shifts ?? []).filter((s) => {
-    const day = week?.days.find((d) => s.startsAt.startsWith(d.date));
-    return (day?.date ?? s.startsAt.slice(0, 10)) === today && !s.uncovered;
-  });
+  // A shift is on the date it starts in the business's zone (the roster's), never UTC's: a 6 am
+  // shift in Sydney starts the evening before in UTC.
+  const zone = week?.zone;
+  const todays = (week?.shifts ?? []).filter(
+    (s) => dateIn(s.startsAt, zone) === today && !s.uncovered,
+  );
   const people = new Set(todays.map((s) => s.account ?? s.name));
   const lastMinutes = (lastWeek?.shifts ?? []).reduce((sum, s) => sum + minutesOf(s), 0);
   // One row a person: their entries waiting, added up.
@@ -91,7 +94,7 @@ export function homeProps(
     id: r.id,
     title: r.name,
     line: `${r.type.name}, ${dayLabel(r.startDate, locale)}${r.endDate !== r.startDate ? ` to ${dayLabel(r.endDate, locale)}` : ""}`,
-    fact1: `Asked ${dayLabel(r.askedAt.slice(0, 10), locale)}`,
+    fact1: `Asked ${dayLabel(dateIn(r.askedAt, r.zone), locale)}`,
     fact2: r.shiftCount ? `${plural(r.shiftCount, "shift")} then` : "No shifts then",
     fact3: r.balanceAfter === null ? "" : `${r.balanceAfter} left after it`,
   }));

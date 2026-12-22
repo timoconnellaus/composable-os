@@ -494,9 +494,13 @@ export const salesSummary = defineTool({
 /** A granted ticket's code: 26 characters of Crockford base32 (ADR 0435). */
 const CODE_RE = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
-/** A code as a scanner or a person typed it: case, spaces and dashes do not matter. */
+/**
+ * A code as a scanner or a person typed it: case, spaces and dashes do not matter, and a typed O
+ * is 0 and a typed I or L is 1, as Crockford's base32 reads them (a code holds none of those
+ * letters, so that a digit typed as the letter it looks like still finds its ticket).
+ */
 export function normaliseCode(code: string): string {
-  return code.toUpperCase().replace(/[\s-]/g, "");
+  return code.toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
 }
 
 const ticketOutput = z.object({

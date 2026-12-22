@@ -97,7 +97,9 @@ The exercise bank, shop items, courses, procedures, forms, equipment, membership
 An exercise, a program, a course, a form's questions, an event.
 
 - **E1.** Every field the record has is on the form, or the pack names it as deliberately left out.
-- **E2.** Required fields are marked, and a disabled Save says what is missing.
+- **E2.** Every field says whether it is required or optional, as a grey word after its label
+  (`FieldNeed` in `field`), and a disabled Save says what is missing. Where a person is added,
+  First name is required and Last name is optional (the owner, 2026-12-22).
 - **E3.** Pictures and video are added and seen in place, not as a pasted link.
 - **E4.** Related things are picked by search, never from a wall of buttons (U5).
 - **E5.** It is clear whether changes are saved, and leaving with unsaved changes asks first.

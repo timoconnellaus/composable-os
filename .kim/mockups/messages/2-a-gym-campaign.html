@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en" data-brand="Gym" class="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Messages 2. A gym campaign, click-through</title>
+<meta name="kim-frame" content="1280x800">
+<link rel="stylesheet" href="../shared/css/a4536ab9586388bb.css">
+<link rel="stylesheet" href="../shared/css/a58bb3260c40fd39.css">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="message-writer.css">
+<link rel="stylesheet" href="pages.css">
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="base.js"></script>
+<script src="message-writer.js"></script>
+<script src="gym.js"></script>
+<script>
+// Members → Campaigns with the message writer: one text written for many people, shown in place
+// at the end of each person's own conversation. Who, Message, Check, as the CRM mock-ups have it.
+const p = (name, key, o) => ({ name, key, pipe: "Enquiries", ...o });
+const PEOPLE = [
+  p("Dani Ortiz", "", { step: "New" }),
+  p("Noah Petrovic", "noah", { step: "New", mobile: "0491 570 133" }),
+  p("Jessica Nguyen", "jessica", { step: "New", mobile: "0491 570 156" }),
+  p("Marcus Bell", "", { step: "Contacted" }),
+  p("Hannah Weiss", "hannah", { step: "Contacted", mobile: "0491 570 163" }),
+  p("Grace O'Neill", "grace", { step: "Contacted", mobile: "0491 570 171", noText: true }),
+  p("Samir Qureshi", "", { step: "Contacted", email: "samir.q@example.com" }),
+  p("Priya Raman", "", { step: "Trial booked", email: "priya.raman@example.com" }),
+  p("Leila Haddad", "leila", { step: "Trial booked", mobile: "0491 570 142" }),
+  p("Ben Ashworth", "ben", { step: "Trial booked", mobile: "0491 570 185" }),
+  p("Aroha Ngata", "aroha", { step: "Came to trial", mobile: "0491 570 110" }),
+  p("Kirra Thompson", "kirra", { step: "Came to trial", mobile: "0491 570 129" }),
+];
+const S = App.S;
+const LEAD = "Ironbark Strength: ";
+const STOP = "Reply STOP to stop";
+const PRICE = 0.08;
+function reset(o = {}) {
+  Object.assign(S, { screen: "new", step: "who", name: "", by: "Text", pipeStep: "Any step", subject: "", chats: GYM.chats(), at: 0, look: "", out: [], sent: null, toast: null, tested: false, me: GYM.me, ...o });
+  S.chats.camp = { person: { name: "everyone chosen" }, msgs: [], draft: o.text ?? "", details: GYM.details({ name: "Aroha Ngata" }), saved: [
+    { name: "A free class", text: "Hi {first name}, free intro class this Sat 12 Dec at 9 am. Reply YES and I'll save you a place." },
+    { name: "A new block starts", text: "Hi {first name}, our next beginners block starts Mon 11 Jan, 6 pm. Reply YES for a place." },
+  ], lead: LEAD, footer: STOP };
+}
+const match = () => PEOPLE.filter((x) => S.pipeStep === "Any step" || x.step === S.pipeStep);
+const leftWhy = (x) => (!x.mobile ? "No mobile number" : x.noText ? "Asked for no texts" : S.out.includes(x.key) ? "You left them out" : "");
+const reach = () => match().filter((x) => !leftWhy(x));
+const people = (n) => `${n} ${n === 1 ? "person" : "people"}`;
+// The person's own conversation with the campaign's text in its place.
+const view = (x) => ({ ...S.chats[x.key], draft: S.chats.camp.draft, lead: LEAD, footer: STOP, details: GYM.details(x) });
+// What the conversation so far says about sending to them now.
+function lastWith(x) {
+  const c = S.chats[x.key];
+  const m = [...c.msgs].reverse()[0];
+  if (!m) return { words: "No texts yet" };
+  const recent = ["Today", "Yesterday"].includes(m.day);
+  if (m.dir === "in" && recent) return { words: `Replied ${m.day.toLowerCase()}, not answered`, look: true };
+  if (recent) return { words: `Texted ${m.day.toLowerCase()}`, look: true };
+  return { words: `Last text ${m.day}` };
+}
+const each = () => Math.max(...reach().map((x) => MW.count(MW.asSent(view(x))).texts), 0);
+
+function nav() {
+  const names = { who: "Who", message: "Message", check: "Check" };
+  return `<div class="c-steps-nav" data-name="steps">${Object.entries(names).map(([k, v]) => (k === S.step ? `<b>${v}</b>` : `<span>${v}</span>`)).join(P.ic("chevron-right"))}</div>`;
+}
+function whoStep() {
+  const all = match();
+  return `<div class="c-split"><div class="c-section">${P.field("Campaign name", P.input({ bind: "name", id: "camp-name", placeholder: "Only you see this" }), { id: "camp-name" })}<h2 class="c-h2" style="margin-top:0.5rem">Send to</h2><div class="c-filter">${P.select({ bind: "pipe", options: ["Enquiries"], aria: "Pipeline", name: "pipeline filter", placeholder: "Enquiries" })}${P.select({ bind: "pipeStep", options: ["Any step", "New", "Contacted", "Trial booked", "Came to trial"], aria: "Step", name: "step filter" })}</div><h2 class="c-h2" style="margin-top:0.5rem">By</h2><div class="c-filter">${P.toggle("Text", { on: S.by === "Text", do: "by", arg: "Text" })}${P.toggle("Email", { on: S.by === "Email", do: "by", arg: "Email" })}</div></div><div class="c-section"><h2 class="c-h2">${people(all.length)}</h2><div class="c-list c-names" data-name="people chosen">${all.map((x) => `<div class="c-row"><span class="c-name">${P.esc(x.name)}</span><span class="c-cell">${P.esc(`${x.pipe}: ${x.step}`)}</span></div>`).join("")}</div></div></div>`;
+}
+function asGets() {
+  const to = reach();
+  const x = to[S.at % to.length];
+  if (S.by === "Email") {
+    const c = S.chats.camp;
+    return `<div class="c-section"><h2 class="c-h2">As ${P.esc(MW.first(PEOPLE.find((q) => q.email).name))} gets it</h2><div class="c-mail" data-name="preview"><b>${P.esc(S.subject || "Subject")}</b>${P.esc(MW.fill(c.draft, GYM.details({ name: "Samir Qureshi" })))}<span class="c-muted c-xs">Ironbark Strength, 12 Foundry Lane, Marrickville · Unsubscribe</span></div></div>`;
+  }
+  return `<div class="c-section"><div class="mc-as"><h2 class="c-h2">As ${P.esc(MW.first(x.name))} gets it</h2><span class="c-grow"></span><span class="c-xs c-muted">${(S.at % to.length) + 1} of ${to.length}</span><button type="button" class="mw-tool" data-do="step" data-arg="-1" aria-label="Person before">${P.ic("chevron-left")}</button><button type="button" class="mw-tool" data-do="step" data-arg="1" aria-label="Next person" data-name="next person">${P.ic("chevron-right")}</button></div><div class="mc-chat" data-name="chat with ${P.esc(x.name)}">${MW.thread(view(x), { draft: true })}</div></div>`;
+}
+function messageStep() {
+  const text = S.by === "Text";
+  const box = `<div class="mw-alone ${text ? "" : "mw-email"}">${MW.writer("camp", { id: "camp-text", send: "", people: reach().length, email: !text, label: text ? "Text" : "Email", placeholder: text ? "Write the text" : "Write the email" })}</div>`;
+  return `<div class="c-split mc-split"><div class="c-section">${text ? "" : P.field("Subject", P.input({ bind: "subject", id: "camp-subject" }), { id: "camp-subject" })}<div role="group" class="c-stack"><label class="c-small c-strong" for="camp-text">${text ? "Text" : "Email"}</label>${box}</div></div>${asGets()}</div>`;
+}
+function checkStep() {
+  const to = reach();
+  const out = match().filter(leftWhy);
+  const rows = (list) => list.map((x) => { const l = lastWith(x); return `<div class="c-row ${l.look ? "mc-look" : ""}" data-do="look" data-arg="${x.key}" data-name="${P.esc(x.name)}"><span class="c-name">${P.esc(x.name)}</span><span class="c-cell">${P.esc(l.words)}</span></div>`; }).join("");
+  const look = to.filter((x) => lastWith(x).look);
+  const rest = to.filter((x) => !lastWith(x).look);
+  const n = each();
+  const cost = (to.length * n * PRICE).toFixed(2);
+  return `<div class="c-split"><div class="c-section">${look.length ? `<h2 class="c-h2">In a conversation with you now ${P.badge(look.length)}</h2><div class="c-list c-names" data-name="people in a conversation">${rows(look)}</div>` : ""}<h2 class="c-h2" style="margin-top:${look.length ? "0.75rem" : 0}">${look.length ? "Everyone else it goes to" : "Goes to"} ${P.badge(rest.length)}</h2><div class="c-list c-names" data-name="people it goes to">${rows(rest)}</div>${out.length ? `<h2 class="c-h2" style="margin-top:0.75rem">Left out ${P.badge(out.length)}</h2><div class="c-list c-names" data-name="people left out">${out.map((x) => `<div class="c-row"><span class="c-name">${P.esc(x.name)}</span><span class="c-cell">${leftWhy(x)}</span></div>`).join("")}</div>` : ""}</div><div class="c-section"><h2 class="c-h2">The text</h2><div class="mc-chat mc-short">${MW.thread({ ...view(to[0]), msgs: [] }, { draft: true })}</div><p class="c-small c-muted" style="margin:0" data-name="what it costs">${people(to.length)} · ${n} ${n === 1 ? "text" : "texts"} each · about $${cost}</p><div>${P.btn(S.tested ? "Test sent to you" : "Send a test to me", { size: "sm", icon: "smartphone", do: "test", disabled: S.tested })}</div></div></div>`;
+}
+function lookSheet() {
+  const x = PEOPLE.find((q) => q.key === S.look);
+  const sent = S.screen === "sent";
+  return P.sheet({ title: x.name, desc: `${x.mobile} · ${x.pipe}: ${x.step}`, wide: true, body: `<div class="mc-sheet">${MW.thread(sent ? S.chats[x.key] : view(x), { draft: !sent })}</div>`, footer: sent ? P.btn("Open in Inbox", { do: "close" }) : P.btn(`Leave ${MW.first(x.name)} out`, { do: "leave", arg: x.key, name: "leave out" }) });
+}
+function newPage() {
+  const n = reach().length;
+  const c = S.chats.camp;
+  const why = S.step === "who" ? (!S.name.trim() ? "Name the campaign" : "") : S.step === "message" ? (S.by === "Email" && !S.subject.trim() ? "Add a subject" : !c.draft.trim() ? "Write the message" : "") : !n ? "No one can get it" : "";
+  const next = S.step === "check" ? P.btn(`Send text to ${people(n)}`, { variant: "default", do: "send", disabled: !!why, name: "send" }) : P.btn(S.step === "who" ? "Next: message" : "Next: check", { variant: "default", do: "next", disabled: !!why, name: "next" });
+  return `<div class="mi-wrap">${P.header({ title: S.name.trim() || "New campaign", back: "Campaigns", backDo: "noop" })}<div class="c-page">${nav()}${S.step === "who" ? whoStep() : S.step === "message" ? messageStep() : checkStep()}</div><div class="c-savebar">${why ? `<span class="c-muted" data-name="what is missing">${why}</span>` : S.step === "check" ? '<span class="c-muted">A sent campaign cannot be taken back.</span>' : ""}${S.step !== "who" ? P.btn("Back", { do: "back" }) : ""}${next}</div></div>`;
+}
+function sentPage() {
+  const c = S.sent;
+  return `<div class="mi-wrap">${P.header({ title: c.name, back: "Campaigns", backDo: "noop" })}<div class="c-page"><p class="c-small c-muted" style="margin:0">Text · sent today by Dana Whitlock</p><div class="c-stats">${[["Delivered", c.to.length], ["Replied", c.replied], ["Asked for no texts", 0]].map(([k, v]) => `<div class="c-stat"><span>${k}</span><b>${v}</b></div>`).join("")}</div><div class="c-split"><div class="c-section"><h2 class="c-h2">Sent to ${P.badge(c.to.length)}</h2><div class="c-list c-names" data-name="people it went to">${c.to.map((x) => { const m = [...S.chats[x.key].msgs].reverse()[0]; return `<div class="c-row" data-do="look" data-arg="${x.key}" data-name="${P.esc(x.name)}"><span class="c-name">${P.esc(x.name)}</span><span class="c-cell">${m.dir === "in" ? `Replied: ${P.esc(m.text)}` : "Delivered"}</span></div>`; }).join("")}</div></div><div class="c-section"><h2 class="c-h2">The text</h2><div class="mc-chat mc-short">${MW.thread({ person: c.to[0], draft: "", msgs: [{ dir: "out", kind: "campaign", from: c.name, day: "Today", time: "9:02 am", text: c.words }] })}</div></div></div></div></div>`;
+}
+App.view = () => GYM.shell("Campaigns", S.screen === "sent" ? sentPage() : newPage()) + (S.look ? lookSheet() : "") + (S.toast ? P.toast(S.toast) : "");
+Object.assign(App.actions, {
+  noop() {},
+  by(v) { S.by = v; const c = S.chats.camp; c.lead = v === "Text" ? LEAD : ""; c.footer = v === "Text" ? STOP : ""; },
+  next() { S.step = S.step === "who" ? "message" : "check"; if (S.step === "message") MW.focus = "camp"; },
+  back() { S.step = S.step === "check" ? "message" : "who"; },
+  step(d) { const n = reach().length; S.at = (S.at + +d + n) % n; },
+  look(key) { S.look = key; },
+  close() { S.look = ""; },
+  leave(key) { S.out.push(key); S.look = ""; S.toast = { title: `${MW.first(PEOPLE.find((x) => x.key === key).name)} is left out of this campaign` }; },
+  test() { S.tested = true; S.toast = { title: "Test sent to 0491 570 100" }; },
+  send() {
+    const to = reach();
+    for (const x of to) MW.add(x.key, { dir: "out", kind: "campaign", from: S.name.trim(), day: "Today", time: "9:02 am", text: MW.asSent(view(x)), status: "Delivered" });
+    MW.add("hannah", { dir: "in", day: "Today", time: "9:10 am", text: "YES please" });
+    S.sent = { name: S.name.trim(), to, replied: 1, words: MW.asSent(view(to[0])).replace(MW.first(to[0].name), "{first name}") };
+    S.screen = "sent";
+    S.toast = { title: `Text sent to ${people(to.length)}`, desc: "Replies come to the Inbox." };
+  },
+});
+App.title = "Messages 2. A gym campaign";
+const TEXT = "Hi {first name}, free intro class this Sat 12 Dec at 9 am. Reply YES and I'll save you a place.";
+App.jumps = [
+  { id: "new", label: "New campaign", start: () => reset() },
+  { id: "message", label: "Write it", start: () => reset({ name: "Free intro class", step: "message", text: TEXT }) },
+  { id: "check", label: "Check each chat", start: () => reset({ name: "Free intro class", step: "check", text: TEXT }) },
+  { id: "email", label: "As an email", start: () => { reset({ name: "Free intro class", step: "message", by: "Email", subject: "A free intro class this Saturday", text: "Hi {first name},\n\nWe're running a free intro class this Saturday 12 Dec at 9 am. It's an hour, it suits complete beginners, and you can bring a friend.\n\nReply to this email and I'll save you a place.\n\n{my name}" }); App.actions.by("Email"); } },
+];
+App.start();
+</script>
+</body>
+</html>

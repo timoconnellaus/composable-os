@@ -6,6 +6,7 @@ import { z } from "zod";
 import { isEmailAddress } from "./address";
 import type { EmailAgreement } from "./agreement";
 import type { EmailCalendarEvent } from "./calendar";
+import type { EmailInvoice } from "./invoice";
 import type { EmailSendMessage } from "./types";
 
 /** Recipients across `to`, `cc` and `bcc`; SES's own limit. */
@@ -210,6 +211,80 @@ const agreementSchema = z
     `must be at most ${MAX_AGREEMENT_BYTES} bytes`,
   );
 
+// --- A quote, an invoice or a credit note (ADR 1630): the values the gatekeeper makes the PDF from
+
+const MAX_INVOICE_BYTES = 200_000;
+const money = z.number().int().min(-1e12).max(1e12);
+const pdfParty = z.strictObject({ name: line(300), lines: z.array(line(300)).max(12).optional() });
+const pdfFact = z.strictObject({ label: line(80), value: line(300) });
+const pdfAmount = z.strictObject({ label: line(200), amount: money });
+
+/**
+ * A message's `invoice`: what `@composable-os/pdf`'s `invoicePdf` draws, every text one line of
+ * bounded length (notes and the footer may run over lines), every amount a whole number of minor
+ * units, at most 50 lines (a document's most), and the approval card's one line.
+ */
+const invoiceSchema = z
+  .strictObject({
+    kind: z.enum(["quote", "invoice", "credit_note"]),
+    title: line(80),
+    number: line(40),
+    business: pdfParty,
+    billTo: pdfParty,
+    site: pdfParty.optional(),
+    facts: z.array(pdfFact).max(12),
+    currency: z.string().regex(/^[A-Z]{3}$/, "must be a currency code"),
+    digits: z.number().int().min(0).max(4),
+    taxMode: z.enum(["exclusive", "inclusive", "none"]),
+    lines: z
+      .array(
+        z.strictObject({
+          description: line(500),
+          detail: line(500).optional(),
+          quantity: z.number().min(0).max(1e7),
+          unit: line(40).optional(),
+          unitPrice: money,
+          taxLabel: line(60).optional(),
+          discount: money.optional(),
+          amount: money,
+        }),
+      )
+      .min(1)
+      .max(50),
+    adjustments: z.array(pdfAmount).max(50).optional(),
+    taxes: z.array(pdfAmount).max(20).optional(),
+    total: money,
+    paid: money.optional(),
+    credited: money.optional(),
+    due: money.optional(),
+    payments: z
+      .array(z.strictObject({ date: line(40), label: line(200), amount: money }))
+      .max(100)
+      .optional(),
+    bank: z.array(pdfFact).max(8).optional(),
+    notes: z
+      .array(
+        z
+          .string()
+          .min(1)
+          .max(2000)
+          .refine((text) => !CONTROL.test(text), "must not hold control characters"),
+      )
+      .max(10)
+      .optional(),
+    footer: z
+      .string()
+      .min(1)
+      .max(1000)
+      .refine((text) => !CONTROL.test(text), "must not hold control characters")
+      .optional(),
+    summary: line(300),
+  })
+  .refine(
+    (a) => utf8.encode(JSON.stringify(a)).byteLength <= MAX_INVOICE_BYTES,
+    `must be at most ${MAX_INVOICE_BYTES} bytes`,
+  );
+
 const messageSchema = z
   .strictObject({
     to: addressList.min(1),
@@ -231,6 +306,8 @@ const messageSchema = z
     calendar: z.union([calendarSchema, z.array(calendarSchema).min(1).max(2)]).optional(),
     // A signed agreement (ADR 0645): only the host's agreements mail may carry it (worker.ts).
     agreement: agreementSchema.optional(),
+    // A quote, an invoice or a credit note (ADR 1630): only the host's invoices mail may carry it.
+    invoice: invoiceSchema.optional(),
     // The one-tap stop (ADR 0675): only the host's routine mail may carry it (worker.ts).
     listUnsubscribe: z.string().max(600).optional(),
     // What it is for, as consent to be contacted goes (ADR 0678): the host asks with it.
@@ -251,6 +328,8 @@ const messageSchema = z
  */
 export type ParsedMessage = EmailSendMessage & {
   agreement?: EmailAgreement;
+  /** The host's invoices mail's alone (ADR 1630), refused from any other queue. */
+  invoice?: EmailInvoice;
   /** The one-tap stop's link (ADR 0675): the host's routine mail's alone, checked in worker.ts. */
   listUnsubscribe?: string;
 };
@@ -282,6 +361,7 @@ export function parseMessage(input: unknown): ParsedMessage {
         }
       : {}),
     ...(message.agreement ? { agreement: agreementOf(message.agreement) } : {}),
+    ...(message.invoice ? { invoice: structuredClone(message.invoice) as EmailInvoice } : {}),
     ...(message.listUnsubscribe !== undefined ? { listUnsubscribe: message.listUnsubscribe } : {}),
     ...(message.purpose !== undefined ? { purpose: message.purpose } : {}),
   };

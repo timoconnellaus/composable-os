@@ -504,6 +504,89 @@ Delete your customer account and ask for your personal data to be erased, signed
 
 No fields.
 
+## me.documents.get
+
+Read one note the business shared with you (or with a child linked to you), or one you sent: its text and the names of its files. Opening a shared note marks it as seen, so it is no longer listed as new. A note that is not shared with you now is not found.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string (starts_with) | yes | max length 64, pattern `^act_.*` | The document's id |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `kind` | string | yes |   | The kind of note, as the business names it |
+| `title` | string or null | yes |   | The note's subject, when it has one |
+| `person` | object | yes |   | Whose it is: you (self), or a child linked to you |
+| `person.id` | string | yes |   |   |
+| `person.name` | string | yes |   |   |
+| `person.self` | boolean | yes |   |   |
+| `at` | string | yes |   | When it was shared with you, or when you sent it |
+| `sent` | boolean | yes |   | True when you sent it yourself |
+| `isNew` | boolean | yes |   | Shared with you and not opened yet |
+| `files` | array of object | yes |   |   |
+| `files[].id` | string | yes |   |   |
+| `files[].name` | string | yes |   | The name it was uploaded with |
+| `files[].type` | `"image/jpeg"`, `"image/png"`, `"image/webp"`, `"application/pdf"` | yes |   |   |
+| `files[].bytes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `files[].width` | integer or null | yes |   |   |
+| `files[].height` | integer or null | yes |   |   |
+| `files[].createdAt` | string | yes |   |   |
+| `text` | string or null | yes |   | The note's text, as Markdown |
+| `sections` | array of object or null | yes |   | A note written from a template: its sections, as their labels were |
+| `sections.label` | string | yes |   |   |
+| `sections.text` | string | yes |   |   |
+
+## me.documents.list
+
+The notes and files the business shared with you, as a signed-in customer, and the files you sent, newest first: yours, and those of a child linked to you. Each says its kind, whose it is, when it was shared, whether you have opened it and the names of its files. Open one with me.documents.get to read it. Something the business stops sharing leaves this list at once. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].kind` | string | yes |   | The kind of note, as the business names it |
+| `items[].title` | string or null | yes |   | The note's subject, when it has one |
+| `items[].person` | object | yes |   | Whose it is: you (self), or a child linked to you |
+| `items[].person.id` | string | yes |   |   |
+| `items[].person.name` | string | yes |   |   |
+| `items[].person.self` | boolean | yes |   |   |
+| `items[].at` | string | yes |   | When it was shared with you, or when you sent it |
+| `items[].sent` | boolean | yes |   | True when you sent it yourself |
+| `items[].isNew` | boolean | yes |   | Shared with you and not opened yet |
+| `items[].files` | array of object | yes |   |   |
+| `items[].files[].id` | string | yes |   |   |
+| `items[].files[].name` | string | yes |   | The name it was uploaded with |
+| `items[].files[].type` | `"image/jpeg"`, `"image/png"`, `"image/webp"`, `"application/pdf"` | yes |   |   |
+| `items[].files[].bytes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `items[].files[].width` | integer or null | yes |   |   |
+| `items[].files[].height` | integer or null | yes |   |   |
+| `items[].files[].createdAt` | string | yes |   |   |
+
 ## me.email.change
 
 Ask to change the address you sign in with, as a signed-in customer who signed in within the last 15 minutes (else sign_in_again). A code is emailed to the new address; enter it with me.email.confirm within 15 minutes. Nothing changes until then. Asking again replaces the earlier request. The answer is the same whatever the address: whether it can be used is said only when the code is entered.

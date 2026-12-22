@@ -13,7 +13,11 @@ import { defineHost } from "@composable-os/product";
  * offered: a client on the fleet takes these or a subset through its `COS_PACKS`. A new pack is
  * either listed in `packs` below or here (scripts/release/test/hosted-product.test.ts).
  */
-export const HOSTED_PACKS_LEFT_OUT: Readonly<Record<string, string>> = Object.freeze({});
+export const HOSTED_PACKS_LEFT_OUT: Readonly<Record<string, string>> = Object.freeze({
+  // Stage 54 step 4, first part: nothing can answer an ask until the public-write door takes a
+  // declared intake (packs/reviews/docs/overview.md, "What is built"), so nobody is offered it.
+  reviews: "Nobody can answer an ask yet: the door takes a form's answers only (stage 54 step 4)",
+});
 
 export const host = defineHost({
   id: "composable",
@@ -34,7 +38,9 @@ export const host = defineHost({
     "dailychecks",
     "deals",
     "equipment",
+    "feedback",
     "forms",
+    "invoicing",
     "jobs",
     "knowledge",
     "leads",

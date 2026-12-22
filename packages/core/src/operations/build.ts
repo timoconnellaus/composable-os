@@ -4,6 +4,7 @@
 // reverses. Every one is for admins (`extensions:manage`). The builder's turns record changes
 // through `build.change` (actor `assistant`, never offered to MCP); everything else here is a
 // person's, from the Build page.
+import { jsonColumnOr } from "@composable-os/db";
 import { z } from "zod";
 import { businessName } from "../agreements/copy.ts";
 import { applyToCopy, copyIdsOf, copyRecorded, rebuildCopy, samplesOf } from "../build/copy.ts";
@@ -19,7 +20,6 @@ import {
   idsMapped,
   loadDraft,
   loadDraftChanges,
-  parseJson,
   readChecks,
   withDependents,
   withIds,
@@ -631,7 +631,7 @@ async function publishDraft(
               origin: { surface: "build", change: row.id, askedBy: row.asked_by },
             })
           : null;
-        const recorded = parseJson<ChangeResult | null>(row.result, null);
+        const recorded = jsonColumnOr<ChangeResult | null>(row.result, null);
         applied.push({
           row,
           result: {
@@ -655,7 +655,7 @@ async function publishDraft(
       failed = { row, message: "This kind of change cannot be published yet." };
       break;
     }
-    const callInput = withIds(parseJson(row.input, {}), ids);
+    const callInput = withIds(jsonColumnOr(row.input, {}), ids);
     try {
       const parsed = op.input.parse(callInput);
       const earlier = tool.reverse.earlier ? await tool.reverse.earlier(parsed, read) : undefined;
@@ -664,13 +664,13 @@ async function publishDraft(
         user: ctx.user,
         origin: { surface: "build", change: row.id, askedBy: row.asked_by },
       });
-      idsMapped(parseJson<ChangeResult | null>(row.result, null)?.output, output, ids);
+      idsMapped(jsonColumnOr<ChangeResult | null>(row.result, null)?.output, output, ids);
       applied.push({
         row,
         result: {
           output,
           made: [],
-          writes: parseJson<ChangeResult | null>(row.result, null)?.writes ?? [],
+          writes: jsonColumnOr<ChangeResult | null>(row.result, null)?.writes ?? [],
         },
         reverse: tool.reverse.undo(parsed, output, earlier),
       });
@@ -822,7 +822,7 @@ export const buildHistory = defineOperation({
             id: c.id,
             words: c.words,
             label: c.label,
-            undoable: parseJson<BuildUndo | null>(c.reverse, null) !== null,
+            undoable: jsonColumnOr<BuildUndo | null>(c.reverse, null) !== null,
           })),
       })),
     };
@@ -863,7 +863,7 @@ export const buildGoBack = defineOperation({
       .orderBy("seq", "desc")
       .execute();
     const reverses = later
-      .map((c) => ({ change: c, undo: parseJson<BuildUndo | null>(c.reverse, null) }))
+      .map((c) => ({ change: c, undo: jsonColumnOr<BuildUndo | null>(c.reverse, null) }))
       .filter((r): r is { change: (typeof later)[number]; undo: BuildUndo } => r.undo !== null);
     if (!reverses.length) {
       throw new ValidationError(`Nothing was published after version ${input.version}.`);

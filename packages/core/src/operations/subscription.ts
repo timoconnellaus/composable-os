@@ -12,6 +12,7 @@
 //   subscription.pause    staff (subscriptions:manage): the provider's pause, for a set time
 //   subscription.unpause  staff (subscriptions:manage): end a pause now, or withdraw one asked
 //   subscription.coolingOff staff; a customer, their own: may it be cooled off, and how far one got
+//   subscription.payments staff; a customer, their own: its paid periods, and a failing payment
 //   subscription.coolOff  staff (subscriptions:manage); a customer, their own: end it now in its
 //                         cooling-off period, every paid period owed back (ADR 0647)
 //
@@ -44,6 +45,7 @@ import {
   releaseFollowUp,
   sweepCoolOffs,
 } from "../subscriptions/cooling-off.ts";
+import { subscriptionPayments } from "../subscriptions/payments.ts";
 import {
   cancelAtPeriodEnd,
   cancelNow,
@@ -684,6 +686,53 @@ export const subscriptionCoolingOff = defineOperation({
   },
 });
 
+export const subscriptionPaymentsList = defineOperation({
+  name: "subscription.payments",
+  description:
+    "One subscription's payments, newest first: each paid period with when the host recorded " +
+    "it paid, what was paid and what of it was refunded since, in minor units. While " +
+    "a payment is failing (past due), `failing` says since when, the period's price that is " +
+    "owed and when what the subscription gives stops if it stays unpaid; null otherwise. The " +
+    "provider retries on its own schedule: its next try and the card are not the host's. A " +
+    "signed-in customer asks about a subscription they pay for only; another's is not found. " +
+    "Read-only.",
+  input: z.object({
+    id: subscriptionId,
+    limit: z.number().int().min(1).max(50).default(12).describe("How many, newest first"),
+  }),
+  output: z.object({
+    payments: z.array(
+      z.object({
+        orderId: z.string().describe("The order written for the paid period"),
+        paidAt: z.string(),
+        amount: z.number().describe("What was paid, in the currency's minor unit"),
+        refunded: z.number().describe("What of it was refunded since, in minor units"),
+        currency: z.string(),
+        periodStart: when,
+        periodEnd: when,
+      }),
+    ),
+    failing: z
+      .object({
+        since: z.string().describe("When the payment first failed"),
+        accessUntil: z
+          .string()
+          .describe("When what the subscription gives stops if it is still unpaid"),
+        amount: z.number().describe("One period's price, in the currency's minor unit"),
+        currency: z.string(),
+      })
+      .nullable(),
+  }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["staff", "customer"],
+  hostInternal: true,
+  mcp: { idempotent: true },
+  async handler(input, ctx) {
+    return subscriptionPayments(ctx, input.id, input.limit);
+  },
+});
+
 export const subscriptionCoolOff = defineOperation({
   name: "subscription.coolOff",
   description:
@@ -808,6 +857,7 @@ export const subscriptionOperations = [
   subscriptionUnpause,
   subscriptionChangeWithdraw,
   subscriptionCoolingOff,
+  subscriptionPaymentsList,
   subscriptionCoolOff,
   subscriptionCoolOffSweep,
   subscriptionCoolOffRelease,

@@ -1,4 +1,5 @@
-// The sheet an item opens in: from the right on a desktop, from the bottom on a phone.
+// The sheet an item opens in: from the right on a desktop, from the bottom on a phone. Inside a
+// SideDock with room for both, it opens beside the page instead, which narrows.
 //
 // Written by hand from the generator's draft (design/library.figcraft#ItemSheet). Its two widths
 // differ by the side the sheet comes from, which is a prop of the sheet and not a class, so the
@@ -12,6 +13,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@composable-os/ui/components/sheet";
+import { DockPanel, useSideDock } from "@composable-os/ui/components/side-dock";
 import { useIsMobile } from "@composable-os/ui/hooks/use-mobile";
 import { cn } from "@composable-os/ui/lib/utils";
 import type { ComponentProps, ReactNode } from "react";
@@ -35,6 +37,20 @@ export function ItemSheet({
   ...props
 }: ItemSheetProps) {
   const side = useIsMobile() ? "bottom" : "right";
+  const dock = useSideDock();
+  if (dock && props.open) {
+    return (
+      <DockPanel
+        title={title}
+        line={description}
+        footer={footer && <div className="flex flex-1 flex-col gap-2">{footer}</div>}
+        onClose={() => props.onOpenChange?.(false)}
+        {...(className ? { className } : {})}
+      >
+        {children}
+      </DockPanel>
+    );
+  }
   return (
     <Sheet {...props}>
       <SheetContent

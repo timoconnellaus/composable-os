@@ -10,6 +10,7 @@ import { ForbiddenError, NotFoundError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
+import { inProductWords } from "../product.ts";
 import {
   type ObjectViewSpec,
   objectViewSpecSchema,
@@ -103,7 +104,7 @@ export async function extensionViews(
     .execute();
   const out: SavedView[] = [];
   for (const row of rows) {
-    const manifest = jsonColumn(row.manifest) as {
+    const manifest = inProductWords(jsonColumn(row.manifest)) as {
       views?: Record<string, Record<string, unknown> & { label: string; object: string }>;
     };
     let position = 1000;

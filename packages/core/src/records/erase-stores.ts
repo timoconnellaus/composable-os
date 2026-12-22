@@ -32,6 +32,7 @@ import { clearPublishedTextWrite, publishedTextWrites } from "../content/publish
 import { getObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import { changeOrder } from "../orders/orders.ts";
+import { numberHashesOf } from "../texts/history.ts";
 import { chunk, jsonList } from "./common.ts";
 import {
   aboutPattern,
@@ -44,6 +45,7 @@ import {
   mentionsSql as termsMentioned,
 } from "./erase-subject.ts";
 import { queueEraseParties } from "./parties.ts";
+import { deleteFilesOfRecords } from "./record-files.ts";
 import { queueEraseRestricted } from "./restricted.ts";
 
 export interface StoreSubject {
@@ -458,6 +460,19 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
         .where("object_type", "=", object)
         .where("record_id", "in", jsonListOf(ids)),
     );
+  }
+
+  // Their files (ADR 0834, amended 2026-12-16): of every record deleted, and of every record kept
+  // that pointed at the subject (a picture cannot be scrubbed of whom it shows). Rows in this
+  // batch, R2 objects through the blob deletion path, by trigger.
+  const withFiles = new Map<string, string[]>();
+  for (const key of handled) {
+    const at = key.indexOf("|");
+    const object = objectOfTable.get(key.slice(0, at));
+    if (object) withFiles.set(object, [...(withFiles.get(object) ?? []), key.slice(at + 1)]);
+  }
+  for (const [object, ids] of withFiles) {
+    for (const part of chunk(ids)) ctx.write(deleteFilesOfRecords(ctx.db, object, part));
   }
 
   // Parties (ADR 1141): the subject's own, those on the records deleted above, and notes naming them.
@@ -1110,6 +1125,20 @@ export async function queueEraseOrders(ctx: HandlerContext, s: StoreSubject): Pr
   // nobody, so it is not texted if entered again. Their contact choices and stop links go with
   // the Person (the cascade: the register refuses any other delete).
   ctx.write(ctx.db.deleteFrom("core_phone_check").where("person_id", "in", ids));
+  // Their texts, in and out (ADR 1320 decision 13).
+  ctx.write(ctx.db.deleteFrom("core_text_message").where("person_id", "in", ids));
+  // And the replies from their numbers that matched no one: a reply from a person in the Trash is
+  // stored with no person, its words and the number it came from. Keyed by the salted hash of
+  // each number they hold.
+  const hashes = await numberHashesOf(ctx.db, s.recordIds);
+  if (hashes.length) {
+    ctx.write(
+      ctx.db
+        .deleteFrom("core_text_message")
+        .where("person_id", "is", null)
+        .where("number_hash", "in", hashes),
+    );
+  }
   // Their continuation offers (stage 32a, ADR 0491): an address and a date, nothing the books
   // need. Deleted, by Person or by address.
   ctx.write(
