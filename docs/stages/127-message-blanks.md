@@ -442,10 +442,11 @@ owner's decision until he gives it. Any of them can change without redoing the r
 5. **Who may change the words?** *Recommended: a human admin only*, as with the routine email
    switches. An AI may suggest words and a person saves them.
 6. **May a business reword routine messages too** (a booking's confirmation)? *Recommended: later,
-   as its own step, and yes.* Working default: it is left out of this stage and of its build
-   order, and routine messages keep the pack's words, because it would change ADR 0590. The same store, editor and checks would do it, and ADR 0590 would be
-   amended: its guarantee would become "words a human admin wrote from declared blanks" where it
-   is "the pack's words" today. Texts are left out of tonight's work either way.
+   as its own step, and yes.* Working default: it is left out of this stage and of its build order,
+   and routine messages keep the pack's words, because it would change ADR 0590. The same store,
+   editor and checks would do it, and ADR 0590 would be amended: its guarantee would become "words a
+   human admin wrote from declared blanks" where it is "the pack's words" today. Texts are left out
+   of tonight's work either way.
 7. **May a business offer one of its own fields as a blank?** *Recommended: no, for now.* It is the
    free merge field stage 36 rejected, with a human admin's yes in front of it. If it is wanted, it
    is a human-only setting per field, never an AI's.
