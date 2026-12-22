@@ -8,7 +8,7 @@ editUrl: false
 
 ## recurring.change
 
-Change a series of a recurring schedule (a timetable line) when the change moves or cancels future records that have places taken: record.update refuses that change and says how many (rule recurring_confirm, count). Pass the same values and confirm with that count; the records nobody edited move to the new time, and dates no longer in the series are cancelled. With from (a local date), the change applies to records from that date on; earlier ones keep the series as it was. Refused again if the count has changed. Returns the series.
+Change a series of a recurring schedule (a timetable line) when the change moves or cancels future records that have places taken: record.update refuses that change and says how many (rule recurring_confirm, count). Pass the same values and confirm with that count; the records nobody edited move to the new time, and dates no longer in the series are cancelled. With from (a local date), the change applies to records from that date on; earlier ones keep the series as it was. Refused again if the count has changed. A weekday swapped for another moves each week's record to the new day, with its bookings. With preview, nothing is changed: it is refused (rule recurring_preview) with the count, the followers (bookings) and the records it would move or cancel, an empty list when none have places taken; confirm is then not needed. Without confirm, a change that moves or cancels nothing with places taken is made, and any other is refused with the count. Returns the series.
 
 |  |  |
 | --- | --- |
@@ -23,7 +23,8 @@ Change a series of a recurring schedule (a timetable line) when the change moves
 | `object` | string | yes | min length 1, max length 81 |   |
 | `id` | string | yes | min length 1, max length 64 |   |
 | `values` | map of any | yes |   |   |
-| `confirm` | integer | yes | ≥ 1, ≤ 9007199254740991 | How many records with places taken the change moves or cancels. |
+| `confirm` | integer |   | ≥ 1, ≤ 9007199254740991 | How many records with places taken the change moves or cancels. |
+| `preview` | boolean |   |   | Only say what the change would do (refused, rule recurring_preview). |
 | `from` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The local date (YYYY-MM-DD) the change applies from; default today. |
 
 ### Output

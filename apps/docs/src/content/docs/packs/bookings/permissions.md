@@ -12,7 +12,7 @@ A tool with no permission of its own is held by admins and members as any tool i
 
 | Permission | Tools | Restricted | Grantable | Roles holding it | What a grant gives |
 | --- | --- | --- | --- | --- | --- |
-| `bookings:timetable` | [streams](/packs/bookings/tools/#streams), [classAdd](/packs/bookings/tools/#classadd) |   |   |   |   |
+| `bookings:timetable` | [streams](/packs/bookings/tools/#streams), [classAdd](/packs/bookings/tools/#classadd), [classMove](/packs/bookings/tools/#classmove), [classTimes](/packs/bookings/tools/#classtimes), [closeGym](/packs/bookings/tools/#closegym), [openGym](/packs/bookings/tools/#opengym) |   |   |   |   |
 | `bookings:desk` | [findPeople](/packs/bookings/tools/#findpeople), [bookFor](/packs/bookings/tools/#bookfor), [cancelFor](/packs/bookings/tools/#cancelfor), [returnUse](/packs/bookings/tools/#returnuse), [day](/packs/bookings/tools/#day), [classList](/packs/bookings/tools/#classlist), [move](/packs/bookings/tools/#move), [bookAppointment](/packs/bookings/tools/#bookappointment), [moveAppointment](/packs/bookings/tools/#moveappointment), [cancelAppointment](/packs/bookings/tools/#cancelappointment), [markAppointment](/packs/bookings/tools/#markappointment), [excuseAppointment](/packs/bookings/tools/#excuseappointment), [staffMemberDay](/packs/bookings/tools/#staffmemberday) |   | yes |   | Front desk: find people; book, cancel and move classes and one-to-one sessions for anyone; give a use back; mark sessions; see any day's classes and lists and every coach's day with its clients. For a coach who also works the desk. |
 | `bookings:staffmember` | [findPeople](/packs/bookings/tools/#findpeople), [bookFor](/packs/bookings/tools/#bookfor), [day](/packs/bookings/tools/#day), [roster](/packs/bookings/tools/#roster), [markAttended](/packs/bookings/tools/#markattended), [undoAttended](/packs/bookings/tools/#undoattended), [markNoShow](/packs/bookings/tools/#marknoshow), [markAll](/packs/bookings/tools/#markall) |   |   | `bookings.staffmember` |   |
 | `bookings:cancelClasses` | [cancelClass](/packs/bookings/tools/#cancelclass) |   |   |   |   |
@@ -35,6 +35,10 @@ Classes: sees the timetable and each class's list, books someone in, finds anyon
 
 | Tool | A person only | A person approves | Every staff account | Core permission |
 | --- | --- | --- | --- | --- |
+| [classMove](/packs/bookings/tools/#classmove) |   | yes |   |   |
+| [classTimes](/packs/bookings/tools/#classtimes) |   | yes |   |   |
+| [closeGym](/packs/bookings/tools/#closegym) |   | yes |   |   |
+| [openGym](/packs/bookings/tools/#opengym) |   | yes |   |   |
 | [returnUse](/packs/bookings/tools/#returnuse) | yes |   |   |   |
 | [cancelClass](/packs/bookings/tools/#cancelclass) |   | yes |   |   |
 | [cancelAppointmentByUs](/packs/bookings/tools/#cancelappointmentbyus) |   | yes |   |   |
