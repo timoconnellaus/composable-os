@@ -132,9 +132,7 @@ export function platformProblems(platform: unknown): string[] {
   const seen = new Set<unknown>();
   for (const id of platform) {
     if (!isPlatformPageId(id)) {
-      problems.push(
-        `"${String(id)}" is not a Platform page (${PLATFORM_PAGE_IDS.join(", ")})`,
-      );
+      problems.push(`"${String(id)}" is not a Platform page (${PLATFORM_PAGE_IDS.join(", ")})`);
     } else if (seen.has(id)) problems.push(`"${id}" is named twice`);
     seen.add(id);
   }
