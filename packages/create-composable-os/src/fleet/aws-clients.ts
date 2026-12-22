@@ -33,6 +33,7 @@ import {
   boundaryPassed,
   boxOperatorActions,
   boxRegistry,
+  bytesText,
   checkFleetBoundary,
   FleetDeployError,
   type FleetState,
@@ -437,6 +438,10 @@ export async function fleetStatusAws(flags: Flags, deps: Deps): Promise<number> 
   out(
     `  rollback ${status.box.previous ? "possible (the release before is on the box)" : "not possible (nothing before on the box)"}`,
   );
+  const disk = status.box.disk;
+  if (disk) {
+    out(`  root disk ${bytesText(disk.freeBytes)} free of ${bytesText(disk.totalBytes)}`);
+  }
   out(
     status.backups.error
       ? `  backups: not read (${status.backups.error})`
