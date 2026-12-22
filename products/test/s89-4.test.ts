@@ -997,6 +997,13 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         states: ["booked"],
       },
     ],
+    // Time on a visit counts to its job (stage 104 step 10, ADR 1384).
+    workedOn: {
+      live: ["booked"],
+      partOf: "visit.job",
+      readers: "jobs:manage",
+      title: "title",
+    },
   },
 };
 

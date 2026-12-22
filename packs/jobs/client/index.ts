@@ -20,6 +20,7 @@ import {
   type UseQuery,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
+import { type Pricing, pricingOf, urgentFirst } from "../pricing.ts";
 import type {
   addMaterial,
   assignCrew,
@@ -207,6 +208,10 @@ export interface WorkOrder {
   customer: string | null;
   organisation: string | null;
   site: string | null;
+  /** First in its group, and marked "Urgent" on its row (stage 104 step 2). */
+  urgent: boolean;
+  /** The way it is priced, where one is set: what its row says in place of a price. */
+  pricing: Pricing | null;
 }
 
 /** What the ordering business sent for a job (jobs.order): its number and its spending limit. */
@@ -264,12 +269,15 @@ export function workOrderOf(record: ListedRecord): WorkOrder {
     customer: refOf(v.customer),
     organisation: refOf(v.organisation),
     site: refOf(v.site),
+    urgent: v.urgent === true,
+    pricing: pricingOf(v.pricing),
   };
 }
 
 /**
  * The open jobs by stage, in the stages' order: a stage with none is left out, and jobs whose
- * stage the host did not list come last, under the stage's id. The host decides the stages and
+ * stage the host did not list come last, under the stage's id. In each group the urgent jobs are
+ * first, and the rest keep the order the host gave. The host decides the stages and
  * which jobs are open; this only arranges its answer.
  */
 export function workOrderGroups(jobs: ListedRecord[], stages: ListedRecord[]): WorkOrderGroup[] {
@@ -286,11 +294,13 @@ export function workOrderGroups(jobs: ListedRecord[], stages: ListedRecord[]): W
     out.push({
       id: stage.id,
       label: typeof name === "string" ? name : (stage.title ?? ""),
-      jobs: listed,
+      jobs: urgentFirst(listed),
     });
     byStage.delete(stage.id);
   }
-  for (const [id, listed] of byStage) out.push({ id: id || "none", label: "", jobs: listed });
+  for (const [id, listed] of byStage) {
+    out.push({ id: id || "none", label: "", jobs: urgentFirst(listed) });
+  }
   return out;
 }
 
@@ -725,5 +735,6 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
 export type JobsHooks = ReturnType<typeof allJobsHooks>;
 
 export * from "./crews.ts";
+export * from "./pricing.ts";
 export * from "./settings.ts";
 export * from "./texts.ts";

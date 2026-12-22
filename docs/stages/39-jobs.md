@@ -953,8 +953,8 @@ The answers for steps 4, 6 and 8 were agreed with the owner in an interview on 2
   `packs/jobs/test/jobs.test.ts`. Left: labour lines covering time (step 8b), a quote from a job
   (step 9), the job's invoice screens (step 7).
 
-- **Step 8b** — not built — needs: step 8, stage 58 step 7 — Time on a job and
-  labour from it
+- **Step 8b** — in progress — branch `cloud/j2-job-time` — Time on a job and
+  labour from it. Built by stage 104 step 10 (ADR 1384), with the covered entries kept as a Jobs record (`jobs.labourtime`) in place of `core_billable_cover`, and taken when a line is drafted
 
 - **Step 9** — not built — needs: step 8, stage 35 step 6 — A quote's
   acceptance moving the job
