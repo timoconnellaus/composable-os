@@ -10,6 +10,12 @@ export {
   SENDABLE_KINDS,
 } from "./accounting/outbox.ts";
 export {
+  DOCUMENT_EVENTS_PER_RUN,
+  type QueueDocumentsInput,
+  type QueueDocumentsResult,
+  queueDocuments,
+} from "./accounting/documents.ts";
+export {
   APPLIED_LOOKUP_MINUTES,
   accountingDue,
   accountingRefusal,
