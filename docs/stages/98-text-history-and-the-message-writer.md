@@ -151,11 +151,11 @@ Working in parallel).
 
 - **Step 2** — built — commit a249c5956 — A staff member's text: `text.send`, the gatekeeper's `person-text` purpose and `sendPerson`, 20 texts a day to one number, quiet hours (refused with the time, or scheduled and sent by the minute's step); the stand-in provider only
 
-- **Step 3** — in progress — branch `timoconnellaus/text-messages-build` — The parts: `Conversation`, `MessageBubble`, `ConversationHead`, `Chat` and `MessageWriter` (emoji, details and saved messages menus, the count, what replaces the box) in `packages/ui` and the web base layer; counting and filling in `@composable-os/client` (`measureText`, `fillTextDetails`, the texts hooks); `FieldNeed` for required and optional (screen standard E2); previews and pictures
+- **Step 3** — built — commit 8496acaef — The parts: `Conversation`, `MessageBubble`, `ConversationHead`, `Chat` and `MessageWriter` (emoji, details and saved messages menus, the count, what replaces the box) in `packages/ui` and the web base layer; counting and filling in `@composable-os/client` (`measureText`, `fillTextDetails`, the texts hooks); `FieldNeed` for required and optional (screen standard E2); previews and pictures
 
-- **Step 4** — in progress — branch `timoconnellaus/text-messages-build` — needs: step 2, step 3 — The Inbox, saved messages and the campaign check: the `web-conversation` block (`PersonTexts`, `TextsInbox`, `SavedTexts`, `TextCheck`); the Inbox's Texts tab and its Saved messages page; `text.people`, `text.preview`, `text.saved.*`; migration 1891
+- **Step 4** — built — commit 8496acaef — needs: step 2, step 3 — The Inbox, saved messages and the campaign check: the `web-conversation` block (`PersonTexts`, `TextsInbox`, `SavedTexts`, `TextCheck`); the Inbox's Texts tab and its Saved messages page; `text.people`, `text.preview`, `text.saved.*`; migration 1891
 
-- **Step 5** — in progress — branch `timoconnellaus/text-messages-build` — needs: step 3, step 4 — Tradies: the jobs pack's Texts and Saved messages screens (`jobs-texts`), its moments and starters; every pack screen is given the texts hooks. The fixed drafts inside the generated work order, schedule and my-day views are not replaced (Deviations)
+- **Step 5** — built — commit 8496acaef — needs: step 3, step 4 — Tradies: the jobs pack's Texts and Saved messages screens (`jobs-texts`), its moments and starters; every pack screen is given the texts hooks. The fixed drafts inside the generated work order, schedule and my-day views are not replaced (Deviations)
 
 - **Step 6** — not built — needs: step 5 — Docs, e2e and the site
 
