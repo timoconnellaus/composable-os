@@ -22,6 +22,7 @@ export function PostList({
   olderHref,
   mediaBase = "",
   mediaUrl = (id, width) => mediaPath(id, width, mediaBase),
+  zone,
 }: {
   content: Pick<ContentHooks, "usePosts">;
   /** The page a post is read on: `(slug) => "/blog/" + slug`. */
@@ -35,6 +36,11 @@ export function PostList({
   /** Another origin for the pictures than this site's /api/media route. */
   mediaBase?: string;
   mediaUrl?: (id: string, width: number) => string;
+  /**
+   * The business's time zone (IANA, `Australia/Sydney`): the day a post's date is shown as, the
+   * same on the server and in every reader's browser. Left out, the day where the page is drawn.
+   */
+  zone?: string;
 }) {
   const { data, isPending, error } = content.usePosts({
     limit: 20,
@@ -47,34 +53,37 @@ export function PostList({
   return (
     <div className="grid gap-6">
       <ul className="grid gap-4">
-        {data.items.map((post) => (
-          <li key={post.id}>
-            <Card>
-              {post.values.cover ? (
-                <img
-                  src={mediaUrl(post.values.cover.media, 640)}
-                  alt={post.values.cover.alt}
-                  className="w-full rounded-t-lg object-cover"
-                />
-              ) : null}
-              <CardHeader>
-                <CardTitle>
-                  <a href={hrefOf(post.values.slug ?? "")} className="hover:underline">
-                    {post.values.title}
-                  </a>
-                </CardTitle>
-                {postDate(post) || post.values.byline ? (
-                  <CardDescription>
-                    {[postDate(post), post.values.byline].filter(Boolean).join(" · ")}
-                  </CardDescription>
+        {data.items.map((post) => {
+          const date = postDate(post, undefined, zone);
+          return (
+            <li key={post.id}>
+              <Card>
+                {post.values.cover ? (
+                  <img
+                    src={mediaUrl(post.values.cover.media, 640)}
+                    alt={post.values.cover.alt}
+                    className="w-full rounded-t-lg object-cover"
+                  />
                 ) : null}
-              </CardHeader>
-              <CardContent>
-                <p>{summary(post)}</p>
-              </CardContent>
-            </Card>
-          </li>
-        ))}
+                <CardHeader>
+                  <CardTitle>
+                    <a href={hrefOf(post.values.slug ?? "")} className="hover:underline">
+                      {post.values.title}
+                    </a>
+                  </CardTitle>
+                  {date || post.values.byline ? (
+                    <CardDescription>
+                      {[date, post.values.byline].filter(Boolean).join(" · ")}
+                    </CardDescription>
+                  ) : null}
+                </CardHeader>
+                <CardContent>
+                  <p>{summary(post)}</p>
+                </CardContent>
+              </Card>
+            </li>
+          );
+        })}
       </ul>
       {data.nextCursor && olderHref ? (
         <Button variant="outline" asChild>

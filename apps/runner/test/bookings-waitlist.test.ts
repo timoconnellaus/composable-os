@@ -483,7 +483,10 @@ describe("the waitlist (step 5)", () => {
     expect((await get(BOOKING, queue.get(2) as string)).state).toBe("waiting");
     const direct = (settled[1] as PromiseFulfilledResult<BookOut>).value;
     expect(direct.result).toBe("waiting");
-  });
+    // 13 members, a pass each, then the races: 17 s when it passed on GitHub's runners and past
+    // the suite's 20 s when it did not (22 Dec 2026). Nothing above is judged by time, so its
+    // own limit proves the same.
+  }, 120_000);
 });
 
 describe("review findings (PR #248)", () => {

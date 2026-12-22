@@ -35,6 +35,7 @@ import {
   type AssistantEvent,
   type AssistantEventInput,
   type AssistantResultExtras,
+  BUILD_OFF_MESSAGE,
   type BuildUsage,
   builderInstructions,
   builderTools,
@@ -49,6 +50,7 @@ import {
   invokeByName,
   loadGeneralSettings,
   parseFloor,
+  productHasBuild,
   type RateLimitBinding,
   RateLimitedError,
   rateLimit,
@@ -297,6 +299,8 @@ export class BuildChat {
 
   /** The person, when they may build here: an admin (`extensions:manage`) who can sign in. */
   async #builder(userId: string): Promise<ActingUser> {
+    // The product's to turn off (ADR 1420): then no one builds here, whoever asks.
+    if (!productHasBuild()) throw new BuildError(404, BUILD_OFF_MESSAGE);
     const user = await activeUser(this.#db, userId);
     if (!user) throw new BuildError(403, "This account cannot sign in");
     if (!roleHasPermission(user.role, "extensions:manage")) {

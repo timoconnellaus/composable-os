@@ -154,6 +154,142 @@ const FIXTURE: [string, string[], unknown[][]][] = [
       ],
     ],
   ],
+  // A membership in Sydney: its period paid at 08:00 on 1 December, cancelled at 07:00 the same
+  // day, and a class at 07:00 on Monday 7 December. All three are the day before in UTC.
+  [
+    "core_subscription",
+    [
+      "id",
+      "placed_as",
+      "plan_object",
+      "plan_id",
+      "plan_title",
+      "amount",
+      "currency",
+      "interval",
+      "state",
+      "provider",
+      "provider_ref",
+      "canceled_at",
+      "end_reason",
+      "observed_at",
+      "created_at",
+      "updated_at",
+    ],
+    [
+      [
+        "sub_1",
+        "customer",
+        "memberships.plan",
+        "plan_1",
+        "Unlimited",
+        3000,
+        "AUD",
+        "month",
+        "ended",
+        "fake",
+        "sub_ref_1",
+        "2026-11-30T20:00:00.000Z",
+        "cancellation_requested",
+        "2026-11-30T21:00:00.000Z",
+        "2026-11-30T21:00:00.000Z",
+        "2026-11-30T21:00:00.000Z",
+      ],
+    ],
+  ],
+  [
+    "core_order",
+    [
+      "id",
+      "currency",
+      "total",
+      "paid",
+      "state",
+      "placed_as",
+      "paid_at",
+      "subscription_id",
+      "created_at",
+      "updated_at",
+    ],
+    [
+      [
+        "ord_1",
+        "AUD",
+        3000,
+        3000,
+        "paid",
+        "customer",
+        "2026-11-30T21:00:00.000Z",
+        "sub_1",
+        "2026-11-30T21:00:00.000Z",
+        "2026-11-30T21:00:00.000Z",
+      ],
+    ],
+  ],
+  [
+    "core_allowance",
+    ["object_type", "record_id", "person_id", "per", "zone", "live", "updated_at"],
+    [
+      [
+        "memberships.membership",
+        "mem_1",
+        "per_1",
+        "week",
+        "Australia/Sydney",
+        true,
+        "2026-12-01T00:00:00.000Z",
+      ],
+    ],
+  ],
+  [
+    "core_allowance_period",
+    ["object_type", "record_id", "period", "per", "zone", "starts_at", "ends_at", "updated_at"],
+    [
+      [
+        "memberships.membership",
+        "mem_1",
+        "2026-W50",
+        "week",
+        "Australia/Sydney",
+        "2026-12-06T13:00:00.000Z",
+        "2026-12-13T13:00:00.000Z",
+        "2026-12-01T00:00:00.000Z",
+      ],
+    ],
+  ],
+  [
+    "core_allowance_use",
+    [
+      "id",
+      "object_type",
+      "record_id",
+      "period",
+      "zone",
+      "spender_type",
+      "spender_id",
+      "person_id",
+      "at",
+      "at_date",
+      "spent_at",
+      "spent_by",
+    ],
+    [
+      [
+        "use_1",
+        "memberships.membership",
+        "mem_1",
+        "2026-W50",
+        "Australia/Sydney",
+        "bookings.booking",
+        "bkg_1",
+        "per_1",
+        "2026-12-06T20:00:00.000Z",
+        "2026-12-07",
+        "2026-12-01T00:00:00.000Z",
+        "customer",
+      ],
+    ],
+  ],
 ];
 
 /** Named parameters as positional ones, numbered by first use (dashboards/params.ts's way). */
@@ -249,6 +385,7 @@ describe("the packs' widgets over core's views on Postgres", () => {
     dates_from: "2026-09-09T00:00:00.000Z",
     dates_to: "2026-12-09T00:00:00.000Z",
     now: "2026-12-08T07:00:00.000Z",
+    zone: "Australia/Sydney",
   };
   const views = new Set(["rec_order", "rec_order_line", "rec_subscription", "rec_allowance_use"]);
   // A widget over a pack's own views (rec_x_*) is validated here; it runs in the runner's tests
@@ -272,4 +409,45 @@ describe("the packs' widgets over core's views on Postgres", () => {
       expect(result.columns.length).toBeGreaterThan(0);
     });
   }
+});
+
+// The statement runs in UTC and the window is the business's: a widget that groups by month or
+// week converts with `:zone` (ADR 0871's note of 22 December 2026), or reads the class's own local
+// date, so a bar is the month or week the business was in.
+describe("the Memberships dashboard's months and weeks are the business's", () => {
+  const values = {
+    dates_from: "2026-11-30T13:00:00.000Z",
+    dates_to: "2026-12-31T13:00:00.000Z",
+    now: "2026-12-08T07:00:00.000Z",
+    zone: "Australia/Sydney",
+  };
+  const rows = async (widget: string) => {
+    const { text, params } = positional(
+      PACK_SQL[`memberships/memberships/${widget}`] ?? "",
+      (n) => `$${n}`,
+      values,
+    );
+    const result = await runQuerySql(pg, text, params as (string | null)[], {
+      maxRows: 100,
+      timeoutMs: 5000,
+    });
+    return result.rows;
+  };
+
+  it("a period paid at 08:00 on 1 December is December's revenue", async () => {
+    const months = await rows("revenue-by-month");
+    expect(months.map((r) => [r.month, Number(r.revenue)])).toEqual([["2026-12", 30]]);
+  });
+
+  it("a membership cancelled at 07:00 on 1 December is December's", async () => {
+    const months = await rows("cancellations-by-month");
+    expect(months.map((r) => [r.month, r.reason, Number(r.cancelled)])).toEqual([
+      ["2026-12", "Asked for", 1],
+    ]);
+  });
+
+  it("a class at 07:00 on Monday 7 December is in the week of the 7th", async () => {
+    const weeks = await rows("uses-by-week");
+    expect(weeks.map((r) => [r.week, Number(r.uses)])).toEqual([["2026-12-07", 1]]);
+  });
 });

@@ -508,7 +508,7 @@ One student's progress on one lesson: started or done, and where a video was lef
 | Title field | `lessonKey` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `courses` |
-| Behaviours | [`customer`](/reference/behaviours/#customer) |
+| Behaviours | [`customer`](/reference/behaviours/#customer), [`unique`](/reference/behaviours/#unique) |
 | Indexes | `holder, course`; `course, lessonKey` |
 
 ### Fields
@@ -558,7 +558,16 @@ One student's progress on one lesson: started or done, and where a video was lef
     "requireAccess": [
       "course"
     ]
-  }
+  },
+  "unique": [
+    {
+      "fields": [
+        "holder",
+        "course",
+        "lessonKey"
+      ]
+    }
+  ]
 }
 ```
 

@@ -453,6 +453,10 @@ export default defineExtension({
         // Written only while the student holds access to the course (ADR 0478).
         requireAccess: ["course"],
       },
+      // One row per student per lesson, however many of their calls write at once (the player's
+      // position and its "done" together): the host refuses a second, and `progress` then
+      // changes the first.
+      unique: [{ fields: ["holder", "course", "lessonKey"] }],
       indexes: [
         ["holder", "course"],
         ["course", "lessonKey"],

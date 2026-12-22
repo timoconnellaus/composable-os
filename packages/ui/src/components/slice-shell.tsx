@@ -104,6 +104,7 @@ export interface TopBarProps extends Omit<ComponentProps<"div">, "children"> {
   search?: ReactNode;
   build?: ReactNode;
   askAI?: ReactNode;
+  review?: ReactNode;
   notificationBell?: ReactNode;
   userMenu?: ReactNode;
   breakpoint?: "phone" | "desktop";
@@ -117,6 +118,7 @@ export function TopBar({
   search,
   build,
   askAI,
+  review,
   notificationBell,
   userMenu,
   breakpoint,
@@ -147,6 +149,9 @@ export function TopBar({
       {search && <div className="grid w-64 shrink-0 h-9 max-w-96 phone:hidden">{search}</div>}
       {build && <div className="grid shrink-0 h-8 phone:hidden">{build}</div>}
       {askAI && <div className="grid shrink-0 h-8 phone:hidden">{askAI}</div>}
+      {review && (
+        <div className="grid desk:w-9 shrink-0 desk:h-9 phone:w-11 phone:h-11">{review}</div>
+      )}
       {notificationBell && (
         <div className="grid desk:w-9 shrink-0 desk:h-9 phone:w-11 phone:h-11">
           {notificationBell}

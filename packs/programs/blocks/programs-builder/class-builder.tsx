@@ -17,6 +17,8 @@ import {
   changeWords,
   copySessionInto,
   duplicateSession,
+  emptyBlocks,
+  emptyBlockWords,
   exercisesIn,
   type Layout,
   makeWeekDifferent,
@@ -30,25 +32,28 @@ import {
   putInPhase,
   redo,
   redoLabel,
+  removeBlocks,
   removeSession,
   removeWeek,
   renameSession,
   reorderInPhase,
   repeatWeekAgain,
+  replaceBlocks,
   type Session,
   sessionPills,
+  sessionSaveName,
   sourceWeek,
   type UndoStack,
   undo,
   undoLabel,
   undoStack,
-  type WarmupContent,
   type WeekTile,
   weekTiles,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
 import {
   ArrowUpDownIcon,
+  BookmarkIcon,
   CheckIcon,
   CloudOffIcon,
   CopyIcon,
@@ -66,6 +71,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Alert, AlertAction, AlertTitle } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import {
   Dialog,
@@ -76,6 +82,7 @@ import {
 } from "../ui-dialog/dialog.tsx";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -88,7 +95,12 @@ import {
 import { FieldError } from "../ui-field/field.tsx";
 import { useIsMobile } from "../ui-hooks/use-mobile.ts";
 import { Input } from "../ui-input/input.tsx";
-import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
+import {
+  PageBack,
+  PageBackMark,
+  PageHeader,
+  pageWidthStyle,
+} from "../ui-page-layout/page-layout.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui-popover/popover.tsx";
 import { Pressable } from "../ui-pressable/pressable.tsx";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from "../ui-sheet/sheet.tsx";
@@ -99,6 +111,7 @@ import {
   TooltipTrigger,
 } from "../ui-tooltip/tooltip.tsx";
 import { cn } from "../ui-utils/utils.ts";
+import { AddPalette } from "./add-palette.tsx";
 import {
   type Dragged,
   type DropTarget,
@@ -106,17 +119,11 @@ import {
   SpringBar,
   useDrag,
 } from "./class-reorder.tsx";
-import {
-  type ExerciseInfo,
-  exerciseInfo,
-  type LibraryActions,
-  type Lookup,
-  type ProgressionInfo,
-  type SavedWarmup,
-  SessionBody,
-  useShown,
-} from "./class-session.tsx";
+import { type BlockTools, SessionBody, useShown } from "./class-session.tsx";
 import { PhaseMenu, PhasePicker, phaseStripes, phaseTint, usePhaseList } from "./phase-labels.tsx";
+import { SaveToLibrary, type Saving } from "./save-to-library.tsx";
+import { useSessionReads } from "./session-reads.tsx";
+import { useAddBox } from "./use-add-box.ts";
 import { WholeProgram } from "./whole-program.tsx";
 
 /** The hooks the class builder calls (its working copy is the editor's, handed in). */
@@ -124,7 +131,11 @@ export type ClassBuilderHooks = Pick<
   ProgramsHooks,
   | "useAddToBank"
   | "useBank"
+  | "useClassRefresh"
+  | "useClassTypes"
   | "useExercises"
+  | "useLibraryFind"
+  | "useLibrarySave"
   | "useDeletePhase"
   | "usePhases"
   | "usePrograms"
@@ -151,6 +162,29 @@ interface Doc {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+/** The keys that open the Add box, as this computer names them. */
+const COMMAND =
+  typeof navigator !== "undefined" && /Mac|iP/.test(navigator.platform) ? "⌘K" : "Ctrl K";
+
+/** What takes the arrow keys itself, so they do not move the place the next add goes. */
+const OWN_ARROWS = [
+  "input",
+  "textarea",
+  "select",
+  "[contenteditable]",
+  "[role=listbox]",
+  "[role=combobox]",
+  "[role=radiogroup]",
+  "[role=radio]",
+  "[role=tablist]",
+  "[role=toolbar]",
+  "[role=slider]",
+  "[role=grid]",
+  "[role=tree]",
+  "[role=menubar]",
+  "[data-radix-collection-item]",
+].join(", ");
 
 type Mode = "session" | "reorder" | "whole";
 
@@ -184,35 +218,9 @@ export function ClassBuilder({
   const title = copy.title;
 
   // --- What it reads ---
-  const bankPage = programs.useBank();
-  const progressionPage = programs.useProgressionPage();
-  const progressions: ProgressionInfo[] = (progressionPage.data?.items ?? []).map((r) => {
-    const ladder = (r.values.ladder as {
-      levels?: { exercise: string; label?: string; moveOn?: string }[];
-    } | null) ?? { levels: [] };
-    const levels = ladder.levels ?? [];
-    return {
-      id: r.id,
-      name: String(r.values.name ?? ""),
-      levels: levels.map((l) => l.exercise),
-      labels: levels.map((l) => l.label ?? ""),
-      moveOn: levels.map((l) => l.moveOn ?? ""),
-    };
-  });
-  const writeProgression = programs.useWriteProgression();
-  const saveWarmup = programs.useSaveWarmup();
+  const { progressions, warmups, library, lookup } = useSessionReads(programs, exercisesIn(layout));
   const assignments = programs.useProgramAssignments(programId);
-  const own = programs.useExercises([
-    ...exercisesIn(layout),
-    ...progressions.flatMap((p) => p.levels),
-  ]);
   const phases = usePhaseList(programs);
-  const warmupPage = programs.useWarmups();
-  const warmups: SavedWarmup[] = (warmupPage.data?.items ?? []).map((r) => ({
-    id: r.id,
-    name: String(r.values.name ?? ""),
-    content: (r.values.content as WarmupContent | null) ?? {},
-  }));
   const versions = programs.useVersions(programId);
   const offered = programs.usePublishOffered(programId);
   const publish = programs.usePublish();
@@ -226,33 +234,18 @@ export function ClassBuilder({
     .filter((r) => r.id !== programId)
     .map((r) => r.values.layout as Layout | null)
     .filter((l): l is Layout => Boolean(l?.weeks));
-  const library: LibraryActions = {
-    writeProgression: async (input) => {
-      const out = await writeProgression.mutateAsync(input);
-      await progressionPage.refetch?.();
-      return out.progressionId;
-    },
-    saveWarmup: async (name, content) => {
-      const made = await saveWarmup.mutateAsync({ name, content });
-      await warmupPage.refetch?.();
-      return made.id;
-    },
-  };
   // Under the title, the class it runs for and when (its latest assignment): Handstands · Nov–Dec.
   const runs = (assignments.data?.items ?? [])[0];
-  const subtitle = runs ? monthsOf(runs.values) : null;
+  const classTypes = programs.useClassTypes();
+  const className = (classTypes.data?.items ?? []).find((c) => c.id === runs?.values.classType)
+    ?.values.name;
+  const subtitle = runs
+    ? [typeof className === "string" ? className : null, monthsOf(runs.values)]
+        .filter(Boolean)
+        .join(" · ") || null
+    : null;
+  const refresh = programs.useClassRefresh();
 
-  const exercises = new Map<string, ExerciseInfo>();
-  for (const r of [...(bankPage.data?.items ?? []), ...(own.data?.items ?? [])])
-    exercises.set(r.id, exerciseInfo(r));
-  const lookup: Lookup = {
-    exercise: (id) => exercises.get(id),
-    progression: (id) => progressions.find((p) => p.id === id),
-    name: (id) =>
-      id.startsWith("progression:")
-        ? (progressions.find((p) => `progression:${p.id}` === id)?.name ?? "")
-        : (exercises.get(id)?.name ?? ""),
-  };
   const phaseOf = (id: string | null) => phases.find((p) => p.id === id);
 
   // --- Where the coach is, and what is open (the app opens it at the start: `ClassBuilderShown`) ---
@@ -270,7 +263,12 @@ export function ClassBuilder({
     };
   });
   const [toast, setToast] = useState<string | null>(start.toast ?? null);
-  const [phaseMenu, setPhaseMenu] = useState<number | null>(start.phaseMenu ?? null);
+  // A phase run's menu, opened under the week tile it was opened from.
+  const [phaseMenu, setPhaseMenu] = useState<{ run: number; week: number } | null>(() => {
+    const run = start.phaseMenu;
+    const from = run === undefined ? undefined : layout.phases?.[run]?.from;
+    return run === undefined || from === undefined ? null : { run, week: from - 1 };
+  });
   const [picking, setPicking] = useState<{ from: number; to: number; phase?: string } | null>(
     start.picking ?? null,
   );
@@ -280,7 +278,16 @@ export function ClassBuilder({
   const [publishing, setPublishing] = useState(start.publishing ?? false);
   const [programName, setProgramName] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
+  /** Publish refused (a block with no exercises): shown where the status is until the next edit. */
+  const [refused, setRefused] = useState<{ words: string; layout: Layout } | null>(null);
   const springFrom = useRef<{ week: number; session: number } | null>(null);
+  /** What is being saved to the library, and the blocks of the session it is (to use that one). */
+  const [saving, setSaving] = useState<(Saving & { at: number }) | null>(null);
+  /** Something said that Undo does not take back (saved to the library). */
+  const [notice, setNotice] = useState<string | null>(null);
+  /** Published, and the classes that run it were not brought up to it. */
+  const [notUpdated, setNotUpdated] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
 
   const week = Math.min(place.week, layout.weeks.length - 1);
   const written = sourceWeek(layout, week);
@@ -297,9 +304,13 @@ export function ClassBuilder({
     if (!same(next.layout, layout)) copy.change(next.layout);
     else if (next.title !== title) copy.rename(next.title);
   };
+  /** The open session's blocks in another state of the program. */
+  const blocksAt = (l: Layout) => l.weeks[written]?.sessions[sessionIndex]?.blocks ?? [];
   const edit = (next: Layout, label: string) => {
     setStack(pushEdit(base, { layout: next, title }, label));
     copy.change(next);
+    // What was added stays to be taken out on its row until it is itself written in.
+    box.edited(session?.blocks ?? [], blocksAt(next));
   };
   const rename = (next: string) => {
     if (!next.trim() || next === title) return;
@@ -308,39 +319,59 @@ export function ClassBuilder({
     );
     copy.rename(next.trim());
   };
-  const doUndo = () => {
-    const s = undo(base);
-    if (s === base) return;
-    setStack(s);
-    apply(s.present);
-    setToast(null);
-  };
-  const doRedo = () => {
-    const s = redo(base);
-    if (s === base) return;
-    setStack(s);
-    apply(s.present);
-  };
-  const keys = useRef({ doUndo, doRedo });
-  keys.current = { doUndo, doRedo };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
-      const target = e.target as HTMLElement | null;
-      // Typing in a field undoes its own typing.
-      if (target?.closest("input, textarea, [contenteditable=true]")) return;
-      e.preventDefault();
-      if (e.shiftKey) keys.current.doRedo();
-      else keys.current.doUndo();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  // --- The Add box (stage 100): the add, Undo on its row and the keys are the shared hook's ---
+  const box = useAddBox({
+    root,
+    session: session ?? null,
+    layout,
+    others,
+    // A class program's sets are written without loads (ADR 1300).
+    noLoads: true,
+    enabled: mode === "session",
+    steps: base.past.length,
+    write: (next, label) => {
+      const l = clone(layout);
+      const target = l.weeks[written];
+      if (!target) return base.past.length;
+      target.sessions[sessionIndex] = next;
+      const pushed = pushEdit(base, { layout: l, title }, label);
+      setStack(pushed);
+      copy.change(l);
+      return pushed.past.length;
+    },
+    undo: () => {
+      const s = undo(base);
+      if (s === base) return null;
+      setStack(s);
+      apply(s.present);
+      setToast(null);
+      return blocksAt(s.present.layout);
+    },
+    redo: () => {
+      const s = redo(base);
+      if (s === base) return;
+      setStack(s);
+      apply(s.present);
+    },
+    say: (words, show) => {
+      setSaid(words);
+      if (show) setToast(words);
+    },
+    start: { query: start.palette },
+  });
+  const { at, setAt, adding, query, setQuery, adds, lit } = box;
+  const doUndo = box.undo;
+  const doRedo = box.redo;
   useEffect(() => {
     if (!toast) return undefined;
     const timer = setTimeout(() => setToast(null), 8000);
     return () => clearTimeout(timer);
   }, [toast]);
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   /** A change of the open session (in its written week). */
   const editSession = (next: Session, label: string) => {
@@ -350,6 +381,73 @@ export function ClassBuilder({
     target.sessions[sessionIndex] = next;
     edit(l, label);
   };
+
+  const blockCount = session?.blocks.length ?? 0;
+  const openPalette = (i: number) => {
+    setToast(null);
+    box.open(i);
+  };
+  const blockTools: BlockTools = {
+    lit,
+    undo: box.undoOn,
+    onSave: (b) => {
+      const block = session?.blocks[b];
+      if (block) setSaving({ kind: "block", name: block.name ?? "", blocks: [block], at: b });
+    },
+    onRemove: (b) => {
+      if (!session) return;
+      const block = session.blocks[b];
+      const name = block?.name || block?.label || "";
+      editSession(removeBlocks(session, b, 1), changeWords.removed(name));
+      setAt(null);
+      setToast(changeWords.removed(name));
+    },
+  };
+  // Another week or session: nothing is half added there.
+  const placeKey = `${written}-${sessionIndex}-${mode}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the place is what changes it
+  useEffect(() => {
+    box.reset();
+  }, [placeKey]);
+  // Where the next one goes is kept in view under the Add box.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each add moves it
+  useEffect(() => {
+    if (!adding || at === null) return;
+    // What was just added is read under the box, its Undo with it; else the place itself.
+    const last = adds.at(-1);
+    const on =
+      (last ? root.current?.querySelector(`[data-block="${last.at}"]`) : null) ??
+      root.current?.querySelector(`[data-gap="${at}"]`);
+    on?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [adding, at, adds.length]);
+  // The arrow keys move the place the next add goes.
+  const addKeys = useRef({ at, setAt, blockCount, adding, mode });
+  addKeys.current = { at, setAt, blockCount, adding, mode };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const now = addKeys.current;
+      if (now.mode !== "session") return;
+      if (document.querySelector("[role=dialog], [role=menu]")) return;
+      const down = e.key === "ArrowDown";
+      if (now.adding || (!down && e.key !== "ArrowUp")) return;
+      // The arrows are left to whatever uses them itself: a field, a list, and a group whose
+      // arrows move between its own buttons (a toggle group, tabs, a slider).
+      if (e.defaultPrevented || (e.target as Element | null)?.closest?.(OWN_ARROWS)) return;
+      e.preventDefault();
+      const next =
+        now.at === null
+          ? down
+            ? 0
+            : now.blockCount
+          : Math.max(0, Math.min(now.blockCount, now.at + (down ? 1 : -1)));
+      now.setAt(next);
+      const gap = root.current?.querySelector<HTMLElement>(`[data-gap="${next}"]`);
+      gap?.querySelector("button")?.focus({ preventScroll: true });
+      gap?.scrollIntoView({ block: "center", behavior: "smooth" });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // --- Dragging ---
   const drag = useDrag({
@@ -432,12 +530,50 @@ export function ClassBuilder({
   const publishedLayout = current
     ? ((published.data?.values.layout as Layout | undefined) ?? null)
     : null;
+  const sameSession = copy.setup.sameSession;
+  const sameChanged =
+    Boolean(current && published.data) &&
+    (published.data?.values.sameSession === true) !== sameSession;
   const changes = current
-    ? publishChanges(publishedLayout, layout, lookup.name, (id) => phaseOf(id)?.name ?? id)
+    ? [
+        ...publishChanges(publishedLayout, layout, lookup.name, (id) => phaseOf(id)?.name ?? id),
+        ...(sameChanged
+          ? [
+              {
+                id: "sameSession",
+                where: t("gym.programs.sameSession"),
+                what: sameSession
+                  ? t("gym.programs.sameSession.on")
+                  : t("gym.programs.sameSession.off"),
+              },
+            ]
+          : []),
+      ]
     : [];
   const live = Boolean(current);
   const offerPublish = offered && (!live || changes.length > 0);
+  /**
+   * The classes that run it brought up to the published version. When that fails the program is
+   * published and the classes still hold the sessions they had: the coach is told, and tries again.
+   */
+  const doRefresh = async () => {
+    try {
+      await refresh.mutateAsync({ programId });
+      setNotUpdated(false);
+    } catch {
+      setNotUpdated(true);
+    }
+  };
   const doPublish = async () => {
+    // A block may be empty while it is written; a program with one is not published.
+    const empty = emptyBlocks(layout)[0];
+    if (empty) {
+      const words = emptyBlockWords(empty);
+      setSaid(words);
+      setRefused({ words, layout });
+      setPublishing(false);
+      return;
+    }
     try {
       await copy.saveNow();
       const out = await publish.mutateAsync({ object: "programs.program", id: programId });
@@ -445,6 +581,8 @@ export function ClassBuilder({
       setPublishing(false);
       await versions.refetch?.();
       await published.refetch?.();
+      // A class that already runs it gets the new version's sessions from this week on.
+      await doRefresh();
     } catch (error) {
       setSaid((error as { message?: string }).message ?? t("gym.programs.notPublished"));
     }
@@ -472,14 +610,17 @@ export function ClassBuilder({
     layout.weeks.length === 1 &&
     (layout.weeks[0]?.sessions ?? []).every((s) => s.blocks.length === 0);
   const sessionName = session?.name ?? t("gym.programs.sessionN", { n: sessionIndex + 1 });
-  const heading = isNew
-    ? t("gym.programs.newProgram")
-    : mode === "whole"
-      ? title
-      : `${t("gym.programs.weekN", { n: week + 1 })} · ${sessionName}`;
+  const heading = isNew ? t("gym.programs.newProgram") : title;
+  const sessionLine = `${t("gym.programs.weekN", { n: week + 1 })} · ${sessionName}`;
   const state = copy.state;
   const status =
-    state === "refused" ? (
+    refused && refused.layout === layout ? (
+      <span className="flex items-center gap-1.5">
+        <FieldError className="text-sm" data-cos="part:programs.publishRefused">
+          {refused.words}
+        </FieldError>
+      </span>
+    ) : state === "refused" ? (
       <span className="flex items-center gap-1.5" data-testid="save-state">
         <CloudOffIcon className="size-4 text-muted-foreground" aria-hidden />
         <FieldError className="flex items-center gap-1 text-sm">
@@ -600,6 +741,12 @@ export function ClassBuilder({
         <DropdownMenuItem onSelect={() => setProgramName(true)}>
           {t("gym.programs.programName")}
         </DropdownMenuItem>
+        <DropdownMenuCheckboxItem
+          checked={sameSession}
+          onCheckedChange={(on) => void copy.setSetup({ sameSession: on === true })}
+        >
+          {t("gym.programs.sameSession")}
+        </DropdownMenuCheckboxItem>
         {session ? (
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>{t("gym.programs.builder.warmup")}</DropdownMenuSubTrigger>
@@ -730,18 +877,16 @@ export function ClassBuilder({
           onSelect={() => setPlace({ week: tile.week, session: sessionIndex })}
           onName={() =>
             tile.run !== null
-              ? setPhaseMenu(tile.run)
+              ? setPhaseMenu({ run: tile.run, week: tile.week })
               : setPicking({ from: tile.week, to: tile.week })
           }
           popover={
-            phaseMenu !== null &&
-            phaseMenu === tile.run &&
-            tile.week + 1 === runsOf[tile.run]?.from ? (
+            phaseMenu !== null && phaseMenu.week === tile.week ? (
               <PhaseMenu
                 programs={programs}
                 phases={phases}
                 layout={layout}
-                runIndex={phaseMenu}
+                runIndex={phaseMenu.run}
                 onChange={edit}
                 onClose={() => setPhaseMenu(null)}
               />
@@ -767,6 +912,16 @@ export function ClassBuilder({
           onMenu={(open) => setWeekMenu(open ? tile.week : null)}
           menu={
             <>
+              {phone && tile.run !== null ? (
+                <DropdownMenuItem
+                  onSelect={() => {
+                    const run = tile.run;
+                    if (run !== null) setPhaseMenu({ run, week: tile.week });
+                  }}
+                >
+                  {t("gym.programs.builder.phaseOfRun", { name: phaseOf(tile.phase)?.name ?? "" })}
+                </DropdownMenuItem>
+              ) : null}
               <DropdownMenuItem
                 onSelect={() =>
                   setPicking({
@@ -948,6 +1103,26 @@ export function ClassBuilder({
           <PlusIcon aria-hidden />
         </Button>
       </li>
+      <li className="ml-auto shrink-0">
+        <Button
+          variant="ghost"
+          size={phone ? "touch" : "sm"}
+          className="text-muted-foreground"
+          disabled={!session?.blocks.some((b) => b.items.length > 0)}
+          onClick={() =>
+            session &&
+            setSaving({
+              kind: "session",
+              name: sessionSaveName(title, session, sessionIndex + 1),
+              blocks: session.blocks,
+              at: 0,
+            })
+          }
+        >
+          <BookmarkIcon aria-hidden />
+          {t("gym.programs.library.saveSession")}
+        </Button>
+      </li>
     </ul>
   );
 
@@ -1022,7 +1197,13 @@ export function ClassBuilder({
   return (
     <TooltipProvider delayDuration={300}>
       <div
-        className="relative flex min-w-0 flex-col"
+        ref={root}
+        style={pageWidthStyle("wide")}
+        // Full screen (stage 100): the program is all there is to look at while it is written.
+        className={cn(
+          "fixed inset-0 z-40 flex min-w-0 flex-col overflow-y-auto bg-background [overflow-anchor:none]",
+          adding && "pb-[70dvh]",
+        )}
         data-testid="program-builder"
         data-save={state}
         data-mode={mode}
@@ -1046,9 +1227,7 @@ export function ClassBuilder({
             </PageBack>
           }
           actions={actions}
-          description={
-            isNew || mode === "whole" ? null : subtitle ? `${title} · ${subtitle}` : title
-          }
+          description={isNew ? null : subtitle}
           tabs={
             mode === "whole" ? null : (
               <div className="flex min-w-0 flex-col gap-3 pt-2">
@@ -1082,7 +1261,13 @@ export function ClassBuilder({
               programs={programs}
               exerciseName={lookup.name}
             />
-          ) : !session ? null : mode === "reorder" ? (
+          ) : null}
+          {mode === "session" && session && !isNew ? (
+            <h2 className="text-sm text-muted-foreground" data-cos="part:programs.sessionLine">
+              {sessionLine}
+            </h2>
+          ) : null}
+          {mode === "whole" ? null : !session ? null : mode === "reorder" ? (
             <ReorderView
               session={session}
               lookup={lookup}
@@ -1093,6 +1278,8 @@ export function ClassBuilder({
           ) : (
             <SessionBody
               key={`${written}-${sessionIndex}`}
+              gaps={{ at, adding, keys: COMMAND, onOpen: openPalette }}
+              blockTools={blockTools}
               session={session}
               layout={layout}
               phone={phone}
@@ -1108,6 +1295,22 @@ export function ClassBuilder({
             />
           )}
         </div>
+        {adding && session && mode === "session" ? (
+          <AddPalette
+            programs={programs}
+            programId={programId}
+            week={written + 1}
+            session={sessionIndex + 1}
+            query={query}
+            onQuery={setQuery}
+            exerciseName={lookup.name}
+            onAdd={box.add}
+            onClose={() => {
+              box.close();
+              if (at !== null) box.restOn(at);
+            }}
+          />
+        ) : null}
         {drag.chip}
         {phone && offerPublish && mode !== "reorder" ? (
           <div
@@ -1144,6 +1347,60 @@ export function ClassBuilder({
               {t("gym.programs.builder.undo")}
             </Pressable>
           </div>
+        ) : null}
+        {notUpdated ? (
+          <Alert
+            variant="destructive"
+            className="fixed bottom-6 left-6 z-30 w-auto max-w-md shadow-lg phone:inset-x-4 phone:bottom-36 phone:left-4"
+            data-cos="part:programs.sessionsNotUpdated"
+          >
+            <AlertTitle className="line-clamp-none">
+              {t("gym.programs.sessionsNotUpdated")}
+            </AlertTitle>
+            <AlertAction>
+              <Button
+                variant="outline"
+                size="sm"
+                className="max-md:h-11"
+                disabled={refresh.isPending}
+                onClick={() => void doRefresh()}
+              >
+                {t("gym.programs.tryAgain")}
+              </Button>
+            </AlertAction>
+          </Alert>
+        ) : null}
+        {notice && !toast ? (
+          <div
+            className="fixed right-6 bottom-6 z-30 rounded-lg border border-border bg-background px-5 py-4 text-sm font-medium text-foreground shadow-lg phone:inset-x-4 phone:right-4 phone:bottom-20"
+            role="status"
+            data-cos="part:programs.notice"
+          >
+            {notice}
+          </div>
+        ) : null}
+        {saving && session ? (
+          <SaveToLibrary
+            programs={programs}
+            saving={saving}
+            exerciseName={lookup.name}
+            onSaved={(name, updated) => {
+              setSaving(null);
+              setNotice(
+                updated
+                  ? t("gym.programs.library.updated", { name })
+                  : t("gym.programs.library.saved", { name }),
+              );
+            }}
+            onUse={(item) => {
+              editSession(
+                replaceBlocks(session, saving.at, saving.blocks.length, item.blocks, true),
+                changeWords.added(item.name),
+              );
+              setSaving(null);
+            }}
+            onClose={() => setSaving(null)}
+          />
         ) : null}
         <span className="sr-only" aria-live="polite" data-testid="builder-said">
           {said ?? ""}
@@ -1200,6 +1457,13 @@ function WeekTileView({
 }) {
   const n = tile.week + 1;
   const press = useLongPressMenu(() => onMenu(true));
+  // On a phone the tile is one target: a tap selects the week, a tap on the selected week opens
+  // its menu. The tap that ends a long press does neither.
+  const onTile = () => {
+    if (press.fired()) return;
+    if (phone && selected) onMenu(true);
+    else onSelect();
+  };
   return (
     <li
       className={cn(
@@ -1212,7 +1476,7 @@ function WeekTileView({
         e.preventDefault();
         onMenu(true);
       }}
-      {...press}
+      {...press.handlers}
     >
       {phone ? null : <span className="text-xs text-muted-foreground tabular-nums">{n}</span>}
       <div
@@ -1235,7 +1499,7 @@ function WeekTileView({
         <Pressable
           className="absolute inset-0"
           press={{
-            onClick: onSelect,
+            onClick: onTile,
             "aria-label": t("gym.programs.weekN", { n }),
             "aria-current": selected ? "true" : undefined,
           }}
@@ -1252,13 +1516,17 @@ function WeekTileView({
               <span className="mt-auto text-sm">{t("gym.programs.builder.repeat")}</span>
             )}
           </>
+        ) : phone ? (
+          <>
+            <span className="pointer-events-none truncate text-xs font-semibold">
+              {name || t("gym.programs.builder.noPhase")}
+            </span>
+            <span className="pointer-events-none text-xs">{n}</span>
+          </>
         ) : (
           <>
             <Pressable
-              className={cn(
-                "relative z-10 w-fit truncate font-semibold",
-                phone ? "text-xs" : "text-sm",
-              )}
+              className="relative z-10 w-fit truncate text-sm font-semibold"
               press={{
                 onClick: onName,
                 "aria-label": t("gym.programs.builder.phaseOfWeek", { n }),
@@ -1266,7 +1534,7 @@ function WeekTileView({
             >
               {name || t("gym.programs.builder.noPhase")}
             </Pressable>
-            <span className="pointer-events-none text-xs">{phone ? n : range}</span>
+            <span className="pointer-events-none text-xs">{range}</span>
           </>
         )}
         <SpringBar on={springing} />
@@ -1285,19 +1553,43 @@ function WeekTileView({
 /** A press held on a phone opens a menu (a week's tile, a session's pill). */
 function useLongPressMenu(onLong: () => void) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const from = useRef<{ x: number; y: number } | null>(null);
+  // Whether the press that just ended opened the menu: its click then does nothing more.
+  const opened = useRef(false);
   const clear = () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
   };
-  return {
+  const handlers = {
     onPointerDown: (e: ReactPointerEvent) => {
+      opened.current = false;
       if (e.pointerType !== "touch") return;
       clear();
-      timer.current = setTimeout(onLong, 500);
+      from.current = { x: e.clientX, y: e.clientY };
+      timer.current = setTimeout(() => {
+        timer.current = null;
+        opened.current = true;
+        onLong();
+      }, 500);
+    },
+    // A finger that moves is scrolling the strip, not holding a tile.
+    onPointerMove: (e: ReactPointerEvent) => {
+      const at = from.current;
+      if (at && timer.current && Math.hypot(e.clientX - at.x, e.clientY - at.y) > 10) clear();
     },
     onPointerUp: clear,
     onPointerCancel: clear,
     onPointerLeave: clear,
+  };
+  return {
+    ...handlers,
+    handlers,
+    /** The click ending a long press: true once, then false. */
+    fired: () => {
+      const was = opened.current;
+      opened.current = false;
+      return was;
+    },
   };
 }
 

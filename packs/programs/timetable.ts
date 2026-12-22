@@ -56,9 +56,44 @@ export function weekdayOf(date: string): Weekday {
   return WEEKDAYS[i] as Weekday;
 }
 
+/**
+ * A moment's calendar date (`2027-01-11`) in a time zone: the gym's day, which at nine on a Monday
+ * morning in Sydney is not UTC's (still Sunday). An unknown zone reads as UTC.
+ */
+export function dateInZone(at: Date, zone: string | null | undefined): string {
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: zone || "UTC",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(at);
+    const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+    return `${part("year")}-${part("month")}-${part("day")}`;
+  } catch {
+    return at.toISOString().slice(0, 10);
+  }
+}
+
 /** The Monday of a date's week. */
 export function mondayOf(date: string): string {
   return addDays(date, -WEEKDAYS.indexOf(weekdayOf(date)));
+}
+
+/**
+ * The Monday a class's next program is offered from on a plan showing `from` up to `until`: the
+ * week after its last program ends (`after`; none: this week), never a week before this one, and
+ * the first week shown when that is later. Null when it is past what is shown.
+ */
+export function offeredStart(
+  after: string | null,
+  thisWeek: string,
+  from: string,
+  until: string,
+): string | null {
+  const earliest = [after ?? thisWeek, thisWeek, from].sort().at(-1) as string;
+  const monday = mondayOf(earliest) === earliest ? earliest : addDays(mondayOf(earliest), 7);
+  return monday < until ? monday : null;
 }
 
 /** The week of a program started on `start` that `date` falls in, 1 the first; null before it. */
@@ -151,9 +186,11 @@ export function overlapsOf<Q extends QueuedShape>(
 export function seriesRuns(
   series: readonly SeriesShape[],
   sessionsInWeek: number,
+  /** "Same session every day" (stage 100): every class runs session 1, whatever it names. */
+  same = false,
 ): { series: SeriesShape; number: number; runs: boolean }[] {
   return series.map((s) => {
-    const number = sessionNumberOf(s);
+    const number = same ? 1 : sessionNumberOf(s);
     return { series: s, number, runs: number >= 1 && number <= sessionsInWeek };
   });
 }
@@ -164,10 +201,11 @@ export function seriesRuns(
  * How many classes run each session of a queued class program from `from` for `days` days: each
  * live weekly class of its class type, on each date it makes a class, runs the session its number
  * names in the week that date falls in. What chart F weights a class program by, session by
- * session (a number the week lacks counts nowhere).
+ * session (a number the week lacks counts nowhere). A program with "Same session every day"
+ * (stage 100) counts every class at session 1, whatever number the class names.
  */
 export function classSessionCounts(
-  program: { startDate: string; endDate: string | null; layout: Layout },
+  program: { startDate: string; endDate: string | null; layout: Layout; sameSession?: boolean },
   series: readonly SeriesShape[],
   from: string,
   days = 28,
@@ -182,7 +220,7 @@ export function classSessionCounts(
     if (!week || !sessions) continue;
     for (const s of series) {
       if (!runsOn(s, date)) continue;
-      const number = sessionNumberOf(s);
+      const number = program.sameSession ? 1 : sessionNumberOf(s);
       if (number > sessions) continue;
       const key = `${week}:${number}`;
       const at = counts.get(key) ?? { week, number, classes: 0 };

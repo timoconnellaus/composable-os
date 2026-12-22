@@ -55,8 +55,21 @@ stage 30".
   that already had 1230. Migration 1061, reserved for 36b's `text` rebuild, can no longer be used
   for it: that rebuild sorts after 1430.
 
-- **Step 2** — not built — needs: step 1 — Email in and out: the inbound hook, sender checks,
-  threading, unknown senders, replies via email-send, auto-acknowledgement
+- **Step 2** — in progress — branch `cloud/inbox-email` — Email in and out: the inbound hook,
+  sender checks, threading, unknown senders, replies via email-send, auto-acknowledgement.
+  Built so far (ADR 0741): the host's side of email in, against fakes only.
+  `receiveInboundEmail` (`packages/core/src/inbox/email-in.ts`) takes one parsed message and
+  writes it onto its conversation or a new one: the same message once, automated senders and
+  bounces ignored, the Person matched by address, an unknown sender's conversation with no Person
+  made, threading by In-Reply-To and References only into the sender's own conversation, a new
+  conversation after the 14-day reopen window, a failed sender check marked and kept, an HTML part
+  kept as text. Left: binding the hook in `packages/gatekeeper-email` and the integration host,
+  and reading the forwarding mailbox's sender-check result there; the `inbound.email` operation
+  around this function; full bodies and attachments in the file store with their cap; the reply
+  token in the Reply-To address; `message.send` and `conversation.start` with the threading
+  headers in `packages/gatekeeper-email-send` (ADR 0742); `delivery.update`; the
+  auto-acknowledgement; the inbox address, the reopen window and the auto-acknowledgement in
+  Settings → Inbox.
 
 - **Step 3** — built — PR #494 — The web inbox screens, saved replies, Settings → Inbox (migration
   1051, ADR 0749): `/inbox` (mine, unassigned, all; status, channel and category filters),
