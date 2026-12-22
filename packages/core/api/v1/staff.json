@@ -101684,11 +101684,16 @@
               ],
               "additionalProperties": false
             }
+          },
+          "now": {
+            "type": "string",
+            "description": "The host's time: a timer started or paused from here is timed by it, as a screen's is"
           }
         },
         "required": [
           "screens",
-          "views"
+          "views",
+          "now"
         ],
         "additionalProperties": false
       },

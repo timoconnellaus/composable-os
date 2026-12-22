@@ -522,6 +522,8 @@ describe("what a screen shows and reads", () => {
     const { deviceId, name } = await paired();
     await show(admin, deviceId, `${PACK}.board`);
     const listed = await invoke("screen.list", {}, context(admin));
+    // The host's time comes with the list: the staff screen times a timer by it, not its own clock.
+    expect(Math.abs(Date.parse(listed.now) - Date.now())).toBeLessThan(60_000);
     expect(listed.screens.find((s) => s.id === deviceId)).toMatchObject({
       name,
       paired: true,
