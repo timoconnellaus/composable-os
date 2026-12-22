@@ -81,7 +81,12 @@ export class ConnectionsProcess {
     // Receiving is a local part at the deployment's domain: on a host of many clients it would be
     // every client's, so it is offered on a host of one business only.
     if (vendor === "email") return clientOf(env) === null && !servesManyClients(this.#options.env);
-    return gatekeeper.offered?.(env as unknown as Record<string, string | undefined>) ?? true;
+    return (
+      gatekeeper.offered?.(
+        env as unknown as Record<string, string | undefined>,
+        this.#options.env as unknown as Record<string, string | undefined>,
+      ) ?? true
+    );
   }
 
   #gatekeeper(env: Env, vendor: string): Gatekeeper {
@@ -176,7 +181,7 @@ export class ConnectionsProcess {
       case "supportedResources":
         return on((h) => h.supportedResources());
       case "configure":
-        return on((h) => h.configure(i.pattern, i.method, i.args ?? []));
+        return on((h) => h.configure(i.pattern, i.method, i.args ?? [], i.readsOnly === true));
       case "call":
         return on((h) =>
           h.call({ resource: i.resource, method: i.method, args: i.args ?? [], caller: i.caller }),

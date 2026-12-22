@@ -41,6 +41,7 @@ import { eventOriginOf, isBulkOperation, recordEventMessages } from "./automatio
 import { createTestSimulation, type TestSimulation } from "./automations/simulate.ts";
 import type { AutomationHost, AutomationQueueMessage, EventSink } from "./automations/types.ts";
 import type { BuildPreview } from "./build/copy.ts";
+import { isBuildOperation } from "./build/tools.ts";
 import { checkCarriedClock } from "./carried-clock.ts";
 import { clientState, inDatabaseScope } from "./client-scope.ts";
 import { contentGenerationWrites } from "./content/cache.ts";
@@ -137,6 +138,7 @@ import {
   type Permission,
   staffPrincipal,
 } from "./principals.ts";
+import { BUILD_OFF_MESSAGE, productHasBuild } from "./product.ts";
 import {
   addressBinding,
   addressCountKey,
@@ -887,6 +889,12 @@ async function invokeOnce<O extends AnyOperation>(
   if (op.toolOnly && !isOpenOutside(op) && !(ctx.actor === "extension" && ctx.extension?.tool)) {
     throw new UnknownOperationError(op.name);
   }
+  // Build is the product's to turn off (ADR 1420): then every `build.*` operation is refused here,
+  // for every caller, before its input is looked at. Saved views and dashboards (view.*,
+  // dashboard.*) are not Build's: a person and the Assistant call them as before.
+  if (isBuildOperation(op.name) && !productHasBuild()) {
+    throw new ForbiddenError(BUILD_OFF_MESSAGE, { rule: "product_build_off" });
+  }
   const parsed = op.input.safeParse(rawInput);
   // A staff account with a pack role (ADR 0436) may call only what the role lists. Read from the
   // account on every call, not from what the adapter resolved (beside the registry's own read,
@@ -1444,7 +1452,7 @@ async function invokeOnce<O extends AnyOperation>(
   if (op.neverQueued && decision === "review" && !ctx.approval) {
     const error = new GateDeniedError(
       `${op.name} would have to wait for approval here, and it cannot: a waiting call keeps its ` +
-        "input, and this one's input (a file of people) is never kept. Ask an admin to let a " +
+        "input, and this one's input is never kept. Ask an admin to let a " +
         "person run it without approval, or run it as a person whose calls do not wait.",
       { rule: "never_queued", operation: op.name, source: reviewSource },
     );

@@ -2295,6 +2295,44 @@ describe("the fourth review: what held (rules B, C, E, F)", () => {
     expect(cancels(id).map((c) => c.request.askKey)).toEqual(["cool-off-1"]);
   });
 
+  it("A10b: an ask still being made is not asked again: the second caller is a conflict and the provider hears once", async () => {
+    // The first call has written its ask and its answer is not in yet (what the second of two
+    // callers reads when the first's batch commits before it looks).
+    const { buyer, id } = await member("r4-race-in-flight");
+    await coolOff(buyer, id, day(2));
+    await rawSql.run(
+      "UPDATE core_subscription_cool_off SET call_outcome = NULL WHERE subscription_id = ?",
+      id,
+    );
+    const late = await refusal(run("subscription.coolOff", { id }, staff({ clock: day(2) })));
+    expect(late).toMatchObject({ code: "conflict", details: { reason: "asked" } });
+    expect((await refusal(coolOff(buyer, id, at(day(2)().toISOString(), 4 * 60_000)))).code).toBe(
+      "conflict",
+    );
+    expect(cancels(id).map((c) => c.request.askKey)).toEqual(["cool-off-1"]);
+    expect((await coolOffRow(id))?.ask_count).toBe(1);
+    // An answer that never came (the call died): after the sweep's wait a person may ask again.
+    await coolOff(buyer, id, at(day(2)().toISOString(), 6 * 60_000));
+    expect(cancels(id).map((c) => c.request.askKey)).toEqual(["cool-off-1", "cool-off-2"]);
+  });
+
+  it("A10c: two staff finishing a lapsed one at once: the second is a conflict and the provider hears once", async () => {
+    const { buyer, id } = await member("r4-race-finish");
+    gw.nextCancel = "pending";
+    await coolOff(buyer, id, day(3));
+    gw.providerReads.set(`fsub_${id}`, { ...read(id) });
+    await tick(at(START, 3 * DAY + DEADLINE_MS + 60_000));
+    expect((await coolOffRow(id))?.state).toBe("lapsed");
+    await run("subscription.coolOff", { id }, staff({ clock: day(12) }));
+    await rawSql.run(
+      "UPDATE core_subscription_cool_off SET finish_state = 'asked' WHERE subscription_id = ?",
+      id,
+    );
+    const late = await refusal(run("subscription.coolOff", { id }, staff({ clock: day(12) })));
+    expect(late).toMatchObject({ code: "conflict", details: { reason: "asked" } });
+    expect(cancels(id).map((c) => c.request.askKey)).toEqual(["cool-off-1", "cool-off-finish-2"]);
+  });
+
   it("A11: a customer's assistant cannot cool off", async () => {
     const { buyer, id } = await member("r4-cust-ai");
     await refusal(

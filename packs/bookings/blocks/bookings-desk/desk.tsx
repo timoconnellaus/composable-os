@@ -108,11 +108,12 @@ export function Desk({
       <ul className="grid gap-2">
         {day.data.classes.map((klass) => (
           <li key={klass.id} className="flex justify-between gap-4 rounded-md border p-2">
-            <span>
+            <span className="min-w-0">
               {klass.title ?? "Class"} · {classTime(klass)}
               {klass.staffOnly ? " · booked by staff" : ""}
             </span>
-            <span>
+            {/* Kept on one line: on a phone "12 booked" broke in two under a long class name. */}
+            <span className="shrink-0 whitespace-nowrap">
               {klass.booked} booked{klass.state === "scheduled" ? "" : ` · ${klass.state}`}
             </span>
           </li>
@@ -204,7 +205,8 @@ export function Desk({
             Paid at the desk (spends no membership or pass)
           </FieldLabel>
         </Field>
-        <Button type="submit" disabled={bookFor.isPending}>
+        {/* 44 high on a phone (U10): the desk books people in standing up. */}
+        <Button type="submit" className="max-md:h-11" disabled={bookFor.isPending}>
           {personId ? "Book them in" : "Book walk-in"}
         </Button>
         {message ? <p role="status">{message}</p> : null}
@@ -215,12 +217,18 @@ export function Desk({
                 key={person.id}
                 variant="outline"
                 type="button"
+                className="max-md:h-11"
                 onClick={() => submit(false, person.id)}
               >
                 Book {person.name}
               </Button>
             ))}
-            <Button variant="ghost" type="button" onClick={() => submit(true, null)}>
+            <Button
+              variant="ghost"
+              type="button"
+              className="max-md:h-11"
+              onClick={() => submit(true, null)}
+            >
               Someone new: book anyway
             </Button>
           </section>

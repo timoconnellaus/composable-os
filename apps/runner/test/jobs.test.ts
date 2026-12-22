@@ -436,6 +436,13 @@ describe("the job's stages and the host's facts (AC 1)", () => {
 });
 
 describe("visits and their crew (AC 2, 3, 4)", () => {
+  // The host joins the job's title and the pack's suffix as they are ("Smith kitchenvisit" before).
+  it('a visit booked with no title is named after its job: "Smith kitchen visit"', async () => {
+    const job = await newJob("Smith kitchen");
+    const visit = await newVisit(job.jobId, 9, 1);
+    expect((await get(VISIT, visit.visitId)).values.title).toBe("Smith kitchen visit");
+  });
+
   it("a visit booked with three crew moved by record.update moves all three; a clash refuses it whole naming the person", async () => {
     const job = await newJob("Three-person install");
     const visit = await newVisit(job.jobId, 3, 1, [crewA, crewB, crewC]);

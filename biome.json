@@ -35,6 +35,10 @@
   },
   "overrides": [
     {
+      "includes": ["packages/ui/src/components/option-card.tsx"],
+      "linter": { "rules": { "a11y": { "noLabelWithoutControl": "off" } } }
+    },
+    {
       "includes": [
         "blocks/web-*/**",
         "packs/ticketing/blocks/ticketing-events/**",
@@ -109,7 +113,8 @@
         "packs/jobs/blocks/jobs-native-parts/**",
         "packs/jobs/blocks/jobs-work-orders/**",
         "apps/screens/waiting/**",
-        "blocks/test/form-fields.dom.test.tsx"
+        "blocks/test/form-fields.dom.test.tsx",
+        "blocks/test/return-focus.dom.test.tsx"
       ],
       "linter": { "rules": { "correctness": { "noReactNativeRawText": "off" } } }
     },

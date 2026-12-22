@@ -181,25 +181,40 @@ export interface InboundContext {
   resourceByUrl(url: string): Promise<ResourceContext | null>;
 }
 
+/** A connect flow as the host hands it to `beginConnect`. */
+export interface ConnectFlow {
+  token: string;
+  mode: "connect" | "reconnect";
+  /**
+   * The `state` to send to a provider that calls back at the deployment's address, from the
+   * gatekeeper's own (`inner`: URL-safe, at most 400 characters). On a host of many clients it
+   * comes back named for the client and MACed (ADR 1600), and the host's door gives the
+   * gatekeeper's `inbound` its own state back; on a host of one business it is `inner` itself.
+   */
+  state(inner: string): Promise<string>;
+}
+
 /** A gatekeeper in the connections process. */
 export interface Gatekeeper {
   readonly vendor: string;
   describe(): VendorDescription;
   /**
    * Whether the deployment can offer it (its provider's settings are there); offered whenever
-   * left out.
+   * left out. `vars` are the client's; `processVars` the process's own, which hold the operator's
+   * provider app on a host of many clients (ADR 1600).
    */
-  offered?(vars: Readonly<Record<string, string | undefined>>): boolean;
+  offered?(
+    vars: Readonly<Record<string, string | undefined>>,
+    processVars?: Readonly<Record<string, string | undefined>>,
+  ): boolean;
   /** The TypeScript declarations agents code against. */
   types(): string;
   /**
    * Starts a connect (or reconnect) flow: the provider's page. `flow` is a one-time token the
    * host keeps the hash of; the gatekeeper's callback hands it back to `InboundContext.stage`.
+   * A state sent to a provider that calls back goes through `flow.state` first.
    */
-  beginConnect?(
-    account: AccountContext,
-    flow: { token: string; mode: "connect" | "reconnect" },
-  ): Promise<{ url: string }>;
+  beginConnect?(account: AccountContext, flow: ConnectFlow): Promise<{ url: string }>;
   /** Makes an auto-provisioned account (no OAuth). */
   provision?(account: AccountContext): Promise<void>;
   /** The connected account's label, or null when it is not connected. */
@@ -218,6 +233,12 @@ export interface Gatekeeper {
     options: { links?: Record<string, string> },
   ): Promise<void>;
   reject(context: ResourceContext, action: number): Promise<{ restart?: boolean } | undefined>;
+  /**
+   * The `configure` methods that only read (a picker's lookups): the ones connection.configureRead
+   * may call. Any other method saves something and goes through connection.configure, a write.
+   * Name a method here only if it changes nothing and returns no secret.
+   */
+  configureReads?: readonly string[];
   /** A resource picker's call (Settings, Integrations). */
   configure?(
     account: AccountContext,

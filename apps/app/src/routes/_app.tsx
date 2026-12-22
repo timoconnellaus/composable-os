@@ -103,6 +103,7 @@ export const Route = createFileRoute("/_app")({
       setupOpen,
       identityProvider,
       support,
+      build,
     } = await readSession(context.queryClient);
     if (!principal || !user) {
       throw redirect({ to: "/sign-in", search: { redirect: location.href } });
@@ -135,6 +136,7 @@ export const Route = createFileRoute("/_app")({
       identityProvider,
       support,
       isAdmin: user.role === "admin",
+      build,
     };
   },
   // The shell's reads, started before it renders: the menu, the screens and the objects every
@@ -216,7 +218,9 @@ function AssistantButton() {
       size="sm"
       className="relative"
       onClick={() => assistant.toggle()}
-      aria-label={unread ? `Ask AI, ${unread} unread` : "Ask AI"}
+      // The name holds the words shown, the shortcut too, so a person who says what they see is
+      // understood (WCAG 2.5.3).
+      aria-label={unread ? `Ask AI ⌘J, ${unread} unread` : "Ask AI ⌘J"}
       aria-expanded={assistant.open}
       aria-controls={assistant.open ? PANEL_ID : undefined}
       aria-keyshortcuts="Meta+J Control+J"
@@ -261,11 +265,12 @@ function SupportBanner() {
 
 /**
  * Build (stage 87, ADR 1090): the link to the builder, for the business's owner and admins
- * (`extensions:manage`). The frame draws it, not the product's menu, so no menu can remove it.
+ * (`extensions:manage`). The frame draws it, not the product's menu, so no menu can remove it;
+ * only the product can, whole (`build: false`, ADR 1420), and the session says so (`build`).
  */
 function BuildLink() {
-  const { isAdmin } = Route.useRouteContext();
-  if (!isAdmin) return null;
+  const { build } = Route.useRouteContext();
+  if (!build) return null;
   return (
     <Button variant="ghost" size="sm" asChild>
       <Link to="/build" data-testid="open-build">

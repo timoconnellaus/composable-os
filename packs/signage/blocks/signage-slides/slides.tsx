@@ -114,8 +114,11 @@ export function SlideLibrary({ signage }: { signage: SlideHooks }) {
   );
   const current = open?.id ? slides.find((s) => s.id === open.id) : undefined;
   return (
-    <section className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" aria-label="Slides">
-      <div className="grid content-start gap-3">
+    <section
+      className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+      aria-label="Slides"
+    >
+      <div className="grid grid-cols-1 content-start gap-3">
         <header className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-semibold">Slides</h2>
@@ -307,7 +310,9 @@ function SlideEditor({
 
   return (
     <Form
-      className="grid gap-4 rounded-md border p-4"
+      // One column that may shrink: the HTML box grows with its longest line (field-sizing), and a
+      // column sized by its content carried the whole page past a phone's right edge.
+      className="grid min-w-0 grid-cols-1 gap-4 rounded-md border p-4"
       onSubmit={submit}
       aria-label={slide ? `Change ${slide.title}` : "New slide"}
     >
