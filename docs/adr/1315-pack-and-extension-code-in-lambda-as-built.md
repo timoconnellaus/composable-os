@@ -153,6 +153,9 @@ environment was cold again after about a minute.
 - `cos fleet upgrade` publishes every client's function, so a deploy's time grows with the number
   of clients; `cos client add` takes the function's creation with it. Issue #920 is the way back to
   one function per fleet.
+  (2026-12-22: the issue's plan was checked against the code and AWS's documentation,
+  [`../research/lambda-tenant-isolation-check.md`](../research/lambda-tenant-isolation-check.md),
+  and the move is proposed, not agreed, as [stage 131](../stages/131-sandbox-tenant-isolation.md).)
 - A process per run costs a Node start, hidden by starting the next one ahead; a pack that kept
   state in module scope between runs no longer can, which ADR 0043 already told authors not to do.
 - A product repository's release names no checks image yet (stage 69 step 8, deviation 4), so its

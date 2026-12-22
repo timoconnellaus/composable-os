@@ -50,6 +50,15 @@ export {
   kitProducts,
 } from "./kit.ts";
 export {
+  isPlatformPageId,
+  PLATFORM_PAGE_IDS,
+  PLATFORM_PAGES,
+  type PlatformPage,
+  type PlatformPageId,
+  platformPagesOf,
+  platformProblems,
+} from "./platform-pages.ts";
+export {
   defineProduct,
   isProductTheme,
   itemRef,
