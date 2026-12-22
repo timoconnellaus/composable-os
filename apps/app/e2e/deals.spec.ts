@@ -24,7 +24,9 @@ async function choose(
   label: string,
   option: string,
 ) {
-  await scope.getByRole("combobox", { name: new RegExp(`^${label}( \\*)?$`) }).click();
+  await scope
+    .getByRole("combobox", { name: new RegExp(`^${label}( \\*| \\(optional\\))?$`) })
+    .click();
   await page.getByRole("option", { name: option, exact: true }).click();
 }
 
@@ -60,7 +62,7 @@ test("create a deal, move it through stages, and see it on both timelines", asyn
   await card.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Qualified needs Owner")).toBeVisible();
   // With an owner it moves.
-  await card.getByRole("combobox", { name: /^Owner$/ }).click();
+  await card.getByRole("combobox", { name: /^Owner( \(optional\))?$/ }).click();
   await page.getByRole("option").nth(1).click();
   await card.getByRole("button", { name: "Save" }).click();
   await expect(card.getByRole("button", { name: /Edit/ })).toBeVisible();
