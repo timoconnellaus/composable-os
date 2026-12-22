@@ -251,8 +251,12 @@ function Sidebar({
 function SidebarTrigger({
   className,
   onClick,
+  label = "Toggle Sidebar",
   ...props
-}: Omit<React.ComponentProps<typeof Button>, "variant" | "size">) {
+}: Omit<React.ComponentProps<typeof Button>, "variant" | "size"> & {
+  /** Not shadcn's: the button's name for a screen reader, in the product's own words. */
+  label?: string;
+}) {
   const { toggleSidebar } = useSidebar();
 
   return (
@@ -269,7 +273,7 @@ function SidebarTrigger({
       {...props}
     >
       <PanelLeftIcon />
-      <span className="sr-only">Toggle Sidebar</span>
+      <span className="sr-only">{label}</span>
     </Button>
   );
 }

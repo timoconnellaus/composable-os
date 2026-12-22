@@ -366,6 +366,9 @@ export function DataTableCell({
 export interface DataTableProps extends Omit<ComponentProps<"div">, "children"> {
   selectionBar?: ReactNode;
   selectable?: boolean;
+  checkboxProps?: Partial<ComponentProps<typeof Checkbox>> & {
+    [key: `data-${string}`]: string | undefined;
+  };
   heads?: ReactNode;
   rows?: ReactNode;
   className?: string;
@@ -374,6 +377,7 @@ export interface DataTableProps extends Omit<ComponentProps<"div">, "children"> 
 export function DataTable({
   selectionBar,
   selectable = true,
+  checkboxProps,
   heads,
   rows,
   className,
@@ -385,7 +389,7 @@ export function DataTable({
       <div className="flex items-center h-10.25 shrink-0 self-stretch border-b border-border">
         {selectable && (
           <div className="flex pl-4 items-center w-11 shrink-0 h-10">
-            <Checkbox className="w-4 shrink-0 h-4" />
+            <Checkbox className="w-4 shrink-0 h-4" {...checkboxProps} />
           </div>
         )}
         <div className="flex items-center min-w-0 flex-1">{heads}</div>
