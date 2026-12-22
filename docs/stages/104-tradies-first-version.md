@@ -147,7 +147,7 @@ missing. A screen counts as done only once it has been used in the running app.
 | The week by crew, the day by crew, the Book sheet and the Move sheet, as blocks | Part | Seen as pictures only, never in the running app |
 | The schedule as a place in the office's menu | Not done | Jobs declares no schedule screen. The week reads the roster as well as Jobs, and the staff app gives a screen only its own pack's hooks: the platform has to let a screen name the other packs it reads |
 | One Schedule page that joins them: week and day, "Book a visit" choosing the job, a visit pressed to move it, what was just booked with its undo | Not done | The blocks are separate parts today |
-| A new customer and job typed in by the office | Part | The general "New job" form works on the job list. The designed form (beside the page, with the shared name part) waits on pull request 964 |
+| A new customer and job typed in by the office | Not done | `enquire` makes all three and no screen calls it: the pack's client has no hook for it. The designed form (beside the page, with the shared name part) waits on pull request 964 |
 | The jobs waiting to be booked, where the office picks one | Part | `visitsToArrange` answers it; no screen shows it |
 | The tradie's day on the phone (`jobs-native-my-day`) | Part | The block is built and pictured. It has never run in a phone app |
 | A Tradies phone app a tradie signs in to | Not done | A client's phone app is made from the template in the product's repository; none exists for Tradies |
@@ -174,7 +174,7 @@ missing. A screen counts as done only once it has been used in the running app.
 | The Tradies product definition (its packs, menu, words, set-up records) | Not done | The private repository's (ADR 1180); nothing is written there |
 | A host for this business, deployed | Not done | In the private repository. Nothing goes to staging or live until the owner says so |
 | Each of its people given an account and a role | Not done | |
-| Its customers, sites and open jobs brought in from the system it uses now | Not done | No import for jobs exists; people and organisations have one |
+| Its customers, sites and open jobs brought in from the system it uses now | Not done | Nothing brings in customers, sites or jobs from another system yet |
 | Its parts list and opening stock for each place | Not done | Needs the Stock pack |
 | The phone app on each tradie's phone | Not done | Needs the app built and a way to hand it out |
 | Training: the office on the schedule, the crew on the phone, whoever counts on a stocktake | Not done | |
