@@ -65,7 +65,7 @@ Each kind has its own file, wired into `defineExtension` (Deals: the last keys o
    call declares `corePermission` (Daily checklists' `history`: `"checklists:write"`).
    A tool that exists to build or review the product and must never run on a live client
    declares `testOnly: true`: the host refuses it outside a test environment (local development,
-   a staging client), before it runs (Feedback, ADR 1325). A read that waits for something new (an
+   a staging client), before it runs (Feedback, ADR 1332). A read that waits for something new (an
    agent waiting for the next review comment) declares `waits: { until, maxSeconds, everySeconds }`
    and takes an optional `waitSeconds`: the host runs it again until the answer's `until` key is
    not empty or the time is up (at most 60 seconds), so the tool itself only reads once and never

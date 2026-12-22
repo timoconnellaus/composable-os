@@ -1,4 +1,4 @@
-// What is new in the review since the agent last looked (stage 98 step 4): x.feedback.commentWait
+// What is new in the review since the agent last looked (stage 105 step 4): x.feedback.commentWait
 // from the checkout's cursor, every page of it, with the reply behind each answer. Shared by
 // `cos review wait` and both hooks, so whichever looks first hands a change over and the others
 // do not repeat it. The cursor is saved by the caller, once the change has been handed over.
@@ -11,7 +11,7 @@ export const GET = "x.feedback.commentGet";
 export const MOVE = "x.feedback.commentMove";
 export const REPLY = "x.feedback.replyAdd";
 
-/** The longest one commentWait call waits (the host's limit, ADR 1325). */
+/** The longest one commentWait call waits (the host's limit, ADR 1332). */
 export const WAIT_SECONDS = 60;
 /** At most this many pages in one look: a backlog bigger than this comes on the next look. */
 const PAGES = 10;

@@ -465,7 +465,7 @@ export class Executor {
                       kind: "staff",
                       userId: input.caller.userId,
                       name: input.caller.name ?? "",
-                      // Who at the account asked (ADR 1325): to record, never to decide.
+                      // Who at the account asked (ADR 1332): to record, never to decide.
                       ...(input.caller.actor === "human" ||
                       input.caller.actor === "assistant" ||
                       input.caller.actor === "mcp"

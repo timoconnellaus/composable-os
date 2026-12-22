@@ -1,4 +1,4 @@
-// Review mode's states (stage 98): the mockups in .kim/mockups/platform/review/ draw ReviewView
+// Review mode's states (stage 105): the mockups in .kim/mockups/platform/review/ draw ReviewView
 // with each (design/mockups.json).
 
 import type { CommentRow } from "@composable-os/ui/components/review";

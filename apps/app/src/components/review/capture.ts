@@ -1,4 +1,4 @@
-// What a review comment keeps of the moments before it (stage 98): the last console errors and
+// What a review comment keeps of the moments before it (stage 105): the last console errors and
 // failed requests, 20 of each, kept in the browser from the first page on. Installed once, in the
 // browser only; nothing leaves the page until a comment is pinned.
 

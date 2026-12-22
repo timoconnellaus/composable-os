@@ -4684,7 +4684,7 @@
           "root": {
             "fields": {
               "chain": {
-                "description": "The names from the screen down to the pinned element (ADR 1320).",
+                "description": "The names from the screen down to the pinned element (ADR 1331).",
                 "max": 20,
                 "min": 1,
                 "of": {

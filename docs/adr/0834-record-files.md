@@ -104,9 +104,9 @@ shows.
 - A file name is text an uploader typed: shown to the note's readers, and to an AI on `staff`
   notes, never in the audit log, a notice or an error.
 
-## Amended 2026-12-16 (stage 98): a record file may belong to a record
+## Amended 2026-12-16 (stage 105): a record file may belong to a record
 
-A review comment keeps the picture taken when it was made (Feedback, ADR 1325). The picture is a
+A review comment keeps the picture taken when it was made (Feedback, ADR 1332). The picture is a
 record file, so a record file may now belong to an extension's record, not only to a note. The
 owner's decision: the file belongs to its record (the comment), and on a test environment only an
 agent may read a review picture.

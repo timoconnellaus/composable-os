@@ -1682,7 +1682,7 @@ packages/
                        deployment contract's reader and its JSON Schema (stage 70)
   create-composable-os/ `cos` (published as @composable-os/cli): the client-repo commands (create, init,
                        deploy, upgrade, add, diff) and the installer: cos install, upgrade / rollback / status,
-                       and cos ext check / test in a checkout; cos review (stage 98), the review
+                       and cos ext check / test in a checkout; cos review (stage 105), the review
                        comments as an MCP client acting as an agent, and its Claude Code hooks
   gatekeeper-configurator-ui/ the configurator authoring API (vendored from cloudflare-os, see
                        UPSTREAMS.md)

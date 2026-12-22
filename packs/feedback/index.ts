@@ -1,6 +1,6 @@
-// Feedback (stage 98 step 2; ADRs 1320 and 1325): review comments on the running app. A person
+// Feedback (stage 105 step 2; ADRs 1331 and 1332): review comments on the running app. A person
 // reviewing a screen points at what is wrong and says so; the comment keeps the element's names
-// (its chain from the screen down, ADR 1320), the screen's address, width, theme and platform, who
+// (its chain from the screen down, ADR 1331), the screen's address, width, theme and platform, who
 // made it, the console errors and failed requests just before, and a picture of the screen. An
 // agent reads it through the tools (over MCP, or `cos review`), replies, may ask a question, and
 // moves it on; the person marks it done or reopens it.
@@ -8,7 +8,7 @@
 // It is general: any business's product can be reviewed with it, and it knows nothing of what the
 // screens are about. It is for building the product, so every tool runs only on a test
 // environment (local development, a staging client): the host refuses each on a live one
-// (`testOnly`, ADR 1325).
+// (`testOnly`, ADR 1332).
 //
 // Everything that is a rule is the host's (ADR 0404):
 //   - a comment is open, seen, working on it, fixed or done (`states`, ADR 0425); fixed needs
@@ -148,7 +148,7 @@ export default defineExtension({
                   min: 1,
                   max: RECENT,
                   of: { type: "text", min: 1, max: 200 },
-                  description: "The names from the screen down to the pinned element (ADR 1320).",
+                  description: "The names from the screen down to the pinned element (ADR 1331).",
                 },
                 pin: {
                   type: "object",

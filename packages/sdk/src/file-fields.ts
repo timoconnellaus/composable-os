@@ -5,7 +5,7 @@
 // host's side is packages/core/src/records/record-files.ts.
 import type { ExtensionManifest, FieldManifest } from "./manifest.ts";
 
-/** Where an agent may read a file field's bytes: on a test environment only (ADR 1325). */
+/** Where an agent may read a file field's bytes: on a test environment only (ADR 1332). */
 export const FILE_AGENT_READS = ["testEnvironment"] as const;
 export type FileAgentReads = (typeof FILE_AGENT_READS)[number];
 

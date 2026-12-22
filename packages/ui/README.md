@@ -99,7 +99,7 @@ A generated part's own element takes the rest of its element's props (an `id`, a
 the link component in its `link` prop (the app gives its router's; an anchor without), so nothing
 here imports a router.
 
-An element's name (ADR 1320, `data-cos="kind:key"`) is passed through to a part's own element
+An element's name (ADR 1331, `data-cos="kind:key"`) is passed through to a part's own element
 untouched, as its other props are: the screens that draw from metadata write it with `named`
 (`src/lib/cos-name.ts`: `named("field", "bookings.series.staffMember")`), and `nameChain` reads
 an element's chain of names, the screen first. A part never writes a name of its own; it writes

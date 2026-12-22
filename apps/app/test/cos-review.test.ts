@@ -1,9 +1,9 @@
-// `cos review`'s connection to the host (stage 98 step 4), against the real /mcp and its OAuth
+// `cos review`'s connection to the host (stage 105 step 4), against the real /mcp and its OAuth
 // provider: the CLI's own client (packages/create-composable-os/src/review) finds the endpoints,
 // registers, has the person allow it on the consent page, exchanges the code, calls an operation
 // through call_operation and renews its tokens. What it shows: a call made this way is the agent's
 // (actor `mcp` in the audit log), never the person's own, so the Feedback pack records its replies
-// as an agent's and refuses it commentDone (ADR 1325).
+// as an agent's and refuses it commentDone (ADR 1332).
 import { beforeAll, describe, expect, it } from "vitest";
 import { agentHost } from "../../../packages/create-composable-os/src/review/connection.ts";
 import {

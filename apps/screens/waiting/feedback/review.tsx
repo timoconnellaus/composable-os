@@ -1,4 +1,4 @@
-// Review mode on the web (stage 98): drawn over a sample page of the gym's Weekly classes, with the
+// Review mode on the web (stage 105): drawn over a sample page of the gym's Weekly classes, with the
 // New weekly class dialog open where a comment is being made. The page under review is sample
 // content; what is designed here is review mode: the toggle, the outline and name, the comment
 // box, the pins and the side panel (the shared parts' review.tsx; ReviewTarget, below, only places
