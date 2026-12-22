@@ -325,6 +325,7 @@
         "record.get",
         "record.list",
         "screens.mine",
+        "settings.timezone",
         "today.get",
         "today.rows",
         "x.dailychecks.day",
