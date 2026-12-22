@@ -943,6 +943,26 @@ export const removeCrew = defineTool({
 
 // --- Visits to arrange ---------------------------------------------------------------------------
 
+/** Every record a list answers, a page at a time, up to `cap`. */
+async function listAll(
+  ctx: ExtensionContext,
+  input: Record<string, unknown>,
+  cap = 1000,
+): Promise<HostRecord[]> {
+  const items: HostRecord[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await ctx.ops.call<Page>("record.list", {
+      ...input,
+      limit: 200,
+      ...(cursor ? { cursor } : {}),
+    });
+    items.push(...page.items);
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor && items.length < cap);
+  return items;
+}
+
 /** How far ahead a booked visit with nobody on it is listed. */
 const TO_MOVE_DAYS = 60;
 
@@ -951,7 +971,7 @@ export const visitsToArrange = defineTool({
     "What the office still has to book. toMove: booked visits in the next 60 days with nobody " +
     "on them (their crew was taken off, or is away), soonest first. toArrange: open jobs at a " +
     "site with no visit booked, on the way, on site or done, oldest first; missed says the " +
-    "last visit was missed, accepted that the customer has accepted the work. At most 200 of " +
+    "last visit was missed, accepted that the customer has accepted the work. At most 199 of " +
     "each (truncated says when there were more). Read-only.",
   input: z.object({}),
   output: z.object({
@@ -985,7 +1005,8 @@ export const visitsToArrange = defineTool({
   permission: SCHEDULE,
   async handler(_input, ctx) {
     staffOf(ctx);
-    const LIMIT = 200;
+    // One more than is shown says there were more; a list answers 200 at most.
+    const LIMIT = 199;
     const now = Date.now();
     const [jobs, upcoming] = await Promise.all([
       ctx.ops.call<Page>("record.list", {
@@ -1014,15 +1035,14 @@ export const visitsToArrange = defineTool({
     const atSite = jobs.items.slice(0, LIMIT).filter((job) => text(job.values.site));
     const [visits, places] = await Promise.all([
       atSite.length
-        ? ctx.ops.call<Page>("record.list", {
+        ? listAll(ctx, {
             object: VISIT,
             filter: { field: "job", op: "in", value: atSite.map((job) => job.id) },
             sort: { field: "starts", direction: "asc" },
-            limit: 1000,
           })
-        : { items: [] },
+        : [],
       upcoming.items.length
-        ? ctx.ops.call<Page>("record.list", {
+        ? listAll(ctx, {
             object: PLACE,
             filter: {
               and: [
@@ -1030,15 +1050,14 @@ export const visitsToArrange = defineTool({
                 { field: "state", op: "eq", value: "booked" },
               ],
             },
-            limit: 1000,
           })
-        : { items: [] },
+        : [],
     ]);
-    const staffed = new Set(places.items.map((p) => text(p.values.visit)));
+    const staffed = new Set(places.map((p) => text(p.values.visit)));
     // Each job's visits in time order: any that is live or done means it needs no arranging.
     const held = new Set<string>();
     const lastState = new Map<string, string | null>();
-    for (const visit of visits.items) {
+    for (const visit of visits) {
       const job = text(visit.values.job);
       const state = text(visit.values.state);
       if (!job) continue;

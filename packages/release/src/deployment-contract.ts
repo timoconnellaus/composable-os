@@ -70,6 +70,14 @@ export function fleetNetwork(name: string): string {
   return `cos-${name}`;
 }
 
+/** The longest name Lambda gives a function. */
+const LAMBDA_FUNCTION_NAME_MAX = 64;
+/**
+ * The longest client id: `CLIENT_ID_LENGTH.max` of `@composable-os/db/registry`, written again
+ * because the contract is read without the registry's modules. A test holds the two equal.
+ */
+export const CLIENT_ID_MAX = 30;
+
 /** A client's sandbox function (stage 69 decision 13): `<prefix>-<client>`. */
 export function sandboxFunctionName(
   deployment: Pick<Deployment, "sandbox">,
@@ -364,6 +372,19 @@ export function parseDeployment(value: string, options: ReadDeploymentOptions): 
   if (!deployment.sandbox.functionPrefix.startsWith(options.name)) {
     problems.push(
       `sandbox.functionPrefix must start with the fleet's name ${options.name} (got ${deployment.sandbox.functionPrefix})`,
+    );
+  }
+  // A Lambda function's name is 64 characters at most, and any client id may follow the prefix.
+  const longestPrefix = LAMBDA_FUNCTION_NAME_MAX - 1 - CLIENT_ID_MAX;
+  if (deployment.sandbox.functionPrefix.length > longestPrefix) {
+    problems.push(
+      `sandbox.functionPrefix must be ${longestPrefix} characters at most, so that <functionPrefix>-<client> is a Lambda function name for the longest client id (got ${deployment.sandbox.functionPrefix.length})`,
+    );
+  }
+  // The host may invoke <functionPrefix>-*: a checks function under it would be a client's name.
+  if (deployment.checks.functionName.startsWith(`${deployment.sandbox.functionPrefix}-`)) {
+    problems.push(
+      `checks.functionName must not start with ${deployment.sandbox.functionPrefix}-: that is where each client's sandbox function is named (got ${deployment.checks.functionName})`,
     );
   }
   if (deployment.image.repository === deployment.checks.repository) {
