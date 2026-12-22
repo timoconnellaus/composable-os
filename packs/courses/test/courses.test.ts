@@ -6,6 +6,7 @@
 import { redactDocument, validateDocument } from "@composable-os/sdk";
 import { createTestHost, type TestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
+import { salesOutline } from "../../programs/online.ts";
 import { levelName } from "../client/index.ts";
 import courses from "../index.ts";
 import {
@@ -669,5 +670,42 @@ describe("the tools", () => {
     expect(assigned).toEqual([
       expect.objectContaining({ programId: "rec_program", personId: "per_student" }),
     ]);
+  });
+});
+
+describe("the outline Programs writes for a program's sales page (stage 101)", () => {
+  it("is an outline a course accepts, the session to try with what it holds", () => {
+    const layout = {
+      weeks: [
+        {
+          sessions: [
+            {
+              name: "Pull",
+              day: 1,
+              blocks: [
+                {
+                  label: "A",
+                  items: [
+                    {
+                      kind: "all",
+                      label: "A1",
+                      exercises: [{ exercise: "ex_row", sets: [{ kind: "reps", reps: 8 }] }],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    } as unknown as Parameters<typeof salesOutline>[1];
+    const outline = salesOutline("prog_1", layout, {
+      exerciseName: () => "Ring row",
+      weekWord: (n) => `Week ${n}`,
+      sessionWord: (n) => `Session ${n}`,
+      preview: "w1-s1",
+    });
+    expect(outline.sections[0]?.lessons[0]?.sample).toContain("Ring row");
+    expect(validateDocument(OUTLINE_SCHEMA, outline, { maxBytes: 524_288 }).ok).toBe(true);
   });
 });

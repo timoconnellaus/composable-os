@@ -849,6 +849,132 @@ describe("progress and session lessons (criteria 8 and 9)", () => {
   });
 });
 
+describe("reviews and the sales page's words (stage 101, ADR 1360)", () => {
+  interface Page {
+    forSale: boolean;
+    sale: { whoFor: string | null; byTheEnd: string[]; coachName: string | null };
+    reviews: { id: string; by: string; stars: number; words: string | null }[];
+  }
+  const page = async (ctx: OutsideInvocationContext) => {
+    const slug = (
+      await run<{ values: { slug: string } }>(
+        "record.get",
+        { object: COURSE, id: courseId },
+        staff(admin),
+      )
+    ).values.slug;
+    return run<Page>("x.courses.course", { slug }, ctx);
+  };
+
+  it("only someone who has done a third of it writes one, once, under their first name; the gym shows and hides it", async () => {
+    const writer = await newCustomer(staff(admin), "reviewer", {
+      domain: "students.test",
+      givenName: "Priya",
+    });
+    const me = as(writer.principal);
+    const mine = () =>
+      run<{ mayWrite: boolean; mine: { id: string; hidden: boolean } | null }>(
+        "x.courses.reviews",
+        { courseId },
+        me,
+      );
+    const write = () =>
+      run<{ id: string; by: string }>(
+        "x.courses.reviewWrite",
+        { courseId, stars: 4, words: "Six weeks and my first full lever." },
+        me,
+      );
+
+    // Without the course: nothing to review, and the write is the host's not-found.
+    expect(await mine()).toEqual({ mayWrite: false, mine: null });
+    expect(await refusal(write())).toMatchObject(GONE);
+
+    await run(
+      "x.courses.enrol",
+      { personId: writer.principal.personId, courseId, reason: "Testing reviews" },
+      staff(admin),
+    );
+    // Holding it is not enough: one lesson is under a third.
+    await run("x.courses.progress", { courseId, lessonKey: "wrists", state: "done" }, me);
+    expect((await mine()).mayWrite).toBe(false);
+    expect(await refusal(write())).toMatchObject({ inner: "forbidden" });
+    await run("x.courses.progress", { courseId, lessonKey: "read", state: "done" }, me);
+    expect((await mine()).mayWrite).toBe(true);
+
+    const made = await write();
+    expect(made.by).toBe("Priya");
+    expect(await mine()).toMatchObject({ mayWrite: false, mine: { id: made.id, hidden: false } });
+    // One each.
+    expect(await refusal(write())).toMatchObject({ inner: "conflict" });
+
+    // Nothing shows until the gym turns reviews on for the course: no heading, no samples.
+    expect((await page(guest)).reviews).toEqual([]);
+    await run(
+      "record.update",
+      {
+        object: COURSE,
+        id: courseId,
+        values: {
+          showReviews: true,
+          whoFor: "Anyone with a pull-up bar",
+          byTheEnd: "Hold a tuck lever\nHang for a minute",
+          coachName: "Sam",
+        },
+      },
+      staff(admin),
+    );
+    const shown = await page(guest);
+    expect(shown.reviews).toEqual([
+      { id: made.id, by: "Priya", stars: 4, words: "Six weeks and my first full lever." },
+    ]);
+    // The page's words are read at once, by anyone.
+    expect(shown.sale).toMatchObject({
+      whoFor: "Anyone with a pull-up bar",
+      byTheEnd: ["Hold a tuck lever", "Hang for a minute"],
+      coachName: "Sam",
+    });
+    // Another member reads it too, and cannot change it.
+    const other = await createCustomer("review-reader");
+    expect((await page(as(other.principal))).reviews).toHaveLength(1);
+    expect(
+      await refusal(
+        run("my.update", { object: "courses.review", id: made.id, values: { stars: 1 } }, me),
+      ),
+    ).toBeTruthy();
+
+    // The gym hides it: gone for everyone, and its writer still reads their own.
+    await run(
+      "record.update",
+      { object: "courses.review", id: made.id, values: { status: "hidden" } },
+      staff(admin),
+    );
+    expect((await page(guest)).reviews).toEqual([]);
+    expect((await mine()).mine).toMatchObject({ id: made.id, hidden: true });
+  });
+
+  it("a course whose sale has closed is not bought on its own; the host refuses the order", async () => {
+    expect((await page(guest)).forSale).toBe(true);
+    await run(
+      "record.update",
+      {
+        object: COURSE,
+        id: courseId,
+        values: { onSaleUntil: new Date(Date.now() - 2 * 86_400_000).toISOString() },
+      },
+      staff(admin),
+    );
+    expect((await page(guest)).forSale).toBe(false);
+    const buyer = await createCustomer("late-buyer");
+    expect(await refusal(run("x.courses.buy", { courseId }, as(buyer.principal)))).toBeTruthy();
+    await run(
+      "record.update",
+      { object: COURSE, id: courseId, values: { onSaleUntil: null } },
+      staff(admin),
+    );
+    expect((await page(guest)).forSale).toBe(true);
+  });
+});
+
 describe("one extension calling another's tool (ADR 0478)", () => {
   it("is refused unless the caller declares it, and runs under the called extension's own permissions", async () => {
     const row = await rawSql.first<{

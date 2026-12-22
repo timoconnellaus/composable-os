@@ -831,6 +831,8 @@
     "packages/ui/src/components/week.tsx#WeekHead": "the trade file's part (design/apps/trade.figcraft), not the library's",
     "packages/ui/src/components/weekly-times.tsx#WeekdayButtons": "built from the shared parts and tried in the click-through (.kim/mockups/gym/classes-changes); the design library no longer draws new parts (2026-12-15)",
     "packages/ui/src/components/weekly-times.tsx#WeeklyTimes": "built from the shared parts and tried in the click-through (.kim/mockups/gym/classes-changes); the design library no longer draws new parts (2026-12-15)",
-    "packages/ui/src/components/field.tsx#FieldNeed": "the grey word after a label (screen standard E2, the owner, 2026-12-22); drawn inside a field's label, not a part of its own in the library"
+    "packages/ui/src/components/field.tsx#FieldNeed": "the grey word after a label (screen standard E2, the owner, 2026-12-22); drawn inside a field's label, not a part of its own in the library",
+    "packages/ui/src/components/sale-page.tsx#SalePage": "agreed as an HTML mock-up (.kim/mockups/gym/online-programs, the owner, 2026-12-22), not drawn in the library (stage 101, ADR 1360)",
+    "packages/ui/src/components/sale-page.tsx#SalePageStars": "agreed as an HTML mock-up (.kim/mockups/gym/online-programs, the owner, 2026-12-22), not drawn in the library (stage 101, ADR 1360)"
   }
 }
