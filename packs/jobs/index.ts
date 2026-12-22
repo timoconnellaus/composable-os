@@ -1174,5 +1174,24 @@ export default defineExtension({
       place: { key: "jobs", order: 5 },
       opens: ["jobSummary"],
     },
+    // The office's texts with customers and tenants, and the page its saved messages are edited
+    // on (stage 98 step 5, ADR 1320): the shared conversation block. The host decides who reads
+    // and sends (`texts:read`, `texts:send`: admins and members).
+    texts: {
+      label: "Texts",
+      block: "jobs-texts",
+      export: "JobsTexts",
+      width: "wide",
+      place: { key: "jobs", order: 6 },
+      opens: ["jobSummary"],
+    },
+    savedMessages: {
+      label: "Saved messages",
+      block: "jobs-texts",
+      export: "JobsSavedMessages",
+      width: "standard",
+      place: { key: "jobs", order: 90 },
+      opens: ["jobSummary"],
+    },
   },
 });

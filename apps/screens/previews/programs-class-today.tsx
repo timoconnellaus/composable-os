@@ -10,6 +10,7 @@ import { classToday, classTypes, sessionGet } from "./data/programs.ts";
 const programs = createProgramsHooks(
   react,
   fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, {
+    "settings.timezone": { timezone: "Australia/Sydney", chosen: true },
     "record.list": classTypes,
     "x.programs.classToday": classToday,
     "x.programs.sessionGet": sessionGet,

@@ -14,6 +14,8 @@
 // - A STOP (the gatekeeper's verified reply) stops every text to the number, on any Person: the
 //   next is `stopped`. START lifts it. Numbers are kept only as salted hashes, on the consent
 //   register's suppression list (contact/suppression.ts, ADR 0675).
+// - The person's history (ADR 1320, texts/history.ts): a claimed text is written to it when it is
+//   settled, a receipt moves it on, and every reply is stored on the person its number matches.
 import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { registerRefusal } from "../contact/decide.ts";
@@ -22,6 +24,7 @@ import { newId } from "../ids.ts";
 import type { IntegrationRuntime } from "../integrations/runtime.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { isTimezone } from "../settings.ts";
+import { recordReceivedText, recordSentText, settleSentText } from "../texts/history.ts";
 import { loadRoutineMailSettings, routineKinds } from "./index.ts";
 import { PRIMARY_PHONE, phoneDigits, phoneField, valueHash } from "./marks.ts";
 import { mobileInCountries } from "./numbers.ts";
@@ -149,7 +152,7 @@ export async function textReach(db: Db, personId: string): Promise<Reached> {
  * (null: no limit, for a HELP answer the provider already sent). One statement decides, so two
  * runs cannot pass the limit together. Returns the spend after it, or null when it would pass.
  */
-async function reserveSpend(
+export async function reserveSpend(
   db: Db,
   month: string,
   segments: number,
@@ -175,7 +178,13 @@ async function reserveSpend(
   return row ? Number(row.estimated_minor) : null;
 }
 
-async function refundSpend(db: Db, month: string, segments: number, cost: number, now: string) {
+export async function refundSpend(
+  db: Db,
+  month: string,
+  segments: number,
+  cost: number,
+  now: string,
+) {
   await db
     .updateTable("core_text_spend")
     .set({
@@ -282,6 +291,17 @@ export interface RoutineTextRow {
   spend: { month: string; segments: number; cost: number };
   /** The state to go back to when it does not go now: `ready`, or `held` (a person's). */
   from: "ready" | "held";
+  /** Whose history it is written to (ADR 1320); null when the row names no person. */
+  personId: string | null;
+  /** The message kind's name, shown under the text in the chat. */
+  label: string;
+  /**
+   * What sent it, for the history: `follow_up` when the kind's purpose is a follow-up or news
+   * and offers, else `program` (a message about something booked or paid for).
+   */
+  source: "follow_up" | "program";
+  /** The salted hash of the number, as the row's key holds it. */
+  numberHash: string;
 }
 
 export type ClaimedText =
@@ -400,6 +420,10 @@ export async function claimRoutineText(
       business,
       spend,
       from,
+      personId: row.recipient_person_id,
+      label: kind.spec.label,
+      source: (kind.spec.purpose ?? "account") === "account" ? "program" : "follow_up",
+      numberHash: key,
     },
   });
   if (stale) {
@@ -526,6 +550,40 @@ export async function settleRoutineText(
   if (refund) {
     await refundSpend(db, row.spend.month, row.spend.segments, row.spend.cost, now);
   }
+  // The person's history (ADR 1320): a text that went, one waiting for a person's yes, and one
+  // that failed after it was claimed. One handed back or turned down was sent to nobody.
+  if (row.personId && row.numberHash && outcome.status !== "back" && outcome.status !== "denied") {
+    try {
+      await recordSentText(
+        db,
+        {
+          personId: row.personId,
+          body: row.text,
+          source: row.source,
+          sourceRef: row.automationId ?? row.kind,
+          sourceLabel: row.label,
+          status:
+            outcome.status === "sent"
+              ? "sent"
+              : outcome.status === "waiting"
+                ? "scheduled"
+                : "failed",
+          error: outcome.status === "failed" ? outcome.error : null,
+          segments: row.spend.segments,
+          costMinor: refund ? null : row.spend.cost,
+          numberHash: row.numberHash,
+          externalKey: `routine:${row.id}`,
+          occurredAt: now,
+        },
+        now,
+      );
+    } catch (error) {
+      // The text's own outcome is recorded below whatever became of its copy in the history.
+      console.warn(
+        `text history: routine text ${row.id} not written: ${error instanceof Error ? error.message : error}`,
+      );
+    }
+  }
   if (outcome.status === "back") {
     await db
       .updateTable("core_routine_mail")
@@ -573,7 +631,12 @@ export type TextGatekeeperEvent =
   | {
       kind: "reply";
       from: string;
-      keyword: "stop" | "start" | "help";
+      /** STOP, START or HELP; null for any other reply (ADR 1320 decision 5). */
+      keyword: "stop" | "start" | "help" | null;
+      /** The reply's words. Absent from a gatekeeper older than stage 98. */
+      body: string | null;
+      /** The gatekeeper's id for the delivery: the history stores it once. */
+      eventId: string | null;
       at: string;
       answeredSegments?: number;
     };
@@ -600,11 +663,20 @@ function parseEvent(input: unknown): TextGatekeeperEvent | null {
   }
   if (e.kind === "reply") {
     if (typeof e.from !== "string" || !/^\+[1-9]\d{7,14}$/.test(e.from)) return null;
-    if (e.keyword !== "stop" && e.keyword !== "start" && e.keyword !== "help") return null;
+    const keyword =
+      e.keyword === "stop" || e.keyword === "start" || e.keyword === "help" ? e.keyword : null;
+    const body = typeof e.body === "string" && e.body.trim() ? e.body : null;
+    // Neither a keyword nor words: nothing to apply or keep.
+    if (!keyword && !body) return null;
     return {
       kind: "reply",
       from: e.from,
-      keyword: e.keyword,
+      keyword,
+      body,
+      eventId:
+        typeof e.eventId === "string" && e.eventId
+          ? `${typeof e.provider === "string" ? e.provider : "text"}:${e.eventId}`.slice(0, 250)
+          : null,
       at,
       ...(Number.isSafeInteger(e.answeredSegments) && (e.answeredSegments as number) > 0
         ? { answeredSegments: e.answeredSegments as number }
@@ -624,10 +696,27 @@ export async function applyTextEvent(
   db: Db,
   input: unknown,
   now = new Date().toISOString(),
-): Promise<"delivered" | "failed" | "stopped" | "started" | "help" | "ignored"> {
+): Promise<"delivered" | "failed" | "stopped" | "started" | "help" | "received" | "ignored"> {
   const event = parseEvent(input);
   if (!event) return "ignored";
   if (event.kind === "receipt") {
+    // The person's history first (ADR 1320): a routine text's copy and a staff member's text are
+    // both found by the key the text was sent with.
+    if (event.ref) {
+      await settleSentText(
+        db,
+        event.ref,
+        event.status === "delivered"
+          ? { status: "delivered", at: event.at, providerRef: event.providerRef }
+          : {
+              status: "failed",
+              error: "the provider could not deliver it",
+              providerRef: event.providerRef,
+            },
+        now,
+      );
+    }
+    if (event.ref?.startsWith("staff:")) return event.status;
     const id = event.ref?.startsWith("routine:") ? event.ref.slice("routine:".length) : null;
     if (!id) return "ignored";
     const row = await db
@@ -662,6 +751,22 @@ export async function applyTextEvent(
     }
     return event.status;
   }
+  // Kept on the person it is matched to, a keyword included, so the chat shows why texts stopped.
+  // Stored once per delivery; the keyword below is applied every time, which changes nothing.
+  if (event.eventId) {
+    await recordReceivedText(
+      db,
+      {
+        from: event.from,
+        body: event.body ?? (event.keyword ? event.keyword.toUpperCase() : ""),
+        at: event.at,
+        eventKey: event.eventId,
+        keyword: event.keyword,
+      },
+      now,
+    );
+  }
+  if (!event.keyword) return event.eventId ? "received" : "ignored";
   const hash = await numberHash(db, event.from);
   if (event.keyword === "stop") {
     await suppress(db, "text", hash, "stop_reply", event.at);

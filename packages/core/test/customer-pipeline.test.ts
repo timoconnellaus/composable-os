@@ -130,6 +130,9 @@ describe("default closed (criterion 1)", () => {
       "me.contact.choices",
       "me.contact.setChoices",
       "me.deleteAccount",
+      // Stage 56 step 5 (ADR 1730): what the business shared with the caller, by the seam's rule.
+      "me.documents.get",
+      "me.documents.list",
       // Stage 48 (ADR 0712): changing their own sign-in address.
       "me.email.change",
       "me.email.confirm",
@@ -170,6 +173,8 @@ describe("default closed (criterion 1)", () => {
       "quote.decline",
       // Stage 35 step 8 (ADR 1640): the quote read by its link, without an account.
       "quote.view",
+      // Stage 100 (ADR 0402, amended 2026-12-22): the organisation's time zone alone, its day.
+      "settings.timezone",
       // Stage 37 step 1 (ADR 0680): whether a thing in stock can be bought, by its `show`.
       "stock.get",
       // Stage 32a (ADR 0485): a payer starts, reads, cancels and resumes their own
@@ -185,6 +190,8 @@ describe("default closed (criterion 1)", () => {
       "subscription.list",
       // Stage 32a step 4 (ADR 0491): a customer's own continuation offers.
       "subscription.offer.mine",
+      // ADR 1750: a payer reads their own paid periods and a failing payment.
+      "subscription.payments",
       "subscription.portal",
       "subscription.resume",
       "subscription.start",
@@ -572,6 +579,9 @@ describe("the closed handler context (ADR 0413)", () => {
       "me.contact.choices",
       "me.contact.setChoices",
       "me.deleteAccount",
+      // Stage 56 step 5 (ADR 1730): what the business shared with the caller, by the seam's rule.
+      "me.documents.get",
+      "me.documents.list",
       // Stage 48 (ADR 0712): the account's address change, its sessions and the Person's emails.
       "me.email.change",
       "me.email.confirm",
@@ -620,6 +630,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // A picture of the library for a slide (issue #851), read org-wide as media.serve reads it.
       "screen.picture",
       "screen.select",
+      // Stage 100 (ADR 0402, amended 2026-12-22): one row of core_settings, the time zone.
+      "settings.timezone",
       // Stage 49 step 4 (ADR 0763): free times read open hours, time off and the time and room
       // claims, core tables, and answer only when someone is free.
       "staffing.free",
@@ -634,6 +646,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "subscription.coolingOff",
       "subscription.coolOff",
       "subscription.offer.mine",
+      // ADR 1750: a payer reads their own paid periods and a failing payment.
+      "subscription.payments",
       "subscription.portal",
       "subscription.resume",
       "subscription.start",

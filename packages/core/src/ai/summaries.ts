@@ -8,8 +8,10 @@
 // request (a button, or a batch for the visible part of a timeline), never per keystroke.
 // Private activities are never summarised or used as input; synced email bodies are read from R2
 // only when their mailbox shares full content.
+
 import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
+import { sha256Hex } from "../digest.ts";
 import { NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { notInPrivateConversation } from "../inbox/index.ts";
@@ -51,14 +53,9 @@ const MAX_FACT_CHARS = 600;
 const fact = (text: string) => `- ${text.replace(/\s+/g, " ").trim().slice(0, MAX_FACT_CHARS)}`;
 const day = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : "");
 
-async function sha256(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
 /** The hash that decides freshness: kind, model and the exact facts. */
 export function summaryHash(input: SummaryInput, model: string): Promise<string> {
-  return sha256(JSON.stringify([input.kind, model, input.facts]));
+  return sha256Hex(JSON.stringify([input.kind, model, input.facts]));
 }
 
 /** Display titles of records, keyed by id (core objects and extension objects with a title). */

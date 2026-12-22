@@ -10,9 +10,10 @@ import { gatekeeperBaseUrl, isCallbackHostname, isCallbackRequest } from "../src
 import { ENV_NAMES } from "../src/client-env-names.ts";
 import { ClientDirectory, envNameUse } from "../src/client-environment.ts";
 import { buildClientEnvironment, withLoopbackRedirects } from "../src/client-environment-build.ts";
+import { base64url, toHex as hex } from "../src/digest.ts";
 import type { CrmDb } from "../src/handle.ts";
 import type { ClientId, ClientRecord } from "../src/registry.ts";
-import { base64url, hex, SEALING_SUITE } from "../src/registry-hpke.ts";
+import { SEALING_SUITE } from "../src/registry-hpke.ts";
 import * as sealingModule from "../src/registry-sealing.ts";
 import {
   DERIVED_SECRETS,

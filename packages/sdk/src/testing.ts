@@ -31,6 +31,11 @@ import {
 import { DEFAULT_WAIT_TIMEOUT, NOTIFY_OPERATION } from "./automation-check.ts";
 import { type AiModule, type Extension, GATEKEEPER_MODULES, type StartedBy } from "./contract.ts";
 import { validateDocument } from "./document.ts";
+import {
+  type DocumentRuleSpec,
+  documentRuleApplies,
+  documentRuleFaults,
+} from "./document-rules.ts";
 import type { ExtensionManifest, ManifestIssue, ValidateOptions } from "./manifest.ts";
 import { CORE_OBJECT_NAMES, toManifest, validateManifest } from "./manifest.ts";
 import { automationOf, mergeParts } from "./parts.ts";
@@ -78,7 +83,15 @@ export interface TestHostOptions {
    * so a pack's test checks which kind, record, message and values it asked for.
    */
   routineMail?: (send: RoutineSendInput) => RoutineSendResult | Promise<RoutineSendResult>;
+  /**
+   * Whether this host is a test environment (local development, a staging client: ADR 1332).
+   * Default true; false refuses every `testOnly` tool, as a live host does.
+   */
+  testEnvironment?: boolean;
 }
+
+/** Who at a staff account calls a tool in `runTool` (ADR 1332); default `human`. */
+export type TestActor = "human" | "assistant" | "mcp" | "automation" | "extension";
 
 /** A routine email an automation asked the host to send (`ctx.routineMail.send`). */
 export interface RoutineSend extends RoutineSendInput {
@@ -170,7 +183,11 @@ export interface TestHost {
    * Runs a tool like the host does: input and output validated, ctx from in-memory modules.
    * `caller` is who started it (`ctx.caller`, ADR 0436); default the staff user `usr_admin`.
    */
-  runTool<T = unknown>(tool: string, input: unknown, options?: { caller?: StartedBy }): Promise<T>;
+  runTool<T = unknown>(
+    tool: string,
+    input: unknown,
+    options?: { caller?: StartedBy; actor?: TestActor },
+  ): Promise<T>;
   /**
    * What the last `runTool` watched (`ctx.live.watch`, ADR 1030), `[object, field, value]` each,
    * checked as the host checks them: the tool declares `live: true` and the field is in the
@@ -199,9 +216,33 @@ export interface TestHost {
    * Refused outside the object's `publishable.publishIn` states. Returns the version's number.
    */
   publish(object: string, id: string): number;
+  /**
+   * A record file a person uploaded (`POST /api/files`, ADR 0834), waiting to be attached: what a
+   * file field's value names. `by` is the uploader (default `usr_admin`). Written into a file field
+   * by a tool that person called, the host attaches it to the record; anyone else's, one attached
+   * already, or an unknown id is refused, as the host refuses them. Returns its id.
+   */
+  upload(options?: {
+    by?: string;
+    type?: "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
+  }): string;
+  /** Every record file uploaded here, by id: whose, and the record and field it is attached to. */
+  files: Map<string, TestRecordFile>;
 }
 
+/** A record file in the test host (`upload`), and what it is attached to. */
+export interface TestRecordFile {
+  id: string;
+  uploadedBy: string;
+  type: string;
+  attached: { object: string; id: string; field: string } | null;
+}
+
+/** Reads whose last word is not a read's verb (`agreement.person`: a Person's agreements). */
+const NAMED_READS: ReadonlySet<string> = new Set(["agreement.person"]);
+
 function riskOf(operation: string): string {
+  if (NAMED_READS.has(operation)) return "read";
   const verb = operation.split(".").at(-1) ?? "";
   if (
     /^(get|list|search|listForRecord|listMine|sql|global|count|unreadCount|version|versions)$/.test(
@@ -230,6 +271,7 @@ function objectOf(operation: string, input: Record<string, unknown>): string | n
 let sequence = 0;
 
 export function createTestHost(extension: Extension, options: TestHostOptions = {}): TestHost {
+  const options_ = options;
   const { manifest: validated, issues } = validateManifest(toManifest(extension), options.validate);
   const declared = validated ?? toManifest(extension);
   // The live manifest, as the host stores it: the parts on merged in (every part by default).
@@ -287,6 +329,10 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
         `${object} ${id} is ${String(row[stateField] ?? "in no state")}: it is published only when ${publishIn.join(" or ")}`,
       );
     }
+    // What goes live keeps the content's publish rules (ADR 1340). The host checks its write rules
+    // here too; a record a test seeds stands for one written before them (a class program dated by
+    // weekday), which a test publishes as one published then, so here they are checked on writes.
+    checkRules(object, row, new Set(), "publish");
     const list = versions.get(`${object}|${id}`) ?? [];
     const version = list.length + 1;
     list.push({
@@ -382,8 +428,85 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
       }
     }
   };
+  // A document field's declared rules (ADR 1340), as the host checks them: a write rule when the
+  // document or its `when` field is written (`written` null: a create); a publish rule at publish.
+  const checkRules = (
+    object: string,
+    values: Record<string, unknown>,
+    written: ReadonlySet<string> | null,
+    on: "write" | "publish",
+  ) => {
+    const local = object.startsWith(`${manifest.id}.`) ? object.slice(manifest.id.length + 1) : "";
+    for (const [name, field] of Object.entries(manifest.objects[local]?.fields ?? {})) {
+      const rules = (field as { rules?: readonly DocumentRuleSpec[] }).rules;
+      const schema = documentSchemaOf(field);
+      if (!rules?.length || !schema) continue;
+      const due = rules.filter(
+        (rule) =>
+          rule.on === on &&
+          (on === "publish" ||
+            written === null ||
+            written.has(name) ||
+            (rule.when !== undefined && written.has(rule.when.field))) &&
+          documentRuleApplies(rule, values),
+      );
+      const faults = documentRuleFaults(schema, due, values[name]);
+      const first = faults[0];
+      if (!first) continue;
+      throw new ExtensionToolError(
+        "invalid_input",
+        `${[name, ...first.path].join(".")}: ${first.message}`,
+        { reason: "document_rule", field: name, rule: first.rule, path: first.path, faults },
+      );
+    }
+  };
+  // Record files (ADR 0834, amended 2026-12-16): a file field's value is the caller's own upload,
+  // waiting, attached in the write; a new value replaces the old file, which is deleted.
+  const files = new Map<string, TestRecordFile>();
+  let runningUser: string | null = null;
+  let runningActor: string | null = null;
+  const fileFieldsOf = (object: string): string[] => {
+    const local = object.startsWith(`${manifest.id}.`) ? object.slice(manifest.id.length + 1) : "";
+    return Object.entries(manifest.objects[local]?.fields ?? {})
+      .filter(([, field]) => field.type === "file")
+      .map(([name]) => name);
+  };
+  const checkFiles = (object: string, values: Record<string, unknown>, before?: Values) => {
+    for (const name of fileFieldsOf(object)) {
+      const value = values[name];
+      if (value === undefined || value === null || value === before?.[name]) continue;
+      // A person attaches what they uploaded; no AI actor attaches it for them (ADR 0834).
+      if (runningActor !== "human") {
+        throw new ExtensionToolError(
+          "forbidden",
+          `${object}.${name}: only a person, or a tool a person called, attaches a file`,
+          { field: name, rule: "file_person" },
+        );
+      }
+      const file = typeof value === "string" ? files.get(value) : undefined;
+      if (!file || file.attached || file.uploadedBy !== runningUser) {
+        throw new ExtensionToolError(
+          "invalid_input",
+          `${object}.${name}: no file of yours waiting to be attached: upload it again`,
+          { field: name, rule: "file_not_found" },
+        );
+      }
+    }
+  };
+  const attachFiles = (object: string, row: Values, before?: Values) => {
+    for (const name of fileFieldsOf(object)) {
+      const now = row[name] ?? null;
+      const was = before?.[name] ?? null;
+      if (now === was) continue;
+      if (typeof was === "string") files.delete(was);
+      const file = typeof now === "string" ? files.get(now) : undefined;
+      if (file) file.attached = { object, id: row.id, field: name };
+    }
+  };
   const create = (object: string, values: Record<string, unknown>) => {
     checkDocuments(object, values);
+    checkRules(object, values, null, "write");
+    checkFiles(object, values);
     sequence += 1;
     const id = `rec_test${sequence}`;
     // A record with a state machine starts in its initial state, as the host makes it.
@@ -393,6 +516,7 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
       states && values[states.field] == null ? { [states.field]: states.initial } : {};
     const row = { ...initial, ...values, id };
     table(object).set(id, row);
+    attachFiles(object, row);
     return row;
   };
   /** The tool `runTool` is running: the Trash rule lets its own leaving tools through. */
@@ -503,8 +627,11 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
         }
       }
       checkDocuments(object, input.values as Record<string, unknown>);
+      checkFiles(object, input.values as Record<string, unknown>, row);
       const next = { ...row, ...(input.values as Record<string, unknown>), id: row.id };
+      checkRules(object, next, new Set(Object.keys(input.values as object)), "write");
       rows.set(row.id, next);
+      attachFiles(object, next, row);
       return shape(object, next);
     },
     "record.delete": (input) => {
@@ -1072,36 +1199,108 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
     runAutomation,
     publish,
     watched,
+    files,
+    upload(options = {}) {
+      sequence += 1;
+      const id = `fil_test${sequence}`;
+      files.set(id, {
+        id,
+        uploadedBy: options.by ?? "usr_admin",
+        type: options.type ?? "image/jpeg",
+        attached: null,
+      });
+      return id;
+    },
     async runTool<T>(
       tool: string,
       input: unknown,
-      options: { caller?: StartedBy } = {},
+      options: { caller?: StartedBy; actor?: TestActor } = {},
     ): Promise<T> {
-      const caller = options.caller ?? { kind: "staff", userId: "usr_admin", name: "Admin" };
+      const actor = options.actor ?? "human";
+      const given = options.caller ?? { kind: "staff", userId: "usr_admin", name: "Admin" };
+      // Who at the account asked, as the host passes it (ADR 1332); none for code.
+      const caller: StartedBy =
+        given.kind === "staff" &&
+        given.actor === undefined &&
+        actor !== "automation" &&
+        actor !== "extension"
+          ? { ...given, actor }
+          : given;
       offPart("tools", tool);
-      runningTool = tool;
-      const response = await runExtension(
-        extension,
-        { kind: "tool", tool, input, caller },
-        raw,
-      ).finally(() => {
-        runningTool = null;
-      });
-      if (!response.ok) {
+      const declared = manifest.tools[tool];
+      // As the host refuses them, before the tool runs: a person's own tool (ADR 0512) called by
+      // anyone else, and a test environment's tool on a live host (ADR 1332).
+      if (declared?.humanOnly && caller.kind === "staff" && actor !== "human") {
         throw new ExtensionToolError(
-          response.error.code,
-          response.error.message,
-          response.error.details,
+          "forbidden",
+          `${tool} is a person's own: ${actor} may not call it`,
+          {
+            rule: "human_only",
+          },
         );
       }
-      // As the host does (ADR 1030): a live read's watches name declared live fields only.
-      watched.length = 0;
-      for (const [object, field, value] of response.watched ?? []) {
-        const problem = liveWatchProblem(manifest, tool, object, field);
-        if (problem) throw new ExtensionToolError("invalid_output", problem);
-        watched.push([object, field, value]);
+      if (declared?.testOnly && options_.testEnvironment === false) {
+        throw new ExtensionToolError(
+          "forbidden",
+          `${tool} runs only on a test environment, not on a live one`,
+          { rule: "test_environment_only" },
+        );
       }
-      return response.value as T;
+      const once = async (): Promise<T> => {
+        runningTool = tool;
+        // A tool's record writes are its caller's account's (the host's `user`): whose upload a
+        // file field may attach.
+        runningUser = caller.kind === "staff" ? caller.userId : null;
+        runningActor = caller.kind === "staff" ? (caller.actor ?? "human") : null;
+        const response = await runExtension(
+          extension,
+          { kind: "tool", tool, input, caller },
+          raw,
+        ).finally(() => {
+          runningTool = null;
+          runningUser = null;
+          runningActor = null;
+        });
+        if (!response.ok) {
+          throw new ExtensionToolError(
+            response.error.code,
+            response.error.message,
+            response.error.details,
+          );
+        }
+        // As the host does (ADR 1030): a live read's watches name declared live fields only.
+        watched.length = 0;
+        for (const [object, field, value] of response.watched ?? []) {
+          const problem = liveWatchProblem(manifest, tool, object, field);
+          if (problem) throw new ExtensionToolError("invalid_output", problem);
+          watched.push([object, field, value]);
+        }
+        return response.value as T;
+      };
+      // A read the host waits on (ADR 1332): run again until the answer has something or the
+      // time is up, as the host does.
+      const waits = declared?.waits && declared.risk === "read" ? declared.waits : undefined;
+      if (!waits) return once();
+      const asked = (input as { waitSeconds?: unknown } | null)?.waitSeconds;
+      const seconds = Math.min(
+        waits.maxSeconds,
+        typeof asked === "number" && Number.isFinite(asked) ? Math.max(0, asked) : waits.maxSeconds,
+      );
+      const until = Date.now() + seconds * 1000;
+      for (;;) {
+        const value = await once();
+        const left = until - Date.now();
+        const v =
+          value && typeof value === "object"
+            ? (value as Record<string, unknown>)[waits.until]
+            : undefined;
+        const empty =
+          v === undefined || v === null || v === false || (Array.isArray(v) && v.length === 0);
+        if (!empty || left <= 0) return value;
+        await new Promise((resolve) =>
+          setTimeout(resolve, Math.min(left, waits.everySeconds * 1000)),
+        );
+      }
     },
   };
 }

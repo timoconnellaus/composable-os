@@ -119,6 +119,8 @@ export const ID_PREFIXES = {
   intakeLink: "ilk",
   /** A code sent to a Person's number to check it (stage 30, ADR 0673). */
   phoneCheck: "phk",
+  /** One text to or from a person (stage 98, ADR 1320). */
+  textMessage: "txm",
   /** One contact choice on the consent register (stage 30, ADR 0675). */
   contactChoice: "cch",
   /** An agreement document (stage 44, ADR 0640). */
@@ -176,6 +178,7 @@ export const ID_PREFIXES = {
   accountingPost: "acp",
   /** A bill-to waiting for a person to choose its contact in the books (stage 61). */
   accountingMatch: "acm",
+  accountingReadback: "acr",
   /** A conversation in the shared inbox (stage 36, ADR 0740). */
   conversation: "cnv",
   /** A saved reply in the shared inbox, a staff member's own or shared (stage 36, ADR 0749). */

@@ -19,6 +19,7 @@ import {
   loadPackRole,
   PACK_ROLE_CORE_READS,
   PACK_ROLE_READS,
+  PACK_ROLE_TEXTS,
   PACK_ROLE_WRITES,
   packRoleReaches,
   personMayCall,
@@ -106,6 +107,9 @@ const MEMBER_ELSE = [
   "programs/bank",
   "programs/builder",
   "programs/client",
+  // The class plan and the library of blocks and sessions (stage 100).
+  "programs/library",
+  "programs/plan",
 ];
 
 let owner: ActingUser;
@@ -147,6 +151,7 @@ describe("screens.mine (ADR 0660)", () => {
       label: "Sign at the desk",
       place: { key: "people", order: 80 },
       nav: { group: "People", order: 80 },
+      onToday: null,
       route: "/s/core/desk",
       record: null,
       writes: [],
@@ -158,11 +163,18 @@ describe("screens.mine (ADR 0660)", () => {
       label: "Front desk",
       place: { key: "bookings", order: 10 },
       nav: { group: "Bookings", order: 10 },
+      onToday: null,
       route: "/s/bookings/desk",
       record: null,
       writes: [],
       page: null,
     });
+    // Suggested as a part of Today's page (ADR 1410): leading it, and in no menu.
+    expect(screens.find((s) => s.pack === "bookings" && s.key === "today")).toMatchObject({
+      place: null,
+      onToday: { lead: true, order: 10 },
+    });
+    expect(screens.find((s) => s.pack === "bookings" && s.key === "desk")?.onToday).toBeNull();
     expect(screens.find((s) => s.pack === "memberships")).toMatchObject({
       place: null,
       nav: null,
@@ -411,6 +423,7 @@ describe("what the admin's build holds (review of PR #303)", () => {
       label: "What they hold",
       place: null,
       nav: null,
+      onToday: null,
       route: "/s/memberships/holdings",
       record: { object: "person", as: "personId" },
       writes: [],
@@ -512,6 +525,10 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
       const todays = ["today.get", "today.rows"];
       // And anyone's basics, for a role a part of which declares it (stage 79 step 12).
       const people = role.people === "basics" ? ["person.basics", "person.find"] : [];
+      // And the texts of the People it looks after, to read only, for a role that reads basics
+      // and is limited to those People (ADR 1320's amendment: the operation holds the limit).
+      const texts =
+        role.people === "basics" && role.looksAfter !== undefined ? PACK_ROLE_TEXTS : [];
       // And the record writes of a role that makes or changes records itself (ADR 1001).
       const writes = Object.keys(role.writes ?? {}).length ? PACK_ROLE_WRITES : [];
       expect(reached.sort()).toEqual(
@@ -523,6 +540,7 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
           ...staffReads,
           ...todays,
           ...people,
+          ...texts,
           ...writes,
         ].sort(),
       );
@@ -536,6 +554,7 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
           ...staffReads,
           ...todays,
           ...people,
+          ...texts,
           ...writes,
         ].sort(),
       );

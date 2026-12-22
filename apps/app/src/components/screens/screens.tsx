@@ -10,10 +10,11 @@
 // id and its links (where its pack's screens and a record's page are, stage 96 step 7). Each screen is wrapped in an error boundary, so one that throws leaves the shell standing.
 // When a screen closes, everything its client read or sent is forgotten (`forgetScreen`).
 
-import { OWN_HEADER, SCREEN_WIDTHS, SCREENS } from "virtual:cos-screens";
+import { OWN_HEADER, SCREEN_BLOCKS, SCREEN_WIDTHS, SCREENS } from "virtual:cos-screens";
 import type { HookCalls, ScreenLinks } from "@composable-os/client";
 import type { PageWidth } from "@composable-os/ui/components/page-layout";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { named } from "@composable-os/ui/lib/cos-name";
 import {
   type QueryClient,
   queryOptions,
@@ -43,6 +44,7 @@ import { pointAt } from "#/lib/point";
 import { readCached } from "#/lib/query";
 import { recordHref } from "#/lib/schema";
 import { forgetScreen, staffClient } from "#/lib/staff-client";
+import { textsHooks } from "#/lib/texts";
 
 type MyScreens = CoreOutput<"screens.mine">["screens"];
 export type MyScreen = MyScreens[number];
@@ -391,9 +393,16 @@ function PackScreenView({
   if (recordId) props[screen.record?.as ?? "recordId"] = recordId;
   props.viewer = reader;
   props.links = links;
+  // Every screen is given the texts hooks (stage 98, ADR 1320), for the conversation block a
+  // pack places: the host decides each call, whatever the screen.
+  props.texts = textsHooks;
   return (
     <ScreenBoundary label={screen.label}>
-      <div data-screen={scope} {...pointAt({ kind: "block", block: scope, label: screen.label })}>
+      <div
+        data-screen={scope}
+        {...named("block", SCREEN_BLOCKS[scope] ?? scope)}
+        {...pointAt({ kind: "block", block: scope, label: screen.label })}
+      >
         <Screen {...props} />
       </div>
     </ScreenBoundary>

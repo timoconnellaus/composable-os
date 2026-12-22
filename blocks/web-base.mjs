@@ -93,6 +93,8 @@ export const COMPONENTS = [
   "search-select",
   "place-inputs",
   "address-field",
+  "conversation",
+  "message-writer",
 ];
 
 /** The hooks of packages/ui a block may use (no part of a screen): one block, `ui-hooks`. */

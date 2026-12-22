@@ -4,7 +4,7 @@
 // Registry entries are trusted code: `column`, `related.from`, `related.link` and
 // `related.column` are spliced into SQL as identifiers. They never come from user input, and
 // stage-3 extension fields must be generated from validated identifiers.
-import type { AcknowledgeNotices, ArchetypeMark } from "@composable-os/sdk";
+import type { AcknowledgeNotices, ArchetypeMark, DocumentRuleSpec } from "@composable-os/sdk";
 
 export type FieldType =
   | "text"
@@ -95,6 +95,11 @@ export interface ExtensionFieldOptions {
   currency?: string;
   /** How the value reads to a person (ADR 0023, amended 2026-11-30): a clock time, a weekday, an order. */
   format?: string;
+  /**
+   * A file field (ADR 0834, amended 2026-12-16): `testEnvironment` lets the assistant and an MCP
+   * client read its file's bytes on a test environment only (`file.read`).
+   */
+  agentReads?: "testEnvironment";
   /** A `record` format: the objects its id may be of (ADR 0023, amended 2026-11-30). */
   refersTo?: readonly string[];
   /** A `region` or `postcode` format: the country field it is of (ADR 0023, amended 2026-12-01). */
@@ -115,7 +120,12 @@ export interface ExtensionFieldOptions {
   max?: number;
   step?: number;
   /** Document fields (ADR 0445): the schema its value is checked against, and its size limit. */
-  document?: { schema: Record<string, unknown>; maxBytes?: number | undefined };
+  document?: {
+    schema: Record<string, unknown>;
+    maxBytes?: number | undefined;
+    /** Rules on its content the host checks on write or at publish (ADR 1340). */
+    rules?: readonly DocumentRuleSpec[] | undefined;
+  };
   /** A declared path of a document field (ADR 0445): the field and the path it reads. */
   documentPath?: { field: string; path: string; count?: boolean | undefined };
 }
@@ -155,6 +165,8 @@ export interface ByHandDefinition {
   set?: Readonly<Record<string, string | number | boolean>> | undefined;
   /** Made by this extension's tool, not record.create (ADR 1052). */
   tool?: { name: string; input: Readonly<Record<string, string>>; made: string } | undefined;
+  /** The fields asked as rows, one per weekly time; each row makes a record. */
+  times?: { weekdays: string; time: string; length: string } | undefined;
 }
 
 export interface ObjectDefinition {
@@ -285,6 +297,8 @@ export interface ObjectDefinition {
   requireOneOf?: readonly (readonly string[])[];
   /** Extension objects: pairs of fields that may not hold the same value (ADR 1270). */
   differ?: readonly (readonly [string, string])[];
+  /** A relation to itself naming what takes a deleted record's place (ADR 1340). */
+  replacedBy?: string;
   /** Extension objects: how a record created without a title is named (ADR 0246). */
   titleDefault?: { from: readonly string[]; suffix?: string | undefined };
   /**
@@ -378,6 +392,17 @@ export interface PublishableDefinition {
    * section), so a pack-role account need not read that object.
    */
   readonly staffNames?: readonly (string | { readonly field: string; readonly order: string })[];
+  /**
+   * The records that run its versions (ADR 1340, amended 2026-12-22): `object` (a registry name)
+   * points here through `field` and names the version in `version` while `live.field` is one of
+   * `live.in`. Those versions, and a live record's current one, are in use.
+   */
+  readonly pinnedBy?: {
+    readonly object: string;
+    readonly field: string;
+    readonly version: string;
+    readonly live: { readonly field: string; readonly in: readonly string[] };
+  };
 }
 
 /**

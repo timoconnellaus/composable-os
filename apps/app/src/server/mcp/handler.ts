@@ -41,6 +41,7 @@ import { actingUserOf } from "../acting-user.ts";
 import { aiContextFor } from "../ai.ts";
 import { approvalExpiryDays } from "../approval-expiry.ts";
 import { blobStoreFor, integrationRuntimeFor } from "../integrations.ts";
+import { mediaStoreFor } from "../media.ts";
 import {
   automationWiring,
   ensureShippedExtensions,
@@ -131,6 +132,8 @@ export async function serveMcp(
   const extensionHost = extensionHostFor(env);
   const integrations = integrationRuntimeFor(env);
   const blobs = blobStoreFor(env);
+  // Record files' storage: `file.read`, a review picture on a test environment (ADR 0834).
+  const media = mediaStoreFor(env);
   // What the account's pack role (ADR 0436) lets the MCP tool list show.
   const packRole = await loadPackRole(db.query, user.id);
   const caller: McpCaller = {
@@ -138,6 +141,7 @@ export async function serveMcp(
     context: {
       ...(integrations ? { integrations } : {}),
       ...(blobs ? { blobs } : {}),
+      ...(media ? { media } : {}),
       actor: "mcp",
       user,
       origin: {

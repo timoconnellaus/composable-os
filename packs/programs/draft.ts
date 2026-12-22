@@ -111,9 +111,14 @@ function defaultSets(measure: string | null | undefined): SetTarget[] {
 /**
  * A draft layout: `weeks` weeks of `sessionsPerWeek` sessions on spread-out days, each two blocks
  * of exercises taken in turn from `chosen` (bank exercises only), with three sets each, the same
- * every week: a coach's starting point, not a finished program.
+ * every week: a coach's starting point, not a finished program. `numbered` (a class program):
+ * sessions in order with no weekday (ADR 1290).
  */
-export function draftLayout(plan: DraftPlan, chosen: readonly BankExercise[]): Layout {
+export function draftLayout(
+  plan: DraftPlan,
+  chosen: readonly BankExercise[],
+  { numbered = false }: { numbered?: boolean } = {},
+): Layout {
   const days = [
     [1],
     [1, 4],
@@ -131,7 +136,7 @@ export function draftLayout(plan: DraftPlan, chosen: readonly BankExercise[]): L
   };
   const sessionsOfWeek: Session[] = days.map((day, s) => ({
     name: `Session ${String.fromCharCode(65 + s)}`,
-    day,
+    ...(numbered ? {} : { day }),
     blocks: chosen.length
       ? ["A", "B"].map((label) => ({
           label,
