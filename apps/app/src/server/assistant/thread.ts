@@ -90,6 +90,7 @@ import {
   PostgresMessageStore,
   parseFloor,
   personsWordsInThread,
+  productHasBuild,
   type RateLimitBinding,
   RateLimitedError,
   type RoutineDelivered,
@@ -1319,6 +1320,7 @@ export class AssistantThread {
       user: { name: user.name, role: user.role },
       orgName: settings.orgName,
       serverInstructions: mcp.instructions,
+      build: productHasBuild(),
     });
   }
 

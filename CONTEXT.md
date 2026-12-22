@@ -18,7 +18,8 @@ tabs, each role's menu, record tabs and Settings by place, ADR 1000) and its **w
 (ADR 1160) adds its **product setup**, the switchable parts it turns on (`features`), the order of
 its objects' bindings (`bindings`), a demo dataset and **scenarios**; its staff `theme` (ADR 1041 as
 amended 2026-12-11: a mode of the library's Brand, `Gym` or `Tradies`, never a client's own brand)
-is what its staff app wears on the web and the phone. `gym` and `crm` ship, each
+is what its staff app wears on the web and the phone; `build: false` (ADR 1420) turns **Build** off
+for its businesses, as the gym does. `gym` and `crm` ship, each
 held by `checkProduct` to every pack the release carries; a pack a product drops is **retired**,
 never silently removed (`products/released.json`). A client names its product once
 (`COS_PRODUCT`, `cos client add --product`) and its **additions** apart; the host derives its
@@ -598,7 +599,9 @@ operator.
 The full-screen page (`/build`) where a business's owner and admins (`extensions:manage`) change
 how their app is designed (its screens; later its records, menu and words) by talking to the
 **builder**: one chat per business, kept as rows in its schema (stage 72 step 3, ADR 1313), that
-its admins share, one turn at a time, on model role `build`. The frame draws the Build link, so no product's menu can remove it. Running the business (prices,
+its admins share, one turn at a time, on model role `build`. The frame draws the Build link, so no product's menu can remove it; a product may turn Build off
+whole (`build: false`, ADR 1420, as the gym does), and then the host refuses the link, the page,
+the chat and every `build.*` operation, while saved views and dashboards stay. Running the business (prices,
 settings, records, automations) is not the builder's: that is the app's screens and the Assistant.
 _Avoid_: designer, studio, setup (Setup is the first-visit wizard)
 
@@ -1738,7 +1741,7 @@ _Avoid_: template, theme, layout, menu configuration
 
 **Builder** (stage 87, ADR 1090)
 Where a business's admins change the design of their app, and the only place in the app that
-does: the full-screen Build page, reached from a Build link the frame always draws for `extensions:manage`, with a chat beside the real app running on
+does: the full-screen Build page, reached from a Build link the frame always draws for `extensions:manage` (unless the business's product turns Build off, ADR 1420), with a chat beside the real app running on
 the draft. The chat (model role `build`, rows in the business's schema) is one per business, shared by its
 admins, acting as the admin whose message it answers. It builds anything new (the business's own
 extensions, records, screens, views, dashboards, packs, menu and words) and never edits what is
