@@ -35,6 +35,8 @@ import { percentOff } from "../orders/adjustments.ts";
 import { loadMinCharge, toMinorUnits } from "../orders/settings.ts";
 import { splitInProportion } from "../orders/tax.ts";
 import { viewColumnOf } from "../records/columns.ts";
+import { loadGeneralSettings } from "../settings.ts";
+import { addLocalDays, localDateStart, localDay, parseLocalDate } from "../time/local.ts";
 import { type AnyRow, orgReader, visibleSource } from "../visibility/index.ts";
 import { possibleCode } from "./words.ts";
 
@@ -153,13 +155,20 @@ function many(value: unknown): string[] {
 const count = (value: unknown): number | null =>
   typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
 
-/** A date or datetime as a moment: a date from the start of its day, or through its end, UTC. */
-function moment(value: unknown, end: "start" | "end"): string | null {
+/**
+ * A date or datetime as a moment. A date is the business's day (ADR 1745): from its first
+ * instant in the organisation's `zone`, or through its last, never UTC's.
+ */
+function moment(value: unknown, end: "start" | "end", zone: string): string | null {
   if (typeof value !== "string" || value.trim() === "") return null;
-  const text = /^\d{4}-\d{2}-\d{2}$/.test(value)
-    ? `${value}${end === "start" ? "T00:00:00.000Z" : "T23:59:59.999Z"}`
-    : value;
-  const at = new Date(text);
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? parseLocalDate(value) : null;
+  const at = date
+    ? new Date(
+        end === "start"
+          ? localDateStart(date, zone)
+          : localDateStart(addLocalDays(date, 1), zone) - 1,
+      )
+    : new Date(value);
   return Number.isNaN(at.getTime()) ? null : at.toISOString();
 }
 
@@ -362,6 +371,7 @@ async function weigh(
   lines: readonly DealLine[],
   facts: BuyerFacts,
   now: string,
+  zone: string,
   currency: string,
   uses: Map<string, number>,
   personUses: Map<string, number>,
@@ -370,8 +380,8 @@ async function weigh(
   const declared = record.object.discount;
   const v = record.values;
   if (!isLive(record)) return { ok: false, reason: "not_live" };
-  const from = declared.from ? moment(v[declared.from], "start") : null;
-  const until = declared.until ? moment(v[declared.until], "end") : null;
+  const from = declared.from ? moment(v[declared.from], "start", zone) : null;
+  const until = declared.until ? moment(v[declared.until], "end", zone) : null;
   if ((from && now < from) || (until && now > until)) return { ok: false, reason: "dates" };
 
   // Who.
@@ -465,10 +475,13 @@ async function weigh(
 async function automaticOnes(
   db: Kysely<CoreDatabase>,
   now: string,
+  zone: string,
   guest: boolean,
 ): Promise<DiscountRecord[]> {
   const found: DiscountRecord[] = [];
-  const today = now.slice(0, 10);
+  // The business's today (ADR 1745): a date field is compared with it, never with UTC's date.
+  const today = localDay(now, zone).date;
+  const isDate = (col: string) => sql<boolean>`length(CAST(${sql.ref(col)} AS text)) = 10`;
   // A date or datetime field is a typed column on Postgres: compared to '' as text.
   const empty = (col: string) =>
     sql<boolean>`(${sql.ref(col)} IS NULL OR CAST(${sql.ref(col)} AS text) = '')`;
@@ -486,12 +499,16 @@ async function automaticOnes(
       .selectAll()
       .where(auto, "=", 1)
       .where(state, "in", [...declared.live]);
-    // A date is from the start of its day (`<=` the moment); a datetime is a moment.
-    if (from) query = query.where(sql<boolean>`(${empty(from)} OR ${sql.ref(from)} <= ${now})`);
+    // A date is from the start of its day (`<=` today); a datetime is a moment.
+    if (from) {
+      query = query.where(
+        sql<boolean>`(${empty(from)} OR (${isDate(from)} AND ${sql.ref(from)} <= ${today}) OR (NOT ${isDate(from)} AND ${sql.ref(from)} <= ${now}))`,
+      );
+    }
     // A date runs through its day (`>=` today); a datetime until its moment.
     if (until) {
       query = query.where(
-        sql<boolean>`(${empty(until)} OR (length(CAST(${sql.ref(until)} AS text)) = 10 AND ${sql.ref(until)} >= ${today}) OR ${sql.ref(until)} >= ${now})`,
+        sql<boolean>`(${empty(until)} OR (${isDate(until)} AND ${sql.ref(until)} >= ${today}) OR (NOT ${isDate(until)} AND ${sql.ref(until)} >= ${now}))`,
       );
     }
     if (guest) {
@@ -627,7 +644,9 @@ async function dealFor(
   }
   const facts = new BuyerFacts(db, buyer);
   const minCharge = await loadMinCharge(db);
-  const automatic = await automaticOnes(db, now, !facts.proved);
+  // The organisation's zone, read once: a discount's first and last days are its days.
+  const zone = (await loadGeneralSettings(db)).timezone || "UTC";
+  const automatic = await automaticOnes(db, now, zone, !facts.proved);
   const matches = code === undefined ? [] : await codeMatches(db, code);
   const records = [...automatic, ...matches.map((m) => m.record)];
   const uses = await usesOf(db, records, options.excludeOrderId);
@@ -662,6 +681,7 @@ async function dealFor(
       lines,
       facts,
       now,
+      zone,
       currency,
       uses,
       personUses,
@@ -682,6 +702,7 @@ async function dealFor(
       lines,
       facts,
       now,
+      zone,
       currency,
       uses,
       personUses,

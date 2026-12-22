@@ -276,6 +276,36 @@ describe("leads.convert", () => {
     }
   });
 
+  it("counts a lead converted on the 1st in Converted this month, behind UTC too", async () => {
+    // `convertedAt` is the business's calendar date. Read as an instant it is midnight UTC, which
+    // in Pago Pago (11 hours behind) is before the month starts: the widget compares dates.
+    const timezone = "Pacific/Pago_Pago";
+    const dashboardId = extensionDashboardId("leads", "leads");
+    const converted = async () => {
+      const result = await call<{ rows: { value: number | string }[] }>(admin, "widget.run", {
+        dashboardId,
+        widgetId: "converted-this-month",
+        refresh: true,
+      });
+      return Number(result.rows[0]?.value);
+    };
+    try {
+      await call(admin, "settings.update", { timezone });
+      const before = await converted();
+      const lead = await createLead({ ...(await people()) });
+      await convert({ leadId: lead.id });
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date());
+      await rawSql.run(
+        "UPDATE x_leads_lead SET converted_at = ? WHERE id = ?",
+        `${today.slice(0, 8)}01`,
+        lead.id,
+      );
+      expect(await converted()).toBe(before + 1);
+    } finally {
+      await call(admin, "settings.update", { timezone: "UTC" });
+    }
+  });
+
   it("takes a name, pipeline and stage, and works for a lead with no person", async () => {
     const links = await people();
     const lead = await createLead({ organisation: links.organisation });

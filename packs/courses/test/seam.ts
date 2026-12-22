@@ -185,6 +185,7 @@ export function seam(options: SeamOptions = {}): TestHost {
       }),
       "media.list": () => ({ items: [], nextCursor: null }),
       "query.sql": () => ({ rows: [] }),
+      "settings.get": () => ({ timezone: "UTC" }),
       ...options.operations,
     },
   });

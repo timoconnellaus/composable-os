@@ -5,7 +5,7 @@
 // the real host in apps/runner/test/courses.test.ts.
 import { redactDocument, validateDocument } from "@composable-os/sdk";
 import { createTestHost, type TestHost } from "@composable-os/sdk/testing";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { salesOutline } from "../../programs/online.ts";
 import { levelName } from "../client/index.ts";
 import courses from "../index.ts";
@@ -69,6 +69,10 @@ const outline: Outline = {
     },
   ],
 };
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("the manifest and the outline", () => {
   it("passes the contract and requires Programs and Content", () => {
@@ -322,6 +326,7 @@ function hostWith(options: { held?: string[]; enrolments?: Record<string, unknow
         ],
         nextCursor: null,
       }),
+      "settings.get": () => ({ timezone: "UTC" }),
       "query.sql": () => ({
         rows: [
           {
@@ -651,6 +656,9 @@ describe("the tools", () => {
       lessonKey: "welcome",
     });
     host.publish("courses.course", "rec_course");
+    // 09:00 on 23 December in Sydney: still 22 December in UTC.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-22T22:00:00.000Z"));
     const assigned: unknown[] = [];
     const run = await createTestHost(courses, {
       validate: { knownObjects: ["programs.program", "programs.assignment", "programs.session"] },
@@ -662,6 +670,7 @@ describe("the tools", () => {
         "programs.assignment": [],
       },
       operations: {
+        "settings.get": () => ({ timezone: "Australia/Sydney" }),
         "x.programs.assign": (input) => {
           assigned.push(input);
           return {
@@ -681,7 +690,12 @@ describe("the tools", () => {
     } as never);
     expect(result.error).toBeNull();
     expect(assigned).toEqual([
-      expect.objectContaining({ programId: "rec_program", personId: "per_student" }),
+      // From the business's day, not UTC's.
+      expect.objectContaining({
+        programId: "rec_program",
+        personId: "per_student",
+        startDate: "2026-12-23",
+      }),
     ]);
   });
 });

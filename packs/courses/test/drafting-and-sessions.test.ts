@@ -229,19 +229,37 @@ describe("the numbers staff read", () => {
         { week: "2026-11-23", done: 33 },
       ],
     });
-    for (const call of host.calls) expect((call.input as { params: unknown[] }).params).toEqual([]);
+    const asked = host.calls.filter((c) => c.operation === "query.sql");
+    expect(asked.map((c) => (c.input as { params: unknown[] }).params)).toEqual([[], ["UTC"]]);
+  });
+
+  it("counts a lesson's week in the business's time zone, bound as a parameter", async () => {
+    // 07:00 on a Monday in Sydney is still Sunday in UTC: the week is taken in the zone.
+    const host = seam({
+      operations: { ...sql([[], []]), "settings.get": () => ({ timezone: "Australia/Sydney" }) },
+    });
+    await host.runTool("stats", {}, { caller: STAFF });
+    const weeks = host.calls.filter((c) => c.operation === "query.sql")[1]?.input as {
+      sql: string;
+      params: unknown[];
+    };
+    expect(weeks.sql).toContain("date_trunc('week', timezone(?, p.done_at))");
+    expect(weeks.sql).not.toContain("Australia/Sydney");
+    expect(weeks.params).toEqual(["Australia/Sydney"]);
   });
 
   it("for one course, binds its id as a parameter in both questions, never into the SQL", async () => {
     const host = seam({ operations: sql([[], []]) });
     const courseId = "rec_x'; DROP TABLE";
     await host.runTool("stats", { courseId }, { caller: STAFF });
-    expect(host.calls).toHaveLength(2);
-    for (const call of host.calls) {
+    const asked = host.calls.filter((c) => c.operation === "query.sql");
+    expect(asked).toHaveLength(2);
+    for (const [i, call] of asked.entries()) {
       const input = call.input as { sql: string; params: unknown[] };
-      expect(input.params).toEqual([courseId]);
+      // The weeks' question binds the zone first.
+      expect(input.params).toEqual(i === 0 ? [courseId] : ["UTC", courseId]);
       expect(input.sql).not.toContain(courseId);
-      expect(input.sql.match(/\?/g)).toHaveLength(1);
+      expect(input.sql.match(/\?/g)).toHaveLength(input.params.length);
       // Read-only, over the record views.
       expect(input.sql.trimStart()).toMatch(/^SELECT/);
       expect(input.sql).not.toMatch(/\b(insert|update|delete|drop|alter)\b/i);
@@ -280,6 +298,8 @@ describe("a student's sessions on first opening a course", () => {
         "programs.assignment": (options.assigned ?? []) as never,
       },
       operations: {
+        // The business's time zone, for the day the sessions start from.
+        "settings.get": () => ({ timezone: "UTC" }),
         "x.programs.assign": (input) => {
           assignments.push(input);
           return { assignmentId: `rec_a${assignments.length}` };

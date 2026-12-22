@@ -11385,12 +11385,12 @@
         "type": "multiSelect"
       },
       "from": {
-        "description": "From the start of this day (UTC).",
+        "description": "From the start of this day, in the business's time zone.",
         "label": "From",
         "type": "date"
       },
       "until": {
-        "description": "To the end of this day (UTC).",
+        "description": "To the end of this day, in the business's time zone.",
         "label": "Until",
         "type": "date"
       },
@@ -13859,7 +13859,8 @@
         "sameSession",
         "inTurn",
         "waitingOn",
-        "waitingName"
+        "waitingName",
+        "assignedByName"
       ],
       "write": []
     },

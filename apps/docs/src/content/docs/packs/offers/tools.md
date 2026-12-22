@@ -103,8 +103,8 @@ Draft a discount: a promo code for a campaign (code = a word such as JANUARY26),
 | `organisations` | array of string |   | at most 50 | Organisation ids, for who = organisation |
 | `tag` | string |   | max length 80 | The tag, for who = tag |
 | `appliesTo` | array of `"bookings.booking"`, `"ticketing.tickettype"`, `"memberships.passtype"`, `"courses.course"`, `"courses.bundle"`, `"shop.variant"` |   | at most 6 | What it covers (drop-ins, tickets, passes, courses, goods). Empty: everything |
-| `from` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | First day it applies (UTC) |
-| `until` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Last day it applies (UTC) |
+| `from` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | First day it applies, in the business's time zone |
+| `until` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | Last day it applies, in the business's time zone |
 | `totalUses` | integer |   | ≥ 1, ≤ 9007199254740991 | Most orders in total |
 | `perPerson` | integer |   | ≥ 1, ≤ 9007199254740991 | Most orders per person |
 | `minSpend` | number |   | ≥ 0 | Least the covered lines must cost |

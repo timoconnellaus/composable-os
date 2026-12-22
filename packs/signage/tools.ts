@@ -30,7 +30,15 @@ interface RecordShape {
 }
 
 const id = z.string().min(1).max(64);
-const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "A date: YYYY-MM-DD");
+/** A day that is on the calendar (never 2026-02-30: such a slide would be on and never show). */
+const realDay = (value: string): boolean => {
+  const at = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === value;
+};
+const date = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "A date: YYYY-MM-DD")
+  .refine(realDay, "A day on the calendar");
 const text = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
 const num = (v: unknown): number | null =>
   typeof v === "number" ? v : v == null || v === "" ? null : Number(v);
@@ -92,6 +100,17 @@ function assertSafe(html: string): void {
       "invalid_input",
       `This slide can't be saved: ${problems.map((p) => p.message).join(" ")}`,
       { rule: "slide_html", field: "html", problems },
+    );
+  }
+}
+
+/** Refuses a last day before the first: the slide would be on and never show (`slide_days`). */
+function assertDays(startsOn: string | null, endsOn: string | null): void {
+  if (startsOn && endsOn && endsOn < startsOn) {
+    throw new OpsCallError(
+      "invalid_input",
+      "This slide's last day is before its first day, so it would never show. Change one of them.",
+      { rule: "slide_days", field: "endsOn" },
     );
   }
 }
@@ -166,6 +185,7 @@ export const slideCreate = defineTool({
   redact: ["html"],
   async handler(input, ctx) {
     assertSafe(input.html);
+    assertDays(input.startsOn ?? null, input.endsOn ?? null);
     const record = await ctx.ops.call<RecordShape>("record.create", {
       object: SLIDE,
       values: { enabled: false, order: 100, ...valuesOf(input) },
@@ -195,6 +215,16 @@ export const slideUpdate = defineTool({
   redact: ["html"],
   async handler(input, ctx) {
     if (input.html !== undefined) assertSafe(input.html);
+    if (input.startsOn !== undefined || input.endsOn !== undefined) {
+      // The day not given is the one the slide has.
+      let { startsOn, endsOn } = input;
+      if (startsOn === undefined || endsOn === undefined) {
+        const now = await ctx.ops.call<RecordShape>("record.get", { object: SLIDE, id: input.id });
+        if (startsOn === undefined) startsOn = text(now.values.startsOn);
+        if (endsOn === undefined) endsOn = text(now.values.endsOn);
+      }
+      assertDays(startsOn ?? null, endsOn ?? null);
+    }
     const record = await ctx.ops.call<RecordShape>("record.update", {
       object: SLIDE,
       id: input.id,

@@ -103927,11 +103927,16 @@
               ],
               "additionalProperties": false
             }
+          },
+          "now": {
+            "type": "string",
+            "description": "The host's time: a timer started or paused from here is timed by it, as a screen's is"
           }
         },
         "required": [
           "screens",
-          "views"
+          "views",
+          "now"
         ],
         "additionalProperties": false
       },
@@ -130827,7 +130832,7 @@
     },
     {
       "name": "x.courses.stats",
-      "description": "For staff: enrolments by course (active, ended, void), how many students completed it (every lesson that counts done), and lessons marked done by week. All courses, or one. Read-only. (Extension tool from Courses 0.1.0.)",
+      "description": "For staff: enrolments by course (active, ended, void), how many students completed it (every lesson that counts done), and lessons marked done by week, each week the Monday it starts on in the business's time zone. All courses, or one. Read-only. (Extension tool from Courses 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -144278,7 +144283,7 @@
               {
                 "type": "string",
                 "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-                "description": "First day it applies (UTC)"
+                "description": "First day it applies, in the business's time zone"
               },
               {
                 "type": "null"
@@ -144290,7 +144295,7 @@
               {
                 "type": "string",
                 "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-                "description": "Last day it applies (UTC)"
+                "description": "Last day it applies, in the business's time zone"
               },
               {
                 "type": "null"
@@ -144814,12 +144819,12 @@
           "from": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-            "description": "First day it applies (UTC)"
+            "description": "First day it applies, in the business's time zone"
           },
           "until": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-            "description": "Last day it applies (UTC)"
+            "description": "Last day it applies, in the business's time zone"
           },
           "totalUses": {
             "type": "integer",
@@ -151467,7 +151472,7 @@
     },
     {
       "name": "x.programs.logRemove",
-      "description": "Take back a set logged by mistake (un-tick it): the set with this number of a session's item and exercise. A member takes back their own; a coach a client's (on a class session, naming them). A set that is not logged changes nothing, so a retried call is safe. The row goes to the Trash, where staff can restore it. For staff the Trash is an extension's delete, so the org's approval policy may hold it for a person: `waiting` counts those. Returns how many rows were taken back. (Extension tool from Programs 0.1.0.)",
+      "description": "Take back a set logged by mistake (un-tick it): the set with this number of a session's item and exercise. A member takes back their own; a coach a client's (on a class session, naming them). A set that is not logged changes nothing, so a retried call is safe. The row goes to the Trash, where staff can restore it. A queued class session runs on several days of its week, each day's class its own set: only one day's is taken back (the date given, else the latest day the set was logged), and another day's is kept. For staff the Trash is an extension's delete, so the org's approval policy may hold it for a person: `waiting` counts those. Returns how many rows were taken back. (Extension tool from Programs 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -151501,6 +151506,11 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "Staff: the person. A member is always themselves."
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "A queued class session (weekly): the class's date; left out, the latest day it was logged"
           }
         },
         "required": [
