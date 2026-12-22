@@ -63,13 +63,19 @@ stage 30".
   bounces ignored, the Person matched by address, an unknown sender's conversation with no Person
   made, threading by In-Reply-To and References only into the sender's own conversation, a new
   conversation after the 14-day reopen window, a failed sender check marked and kept, an HTML part
-  kept as text. Left: binding the hook in `packages/gatekeeper-email` and the integration host,
-  and reading the forwarding mailbox's sender-check result there; the `inbound.email` operation
-  around this function; full bodies and attachments in the file store with their cap; the reply
-  token in the Reply-To address; `message.send` and `conversation.start` with the threading
-  headers in `packages/gatekeeper-email-send` (ADR 0742); `delivery.update`; the
-  auto-acknowledgement; the inbox address, the reopen window and the auto-acknowledgement in
-  Settings → Inbox.
+  kept as text. Replies out, the host's side (ADR 0742): `sendReply`
+  (`packages/core/src/inbox/email-out.ts`) sends a staff member's reply through a mail service the
+  caller passes (a fake in tests) and writes it on the conversation: to the Person's own primary
+  address only, from the business's address with the inbox address as Reply-To, with In-Reply-To,
+  References and one "Re:", kept under the Message-ID it went out with so the answer threads back;
+  an unknown sender's conversation, an empty reply and a stale read are refused; a refused send
+  writes nothing. Left: binding the hook in `packages/gatekeeper-email` and the integration host,
+  and reading the forwarding mailbox's sender-check result there; the `inbound.email` operation;
+  full bodies and attachments in the file store with their cap; the reply token in the Reply-To
+  address; the threading headers and an inbox kind in `packages/gatekeeper-email-send`, and the
+  `message.send` and `conversation.start` operations around `sendReply`; `delivery.update` and
+  refusing a hard-bounced address; the auto-acknowledgement; the inbox address, the address
+  replies go from, the reopen window and the auto-acknowledgement in Settings → Inbox.
 
 - **Step 3** — built — PR #494 — The web inbox screens, saved replies, Settings → Inbox (migration
   1051, ADR 0749): `/inbox` (mine, unassigned, all; status, channel and category filters),

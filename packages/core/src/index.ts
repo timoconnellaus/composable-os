@@ -209,6 +209,13 @@ export {
   receiveInboundEmail,
   type SenderCheck,
 } from "./inbox/email-in.ts";
+export {
+  type OutgoingReply,
+  prepareReply,
+  type ReplyInput,
+  type SendReply,
+  sendReply,
+} from "./inbox/email-out.ts";
 export { messageStatements, newConversationStatement } from "./inbox/index.ts";
 export * from "./intake/links.ts";
 export * from "./intake/runtime.ts";
