@@ -163,8 +163,8 @@ missing. A screen counts as done only once it has been used in the running app.
 | The screens drawn (counting, entering a count, differences, finished; the office's list) | Done | `.kim/mockups/trade/crew-app-storeperson-stocktake/` and `stocktakes/` |
 | Stock the host keeps from a ledger, and a count that sets it (`stock`, `stockMoves`) | Part | Built for one place. Stock in several places (a warehouse and each van) was designed in stage 37 step 14 and never built |
 | A Stock pack: parts, stock places, counts, a stocktake and its differences | Not done | Decided in ADR 1130 (stage 78 steps 14 to 16), not built. Shop has items sold to customers; Equipment has things a business keeps and looks after, not counted stock |
-| The spec for the pack | Not done | Next after the scheduling gaps |
-| Counting on site with poor signal | Not done | To be settled in the spec |
+| The spec for the pack | Part | Written: [stage 105](105-stock-and-stocktakes.md). The owner has not read it |
+| Counting on site with poor signal | Not done | Settled in the spec: counts are kept on the phone and sent when signal returns. Not built |
 | A fresh security review of the pack | Not done | |
 
 ### What is not programming

@@ -31,6 +31,14 @@ with one person or fifteen; each business chooses through settings that start fr
 follow-ups, one-screen setup, the Pipelines board, invoice screens) land on `main` first and
 Tradies builds on them; the spec lists which step waits for which.
 
+## The first customer
+
+The first goal (the owner, 2026-12-22) is one electrical business running on Tradies with two
+things: scheduling jobs and stocktaking. What that needs, each line marked done or not, is in
+[stage 104](../../docs/stages/104-tradies-first-version.md) under "First customer live"; stock
+is [stage 105](../../docs/stages/105-stock-and-stocktakes.md). Its name, people and settings are
+never written in this repository.
+
 ## Packs
 
 Jobs and Rostering, and Pipelines for the CRM (stage 104 step 18). The product definition is
