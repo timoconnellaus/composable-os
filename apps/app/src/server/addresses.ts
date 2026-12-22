@@ -15,9 +15,9 @@ export interface AddressEnv {
    * host's environment only, never in the repository, a client app or a browser.
    */
   GOOGLE_MAPS_API_KEY?: string;
-  /** "true": the fake provider, for local development and tests only (never in a deployment). */
+  /** "true": the fake provider, for local development and tests. A key, when set, wins. */
   ADDRESS_LOOKUP_FAKE?: string;
-  /** Lookups a business may make in a day; 500 when unset, 0 turns the lookup off. */
+  /** Lookups a business may make in a day; 300 when unset, 0 turns the lookup off. */
   ADDRESS_LOOKUP_DAILY_LIMIT?: string;
   /** Lookups per caller a minute. Google is never asked without it. */
   ADDRESS_LOOKUP_RATE_LIMIT?: RateLimitBinding;
@@ -29,10 +29,13 @@ export function addressLookupEntry(env: object): { addresses?: AddressLookup } {
     env as AddressEnv;
   const dailyLimit = addressDailyLimit(ADDRESS_LOOKUP_DAILY_LIMIT);
   const limit = rest.ADDRESS_LOOKUP_RATE_LIMIT;
+  // A host with a key never answers from the fake, whatever else is set.
+  const key = GOOGLE_MAPS_API_KEY?.trim();
+  if (key) {
+    return { addresses: { provider: googleAddressProvider(key), limit, costs: true, dailyLimit } };
+  }
   if (ADDRESS_LOOKUP_FAKE === "true") {
     return { addresses: { provider: fakeAddressProvider(), limit, costs: false, dailyLimit } };
   }
-  const key = GOOGLE_MAPS_API_KEY?.trim();
-  if (!key) return {};
-  return { addresses: { provider: googleAddressProvider(key), limit, costs: true, dailyLimit } };
+  return {};
 }

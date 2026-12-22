@@ -109,8 +109,8 @@ function addressLookupOf(api: {
 }
 
 /** Characters typed before the lookup is asked, and how long typing rests first. */
-const MIN_TYPED = 3;
-const REST_MS = 250;
+const MIN_TYPED = 4;
+const REST_MS = 350;
 /** After the lookup says there were too many, it is left alone this long. */
 const PAUSE_MS = 60_000;
 
@@ -251,6 +251,7 @@ function AddressField({
     close();
     asked.current++;
     const used = session.current ?? newSession();
+    const typed = latest.current.line1;
     // A session ends with its pick: the next address starts another.
     session.current = null;
     let answer: Awaited<ReturnType<AddressLookup["pick"]>> | null = null;
@@ -265,19 +266,29 @@ function AddressField({
       setSaid("That address could not be filled in. Type the rest.");
       return;
     }
-    const country =
-      found.country && rules.countries.includes(found.country)
-        ? found.country
-        : latest.current.country;
+    // The person typed on while the answer was on its way: theirs stays.
+    if (latest.current.line1 !== typed) return;
     const first = found.line1 ?? suggestion.main;
     const second = found.line2 ?? "";
+    const line1 = second && without.includes("line2") ? `${second}, ${first}` : first;
+    // An address in a country this form does not take: only its first line is filled, so a
+    // region or postcode of another country is never put beside the country shown.
+    if (found.country && !rules.countries.includes(found.country)) {
+      picked.current = line1;
+      onValueChange({ ...latest.current, line1 });
+      setSaid("That address is in a country this form does not take. Type the rest.");
+      return;
+    }
+    // A part this form does not show is never filled.
+    const part = (name: keyof AddressValue, text: string | null | undefined) =>
+      (without as readonly string[]).includes(name) ? "" : (text ?? "");
     const next: AddressValue = {
-      line1: second && without.includes("line2") ? `${second}, ${first}` : first,
-      line2: without.includes("line2") ? "" : second,
-      city: found.city ?? "",
-      region: found.region ?? "",
-      postalCode: found.postalCode ?? "",
-      country,
+      line1,
+      line2: part("line2", second),
+      city: part("city", found.city),
+      region: part("region", found.region),
+      postalCode: part("postalCode", found.postalCode),
+      country: found.country ?? latest.current.country,
     };
     picked.current = next.line1;
     onValueChange(next);

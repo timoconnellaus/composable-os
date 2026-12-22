@@ -62,16 +62,28 @@ No phone screen asks for an address.
       the provider a missing or failing limiter turns the lookup off. This is the opposite of
       ADR 0091's fail-open, on purpose: a flood limit protects the host, this one protects a bill.
     - Half the day's limit for callers from outside the org, so a public page cannot use up what
-      staff need.
-    - `ADDRESS_LOOKUP_DAILY_LIMIT` a day per business (500 unless set; 0 turns it off), counted in
+      staff need. The admins are told once on the day that half is reached.
+    - `ADDRESS_LOOKUP_DAILY_LIMIT` a day per business (300 unless set; 0 turns it off), counted in
       the business's own database (`core_address_lookup_day`, migration 1960), so it holds across
-      restarts and processes. The admins are told once on the day it is reached.
+      restarts and processes. The admins are told once on the day it is reached. The default sits
+      under the 322 a day the runbook sets at Google, so one business cannot use the host's whole
+      quota. The count is per business, not per host: a host of many clients sets it to its
+      Google quota divided by its clients, or raises the quota.
+    - The limits count calls, not addresses. The field asks only after four characters and a rest
+      of 350 ms, which is about six calls and a pick for an address.
+    - The day is the UTC day, for the count and for the notice.
     - ADR 0940's flood count per client address still stands in front.
     The hard stop is Google's own: a per-day quota on each method, set in the Cloud console
     (`docs/address-lookup-runbook.md`). The host's limits keep one business or one visitor from
     using it all.
+
+    Known and accepted: `address.pick` does not ask for an earlier `address.suggest` (an id is
+    Google's and public; a pick is counted and limited like any lookup). Visitors of a client app
+    that names no visitor share one 30-a-minute count, so a busy app without visitor addresses
+    gets fewer suggestions, never more.
 11. **A fake provider** (`ADDRESS_LOOKUP_FAKE=true`) for tests and local development, as Stream
-    and the models have: a few made-up addresses, no call to anyone. `pnpm dev` sets it.
+    and the models have: a few made-up addresses, no call to anyone. `pnpm dev` sets it. A host
+    with a key never answers from the fake.
 12. **A check.** `scripts/check-shared-parts.mjs` (in `pnpm lint`) refuses an "address box": a
     control with the browser's name for a street address, or one named as a street address,
     outside the shared parts.
@@ -81,6 +93,10 @@ No phone screen asks for an address.
 - A host with no key works as before, with the new field and no suggestions.
 - On a host of many clients the key is the host's (`SHARED` in `ENV_NAMES`): one Google project
   and one bill. Each client's day count is in its own database and its rate count is keyed apart.
+  `SHARED` puts the key in each client's environment object on the host, where only host code
+  reads it; classing it `HOST` would be tighter and is a follow-up.
+- A picked address in a country the form does not take fills only the first line, and a part a
+  form does not show is never filled. An answer that arrives after the person typed on is dropped.
 - A client app passes the lookup to a block that asks for an address
   (`addressLookupOf(api)` from the `ui-address-field` block); the shop checkout takes it as
   `addresses`. A client app does not hold the host's lists of states, so a state is typed there

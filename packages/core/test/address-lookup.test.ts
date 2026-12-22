@@ -162,6 +162,11 @@ describe("address.suggest and address.pick", () => {
       "Address suggestions are off until tomorrow",
     );
     expect(Number(notices[0]?.n)).toBeGreaterThan(0);
+    const outsideNotices = await rawSql.all<{ n: number }>(
+      "SELECT count(*) AS n FROM core_notifications WHERE title = ?",
+      "Address suggestions are off for customers until tomorrow",
+    );
+    expect(Number(outsideNotices[0]?.n)).toBeGreaterThan(0);
   });
 
   it("refuses input that is not an address being typed", async () => {

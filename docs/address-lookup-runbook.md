@@ -31,8 +31,13 @@ goes in the repository.
 
 Set the secret `GOOGLE_MAPS_API_KEY` to the key, in the host's environment, the way the host's
 other secrets are set. Optional: `ADDRESS_LOOKUP_DAILY_LIMIT`, the lookups one business may make
-in a day (500 when unset; 0 turns suggestions off). The host also limits each caller to 30 a
+in a day (300 when unset; 0 turns suggestions off). The host also limits each caller to 30 a
 minute, and callers from outside the business to half the day's limit.
+
+Keep the two numbers in step. The 300 is for one business and sits under the 322 at Google. On a
+host of many clients, either set `ADDRESS_LOOKUP_DAILY_LIMIT` to the Google quota divided by the
+number of clients, or raise the quota in step 5 (and expect a bill past the free amounts). A day
+here is the UTC day, so the count starts again at 11 am in Sydney in summer.
 
 To check it: open an organisation, Edit, Add address, and type a street. Suggestions appear with
 "Google Maps" under them.

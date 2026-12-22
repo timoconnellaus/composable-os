@@ -63,7 +63,7 @@ const key = (input: HTMLElement, name: string) =>
 /** Lets typing rest, and the lookup answer. */
 const rest = async () => {
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(300);
+    await vi.advanceTimersByTimeAsync(400);
   });
 };
 
@@ -77,7 +77,10 @@ interface Calls {
   suggest: Parameters<AddressLookup["suggest"]>[0][];
   pick: Parameters<AddressLookup["pick"]>[0][];
 }
-function lookupThat(status = "ok"): { lookup: AddressLookup; calls: Calls } {
+function lookupThat(
+  status = "ok",
+  country = "AU",
+): { lookup: AddressLookup; calls: Calls } {
   const calls: Calls = { suggest: [], pick: [] };
   return {
     calls,
@@ -105,7 +108,7 @@ function lookupThat(status = "ok"): { lookup: AddressLookup; calls: Calls } {
             city: "Parramatta",
             region: "NSW",
             postalCode: "2150",
-            country: "AU",
+            country,
           },
         };
       },
@@ -211,6 +214,24 @@ describe("the address field", () => {
     expect(calls.suggest[1]?.session).not.toBe(calls.suggest[0]?.session);
     key(line, "Escape");
     expect(all("[role=option]")).toHaveLength(0);
+  });
+
+  it("fills only the first line of an address in a country the form does not take", async () => {
+    vi.useFakeTimers();
+    const { lookup } = lookupThat("ok", "FR");
+    draw(<Screen lookup={lookup} />);
+    const line = byLabel("Address");
+    type(line, "12 smith");
+    await rest();
+    key(line, "ArrowDown");
+    await act(async () => {
+      line.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+      );
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(latest).toEqual({ ...EMPTY_ADDRESS, line1: "12 Smith Road" });
+    expect(one("[aria-live=polite]").textContent).toContain("Type the rest");
   });
 
   it("is typed by hand with no lookup, and when the lookup is off, limited or down", async () => {

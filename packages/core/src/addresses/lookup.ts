@@ -72,7 +72,7 @@ export interface AddressLookup {
 }
 
 /** A day's lookups for one business unless the host's settings say otherwise. */
-export const DEFAULT_ADDRESS_DAILY_LIMIT = 500;
+export const DEFAULT_ADDRESS_DAILY_LIMIT = 300;
 /** The share of the day's lookups that callers from outside the org may use. */
 export const PUBLIC_ADDRESS_SHARE = 0.5;
 
@@ -109,8 +109,9 @@ const text = (value: unknown): string | null =>
 /** An address's parts from Place Details' `addressComponents`. Exported for its test. */
 export function partsFromGoogle(components: unknown): AddressParts | null {
   if (!Array.isArray(components)) return null;
-  const long: Record<string, string> = {};
-  const short: Record<string, string> = {};
+  // No prototype: a type Google names is only ever a key here, never `constructor`.
+  const long: Record<string, string> = Object.create(null);
+  const short: Record<string, string> = Object.create(null);
   for (const component of components as GoogleComponent[]) {
     if (!component || typeof component !== "object" || !Array.isArray(component.types)) continue;
     const l = text(component.longText);

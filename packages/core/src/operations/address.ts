@@ -99,18 +99,23 @@ async function countToday(ctx: HandlerContext, who: "all" | "outside"): Promise<
   return lookups;
 }
 
-async function tellAdminsOnce(ctx: HandlerContext, limit: number) {
+async function tellAdminsOnce(ctx: HandlerContext, limit: number, outside = false) {
   try {
     const plan = await notifyStatements(
       ctx.db,
       {
         to: [{ role: "admin" }],
         type: "system.message",
-        title: "Address suggestions are off until tomorrow",
-        body:
-          `${limit} address lookups were made today, the limit for a day. Addresses can still ` +
-          "be typed in full. If this was not a busy day, a public page may be getting spam.",
-        dedupeKey: `address.daily_limit:${ctx.now.slice(0, 10)}`,
+        title: outside
+          ? "Address suggestions are off for customers until tomorrow"
+          : "Address suggestions are off until tomorrow",
+        body: outside
+          ? `${limit} address lookups were made from your public pages today, the limit for a ` +
+            "day. Customers can still type an address in full, and your staff still get " +
+            "suggestions. If this was not a busy day, a public page may be getting spam."
+          : `${limit} address lookups were made today, the limit for a day. Addresses can still ` +
+            "be typed in full. If this was not a busy day, a public page may be getting spam.",
+        dedupeKey: `address.daily_limit${outside ? ".outside" : ""}:${ctx.now.slice(0, 10)}`,
         source: { actor: "system" },
       },
       ctx.now,
@@ -149,7 +154,11 @@ export async function admitLookup(
   try {
     if (caller.outside) {
       const share = Math.floor(lookup.dailyLimit * PUBLIC_ADDRESS_SHARE);
-      if ((await countToday(ctx, "outside")) > share) return "limited";
+      const outside = await countToday(ctx, "outside");
+      if (outside > share) {
+        if (outside === share + 1) await tellAdminsOnce(ctx, share, true);
+        return "limited";
+      }
     }
     const today = await countToday(ctx, "all");
     if (today > lookup.dailyLimit) {
