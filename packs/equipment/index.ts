@@ -32,18 +32,35 @@
 // my.create, the host setting them as its reporter) and read their own reports (`customer`); a
 // manager alone lists or unlists an item once it is added (setListed).
 //
-// Service plans and maintenance (step 4), the other automations, the dashboard and views (step 6),
-// and the blocks (step 7) come later.
+// Step 4 adds service plans and maintenance: a plan is a series on fixed dates (`recurring`'s
+// interval rule, ADR 0860) that makes one item's maintenance a year ahead; a maintenance is due,
+// then done, missed or cancelled, every move a tool's; an inspection is a maintenance that carries
+// a checklist (ADR 0650), overseen by the equipment managers and done before the maintenance is
+// (`oversees`, `requiredFor`, `onMissed`, ADR 0861). Step 6 adds the views and the notices for
+// overdue maintenance, warranties and renewals. The Task per maintenance, the dashboard and the
+// blocks (step 7) come later.
 import { defineExtension } from "@composable-os/sdk";
 import { equipmentAutomations } from "./automations.ts";
 import {
+  closeMaintenance,
   correctFault,
   correctOutReason,
   correctTag,
+  costs,
   FAULT,
+  finishMaintenance,
+  finishMaintenanceFor,
   ITEM,
+  inspection,
+  inspectionCorrect,
+  inspectionDone,
+  inspectionRuns,
   item,
+  MAINTENANCE,
   MANAGE,
+  maintenance,
+  myMaintenance,
+  PLAN,
   putBack,
   REPORT,
   register,
@@ -53,7 +70,9 @@ import {
   retire,
   setListed,
   takeOut,
+  tick,
   triage,
+  WORK,
 } from "./tools.ts";
 
 /** The categories a register starts with (decision 1: to be checked with the business). */
@@ -72,9 +91,20 @@ const CATEGORIES = [
 /** The fault moves `triage` makes: from either open state, each with why. */
 const OPEN_FAULT = ["reported", "acknowledged"];
 
+/** The weekdays of a plan in weeks (ISO order, Monday first). */
+const WEEKDAYS = [
+  { value: "mon", label: "Monday" },
+  { value: "tue", label: "Tuesday" },
+  { value: "wed", label: "Wednesday" },
+  { value: "thu", label: "Thursday" },
+  { value: "fri", label: "Friday" },
+  { value: "sat", label: "Saturday" },
+  { value: "sun", label: "Sunday" },
+];
+
 export default defineExtension({
   id: "equipment",
-  version: "0.2.0",
+  version: "0.3.0",
   contractVersion: 1,
   tier: "general",
   label: "Equipment",
@@ -98,20 +128,30 @@ export default defineExtension({
       "notification.send",
       "fieldOptions.list",
       "settings.get",
+      // An inspection's checklist (step 4): the host's shared checklist operations.
+      "checklist.forRecord",
+      "checklist.tick",
+      "checklist.complete",
+      "checklist.runs",
+      "checklist.correct",
     ],
     modules: ["ops"],
   },
   // Reporting (and taking out of service) is every staff member's, and a coach's or a cleaner's
   // when an admin grants it (ADR 0600). Managing is restricted (ADR 0625): admins hold it, and
   // whoever an admin grants it to.
-  grantable: [REPORT, MANAGE],
+  grantable: [REPORT, WORK, MANAGE],
   restricted: [MANAGE],
   grantableLabels: {
     [REPORT]:
       "Equipment: see the register, report a fault and take an item out of service. For a " +
       "coach, a cleaner or anyone with another role who works on the floor.",
+    [WORK]:
+      "Equipment: see and finish the maintenance assigned to them, and tick their inspections' " +
+      "checklists. For whoever services or checks the equipment.",
     [MANAGE]:
-      "Equipment: put items back in service, retire them, acknowledge and close faults, and " +
+      "Equipment: add service plans, finish or close anyone's maintenance, read how inspections " +
+      "went; put items back in service, retire them, acknowledge and close faults, and " +
       "correct a fault's report, why an item is out of service or an item's tag",
   },
   objects: {
@@ -387,6 +427,13 @@ export default defineExtension({
             { value: "duplicate", label: "Duplicate", color: "gray" },
           ],
         },
+        maintenance: {
+          type: "relation",
+          label: "Repair",
+          to: "equipment.maintenance",
+          readOnly: true,
+          description: "The maintenance that fixed it, named when it is closed as fixed.",
+        },
         closedWhy: {
           type: "text",
           label: "Closed because",
@@ -450,8 +497,315 @@ export default defineExtension({
         ],
       },
     },
+    plan: {
+      label: "Service plan",
+      plural: "Service plans",
+      icon: "calendar-sync",
+      titleField: "title",
+      byHand: {
+        label: "New service plan",
+        help: "Makes this item's maintenance ahead on fixed dates, a year ahead.",
+        fields: ["item", "title", "kind", "unit", "every", "firstDate", "time", "assignee"],
+      },
+      description:
+        "A series that makes one item's maintenance on fixed dates: every so many weeks on " +
+        "chosen weekdays, every so many months on a day, or every so many years on a date, " +
+        "counted from its first date and never from when the last was done. It may name who " +
+        "does it, the supplier and a checklist; each maintenance it makes carries them.",
+      place: { key: "equipment", order: 72 },
+      fields: {
+        title: { type: "text", label: "Title", required: true },
+        item: { type: "relation", label: "Item", to: "equipment.item", required: true },
+        kind: {
+          type: "select",
+          label: "Kind",
+          default: "service",
+          options: [
+            { value: "service", label: "Service" },
+            { value: "inspection", label: "Inspection" },
+            { value: "safety_test", label: "Safety test" },
+          ],
+        },
+        unit: {
+          type: "select",
+          label: "Repeats every",
+          default: "month",
+          required: true,
+          options: [
+            { value: "week", label: "Weeks" },
+            { value: "month", label: "Months" },
+            { value: "year", label: "Years" },
+          ],
+        },
+        every: {
+          type: "number",
+          label: "How many",
+          description: "Every this many weeks, months or years. Empty: every one.",
+          min: 1,
+          max: 100,
+          step: 1,
+          default: 1,
+        },
+        weekdays: {
+          type: "multiSelect",
+          label: "Weekdays",
+          options: WEEKDAYS,
+          description: "For a plan in weeks: the days of the week.",
+        },
+        day: {
+          type: "number",
+          label: "Day of the month",
+          description:
+            "For months and years. Empty: the first date's day. In a shorter month, its last day.",
+          min: 1,
+          max: 31,
+          step: 1,
+        },
+        month: {
+          type: "number",
+          label: "Month",
+          description: "For years: 1 to 12. Empty: the first date's month.",
+          min: 1,
+          max: 12,
+          step: 1,
+        },
+        time: {
+          type: "text",
+          label: "Starts at (local time)",
+          format: "timeOfDay",
+          required: true,
+          default: "09:00",
+        },
+        firstDate: { type: "date", label: "First date", required: true },
+        lastDate: { type: "date", label: "Last date", description: "Empty: ongoing." },
+        timezone: { type: "timezone", label: "Time zone" },
+        windowDays: {
+          type: "number",
+          label: "Days to do it in",
+          description: "How long each maintenance stays open, from its start to its due-by time.",
+          min: 1,
+          max: 90,
+          step: 1,
+          default: 7,
+          required: true,
+        },
+        assignee: {
+          type: "user",
+          label: "Who does it",
+          description:
+            "Empty: each maintenance is made with nobody on it, for a manager to assign.",
+        },
+        supplier: {
+          type: "relation",
+          label: "Supplier",
+          to: "organisation",
+          description: "The outside company that does it, if one does.",
+        },
+        // What staff are asked to check: a person's to change (ADR 0650).
+        checklist: {
+          type: "checklist",
+          label: "Checklist",
+          description:
+            "Ticked off on each maintenance it makes by whoever does it: its inspection record. " +
+            "Empty: none.",
+          personApproves: true,
+        },
+        status: {
+          type: "select",
+          label: "Status",
+          default: "active",
+          track: "timeline",
+          options: [
+            { value: "active", label: "Active", color: "green" },
+            { value: "ended", label: "Ended", color: "gray" },
+          ],
+        },
+      },
+      states: {
+        field: "status",
+        initial: "active",
+        moves: [{ from: "active", to: "ended", by: ["staff"], final: true }],
+      },
+      // Fixed on the calendar from the first date (decision 6, ADR 0860): a late one never moves
+      // the next. Made a year ahead (the host's longest horizon), each once.
+      recurring: {
+        generates: "maintenance",
+        link: "plan",
+        rule: {
+          unit: "unit",
+          every: "every",
+          weekdays: "weekdays",
+          day: "day",
+          month: "month",
+          time: "time",
+          lengthDays: "windowDays",
+          from: "firstDate",
+          until: "lastDate",
+          zone: "timezone",
+        },
+        into: { starts: "startsAt", ends: "dueBy", zone: "zone", changed: "changed" },
+        copy: {
+          title: "title",
+          item: "item",
+          kind: "kind",
+          assignee: "assignee",
+          supplier: "supplier",
+          checklist: "checklist",
+        },
+        cancel: "cancelled",
+        ended: { field: "status", in: ["ended"] },
+        horizonDays: 366,
+      },
+      indexes: [["status"], ["item"]],
+    },
+    maintenance: {
+      label: "Maintenance",
+      plural: "Maintenance",
+      icon: "calendar-clock",
+      titleField: "title",
+      byHand: {
+        label: "New maintenance",
+        fields: ["item", "title", "kind", "startsAt", "dueBy", "assignee"],
+      },
+      owner: "assignee",
+      description:
+        "One dated piece of work on one item: a service, an inspection, a safety test or a " +
+        "repair, made by a service plan or by hand. Due, then done (with how it went), missed " +
+        "or cancelled. An inspection carries a checklist and is finished only once it is done.",
+      place: { key: "equipment", order: 73 },
+      fields: {
+        title: { type: "text", label: "Title", required: true },
+        item: { type: "relation", label: "Item", to: "equipment.item", required: true },
+        plan: {
+          type: "relation",
+          label: "Service plan",
+          to: "equipment.plan",
+          readOnly: true,
+          description: "The plan that made it. Empty for one made by hand.",
+        },
+        kind: {
+          type: "select",
+          label: "Kind",
+          default: "service",
+          options: [
+            { value: "service", label: "Service" },
+            { value: "inspection", label: "Inspection" },
+            { value: "safety_test", label: "Safety test" },
+            { value: "repair", label: "Repair" },
+          ],
+        },
+        startsAt: { type: "datetime", label: "Starts", required: true },
+        dueBy: { type: "datetime", label: "Due by", required: true },
+        // Left empty, the organisation's zone (ADR 0460).
+        zone: { type: "timezone", label: "Time zone", required: true },
+        assignee: {
+          type: "user",
+          label: "Who does it",
+          description: "Empty: nobody yet.",
+        },
+        supplier: { type: "relation", label: "Supplier", to: "organisation" },
+        checklist: {
+          type: "checklist",
+          label: "Checklist",
+          description: "Ticked off by whoever does it: the inspection record. Empty: none.",
+          personApproves: true,
+        },
+        outcome: {
+          type: "select",
+          label: "How it went",
+          options: [
+            { value: "passed", label: "Passed", color: "green" },
+            { value: "passed_with_faults", label: "Passed with faults", color: "orange" },
+            { value: "failed", label: "Failed", color: "red" },
+          ],
+        },
+        cost: {
+          type: "currency",
+          label: "Cost",
+          min: 0,
+          description: "What it cost, in the base currency. Seen by every staff member.",
+        },
+        reference: {
+          type: "text",
+          label: "Supplier's reference",
+          description: "The supplier's invoice or job number.",
+        },
+        notes: { type: "longText", label: "Notes" },
+        state: {
+          type: "select",
+          label: "State",
+          default: "due",
+          track: "timeline",
+          options: [
+            { value: "due", label: "Due", color: "blue" },
+            { value: "done", label: "Done", color: "green" },
+            { value: "missed", label: "Missed", color: "red" },
+            { value: "cancelled", label: "Cancelled", color: "gray" },
+          ],
+        },
+        changed: {
+          type: "boolean",
+          label: "Changed from its plan",
+          readOnly: true,
+          description: "Moved, or its state changed, by hand: its plan no longer changes it.",
+        },
+      },
+      states: {
+        field: "state",
+        initial: "due",
+        moves: [
+          // Done: its person's or a manager's, through the tools only, saying how it went; the
+          // host refuses it while an inspection's checklist is not done (requiredFor).
+          {
+            from: "due",
+            to: "done",
+            by: ["host"],
+            tools: ["finishMaintenance", "finishMaintenanceFor"],
+            requires: ["outcome"],
+            final: true,
+          },
+          // Missed: the host when its checklist's run is closed missed, or a manager.
+          { from: "due", to: "missed", by: ["host"], tools: ["closeMaintenance"], final: true },
+          // Cancelled: a manager, or the host when its plan ends or a closure covers it.
+          {
+            from: "due",
+            to: "cancelled",
+            by: ["host"],
+            tools: ["closeMaintenance"],
+            final: true,
+          },
+        ],
+      },
+      // Its inspection record (ADRs 0650, 0861): the run its person ticks from its start until 2
+      // hours after it is due by, read by them and the equipment managers (not who rosters), and
+      // done before the maintenance is; a run closed missed moves it to missed.
+      checklists: {
+        template: "checklist",
+        who: "assignee",
+        opens: "startsAt",
+        closes: "dueBy",
+        live: ["due"],
+        oversees: MANAGE,
+        requiredFor: ["done"],
+        onMissed: "missed",
+      },
+      indexes: [["item", "startsAt"], ["assignee", "state"], ["state", "dueBy"], ["plan"]],
+    },
   },
   recordTabs: {
+    itemMaintenance: {
+      label: "Maintenance",
+      on: ITEM,
+      tab: "maintenance",
+      view: {
+        type: "table",
+        object: MAINTENANCE,
+        relation: "item",
+        columns: ["title", "kind", "startsAt", "dueBy", "assignee", "state", "outcome", "cost"],
+        sort: { field: "startsAt", direction: "desc" },
+      },
+      order: 5,
+    },
     itemFaults: {
       label: "Faults",
       on: ITEM,
@@ -480,6 +834,59 @@ export default defineExtension({
     correctTag,
     setListed,
     reportFaultAsMember,
+    myMaintenance,
+    maintenance,
+    finishMaintenance,
+    finishMaintenanceFor,
+    closeMaintenance,
+    inspection,
+    tick,
+    inspectionDone,
+    inspectionRuns,
+    inspectionCorrect,
+    costs,
+  },
+  views: {
+    maintenanceDue: {
+      label: "Maintenance due",
+      object: MAINTENANCE,
+      filter: { field: "state", op: "eq", value: "due" },
+      sort: { field: "dueBy", direction: "asc" },
+      columns: ["title", "item", "kind", "startsAt", "dueBy", "assignee", "supplier"],
+    },
+    maintenanceHistory: {
+      label: "Maintenance history",
+      object: MAINTENANCE,
+      filter: { field: "state", op: "in", value: ["done", "missed"] },
+      sort: { field: "dueBy", direction: "desc" },
+      columns: ["title", "item", "kind", "dueBy", "state", "outcome", "cost", "reference"],
+    },
+    openFaults: {
+      label: "Open faults",
+      object: FAULT,
+      filter: { field: "state", op: "in", value: OPEN_FAULT },
+      sort: { field: "createdAt", direction: "desc" },
+      columns: ["title", "item", "severity", "state", "reportedByName", "createdAt"],
+    },
+    outOfService: {
+      label: "Out of service",
+      object: ITEM,
+      filter: { field: "state", op: "eq", value: "out_of_service" },
+      sort: { field: "outSince", direction: "asc" },
+      columns: ["name", "category", "location", "outReason", "outSince", "keeper"],
+    },
+    warranties: {
+      label: "Warranties",
+      object: ITEM,
+      filter: { field: "warrantyUntil", op: "is_not_null" },
+      sort: { field: "warrantyUntil", direction: "asc" },
+      columns: ["name", "category", "supplier", "warrantyUntil", "state"],
+    },
+    plans: {
+      label: "Service plans",
+      object: PLAN,
+      columns: ["title", "item", "kind", "every", "unit", "firstDate", "assignee", "status"],
+    },
   },
   automations: equipmentAutomations,
 });
