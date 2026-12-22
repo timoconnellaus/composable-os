@@ -14,8 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../ui-dialog/dialog.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
-import { FieldNeed } from "../ui-field-need/field-need.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 
 export type CloseHooks = Pick<BookingsHooks, "useCloseGym" | "useOpenGym">;
@@ -36,23 +35,20 @@ export function cancelledLine(cancelled: { classes: number; bookings: number }):
   return `${n(cancelled.bookings, "booking", "bookings")} in ${n(cancelled.classes, "class", "classes")} ${verb} cancelled. Everyone booked is emailed.`;
 }
 
+/** A field under its label; the Field marks an optional one and checks a required one. */
 function Labelled({
   id,
   label,
-  need,
   children,
+  ...needed
 }: {
   id: string;
   label: string;
-  need: "required" | "optional";
   children: ReactNode;
-}) {
+} & ({ need: "required"; missing: string } | { need: "optional"; missing?: undefined })) {
   return (
-    <Field className="grid gap-1.5">
-      <FieldLabel htmlFor={id} className="gap-1.5">
-        {label}
-        <FieldNeed need={need} />
-      </FieldLabel>
+    <Field className="grid gap-1.5" {...needed}>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
       {children}
     </Field>
   );
@@ -88,9 +84,11 @@ export function CloseGym({
   } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const busy = close.isPending || open.isPending;
-  const wrong = !from || !until ? "Choose both days" : until < from ? "Until is before From" : null;
+  // A day left empty is said at its field; this is the days the wrong way round.
+  const wrong = from && until && until < from ? "Until is before From" : null;
   const send = async (confirm?: number) => {
     setProblem(null);
+    if (!from || !until) return;
     if (wrong) return setProblem(wrong);
     try {
       const out = await close.mutateAsync({
@@ -159,13 +157,24 @@ export function CloseGym({
             </DialogFooter>
           </>
         ) : (
-          <>
+          <Form
+            className="contents"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void send();
+            }}
+          >
             <DialogHeader>
               <DialogTitle>Close the gym</DialogTitle>
             </DialogHeader>
             <div className="grid gap-4">
               <div className="grid grid-cols-2 gap-3">
-                <Labelled id={`${id}-from`} label="From" need="required">
+                <Labelled
+                  id={`${id}-from`}
+                  label="From"
+                  need="required"
+                  missing="Choose the first day"
+                >
                   <Input
                     id={`${id}-from`}
                     type="date"
@@ -177,7 +186,12 @@ export function CloseGym({
                     }}
                   />
                 </Labelled>
-                <Labelled id={`${id}-until`} label="Until" need="required">
+                <Labelled
+                  id={`${id}-until`}
+                  label="Until"
+                  need="required"
+                  missing="Choose the last day"
+                >
                   <Input
                     id={`${id}-until`}
                     type="date"
@@ -198,14 +212,14 @@ export function CloseGym({
               {problem ? <FieldError>{problem}</FieldError> : null}
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={onClose}>
+              <Button type="button" variant="outline" onClick={onClose}>
                 Cancel
               </Button>
-              <Button disabled={busy} onClick={() => void send()}>
+              <Button type="submit" disabled={busy}>
                 Close the gym
               </Button>
             </DialogFooter>
-          </>
+          </Form>
         )}
       </DialogContent>
     </Dialog>
