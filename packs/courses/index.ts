@@ -80,6 +80,8 @@ export default defineExtension({
       "media.list",
       "order.settings.get",
       "query.sql",
+      // The organisation's time zone, for the weeks staff read lessons done by (`stats`).
+      "settings.get",
       // A session lesson's program, assigned to its student on their first open (step 6).
       "x.programs.assign",
       // The organisation's time zone: the day those sessions start from.
