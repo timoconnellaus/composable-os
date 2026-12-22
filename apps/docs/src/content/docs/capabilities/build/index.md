@@ -78,6 +78,12 @@ is not the builder's: that is done on the app's own screens or with the Assistan
   calendar month (UTC), in US dollars. The operator sets it per business (`COS_BUILD_MONTHLY_USD`,
   `cos client setting set`); otherwise it is the host's default (`buildMonthlyUsd`). The business cannot
   change it.
+- **A product without Build**: a product may turn Build off for its businesses with `build: false`
+  in its `product.ts` (the gym does). The host then draws no Build link, answers `/build` and the
+  builder's chat as not found, refuses every `build.*` operation, and the Assistant hands nothing
+  to Build. Saved views and dashboards are not part of this: people make them from a list's views
+  and from Dashboards, and the Assistant makes them when asked. What a business published before
+  stays live, and its draft and history are kept. A product that leaves `build` out has Build.
 
 ## How the pieces fit
 

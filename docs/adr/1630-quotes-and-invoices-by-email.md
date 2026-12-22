@@ -70,8 +70,12 @@ itself from checked values for the host's agreements mail alone (ADR 0645).
   a sent quote's token hash. The way out today is to revise the quote and send the revision, which
   makes a new link. A `quote.resend` needs a link that can be made again (the customer's page
   work adds links kept beside the record).
-- An invoice's email has no link yet: an invoice has no token on `main`. When it has one,
-  `invoice.send` adds the link in one call.
+- **Amended 2026-12-22, once ADR 1640's record links reached `main`.** An invoice's email now
+  carries its link, `<app's address>/invoice/<id>?token=<token>`: `invoice.send` queues a new
+  record link in its batch each time it sends, so each email has its own and an older one still
+  opens the invoice. The deposit invoice's email at acceptance carries none: the quote's own link
+  opens it. A quote can now be given a further link (`newQuoteLink`), so a `quote.resend` no
+  longer needs a database change; it is not built here.
 - The printed headings are "Quote" and "Invoice" for every business until stage 129's titles
   setting is built (`DOCUMENT_TITLES`).
 - Not built: reminders (`invoice.sendReminders`, `invoice.setDueDate`, `invoice.pauseReminders`),

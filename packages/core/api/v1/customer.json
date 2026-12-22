@@ -1022,6 +1022,430 @@
       "invalidates": []
     },
     {
+      "name": "invoice.checkout",
+      "description": "Open the payment provider's own page to pay an invoice from its link, and get its address to send the customer to: give the invoice's id and the link's token (or, for a quote's deposit invoice, the quote's id and token). The host says what is charged: what the invoice still owes, or, when the business allowed part payments, a part of it of at least the set minimum (`amount`, in the currency's minor unit). The customer comes back to `returnUrl`, which must be on one of the deployment's listed sites; coming back marks nothing paid: only the provider's confirmation does, and it is applied once. An invoice that owes nothing is refused, so it is never paid twice.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The invoice's id (inv_…)"
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "The token from the link, as the customer's email gave it"
+          },
+          "quoteId": {
+            "description": "For a quote's deposit invoice: the quote's id, with the quote's own token. Without it the token is one of the invoice's own links",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "returnUrl": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Where the customer comes back to"
+          },
+          "amount": {
+            "description": "Only where part payments are allowed: how much to pay now, in minor units",
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["id", "token", "returnUrl"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The provider's payment page"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["full", "deposit", "balance", "part"]
+          },
+          "expiresAt": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["url", "amount", "currency", "kind", "expiresAt"],
+        "additionalProperties": false
+      },
+      "invalidates": ["invoice.view"]
+    },
+    {
+      "name": "invoice.view",
+      "description": "See one invoice from its link, as its customer: give the invoice's id and the link's token (or, for the deposit invoice a quote's acceptance issued, the quote's id and the quote's token). Returns the invoice as issued (the lines, the tax, the total, the due date, the business's bank details), what has been paid and what is still owed, and whether it can be paid online. The link opens that invoice only, from issue until 90 days after it is paid or credited in full; never a draft or a void invoice, and never once the business withdraws its links. A wrong id, a wrong token and an old link are all not found. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The invoice's id (inv_…)"
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "The token from the link, as the customer's email gave it"
+          },
+          "quoteId": {
+            "description": "For a quote's deposit invoice: the quote's id, with the quote's own token. Without it the token is one of the invoice's own links",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": ["id", "token"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": ["string", "null"]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "taxMode": {
+            "type": "string",
+            "enum": ["exclusive", "inclusive"]
+          },
+          "billTo": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": ["string", "null"]
+              },
+              "address": {
+                "type": ["string", "null"]
+              },
+              "taxNumber": {
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["name", "address", "taxNumber"],
+            "additionalProperties": false
+          },
+          "siteAddress": {
+            "type": ["string", "null"]
+          },
+          "title": {
+            "type": ["string", "null"]
+          },
+          "notes": {
+            "type": ["string", "null"]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "position": {
+                  "type": "number"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": ["string", "null"]
+                },
+                "unitPrice": {
+                  "type": "number"
+                },
+                "taxRate": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        },
+                        "rate": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["label", "rate"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "discount": {
+                  "type": "number",
+                  "description": "What a discount took off this line, in minor units; 0 for none"
+                },
+                "net": {
+                  "type": "number"
+                },
+                "tax": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                },
+                "deduction": {
+                  "type": "boolean",
+                  "description": "A line that takes off what was paid before (a deposit)"
+                }
+              },
+              "required": [
+                "position",
+                "description",
+                "quantity",
+                "unit",
+                "unitPrice",
+                "taxRate",
+                "discount",
+                "net",
+                "tax",
+                "total",
+                "deduction"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "netTotal": {
+            "type": "number"
+          },
+          "taxTotal": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "taxByRate": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "rate": {
+                  "type": "number"
+                },
+                "net": {
+                  "type": "number"
+                },
+                "tax": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                }
+              },
+              "required": ["key", "label", "rate", "net", "tax", "total"],
+              "additionalProperties": false
+            }
+          },
+          "business": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The business's name, as its customers know it"
+              },
+              "details": {
+                "type": "object",
+                "properties": {
+                  "legalName": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "addressLines": {
+                    "maxItems": 6,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "taxNumber": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "taxNumberLabel": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "What the business's tax number is called on its documents"
+                  }
+                },
+                "required": ["legalName", "addressLines", "taxNumber", "taxNumberLabel"],
+                "additionalProperties": false
+              },
+              "bank": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
+                    },
+                    "value": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    }
+                  },
+                  "required": ["label", "value"],
+                  "additionalProperties": false
+                },
+                "description": "For a bank transfer, as the business entered them"
+              },
+              "footer": {
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["name", "details", "bank", "footer"],
+            "additionalProperties": false
+          },
+          "state": {
+            "type": "string",
+            "enum": ["issued", "sent", "part_paid", "paid", "credited"]
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["standard", "deposit", "final"]
+          },
+          "issuedOn": {
+            "type": ["string", "null"]
+          },
+          "dueOn": {
+            "type": ["string", "null"]
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "number": {
+                    "type": ["string", "null"]
+                  },
+                  "acceptedAt": {
+                    "type": ["string", "null"]
+                  }
+                },
+                "required": ["number", "acceptedAt"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The quote it bills, when it came from one"
+          },
+          "money": {
+            "type": "object",
+            "properties": {
+              "paid": {
+                "type": "number"
+              },
+              "credited": {
+                "type": "number"
+              },
+              "balance": {
+                "type": "number",
+                "description": "What is still owed, in minor units"
+              }
+            },
+            "required": ["paid", "credited", "balance"],
+            "additionalProperties": false
+          },
+          "allowPartPayments": {
+            "type": "boolean"
+          },
+          "payOnline": {
+            "type": "boolean",
+            "description": "Whether it can be paid on this page: something is owed and payments are online"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "currency",
+          "taxMode",
+          "billTo",
+          "siteAddress",
+          "title",
+          "notes",
+          "lines",
+          "netTotal",
+          "taxTotal",
+          "total",
+          "taxByRate",
+          "business",
+          "state",
+          "kind",
+          "issuedOn",
+          "dueOn",
+          "quote",
+          "money",
+          "allowPartPayments",
+          "payOnline"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "me.agreements.accept",
       "description": "Agree to a version of a document, as a signed-in customer: for yourself, or with forPersonId for a child linked to you. Give the name you type, a signature for a document agreed to by drawing, and every answer for a health form. Recorded for good and never changed. Refused for yourself when a parent or guardian agrees for you.",
       "risk": "write",
@@ -6095,7 +6519,7 @@
         "required": ["quoteId", "number", "state", "acceptanceId", "depositInvoice"],
         "additionalProperties": false
       },
-      "invalidates": []
+      "invalidates": ["quote.view"]
     },
     {
       "name": "quote.decline",
@@ -6143,6 +6567,466 @@
           }
         },
         "required": ["quoteId", "number", "state"],
+        "additionalProperties": false
+      },
+      "invalidates": ["quote.view"]
+    },
+    {
+      "name": "quote.view",
+      "description": "See one quote from its link, as its customer: give the quote's id and the link's token. Returns the quote as it was sent (the work, the prices, the tax, the total and the deposit asked on acceptance), whether it can still be accepted or declined, the business's quote terms to agree to, and once it is accepted its deposit invoice and what that still owes. The link opens that quote only, from when it is sent until 90 days after it is accepted, declined or lapsed, and never once the business withdraws it. A wrong id, a wrong token and an old link are all not found. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "quoteId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The quote's id (qt_…)"
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "The token from the link, as the customer's email gave it"
+          }
+        },
+        "required": ["quoteId", "token"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": ["string", "null"]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "taxMode": {
+            "type": "string",
+            "enum": ["exclusive", "inclusive"]
+          },
+          "billTo": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": ["string", "null"]
+              },
+              "address": {
+                "type": ["string", "null"]
+              },
+              "taxNumber": {
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["name", "address", "taxNumber"],
+            "additionalProperties": false
+          },
+          "siteAddress": {
+            "type": ["string", "null"]
+          },
+          "title": {
+            "type": ["string", "null"]
+          },
+          "notes": {
+            "type": ["string", "null"]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "position": {
+                  "type": "number"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": ["string", "null"]
+                },
+                "unitPrice": {
+                  "type": "number"
+                },
+                "taxRate": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        },
+                        "rate": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["label", "rate"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "discount": {
+                  "type": "number",
+                  "description": "What a discount took off this line, in minor units; 0 for none"
+                },
+                "net": {
+                  "type": "number"
+                },
+                "tax": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                },
+                "deduction": {
+                  "type": "boolean",
+                  "description": "A line that takes off what was paid before (a deposit)"
+                }
+              },
+              "required": [
+                "position",
+                "description",
+                "quantity",
+                "unit",
+                "unitPrice",
+                "taxRate",
+                "discount",
+                "net",
+                "tax",
+                "total",
+                "deduction"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "netTotal": {
+            "type": "number"
+          },
+          "taxTotal": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "taxByRate": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "rate": {
+                  "type": "number"
+                },
+                "net": {
+                  "type": "number"
+                },
+                "tax": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                }
+              },
+              "required": ["key", "label", "rate", "net", "tax", "total"],
+              "additionalProperties": false
+            }
+          },
+          "business": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The business's name, as its customers know it"
+              },
+              "details": {
+                "type": "object",
+                "properties": {
+                  "legalName": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "addressLines": {
+                    "maxItems": 6,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "taxNumber": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "taxNumberLabel": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "What the business's tax number is called on its documents"
+                  }
+                },
+                "required": ["legalName", "addressLines", "taxNumber", "taxNumberLabel"],
+                "additionalProperties": false
+              },
+              "bank": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
+                    },
+                    "value": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    }
+                  },
+                  "required": ["label", "value"],
+                  "additionalProperties": false
+                },
+                "description": "For a bank transfer, as the business entered them"
+              },
+              "footer": {
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["name", "details", "bank", "footer"],
+            "additionalProperties": false
+          },
+          "state": {
+            "type": "string",
+            "enum": ["sent", "accepted", "declined", "expired"]
+          },
+          "sentAt": {
+            "type": ["string", "null"]
+          },
+          "validUntil": {
+            "type": ["string", "null"]
+          },
+          "canDecide": {
+            "type": "boolean",
+            "description": "Sent and not past its valid-until: it can still be accepted or declined"
+          },
+          "deposit": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["none", "amount", "percent"]
+              },
+              "value": {
+                "type": ["number", "null"]
+              },
+              "amount": {
+                "type": "number",
+                "description": "What is due on acceptance, in minor units; 0 for none"
+              }
+            },
+            "required": ["kind", "value", "amount"],
+            "additionalProperties": false
+          },
+          "terms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "documentId": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "number"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "body": {},
+                "tickLabel": {
+                  "type": "string"
+                },
+                "questions": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "noteOnYes": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": ["key", "text", "noteOnYes"],
+                        "additionalProperties": false
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "how": {
+                  "type": "string",
+                  "enum": ["typed", "drawn"]
+                },
+                "effectiveFrom": {
+                  "type": "string"
+                },
+                "hash": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "documentId",
+                "number",
+                "kind",
+                "title",
+                "body",
+                "tickLabel",
+                "questions",
+                "how",
+                "effectiveFrom",
+                "hash"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The business's quote terms in effect, to agree to when accepting"
+          },
+          "acceptedAt": {
+            "type": ["string", "null"]
+          },
+          "declinedAt": {
+            "type": ["string", "null"]
+          },
+          "depositInvoice": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "number": {
+                    "type": ["string", "null"]
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": ["issued", "sent", "part_paid", "paid", "credited"]
+                  },
+                  "total": {
+                    "type": "number"
+                  },
+                  "dueOn": {
+                    "type": ["string", "null"]
+                  },
+                  "money": {
+                    "type": "object",
+                    "properties": {
+                      "paid": {
+                        "type": "number"
+                      },
+                      "credited": {
+                        "type": "number"
+                      },
+                      "balance": {
+                        "type": "number",
+                        "description": "What is still owed, in minor units"
+                      }
+                    },
+                    "required": ["paid", "credited", "balance"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["id", "number", "state", "total", "dueOn", "money"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Once accepted: the deposit invoice the acceptance issued, when the quote asked"
+          },
+          "payOnline": {
+            "type": "boolean",
+            "description": "Whether the business takes payments online"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "currency",
+          "taxMode",
+          "billTo",
+          "siteAddress",
+          "title",
+          "notes",
+          "lines",
+          "netTotal",
+          "taxTotal",
+          "total",
+          "taxByRate",
+          "business",
+          "state",
+          "sentAt",
+          "validUntil",
+          "canDecide",
+          "deposit",
+          "terms",
+          "acceptedAt",
+          "declinedAt",
+          "depositInvoice",
+          "payOnline"
+        ],
         "additionalProperties": false
       },
       "invalidates": []

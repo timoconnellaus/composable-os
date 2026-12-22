@@ -42,6 +42,7 @@ import {
   presentInvoice,
 } from "../invoices/drafts.ts";
 import { invoiceDiscountsWithinLimit, issueInvoice } from "../invoices/issue.ts";
+import { newInvoiceLink, newRecordLink } from "../invoices/links.ts";
 import { emailDocument, emailOutcome, markInvoiceSent } from "../invoices/send.ts";
 import { loadInvoiceSettings } from "../invoices/settings.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
@@ -131,7 +132,8 @@ export const invoiceIssue = defineOperation({
 export const invoiceSend = defineOperation({
   name: "invoice.send",
   description:
-    "Send an invoice to its bill-to by email, with its PDF attached. A draft is issued first, in " +
+    "Send an invoice to its bill-to by email, with its PDF attached and a link to see it and " +
+    "pay online. A draft is issued first, in " +
     "the same step and by the same rules as invoice.issue (its number, its bill-to as printed, " +
     "its order). An invoice already issued or sent is emailed again: this is also how it is " +
     "sent again. It goes to the bill-to's email as printed at issue; no other address can be " +
@@ -165,6 +167,13 @@ export const invoiceSend = defineOperation({
     if (doc.state === "draft") {
       await issueInvoice(ctx, doc, await linesOf(ctx.db, "invoice", doc.id));
     }
+    // Each email carries its own link (ADR 1640), queued in this batch; an older email's link
+    // still opens the invoice. A draft is issued in this same batch, so its link is queued
+    // directly: `newInvoiceLink` reads the state before the batch.
+    const token =
+      doc.state === "draft"
+        ? await newRecordLink(ctx, "invoice", doc.id)
+        : await newInvoiceLink(ctx, doc.id);
     // One key for each time it is sent: the version read names the time.
     const key = `invoice-send:${doc.id}:${doc.version}`;
     return ctx.afterCommit(async () => {
@@ -172,7 +181,7 @@ export const invoiceSend = defineOperation({
         { db: ctx.db, integrations: ctx.integrations },
         "invoice",
         doc.id,
-        { key },
+        { key, token },
       );
       if (email.status !== "not_sent") {
         await markInvoiceSent(ctx.db, doc, ctx.now, ctx.user.id);

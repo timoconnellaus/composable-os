@@ -115,17 +115,33 @@ customer's own (`self`) with channel `link`, as stage 39 records one. See "Step 
   logs `sent`; called again it sends again, so there is no separate `invoice.resend`); the
   deposit invoice's email at acceptance. Not built: reminders (`invoice.sendReminders`,
   `invoice.setDueDate`, `invoice.pauseReminders`, the cron), a credit note's email, a receipt
-  for a recorded payment, a link in the invoice's email (an invoice has no token until step 8),
-  and emailing a quote again when its first email did not go (revise it and send the revision)
+  for a recorded payment, and emailing a quote again when its first email did not go (revise
+  it and send the revision; step 8's `newQuoteLink` now makes a `quote.resend` possible). The
+  invoice's email carries its link (step 8's record links, ADR 1640)
 
-- **Step 8** — not built — needs: step 3, step 6 — Public and customer surfaces (token reads and
-  `me.quotes.*`; accept and decline by token are step 6's)
+- **Step 8** — in progress — branch `cloud/s7-customer-page` — Public and customer surfaces (token reads and
+  `me.quotes.*`; accept and decline by token are step 6's). Built on the branch (migration 1970,
+  ADR 1640): `quote.view`, `invoice.view` and `invoice.checkout` by a link's token,
+  `invoice.revokeLinks`, a link per email (`core_record_link`; `newInvoiceLink` and `newQuoteLink`
+  for step 7's email), and the customer's pages `/quote/<id>` and `/invoice/<id>`. Not built: `quote.pdf` and
+  `invoice.pdf` by token, `me.quotes.*` and `me.invoices.*`, `order.receipt`
 
 - **Step 9** — not built — needs: step 8, stage 48 step 1, stage 48 step 4, stage 48 step 5 — My
   account
 
-- **Step 10** — not built — needs: step 2, stage 47 — The Invoicing pack (its screens after steps
-  3 to 6)
+- **Step 10** — in progress — branch `cloud/s8-invoice-screens` — The Invoicing pack (its screens
+  after steps 3 to 6). Built so far (stage 104 piece S8): `packs/invoicing` with the Invoices
+  screen (`invoicing-invoices`: To send, Unpaid with what is overdue first, Paid; one invoice open
+  as its sheet, on a phone as its own page; "Send invoice to" through step 7's `invoice.send` where
+  the host has it, else `invoice.issue`; "Record a payment" through `invoice.recordPayment`) and
+  its two reads, `x.invoicing.invoices` and `x.invoicing.invoice`. The pack has no object and no
+  rule. Offered by the `composable` host; no product lists it yet. Drawn from the mockups in
+  `.kim/mockups/quotes-and-invoices`, by hand: no FigCraft frame exists, and the owner has not
+  agreed the design. Not built: the price list (`invoicing.item`), the editor ("Change the
+  invoice"), quotes, credit notes and void, the overdue list with reminders paused, the record
+  screen on Person and Organisation, Settings → Invoices, dashboards and views. Working defaults
+  the owner can change: the place key `money`; Paid leaves out credited and void invoices; a list
+  shows a tab's first 50; overdue is grouped by the browser's date
 
 - **Step 11** — not built — needs: step 5, step 6, step 7, step 8, step 9, step 10 — Erase, merge,
   retention, export; the site

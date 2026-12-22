@@ -322,7 +322,17 @@ describe("invoice.send", () => {
       bank: [{ label: "Account", value: "000000 00000000" }],
     });
     expect(message.text).toContain("is due by");
-    expect(message.text).not.toContain("http");
+    // Its own link, whose hash is the invoice's record link (ADR 1640); in no answer.
+    const link = /https:\/\/app\.example\/invoice\/([^?\s]+)\?token=([0-9a-f]{64})/.exec(
+      message.text,
+    );
+    expect(link?.[1]).toBe(invoice.id);
+    const kept = await rawSql.all<{ token_hash: string }>(
+      "SELECT token_hash FROM core_record_link WHERE object = 'invoice' AND record_id = ?",
+      invoice.id,
+    );
+    expect(kept.map((k) => k.token_hash)).toEqual([await sha256Hex(link?.[2] as string)]);
+    expect(JSON.stringify(invoice)).not.toContain(link?.[2] as string);
     const row = (await rawSql.first(
       "SELECT state, sent_at FROM core_invoice WHERE id = ?",
       invoice.id,

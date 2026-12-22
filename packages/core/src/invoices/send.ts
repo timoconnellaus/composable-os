@@ -7,8 +7,9 @@
 // - It is sent after the batch that sent or issued the document has committed, so the email never
 //   says a number the database did not keep. A send that fails leaves the document sent or issued
 //   and says so in the operation's answer (`email`); nothing is thrown.
-// - A quote's link carries its token, which exists only in the call that sent the quote: it is
-//   put in the email and nowhere else (never an answer, the audit, a log or an error).
+// - A link carries a token, which exists only in the call that made it (a quote's from
+//   `sendQuote`, an invoice's from a new record link, ADR 1640): it is put in the email and
+//   nowhere else (never an answer, the audit, a log or an error).
 // - Idempotency (ADR 0574): a quote's email has one key for the quote; an invoice's has one per
 //   time it is sent, so sending an invoice again sends another email.
 import type { CoreDatabase } from "@composable-os/db";
@@ -19,6 +20,7 @@ import type { IntegrationRuntime } from "../integrations/runtime.ts";
 import { resolveChannelTarget } from "../notifications/channels.ts";
 import { loadDeliverySettings } from "../notifications/preferences.ts";
 import { type DocumentValues, documentPdfValues } from "./document.ts";
+import { documentLinkUrl } from "./links.ts";
 
 type Db = Kysely<CoreDatabase>;
 
@@ -41,9 +43,7 @@ export function documentLink(
   id: string,
   token: string,
 ): string | null {
-  if (!appOrigin) return null;
-  const origin = appOrigin.replace(/\/+$/, "");
-  return `${origin}/${kind}/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`;
+  return appOrigin ? documentLinkUrl(appOrigin, kind, id, token) : null;
 }
 
 export interface DocumentMessage {
@@ -104,7 +104,7 @@ const NOT_SENT = (reason: string): EmailOutcome => ({ status: "not_sent", reason
 
 /**
  * Emails the sent quote or issued invoice `id` to its bill-to as printed. Never throws: what
- * happened is the answer. `token` is a quote's link token, from the call that sent it.
+ * happened is the answer. `token` is the link's token, from the call that made it.
  */
 export async function emailDocument(
   deps: SendDeps,
