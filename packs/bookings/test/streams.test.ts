@@ -618,4 +618,97 @@ describe("streams (test host)", () => {
       ).rejects.toMatchObject({ details: { reason: "not_found" } });
     });
   });
+
+  describe("the gym closed for a day or more, and opened again", () => {
+    const CLOSED = { id: "clo_1", name: "Easter", fromDate: "2030-04-19", untilDate: "2030-04-22" };
+    function closing(booked: number) {
+      return createTestHost(bookings, {
+        records: { ...RECORDS, "bookings.closure": [CLOSED] },
+        operations: {
+          "record.create": (input) => {
+            if (booked > 0) {
+              throw new ExtensionToolError("conflict", "Records with places taken.", {
+                rule: "recurring_confirm",
+                count: booked,
+                records: Array.from({ length: booked }, (_, i) => ({ id: `c${i}`, followers: 3 })),
+              });
+            }
+            return { id: "clo_new", values: input.values };
+          },
+          "recurring.close": (input) => ({ id: "clo_new", values: input.values }),
+          "record.delete": () => ({ deleted: true }),
+        },
+      });
+    }
+    const input = { from: "2030-01-26", until: "2030-01-28", today: "2030-01-02" };
+
+    it("closes days nobody is booked on at once, named Closed when no reason is given", async () => {
+      const h = closing(0);
+      expect(await h.runTool("closeGym", input, { caller: STAFF })).toEqual({
+        result: "closed",
+        id: "clo_new",
+        cancelled: { classes: 0, bookings: 0 },
+      });
+      expect(h.calls.find((c) => c.operation === "record.create")?.input).toEqual({
+        object: "bookings.closure",
+        values: { name: "Closed", fromDate: "2030-01-26", untilDate: "2030-01-28" },
+      });
+    });
+
+    it("asks first with the booked classes and their bookings, then closes with the count", async () => {
+      const h = closing(2);
+      expect(
+        await h.runTool("closeGym", { ...input, reason: "Australia Day" }, { caller: STAFF }),
+      ).toEqual({ result: "confirm", classes: 2, cancelled: { classes: 2, bookings: 6 } });
+      expect(h.calls.some((c) => c.operation === "recurring.close")).toBe(false);
+      expect(
+        await h.runTool(
+          "closeGym",
+          { ...input, reason: "Australia Day", confirm: 2 },
+          { caller: STAFF },
+        ),
+      ).toMatchObject({ result: "closed", id: "clo_new" });
+      expect(h.calls.find((c) => c.operation === "recurring.close")?.input).toEqual({
+        object: "bookings.closure",
+        values: { name: "Australia Day", fromDate: "2030-01-26", untilDate: "2030-01-28" },
+        confirm: 2,
+      });
+    });
+
+    it("refuses days the wrong way round, and days that have passed", async () => {
+      const h = closing(0);
+      expect(
+        await h.runTool("closeGym", { ...input, until: "2030-01-25" }, { caller: STAFF }),
+      ).toEqual({ result: "refused", reason: "dates" });
+      expect(
+        await h.runTool("closeGym", { ...input, today: "2030-02-01" }, { caller: STAFF }),
+      ).toEqual({ result: "refused", reason: "past" });
+      expect(h.calls.some((c) => c.operation === "record.create")).toBe(false);
+    });
+
+    it("says a day is closed with its class list, and opens the gym again", async () => {
+      const h = closing(0);
+      const closed = await h.runTool(
+        "day",
+        { date: "2030-04-20", timeZone: "Australia/Sydney" },
+        { caller: STAFF },
+      );
+      expect(closed).toMatchObject({
+        closed: { id: "clo_1", reason: "Easter", from: "2030-04-19", until: "2030-04-22" },
+      });
+      const open = await h.runTool(
+        "day",
+        { date: "2030-04-23", timeZone: "Australia/Sydney" },
+        { caller: STAFF },
+      );
+      expect(open).toMatchObject({ closed: null });
+      expect(await h.runTool("openGym", { closureId: "clo_1" }, { caller: STAFF })).toEqual({
+        result: "opened",
+      });
+      expect(h.calls.find((c) => c.operation === "record.delete")?.input).toEqual({
+        object: "bookings.closure",
+        id: "clo_1",
+      });
+    });
+  });
 });

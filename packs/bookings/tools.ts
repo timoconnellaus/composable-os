@@ -12,6 +12,7 @@ const ROOM = "bookings.room";
 const CLASS_TYPE = "bookings.classtype";
 const STREAM = "bookings.stream";
 const SERIES = "bookings.series";
+const CLOSURE = "bookings.closure";
 
 interface RecordShape {
   id: string;
@@ -1429,7 +1430,19 @@ export const day = defineTool({
       .default("UTC")
       .describe("The zone the date is in (the gym's, e.g. Australia/Sydney)"),
   }),
-  output: z.object({ date: z.string(), classes: z.array(staffClass) }),
+  output: z.object({
+    date: z.string(),
+    classes: z.array(staffClass),
+    closed: z
+      .object({
+        id: z.string().describe("The closure"),
+        reason: z.string().nullable(),
+        from: z.string(),
+        until: z.string(),
+      })
+      .nullable()
+      .describe("The closure the date is in, when the gym is closed that day"),
+  }),
   risk: "read",
   // The coach role holds it (ADR 0436), today's only; the desk any day, so a coach granted the
   // desk reaches it through the grant (ADR 0600); staff hold it as any read tool.
@@ -1451,7 +1464,29 @@ export const day = defineTool({
       sort: { field: "startsAt", direction: "asc" },
       limit: 200,
     });
-    return { date: input.date, classes: await staffClasses(ctx, page.items) };
+    const closures = await ctx.ops.call<ListShape>("record.list", {
+      object: CLOSURE,
+      filter: {
+        and: [
+          { field: "fromDate", op: "lte", value: input.date },
+          { field: "untilDate", op: "gte", value: input.date },
+        ],
+      },
+      limit: 1,
+    });
+    const closure = closures.items[0];
+    return {
+      date: input.date,
+      classes: await staffClasses(ctx, page.items),
+      closed: closure
+        ? {
+            id: closure.id,
+            reason: text(closure.values.name),
+            from: text(closure.values.fromDate) ?? input.date,
+            until: text(closure.values.untilDate) ?? input.date,
+          }
+        : null,
+    };
   },
 });
 
@@ -1947,6 +1982,118 @@ export const classTimes = defineTool({
       moved,
       cancelled,
     };
+  },
+});
+
+export const closeGym = defineTool({
+  description:
+    "Close the gym for a day or a run of days (a holiday): no class is held or made on them, and " +
+    "every class already on them is cancelled. When classes with people booked or waiting would " +
+    "be cancelled, nothing is changed and the answer is confirm with how many classes and " +
+    "bookings: call again with confirm set to that number of classes. The people booked are " +
+    "then emailed that their class is cancelled, as when one class is cancelled. A person's act: " +
+    "called by anyone else it waits for a person to approve it. Refused when until is before " +
+    "from (dates) or the last day has passed (past).",
+  input: z.object({
+    from: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .describe("The first day closed, YYYY-MM-DD"),
+    until: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .describe("The last day closed, YYYY-MM-DD; the same as from for one day"),
+    reason: z.string().trim().max(120).optional().describe("Why, as staff read it"),
+    today: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .describe("Today's local date, YYYY-MM-DD"),
+    confirm: z.number().int().min(1).optional().describe("The classes count a confirm answered"),
+  }),
+  output: z.discriminatedUnion("result", [
+    z.object({ result: z.literal("closed"), id: z.string(), cancelled: touched }),
+    z.object({ result: z.literal("confirm"), classes: z.number(), cancelled: touched }),
+    z.object({ result: z.literal("refused"), reason: z.enum(["dates", "past"]) }),
+  ]),
+  risk: "destructive",
+  personApproves: true,
+  permission: TIMETABLE,
+  async handler(input, ctx) {
+    if (input.until < input.from) return { result: "refused" as const, reason: "dates" as const };
+    if (input.until < input.today) return { result: "refused" as const, reason: "past" as const };
+    const values = {
+      name: input.reason || "Closed",
+      fromDate: input.from,
+      untilDate: input.until,
+    };
+    const none = { classes: 0, bookings: 0 };
+    if (input.confirm === undefined) {
+      try {
+        const made = await ctx.ops.call<RecordShape>("record.create", { object: CLOSURE, values });
+        return { result: "closed" as const, id: made.id, cancelled: none };
+      } catch (error) {
+        const details = detailsOf(error);
+        if (details.rule !== "recurring_confirm") throw error;
+        const records = Array.isArray(details.records)
+          ? (details.records as { followers?: number }[])
+          : [];
+        return {
+          result: "confirm" as const,
+          classes: num(details.count) ?? records.length,
+          cancelled: {
+            classes: records.length,
+            bookings: records.reduce((n, r) => n + (r.followers ?? 0), 0),
+          },
+        };
+      }
+    }
+    try {
+      const made = await ctx.ops.call<RecordShape>("recurring.close", {
+        object: CLOSURE,
+        values,
+        confirm: input.confirm,
+      });
+      return {
+        result: "closed" as const,
+        id: made.id,
+        cancelled: { classes: input.confirm, bookings: 0 },
+      };
+    } catch (error) {
+      // Booked or cancelled meanwhile: the count the person confirmed no longer holds.
+      if (detailsOf(error).rule === "recurring_confirm") {
+        throw new OpsCallError("conflict", "Bookings changed while this was saved. Try again.", {
+          reason: "changed",
+        });
+      }
+      throw error;
+    }
+  },
+});
+
+export const openGym = defineTool({
+  description:
+    "Open the gym again on days it was closed: the closure is removed, and the weekly classes " +
+    "of its days that were never made are made by the next run. A class the closure cancelled " +
+    "stays cancelled. A person's act: called by anyone else it waits for a person to approve " +
+    "it. Refused when the closure is not found (not_found).",
+  input: z.object({ closureId: z.string().min(1).max(64).describe("The closure") }),
+  output: z.discriminatedUnion("result", [
+    z.object({ result: z.literal("opened") }),
+    z.object({ result: z.literal("refused"), reason: z.literal("not_found") }),
+  ]),
+  risk: "destructive",
+  personApproves: true,
+  permission: TIMETABLE,
+  async handler(input, ctx) {
+    try {
+      await ctx.ops.call("record.delete", { object: CLOSURE, id: input.closureId });
+    } catch (error) {
+      if (error instanceof OpsCallError && error.code === "not_found") {
+        return { result: "refused" as const, reason: "not_found" as const };
+      }
+      throw error;
+    }
+    return { result: "opened" as const };
   },
 });
 

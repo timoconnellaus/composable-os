@@ -8,6 +8,12 @@ import { fakeClient, react } from "../src/fake.ts";
 import { monday, streams } from "./data/bookings.ts";
 
 // Each day of the week answers with the same sample day; the Classes view reads the streams.
+// The days the gym is closed, kept while the page is open: the week's Sunday to begin with.
+type Closure = { id: string; reason: string | null; from: string; until: string };
+const sunday = new Date(Date.parse(`${monday.date}T00:00:00Z`) + 6 * 86_400_000)
+  .toISOString()
+  .slice(0, 10);
+let closures: Closure[] = [{ id: "clo_1", reason: "Stocktake", from: sunday, until: sunday }];
 const bookings = createBookingsHooks(
   react,
   fakeClient<BookingsOperations>(BOOKINGS_HOOKS_CALL, {
@@ -19,17 +25,35 @@ const bookings = createBookingsHooks(
       );
       const on = (iso: string | null) =>
         iso ? new Date(Date.parse(iso) + days * 86_400_000).toISOString() : iso;
+      const closed = closures.find((c) => c.from <= input.date && input.date <= c.until) ?? null;
       return {
         date: input.date,
+        closed,
         classes: monday.classes.map((klass) => ({
           ...klass,
           id: days ? `${klass.id}_${days}` : klass.id,
           startsAt: on(klass.startsAt),
           endsAt: on(klass.endsAt),
+          ...(closed ? { state: "cancelled" } : {}),
         })),
       };
     },
     "x.bookings.streams": streams,
+    // People are booked on the days: it asks first, then the days are closed.
+    "x.bookings.closeGym": (input) => {
+      const cancelled = { classes: 2, bookings: 11 };
+      if (!input.confirm) return { result: "confirm", classes: 2, cancelled };
+      const id = `clo_${closures.length + 1}`;
+      closures = [
+        ...closures,
+        { id, reason: input.reason ?? "Closed", from: input.from, until: input.until },
+      ];
+      return { result: "closed", id, cancelled };
+    },
+    "x.bookings.openGym": (input) => {
+      closures = closures.filter((c) => c.id !== input.closureId);
+      return { result: "opened" };
+    },
     // A class dragged: people are booked on it, so it asks, then moves.
     "x.bookings.classMove": (input) =>
       input.confirm

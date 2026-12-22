@@ -28,6 +28,7 @@ function staffClass(c: Partial<StaffClass> & Pick<StaffClass, "id" | "title">): 
 
 export const monday: Out<"x.bookings.day"> = {
   date: TODAY,
+  closed: null,
   classes: [
     staffClass({
       id: "cls_1",
@@ -293,6 +294,7 @@ export const myWeek: Out<"x.bookings.mine"> = {
 
 export const deskDay: Out<"x.bookings.day"> = {
   date: TODAY,
+  closed: null,
   classes: [
     { ...(monday.classes[0] as StaffClass), state: "done" },
     ...monday.classes.slice(1, 3),

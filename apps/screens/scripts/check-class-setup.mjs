@@ -125,6 +125,78 @@ try {
       assert.equal(await week.locator("[data-dragged]").count(), 0, `a past class dragged ${at}`);
       await page.mouse.up();
       await page.keyboard.press("Escape");
+      // One class moved alone can be put back.
+      await drag(onWednesday, from.y + 12 + 96);
+      await moved.getByRole("button", { name: "Only this week" }).click();
+      await moved.getByRole("button", { name: "Move class" }).click();
+      const undo = page.locator('[data-slot="undo"]');
+      await undo.getByText("Strength Foundations moved").waitFor();
+      await shot("1c-undo");
+      await undo.getByRole("button", { name: "Undo" }).click();
+      await page.getByRole("status").getByText("Strength Foundations put back").waitFor();
+      // One location's classes alone.
+      const everywhere = await week.locator("[data-class]").count();
+      await page.getByRole("combobox", { name: "Location" }).click();
+      await page.getByRole("option", { name: "Studio 2" }).click();
+      await past.waitFor({ state: "detached" });
+      await shot("1c-location");
+      await week.locator("[data-class]").first().waitFor();
+      const there = await week.locator("[data-class]").count();
+      assert.ok(there > 0 && there < everywhere, `one location: ${there} of ${everywhere} ${at}`);
+      await page.getByRole("combobox", { name: "Location" }).click();
+      await page.getByRole("option", { name: "All locations" }).click();
+      // A closed day says so with its reason, and is opened again from it.
+      const sunday = week.locator('[data-closed="2026-03-08"]');
+      await sunday.getByText("Stocktake").waitFor();
+      await sunday.getByRole("button").click();
+      const closure = page.getByRole("dialog");
+      await closure.getByText("Closed Sun 8 Mar").waitFor();
+      await closure.getByRole("button", { name: "Open again" }).click();
+      await sunday.waitFor({ state: "detached" });
+      // The gym closed for two days: every field says whether it is needed, and it asks first.
+      await page.getByRole("button", { name: "Close the gym" }).click();
+      await closure.getByRole("heading", { name: "Close the gym" }).waitFor();
+      assert.deepEqual(
+        (await closure.locator("label").allInnerTexts()).map((l) => l.replace(/\s+/g, " ").trim()),
+        ["From required", "Until required", "Reason optional"],
+        `the close form's fields ${at}`,
+      );
+      await closure.getByLabel("From").fill("2026-03-05");
+      await closure.getByLabel("Until").fill("2026-03-06");
+      await closure.getByLabel("Reason").fill("Floor resurfaced");
+      await shot("1d-close");
+      await closure.getByRole("button", { name: "Close the gym" }).click();
+      await closure.getByRole("heading", { name: "Close Thu 5 Mar to Fri 6 Mar?" }).waitFor();
+      await closure
+        .getByText("11 bookings in 2 classes are cancelled. Everyone booked is emailed.")
+        .waitFor();
+      await closure.getByRole("button", { name: "Close the gym" }).click();
+      await week.locator('[data-closed="2026-03-05"]').getByText("Floor resurfaced").waitFor();
+      await week.locator('[data-closed="2026-03-06"]').waitFor();
+      await shot("1e-closed");
+    } else {
+      // On a phone the week is a strip of its days over one day's hours.
+      const week = page.getByRole("region", { name: "Timetable" });
+      const strip = week.locator('[data-slot="week-strip"]');
+      assert.equal(await strip.locator("[aria-pressed]").count(), 7, `the strip's days ${at}`);
+      await strip.getByRole("button", { name: "Next week" }).click();
+      await strip.getByRole("button", { name: "Monday 9 Mar" }).waitFor();
+      await strip.getByRole("button", { name: "Previous week" }).click();
+      assert.equal(
+        await strip
+          .getByRole("button", { name: "Sunday 8 Mar" })
+          .locator("[data-dot]")
+          .getAttribute("data-dot"),
+        "closed",
+        `a closed day's dot ${at}`,
+      );
+      await week.locator('[data-day="2026-03-02"]').waitFor();
+      await strip.getByRole("button", { name: "Tuesday 3 Mar" }).click();
+      await week.locator('[data-day="2026-03-03"]').waitFor();
+      assert.equal(await week.locator("[data-day]").count(), 1, `one day at a time ${at}`);
+      const box = await week.locator('[data-day="2026-03-03"]').boundingBox();
+      assert.ok(box && box.x + box.width <= viewport.width + 1, `the day fits the phone ${at}`);
+      await shot("1b-day");
     }
     await view.getByRole("radio", { name: "Classes" }).click();
     await page.getByRole("heading", { name: "Classes", exact: true }).waitFor();

@@ -16,12 +16,15 @@
     "x.bookings.classAdd",
     "x.bookings.classTimes",
     "x.bookings.classMove",
+    "x.bookings.closeGym",
+    "x.bookings.openGym",
     "record.create",
     "record.delete"
   ],
   "files": [
     "class-card.tsx",
     "classes.tsx",
+    "close-gym.tsx",
     "hour-calendar.tsx",
     "timetable.tsx",
     "timetable-view.tsx",

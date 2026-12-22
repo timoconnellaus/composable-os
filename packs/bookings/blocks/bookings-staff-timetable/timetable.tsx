@@ -9,7 +9,9 @@
 // and what a move or a booking may do are the host's; this shows its answers.
 // Whoever sets classes up (staff, never a coach) switches the page between the week (Calendar) and
 // the classes in their streams (Classes, classes.tsx; stage 102, ADR 1350), and a class in a stream
-// has its stream's colour on its chip.
+// has its stream's colour on its chip. They have the week on an hour scale (week-calendar.tsx): one
+// location's classes alone, the gym closed for a day or more (close-gym.tsx), and on a phone a
+// strip of the week's days over one day's hours.
 // Not designed yet (stage 96 step 7's Status): booking someone into a class with places (the desk
 // does it, as before), who came to a done class ("13 of 14 came"), the gym's closed weeks.
 import type { ScreenLinks } from "@composable-os/client";
@@ -24,6 +26,7 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { type ReactNode, useEffect, useState } from "react";
+import { Button } from "../ui-button/button.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,16 +35,27 @@ import {
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { useIsMobile } from "../ui-hooks/use-mobile.ts";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 import { SideDock } from "../ui-side-dock/side-dock.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { type CardHooks, ClassCard } from "./class-card.tsx";
 import { ClassesSetup, type SetupHooks } from "./classes.tsx";
+import { type Closed, CloseGym, type CloseHooks } from "./close-gym.tsx";
 import { StaffTimetableView, type StaffTimetableViewProps } from "./timetable-view.tsx";
-import { type MoveHooks, WeekCalendar } from "./week-calendar.tsx";
+import { type MoveHooks, WeekCalendar, WeekStrip, weekDays } from "./week-calendar.tsx";
 
 type Day = NonNullable<ReturnType<BookingsHooks["useDay"]>["data"]>;
 type Klass = Day["classes"][number];
 type Chip = StaffTimetableViewProps["crewWeeks2"][number]["visitChips"][number];
+
+/** The location filter's choice of every location. */
+const EVERYWHERE = "all";
 
 /** The bands of a day, by when a class starts in its own zone: before noon, then the rest. */
 const BANDS = [
@@ -597,7 +611,7 @@ export function StaffTimetable({
   viewer,
 }: {
   bookings: Pick<BookingsHooks, "useDay"> &
-    Partial<SheetHooks & CardHooks & SetupHooks & MoveHooks>;
+    Partial<SheetHooks & CardHooks & SetupHooks & MoveHooks & CloseHooks>;
   links?: ScreenLinks;
   /** Who reads it: a coach's chip opens its class list, the check-in, as on a phone. */
   viewer?: "owner" | "coach" | "staff";
@@ -612,6 +626,11 @@ export function StaffTimetable({
   // The panel reads its class again when the card has changed it.
   const [changes, setChanges] = useState(0);
   const [view, setView] = useState<"calendar" | "classes">("calendar");
+  // One location's classes alone; none chosen is every location.
+  const [room, setRoom] = useState(EVERYWHERE);
+  // The day the gym is being closed from, or a closed day that was pressed.
+  const [closing, setClosing] = useState<string | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
   // A day each, Monday to Sunday: seven reads, always in this order.
   const d0 = bookings.useDay({ date: monday, timeZone });
   const d1 = bookings.useDay({ date: addDays(monday, 1), timeZone });
@@ -698,29 +717,77 @@ export function StaffTimetable({
         ? (classId: string) => links.go(links.screen("classList", classId))
         : undefined;
   // Whoever sets classes up has the week on an hour scale, where a class is dragged (stage 102).
-  const hours = setup && !phone;
+  const hours = setup;
   const refetchAll = () => {
     for (const r of reads) void r.refetch?.();
     setChanges((n) => n + 1);
   };
+  // A class is on the week once, whichever days' reads it came with.
+  const everyClass = [
+    ...new Map(reads.flatMap((r) => r.data?.classes ?? []).map((k) => [k.id, k] as const)).values(),
+  ];
+  const rooms = [...new Set(everyClass.flatMap((k) => (k.room ? [k.room] : [])))].sort();
+  const shown = rooms.includes(room) ? everyClass.filter((k) => k.room === room) : everyClass;
+  const closedDays: Record<string, Closed> = {};
+  reads.forEach((r, i) => {
+    if (r.data?.closed) closedDays[addDays(monday, i)] = r.data.closed;
+  });
+  const closes = Boolean(hours && bookings.useCloseGym && bookings.useOpenGym);
+  const tools =
+    hours && (rooms.length > 1 || closes) ? (
+      <div className="flex items-center gap-2">
+        {rooms.length > 1 ? (
+          <Select value={rooms.includes(room) ? room : EVERYWHERE} onValueChange={setRoom}>
+            <SelectTrigger aria-label="Location" size="sm" className="max-md:min-h-11">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={EVERYWHERE}>All locations</SelectItem>
+              {rooms.map((name) => (
+                <SelectItem key={name} value={name}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : null}
+        {closes ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="max-md:min-h-11"
+            onClick={() => setClosing(phone ? chosen : monday < today ? today : monday)}
+          >
+            Close the gym
+          </Button>
+        ) : null}
+      </div>
+    ) : null;
   const calendar = hours ? (
     // The view's own week has no days here: the space it leaves under the heading is taken back.
-    <div className="-mt-12 px-4 max-md:hidden sm:px-6">
+    <div className="-mt-12 flex flex-col gap-2 px-4 max-md:mt-0 sm:px-6">
+      {phone ? (
+        <WeekStrip
+          days={weekDays(monday, shown, today, closedDays)}
+          chosen={chosen}
+          onChoose={setChosen}
+          onPrevious={() => move(-7)}
+          onNext={() => move(7)}
+        />
+      ) : null}
       <WeekCalendar
         bookings={bookings}
         monday={monday}
         today={today}
-        // A class is on the week once, whichever days' reads it came with.
-        classes={[
-          ...new Map(
-            reads.flatMap((r) => r.data?.classes ?? []).map((k) => [k.id, k] as const),
-          ).values(),
-        ]}
+        classes={shown}
         snug={Boolean(opened)}
         current={opened ?? pressed?.classId ?? null}
         {...(open ? { onOpen: open } : {})}
         onChanged={refetchAll}
-        className="h-[calc(100dvh-13rem)] min-h-[26rem]"
+        closed={closedDays}
+        {...(closes ? { onClosed: setClosing } : {})}
+        {...(phone ? { day: chosen } : {})}
+        className="h-[calc(100dvh-13rem)] min-h-[26rem] max-md:h-[calc(100dvh-19rem)]"
       />
     </div>
   ) : null;
@@ -740,12 +807,19 @@ export function StaffTimetable({
       },
     ),
     // The hour-scale week is drawn under the view's heading, in place of its bands.
-    ...(hours ? { empty: false, dayHeads: [], crewWeeks: [] } : {}),
+    ...(hours
+      ? { empty: false, dayHeads: [], crewWeeks: [], toggleGroupItems: [], crewWeeks2: [] }
+      : {}),
   } as StaffTimetableViewProps;
   return (
     <section aria-label="Timetable">
       <SideDock scrolls>
-        {views ? <div className="px-4 pt-3 sm:px-6">{views}</div> : null}
+        {views ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 sm:px-6">
+            {views}
+            {tools}
+          </div>
+        ) : null}
         {opened && sheets && !phone ? (
           <WeekWithSheet
             key={opened}
@@ -766,6 +840,25 @@ export function StaffTimetable({
           </>
         )}
       </SideDock>
+      {closing && closes ? (
+        <CloseGym
+          bookings={bookings as CloseHooks}
+          today={today}
+          date={closing}
+          closed={closedDays[closing] ?? null}
+          onDone={(words) => {
+            setClosing(null);
+            setSaid(words);
+            refetchAll();
+          }}
+          onClose={() => setClosing(null)}
+        />
+      ) : null}
+      {said ? (
+        <p role="status" className="sr-only">
+          {said}
+        </p>
+      ) : null}
       {pressed && klass && cards && !phone ? (
         <ClassCard
           key={klass.id}

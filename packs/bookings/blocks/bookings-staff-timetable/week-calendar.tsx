@@ -3,10 +3,13 @@
 // by its bottom edge to another length; the page then asks once whether that is this week alone or
 // every week from that date, and, when people are booked, says how many are moved or cancelled
 // before anything changes. What moves, who is told and whether it may are the host's (classMove).
+// One class moved alone can be put back with Undo for a short while. A closed day says so; on a
+// phone the week is a strip of its days over one day's hours.
 import { addDays, clockIn, formatDay } from "@composable-os/client";
 import type { BookingsHooks } from "@composable-os/pack-bookings/client";
 import { clockLine, streamHex, takenLabel } from "@composable-os/pack-bookings/client";
-import { type ReactNode, useState } from "react";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -21,6 +24,7 @@ import { FieldError } from "../ui-field/field.tsx";
 import { cn } from "../ui-utils/utils.ts";
 import { WEEK_DAYS } from "../ui-weekly-times/weekly-times.tsx";
 import { touchedLine } from "./classes.tsx";
+import type { Closed } from "./close-gym.tsx";
 import { type CalendarDay, HourCalendar, type HourItem } from "./hour-calendar.tsx";
 
 type Day = NonNullable<ReturnType<BookingsHooks["useDay"]>["data"]>;
@@ -57,6 +61,7 @@ export function weekDays(
   monday: string,
   classes: readonly Klass[],
   today: string,
+  closed: Readonly<Record<string, Closed>> = {},
 ): CalendarDay<WeekItem>[] {
   const items = classes.flatMap((klass) => weekItem(klass) ?? []);
   return WEEK_DAYS.map((day, i) => {
@@ -67,6 +72,7 @@ export function weekDays(
       date,
       today: date === today,
       times: items.filter((item) => item.date === date),
+      ...(closed[date] ? { closed: closed[date].reason ?? "" } : {}),
     };
   });
 }
@@ -151,6 +157,95 @@ function ClassBlock({
   );
 }
 
+/** The week as a strip of its days, on a phone: a dot where a day has classes, red when closed. */
+export function WeekStrip({
+  days,
+  chosen,
+  onChoose,
+  onPrevious,
+  onNext,
+}: {
+  days: readonly CalendarDay<WeekItem>[];
+  chosen: string;
+  onChoose: (date: string) => void;
+  onPrevious: () => void;
+  onNext: () => void;
+}) {
+  return (
+    <div
+      className="grid grid-cols-[2rem_repeat(7,minmax(0,1fr))_2rem] items-center"
+      data-slot="week-strip"
+    >
+      <Button
+        variant="ghost"
+        size="icon"
+        className="min-h-11"
+        aria-label="Previous week"
+        onClick={onPrevious}
+      >
+        <ChevronLeftIcon aria-hidden />
+      </Button>
+      {days.map((d) => {
+        const dot = d.closed !== undefined ? "closed" : d.times.length ? "on" : "none";
+        return (
+          <button
+            key={d.date}
+            type="button"
+            aria-label={`${d.long} ${formatDay(d.date, { year: false })}`}
+            aria-pressed={d.date === chosen}
+            className={cn(
+              "flex min-h-14 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              d.date === chosen ? "bg-foreground text-background" : "text-muted-foreground",
+            )}
+            onClick={() => onChoose(d.date)}
+          >
+            <span>{d.name}</span>
+            <span
+              className={cn(
+                "text-sm font-semibold tabular-nums",
+                d.date !== chosen && "text-foreground",
+                d.today && d.date !== chosen && "underline underline-offset-4",
+              )}
+            >
+              {Number(d.date.slice(8))}
+            </span>
+            <span
+              aria-hidden
+              data-dot={dot}
+              className={cn(
+                "size-1 rounded-full",
+                dot === "closed"
+                  ? "bg-destructive"
+                  : dot === "on"
+                    ? "bg-current"
+                    : "bg-transparent",
+              )}
+            />
+          </button>
+        );
+      })}
+      <Button
+        variant="ghost"
+        size="icon"
+        className="min-h-11"
+        aria-label="Next week"
+        onClick={onNext}
+      >
+        <ChevronRightIcon aria-hidden />
+      </Button>
+    </div>
+  );
+}
+
+/** A class as it was before it was moved alone: where Undo puts it back. */
+interface Moved {
+  classId: string;
+  name: string;
+  date: string;
+  time: string;
+  length: number;
+}
+
 export function WeekCalendar({
   bookings,
   monday,
@@ -162,6 +257,9 @@ export function WeekCalendar({
   onChanged,
   empty,
   className,
+  closed,
+  onClosed,
+  day,
 }: {
   bookings: Partial<MoveHooks>;
   monday: string;
@@ -176,15 +274,28 @@ export function WeekCalendar({
   onChanged?: () => void;
   empty?: ReactNode;
   className?: string;
+  /** The days the gym is closed, by date. */
+  closed?: Readonly<Record<string, Closed>>;
+  /** A closed day pressed. */
+  onClosed?: (date: string) => void;
+  /** One day alone, on the week's hours: a phone. */
+  day?: string;
 }) {
   const move = bookings.useMoveClass?.();
+  const [undo, setUndo] = useState<Moved | null>(null);
+  useEffect(() => {
+    if (!undo) return undefined;
+    const done = setTimeout(() => setUndo(null), 8000);
+    return () => clearTimeout(done);
+  }, [undo]);
   const [dropped, setDropped] = useState<Dropped | null>(null);
   const [asked, setAsked] = useState<Asked | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const now = Date.now();
-  const days = weekDays(monday, classes, today);
-  const all = days.flatMap((d) => d.times);
+  const week = weekDays(monday, classes, today, closed);
+  const all = week.flatMap((d) => d.times);
+  const days = day ? week.filter((d) => d.date === day) : week;
   const close = () => {
     setDropped(null);
     setAsked(null);
@@ -207,6 +318,19 @@ export function WeekCalendar({
         return;
       }
       setMessage(`${nameOf(dropped.klass)} moved`);
+      // One class moved alone goes back where it was; every week's is asked first, never undone.
+      const was = every ? null : weekItem(dropped.klass);
+      setUndo(
+        was
+          ? {
+              classId: dropped.klass.id,
+              name: nameOf(dropped.klass),
+              date: was.date,
+              time: was.starts,
+              length: Number(was.length),
+            }
+          : null,
+      );
       close();
       onChanged?.();
     } catch (error) {
@@ -217,6 +341,26 @@ export function WeekCalendar({
           : "The class was not moved. Try again.",
       );
     }
+  };
+  const back = async () => {
+    if (!undo || !move) return;
+    const input = {
+      classId: undo.classId,
+      date: undo.date,
+      time: undo.time,
+      length: undo.length,
+      every: false,
+    };
+    setUndo(null);
+    try {
+      // The people booked were asked about once already: it goes back with them.
+      const out = await move.mutateAsync(input);
+      if (out.result === "confirm") await move.mutateAsync({ ...input, confirm: out.classes });
+      setMessage(`${undo.name} put back`);
+    } catch {
+      setMessage(`${undo.name} was not put back`);
+    }
+    onChanged?.();
   };
   const name = dropped ? nameOf(dropped.klass) : "";
   // This week's class by its day; another week's by its date, so it is never taken for this one.
@@ -241,6 +385,7 @@ export function WeekCalendar({
         {...(empty ? { empty } : {})}
         {...(className ? { className } : {})}
         movable={(item) => movable(item.klass, now)}
+        {...(onClosed ? { onClosed } : {})}
         {...(move
           ? {
               onDrag: (item, on, date, starts, length) =>
@@ -300,7 +445,18 @@ export function WeekCalendar({
           </AlertDialogContent>
         </AlertDialog>
       ) : null}
-      {message ? (
+      {undo ? (
+        <div
+          role="status"
+          data-slot="undo"
+          className="fixed right-6 bottom-6 z-30 flex items-center gap-6 rounded-lg border border-border bg-background px-5 py-3 shadow-lg max-md:inset-x-4 max-md:right-4"
+        >
+          <span className="text-sm font-medium text-foreground">{`${undo.name} moved`}</span>
+          <Button variant="link" className="h-auto p-0 max-md:min-h-11" onClick={() => void back()}>
+            Undo
+          </Button>
+        </div>
+      ) : message ? (
         <p role="status" className="sr-only">
           {message}
         </p>

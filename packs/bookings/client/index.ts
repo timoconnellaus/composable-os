@@ -35,6 +35,7 @@ import type {
   classList,
   classMove,
   classTimes,
+  closeGym,
   day,
   family,
   findPeople,
@@ -44,6 +45,7 @@ import type {
   markNoShow,
   mine,
   move,
+  openGym,
   returnUse,
   roster,
   streams,
@@ -112,6 +114,8 @@ export type BookingsOperations = {
   "x.bookings.classAdd": { kind: "mutation" } & Io<typeof classAdd>;
   "x.bookings.classTimes": { kind: "mutation" } & Io<typeof classTimes>;
   "x.bookings.classMove": { kind: "mutation" } & Io<typeof classMove>;
+  "x.bookings.closeGym": { kind: "mutation" } & Io<typeof closeGym>;
+  "x.bookings.openGym": { kind: "mutation" } & Io<typeof openGym>;
   "record.create": {
     kind: "mutation";
     input: { object: string; values: Record<string, unknown> };
@@ -435,6 +439,8 @@ export const BOOKINGS_HOOKS_CALL = {
   useAddClass: ["x.bookings.classAdd"],
   useChangeTimes: ["x.bookings.classTimes"],
   useMoveClass: ["x.bookings.classMove"],
+  useCloseGym: ["x.bookings.closeGym"],
+  useOpenGym: ["x.bookings.openGym"],
   useAddStream: ["record.create"],
   useRemoveStream: ["record.delete"],
   useMyCode: ["me.code"],
@@ -608,6 +614,14 @@ function allBookingsHooks(
      */
     useMoveClass() {
       return useMutation(api.mutation("x.bookings.classMove"));
+    },
+    /** Closes the gym for a day or more: asks first when booked classes would be cancelled. */
+    useCloseGym() {
+      return useMutation(api.mutation("x.bookings.closeGym"));
+    },
+    /** Opens the gym again on days it was closed. */
+    useOpenGym() {
+      return useMutation(api.mutation("x.bookings.openGym"));
     },
     /** Staff: make a stream, `{ object: "bookings.stream", values }`. */
     useAddStream() {
