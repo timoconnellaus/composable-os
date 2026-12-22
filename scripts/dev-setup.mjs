@@ -290,6 +290,13 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
       readFileSync(join(root, "packs/dailychecks", file), "utf8"),
     ]),
   );
+  // And Invoicing (stage 35 step 10), which requires nothing, the same way: the invoice screens.
+  const invoicing = Object.fromEntries(
+    ["index.ts", "tools.ts"].map((file) => [
+      file,
+      readFileSync(join(root, "packs/invoicing", file), "utf8"),
+    ]),
+  );
   // And Signage (stage 83 step 5), which requires nothing, the same way: the screens on the wall.
   const signage = Object.fromEntries(
     ["index.ts", "tools.ts", "slide-html.ts"].map((file) => [
@@ -355,6 +362,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
     "memberships",
     "rostering",
     "dailychecks",
+    "invoicing",
     "signage",
     "forms",
     "knowledge",
@@ -396,6 +404,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
       { id: "memberships", version: "0.1.0", optional: true, files: memberships },
       { id: "rostering", version: "0.1.0", optional: true, files: rostering },
       { id: "dailychecks", version: "0.1.0", optional: true, files: dailychecks },
+      { id: "invoicing", version: "0.1.0", optional: true, files: invoicing },
       { id: "signage", version: "0.1.0", optional: true, files: signage },
       { id: "forms", version: "0.1.0", optional: true, files: forms },
       { id: "knowledge", version: "0.1.0", optional: true, files: knowledge },
