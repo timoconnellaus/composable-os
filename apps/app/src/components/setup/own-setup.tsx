@@ -1,24 +1,19 @@
 // A product's own setup screen (the gym's "Your gym"; the owner, 2026-12-22): one screen in place
 // of the setup wizard's steps. A form (docs/screen-standards.md, E2): the business's name, its
-// time zone, its country and its currency, each marked required or optional.
+// time zone, its country and its currency. Only the optional one is marked (ADR 1317); a required
+// one left empty says what it needs under itself when the form is submitted.
 //
 // It holds nothing of its own. What it shows is the organisation's general settings
 // (`settings.get`) and what it saves is the same (`settings.update`): one source of truth, the one
 // Settings reads. The host says which product has the screen and its words (`setup.status`), and
-// refuses to close setup without a time zone (`setup.finish`); this mirrors that with a line under
-// the field.
+// refuses to close setup without a time zone (`setup.finish`); the Form mirrors that with a line
+// under the field.
 
 import { formatClock, formatDay, viewerTimeZone } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
 import { COMMON_CURRENCIES, COUNTRY_CODES } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from "@composable-os/ui/components/field";
-import { FieldNeed } from "@composable-os/ui/components/field-need";
+import { Field, FieldDescription, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { CountryPicker, TimeZonePicker } from "@composable-os/ui/components/place-inputs";
 import {
@@ -143,7 +138,6 @@ export function OwnSetup({ setup }: { setup: Setup & { screen: NonNullable<Setup
   const now = useNow();
   // Each field is undefined until the person changes it: it then shows what is on file.
   const [picked, setPicked] = useState<Picked>({});
-  const [tried, setTried] = useState(false);
   // Setup is open (a first setup, or a business not yet asked for its time zone): this closes it.
   // As it was when the screen opened, so closing it does not redraw the buttons on the way out.
   const [closing] = useState(setup.open);
@@ -173,20 +167,11 @@ export function OwnSetup({ setup }: { setup: Setup & { screen: NonNullable<Setup
     setPicked((before) => afterPick(before, what, first));
   const currencies = [...new Set([currency, current.baseCurrency, ...COMMON_CURRENCIES])];
 
-  const nameMissing = tried && !name.trim();
-  const zoneMissing = tried && !zone;
   const busy = update.isPending || finish.isPending;
 
+  // Run by the Form only when no required field is empty: it goes to the first one otherwise.
   async function save() {
-    setTried(true);
-    if (!name.trim()) {
-      document.getElementById("setup-name")?.focus();
-      return;
-    }
-    if (!zone) {
-      document.getElementById("setup-zone")?.focus();
-      return;
-    }
+    if (!name.trim() || !zone) return;
     try {
       await update.mutateAsync({
         orgName: name.trim(),
@@ -207,7 +192,7 @@ export function OwnSetup({ setup }: { setup: Setup & { screen: NonNullable<Setup
   }
 
   return (
-    <form
+    <Form
       className="flex w-full max-w-[30rem] flex-col gap-6"
       noValidate
       onSubmit={(event) => {
@@ -224,42 +209,33 @@ export function OwnSetup({ setup }: { setup: Setup & { screen: NonNullable<Setup
       </h1>
       {/* On a phone every control is a 44px target; the pickers' own height is a desk's. */}
       <div className="flex flex-col gap-4 max-sm:[&_[role=combobox]]:min-h-11 max-sm:[&_input]:h-11">
-        <Field className="gap-1.5">
-          <FieldLabel htmlFor="setup-name">
-            {screen.nameLabel}
-            <FieldNeed need="required" />
-          </FieldLabel>
+        <Field
+          className="gap-1.5"
+          need="required"
+          missing={screen.nameMissing}
+          empty={!name.trim()}
+        >
+          <FieldLabel htmlFor="setup-name">{screen.nameLabel}</FieldLabel>
           <Input
             id="setup-name"
             value={name}
             maxLength={200}
             autoComplete="organization"
-            aria-required
-            aria-invalid={nameMissing || undefined}
             onChange={(event) => setPicked((before) => ({ ...before, name: event.target.value }))}
           />
-          {nameMissing && <FieldError>{screen.nameMissing}</FieldError>}
         </Field>
-        <Field className="gap-1.5">
-          <FieldLabel htmlFor="setup-zone">
-            Time zone
-            <FieldNeed need="required" />
-          </FieldLabel>
+        <Field className="gap-1.5" need="required" missing="Pick a time zone" empty={!zone}>
+          <FieldLabel htmlFor="setup-zone">Time zone</FieldLabel>
           <TimeZonePicker
             id="setup-zone"
             value={zone}
-            invalid={zoneMissing}
             onValueChange={(next) => pick({ zone: next })}
           />
-          {zoneMissing && <FieldError>Pick a time zone</FieldError>}
           {zone && now && <FieldDescription>{nowIn(zone, now)}</FieldDescription>}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field className="gap-1.5">
-            <FieldLabel htmlFor="setup-country">
-              Country
-              <FieldNeed need="optional" />
-            </FieldLabel>
+          <Field className="gap-1.5" need="optional">
+            <FieldLabel htmlFor="setup-country">Country</FieldLabel>
             <CountryPicker
               id="setup-country"
               countries={COUNTRY_CODES}
@@ -270,11 +246,9 @@ export function OwnSetup({ setup }: { setup: Setup & { screen: NonNullable<Setup
               emptyLabel="Not set"
             />
           </Field>
+          {/* Always holds a value, so it is not a question: no need and no mark. */}
           <Field className="gap-1.5">
-            <FieldLabel htmlFor="setup-currency">
-              Currency
-              <FieldNeed need="required" />
-            </FieldLabel>
+            <FieldLabel htmlFor="setup-currency">Currency</FieldLabel>
             <Select value={currency} onValueChange={(code) => pick({ currency: code })}>
               <SelectTrigger id="setup-currency" className="w-full">
                 <SelectValue />
@@ -305,6 +279,6 @@ export function OwnSetup({ setup }: { setup: Setup & { screen: NonNullable<Setup
           {busy ? "Saving…" : closing ? "Continue" : "Save"}
         </Button>
       </div>
-    </form>
+    </Form>
   );
 }

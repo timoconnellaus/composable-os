@@ -1,8 +1,7 @@
 // The gym's setup screen ("Your gym", ADR 0167 amended 2026-12-22): what each field starts as,
-// the grey word after a label, and Today's Get started rows. The rules (a required time zone, who
+// the mark on an optional field's label, and Today's Get started rows. The rules (a required time zone, who
 // sees the list) are the host's and are tested there (packages/core/test/setup.test.ts).
-import { FieldLabel } from "@composable-os/ui/components/field";
-import { FieldNeed } from "@composable-os/ui/components/field-need";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { currencyName, currencyOfCountry } from "@composable-os/ui/lib/places";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -182,17 +181,23 @@ describe("a country's currency", () => {
 });
 
 describe("a field's need", () => {
-  it("is a grey word inside the label, said with its name", () => {
-    const html = renderToStaticMarkup(
-      <FieldLabel htmlFor="x">
-        Gym name
-        <FieldNeed need="required" />
-      </FieldLabel>,
+  it("marks only an optional field's label; a required one has no mark", () => {
+    const optional = renderToStaticMarkup(
+      <Field need="optional">
+        <FieldLabel htmlFor="x">Country</FieldLabel>
+      </Field>,
     );
-    expect(html).toContain('data-slot="field-need"');
-    expect(html).toContain('data-need="required"');
-    expect(html).toContain("text-muted-foreground");
-    expect(html).toMatch(/Gym name<span[^>]*>required<\/span>/);
-    expect(renderToStaticMarkup(<FieldNeed need="optional" />)).toContain(">optional<");
+    expect(optional).toContain('data-need="optional"');
+    expect(optional).toContain('data-slot="field-optional"');
+    expect(optional).toContain("(optional)");
+    const required = renderToStaticMarkup(
+      <Field need="required" missing="Enter the gym's name">
+        <FieldLabel htmlFor="y">Gym name</FieldLabel>
+      </Field>,
+    );
+    expect(required).toContain('data-need="required"');
+    expect(required).not.toContain("field-optional");
+    // Its words show only once the form is submitted with it empty.
+    expect(required).not.toContain("Enter the gym");
   });
 });
