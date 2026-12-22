@@ -308,8 +308,8 @@ function OrganisationStep({
           placeholder="Acme Ltd"
         />
       </Field>
-      <Field className="grid gap-1.5">
-        <FieldLabel htmlFor="org-logo">Logo (optional)</FieldLabel>
+      <Field need="optional" className="grid gap-1.5">
+        <FieldLabel htmlFor="org-logo">Logo</FieldLabel>
         <div className="flex flex-wrap items-center gap-3">
           {shownLogo && (
             <img

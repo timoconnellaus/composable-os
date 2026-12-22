@@ -35,7 +35,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import {
@@ -229,15 +229,14 @@ function InviteCard() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form className="grid gap-4" onSubmit={submit} aria-label="Invite someone">
-          <Field className="grid gap-1.5">
+        <Form className="grid gap-4" onSubmit={submit} aria-label="Invite someone">
+          <Field need="required" missing="Add an email" className="grid gap-1.5">
             <FieldLabel htmlFor="invite-email">Email</FieldLabel>
             <Input
               id="invite-email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              required
             />
           </Field>
           <div className="flex flex-wrap gap-4">
@@ -295,7 +294,7 @@ function InviteCard() {
           <Button type="submit" className="justify-self-start" disabled={invite.isPending}>
             {invite.isPending ? "Inviting…" : "Send invite"}
           </Button>
-        </form>
+        </Form>
       </CardContent>
     </Card>
   );

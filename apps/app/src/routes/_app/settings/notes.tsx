@@ -16,7 +16,7 @@ import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
-import { Field, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
   Select,
@@ -196,8 +196,8 @@ function FileStorage({ isAdmin }: { isAdmin: boolean }) {
           {inGb(capBytes)}. Past the limit, uploads are refused; nothing kept is deleted.
         </p>
         {isAdmin ? (
-          <form className="flex flex-wrap items-end gap-2" onSubmit={submit}>
-            <Field className="grid gap-2">
+          <Form className="flex flex-wrap items-end gap-2" onSubmit={submit}>
+            <Field need="required" missing="Add a limit in GB" className="grid gap-2">
               <FieldLabel htmlFor="file-storage-cap">Limit, in GB</FieldLabel>
               <Input
                 id="file-storage-cap"
@@ -210,10 +210,10 @@ function FileStorage({ isAdmin }: { isAdmin: boolean }) {
                 onChange={(e) => setCapText(e.target.value)}
               />
             </Field>
-            <Button type="submit" disabled={setCap.isPending || !cap}>
+            <Button type="submit" disabled={setCap.isPending}>
               Save limit
             </Button>
-          </form>
+          </Form>
         ) : null}
       </CardContent>
     </Card>
@@ -308,14 +308,13 @@ function KindEditor({ kind, onDone }: { kind: Kind | null; onDone: () => void })
         <CardTitle>{kind ? `Edit ${kind.name}` : "New kind of note"}</CardTitle>
       </CardHeader>
       <CardContent>
-        <form className="grid gap-4" onSubmit={submit} data-testid="note-kind-editor">
-          <Field className="grid gap-2">
+        <Form className="grid gap-4" onSubmit={submit} data-testid="note-kind-editor">
+          <Field need="required" missing="Add a name" className="grid gap-2">
             <FieldLabel htmlFor="note-kind-name">Name</FieldLabel>
             <Input
               id="note-kind-name"
               value={name}
               maxLength={80}
-              required
               onChange={(e) => setName(e.target.value)}
             />
           </Field>
@@ -412,7 +411,7 @@ function KindEditor({ kind, onDone }: { kind: Kind | null; onDone: () => void })
                 </div>
                 <Input
                   aria-label={`Section ${index + 1} hint`}
-                  placeholder="A prompt under the label (optional)"
+                  placeholder="A prompt under the label, if it needs one"
                   value={section.hint}
                   maxLength={200}
                   onChange={(e) => update(section.row, { hint: e.target.value })}
@@ -443,14 +442,14 @@ function KindEditor({ kind, onDone }: { kind: Kind | null; onDone: () => void })
           </fieldset>
 
           <div className="flex gap-2">
-            <Button type="submit" disabled={save.isPending || !name.trim()}>
+            <Button type="submit" disabled={save.isPending}>
               {save.isPending ? "Saving…" : "Save"}
             </Button>
             <Button type="button" variant="ghost" onClick={onDone}>
               Cancel
             </Button>
           </div>
-        </form>
+        </Form>
       </CardContent>
     </Card>
   );

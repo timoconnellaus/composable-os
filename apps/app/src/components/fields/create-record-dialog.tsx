@@ -3,6 +3,7 @@
 // choices narrowed by another field of the form; saved with record.create, or by the pack's tool
 // the form names (ADR 1052), whose rules then hold. An object that declares no `byHand` has no
 // New button, so this is never opened for it.
+import { missingWords } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
 import {
   Dialog,
@@ -12,7 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
@@ -25,6 +26,28 @@ import { callOperation } from "#/server/call-operation";
 import { FieldEditor } from "./field-widgets.tsx";
 
 /** The submit button's words: the job ("Give a ticket"), or "Create" for a "New …" label. */
+/** The field types whose value is picked from a set: a missed one says "Choose …". */
+const PICKED = new Set([
+  "select",
+  "multiSelect",
+  "relation",
+  "user",
+  "country",
+  "timezone",
+  "date",
+  "datetime",
+  "image",
+  "video",
+  "document",
+]);
+
+/** Whether a field holds no value: nothing, empty words or an empty list. */
+const blank = (value: unknown) =>
+  value === null ||
+  value === undefined ||
+  (typeof value === "string" && value.trim() === "") ||
+  (Array.isArray(value) && value.length === 0);
+
 function submitWords(label: string): string {
   return label.startsWith("New ") ? `Create ${label.slice(4)}` : label;
 }
@@ -132,19 +155,28 @@ export function CreateRecordDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
-        <form onSubmit={submit} className="grid gap-4">
+        <Form onSubmit={submit} className="grid gap-4">
           <DialogHeader>
             <DialogTitle>{form?.label ?? `New ${object.label.toLowerCase()}`}</DialogTitle>
             {form?.help && <DialogDescription>{form.help}</DialogDescription>}
           </DialogHeader>
           {fields.map((field) => (
-            <Field key={field.name} className="grid gap-1.5">
-              <FieldLabel htmlFor={`new-${field.name}`}>
-                {field.label}
-                {field.required && !(namedFrom && field.name === object.titleField) && (
-                  <FieldError> *</FieldError>
-                )}
-              </FieldLabel>
+            <Field
+              key={field.name}
+              className="grid gap-1.5"
+              // Each field's need is the object's own setting (screen standard E2). A tick box is
+              // neither, and a title the object names itself may be left blank.
+              need={
+                field.type === "checkbox"
+                  ? undefined
+                  : field.required && !(namedFrom && field.name === object.titleField)
+                    ? "required"
+                    : "optional"
+              }
+              missing={missingWords(field.label, PICKED.has(field.type) ? "choose" : "add")}
+              empty={blank(values[field.name])}
+            >
+              <FieldLabel htmlFor={`new-${field.name}`}>{field.label}</FieldLabel>
               <FieldEditor
                 id={`new-${field.name}`}
                 object={object.name}
@@ -197,7 +229,7 @@ export function CreateRecordDialog({
               {submitWords(form?.label ?? `New ${object.label.toLowerCase()}`)}
             </Button>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
   Select,
@@ -73,19 +73,19 @@ export function CreateTaskDialog({ open, onOpenChange, link }: CreateTaskDialogP
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
-        <form onSubmit={onSubmit} className="grid gap-4" aria-label="New task">
+        <Form onSubmit={onSubmit} className="grid gap-4" aria-label="New task">
           <DialogHeader>
             <DialogTitle>New task</DialogTitle>
             <DialogDescription>
               {link ? `A follow-up about ${link.title ?? "this record"}.` : "A follow-up to do."}
             </DialogDescription>
           </DialogHeader>
-          <Field className="grid gap-2">
+          <Field need="required" missing="Add a title" className="grid gap-2">
             <FieldLabel htmlFor="new-task-title">Title</FieldLabel>
-            <Input id="new-task-title" name="title" required maxLength={500} autoFocus />
+            <Input id="new-task-title" name="title" maxLength={500} autoFocus />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field className="grid gap-2">
+            <Field need="optional" className="grid gap-2">
               <FieldLabel htmlFor="new-task-due">Due date</FieldLabel>
               <Input id="new-task-due" name="dueAt" type="date" />
             </Field>
@@ -106,7 +106,7 @@ export function CreateTaskDialog({ open, onOpenChange, link }: CreateTaskDialogP
               </Select>
             </Field>
           </div>
-          <Field className="grid gap-2">
+          <Field need="optional" className="grid gap-2">
             <FieldLabel htmlFor="new-task-notes">Notes</FieldLabel>
             <Textarea id="new-task-notes" name="notes" maxLength={50_000} className="min-h-16" />
           </Field>
@@ -119,7 +119,7 @@ export function CreateTaskDialog({ open, onOpenChange, link }: CreateTaskDialogP
               {create.isPending ? "Adding…" : "Add task"}
             </Button>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

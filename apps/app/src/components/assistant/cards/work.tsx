@@ -575,20 +575,25 @@ export function StageMoveConfirmComponent({ props }: RendererProps<"stageMoveCon
     ...(props.submit.done ? { done: props.submit.done } : {}),
   });
   const moved = submit.status === "done";
+  const formId = useId();
+  const send = () => void submit.run(formValues(props.fields, form.values));
   return (
     <Frame type="stageMoveConfirm">
       <Header title={`Move to ${props.to}`} subtitle={`${props.deal.label}, from ${props.from}`} />
       {props.fields.length > 0 && (
         <Body>
-          <Fields fields={props.fields} form={form} />
+          <Fields fields={props.fields} form={form} id={formId} onSubmit={send} />
         </Body>
       )}
       <Footer>
         <Button
           size="xs"
           className="max-md:h-8"
-          disabled={submit.status === "busy" || moved || !form.complete}
-          onClick={() => void submit.run(formValues(props.fields, form.values))}
+          disabled={submit.status === "busy" || moved}
+          // With fields, the button sends their form, which first checks them; with none it acts.
+          {...(props.fields.length > 0
+            ? { type: "submit" as const, form: formId }
+            : { onClick: send })}
         >
           {props.submit.label}
         </Button>
