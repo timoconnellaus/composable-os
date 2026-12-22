@@ -26,20 +26,23 @@ hears that its customer accepted.
 
 1. **Jobs keeps no quote record, no quote id and no acceptance of its own.** A job's quote is the
    core quote about the job (`about`), found again by that each time.
-2. **The job's estimate lines are the one place a quote for a job is written.** `quoteJob` hands
-   them to `quote.create` as typed lines before tax. Sent again, it brings the job's one draft in
-   step with the lines. After the quote is sent, the office changes the job's lines and asks for
-   a revision, which is core's `quote.reviseAs` with the lines written again. So what the
-   customer accepts and what the job later bills are the same lines.
-3. **The price list feeds the estimate lines** (`addPriceListLine`): a type of work's name and
+2. **Jobs supplies a quote and never writes one.** A pack's tools run as the pack's own account,
+   which does not hold `invoices:write` (admins, and whoever an admin grants). That is the
+   host's rule and it stays. `quoteFor` is a read: it answers the input of `quote.create` for a
+   job, and the person who may write quotes calls `quote.create` with it. Jobs' manifest lists
+   `quote.get` and `quote.list` and no other quote operation.
+3. **The job's estimate lines are the one place a quote for a job is written.** `quoteFor`
+   answers them as typed lines before tax, and says whether the job's draft or sent quote still
+   carries them. So what the customer accepts and what the job later bills are the same lines.
+4. **The price list feeds the estimate lines** (`addPriceListLine`): a type of work's name and
    fixed price, or a price given for this job where the type has none.
-4. **The deposit is core's deposit on the quote.** It starts as the business's usual one (the
-   `deposit` and `depositAmount` settings) and is changed on one quote through `quoteJob`. A
-   deposit over the state's limit for home building work at the quote's price comes back as a
-   warning and is never refused, because Jobs does not know which jobs are home building work.
-   The figures are the three ADR 1380 has, applied by price where a state's limit depends on it.
-5. **Jobs never sends, accepts, declines or withdraws a quote.** Those stay core's operations,
-   and Jobs' manifest does not list them.
+5. **The deposit is core's deposit on the quote.** `quoteFor` supplies the business's usual one
+   (the `deposit` and `depositAmount` settings); one quote's is changed with `quote.update`.
+   `jobQuote` says what a deposit comes to on the quote and warns where it is over the state's
+   limit for home building work at that price, for the quote's own deposit or one being
+   considered. It is a warning and never a refusal, because Jobs does not know which jobs are
+   home building work. The figures are the three ADR 1380 has, applied by price where a state's
+   limit depends on it.
 6. **A job catches up with an accepted quote through `followQuote`.** It reads the accepted
    quote, sets the job's Accepted fact as the quote's (`acceptedBy: quote`, the time the customer
    accepted, the quote's number), approves the draft estimate lines the quote carries, and moves
@@ -51,6 +54,13 @@ hears that its customer accepted.
 
 - A trades quote and a gym quote are the same record, read by the same screens and the same
   customer page.
+- Writing a job's quote is two calls by a screen or the assistant: `x.jobs.quoteFor`, then
+  `quote.create` as the person. A first cut had one tool that called `quote.create` itself; the
+  host refused it, as it should. One call would need a core `quote.fromRecord` beside
+  `invoice.fromRecord`, with `billable` saying which lines a quote takes. That is platform work
+  and the owner's to ask for.
+- Keeping a draft in step after the job's lines change is the caller's: `quoteFor` says the
+  draft is out of step and supplies the lines again.
 - `followQuote` is called by a person or the assistant, or by a screen that shows the job. The
   host does not call it when the customer accepts. Stage 39 step 9 asks for that to happen in
   the acceptance's own batch, which needs the host to know what a pack wants done when a quote

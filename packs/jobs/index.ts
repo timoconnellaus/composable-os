@@ -74,7 +74,7 @@ import {
   PRICES,
   priceJob,
   proposeVariation,
-  quoteJob,
+  quoteFor,
   recordAcceptance,
   removeCrew,
   SITE,
@@ -292,17 +292,11 @@ export default defineExtension({
       "record.contacts",
       // The call-out fee and what it includes (priceJob, jobPrice), from Jobs' own settings.
       "extensionSettings.list",
-      // A job's quote is core's (stage 104 step 5): written from the job's estimate lines,
-      // found by what it is about, and read once the customer has decided it. Sending it is the
-      // office's own act in core, never a tool's here.
-      "quote.create",
+      // A job's quote is core's (stage 104 step 5): found by what it is about and read, never
+      // written, sent or decided here. A person who may write quotes does that in core.
       "quote.get",
       "quote.list",
-      "quote.update",
-      "quote.addLine",
-      "quote.removeLine",
-      "quote.reviseAs",
-      // Which of the business's tax rates a line's tax code names (quoteJob).
+      // Which of the business's tax rates a line's tax code names (quoteFor).
       "invoice.settings.get",
     ],
     modules: ["ops"],
@@ -1381,7 +1375,7 @@ export default defineExtension({
     priceJob,
     jobPrice,
     addPriceListLine,
-    quoteJob,
+    quoteFor,
     jobQuote,
     followQuote,
     proposeVariation,

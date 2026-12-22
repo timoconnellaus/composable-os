@@ -325,9 +325,9 @@ Reversible choices, made by the builder. A product choice that is the owner's is
   from each state's own page. Victoria, SA, Tasmania, the ACT and the NT show nothing until their
   figures are read from the same kind of source.
 - **A quote for a job is written on the job, not on the quote** (step 5, ADR 1386). The job's
-  estimate lines are what `quoteJob` hands to core, and a revision is the lines changed and
-  handed over again. Any job not charged by the hour can be quoted, not only one priced "Quote
-  first".
+  estimate lines are what `quoteFor` supplies to core's `quote.create`, which the office calls
+  itself, because a pack's account may not write a quote. Any job not charged by the hour can be
+  quoted, not only one priced "Quote first".
 - **A deposit over the limit is a warning for any job in that state** (step 5), since Jobs does
   not know which jobs are home building work. Queensland's and Western Australia's limits are
   applied by the quote's price with tax.
@@ -356,7 +356,7 @@ Written for each step when it is started, in its Status bullet's words and its t
 
 - **Step 4** — not built — needs: stage 98 step 6, blanks a pack declares — Texting inside the Tradies screens
 
-- **Step 5** — in progress — branch `cloud/j3-job-quotes` — Quotes for a job. Built (Jobs' side, piece J3): `addPriceListLine` (a type of work from the price list as an estimate line), `quoteJob` (the job's estimate lines to core's `quote.create`, one draft kept in step, a revision of a sent quote, the business's usual deposit or one for this quote, a warning over the state's limit), `jobQuote` (the job's quote as it stands) and `followQuote` (an accepted quote sets the job's Accepted fact, approves its lines and moves it to the Accepted stage); the deposit sums in `packs/jobs/pricing.ts`. No quote record and no migration. ADR 1386. Tests: `packs/jobs/test/quotes.test.ts`. Not built: the host calling Jobs when the customer accepts (stage 39 step 9's batch, with step 6), sending (stage 35 step 7), staged payments, any screen
+- **Step 5** — in progress — branch `cloud/j3-job-quotes` — Quotes for a job. Built (Jobs' side, piece J3): `addPriceListLine` (a type of work from the price list as an estimate line), `quoteFor` (a read: the job's estimate lines, bill-to, site and the business's usual deposit as the input of core's `quote.create`, and whether the job's quote still carries its lines), `jobQuote` (the job's quote as it stands, what a deposit comes to and a warning over the state's limit) and `followQuote` (an accepted quote sets the job's Accepted fact, approves its lines and moves it to the Accepted stage); the deposit sums in `packs/jobs/pricing.ts`. Jobs writes no quote: its account may not, so the office calls `quote.create` with what `quoteFor` supplies. No quote record and no migration. ADR 1386. Tests: `packs/jobs/test/quotes.test.ts`, `apps/runner/test/jobs-quotes.test.ts`. Not built: the host calling Jobs when the customer accepts (stage 39 step 9's batch, with step 6), one call that writes the quote (a core `quote.fromRecord`), sending (stage 35 step 7), staged payments, any screen
 
 - **Step 6** — not built — needs: step 5, stage 39 step 6, stage 35 step 8 — The customer's link
 

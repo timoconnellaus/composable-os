@@ -1,6 +1,7 @@
 // Stage 104 step 5: quotes for a job, Jobs' side. The quote is core's (stage 35): these tests
-// stand core's quote operations in with a small store, and check what Jobs hands them, the
-// deposit and its warning, and a job catching up with a quote its customer accepted.
+// stand core's quote operations in with a small store, and check what Jobs supplies for
+// quote.create, the deposit and its warning, and a job catching up with a quote its customer
+// accepted. The same against the real host: apps/runner/test/jobs-quotes.test.ts.
 import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
 import extension from "../index.ts";
@@ -155,30 +156,6 @@ function quoteStore() {
       if (input.validUntil) q.validUntil = String(input.validUntil);
       return out(q);
     }),
-    "quote.addLine": op("quote.addLine", (input) => {
-      const q = one(input.id);
-      q.lines.push(line(input.line as Record<string, unknown>));
-      return out(q);
-    }),
-    "quote.removeLine": op("quote.removeLine", (input) => {
-      const q = quotes.find((x) => x.lines.some((l) => l.id === input.lineId));
-      if (!q) throw new Error("no line");
-      q.lines = q.lines.filter((l) => l.id !== input.lineId);
-      return out(q);
-    }),
-    "quote.reviseAs": op("quote.reviseAs", (input) => {
-      const from = one(input.id);
-      const q: FakeQuote = {
-        ...from,
-        id: `qt_${quotes.length + 1}`,
-        state: "draft",
-        number: null,
-        lines: from.lines.map((l) => ({ ...l, id: `ql_${++n}` })),
-        replacesQuoteId: from.id,
-      };
-      quotes.push(q);
-      return out(q);
-    }),
   };
   return {
     quotes,
@@ -225,21 +202,29 @@ const refused = async (run: Promise<unknown>) => {
   return null;
 };
 
-interface Quoted {
-  quoteId: string;
-  state: string;
-  existing: boolean;
-  replaces: string | null;
-  lines: number;
+interface Supplied {
+  create: Record<string, unknown> & { lines: Record<string, unknown>[] };
   netTotal: number;
-  total: number;
-  deposit: { kind: string; percent: number | null; amount: number };
-  depositWarning: {
-    code: string;
-    limitPercent: number;
-    limitAmount: number;
-    message: string;
+  current: { quoteId: string; state: string } | null;
+  inStep: boolean | null;
+}
+interface Seen {
+  quote: {
+    quoteId: string;
+    state: string;
+    number: string | null;
+    total: number;
+    deposit: { kind: string; percent: number | null; amount: number };
+    depositWarning: {
+      code: string;
+      limitPercent: number;
+      limitAmount: number;
+      message: string;
+    } | null;
   } | null;
+  depositToSet: { kind: string; value: number | null } | null;
+  jobAccepted: boolean;
+  toFollow: boolean;
 }
 
 /** job_1 with two estimate lines: a switchboard at $1,850 and two fans from the price list. */
@@ -258,6 +243,13 @@ async function quotedJob(settings: Record<string, unknown> = {}) {
     quantity: 2,
   });
   return made;
+}
+
+/** What the office does next, as itself: quote.create with what quoteFor supplied. */
+async function draftFrom(made: ReturnType<typeof hostWith>, jobId = "job_1") {
+  const supplied = await made.host.runTool<Supplied>("quoteFor", { jobId });
+  const quote = made.store.operations["quote.create"](supplied.create) as { id: string };
+  return { supplied, quoteId: quote.id };
 }
 
 describe("a quote's deposit (pricing.ts)", () => {
@@ -325,20 +317,21 @@ describe("a quote's deposit (pricing.ts)", () => {
 });
 
 describe("quotes for a job (stage 104 step 5)", () => {
-  it("passes the contract checks and keeps no quote record of its own", () => {
+  it("passes the contract checks, keeps no quote record and writes no quote", () => {
     const { host } = hostWith();
     expect(host.issues).toEqual([]);
     expect(Object.keys(host.manifest.objects).filter((o) => /quote/i.test(o))).toEqual([]);
     // Money is for those who see prices; catching a job up is the office's.
     expect(host.manifest.tools.addPriceListLine?.permission).toBe("jobs:prices");
-    expect(host.manifest.tools.quoteJob?.permission).toBe("jobs:prices");
+    expect(host.manifest.tools.quoteFor?.permission).toBe("jobs:prices");
+    expect(host.manifest.tools.quoteFor?.risk).toBe("read");
     expect(host.manifest.tools.jobQuote?.permission).toBe("jobs:prices");
     expect(host.manifest.tools.jobQuote?.risk).toBe("read");
     expect(host.manifest.tools.followQuote?.permission).toBe("jobs:manage");
-    // Sending, accepting and declining stay core's: Jobs may not call them.
-    for (const operation of ["quote.send", "quote.accept", "quote.decline", "quote.withdraw"]) {
-      expect(host.manifest.permissions.operations).not.toContain(operation);
-    }
+    // Jobs reads a quote and nothing more: writing, sending and deciding one stay core's.
+    expect(
+      host.manifest.permissions.operations.filter((o) => o.startsWith("quote.")).sort(),
+    ).toEqual(["quote.get", "quote.list"]);
   });
 
   it("adds a type of work from the price list as an estimate line", async () => {
@@ -379,37 +372,30 @@ describe("quotes for a job (stage 104 step 5)", () => {
     expect(lines(host)).toHaveLength(2);
   });
 
-  it("writes the quote from the job's estimate lines, with the business's usual deposit", async () => {
-    const { host, store } = await quotedJob({ deposit: "10", state: "NSW" });
-    const quote = await host.runTool<Quoted>("quoteJob", { jobId: "job_1" });
-    expect(quote).toMatchObject({
-      state: "draft",
-      existing: false,
-      replaces: null,
-      lines: 2,
+  it("supplies the quote from the job's estimate lines, with the business's usual deposit", async () => {
+    const made = await quotedJob({ deposit: "10", state: "NSW" });
+    const supplied = await made.host.runTool<Supplied>("quoteFor", { jobId: "job_1" });
+    expect(supplied).toEqual({
+      jobId: "job_1",
+      create: {
+        billTo: { personId: "per_1" },
+        siteAddress: "4/12 Example St, Testville",
+        about: { object: JOB, id: "job_1" },
+        title: "Switchboard upgrade",
+        taxMode: "exclusive",
+        deposit: { kind: "percent", value: 1000 },
+        lines: [
+          { description: "Switchboard upgrade", quantity: 1, unitPrice: 185000 },
+          { description: "Ceiling fan install", quantity: 2, unit: "each", unitPrice: 28500 },
+        ],
+      },
       netTotal: 242000,
-      total: 266200,
-      deposit: { kind: "percent", percent: 10, amount: 26620 },
-      depositWarning: null,
+      current: null,
+      inStep: null,
     });
-    expect(store.quotes).toHaveLength(1);
-    expect(store.quotes[0]?.input).toMatchObject({
-      billTo: { personId: "per_1" },
-      about: { object: JOB, id: "job_1" },
-      title: "Switchboard upgrade",
-      siteAddress: "4/12 Example St, Testville",
-      taxMode: "exclusive",
-      deposit: { kind: "percent", value: 1000 },
-      lines: [
-        { description: "Switchboard upgrade", quantity: 1, unitPrice: 185000 },
-        { description: "Ceiling fan install", quantity: 2, unit: "each", unitPrice: 28500 },
-      ],
-    });
-    // The valid-until is left to core, which counts it from the day the quote is sent.
-    expect(store.quotes[0]?.input.validUntil).toBeUndefined();
-    // Nothing of the quote is kept on the job or its lines.
-    expect(JSON.stringify(row(host, JOB, "job_1"))).not.toContain(quote.quoteId);
-    expect(JSON.stringify(lines(host))).not.toContain(quote.quoteId);
+    // It wrote nothing: no quote, and nothing on the job or its lines.
+    expect(made.store.quotes).toHaveLength(0);
+    expect(made.store.calls.filter((c) => !["quote.list", "quote.get"].includes(c))).toEqual([]);
   });
 
   it("bills the organisation with the customer as its contact, and passes a live tax code", async () => {
@@ -455,121 +441,54 @@ describe("quotes for a job (stage 104 step 5)", () => {
         unitPrice: 9,
       },
     ];
-    const { host, store } = hostWith({ deposit: "none" }, rows);
-    await host.runTool("quoteJob", { jobId: "job_1" });
-    expect(store.quotes[0]?.input).toMatchObject({
+    const { host } = hostWith({ deposit: "none" }, rows);
+    const supplied = await host.runTool<Supplied>("quoteFor", { jobId: "job_1" });
+    expect(supplied.create).toMatchObject({
       billTo: { personId: "per_1", organisationId: "org_1" },
       deposit: { kind: "none", value: null },
     });
     // Only live estimate lines are quoted; a retired tax code is left for the usual rate.
-    expect(store.quotes[0]?.lines).toMatchObject([
+    expect(supplied.create.lines).toEqual([
       { description: "Labour", quantity: 1.5, unit: "hours", unitPrice: 11000, taxRate: "gst" },
       { description: "Parts", quantity: 1, unitPrice: 4000 },
     ]);
-    expect(store.quotes[0]?.lines[1]?.taxRate).toBeUndefined();
+    expect(supplied.netTotal).toBe(20500);
   });
 
-  it("changes the deposit on one quote, and warns over the state's limit without refusing", async () => {
-    const { host, store } = await quotedJob({ deposit: "10", state: "NSW" });
-    const first = await host.runTool<Quoted>("quoteJob", { jobId: "job_1" });
-    const changed = await host.runTool<Quoted>("quoteJob", {
-      jobId: "job_1",
-      deposit: { kind: "percent", value: 30 },
-    });
-    expect(changed).toMatchObject({
-      quoteId: first.quoteId,
-      existing: true,
-      deposit: { kind: "percent", percent: 30, amount: 79860 },
-      depositWarning: { code: "over_deposit_limit", limitPercent: 10, limitAmount: 26620 },
-    });
-    expect(changed.depositWarning?.message).toContain("New South Wales");
-    // The quote is written all the same, and the business's usual deposit is as it was.
-    expect(store.quotes).toHaveLength(1);
-    expect(store.quotes[0]?.deposit).toEqual({ kind: "percent", value: 3000 });
-    // The job's lines had not changed, so the quote's lines were not written again.
-    expect(store.calls).not.toContain("quote.removeLine");
-    // An amount, within the limit.
-    const amount = await host.runTool<Quoted>("quoteJob", {
-      jobId: "job_1",
-      deposit: { kind: "amount", value: 200 },
-    });
-    expect(amount.deposit).toEqual({ kind: "amount", percent: null, amount: 20000 });
-    expect(amount.depositWarning).toBeNull();
-    // A state with no figure warns of nothing.
-    const other = await quotedJob({ deposit: "50", state: "VIC" });
-    const half = await other.host.runTool<Quoted>("quoteJob", { jobId: "job_1" });
-    expect(half.deposit.amount).toBe(133100);
-    expect(half.depositWarning).toBeNull();
-  });
-
-  it("keeps one draft in step with the job's lines, and keeps its deposit", async () => {
-    const { host, store } = await quotedJob({ deposit: "10" });
-    const first = await host.runTool<Quoted>("quoteJob", {
-      jobId: "job_1",
-      deposit: { kind: "percent", value: 5 },
-    });
-    await host.runTool("addLine", {
+  it("finds the job's quote again and says when it no longer says what the job's lines say", async () => {
+    const made = await quotedJob({ deposit: "10" });
+    const { quoteId } = await draftFrom(made);
+    const same = await made.host.runTool<Supplied>("quoteFor", { jobId: "job_1" });
+    expect(same).toMatchObject({ current: { quoteId, state: "draft" }, inStep: true });
+    await made.host.runTool("addLine", {
       jobId: "job_1",
       kind: "estimate",
       description: "Safety switch",
       quantity: 1,
       unitPrice: 120,
     });
-    const again = await host.runTool<Quoted>("quoteJob", { jobId: "job_1" });
-    expect(again).toMatchObject({ quoteId: first.quoteId, existing: true, lines: 3 });
-    expect(again.netTotal).toBe(254000);
-    expect(store.quotes).toHaveLength(1);
-    expect(store.quotes[0]?.lines.map((l) => l.description)).toEqual([
-      "Switchboard upgrade",
-      "Ceiling fan install",
-      "Safety switch",
-    ]);
-    // The deposit chosen for this quote stays when only the lines change.
-    expect(again.deposit).toMatchObject({ kind: "percent", percent: 5 });
+    const changed = await made.host.runTool<Supplied>("quoteFor", { jobId: "job_1" });
+    expect(changed).toMatchObject({ current: { quoteId }, inStep: false, netTotal: 254000 });
+    expect(changed.create.lines).toHaveLength(3);
+    // A sent quote is still the job's quote: the office revises it in core.
+    made.store.send(quoteId);
+    expect(await made.host.runTool<Supplied>("quoteFor", { jobId: "job_1" })).toMatchObject({
+      current: { quoteId, state: "sent" },
+      inStep: false,
+    });
   });
 
-  it("revises a sent quote only when asked, as a draft that replaces it", async () => {
-    const { host, store } = await quotedJob({ deposit: "10" });
-    const first = await host.runTool<Quoted>("quoteJob", { jobId: "job_1" });
-    store.send(first.quoteId);
-    expect(await refused(host.runTool("quoteJob", { jobId: "job_1" }))).toBe("quote_sent");
-    expect(store.quotes).toHaveLength(1);
-    await host.runTool("addLine", {
-      jobId: "job_1",
-      kind: "estimate",
-      description: "Safety switch",
-      quantity: 1,
-      unitPrice: 120,
-    });
-    const revised = await host.runTool<Quoted>("quoteJob", { jobId: "job_1", revise: true });
-    expect(revised).toMatchObject({
-      state: "draft",
-      existing: false,
-      replaces: first.quoteId,
-      lines: 3,
-      deposit: { kind: "percent", percent: 10 },
-    });
-    expect(revised.quoteId).not.toBe(first.quoteId);
-    // The sent quote stands, untouched, until a person sends the new one.
-    expect(store.quotes[0]).toMatchObject({ state: "sent" });
-    expect(store.quotes[0]?.lines).toHaveLength(2);
-    const seen = await host.runTool<{ quote: { quoteId: string } | null }>("jobQuote", {
-      jobId: "job_1",
-    });
-    expect(seen.quote?.quoteId).toBe(revised.quoteId);
-  });
-
-  it("refuses a quote where there is nothing to quote or nobody to quote", async () => {
-    const { host, store } = hostWith();
-    expect(await refused(host.runTool("quoteJob", { jobId: "job_1" }))).toBe("no_lines");
-    expect(await refused(host.runTool("quoteJob", { jobId: "job_2" }))).toBe("not_quoted");
+  it("refuses where there is nothing to quote or nobody to quote", async () => {
+    const { host } = hostWith();
+    expect(await refused(host.runTool("quoteFor", { jobId: "job_1" }))).toBe("no_lines");
+    expect(await refused(host.runTool("quoteFor", { jobId: "job_2" }))).toBe("not_quoted");
     await host.runTool("addLine", {
       jobId: "job_1",
       kind: "estimate",
       description: "To be priced",
       quantity: 1,
     });
-    expect(await refused(host.runTool("quoteJob", { jobId: "job_1" }))).toBe("unpriced");
+    expect(await refused(host.runTool("quoteFor", { jobId: "job_1" }))).toBe("unpriced");
     await host.runTool("addLine", {
       jobId: "job_3",
       kind: "estimate",
@@ -577,29 +496,66 @@ describe("quotes for a job (stage 104 step 5)", () => {
       quantity: 1,
       unitPrice: 9000,
     });
-    expect(await refused(host.runTool("quoteJob", { jobId: "job_3" }))).toBe("no_bill_to");
-    expect(store.quotes).toHaveLength(0);
+    expect(await refused(host.runTool("quoteFor", { jobId: "job_3" }))).toBe("no_bill_to");
   });
 
-  it("reads a job's quote, and says when the job has yet to catch up", async () => {
-    const { host, store } = await quotedJob({ deposit: "20", state: "NSW" });
-    type Seen = { quote: Quoted | null; jobAccepted: boolean; toFollow: boolean };
-    expect(await host.runTool<Seen>("jobQuote", { jobId: "job_1" })).toEqual({
+  it("reads a job's quote, its deposit and the warning over the state's limit", async () => {
+    const made = await quotedJob({ deposit: "10", state: "NSW" });
+    expect(await made.host.runTool<Seen>("jobQuote", { jobId: "job_1" })).toEqual({
       jobId: "job_1",
       quote: null,
+      depositToSet: null,
       jobAccepted: false,
       toFollow: false,
     });
-    const quote = await host.runTool<Quoted>("quoteJob", { jobId: "job_1" });
-    const draft = await host.runTool<Seen>("jobQuote", { jobId: "job_1" });
+    const { quoteId } = await draftFrom(made);
+    const draft = await made.host.runTool<Seen>("jobQuote", { jobId: "job_1" });
     expect(draft).toMatchObject({
-      quote: { quoteId: quote.quoteId, state: "draft", total: 266200 },
+      quote: {
+        quoteId,
+        state: "draft",
+        total: 266200,
+        deposit: { kind: "percent", percent: 10, amount: 26620 },
+        depositWarning: null,
+      },
       toFollow: false,
     });
-    expect(draft.quote?.depositWarning?.limitAmount).toBe(26620);
-    store.send(quote.quoteId);
-    store.accept(quote.quoteId);
-    expect(await host.runTool<Seen>("jobQuote", { jobId: "job_1" })).toMatchObject({
+    // A deposit for this quote alone: what it would come to, the warning, and what to hand to
+    // quote.update. Nothing is changed by asking.
+    const asked = await made.host.runTool<Seen>("jobQuote", {
+      jobId: "job_1",
+      deposit: { kind: "percent", value: 30 },
+    });
+    expect(asked).toMatchObject({
+      quote: {
+        deposit: { kind: "percent", percent: 30, amount: 79860 },
+        depositWarning: { code: "over_deposit_limit", limitPercent: 10, limitAmount: 26620 },
+      },
+      depositToSet: { kind: "percent", value: 3000 },
+    });
+    expect(asked.quote?.depositWarning?.message).toContain("New South Wales");
+    expect(made.store.quotes[0]?.deposit).toEqual({ kind: "percent", value: 1000 });
+    expect(made.store.calls).not.toContain("quote.update");
+    // The office changes it in core; the warning is then the quote's own.
+    made.store.operations["quote.update"]({ id: quoteId, deposit: asked.depositToSet });
+    const changed = await made.host.runTool<Seen>("jobQuote", { jobId: "job_1" });
+    expect(changed.quote?.depositWarning?.limitAmount).toBe(26620);
+    // An amount within the limit, and a state with no figure, warn of nothing.
+    const amount = await made.host.runTool<Seen>("jobQuote", {
+      jobId: "job_1",
+      deposit: { kind: "amount", value: 200 },
+    });
+    expect(amount.quote?.deposit).toEqual({ kind: "amount", percent: null, amount: 20000 });
+    expect(amount.quote?.depositWarning).toBeNull();
+    const other = await quotedJob({ deposit: "50", state: "VIC" });
+    await draftFrom(other);
+    const half = await other.host.runTool<Seen>("jobQuote", { jobId: "job_1" });
+    expect(half.quote?.deposit.amount).toBe(133100);
+    expect(half.quote?.depositWarning).toBeNull();
+    // Once the customer accepts, the job has yet to catch up.
+    made.store.send(quoteId);
+    made.store.accept(quoteId);
+    expect(await made.host.runTool<Seen>("jobQuote", { jobId: "job_1" })).toMatchObject({
       quote: { state: "accepted", number: "Q-0041" },
       jobAccepted: false,
       toFollow: true,
@@ -607,8 +563,9 @@ describe("quotes for a job (stage 104 step 5)", () => {
   });
 
   it("an accepted quote moves the job: the fact, its lines approved, the Accepted stage", async () => {
-    const { host, store } = await quotedJob({ deposit: "10" });
-    const quote = await host.runTool<Quoted>("quoteJob", { jobId: "job_1" });
+    const made = await quotedJob({ deposit: "10" });
+    const { host, store } = made;
+    const { quoteId } = await draftFrom(made);
     type Followed = {
       followed: boolean;
       quoteState: string | null;
@@ -619,7 +576,7 @@ describe("quotes for a job (stage 104 step 5)", () => {
       notMoved: string | null;
     };
     // Nothing happens while the customer has not decided.
-    store.send(quote.quoteId);
+    store.send(quoteId);
     expect(await host.runTool<Followed>("followQuote", { jobId: "job_1" })).toMatchObject({
       followed: false,
       quoteState: "sent",
@@ -635,7 +592,7 @@ describe("quotes for a job (stage 104 step 5)", () => {
       quantity: 1,
       unitPrice: 95,
     });
-    store.accept(quote.quoteId, "2031-06-04T02:00:00.000Z");
+    store.accept(quoteId, "2031-06-04T02:00:00.000Z");
     const followed = await host.runTool<Followed>("followQuote", { jobId: "job_1" });
     expect(followed).toMatchObject({
       followed: true,
@@ -668,22 +625,22 @@ describe("quotes for a job (stage 104 step 5)", () => {
     expect(await refused(host.runTool("setPricing", { jobId: "job_1", pricing: "callout" }))).toBe(
       "accepted",
     );
-    expect(await refused(host.runTool("quoteJob", { jobId: "job_1" }))).toBe("accepted");
+    expect(await refused(host.runTool("quoteFor", { jobId: "job_1" }))).toBe("accepted");
   });
 
   it("leaves an acceptance the office recorded first as it is", async () => {
-    const { host, store } = await quotedJob();
-    const quote = await host.runTool<Quoted>("quoteJob", { jobId: "job_1" });
-    store.send(quote.quoteId);
-    await host.runTool("recordAcceptance", {
+    const made = await quotedJob();
+    const { quoteId } = await draftFrom(made);
+    made.store.send(quoteId);
+    await made.host.runTool("recordAcceptance", {
       jobId: "job_1",
       how: "Phone call",
       estimateLines: [],
     });
-    store.accept(quote.quoteId);
-    const out = await host.runTool<{ followed: boolean }>("followQuote", { jobId: "job_1" });
+    made.store.accept(quoteId);
+    const out = await made.host.runTool<{ followed: boolean }>("followQuote", { jobId: "job_1" });
     expect(out.followed).toBe(false);
-    expect(row(host, JOB, "job_1")).toMatchObject({
+    expect(row(made.host, JOB, "job_1")).toMatchObject({
       acceptedBy: "office",
       acceptedHow: "Phone call",
     });

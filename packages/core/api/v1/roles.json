@@ -387,7 +387,7 @@
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.priceJob",
-        "x.jobs.quoteJob",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.voidLine"
       ]
