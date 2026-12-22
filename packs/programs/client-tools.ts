@@ -380,8 +380,9 @@ export const clientProgram = defineTool({
       });
       // The same call made twice at one moment (a double press): neither saw the other's when it
       // looked for a program starting then. Of the two, the one with the lower id goes on; this
-      // one is taken back before it has a session, with the program it made for it.
-      const twin = (await liveOf(ctx, client.id)).find(
+      // one is taken back before it has a session, with the program it made for it. Settled on
+      // the client's first person alone, so of two presses for a group one goes on for everyone.
+      const twin = (personId === client.people[0] ? await liveOf(ctx, client.id) : []).find(
         (a) =>
           a.id < assignment.id &&
           !assignmentIds.includes(a.id) &&
