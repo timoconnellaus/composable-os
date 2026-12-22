@@ -10,6 +10,7 @@ import { createAdmin } from "./helpers.ts";
 import {
   as,
   CLASSTYPE,
+  classFromBefore,
   create,
   createCustomer,
   EXERCISE,
@@ -104,8 +105,8 @@ beforeAll(async () => {
   expect(made.outcome).toBe("made");
   lever = made.progressionId;
   classType = await create(admin, CLASSTYPE, { name: "Levers", order: 1 });
-  program = await create(admin, PROGRAM, { title: "Levers", kind: "class", layout: layout() });
-  await run("record.publish", { object: PROGRAM, id: program }, staff(admin));
+  // Dated by weekday: published before the host refused one in a class program (ADR 1340).
+  program = await classFromBefore(admin, { title: "Levers", layout: layout() });
   await run(
     "x.programs.assign",
     { programId: program, classTypeId: classType, startDate: "2027-08-02" },

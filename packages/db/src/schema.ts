@@ -869,6 +869,20 @@ export interface CoreConnectionSecretTable {
   updated_at: string;
 }
 
+/**
+ * Migration 1970 (ADR 1640): a customer's link to one record, by the hash of its token. Each
+ * email has its own; `revoked_at` ends one for good.
+ */
+export interface CoreRecordLinkTable {
+  id: string;
+  object: string;
+  record_id: string;
+  token_hash: string;
+  created_at: string;
+  created_by: string;
+  revoked_at: string | null;
+}
+
 /** Migration 1790: the action journal: each outbound action a gatekeeper submitted. */
 export interface CoreConnectionActionTable {
   connection_id: string;
@@ -1497,6 +1511,10 @@ export interface CoreRecordFileTable {
   uploaded_by: string;
   created_at: string;
   attached_at: Defaulted<string | null>;
+  /** Migration 1910 (ADR 0834, amended): the record it belongs to, and its file field. */
+  object_type: Defaulted<string | null>;
+  record_id: Defaulted<string | null>;
+  field: Defaulted<string | null>;
 }
 
 /**
@@ -5438,6 +5456,7 @@ export interface CoreDatabase {
   core_workflow_events: CoreWorkflowEventsTable;
   core_connection_state: CoreConnectionStateTable;
   core_connection_secret: CoreConnectionSecretTable;
+  core_record_link: CoreRecordLinkTable;
   core_connection_action: CoreConnectionActionTable;
   core_connection_event: CoreConnectionEventTable;
   core_notification_preference: CoreNotificationPreferenceTable;

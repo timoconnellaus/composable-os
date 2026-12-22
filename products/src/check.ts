@@ -25,6 +25,7 @@
 //     demo that names (`{ $setup }`) what is not a record entry of the product's setup (stage 91
 //     Part G);
 //   - a theme that is not one of the product themes (`PRODUCT_THEMES`: never a client's brand);
+//   - a `build` that is not true or false (ADR 1420);
 //   - a product with no scenario (`products/<id>/scenarios/*.test.ts`) that is not on
 //     `SCENARIOS_PENDING`, and one on it that has one (stage 91 Part H);
 // and `checkHistory` refuses a pack that leaves a product without being retired, and a released
@@ -186,6 +187,26 @@ function packOf(item: PlaceItem): string | null {
   return null;
 }
 
+/**
+ * What is wrong with a menu's `without` (ADR 1440): each names one of the host's own pages, once,
+ * and no place holds it.
+ */
+function withoutIssues(
+  menu: Pick<Menu, "without">,
+  catalog: Catalog,
+  held: (id: string) => boolean,
+): string[] {
+  const issues: string[] = [];
+  const seen = new Set<string>();
+  for (const id of menu.without ?? []) {
+    if (!catalog.corePages.includes(id)) issues.push(`core has no page "${id}"`);
+    else if (held(id)) issues.push(`${id} is both held and left out`);
+    if (seen.has(id)) issues.push(`${id} is left out twice`);
+    seen.add(id);
+  }
+  return issues;
+}
+
 /** What a `leaves` entry names exists, or why not. */
 function missingLeft(ref: string, catalog: Catalog): string | null {
   if (ref.includes("/")) return missing({ screen: ref }, catalog);
@@ -278,6 +299,11 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
   };
   const listed = new Set(product.packs);
   const issue = (path: string, message: string) => issues.push({ path, message });
+
+  // Whether it has Build is yes or no (ADR 1420); left out, it has.
+  if (product.build !== undefined && typeof product.build !== "boolean") {
+    issue("build", "is true or false: whether a business of this product has Build");
+  }
 
   // Places: keys, labels, icons, and what each holds.
   const placeKeys = new Set<string>();
@@ -396,6 +422,11 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
     if (why) issue(at, why);
     if (left.has(ref)) issue(at, `${ref} is left twice`);
     left.add(ref);
+  }
+
+  // The host's own pages this kind of business does not have (ADR 1440).
+  for (const issueOf of withoutIssues(menu, catalog, (id) => heldAt.has(`core ${id}`))) {
+    issue("without", issueOf);
   }
 
   // Covered packs: everything that suggests a place, every set-up list and the settings.
@@ -812,6 +843,12 @@ export function checkBespokeProduct(
 
   for (const ref of menu?.leaves ?? []) {
     known(ref.split(/[./]/)[0] ?? null, "leaves", () => missingLeft(ref, catalog));
+  }
+
+  if (menu) {
+    for (const issueOf of withoutIssues(menu, catalog, (id) => heldAt.has(`core ${id}`))) {
+      issue("without", issueOf);
+    }
   }
 
   for (const [object, tabs] of Object.entries(menu?.recordTabs ?? {})) {

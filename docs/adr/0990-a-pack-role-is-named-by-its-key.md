@@ -114,3 +114,8 @@ any pack's spelling names the same role (`samePackRole`, `packRoleKey` in
   shifts, says when they are away and sees their own hours, with no grant. Its tools reach no
   object another part of the role limits (`rolePartProblems` passes). The Coach an admin is offered
   is described by three parts: Classes, Clients and Shifts.
+
+## Amendment, 2026-12-22 (issue #909)
+A part's `today` limit on changes alone (`only: "changes"`, Bookings' class and booking) leaves
+reading open to the role, so another part's `permissions.read` of that object no longer refuses
+the role; its `permissions.write` still does. Programs reads `bookings.class` (ADR 1290 amended).

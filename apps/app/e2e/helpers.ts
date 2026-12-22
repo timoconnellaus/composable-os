@@ -114,8 +114,19 @@ export async function openPlace(page: Page, place: string, tab?: string): Promis
       .getByRole("link");
     await expect(entry).toBeVisible({ timeout: 30_000 });
     await entry.click();
+    if (isPhone(page)) {
+      // The drawer closes as the entry is clicked, and its page may open only after the drawer
+      // has gone (GitHub's slower runners, 2026-12-22): wait for it to go, then read the entry
+      // in the drawer opened again, and close it.
+      await expect(entry).toBeHidden();
+      await page.getByRole("button", { name: "Toggle navigation" }).click();
+    }
     // The entry is current once its place's page is open; its strip draws with it.
     await expect(entry).toHaveAttribute("aria-current", "page", { timeout: 30_000 });
+    if (isPhone(page)) {
+      await page.keyboard.press("Escape");
+      await expect(entry).toBeHidden();
+    }
   }
   if (!tab) return;
   const strip = page.getByTestId("place-tabs");

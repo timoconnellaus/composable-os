@@ -110,6 +110,10 @@ export const studio = defineProduct({
   address for an admin: it changes no permission.
 - **`packs`** (the product's) names the packs it runs; the menu answers for each. **`leaves`**
   names what they offer that is reached only by links and search.
+- **`without`** names the host's own pages this kind of business does not have, by core page id
+  (ADR 1440): the gym's is `["suggestedContacts"]`. The menu puts such a page in no place and the
+  command palette does not offer it. Its operations, permissions and data are unchanged, and no
+  place may hold it.
 - **`recordTabs`** orders and labels the tab keys core and packs name on a record page (U26).
 - **`retired`** names the packs the product once listed and has dropped (stage 81 step 4). Every
   client that has one installed keeps it, updated by each release, until an operator uninstalls
@@ -187,6 +191,18 @@ A client adds a part its product does not turn on as `<pack>:<part>` in `COS_ADD
 client has. An addition turns a part on, never off. The host passes the client's parts (its
 product's and its additions') to the install with its packs, and installs a pack again when they
 change.
+
+## Build
+
+A business has Build (the builder at `/build`, ADR 1090) unless its product says `build: false`
+([ADR 1420](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1420-a-product-may-turn-build-off.md)); the gym does. The host then draws no
+Build link for that product's businesses, answers `/build` and the builder's chat as not found,
+refuses every `build.*` operation, and the Assistant hands nothing to Build. Saved views and
+dashboards are unaffected: people make them from a list's views and from Dashboards, and the
+Assistant makes them when asked. What a business published through Build stays live, and its draft
+and history are kept in its database. `cos product copy` writes `build: false` into a client's
+`product.ts` when the copied product has it; a bespoke product turns Build on by removing the
+line. No addition turns Build on for one client of a shared product.
 
 ## The demo
 

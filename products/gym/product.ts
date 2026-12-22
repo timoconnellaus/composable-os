@@ -39,6 +39,9 @@ export const gym = defineProduct({
   // Its staff app's theme, web and phone (design/README.md, A product's theme): the navy frame,
   // the lime main action, round buttons and the bold capital headings.
   theme: "Gym",
+  // A gym does not design its own app (ADR 1420): no Build link, page or builder. Saved views and
+  // dashboards stay, made on their own screens.
+  build: false,
   // The first client's packs: what is built for it is the gym product (ADR 1002). Signage (stage
   // 83 step 5) is its screens on the wall.
   packs: [
@@ -47,6 +50,9 @@ export const gym = defineProduct({
     "courses",
     "dailychecks",
     "equipment",
+    // Review comments on the running app (stage 105): its tools run on local development and
+    // staging only, so a live gym never uses it.
+    "feedback",
     "forms",
     "knowledge",
     "memberships",
@@ -107,6 +113,10 @@ export const gym = defineProduct({
         icon: "dumbbell",
         holds: [
           { screen: "programs/builder" },
+          // The classes' programs along the weeks, and the blocks and sessions saved to add to
+          // any program (stage 100).
+          { screen: "programs/plan" },
+          { screen: "programs/library" },
           { screen: "programs/bank" },
           { list: "programs.assignment", label: "Who has what" },
           // Until the Progressions library is drawn and agreed (stage 93 step 2), its list.
@@ -216,7 +226,8 @@ export const gym = defineProduct({
         label: "People",
         icon: "users-round",
         holds: [
-          { label: "To review", parts: [{ core: "suggestedContacts" }, { core: "duplicates" }] },
+          // Suggested contacts is left out (`without`): its tab was "To review" with Duplicates.
+          { core: "duplicates" },
           { core: "activity", label: "Recent activity" },
         ],
       },
@@ -272,6 +283,10 @@ export const gym = defineProduct({
     ],
     across: ["people", "payments", "reports", "settings"],
     absorbs: { bookings: "timetable" },
+    // What a gym does not have (ADR 1440): Suggested contacts, the companies a business emails
+    // with, grouped by their domain and read from a connected mailbox. A gym's people are its
+    // members, and no mailbox connection ships (ADR 1310 decision 29).
+    without: ["suggestedContacts"],
     settings: {
       classes: {
         packs: ["bookings"],
@@ -303,6 +318,8 @@ export const gym = defineProduct({
       // Phases and saved warm-ups are kept in the class program builder (ADR 1300).
       "programs.phase",
       "programs.warmup",
+      // The library has its own screen (stage 100).
+      "programs.libraryitem",
       "rostering.shift",
       "rostering.dutyseries",
       "bookings.class",
@@ -335,4 +352,7 @@ export const gym = defineProduct({
   },
   // The set-up records every gym starts with (stage 91): its demo files under them.
   setup,
+  // The gym's time zone is chosen before setup closes (the owner, 2026-12-22): classes, programs
+  // and the screens on the wall count the gym's day in it.
+  setupRequires: ["timezone"],
 });
