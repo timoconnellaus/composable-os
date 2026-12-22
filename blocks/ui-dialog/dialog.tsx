@@ -40,10 +40,13 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  closeLabel = "Close",
   size = "default",
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
+  /** Not shadcn's: the close button's name for a screen reader, in the product's own words. */
+  closeLabel?: string;
   /** default is 512 wide (sm:max-w-lg); wide is 672 (sm:max-w-2xl), for a dialog that holds a message or a table. */
   size?: "default" | "wide";
 }) {
@@ -68,7 +71,7 @@ function DialogContent({
             <span className="flex size-4 items-center justify-center rounded-xs ring-offset-background group-focus-visible:ring-2 group-focus-visible:ring-ring group-focus-visible:ring-offset-2 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0">
               <XIcon />
             </span>
-            <span className="sr-only">Close</span>
+            <span className="sr-only">{closeLabel}</span>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Content>

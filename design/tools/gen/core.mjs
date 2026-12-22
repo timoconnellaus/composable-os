@@ -1144,6 +1144,7 @@ export const ELEMENTS = new Set([
   "dt",
   "dd",
   "p",
+  "label",
   "table",
   "thead",
   "tbody",
