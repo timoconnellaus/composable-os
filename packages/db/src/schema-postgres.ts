@@ -4185,6 +4185,14 @@ export interface CoreStockLowTable {
   told_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
 }
 
+export interface CoreStockLevelTable {
+  object_type: string;
+  record_id: string;
+  place: string;
+  on_hand: number;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
 export interface CoreStockMovementTable {
   id: string;
   object_type: string;
@@ -5001,6 +5009,7 @@ export interface PostgresCoreDatabase {
   core_staff_run: CoreStaffRunTable;
   core_staff_time: CoreStaffTimeTable;
   core_stock_low: CoreStockLowTable;
+  core_stock_level: CoreStockLevelTable;
   core_stock_movement: CoreStockMovementTable;
   core_storage_stats: CoreStorageStatsTable;
   core_subscription: CoreSubscriptionTable;

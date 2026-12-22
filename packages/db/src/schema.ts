@@ -1411,6 +1411,18 @@ export interface CoreStockMovementTable {
   /** Minor units, for what was received. */
   unit_cost: number | null;
 }
+
+/**
+ * How many of a record each place holds (migration 1960, stage 105): the ledger's sum for the
+ * record at the place, kept by the database on every ledger insert. Nothing else writes one.
+ */
+export interface CoreStockLevelTable {
+  object_type: string;
+  record_id: string;
+  place: string;
+  on_hand: number;
+  updated_at: string;
+}
 /**
  * Migration 0931 (stage 37, ADR 0681): a stock record at or below its reorder level now, and the
  * crossing its low-stock notice was told for.
@@ -5483,6 +5495,7 @@ export interface CoreDatabase {
   core_capacity: CoreCapacityTable;
   core_capacity_claim: CoreCapacityClaimTable;
   core_stock_movement: CoreStockMovementTable;
+  core_stock_level: CoreStockLevelTable;
   core_stock_low: CoreStockLowTable;
   core_person_link: CorePersonLinkTable;
   core_person_carer: CorePersonCarerTable;

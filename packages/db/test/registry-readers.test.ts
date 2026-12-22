@@ -21,7 +21,7 @@ import {
 } from "../src/postgres-fleet.ts";
 import type { RegistryStatements } from "../src/registry-statements.ts";
 import { env } from "../testing/env.ts";
-import { baseline, read } from "../testing/postgres-baseline.ts";
+import { baseline, migrationFiles, read } from "../testing/postgres-baseline.ts";
 
 const connection = hyperdriveConnection(env.HYPERDRIVE);
 const suffix = crypto.getRandomValues(new Uint32Array(1))[0] as number;
@@ -127,18 +127,25 @@ describe("a client's level through its handle", () => {
   it("is its schema's version, made from the baseline and recorded as it (step 11)", async () => {
     await createClientSchema(connection, "gym-a", baseline(), { prefix });
     const level = await getMigrationLevel(clientDatabase(connection, "gym-a", { prefix }));
+    // What the code expects is the highest number it carries: the baseline's, or a later
+    // migration's (1960 was the first above it), which a schema made from the baseline alone
+    // does not have until it is migrated.
     expect(level).toMatchObject({
       latest: `${baseline().version}_baseline.sql`,
       applied: 1,
       schemaVersion: baseline().version,
-      expectedSchemaVersion: baseline().version,
-      upToDate: true,
+      expectedSchemaVersion: CORE_SCHEMA_VERSION,
+      upToDate: CORE_SCHEMA_VERSION === baseline().version,
     });
   }, 180_000);
 
   it("is the version the directory expects of a client on Postgres", () => {
-    expect(CORE_SCHEMA_VERSION).toBe(baseline().version);
+    const latest = Math.max(
+      baseline().version,
+      ...migrationFiles().map((m) => Number.parseInt(m.name, 10)),
+    );
+    expect(CORE_SCHEMA_VERSION).toBe(latest);
     const directory = new ClientDirectory(host as unknown as HostBindings, { registrySchema });
-    expect(directory.codeSchemaVersion).toBe(baseline().version);
+    expect(directory.codeSchemaVersion).toBe(latest);
   });
 });

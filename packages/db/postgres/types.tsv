@@ -2628,6 +2628,11 @@ core_staff_time	starts	INTEGER	bigint	kysely-number
 core_staff_time	ends	INTEGER	bigint	kysely-number	
 core_staff_time	margin_before	INTEGER	bigint	kysely-number	
 core_staff_time	margin_after	INTEGER	bigint	kysely-number	
+core_stock_level	object_type	TEXT	text	kysely-text	
+core_stock_level	record_id	TEXT	text	kysely-text	
+core_stock_level	place	TEXT	text	kysely-text	
+core_stock_level	on_hand	INTEGER	bigint	kysely-number	
+core_stock_level	updated_at	TEXT	timestamptz	name-instant	
 core_stock_low	object_type	TEXT	text	kysely-text	
 core_stock_low	record_id	TEXT	text	kysely-text	
 core_stock_low	crossing	TEXT	text	kysely-text	
