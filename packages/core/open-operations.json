@@ -696,6 +696,12 @@
       "hostInternal": true
     },
     {
+      "name": "subscription.payments",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
       "name": "subscription.portal",
       "audiences": ["customer"],
       "risk": "read",
