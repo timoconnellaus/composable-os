@@ -26,7 +26,7 @@ import {
   pagesLeftOut,
   type SettingsOffer,
 } from "../places.ts";
-import { currentProduct } from "../product.ts";
+import { currentGlossary, currentProduct, inProductWords } from "../product.ts";
 import { activityList } from "./activity.ts";
 import { agreementCreate, agreementList } from "./agreement.ts";
 import { approvalList } from "./approval.ts";
@@ -81,6 +81,13 @@ const placesOut = z.object({
       ),
     }),
   ),
+  /**
+   * The words in force for the business's product (stage 78 step 10, ADR 1400): each of the
+   * platform's terms with its words for one and for other, the product's where it gives its own.
+   * A screen's messages that refer to a term (`{term:customer}`) are filled from it; labels in
+   * this answer and every other are in these words already.
+   */
+  glossary: z.record(z.string(), z.object({ one: z.string(), other: z.string() })),
   /**
    * The place everyone lands on (Today), the first link across the top, in a product with slices
    * (stage 86 Part B, ADR 1080); null in one without.
@@ -254,7 +261,7 @@ function offersOf(
   for (const row of rows) {
     let manifest: ExtensionManifest;
     try {
-      manifest = jsonColumn(row.manifest) as ExtensionManifest;
+      manifest = inProductWords(jsonColumn(row.manifest)) as ExtensionManifest;
     } catch {
       continue; // `screens.mine` says it once; a row that cannot be read offers nothing.
     }
@@ -361,6 +368,7 @@ export const placesMine = defineOperation({
       return {
         preset: product?.id ?? null,
         role: "",
+        glossary: currentGlossary(),
         places: [],
         landing: null,
         slices: [],
@@ -394,6 +402,7 @@ export const placesMine = defineOperation({
     return {
       preset: product?.id ?? null,
       role,
+      glossary: currentGlossary(),
       places,
       ...buildSlices(menu, places, business),
       settings: business,

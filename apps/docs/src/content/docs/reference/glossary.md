@@ -24,7 +24,8 @@ _Avoid_: framework, engine
 What one kind of business runs, built once in code (stage 81, ADR 1002, as built): "the gym
 product" is one definition, `products/<id>/product.ts` (`defineProduct`, `@composable-os/products`),
 and every client of that kind runs it. It holds its **packs**, its **menu** (stage 79's places,
-tabs, each role's menu, record tabs and Settings by place, ADR 1000) and its **words**; stage 91
+tabs, each role's menu, record tabs and Settings by place, ADR 1000) and its **words** (a
+glossary of the platform's terms, ADR 1400); stage 91
 (ADR 1160) adds its **product setup**, the switchable parts it turns on (`features`), the order of
 its objects' bindings (`bindings`), a demo dataset and **scenarios**; its staff `theme` (ADR 1041 as
 amended 2026-12-11: a mode of the library's Brand, `Gym` or `Tradies`, never a client's own brand)
@@ -2011,6 +2012,23 @@ release carries every pack; a product lists the packs its deployments install (`
 `product.ts`, `COS_PACKS` on the host), and a deployment has none of a pack it does not install
 (ADR 0420 as amended).
 _Avoid_: module, plugin (plugins were withdrawn, ADR 0347), app
+
+### Term
+
+and **glossary** (stage 78 step 10, ADR 1400)
+
+A **term** is a word that depends on the kind of business, named once by the platform with a
+neutral word: `business`, `customer`, `staffmember`, `class`, `session`, `pass` (`TERMS`,
+`@composable-os/sdk/messages`). A general pack's label or message refers to it
+(`{term:customer}`, `{term:customers}`, `{Term:customer}` with a capital) and never spells the
+word out. A product's **glossary** (`Product.glossary`) gives its own words for the terms it says
+differently, for one and for other: the Gym says "member", "coach" and "gym". The host fills a
+reference when it reads a label for the product the request runs under (`currentGlossary`); what
+is stored keeps the reference, so nothing of the words is kept per client. `places.mine` gives the
+app the words in force, and the assistant is told them. A product gives words and never a new
+term. A business that needs other words has its own product (**bespoke**), with a glossary of its
+own.
+_Avoid_: label override, translation (another language is another message file), dictionary
 
 ### General pack
 

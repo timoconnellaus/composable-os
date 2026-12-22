@@ -177,6 +177,12 @@ export interface ClientMenu {
 }
 
 /**
+ * A bespoke product's words for the platform's terms: the shape of a product's `Glossary`
+ * (`@composable-os/sdk`, which this package cannot import). `cos deploy` holds it to the terms.
+ */
+export type ClientGlossary = Record<string, { one: string; other: string }>;
+
+/**
  * The themes a product's staff apps may wear (ADR 1041 as amended 2026-12-11): the same list as
  * `PRODUCT_THEMES` in `@composable-os/products` (which this package cannot import: a test holds
  * the two equal). Modes of the library's Brand that belong to a product, never a client's own.
@@ -218,6 +224,14 @@ export interface ClientProductDefinition {
    * the web, and the app's own colours on the phone. Never the client's own brand.
    */
   theme?: ClientProductTheme;
+  /**
+   * A bespoke product's own words for the platform's terms (stage 78 step 10, ADR 1400), by term
+   * key, each for one and for other: `customer: { one: "member", other: "members" }`. Every pack
+   * label and message that refers to a term reads in these words. `cos product copy` writes the
+   * copied product's; `cos deploy` checks it and pins it with the menu. Left out: the platform's
+   * words.
+   */
+  glossary?: ClientGlossary;
   /**
    * Whether the business has Build (ADR 1420): the Build link, the page and the builder. Read
    * with `menu`, as part of a bespoke product: `cos product copy` writes `false` when the copied
@@ -885,6 +899,19 @@ export function defineClientProduct(definition: ClientProductDefinition): Client
     fail(
       `theme is a product theme (${CLIENT_PRODUCT_THEMES.join(", ")}), never a client's own brand`,
     );
+  }
+  if (definition.glossary !== undefined) {
+    // Its shape only: cos deploy holds it to the platform's terms.
+    const glossary: unknown = definition.glossary;
+    if (typeof glossary !== "object" || glossary === null || Array.isArray(glossary)) {
+      fail("glossary is a map of terms, each with its words for one and for other");
+    }
+    for (const [term, forms] of Object.entries(glossary as Record<string, unknown>)) {
+      const words = forms as { one?: unknown; other?: unknown } | null;
+      if (typeof words?.one !== "string" || typeof words.other !== "string") {
+        fail(`glossary.${term} needs its words for one and for other`);
+      }
+    }
   }
   if (definition.build !== undefined && typeof definition.build !== "boolean") {
     fail("build is true or false");

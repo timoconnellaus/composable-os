@@ -31,6 +31,7 @@
 // and `checkHistory` refuses a pack that leaves a product without being retired, and a released
 // setup key reused for another kind or a released call changed, and a released part dropped
 // without `retiredFeatures` (stage 91).
+import { glossaryIssues } from "@composable-os/sdk/messages";
 import type { Catalog, PackFacts } from "./catalog.ts";
 import { CORE_PAGES, CORE_ROLE_KEYS, CORE_SCREEN_KEYS, coreRecordSections } from "./core-pages.ts";
 import { platformProblems } from "./platform-pages.ts";
@@ -316,6 +317,9 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
   };
   const heldKey = (item: PlaceItem): string =>
     "list" in item ? `list ${item.list}${item.view ? `@${item.view}` : ""}` : itemRef(item);
+
+  // Its glossary gives words only for the platform's terms, each for one and for other.
+  for (const message of glossaryIssues(product.glossary)) issue("glossary", message);
 
   // Its theme is one of the product themes (a client's own brand never is: ADR 1041).
   if (product.theme !== undefined && !isProductTheme(product.theme)) {

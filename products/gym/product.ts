@@ -39,6 +39,14 @@ export const gym = defineProduct({
   // Its staff app's theme, web and phone (design/README.md, A product's theme): the navy frame,
   // the lime main action, round buttons and the bold capital headings.
   theme: "Gym",
+  // The gym's words for what the packs name generally (stage 78 step 10, ADR 1400): a label or a
+  // message that says `{term:customer}` reads "member" in every gym. The menu's labels below are
+  // the gym's words already.
+  glossary: {
+    business: { one: "gym", other: "gyms" },
+    customer: { one: "member", other: "members" },
+    staffmember: { one: "coach", other: "coaches" },
+  },
   // A gym does not design its own app (ADR 1420): no Build link, page or builder. Saved views and
   // dashboards stay, made on their own screens.
   build: false,

@@ -55,7 +55,12 @@ definition; nothing is redefined here.
 | freeze | pause | [Pause](../../CONTEXT.md) |
 | cancelled by the gym | a class cancelled by staff with a reason | [Cancelled by the gym](../../CONTEXT.md) |
 
-`words` in `product.ts` is empty today. The gym's words are the menu labels (for example
+The gym's `glossary` in `product.ts` gives its words for the platform's terms
+([Term and glossary](../../CONTEXT.md), ADR 1400): `customer` is "member", `staffmember` is
+"coach" and `business` is "gym". A pack label or message that refers to a term
+(`{term:customers}`) reads in these words in every gym; `class`, `session` and `pass` keep the
+platform's words. No shipped pack refers to a term yet (stage 78 step 10), so the packs still
+spell the gym's words out. The menu labels are the gym's words too, written out (for example
 "Timetable", "Weekly classes", "Everyone").
 
 ## Screens
@@ -142,6 +147,7 @@ The reasons are written elsewhere; read them, do not copy them here.
 - [ADR 1000](../../docs/adr/1000-places-and-presets-how-a-business-sees-the-admin.md): places and presets.
 - [ADR 1002](../../docs/adr/1002-products-built-once-added-to-or-bespoke.md): products built once, added to, or bespoke.
 - [ADR 1160](../../docs/adr/1160-a-product-holds-its-whole-composition.md): a product holds its whole composition.
+- [ADR 1400](../../docs/adr/1400-a-products-own-words.md): a product's own words, as a glossary of the platform's terms.
 - [ADR 1420](../../docs/adr/1420-a-product-may-turn-build-off.md): the gym has no Build
   (`build: false` in `product.ts`): no Build link, page or builder, enforced by the host. Saved
   views and dashboards stay, made from a list's views, from Dashboards and by the Assistant.
@@ -184,7 +190,7 @@ copy (`cos product copy gym`) does not carry `setupRequires` yet.
 
 ## Where things live
 
-- `products/gym/product.ts`: packs, menu, words, theme.
+- `products/gym/product.ts`: packs, menu, glossary (its words), theme.
 - `products/gym/setup.ts`: the set-up records every gym starts with (safety and front-desk
   sections, two help topics, the News category), and one upgrade for gyms already running:
   `equipment:location-from-place`, which carries each item's old free-text place into its

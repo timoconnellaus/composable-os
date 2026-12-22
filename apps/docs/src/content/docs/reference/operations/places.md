@@ -41,6 +41,7 @@ No fields.
 | `places[].tabs[].parts[].label` | string | yes |   |   |
 | `places[].tabs[].parts[].route` | string | yes |   |   |
 | `places[].tabs[].keywords` | array of string | yes |   |   |
+| `glossary` | map of object | yes |   |   |
 | `landing` | string or null | yes |   |   |
 | `slices` | array of object | yes |   |   |
 | `slices[].key` | string | yes |   |   |
