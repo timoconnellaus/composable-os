@@ -1658,7 +1658,7 @@ export const priceJob = defineTool({
   },
 });
 
-/** The most lines a job's price counts. */
+/** The most lines a job's price counts: the most one record.list answers. */
 export const PRICE_LINES_LIMIT = 200;
 
 export const jobPrice = defineTool({
@@ -1708,7 +1708,7 @@ export const jobPrice = defineTool({
       object: LINE,
       filter: { field: "job", op: "eq", value: job.id },
       sort: { field: "createdAt", direction: "asc" },
-      limit: PRICE_LINES_LIMIT + 1,
+      limit: PRICE_LINES_LIMIT,
     });
     const counted = lines.items.slice(0, PRICE_LINES_LIMIT);
     const live = (item: string) =>
@@ -1746,7 +1746,7 @@ export const jobPrice = defineTool({
       draft: sums.draft,
       total: sums.agreed + sums.draft,
       unpriced: sums.unpriced,
-      truncated: lines.items.length > PRICE_LINES_LIMIT,
+      truncated: Boolean(lines.nextCursor),
     };
   },
 });
