@@ -31,7 +31,7 @@ Mock-ups: `.kim/mockups/messages/`. The part itself is two files every page load
 | --- | --- | --- |
 | `1-the-message-writer` | The part by itself, in the gym's Inbox, desktop and phone | A chat with history · A first text · What an emoji costs · Add a detail · A saved message and a test · A chat on the phone |
 | `2-a-gym-campaign` | One text for many people | Text many people · Check each chat before sending · The same box for an email |
-| `3-tradies-texts` | Four tradies screens, a plumber's and an electrician's | Agree a visit time · A tenant replies · Running late · An electrician's customer |
+| `3-tradies-texts` | Tradies screens, a plumber's and an electrician's, and Saved messages in Jobs settings | Agree a visit time · A tenant replies · Running late · An electrician's customer · Edit a saved message |
 
 `sh .kim/walkthrough/messages/record.sh` records them again; `node .kim/walkthrough/messages/kit.mjs`
 rebuilds the kit from the pages the code drew.
@@ -136,6 +136,15 @@ Three tools, a count and Send.
 - **Saved messages**: the business's own starting texts, shared by the team, plus the ones a
   product ships with ("Offer two times", "Running late"). Choosing one fills the box; "Save this
   message" keeps the one just written.
+- **Where saved messages are edited** (the owner, 2026-12-22): in Tradies, on a Saved messages
+  page in Jobs settings, reached from Jobs settings and from "Edit saved messages" at the foot of
+  the bookmark menu. The page lists them, with the ones the product ships marked "Starter". A
+  starter can be reworded, and "Put back the original" undoes that; it cannot be deleted. A
+  message has a name (required), the message (required) and "Written ready when" (optional): the
+  moment a screen starts the box with it, such as arranging a first visit time or running late.
+  Each is shown as a sample person gets it and can be tested on your own phone. The gym's page is
+  the same one, reached from the Inbox in the mock-up; its home in the gym's settings is not
+  settled.
 - **Links are details.** "Free trial link" or "Quote link" goes in like a first name and arrives
   as a short link on the business's own address. A pasted long link is shortened the same way
   when it is sent. Public shorteners are avoided: carriers block some of them.
@@ -202,6 +211,7 @@ The same window, in `3-tradies-texts`:
 - **Running late**, on the technician's phone. The text is written ready under the texts the
   customer has already had (booked, the day before, her note about the side gate). One press
   sends it; her answer comes back to the same screen.
+- **Saved messages**, in Jobs settings, as above.
 - **An electrician's customer.** A different business with no agency work: the customer asks
   about a quote under the automatic text that sent it. Nothing in the part knows the trade. The
   word for the person who does the work ("plumber", "electrician") comes from the trade's

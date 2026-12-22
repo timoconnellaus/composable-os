@@ -80,3 +80,5 @@
 .mw-email .mw-input > * { min-height: 11rem; }
 .mw-failed .mw-bubble { background: var(--card) !important; color: var(--foreground) !important; border-color: var(--destructive) !important; }
 .mw-cost.mw-bad span { color: var(--destructive); }
+.c-menu.mw-saved { max-height: none; overflow: visible; }
+.mw-saved .mw-scroll { max-height: 15rem; overflow-y: auto; }

@@ -20,7 +20,7 @@
         "pause": 2000
       },
       {
-        "click": "css:.mw-saved .c-opt:nth-child(1)",
+        "click": "css:.mw-saved .mw-scroll .c-opt:nth-child(1)",
         "pause": 3500
       },
       {

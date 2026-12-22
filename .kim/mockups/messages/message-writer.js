@@ -95,7 +95,7 @@
           .map((g) => `<div class="mw-group">${esc(g)}</div>${Object.entries(c.details).filter(([, d]) => d.group === g).map(([k, d]) => `<div class="c-opt" role="option" data-do="mwPut" data-arg="${key}|{${esc(k)}}"><span>${esc(k[0].toUpperCase() + k.slice(1))}</span><span class="c-n">${esc(d.v)}</span></div>`).join("")}`)
           .join("")}</div>`;
       const saved = () =>
-        `<div class="c-menu c-up mw-list mw-saved" role="listbox" aria-label="Saved messages">${c.saved.map((s, i) => `<div class="c-opt" role="option" data-do="mwSaved" data-arg="${key}|${i}"><span><b>${esc(s.name)}</b><span>${esc(s.text)}</span></span></div>`).join("")}<div class="c-opt-sep"></div><div class="c-opt" role="option" data-do="mwKeep" data-arg="${key}" aria-disabled="${!c.draft.trim()}">${ic("plus", "size-4")}<span>Save this message</span></div></div>`;
+        `<div class="c-menu c-up mw-list mw-saved" role="listbox" aria-label="Saved messages"><div class="mw-scroll">${c.saved.map((s, i) => `<div class="c-opt" role="option" data-do="mwSaved" data-arg="${key}|${i}"><span><b>${esc(s.name)}</b><span>${esc(s.text)}</span></span></div>`).join("")}</div><div class="c-opt-sep"></div><div class="c-opt" role="option" data-do="mwKeep" data-arg="${key}" aria-disabled="${!c.draft.trim()}">${ic("plus", "size-4")}<span>Save this message</span></div>${App.actions.mwManage ? `<div class="c-opt" role="option" data-do="mwManage" data-arg="${key}" data-name="edit saved messages">${ic("settings", "size-4")}<span>Edit saved messages</span></div>` : ""}</div>`;
       const marked = esc(c.draft).replace(/\{([^{}]+)\}/g, (all, k) => (k in c.details ? `<mark>${all}</mark>` : all));
       const sent = asSent(c);
       const k = count(sent);

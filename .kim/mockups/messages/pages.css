@@ -61,3 +61,17 @@
   .mt-times { grid-template-columns: 1fr; gap: 0.5rem; }
   .mp-phone { border: 0; }
 }
+
+/* Jobs settings and its Saved messages page. */
+.ms-line { grid-template-columns: minmax(0, 1fr); font-size: 0.875rem; color: var(--foreground); }
+.ms-link { grid-template-columns: minmax(0, 1fr) auto 1rem; }
+.ms-link svg { width: 1rem; height: 1rem; }
+.ms-n { font-size: 0.8125rem; }
+.ms-title { display: flex; align-items: center; gap: 0.5rem; }
+.ms-split { grid-template-columns: minmax(0, 1fr) minmax(0, 28rem); }
+@media (max-width: 900px) { .ms-split { grid-template-columns: minmax(0, 1fr); } }
+.ms-back { display: none; }
+@media (max-width: 900px) {
+  .ms-split[data-in="true"] > :first-child, .ms-split[data-in="false"] > :last-child { display: none; }
+  .ms-back { display: inline-block; align-self: flex-start; }
+}

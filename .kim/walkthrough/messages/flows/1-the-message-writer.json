@@ -19,7 +19,7 @@
       { "wait": 2000 },
       { "click": "css:[data-name='Hannah Weiss']", "pause": 2500 },
       { "click": "css:[data-name='saved messages']", "pause": 2500 },
-      { "click": "css:.mw-saved .c-opt:nth-child(1)", "pause": 4000 },
+      { "click": "css:.mw-saved .mw-scroll .c-opt:nth-child(1)", "pause": 4000 },
       { "click": "css:[data-name='send']", "pause": 4000 }
     ]
   },

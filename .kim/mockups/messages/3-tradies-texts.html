@@ -61,10 +61,14 @@ function details(c) {
   return d;
 }
 function reset(o = {}) {
-  Object.assign(S, { biz: "marsh", screen: "arrange", open: "amy", inChat: false, toast: null, now: "9:02 am", ...o });
+  Object.assign(S, { biz: "marsh", screen: "arrange", open: "amy", inChat: false, toast: null, now: "9:02 am", from: "settings", at: 0, editing: false, form: { name: "", when: "Never" }, tested: false, ...o });
   S.me = TRADE[S.biz].me;
   S.chats = chats();
   for (const c of Object.values(S.chats)) c.details = details(c);
+  // One list of saved messages for the business: every box and the settings page read it.
+  S.saved = S.chats.amy.saved;
+  for (const c of Object.values(S.chats)) c.saved = S.saved;
+  S.chats.sample = { ...S.chats.amy, msgs: [], draft: "", state: "sample", arrive: "11:05 am", saved: [] };
   const amy = S.chats.amy;
   amy.draft = amy.saved[0].text;
   S.chats.margaret.draft = S.chats.margaret.saved[3].text;
@@ -119,7 +123,26 @@ function phone() {
   const sent = c.state !== "late";
   return `<div class="mp-stage"><div class="mp-phone" data-name="the technician's phone"><div class="mp-top"><button type="button" class="mw-tool" aria-label="Back">${P.ic("arrow-left")}</button><b>Visit 3 of 5</b></div><div class="mp-visit"><div class="mp-late"><b>${sent ? "Margaret knows you'll arrive about 11:05 am" : "Arriving 11:05 am"}</b><span>${sent ? "Jo Marsh at the office was told at 10:54 am." : "5 min after the window ends · 11 min away"}</span></div><div class="mw-who"><b>Margaret Doyle</b><span>15 Crystal Street, Petersham · Gas heater service</span><span>Window 9 to 11 am</span></div>${P.btn("Call", { size: "sm", icon: "phone" })}</div>${MW.chat("margaret", { head: false })}</div></div>`;
 }
-App.view = () => (S.screen === "phone" ? phone() : office()) + (S.toast ? P.toast(S.toast) : "");
+// Jobs settings, cut down to the part about visits and texts, and its Saved messages page.
+const WHEN = ["Never", "Arranging a first visit time", "Running late for a visit"];
+function settings() {
+  const b = TRADE[S.biz];
+  const line = (words) => `<div class="c-row ms-line"><span>${words}</span></div>`;
+  return TRADE.shell(b, "Jobs settings", `<div class="mi-wrap">${P.header({ title: "Jobs settings" })}<div class="c-page c-narrow"><h2 class="c-h2">Visits</h2><div class="c-list">${line("A visit's window is <b>2 hours</b> long.")}${line("Text the tenant or customer the day before a visit.")}${line("Text them again when the plumber is on the way.")}</div><h2 class="c-h2" style="margin-top:0.5rem">Texts</h2><div class="c-list"><div class="c-row ms-link" data-do="toSaved" data-arg="settings" data-name="saved messages"><span class="c-two"><span class="c-name">Saved messages</span><span>Texts the team starts from, such as offering two times or running late.</span></span><span class="ms-n">${S.saved.length}</span>${P.ic("chevron-right")}</div></div></div></div>`);
+}
+function savedPage() {
+  const b = TRADE[S.biz];
+  const c = S.chats.sample;
+  c.details = details(c);
+  const cur = S.saved[S.at];
+  const isNew = S.at < 0;
+  const why = !S.form.name.trim() ? "Name the message" : !c.draft.trim() ? "Write the message" : "";
+  const rows = S.saved.map((s, i) => `<div class="c-row mi-saved-row" aria-current="${S.at === i}" data-do="pickSaved" data-arg="${i}" data-name="${P.esc(s.name)}"><span class="c-two"><span class="ms-title"><span class="c-name">${P.esc(s.name)}</span>${s.starter ? P.badge("Starter") : ""}${s.fresh ? P.badge("New") : ""}</span><span>${P.esc(s.text)}</span></span></div>`).join("");
+  const form = `<button type="button" class="c-link ms-back" data-do="toList">All saved messages</button>${P.field("Name", P.input({ bind: "form.name", id: "saved-name" }), { id: "saved-name", hint: "required" })}<div role="group" class="c-stack"><label class="c-small c-strong" for="saved-text">Message<span class="c-hint">required</span></label><div class="mw-alone">${MW.writer("sample", { id: "saved-text", send: "", label: "Message", placeholder: "Write the message" })}</div></div>${P.field("Written ready when", P.select({ bind: "form.when", options: WHEN, fill: true, id: "saved-when", name: "written ready when" }), { id: "saved-when", hint: "optional" })}${c.draft.trim() ? `<h2 class="c-h2" style="margin-top:0.5rem">As Amy gets it</h2><div class="mi-sample">${MW.thread(c, { draft: true })}</div>` : ""}<div class="c-bar">${c.draft.trim() ? P.btn(S.tested ? "Test sent to you" : "Send a test to me", { size: "sm", icon: "smartphone", do: "test", disabled: S.tested, name: "send a test" }) : ""}${cur?.starter && cur.changed ? `<button type="button" class="c-link" data-do="putBack" data-name="put back the original">Put back the original</button>` : ""}${cur && !cur.starter ? P.btn("Delete", { size: "sm", do: "dropSaved" }) : ""}<span class="c-grow"></span>${why ? `<span class="c-small c-muted" data-name="what is missing">${why}</span>` : ""}${P.btn(isNew ? "Add saved message" : "Save", { variant: "default", size: "sm", do: "saveSaved", disabled: !!why, name: "save" })}</div>`;
+  const back = S.from === "settings" ? "Jobs settings" : "Visits to arrange";
+  return TRADE.shell(b, S.from === "settings" ? "Jobs settings" : "Schedule", `<div class="mi-wrap">${P.header({ title: "Saved messages", count: S.saved.length, back, backDo: "fromSaved", actions: P.btn("New saved message", { variant: "default", icon: "plus", do: "pickSaved", arg: "-1", name: "new saved message" }) })}<div class="c-page"><div class="c-split ms-split" data-in="${S.editing}"><div class="c-section"><div class="c-list" data-name="saved messages">${rows}</div></div><div class="c-section" data-name="${isNew ? "new saved message" : "edit saved message"}">${form}</div></div></div></div>`);
+}
+App.view = () => (S.screen === "phone" ? phone() : S.screen === "settings" ? settings() : S.screen === "saved" ? savedPage() : office()) + (S.toast ? P.toast(S.toast) : "");
 function answer(key) {
   const c = S.chats[key];
   const words = c.replies.shift();
@@ -132,6 +155,23 @@ function answer(key) {
 }
 Object.assign(App.actions, {
   noop() {},
+  mwManage() { App.actions.toSaved("chat"); },
+  toSaved(from) { S.from = from; S.screen = "saved"; App.actions.pickSaved("0"); S.editing = false; },
+  toList() { S.editing = false; },
+  fromSaved() { S.screen = S.from === "settings" ? "settings" : S.biz === "marsh" ? "arrange" : "jobs"; },
+  pickSaved(i) { const s = S.saved[+i]; S.at = +i; S.form = { name: s?.name ?? "", when: s?.when ?? "Never" }; S.chats.sample.draft = s?.text ?? ""; S.tested = false; S.editing = true; },
+  saveSaved() {
+    const text = S.chats.sample.draft.trim();
+    S.saved.forEach((s) => delete s.fresh);
+    if (S.at < 0) { S.saved.push({ name: S.form.name.trim(), text, when: S.form.when, fresh: true }); S.at = S.saved.length - 1; S.toast = { title: "Saved message added", desc: "Everyone on the team can use it." }; return; }
+    const s = S.saved[S.at];
+    if (s.starter && !s.original) s.original = { name: s.name, text: s.text, when: s.when };
+    Object.assign(s, { name: S.form.name.trim(), text, when: S.form.when, changed: !!s.starter });
+    S.toast = { title: "Saved" };
+  },
+  putBack() { const s = S.saved[S.at]; Object.assign(s, s.original, { changed: false }); App.actions.pickSaved(String(S.at)); S.toast = { title: "The original is back" }; },
+  dropSaved() { const [s] = S.saved.splice(S.at, 1); App.actions.pickSaved("0"); S.toast = { title: `"${s.name}" deleted` }; },
+  test() { S.tested = true; S.toast = { title: "Test sent to 0400 555 012", desc: "It reads as Amy would get it." }; },
   openChat(key) { S.open = key; S.inChat = true; },
   toRows() { S.inChat = false; },
   sent(key) {
@@ -153,6 +193,7 @@ App.jumps = [
   { id: "replies", label: "A tenant replies", start: () => reset({ open: "sofia" }) },
   { id: "failed", label: "A text that did not send", start: () => reset({ open: "karen" }) },
   { id: "late", label: "Running late", start: () => reset({ screen: "phone", now: "10:54 am" }) },
+  { id: "saved", label: "Saved messages", start: () => reset({ screen: "settings" }) },
   { id: "electrician", label: "An electrician's customer", start: () => reset({ biz: "bright", screen: "jobs", open: "priya" }) },
 ];
 App.start();

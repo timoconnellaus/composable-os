@@ -34,7 +34,7 @@
     count: (n) => `<span data-slot="page-count" class="${esc(C["page-count"])}">${esc(n)}</span>`,
     avatar: (initials) => `<span class="c-avatar" aria-hidden="true">${esc(initials)}</span>`,
     field(label, control, o = {}) {
-      return `<div role="group" data-slot="field" data-orientation="vertical" class="${esc(C.field)}"><label data-slot="field-label" class="${esc(C["field-label"])}"${at({ for: o.id })}>${esc(label)}</label>${control}${o.desc ? `<p data-slot="field-description" class="${esc(C["field-description"])}">${o.desc}</p>` : ""}${o.error ? `<div role="alert" data-slot="field-error" class="${esc(C["field-error"])}">${esc(o.error)}</div>` : ""}</div>`;
+      return `<div role="group" data-slot="field" data-orientation="vertical" class="${esc(C.field)}"><label data-slot="field-label" class="${esc(C["field-label"])}"${at({ for: o.id })}>${esc(label)}${o.hint ? `<span class="c-hint">${esc(o.hint)}</span>` : ""}</label>${control}${o.desc ? `<p data-slot="field-description" class="${esc(C["field-description"])}">${o.desc}</p>` : ""}${o.error ? `<div role="alert" data-slot="field-error" class="${esc(C["field-error"])}">${esc(o.error)}</div>` : ""}</div>`;
     },
     input(o) {
       return `<input data-slot="input" data-size="default" class="${esc(C["input/default"])}"${at({ id: o.id, "data-bind": o.bind, value: get(o.bind) ?? "", placeholder: o.placeholder, "aria-label": o.aria, inputmode: o.mode, autocomplete: "off", "aria-invalid": o.invalid ? "true" : null })}>`;
