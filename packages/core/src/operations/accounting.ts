@@ -1003,6 +1003,72 @@ export const accountingContactMatch = defineOperation({
   },
 });
 
+export const accountingVoidRequest = defineOperation({
+  name: "accounting.void.request",
+  description:
+    "Ask for an invoice or a credit note the host sent to be voided in the books (a person), " +
+    "with why. Nothing is voided by this: the void waits in Approvals for a human admin, " +
+    "whatever the approval settings. Only a document the host posted can be voided, and only " +
+    "while no money is recorded against it in the books. Nothing is deleted, and the invoice " +
+    "here is not changed.",
+  input: z.object({
+    id: postId,
+    reason: z.string().trim().min(1).max(500).describe("Why it is voided, shown to the approver"),
+  }),
+  output: z.object({
+    id: z.string(),
+    waiting: z.boolean().describe("The void waits in Approvals for a person"),
+  }),
+  permission: "accounting:manage",
+  risk: "outbound",
+  actors: ["human"],
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    const post = await ctx.db
+      .selectFrom("core_accounting_post")
+      .select(["id", "kind", "state", "reference", "books_ref", "connection_id"])
+      .where("id", "=", input.id)
+      .executeTakeFirst();
+    if (!post) throw new NotFoundError("accounting entry", input.id);
+    if (
+      (post.kind !== "invoice" && post.kind !== "credit_note") ||
+      post.state !== "sent" ||
+      !post.books_ref
+    ) {
+      throw new ConflictError("Only an invoice or a credit note that is in the books is voided", {
+        rule: "accounting_void_not_sent",
+      });
+    }
+    const settings = await loadAccountingSettings(ctx.db);
+    const call = ctx.integrations?.callAsHost?.bind(ctx.integrations);
+    if (!call || !settings.resource || settings.connectionId !== post.connection_id) {
+      throw new ConflictError("These books are not the ones connected now", {
+        rule: "accounting_void_other_books",
+      });
+    }
+    ctx.recordChange({
+      object: "accounting_post",
+      id: post.id,
+      action: "update",
+      before: { reference: post.reference, booksRef: post.books_ref },
+      after: { voidRequested: true, reason: input.reason },
+    });
+    const connectionId = post.connection_id;
+    const resource = settings.resource;
+    const output = { id: post.id };
+    return afterCommit(async () => {
+      const result = await call({
+        connectionId,
+        resource,
+        method: "voidDocument",
+        args: [{ reference: post.reference, ref: post.books_ref, reason: input.reason }],
+        purpose: "accounting",
+      });
+      return { ...output, waiting: result.pending.length > 0 };
+    });
+  },
+});
+
 export const accountingOperations = [
   accountingSettingsGet,
   accountingSettingsUpdate,
@@ -1013,4 +1079,5 @@ export const accountingOperations = [
   accountingPostSkip,
   accountingContactsPending,
   accountingContactMatch,
+  accountingVoidRequest,
 ] as const;

@@ -269,3 +269,41 @@ describe("a customer the books may already hold", () => {
     expect((await inBooks(invoice.id))?.input).toMatchObject({ contact: "con-sample-2" });
   });
 });
+
+describe("a void", () => {
+  it("is asked for by a person and waits in Approvals; nothing is voided by asking", async () => {
+    const who = (
+      await op<{ id: string }>(
+        "person.create",
+        { givenName: unique("Void"), emails: [{ email: `${unique("void")}@example.com` }] },
+        b.admin,
+      )
+    ).id;
+    const invoice = await issuedInvoice(who);
+    for (let i = 0; i < 4; i++) await runAt(new Date(Date.now() + (40 + i) * 60_000));
+    const rows = await entries(invoice.id, who);
+    const contact = rows.find((r) => r.kind === "contact");
+    const post = rows.find((r) => r.kind === "invoice");
+    expect(post?.state).toBe("sent");
+
+    // An AI may not ask, and a contact is not a document.
+    await expect(
+      op("accounting.void.request", { id: post?.id, reason: "Raised twice" }, b.admin, "assistant"),
+    ).rejects.toThrow();
+    await expect(
+      op("accounting.void.request", { id: contact?.id, reason: "Raised twice" }, b.admin),
+    ).rejects.toThrow();
+
+    const asked = await op<{ id: string; waiting: boolean }>(
+      "accounting.void.request",
+      { id: post?.id, reason: "Raised twice" },
+      b.admin,
+    );
+    expect(asked.waiting).toBe(true);
+    const record = (await books.state(b.name)).records.find(
+      (r) => r.reference === `cos:invoice:${invoice.id}:1`,
+    );
+    expect(record).toBeDefined();
+    expect(record?.voided).toBe(false);
+  });
+});
