@@ -15,7 +15,7 @@ export interface SettingSentenceProps extends Omit<ComponentProps<"div">, "child
   value?: string;
   selectTriggerProps?: Partial<ComponentProps<typeof Select>> & {
     [key: `data-${string}`]: string | undefined;
-  };
+  } & { "aria-label"?: string; "aria-labelledby"?: string };
   hasAfter?: boolean;
   after?: string;
   hasSays?: boolean;
@@ -86,7 +86,12 @@ export function SettingSentence({
           <>
             <div className="contents phone:hidden">
               <Select defaultValue={value} {...selectTriggerProps}>
-                <SelectTrigger className="w-30 shrink-0 h-8" size="sm">
+                <SelectTrigger
+                  className="w-30 shrink-0 h-8"
+                  size="sm"
+                  aria-label={selectTriggerProps?.["aria-label"]}
+                  aria-labelledby={selectTriggerProps?.["aria-labelledby"]}
+                >
                   <SelectValue>{value}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>{selectTriggerChildren}</SelectContent>
@@ -94,7 +99,12 @@ export function SettingSentence({
             </div>
             <div className="contents desk:hidden">
               <Select defaultValue={value} {...selectTriggerProps}>
-                <SelectTrigger className="max-w-full h-11" size="touch">
+                <SelectTrigger
+                  className="max-w-full h-11"
+                  size="touch"
+                  aria-label={selectTriggerProps?.["aria-label"]}
+                  aria-labelledby={selectTriggerProps?.["aria-labelledby"]}
+                >
                   <SelectValue>{value}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>{selectTriggerChildren}</SelectContent>

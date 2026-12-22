@@ -548,6 +548,7 @@ part that follows them is drawn by the app as it is, with no hand-written copy b
   | `heading` | A heading whose level the page chooses: the part takes `<layer>Level` (1 to 6; left out, the text style's level, else 2) |
   | `role:<role>` | The ARIA role (`role:alert`, `role:toolbar`, `role:status`) |
   | `props` | The layer's element takes the prop `<layer>Props`: an id, a test id (`data-*`), a handler, `aria-*`, and classes, which join the design's own. On a layer that is another part (a `Checkbox`, a `Badge`), that part's props; on a part the caller gives whole (a `RecordLayout`'s `RecordTabsBar`), the box it sits in (where it sticks) |
+  | | A part whose link opens with another element (a `SelectTrigger` in its `Select`) takes those props on that element, and its name for a screen reader (`aria-label`, `aria-labelledby`) on itself |
   | `node` | The layer's words may be any node (links, a mark), not only a string |
   | `none` | A slot with no element of its own: what fills it sits straight in the layer around it (a row's `cells`, since nothing may come between a `tr` and its `td`s) |
 

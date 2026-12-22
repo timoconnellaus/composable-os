@@ -94,19 +94,3 @@
     color: var(--color-foreground);
   }
 }
-
-/* A person who asks their device for less motion gets none of ours (U23): a dialog, a sheet or a
-   list opens and closes at once, a loading mark stands still, and nothing slides or fades. The
-   animation still runs, for an instant, so a part that waits for its end (a closing dialog) closes. */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  ::before,
-  ::after {
-    /* biome-ignore-start lint/complexity/noImportantStyles: it must win over every part's own motion, a library's inline styles included */
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-    /* biome-ignore-end lint/complexity/noImportantStyles: as above */
-  }
-}

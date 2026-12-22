@@ -17,11 +17,12 @@ their figures in words.
 
 | What | Where |
 | --- | --- |
-| Motion did not stop for a person who asks for less of it | `packages/ui/src/styles/globals.css`, `templates/client/apps/web/src/styles.css` |
+| Motion did not stop for a person who asks for less of it | `packages/ui/src/styles/globals.css` (the staff app and every app on the shared theme) |
 | A table wider than its place could not be scrolled by keyboard in every browser; the same for a scroll area | `hooks/use-scroll-focus.ts`, `table.tsx`, `scroll-area.tsx` |
 | An option card's radio or checkbox had no name (the jobs booking and move screens: "radio button, not checked") | `OptionCard` is a `<label>`: the generator takes `label` in a link's Semantics |
 | The select-all checkbox of `DataTable` and the checkbox on a `Photo` could not be named | both take `checkboxProps` |
 | "Close" and "Toggle Sidebar" were English whatever the product's words | `closeLabel` on `DialogContent` and `SheetContent`, `label` on `SidebarTrigger` |
+| A select in a setting's sentence could not be named: its props go on the `Select`, which has no element | the generator gives the trigger `aria-label` and `aria-labelledby` from those props; rostering's settings name each select by its sentence |
 
 ## Left for the Mac
 
@@ -30,10 +31,15 @@ their figures in words.
    DataTable. FigCraft does not run here, so `design/library.figcraft` does not hold them yet. An
    export from the library before they are loaded would drop them, and `gen.mjs --check` would
    then fail on those three parts.
-2. **Screen pictures.** `pnpm --filter @composable-os/screens shoot` on the pinned Chromium: the
-   changed parts and the template's stylesheet make the docs site's pictures stale. They were not
-   redrawn here, where the browser is an older build and every picture would have changed.
-3. **The library's components.** `closeLabel`, `label` and `checkboxProps` are props a picture
+2. **The client template's motion rule.** `templates/client/apps/web/src/styles.css` should take
+   the same `prefers-reduced-motion` rule as `globals.css`. Every screen picture's fingerprint
+   covers that file, so adding it makes all 202 pictures stale. It was left out here to keep the
+   pictures other branches redraw from colliding; add it when the pictures are next redrawn.
+3. **Screen pictures.** The 49 pictures the changed parts made stale were redrawn here, on an
+   older Chromium build than the repository pins (1243, not 1248). They are the same size and
+   differ by 1 to 2% of their pixels, the edges of letters. Redraw them on the Mac if that matters:
+   `pnpm --filter @composable-os/screens shoot`.
+4. **The library's components.** `closeLabel`, `label` and `checkboxProps` are props a picture
    does not show; no variant changes.
 
 ## Found and not fixed
@@ -45,11 +51,8 @@ part alone are recorded in `design/parts-checks.json`).
   `<dl>` to the screen. The app's record page gives one; the generated screens that place it
   (programs' coach client, jobs' work orders) do not. The screen generator should wrap a run of
   DetailItems in a `<dl>`. Both screens are outside this piece.
-- **`SettingSentence`'s select cannot be named.** `selectTriggerProps` is spread on the `Select`,
-  not on its trigger, so an `aria-label` goes nowhere. A generator rule: a part's `props` on a
-  Select belong to its trigger. Its switch can be named through `switchProps`; the sample does not.
 - **Samples that give a control no name:** DataTableRow, TaskList, TaskBucket, TodaySection,
-  ListToolbar, SidePanel (`closeLabel`), Photo and DataTable in `apps/screens/parts`. The parts
+  ListToolbar, SidePanel (`closeLabel`), SettingSentence, Photo and DataTable in `apps/screens/parts`. The parts
   take a name; the samples do not pass one. Check the screens that place them pass one too.
 - **`AppSidebar` and the shell:** the sample puts menu items (`<li>`) straight in the menu slot,
   with no `SidebarMenu` (`<ul>`) round them. Check the app's own sidebar.
@@ -57,8 +60,8 @@ part alone are recorded in `design/parts-checks.json`).
 - **Not looked at:** the order of focus on whole screens, what a screen reader says when a list
   changes, and the phone parts on a device (`--native` reads them through react-native-web only).
 
-## Running the check here
+## Lint and tests
 
-Lint and tests on this machine: `pnpm typecheck` passed (64 of 64), and 29 of `pnpm lint`'s 31
-steps passed. The other two need a Postgres (`check-generated`), which this machine has none of.
-`pnpm test:design-gen` passed (229 of 229).
+On this machine, with a local Postgres: `pnpm lint`, `pnpm typecheck` (64 of 64) and
+`pnpm test:design-gen` (229 of 229) passed. `packages/ui` has no unit tests of its own; the parts
+are held by the checks in `design/tools`.

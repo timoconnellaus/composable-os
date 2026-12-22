@@ -114,12 +114,13 @@ as `table` and `scroll-area` do), written to one block, `ui-hooks`, from `HOOKS`
 What the parts do for U23, so a screen does not have to:
 
 - **Motion.** The theme stops every animation and transition for a person who asks their device
-  for less motion (`prefers-reduced-motion`, in `styles/globals.css`; the client template's
-  `styles.css` has the same rule).
+  for less motion (`prefers-reduced-motion`, in `styles/globals.css`). The client template's
+  `styles.css` does not have the rule yet.
 - **A name for every control.** A part that draws a control with no words beside it takes the
   name from the screen: `closeLabel` on `DialogContent` and `SheetContent`, `label` on
-  `SidebarTrigger`, `checkboxProps` on `TaskRow`, `DataTable` and `Photo`. An `OptionCard` is a
-  label, so its radio or checkbox is named by the card's own words.
+  `SidebarTrigger`, `checkboxProps` on `TaskRow`, `DataTable` and `Photo`, `aria-label` in a
+  `SettingSentence`'s `selectTriggerProps`. An `OptionCard` is a label, so its radio or checkbox
+  is named by the card's own words.
 - **Scrolling by keyboard.** A `Table` wider than its place and a `ScrollArea` take focus while
   their content runs past them.
 - **The check.** `node design/tools/parts-a11y.mjs` reads every part's variants with axe-core

@@ -1241,6 +1241,8 @@ function mean(ctx, el, sem, { isRoot = false, level = null } = {}) {
 
 /** A test id and the like, which an object of props may hold as an element's attributes may. */
 const DATA_PROPS = "{ [key: `data-${string}`]: string | undefined }";
+/** A control's name for a screen reader, given to a part whose props go on the element round it. */
+export const NAME_PROPS = '{ "aria-label"?: string; "aria-labelledby"?: string }';
 
 /** The prop that gives the part its link component (the app's router link); an anchor without. */
 function linkProp(ctx) {
@@ -2963,8 +2965,11 @@ function buildPart(ctx, n, el, parentLayout) {
   if (el.sem?.props) {
     const opens = String(link.template ?? "").match(/^<([A-Z]\w*)/)?.[1] ?? link.name;
     if (opens !== link.name) el.spreadOn = opens;
+    // The part's name for a screen reader is the part's own, not its opening element's: a Select
+    // has no element to carry it, its trigger does.
+    const named = el.spreadOn ? ` & ${NAME_PROPS}` : "";
     el.spread = addProp(ctx, `${camel(n.name)}Props`, {
-      type: `Partial<ComponentProps<typeof ${opens}>> & ${DATA_PROPS}`,
+      type: `Partial<ComponentProps<typeof ${opens}>> & ${DATA_PROPS}${named}`,
       optional: true,
       design: "what the caller gives the part inside: its state, its handler, its name",
     });
