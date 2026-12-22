@@ -96,10 +96,13 @@ test("the office sets usual hours with a TAFE day, gives hours on it for one wee
     await page.goto("/s/jobs/schedule");
     const schedule = page.locator('[data-screen="jobs/schedule"]');
     await schedule.getByRole("button", { name: "Next week" }).locator("visible=true").click();
-    const away = schedule.getByText("Not working", { exact: true }).locator("visible=true");
-    await expect(away).toHaveCount(1, { timeout: 30_000 });
+    // The tradie is named twice: under their crew's name, though nothing is booked, and in
+    // the box on the day they do not work. (Other runs' crews may be on the page too.)
     await expect(
-      schedule.getByText(tradie.name, { exact: true }).locator("visible=true").first(),
+      schedule.getByText(tradie.name, { exact: true }).locator("visible=true"),
+    ).toHaveCount(2, { timeout: 30_000 });
+    await expect(
+      schedule.getByText("Not working", { exact: true }).locator("visible=true").first(),
     ).toBeVisible();
   } finally {
     await tradie.context.close();

@@ -386,7 +386,8 @@ export function awayWords(
     .map((person) => person.name)
     .filter(Boolean);
   const last = names.pop();
-  if (!last) return "";
+  // Nobody works and no name is known yet: the day still says so.
+  if (!last) return day.nobody ? "The whole crew" : "";
   return names.length ? `${names.join(", ")} and ${last}` : last;
 }
 

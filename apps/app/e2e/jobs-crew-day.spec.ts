@@ -53,7 +53,13 @@ test("a crew member sees today's visit and marks it on the way, on site and done
       object: "jobs.visittype",
       values: { name: unique("Service call "), defaultMinutes: 60 },
     });
-    const starts = new Date(Date.now() + 30 * 60_000).toISOString();
+    // Half an hour from now, on the business's today: in the last half hour of its day, a
+    // minute from now, so the visit is on the day the Schedule opens on.
+    const me = await op<{ today: string; zone: string }>(page, "x.rostering.me", {});
+    const dayOf = (at: Date) =>
+      new Intl.DateTimeFormat("en-CA", { timeZone: me.zone, dateStyle: "short" }).format(at);
+    const soon = new Date(Date.now() + 30 * 60_000);
+    const starts = (dayOf(soon) === me.today ? soon : new Date(Date.now() + 60_000)).toISOString();
     const booked = await op<{ visitId: string }>(page, "x.jobs.bookVisit", {
       jobId: job.jobId,
       visitTypeId: type.id,

@@ -375,7 +375,8 @@ export function ScheduleWeek({
         line4={lastRow?.line ?? ""}
         name4={lastRow?.name ?? ""}
         personBandPress4={lastRow?.personBandPress}
-        visitChips15={lastRow?.visitChips ?? []}
+        // This one place draws every box as a visit, so the "Not working" box is left out of it.
+        visitChips15={(lastRow?.visitChips ?? []).filter((c) => c.state !== "away")}
         visitChips22={lastRow?.visitChips ?? []}
         visitChips17={lastRow?.visitChips ?? []}
         title2={opened?.title ?? ""}

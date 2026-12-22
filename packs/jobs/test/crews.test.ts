@@ -695,5 +695,9 @@ describe("who of a crew does not work a day, in the week's box", () => {
     expect(awayWords({ notWorking: ["usr_a"], nobody: true }, crew.slice(0, 1))).toBe(
       "Dale Nguyen",
     );
+    // A name not read yet: the day still says nobody works.
+    expect(
+      awayWords({ notWorking: ["usr_a"], nobody: true }, [{ account: "usr_a", name: "" }]),
+    ).toBe("The whole crew");
   });
 });
