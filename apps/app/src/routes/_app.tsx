@@ -103,6 +103,7 @@ export const Route = createFileRoute("/_app")({
       setupOpen,
       identityProvider,
       support,
+      build,
     } = await readSession(context.queryClient);
     if (!principal || !user) {
       throw redirect({ to: "/sign-in", search: { redirect: location.href } });
@@ -135,6 +136,7 @@ export const Route = createFileRoute("/_app")({
       identityProvider,
       support,
       isAdmin: user.role === "admin",
+      build,
     };
   },
   // The shell's reads, started before it renders: the menu, the screens and the objects every
@@ -263,11 +265,12 @@ function SupportBanner() {
 
 /**
  * Build (stage 87, ADR 1090): the link to the builder, for the business's owner and admins
- * (`extensions:manage`). The frame draws it, not the product's menu, so no menu can remove it.
+ * (`extensions:manage`). The frame draws it, not the product's menu, so no menu can remove it;
+ * only the product can, whole (`build: false`, ADR 1420), and the session says so (`build`).
  */
 function BuildLink() {
-  const { isAdmin } = Route.useRouteContext();
-  if (!isAdmin) return null;
+  const { build } = Route.useRouteContext();
+  if (!build) return null;
   return (
     <Button variant="ghost" size="sm" asChild>
       <Link to="/build" data-testid="open-build">

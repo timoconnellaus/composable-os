@@ -1026,7 +1026,8 @@ async function ownExtensionFacts(root: string): Promise<Record<string, PackFacts
 
 /**
  * A bespoke product as the host reads it (`product-definitions/<sha256>.json`, stage 81 step 6):
- * its id, label, packs, menu and theme (ADR 1041 as amended 2026-12-11), checked
+ * its id, label, packs, menu, theme (ADR 1041 as amended 2026-12-11) and whether it has Build
+ * (`build: false`, ADR 1420), checked
  * (`checkBespokeProduct`), with its bytes and their hash.
  */
 export async function bespokeDefinition(
@@ -1049,6 +1050,7 @@ export async function bespokeDefinition(
       packs,
       menu,
       ...(product.theme ? { theme: product.theme } : {}),
+      ...(product.build === false ? { build: false } : {}),
     }),
   );
   return { bytes, hash: await sha256Hex(bytes) };
@@ -1850,7 +1852,7 @@ export async function productCopy(positional: string[], flags: Flags, deps: Deps
   const file = join(root, "product.ts");
   const before = readFileSync(file, "utf8");
   const packs = [...source.packs, ...product.packs.filter((p) => !source.packs.includes(p))];
-  const after = withMenu(before, menu, packs, source.theme);
+  const after = withMenu(before, menu, packs, source.theme, source.build === false);
   if (!after) {
     io.err(
       "Could not find defineClientProduct({ … }) and its packs in product.ts to add the menu. Nothing was changed.",
@@ -1873,6 +1875,9 @@ export async function productCopy(positional: string[], flags: Flags, deps: Deps
     `Copied the ${source.label ?? id} product's menu into product.ts (${menu.places.length} places: ${menu.places.map((p) => p.label).join(", ")}).`,
   );
   if (source.theme) io.out(`Its staff apps wear its theme too: ${source.theme}.`);
+  if (source.build === false) {
+    io.out(`Build stays off, as in the ${source.label ?? id} product: build: false in product.ts.`);
+  }
   if (added.length) io.out(`Its packs are listed too: ${added.join(", ")}.`);
   io.out(
     "The menu is this product's own now: change it freely in product.ts. cos deploy checks it against the release's packs and your own extensions, then pins it for the host.",
@@ -1887,14 +1892,16 @@ function kitProductsOf(kit: ReadonlyMap<string, Uint8Array>): Record<string, Kit
 }
 
 /**
- * product.ts with `menu` (and the product's staff `theme`, when it has one) added to its client
- * product and `packs` set, or null when not found.
+ * product.ts with `menu` (and the product's staff `theme`, when it has one, and `build: false`
+ * when the product turns Build off, ADR 1420) added to its client product and `packs` set, or
+ * null when not found.
  */
 function withMenu(
   text: string,
   menu: Menu,
   packs: readonly string[],
   theme?: string,
+  buildOff = false,
 ): string | null {
   const call = /defineClientProduct\s*\(\s*\{/.exec(text);
   if (!call) return null;
@@ -1917,5 +1924,8 @@ function withMenu(
   const themed = theme
     ? `${indent}// The staff apps' theme, web and phone (ADR 1041): the copied product's.\n${indent}${quoted ? '"theme"' : "theme"}: ${JSON.stringify(theme)},\n`
     : "";
-  return `${text.slice(0, open)}${trimmed}${comma}\n${indent}// The product's own menu (cos product copy, stage 81): change it freely; cos deploy checks it.\n${indent}${key}: ${value},\n${themed}${text.slice(close)}`;
+  const built = buildOff
+    ? `${indent}// No Build link, page or builder (ADR 1420): the copied product's. Remove the line to have Build.\n${indent}${quoted ? '"build"' : "build"}: false,\n`
+    : "";
+  return `${text.slice(0, open)}${trimmed}${comma}\n${indent}// The product's own menu (cos product copy, stage 81): change it freely; cos deploy checks it.\n${indent}${key}: ${value},\n${themed}${built}${text.slice(close)}`;
 }
