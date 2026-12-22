@@ -1680,7 +1680,7 @@ The gym's online programs as a coach reads them: each one's length and sessions 
 
 ### onlineStartWaiting
 
-Start the people who were waiting for a date to start an online program, where the date is now known: a person named (personId), the people of one program (programId), or everyone waiting. Each is given the program again from today's rules (x.programs.assign), and the entry that waited is cancelled. Someone whose date is still not known goes on waiting. Called after a date is kept for a person (x.programs.keyDateSet) and when the Online screen is opened.
+Start the people who were waiting for a date to start an online program, where the date is now known: a person named (personId), the people of one program (programId), or everyone waiting. Each is given the program again from today's rules (x.programs.assign), and the entry that waited is cancelled. Someone whose date is still not known goes on waiting, and so does someone the program could not be given to (notStarted says why). Safe to run twice at once: a person is started by one run only. Called after a date is kept for a person (x.programs.keyDateSet) and when the Online screen is opened.
 
 |  |  |
 | --- | --- |
@@ -1704,10 +1704,14 @@ Start the people who were waiting for a date to start an online program, where t
 | `started[].personId` | string | yes |   |   |
 | `started[].startDate` | string | yes |   |   |
 | `waiting` | number | yes |   | Still waiting |
+| `notStarted` | array of object | yes |   | People whose date is known but who could not be given the program: they wait on |
+| `notStarted[].personId` | string | yes |   |   |
+| `notStarted[].programId` | string | yes |   |   |
+| `notStarted[].reason` | string | yes |   |   |
 
 ### keyDateSet
 
-Keep a date for a person by name (Competition, Holiday), or change the one kept: an online program may start so long before or after it. Staff name the person, and anyone who was waiting for this date to start a program is started at once. A member keeps their own (never naming a person); the programs that waited start a few seconds later.
+Keep a date for a person by name (Competition, Holiday), or change the one kept: an online program may start so long before or after it. Staff name the person, and anyone who was waiting for this date to start a program is started at once. A member keeps their own (never naming a person), and only a date one of their programs waits for; the programs that waited start a few seconds later.
 
 |  |  |
 | --- | --- |

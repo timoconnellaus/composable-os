@@ -161,3 +161,6 @@ Each is built as the write-up recommended, or as said here where it gave none.
 18. Preview and docs pictures show no reviews, so nothing made up is drawn anywhere.
 19. The library mark is in all three builders: "Library", then "Changed" (a class, an online
     program, a group) or "Changed for Nina" (one client).
+20. **The program a program goes on to is given free to whoever finishes,** even when a course
+    also sells it (the review of 2026-12-22 asked). Programs cannot see what Courses sells. Say if
+    a sold program should be skipped: that needs the sale to be something Programs can read.

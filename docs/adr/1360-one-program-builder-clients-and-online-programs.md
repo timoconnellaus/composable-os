@@ -106,3 +106,23 @@ decides what "Consequences" left open.
 - **The older sheet's Weeks view is not kept.** The agreed design has no such view: "The whole
   program", "One session across the weeks" and a phase's repeating weeks do its job, and "Fill
   later weeks" with them.
+
+## Amendment, 2026-12-22: review of the build
+
+- **A person is started once.** The entry that waited is ended from the state it was read in, so
+  of two runs that meet (a date kept, the automation that follows it, the Online screen opening)
+  one starts the person. Giving the same program, person, start and version again answers with
+  the one already given, and of two made at the same moment the later one is cancelled before it
+  has a session. Someone who cannot be given the program (it was unpublished since, the person
+  removed) waits again and is named (`notStarted`), never left on nothing.
+- **A member keeps only a date one of their programs waits for,** or changes one already kept
+  for them. The names a coach picks a start rule's date from are "Competition" and the ones the
+  programs' rules name, never the names on people's dates.
+- **The program a program goes on to is given, not sold.** Whoever finishes is given it, whether
+  or not a course also sells it: Programs does not read Courses (Courses requires Programs). A gym
+  that sells the second program on its own leaves "goes on to" empty.
+- **A review's fields stay in the object's `customer.write`.** That list is what keeps staff from
+  changing a member's words (ADR 0810); a member still writes them only through `reviewWrite`.
+- **Known and left:** the Online screen reads each active person's next session to count the
+  people in each week (one read a person, up to 2,000 people a program). Keeping the week on the
+  assignment would make it one read a program.

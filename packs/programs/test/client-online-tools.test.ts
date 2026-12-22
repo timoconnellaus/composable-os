@@ -194,7 +194,7 @@ describe("an online program counted back from a date of the person's own", () =>
       await run<{ started: unknown[]; waiting: number }>(host, "onlineStartWaiting", {
         programId: "rec_peak",
       }),
-    ).toEqual({ started: [], waiting: 1 });
+    ).toEqual({ started: [], waiting: 1, notStarted: [] });
 
     const kept = await run<{ started: number }>(host, "keyDateSet", {
       personId: "per_ada",
@@ -206,6 +206,123 @@ describe("an online program counted back from a date of the person's own", () =>
     expect(live.map((a) => a.startDate)).toEqual(["2027-01-18"]);
     const after = await run<Listed>(host, "onlineList", { programId: "rec_peak" });
     expect(after.programs[0]).toMatchObject({ waiting: 0, later: 1 });
+  });
+});
+
+describe("starting the people who waited, when two runs meet or one cannot be given it", () => {
+  const waitingFor = async (host: Host) => {
+    host.publish("programs.program", "rec_peak");
+    const input = { programId: "rec_peak", personId: "per_ada", startDate: "2026-12-07" };
+    const held = await run<{ assignmentId: string }>(host, "assign", input);
+    // Given again while they wait: the same entry, not a second.
+    expect(await run<{ assignmentId: string }>(host, "assign", input)).toMatchObject({
+      assignmentId: held.assignmentId,
+      waiting: "own",
+    });
+    expect(rows(host, "programs.assignment")).toHaveLength(1);
+    host.records.set(
+      "programs.keydate",
+      new Map([
+        ["rec_kd", { id: "rec_kd", person: "per_ada", name: "Competition", date: "2027-02-01" }],
+      ]),
+    );
+  };
+  const live = (host: Host) =>
+    rows(host, "programs.assignment").filter((a) => a.state !== "cancelled");
+
+  it("two runs at once start a person once, and a call repeated gives the same program", async () => {
+    const host = hostWith();
+    at("2026-12-07");
+    await waitingFor(host);
+    const [one, two] = await Promise.all([
+      run<{ started: unknown[] }>(host, "onlineStartWaiting", { personId: "per_ada" }),
+      run<{ started: unknown[] }>(host, "onlineStartWaiting", { programId: "rec_peak" }),
+    ]);
+    expect(one.started.length + two.started.length).toBe(1);
+    expect(live(host).map((a) => [a.state, a.startDate])).toEqual([["active", "2027-01-18"]]);
+    expect(rows(host, "programs.session")).toHaveLength(4);
+
+    // The same program, person and start given again: the one they have, and no new session.
+    const again = await run<{ assignmentId: string }>(host, "assign", {
+      programId: "rec_peak",
+      personId: "per_ada",
+      startDate: "2026-12-07",
+    });
+    expect(again.assignmentId).toBe(live(host)[0]?.id);
+    expect(live(host)).toHaveLength(1);
+    expect(rows(host, "programs.session")).toHaveLength(4);
+  });
+
+  it("someone the program cannot be given to waits on, and is named", async () => {
+    const host = hostWith();
+    at("2026-12-07");
+    await waitingFor(host);
+    // The person removed since: giving them the program fails.
+    host.records.get("person")?.delete("per_ada");
+    const out = await run<{
+      started: unknown[];
+      waiting: number;
+      notStarted: { personId: string; programId: string }[];
+    }>(host, "onlineStartWaiting", { programId: "rec_peak" });
+    expect(out.started).toEqual([]);
+    expect(out.waiting).toBe(1);
+    expect(out.notStarted).toMatchObject([{ personId: "per_ada", programId: "rec_peak" }]);
+    expect(live(host).map((a) => [a.state, a.waitingOn, a.waitingName])).toEqual([
+      ["waiting", "own", "Competition"],
+    ]);
+    expect(rows(host, "programs.session")).toEqual([]);
+  });
+
+  it("onlineList offers the dates the programs' rules name, never a name on a person's date", async () => {
+    const host = hostWith();
+    at("2026-12-07");
+    host.records.set(
+      "programs.keydate",
+      new Map([
+        ["rec_kd", { id: "rec_kd", person: "per_bo", name: "Anything", date: "2027-02-01" }],
+      ]),
+    );
+    const listed = await run<{ programs: { ownDates: string[] }[] }>(host, "onlineList", {});
+    expect(listed.programs[0]?.ownDates).toEqual(["Competition"]);
+  });
+
+  it("a member keeps only a date one of their programs waits for", async () => {
+    const made: Record<string, unknown>[] = [];
+    const host: Host = createTestHost(programs, {
+      operations: {
+        "settings.timezone": () => ({ timezone: "Australia/Sydney", chosen: true }),
+        "my.list": (input) => {
+          const tests = ((input.filter as { and?: unknown[] } | undefined)?.and ??
+            (input.filter ? [input.filter] : [])) as { field: string; value: unknown }[];
+          const items = rows(host, String(input.object))
+            .filter((r) => tests.every((c) => (r as Record<string, unknown>)[c.field] === c.value))
+            .map((r) => ({ object: String(input.object), id: String(r.id), values: r }));
+          return { items, nextCursor: null };
+        },
+        "my.create": (input) => {
+          made.push(input.values as Record<string, unknown>);
+          return { object: String(input.object), id: "rec_mine", values: input.values };
+        },
+      },
+      records: {
+        "programs.assignment": [
+          {
+            id: "rec_wait",
+            person: "per_ada",
+            state: "waiting",
+            waitingOn: "own",
+            waitingName: "Competition",
+          },
+        ],
+      },
+    });
+    at("2026-12-07");
+    const member = (name: string) =>
+      host.runTool("keyDateSet", { name, date: "2027-02-01" }, { caller: { kind: "customer" } });
+    await expect(member("My own words")).rejects.toThrow(/waits for this date/);
+    expect(made).toEqual([]);
+    expect(await member("Competition")).toEqual({ id: "rec_mine", started: 0 });
+    expect(made).toEqual([{ name: "Competition", date: "2027-02-01" }]);
   });
 });
 

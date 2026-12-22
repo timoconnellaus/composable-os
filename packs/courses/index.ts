@@ -473,6 +473,8 @@ export default defineExtension({
       customer: {
         field: "holder",
         read: ["by", "course", "stars", "words"],
+        // The writer's own fields (ADR 0810): naming them here is what keeps staff from changing
+        // a member's words. A member writes them only through reviewWrite, which holds the rules.
         write: ["by", "course", "stars", "words"],
       },
       publishable: { content: ["by", "course", "stars", "words"] },

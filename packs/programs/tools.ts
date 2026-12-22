@@ -516,6 +516,30 @@ export const assign = defineTool({
               runWeeks.length,
             );
       if ("waiting" in start) {
+        // Given again while they wait: the entry that waits already is the answer, not a second.
+        const waits = await ctx.ops.call<ListShape>("record.list", {
+          object: ASSIGNMENT,
+          filter: {
+            and: [
+              { field: "program", op: "eq", value: input.programId },
+              { field: "person", op: "eq", value: input.personId as string },
+              { field: "state", op: "eq", value: "waiting" },
+            ],
+          },
+          limit: 1,
+        });
+        if (waits.items[0]) {
+          return {
+            assignmentId: waits.items[0].id,
+            programVersion: num(waits.items[0].values.programVersion) ?? version.version,
+            sessions: 0,
+            startDate: text(waits.items[0].values.startDate) ?? input.startDate,
+            endDate: text(waits.items[0].values.startDate) ?? input.startDate,
+            weekly: false,
+            shortened: null,
+            waiting: start.waiting,
+          };
+        }
         const held = await ctx.ops.call<RecordShape>("record.create", {
           object: ASSIGNMENT,
           values: {
@@ -589,11 +613,26 @@ export const assign = defineTool({
           { field: who.field, op: "eq", value: who.value },
           { field: "startDate", op: "eq", value: input.startDate },
           { field: "programVersion", op: "eq", value: version.version },
-          { field: "state", op: "eq", value: "generating" },
+          { field: "state", op: "in", value: ["generating", "active"] },
         ],
       },
       limit: 1,
     });
+    // The same program, person, start and version given already: that one is the answer. Two
+    // calls at about the same moment (a date kept, the automation that follows it, the last two
+    // sessions marked together) give it once.
+    const givenAlready = (record: RecordShape) => ({
+      assignmentId: record.id,
+      programVersion: version.version,
+      sessions: num(record.values.sessionCount) ?? 0,
+      startDate: input.startDate,
+      endDate: text(record.values.endDate) ?? endDate,
+      weekly,
+      shortened: null,
+    });
+    if (earlier.items[0] && text(earlier.items[0].values.state) === "active") {
+      return givenAlready(earlier.items[0]);
+    }
     // The class type's queue: no two programs share a week (decision 43).
     let shortened: { assignmentId: string; endDate: string } | null = null;
     if (weekly && !earlier.items[0]) {
@@ -648,6 +687,36 @@ export const assign = defineTool({
           },
         })
       ).id;
+    // Made at the same moment by another call (neither saw the other's when it looked): the one
+    // with the lower id goes on, and this one is cancelled before it has a session.
+    if (!earlier.items[0] && input.personId) {
+      const twins = await ctx.ops.call<ListShape>("record.list", {
+        object: ASSIGNMENT,
+        filter: {
+          and: [
+            { field: "program", op: "eq", value: input.programId },
+            { field: "person", op: "eq", value: input.personId },
+            { field: "startDate", op: "eq", value: input.startDate },
+            { field: "programVersion", op: "eq", value: version.version },
+            { field: "state", op: "in", value: ["generating", "active"] },
+          ],
+        },
+        limit: 10,
+      });
+      const first = twins.items.reduce<RecordShape | null>(
+        (lowest, t) => (!lowest || t.id < lowest.id ? t : lowest),
+        null,
+      );
+      if (first && first.id !== assignmentId) {
+        await ctx.ops.call("record.update", {
+          object: ASSIGNMENT,
+          id: assignmentId,
+          from: "generating",
+          values: { state: "cancelled" },
+        });
+        return givenAlready(first);
+      }
+    }
 
     const made = new Set(
       (

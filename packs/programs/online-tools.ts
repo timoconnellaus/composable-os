@@ -95,11 +95,23 @@ export const onlineList = defineTool({
             200,
           )
         ).items;
+    // The names a start rule may count from: "Competition", and each one a program's rule names.
+    // Never the names on people's kept dates: a member writes those.
     const names = new Set<string>(["Competition"]);
-    const kept = await list(ctx, KEYDATE, { limit: 200 });
-    for (const k of kept.items) {
-      const name = text(k.values.name);
-      if (name) names.add(name);
+    const ruled = input.programId
+      ? (
+          await all(
+            ctx,
+            PROGRAM,
+            { field: "kind", op: "eq", value: "course" },
+            { field: "title", direction: "asc" },
+            200,
+          )
+        ).items
+      : records;
+    for (const r of ruled) {
+      const own = startRuleOf(r.values.startRule)?.own;
+      if (own) names.add(own);
     }
     const ownDates = [...names].sort();
     const programs = [];
@@ -181,7 +193,9 @@ export const onlineStartWaiting = defineTool({
     "Start the people who were waiting for a date to start an online program, where the date is " +
     "now known: a person named (personId), the people of one program (programId), or everyone " +
     "waiting. Each is given the program again from today's rules (x.programs.assign), and the " +
-    "entry that waited is cancelled. Someone whose date is still not known goes on waiting. " +
+    "entry that waited is cancelled. Someone whose date is still not known goes on waiting, and " +
+    "so does someone the program could not be given to (notStarted says why). Safe to run twice " +
+    "at once: a person is started by one run only. " +
     "Called after a date is kept for a person (x.programs.keyDateSet) and when the Online " +
     "screen is opened.",
   input: z.object({ personId: id.optional(), programId: id.optional() }),
@@ -190,6 +204,9 @@ export const onlineStartWaiting = defineTool({
       z.object({ assignmentId: z.string(), personId: z.string(), startDate: z.string() }),
     ),
     waiting: z.number().describe("Still waiting"),
+    notStarted: z
+      .array(z.object({ personId: z.string(), programId: z.string(), reason: z.string() }))
+      .describe("People whose date is known but who could not be given the program: they wait on"),
   }),
   risk: "bulk-write",
   permission: "programs:online",
@@ -208,6 +225,7 @@ export const onlineStartWaiting = defineTool({
     );
     const programs = new Map<string, RecordShape>();
     const started = [];
+    const notStarted: { personId: string; programId: string; reason: string }[] = [];
     let waiting = 0;
     for (const entry of held.items) {
       const programId = text(entry.values.program);
@@ -231,17 +249,58 @@ export const onlineStartWaiting = defineTool({
         waiting += 1;
         continue;
       }
-      // The entry that waited ends, then they are given the program as anyone is.
-      await ctx.ops.call("record.update", {
-        object: ASSIGNMENT,
-        id: entry.id,
-        values: { state: "cancelled" },
-      });
-      // The pack's own tool, called as code: a tool does not call its pack's tools as operations.
-      const out = await assign.handler({ programId, personId, startDate: today }, ctx);
-      started.push({ assignmentId: out.assignmentId, personId, startDate: out.startDate });
+      // The entry that waited ends, from the state it was read in: of two runs that both read it
+      // waiting (a date kept, the automation that follows it, the Online screen opening), one
+      // ends it and the other leaves this person to that run.
+      try {
+        await ctx.ops.call("record.update", {
+          object: ASSIGNMENT,
+          id: entry.id,
+          from: "waiting",
+          values: { state: "cancelled" },
+        });
+      } catch (error) {
+        if (!(error instanceof OpsCallError) || error.code !== "conflict") throw error;
+        continue;
+      }
+      // Then they are given the program as anyone is. The pack's own tool, called as code: a tool
+      // does not call its pack's tools as operations.
+      try {
+        const out = await assign.handler({ programId, personId, startDate: today }, ctx);
+        started.push({ assignmentId: out.assignmentId, personId, startDate: out.startDate });
+      } catch (error) {
+        // Not given (the program unpublished since, a person removed): they wait again as they
+        // did, never on nothing, and the rest of the list goes on.
+        const again = await ctx.ops.call<RecordShape>("record.create", {
+          object: ASSIGNMENT,
+          values: {
+            title: entry.values.title,
+            program: programId,
+            programVersion: entry.values.programVersion,
+            kind: entry.values.kind,
+            person: personId,
+            startDate: entry.values.startDate,
+            numbered: true,
+            startLevel: entry.values.startLevel ?? null,
+            waitingOn: entry.values.waitingOn ?? null,
+            waitingName: entry.values.waitingName ?? null,
+          },
+        });
+        await ctx.ops.call("record.update", {
+          object: ASSIGNMENT,
+          id: again.id,
+          from: "generating",
+          values: { state: "waiting" },
+        });
+        waiting += 1;
+        notStarted.push({
+          personId,
+          programId,
+          reason: error instanceof Error ? error.message : "Not started",
+        });
+      }
     }
-    return { started, waiting };
+    return { started, waiting, notStarted };
   },
 });
 
@@ -250,7 +309,8 @@ export const keyDateSet = defineTool({
     "Keep a date for a person by name (Competition, Holiday), or change the one kept: an online " +
     "program may start so long before or after it. Staff name the person, and anyone who was " +
     "waiting for this date to start a program is started at once. A member keeps their own " +
-    "(never naming a person); the programs that waited start a few seconds later.",
+    "(never naming a person), and only a date one of their programs waits for; the programs " +
+    "that waited start a few seconds later.",
   input: z.object({
     personId: id.optional().describe("Staff: the person. A member is always themselves."),
     name: z.string().trim().min(1).max(60),
@@ -263,7 +323,10 @@ export const keyDateSet = defineTool({
   risk: "write",
   audiences: ["staff", "customer"],
   permission: "programs:online",
-  customerFields: { [KEYDATE]: ["name", "date"] },
+  customerFields: {
+    [KEYDATE]: ["name", "date"],
+    [ASSIGNMENT]: ["state", "waitingOn", "waitingName"],
+  },
   async handler(input, ctx) {
     const customer = ctx.caller?.kind === "customer";
     if (customer && input.personId) {
@@ -282,6 +345,23 @@ export const keyDateSet = defineTool({
       ) as Filter,
       limit: 1,
     });
+    // A member names no date of their own invention: only one a program of theirs waits for, or
+    // one already kept for them.
+    if (customer && !kept.items[0]) {
+      const waits = await list(ctx, ASSIGNMENT, {
+        filter: and(
+          { field: "state", op: "eq", value: "waiting" },
+          { field: "waitingOn", op: "eq", value: "own" },
+          { field: "waitingName", op: "eq", value: input.name },
+        ) as Filter,
+        limit: 1,
+      });
+      if (!waits.items.length) {
+        throw new OpsCallError("invalid_input", "None of your programs waits for this date", {
+          name: input.name,
+        });
+      }
+    }
     const record = kept.items[0]
       ? await ctx.ops.call<RecordShape>(customer ? "my.update" : "record.update", {
           object: KEYDATE,
