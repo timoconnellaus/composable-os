@@ -309,6 +309,7 @@ const PERIOD = {
   date_from: "2026-09-09T00:00:00.000Z",
   date_to: "2026-12-09T00:00:00.000Z",
   now: "2026-12-08T07:00:00.000Z",
+  zone: "UTC",
 };
 
 beforeAll(async () => {
@@ -462,12 +463,40 @@ describe("the Memberships dashboard's months and weeks are the business's", () =
 // UTC has it. The statement runs in UTC, so the column goes through `timezone(:zone, …)` first.
 describe("the packs' widgets group times in the business's zone", () => {
   const bare =
-    /(?:to_char|date_trunc\('(?:day|week|month|quarter|year)',)\s*\(?\s*[a-z]+\.[a-z_]+_at\b/;
+    /(?:to_char|date_trunc\('(?:day|week|month|quarter|year)',)\s*\(?\s*(?:[a-z]+\.)?[a-z_]+_at\b/;
   for (const [id, sql] of Object.entries(PACK_SQL)) {
     it(`${id} groups no time as UTC has it`, () => {
       expect(sql.match(bare)?.[0] ?? null).toBeNull();
     });
   }
+
+  it("the Overview's widgets group no time as UTC has it", () => {
+    for (const widget of widgets)
+      expect(widget.sql?.match(bare)?.[0] ?? null, widget.id).toBeNull();
+  });
+
+  it("the Overview puts a person added at 19:00 on 30 November in New York in November", async () => {
+    // Cy was added at 00:00 UTC on 1 December: still the evening of 30 November in New York.
+    const { text, params } = positional(postgresSql("added-over-time"), (n) => `$${n}`, {
+      ...PERIOD,
+      owner: null,
+      zone: "America/New_York",
+    });
+    const result = await runQuerySql(pg, text, params as (string | null)[], {
+      maxRows: 100,
+      timeoutMs: 5000,
+    });
+    const people = result.rows.filter((r) => r.series === "People");
+    expect(people.map((r) => [r.month, Number(r.value)])).toEqual([
+      ["2026-10", 1],
+      ["2026-11", 2],
+      ["2026-12", 1],
+    ]);
+    // The month's bounds are its first instants in New York, for the click-through's filter.
+    const november = people.find((r) => r.month === "2026-11");
+    expect(new Date(String(november?.bucket_start)).toISOString()).toBe("2026-11-01T04:00:00.000Z");
+    expect(new Date(String(november?.bucket_end)).toISOString()).toBe("2026-12-01T05:00:00.000Z");
+  });
 
   // 07:00 on Monday 7 December 2026 in Sydney is still Sunday the 6th in UTC.
   const sydney = { zone: "Australia/Sydney", at: "2026-12-06T20:00:00.000Z" };

@@ -310,6 +310,7 @@ function hostWith(options: { held?: string[]; enrolments?: Record<string, unknow
         ],
         nextCursor: null,
       }),
+      "settings.get": () => ({ timezone: "UTC" }),
       "query.sql": () => ({
         rows: [
           {

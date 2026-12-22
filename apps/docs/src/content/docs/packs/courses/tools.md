@@ -327,7 +327,7 @@ End an enrolment staff gave or one that was imported, with the reason: the perso
 
 ### stats
 
-For staff: enrolments by course (active, ended, void), how many students completed it (every lesson that counts done), and lessons marked done by week. All courses, or one. Read-only.
+For staff: enrolments by course (active, ended, void), how many students completed it (every lesson that counts done), and lessons marked done by week, each week the Monday it starts on in the business's time zone. All courses, or one. Read-only.
 
 |  |  |
 | --- | --- |
@@ -436,6 +436,7 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`media.list`](/reference/operations/media/#medialist)
 - [`order.settings.get`](/reference/operations/order/#ordersettingsget)
 - [`query.sql`](/reference/operations/query/#querysql)
+- [`settings.get`](/reference/operations/settings/#settingsget)
 - [`x.programs.assign`](/packs/programs/tools/#assign)
 
 Host modules it asks for: `ops`, `ai`.

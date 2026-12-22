@@ -827,7 +827,8 @@ export const endEnrolment = defineTool({
 export const stats = defineTool({
   description:
     "For staff: enrolments by course (active, ended, void), how many students completed it " +
-    "(every lesson that counts done), and lessons marked done by week. All courses, or one. " +
+    "(every lesson that counts done), and lessons marked done by week, each week the Monday it " +
+    "starts on in the business's time zone. All courses, or one. " +
     "Read-only.",
   input: z.object({ courseId: id.optional() }),
   output: z.object({
@@ -857,13 +858,15 @@ export const stats = defineTool({
 FROM rec_x_courses_course c ${only} ORDER BY c.title, c.id`,
       params,
     });
+    // The statement runs in UTC: a week is the business's, from the organisation's time zone.
+    const { timezone } = await ctx.ops.call<{ timezone?: string | null }>("settings.get", {});
     const weeks = await ctx.ops.call<{ rows: Record<string, unknown>[] }>("query.sql", {
-      sql: `SELECT ${WEEK("p.done_at")} AS week,
+      sql: `SELECT ${WEEK("p.done_at", "?")} AS week,
   count(*) AS done
 FROM rec_x_courses_progress p WHERE p.state = 'done' AND p.done_at IS NOT NULL
 ${input.courseId ? "AND p.course = ?" : ""}
 GROUP BY week ORDER BY week`,
-      params,
+      params: [timezone || "UTC", ...params],
     });
     return {
       courses: rows.rows.map((r) => ({
