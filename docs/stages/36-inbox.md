@@ -55,7 +55,7 @@ stage 30".
   that already had 1230. Migration 1061, reserved for 36b's `text` rebuild, can no longer be used
   for it: that rebuild sorts after 1430.
 
-- **Step 2** — in progress — branch `cloud/inbox-email` — Email in and out: the inbound hook,
+- **Step 2** — in progress — branch `cloud/inbox-email-replies` — Email in and out: the inbound hook,
   sender checks, threading, unknown senders, replies via email-send, auto-acknowledgement.
   Built so far (ADR 0741): the host's side of email in, against fakes only.
   `receiveInboundEmail` (`packages/core/src/inbox/email-in.ts`) takes one parsed message and
