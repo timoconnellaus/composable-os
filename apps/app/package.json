@@ -30,6 +30,7 @@
     "@composable-os/pack-bookings": "workspace:*",
     "@composable-os/pack-courses": "workspace:*",
     "@composable-os/pack-dailychecks": "workspace:*",
+    "@composable-os/pack-invoicing": "workspace:*",
     "@composable-os/pack-signage": "workspace:*",
     "@composable-os/pack-stockkeeping": "workspace:*",
     "@composable-os/pack-forms": "workspace:*",
