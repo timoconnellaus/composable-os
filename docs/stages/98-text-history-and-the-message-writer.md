@@ -147,9 +147,9 @@ channel and saved messages).
 Spec agreed (owner, 2026-12-22). Each build step changes its own line here (CONTRIBUTING.md,
 Working in parallel).
 
-- **Step 1** — in progress — branch `timoconnellaus/text-messages-build` — The text history in the host: migration 1890 (`core_text_message`), ADR 1320; routine texts and every reply written to the person's history; `text.thread`, `text.unmatched`, `text.assign`; `texts:read` and `texts:send`; erase deletes a person's texts and merge moves them
+- **Step 1** — built — commit a249c5956 — The text history in the host: migration 1890 (`core_text_message`), ADR 1320; routine texts and every reply written to the person's history; `text.thread`, `text.unmatched`, `text.assign`; `texts:read` and `texts:send`; erase deletes a person's texts and merge moves them
 
-- **Step 2** — in progress — branch `timoconnellaus/text-messages-build` — needs: step 1 — A staff member's text: `text.send`, the gatekeeper's `person-text` purpose and `sendPerson`, 20 texts a day to one number, quiet hours (refused with the time, or scheduled and sent by the minute's step); the stand-in provider only
+- **Step 2** — built — commit a249c5956 — A staff member's text: `text.send`, the gatekeeper's `person-text` purpose and `sendPerson`, 20 texts a day to one number, quiet hours (refused with the time, or scheduled and sent by the minute's step); the stand-in provider only
 
 - **Step 3** — not built — The parts
 
