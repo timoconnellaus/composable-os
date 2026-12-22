@@ -234,7 +234,7 @@ The signed PDF of one of your acceptances, as a signed-in customer, or a linked 
 
 ## me.attention
 
-What needs your attention, as a signed-in customer, soonest first: a document to agree to (for you or a child linked to you), a card payment that failed, a payment waiting for you to confirm with your bank, the rest of a deposit to pay, an order you started paying for and did not finish, a pass about to expire with uses left or with none left (yours or a child's), a free trial about to end, and a form you were asked to answer (yours or a child's). `days` is how far ahead it looks for a pass or a trial ending. An item goes once its cause is fixed. Read-only.
+What needs your attention, as a signed-in customer, soonest first: a document to agree to (for you or a child linked to you), a card payment that failed, a payment waiting for you to confirm with your bank, the rest of a deposit to pay, an order you started paying for and did not finish, a pass about to expire with uses left or with none left (yours or a child's), a free trial about to end, and a form you were asked to answer (yours or a child's), and something new the business shared with you. `days` is how far ahead it looks for a pass or a trial ending. An item goes once its cause is fixed. Read-only.
 
 |  |  |
 | --- | --- |
@@ -254,16 +254,16 @@ No fields.
 | `days` | number | yes |   | How many days ahead a pass or trial ending is listed |
 | `items` | array of object | yes |   |   |
 | `items[].key` | string | yes |   | Stable for the same cause: kind, record and Person |
-| `items[].kind` | `"agree"`, `"card_failing"`, `"confirm_payment"`, `"balance_due"`, `"finish_paying"`, `"pass_expiring"`, `"pass_used_up"`, `"trial_ending"`, `"form_to_fill"` | yes |   | agree: a document to agree to (me.agreements.due has it). card_failing: a card payment for a subscription you pay failed. confirm_payment: a payment waits for you to confirm it with your bank. balance_due: the rest of a deposit to pay. finish_paying: an order holding places you started paying for and did not finish. pass_expiring: a pass about to expire with uses still on it. pass_used_up: a pass with no uses left. trial_ending: a free trial about to end. form_to_fill: a form the business asked you (or a child linked to you) to answer, such as feedback after a class, until it is answered or its link expires. |
+| `items[].kind` | `"agree"`, `"card_failing"`, `"confirm_payment"`, `"balance_due"`, `"finish_paying"`, `"pass_expiring"`, `"pass_used_up"`, `"trial_ending"`, `"form_to_fill"`, `"document_new"` | yes |   | agree: a document to agree to (me.agreements.due has it). card_failing: a card payment for a subscription you pay failed. confirm_payment: a payment waits for you to confirm it with your bank. balance_due: the rest of a deposit to pay. finish_paying: an order holding places you started paying for and did not finish. pass_expiring: a pass about to expire with uses still on it. pass_used_up: a pass with no uses left. trial_ending: a free trial about to end. form_to_fill: a form the business asked you (or a child linked to you) to answer, such as feedback after a class, until it is answered or its link expires. document_new: the business shared a note or file with you (or a child linked to you) that you have not opened; me.documents.get opens it. |
 | `items[].person` | object | yes |   | Whose it is: you (self), or a child linked to you |
 | `items[].person.id` | string | yes |   |   |
 | `items[].person.name` | string | yes |   |   |
 | `items[].person.self` | boolean | yes |   |   |
-| `items[].record` | object | yes |   | What it is about: an agreement document, a subscription, an order, a pass by its object, or the form to answer |
+| `items[].record` | object | yes |   | What it is about: an agreement document, a subscription, an order, a pass by its object, the form to answer, or a shared document (object `document`) |
 | `items[].record.object` | string | yes |   |   |
 | `items[].record.id` | string | yes |   |   |
 | `items[].record.title` | string | yes |   |   |
-| `items[].at` | string or null | yes |   | The moment it is about: the version taking effect, the first failed payment, the payment started, the balance due, the held order expiring, the pass or trial ending, the form's link expiring |
+| `items[].at` | string or null | yes |   | The moment it is about: the version taking effect, the first failed payment, the payment started, the balance due, the held order expiring, the pass or trial ending, the form's link expiring, the document shared |
 | `items[].amount` | number or null | yes |   | Money due or to be charged, in the currency's minor unit; null where none |
 | `items[].currency` | string or null | yes |   |   |
 | `items[].usesLeft` | number or null | yes |   | A pass's uses left; null for other kinds |
@@ -503,6 +503,89 @@ Delete your customer account and ask for your personal data to be erased, signed
 ### Output
 
 No fields.
+
+## me.documents.get
+
+Read one note the business shared with you (or with a child linked to you), or one you sent: its text and the names of its files. Opening a shared note marks it as seen, so it is no longer listed as new. A note that is not shared with you now is not found.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string (starts_with) | yes | max length 64, pattern `^act_.*` | The document's id |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `kind` | string | yes |   | The kind of note, as the business names it |
+| `title` | string or null | yes |   | The note's subject, when it has one |
+| `person` | object | yes |   | Whose it is: you (self), or a child linked to you |
+| `person.id` | string | yes |   |   |
+| `person.name` | string | yes |   |   |
+| `person.self` | boolean | yes |   |   |
+| `at` | string | yes |   | When it was shared with you, or when you sent it |
+| `sent` | boolean | yes |   | True when you sent it yourself |
+| `isNew` | boolean | yes |   | Shared with you and not opened yet |
+| `files` | array of object | yes |   |   |
+| `files[].id` | string | yes |   |   |
+| `files[].name` | string | yes |   | The name it was uploaded with |
+| `files[].type` | `"image/jpeg"`, `"image/png"`, `"image/webp"`, `"application/pdf"` | yes |   |   |
+| `files[].bytes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `files[].width` | integer or null | yes |   |   |
+| `files[].height` | integer or null | yes |   |   |
+| `files[].createdAt` | string | yes |   |   |
+| `text` | string or null | yes |   | The note's text, as Markdown |
+| `sections` | array of object or null | yes |   | A note written from a template: its sections, as their labels were |
+| `sections.label` | string | yes |   |   |
+| `sections.text` | string | yes |   |   |
+
+## me.documents.list
+
+The notes and files the business shared with you, as a signed-in customer, and the files you sent, newest first: yours, and those of a child linked to you. Each says its kind, whose it is, when it was shared, whether you have opened it and the names of its files. Open one with me.documents.get to read it. Something the business stops sharing leaves this list at once. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `customer` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].kind` | string | yes |   | The kind of note, as the business names it |
+| `items[].title` | string or null | yes |   | The note's subject, when it has one |
+| `items[].person` | object | yes |   | Whose it is: you (self), or a child linked to you |
+| `items[].person.id` | string | yes |   |   |
+| `items[].person.name` | string | yes |   |   |
+| `items[].person.self` | boolean | yes |   |   |
+| `items[].at` | string | yes |   | When it was shared with you, or when you sent it |
+| `items[].sent` | boolean | yes |   | True when you sent it yourself |
+| `items[].isNew` | boolean | yes |   | Shared with you and not opened yet |
+| `items[].files` | array of object | yes |   |   |
+| `items[].files[].id` | string | yes |   |   |
+| `items[].files[].name` | string | yes |   | The name it was uploaded with |
+| `items[].files[].type` | `"image/jpeg"`, `"image/png"`, `"image/webp"`, `"application/pdf"` | yes |   |   |
+| `items[].files[].bytes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `items[].files[].width` | integer or null | yes |   |   |
+| `items[].files[].height` | integer or null | yes |   |   |
+| `items[].files[].createdAt` | string | yes |   |   |
 
 ## me.email.change
 

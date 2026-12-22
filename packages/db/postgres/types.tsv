@@ -1546,6 +1546,9 @@ core_note_kind	created_by	TEXT	text	kysely-text
 core_note_kind	created_at	TEXT	timestamptz	name-instant	
 core_note_kind	updated_by	TEXT	text	kysely-text	
 core_note_kind	updated_at	TEXT	timestamptz	name-instant	
+core_note_share_seen	activity_id	TEXT	text	kysely-text	
+core_note_share_seen	customer_id	TEXT	text	kysely-text	
+core_note_share_seen	seen_at	TEXT	timestamptz	name-instant	
 core_notification_delivery	key	TEXT	text	kysely-text	
 core_notification_delivery	kind	TEXT	text	kysely-text	
 core_notification_delivery	channel	TEXT	text	kysely-text	

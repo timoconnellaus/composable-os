@@ -1484,6 +1484,12 @@ export interface CoreNoteKindTable {
  * Migration 1233 (stage 56 step 3, ADR 0834): a photo or PDF attached to a note, kept privately
  * in R2 at `key` (`files/<id>`). Unattached (`note_id` null) until its note is saved.
  */
+export interface CoreNoteShareSeenTable {
+  activity_id: string;
+  customer_id: string;
+  seen_at: string;
+}
+
 export interface CoreRecordFileTable {
   id: string;
   note_id: Defaulted<string | null>;
@@ -5487,6 +5493,7 @@ export interface CoreDatabase {
   core_person_link: CorePersonLinkTable;
   core_person_carer: CorePersonCarerTable;
   core_note_kind: CoreNoteKindTable;
+  core_note_share_seen: CoreNoteShareSeenTable;
   core_record_file: CoreRecordFileTable;
   core_record_file_guard: { rule: string; ok: number };
   core_party: CorePartyTable;

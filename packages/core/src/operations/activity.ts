@@ -238,6 +238,11 @@ export const activitySchema = z.object({
    * the file route to the note's readers only. Absent on a locked note (note.open lists them).
    */
   files: z.array(recordFileSchema).optional(),
+  /**
+   * A note shared with the client it is about (stage 56 step 5, ADR 1730): since when. The
+   * client reads it and its files in their account until someone stops sharing it.
+   */
+  sharedAt: z.string().optional(),
 });
 export type Activity = z.infer<typeof activitySchema>;
 
@@ -266,6 +271,7 @@ type ActivityRow = {
   kind_id: string | null;
   kind_name: string | null;
   sections: string | null;
+  shared_at: string | null;
 };
 
 /**
@@ -321,6 +327,7 @@ function activityQuery(reader: Reader) {
         "k.name as kind_name",
         "a.sections",
         "a.conversation_id",
+        "a.shared_at",
       ])
   );
 }
@@ -382,6 +389,7 @@ function activityOf(row: ActivityRow, links: Activity["links"]): Activity {
     conversationId: row.conversation_id,
     ...(row.level !== "staff" ? { level: row.level } : {}),
     ...(row.kind_id && row.kind_name ? { kind: { id: row.kind_id, name: row.kind_name } } : {}),
+    ...(row.type === "note" && row.shared_at ? { sharedAt: row.shared_at } : {}),
     ...(row.type === "note"
       ? { sections: row.sections ? jsonColumn<FilledSection[]>(row.sections) : null }
       : {}),
@@ -445,7 +453,7 @@ const TEXT_FIELDS = ["subject", "body"] as const;
  * The audit diff of a change to a note kept from the whole staff: the fields that changed, never
  * their text (ADR 0019's redaction at write). Null for a `staff` note: the pipeline diffs it.
  */
-function restrictedChange(
+export function restrictedChange(
   levels: readonly NoteLevel[],
   before: Record<string, unknown> | null,
   after: Record<string, unknown> | null,
@@ -899,6 +907,14 @@ export const activityUpdate = defineOperation({
     if (input.links !== undefined) {
       const links = uniqueRefs(input.links);
       assertOnePerson(level, links);
+      // A shared note is read by the one client it is about (ADR 1730): its links stay as they
+      // were while it is shared, so an edit never hands it to someone else.
+      if (before.sharedAt && linkKeys(links).join() !== beforeLinks.join()) {
+        throw new ValidationError(
+          "This note is shared with the client it is about. Stop sharing it before you change who or what it is about",
+          { field: "links", rule: "note_shared_links" },
+        );
+      }
       await assertLinkTargets(ctx.db, links, ctx.simulation);
       queueLinks(ctx, input.id, links);
       afterLinks = linkKeys(links);

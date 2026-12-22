@@ -1153,6 +1153,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -1793,7 +1795,7 @@
     },
     {
       "name": "me.attention",
-      "description": "What needs your attention, as a signed-in customer, soonest first: a document to agree to (for you or a child linked to you), a card payment that failed, a payment waiting for you to confirm with your bank, the rest of a deposit to pay, an order you started paying for and did not finish, a pass about to expire with uses left or with none left (yours or a child's), a free trial about to end, and a form you were asked to answer (yours or a child's). `days` is how far ahead it looks for a pass or a trial ending. An item goes once its cause is fixed. Read-only.",
+      "description": "What needs your attention, as a signed-in customer, soonest first: a document to agree to (for you or a child linked to you), a card payment that failed, a payment waiting for you to confirm with your bank, the rest of a deposit to pay, an order you started paying for and did not finish, a pass about to expire with uses left or with none left (yours or a child's), a free trial about to end, and a form you were asked to answer (yours or a child's), and something new the business shared with you. `days` is how far ahead it looks for a pass or a trial ending. An item goes once its cause is fixed. Read-only.",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -1828,9 +1830,10 @@
                     "pass_expiring",
                     "pass_used_up",
                     "trial_ending",
-                    "form_to_fill"
+                    "form_to_fill",
+                    "document_new"
                   ],
-                  "description": "agree: a document to agree to (me.agreements.due has it). card_failing: a card payment for a subscription you pay failed. confirm_payment: a payment waits for you to confirm it with your bank. balance_due: the rest of a deposit to pay. finish_paying: an order holding places you started paying for and did not finish. pass_expiring: a pass about to expire with uses still on it. pass_used_up: a pass with no uses left. trial_ending: a free trial about to end. form_to_fill: a form the business asked you (or a child linked to you) to answer, such as feedback after a class, until it is answered or its link expires."
+                  "description": "agree: a document to agree to (me.agreements.due has it). card_failing: a card payment for a subscription you pay failed. confirm_payment: a payment waits for you to confirm it with your bank. balance_due: the rest of a deposit to pay. finish_paying: an order holding places you started paying for and did not finish. pass_expiring: a pass about to expire with uses still on it. pass_used_up: a pass with no uses left. trial_ending: a free trial about to end. form_to_fill: a form the business asked you (or a child linked to you) to answer, such as feedback after a class, until it is answered or its link expires. document_new: the business shared a note or file with you (or a child linked to you) that you have not opened; me.documents.get opens it."
                 },
                 "person": {
                   "type": "object",
@@ -1864,10 +1867,10 @@
                   },
                   "required": ["object", "id", "title"],
                   "additionalProperties": false,
-                  "description": "What it is about: an agreement document, a subscription, an order, a pass by its object, or the form to answer"
+                  "description": "What it is about: an agreement document, a subscription, an order, a pass by its object, the form to answer, or a shared document (object `document`)"
                 },
                 "at": {
-                  "description": "The moment it is about: the version taking effect, the first failed payment, the payment started, the balance due, the held order expiring, the pass or trial ending, the form's link expiring",
+                  "description": "The moment it is about: the version taking effect, the first failed payment, the payment started, the balance due, the held order expiring, the pass or trial ending, the form's link expiring, the document shared",
                   "type": ["string", "null"]
                 },
                 "amount": {
@@ -2039,6 +2042,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2076,6 +2081,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2117,6 +2124,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2225,6 +2234,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2414,6 +2425,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2666,6 +2679,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2673,6 +2688,288 @@
         "my.get",
         "my.list"
       ]
+    },
+    {
+      "name": "me.documents.get",
+      "description": "Read one note the business shared with you (or with a child linked to you), or one you sent: its text and the names of its files. Opening a shared note marks it as seen, so it is no longer listed as new. A note that is not shared with you now is not found.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^act_.*",
+            "description": "The document's id"
+          }
+        },
+        "required": ["id"]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "The kind of note, as the business names it"
+          },
+          "title": {
+            "description": "The note's subject, when it has one",
+            "type": ["string", "null"]
+          },
+          "person": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "self": {
+                "type": "boolean"
+              }
+            },
+            "required": ["id", "name", "self"],
+            "additionalProperties": false,
+            "description": "Whose it is: you (self), or a child linked to you"
+          },
+          "at": {
+            "type": "string",
+            "description": "When it was shared with you, or when you sent it"
+          },
+          "sent": {
+            "type": "boolean",
+            "description": "True when you sent it yourself"
+          },
+          "isNew": {
+            "type": "boolean",
+            "description": "Shared with you and not opened yet"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The name it was uploaded with"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": ["image/jpeg", "image/png", "image/webp", "application/pdf"]
+                },
+                "bytes": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "width": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "height": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "name", "type", "bytes", "width", "height", "createdAt"],
+              "additionalProperties": false
+            }
+          },
+          "text": {
+            "description": "The note's text, as Markdown",
+            "type": ["string", "null"]
+          },
+          "sections": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["label", "text"],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A note written from a template: its sections, as their labels were"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "person",
+          "at",
+          "sent",
+          "isNew",
+          "files",
+          "text",
+          "sections"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "me.documents.list",
+      "description": "The notes and files the business shared with you, as a signed-in customer, and the files you sent, newest first: yours, and those of a child linked to you. Each says its kind, whose it is, when it was shared, whether you have opened it and the names of its files. Open one with me.documents.get to read it. Something the business stops sharing leaves this list at once. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "The kind of note, as the business names it"
+                },
+                "title": {
+                  "description": "The note's subject, when it has one",
+                  "type": ["string", "null"]
+                },
+                "person": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "self": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["id", "name", "self"],
+                  "additionalProperties": false,
+                  "description": "Whose it is: you (self), or a child linked to you"
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When it was shared with you, or when you sent it"
+                },
+                "sent": {
+                  "type": "boolean",
+                  "description": "True when you sent it yourself"
+                },
+                "isNew": {
+                  "type": "boolean",
+                  "description": "Shared with you and not opened yet"
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "The name it was uploaded with"
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": ["image/jpeg", "image/png", "image/webp", "application/pdf"]
+                      },
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "width": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "height": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "createdAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["id", "name", "type", "bytes", "width", "height", "createdAt"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["id", "kind", "title", "person", "at", "sent", "isNew", "files"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["items"],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "me.email.change",
@@ -2717,6 +3014,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2768,6 +3067,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2936,6 +3237,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -2993,6 +3296,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -3031,6 +3336,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -3077,6 +3384,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -3275,6 +3584,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -3312,6 +3623,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -3411,6 +3724,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -7760,6 +8075,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -7940,6 +8257,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -8088,6 +8407,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -8435,6 +8756,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -8909,6 +9232,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -9692,6 +10017,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -9819,6 +10146,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -10081,6 +10410,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -10159,6 +10490,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -10291,6 +10624,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -11109,6 +11444,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -11200,6 +11537,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -11526,6 +11865,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -11607,6 +11948,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -11781,6 +12124,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -12031,6 +12376,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",
@@ -13223,6 +13570,8 @@
         "me.birthday.get",
         "me.calendarFeed.status",
         "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
         "me.family",
         "me.get",
         "me.portal",

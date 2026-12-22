@@ -97,8 +97,15 @@ and for how long, is for the business to confirm with its accountant or lawyer.
 - **Step 4** — not built — needs: step 1 — Coaches: pack-role reach, Bookings' class list "Add
   note", Programs' session notes, the coach app
 
-- **Step 5** — not built — needs: step 1, stage 48 step 4 — Sharing and Documents: `note.share`,
-  `me.documents.*`, guardians, the attention kind, the section blocks
+- **Step 5** — in progress — branch `cloud/share-client-notes` — Sharing and Documents: the host
+  side is built (migration 1990, ADR 1730): `note.share` and `note.unshare` (a person only; one
+  Person; a sensitive note with `notes:sensitive`), `me.documents.list` and `.get` (the caller's
+  and a live dependant's, checked on every read, marks seen), `core_note_share_seen`, the
+  `document_new` attention kind, `sharedAt` on a note, and a shared note's links held while it is
+  shared. Tests: `packages/core/test/note-share.test.ts` (criterion 12 but the screens and the
+  email, criterion 19). Left: a file's bytes for the client (`file.serve` and the route stay
+  staff only; with step 6's open route), the section blocks, "Share with client" on the admin
+  timeline, the `me.portal` section, E2E; the email is step 8, erase and merge step 7
 
 - **Step 6** — not built — needs: step 3 — The customer upload (issue #117): open route, limits,
   daily count, `files.customer`, typed client upload

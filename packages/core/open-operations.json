@@ -328,6 +328,18 @@
       "hostInternal": true
     },
     {
+      "name": "me.documents.get",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.documents.list",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
       "name": "me.email.change",
       "audiences": ["customer"],
       "risk": "write",
