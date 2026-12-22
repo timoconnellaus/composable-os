@@ -41,3 +41,6 @@ templates/client/apps/tv-android/tv.properties
 
 # pnpm puts its store here when a session runs without the user's pnpm settings
 .pnpm-store/
+
+# `cos review`'s state in a checkout: the open review, the cursor and its MCP connection's tokens
+.cos/

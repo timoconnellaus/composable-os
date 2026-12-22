@@ -2,6 +2,7 @@
 // once per account and shared by the sidebar and a place's tab strip. Nothing here decides what
 // a person sees; it only finds which place and tab the current page is.
 import type { MyPlaces } from "@composable-os/core";
+import { DEFAULT_GLOSSARY, type Glossary } from "@composable-os/sdk/messages";
 import { type QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { useRouteContext, useRouterState } from "@tanstack/react-router";
 import {
@@ -59,6 +60,15 @@ export function readMyPlaces(client: QueryClient, userId: string) {
 export function useMyPlaces() {
   const { user } = useRouteContext({ from: "/_app" });
   return useQuery(myPlacesQuery(user.id));
+}
+
+/**
+ * The words in force for the business's product (stage 78 step 10, ADR 1400): what a screen's
+ * messages fill `{term:customer}` from (`formatMessage`, `messagesIn`). The platform's words
+ * until the menu is read. Labels the host answers are in these words already.
+ */
+export function useGlossary(): Glossary {
+  return useMyPlaces().data?.glossary ?? DEFAULT_GLOSSARY;
 }
 
 /**
@@ -135,9 +145,21 @@ export interface Where {
 }
 
 /**
+ * The pack screens on Today's page, as `<pack>/<key>` in the host's order (ADR 1410): the screen
+ * parts of the tab that holds Today's page. The host decides them, from what the packs declare
+ * and the product's menu; a person without Today's page has none.
+ */
+export function todayScreenRefs(places: readonly Place[]): string[] {
+  const tab = places
+    .flatMap((place) => place.tabs)
+    .find((t) => t.parts.some((part) => part.kind === "core" && part.ref === "today"));
+  return (tab?.parts ?? []).filter((part) => part.kind === "screen").map((part) => part.ref);
+}
+
+/**
  * The place and tab the page at `pathname` (with its saved view, `view`) is in: the tab one of
- * whose parts routes there, preferring the one naming the same saved view, then an exact page
- * over a page under it. Null: a page no place holds (a record screen, the machinery's pages).
+ * whose parts routes there, preferring an exact page over a page under it, then the one naming
+ * the same saved view, then the tab that opens there (its first part) over one that only shows it. Null: a page no place holds (a record screen, the machinery's pages).
  */
 export function whereIs(
   places: readonly Place[],
@@ -147,11 +169,14 @@ export function whereIs(
   let best: (Where & { score: number }) | null = null;
   for (const place of places) {
     for (const tab of place.tabs) {
-      for (const part of tab.parts) {
+      for (const [index, part] of tab.parts.entries()) {
         const route = splitRoute(part.route);
         const how = within(route.path, pathname);
         if (!how) continue;
-        const score = (how === "exact" ? 2 : 0) + (route.view === view ? 1 : 0);
+        // A tab opens its first part's page: a screen that is a tab of its own place and also a
+        // later part of another tab (today's checklists, on Today; ADR 1410) is in its own place.
+        const score =
+          (how === "exact" ? 4 : 0) + (route.view === view ? 2 : 0) + (index === 0 ? 1 : 0);
         if (!best || score > best.score) {
           best = { place, tab, exact: how === "exact", score };
         }

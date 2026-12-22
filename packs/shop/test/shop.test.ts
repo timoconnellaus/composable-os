@@ -308,6 +308,15 @@ describe("the Shop pack (test host)", () => {
     });
   });
 
+  it("counts sales as what buyers paid for the goods, after a code or a member's price", () => {
+    const sales = shopDashboards.shopOverview.widgets.find((w) => w.id === "sales");
+    const sql = (sales as { sql?: string }).sql ?? "";
+    // A line keeps its price in line_total and its share of the order's discounts beside it
+    // (ADR 0690): what it sold for is line_net.
+    expect(sql).toContain("sum(l.line_net)");
+    expect(sql).not.toContain("line_total");
+  });
+
   it("declares a dashboard over the rec_* views only", () => {
     for (const widget of shopDashboards.shopOverview.widgets) {
       const sql = (widget as { sql?: string }).sql ?? "";
@@ -396,6 +405,11 @@ describe("what a shop page reads (test host)", () => {
                 id: "rec_world",
                 values: { name: "International", kind: "post", price: 30, countries: "*" },
               },
+              // Turned on before its postage was set: the host refuses it on every order.
+              {
+                id: "rec_unpriced",
+                values: { name: "Express", kind: "post", price: null, countries: "AU" },
+              },
             ],
             nextCursor: null,
             currency: "AUD",
@@ -473,5 +487,11 @@ describe("what a shop page reads (test host)", () => {
       ["rec_post", "post", ["AU", "NZ"], false],
       ["rec_world", "post", [], true],
     ]);
+  });
+
+  it("deliveryOptions leaves out an option with no price yet: the host sells none", async () => {
+    const { host } = publicHost();
+    const out = (await host.runTool("deliveryOptions", {})) as { options: { id: string }[] };
+    expect(out.options.map((o) => o.id)).not.toContain("rec_unpriced");
   });
 });

@@ -6,6 +6,7 @@ import type { CoreInput, CoreOperationName } from "@composable-os/core";
 import type { Filter, Sort } from "@composable-os/core/client";
 import { Avatar, AvatarFallback, AvatarImage } from "@composable-os/ui/components/avatar";
 import { Badge } from "@composable-os/ui/components/badge";
+import { named } from "@composable-os/ui/lib/cos-name";
 import { cn } from "@composable-os/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
@@ -206,6 +207,7 @@ export function RecordCard({
         className,
       )}
       data-record-id={record.id}
+      {...named("row", `${info.name}/${record.id}`)}
       {...pointAt({ kind: "record", object: info.name, record: record.id, label: title })}
       {...rest}
     >

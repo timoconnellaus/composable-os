@@ -33,7 +33,7 @@ export default defineExtension({
   permissions: {
     read: ["person", "organisation", "deals.pipeline", "deals.stage"],
     write: ["person", "deals.deal"],
-    operations: ["notification.send", "extensionSettings.list"],
+    operations: ["notification.send", "extensionSettings.list", "settings.get"],
     modules: ["ops", "log"],
   },
   objects: {

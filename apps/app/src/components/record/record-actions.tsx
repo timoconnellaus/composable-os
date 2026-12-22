@@ -20,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@composable-os/ui/components/select";
+import { named } from "@composable-os/ui/lib/cos-name";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
@@ -69,6 +70,7 @@ function ActionButton({ action, id }: { action: RecordAction; id: string }) {
         variant="outline"
         disabled={running}
         onClick={() => (asks ? setOpen(true) : void run())}
+        {...named("action", action.operation)}
       >
         {action.label}
       </Button>

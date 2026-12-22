@@ -46,12 +46,13 @@ export const Route = createFileRoute("/build")({
   validateSearch: z.object({ ask: z.string().max(4_000).optional() }),
   head: () => ({ meta: [{ title: "Build" }] }),
   beforeLoad: async ({ location }) => {
-    const { principal, user, packRole } = await getSession();
+    const { principal, user, build } = await getSession();
     if (!principal || !user) {
       throw redirect({ to: "/sign-in", search: { redirect: location.href } });
     }
-    // The owner and admins only (`extensions:manage`); a fixed-role account has no such page.
-    if (packRole || user.role !== "admin") throw notFound();
+    // The owner and admins only (`extensions:manage`), where the product has Build (ADR 1420); a
+    // fixed-role account, and a business whose product turns Build off, has no such page.
+    if (!build) throw notFound();
     return { user };
   },
   component: BuildPage,

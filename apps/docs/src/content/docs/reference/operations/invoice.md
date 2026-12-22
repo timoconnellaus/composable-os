@@ -207,6 +207,38 @@ Allow (or stop) part payments online on an issued invoice. Without, the payment 
 | `money.owedBack` | number | yes |   | What credit notes give back that has not gone back yet, nor waits for approval |
 | `money.orderState` | string | yes |   |   |
 
+## invoice.checkout
+
+Open the payment provider's own page to pay an invoice from its link, and get its address to send the customer to: give the invoice's id and the link's token (or, for a quote's deposit invoice, the quote's id and token). The host says what is charged: what the invoice still owes, or, when the business allowed part payments, a part of it of at least the set minimum (`amount`, in the currency's minor unit). The customer comes back to `returnUrl`, which must be on one of the deployment's listed sites; coming back marks nothing paid: only the provider's confirmation does, and it is applied once. An invoice that owes nothing is refused, so it is never paid twice.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff`, `customer`, `public` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The invoice's id (inv_…) |
+| `token` | string | yes | min length 1, max length 128 | The token from the link, as the customer's email gave it |
+| `quoteId` | string |   | min length 1, max length 64 | For a quote's deposit invoice: the quote's id, with the quote's own token. Without it the token is one of the invoice's own links |
+| `returnUrl` | string | yes | min length 1, max length 2000 | Where the customer comes back to |
+| `amount` | integer |   | &gt; 0, ≤ 9007199254740991 | Only where part payments are allowed: how much to pay now, in minor units |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `url` | string | yes |   | The provider's payment page |
+| `amount` | number | yes |   |   |
+| `currency` | string | yes |   |   |
+| `kind` | `"full"`, `"deposit"`, `"balance"`, `"part"` | yes |   |   |
+| `expiresAt` | string or null | yes |   |   |
+
 ## invoice.create
 
 Start an invoice as a draft: whom it is for (a Person, or an Organisation with its contact Person), an optional site address, the record it is about, a title, notes for the customer, payment terms (the settings' by default) or a due date, and lines. A line is a record for sale (a pass type, a ticket type, a price-list item), priced by the host, or a typed line with a description, quantity, unit and unit price; each has a tax rate from the invoice settings and an optional discount. The host works out each line's tax and the totals. A draft has no number and changes freely: nothing is owed until a person issues it. Amounts are integers in the currency's minor unit.
@@ -994,6 +1026,126 @@ Reverse a payment recorded on an invoice in error (invoice.recordPayment): a sec
 | `invoice.money.owedBack` | number | yes |   | What credit notes give back that has not gone back yet, nor waits for approval |
 | `invoice.money.orderState` | string | yes |   |   |
 
+## invoice.revokeLinks
+
+Withdraw every link to one invoice that was emailed to its customer: from then on none of them opens it, and sending the invoice again makes a new one. Use it when an invoice went to the wrong address. The invoice itself, what is owed on it and a payment already under way are not changed. Returns how many links were withdrawn.
+
+|  |  |
+| --- | --- |
+| Permission | `invoices:send` |
+| Risk | `write` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The invoice's id (inv_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `revoked` | number | yes |   |   |
+
+## invoice.send
+
+Send an invoice to its bill-to by email, with its PDF attached and a link to see it and pay online. A draft is issued first, in the same step and by the same rules as invoice.issue (its number, its bill-to as printed, its order). An invoice already issued or sent is emailed again: this is also how it is sent again. It goes to the bill-to's email as printed at issue; no other address can be given. A void or fully credited invoice is refused. `email` in the answer says whether the email went, waits for a person, or did not go and why; an invoice whose email did not go stays issued. An AI assistant can ask; a person approves. Returns the invoice.
+
+|  |  |
+| --- | --- |
+| Permission | `invoices:send` |
+| Risk | `outbound` |
+| Audiences | `staff` |
+| Actors | `human`, `assistant`, `mcp` |
+| Also | always reviewed when called by `assistant`, `mcp` (`alwaysReview`); reviewed by a person when its own rule says so for the input (`reviewWhen`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The invoice's id (inv_…) |
+| `version` | integer | yes | ≥ 0, ≤ 9007199254740991 | The version you read (from get): required, so what is approved is what was asked; one changed since is refused |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `state` | `"draft"`, `"issued"`, `"sent"`, `"part_paid"`, `"paid"`, `"credited"`, `"void"` | yes |   |   |
+| `number` | string or null | yes |   | Given when sent or issued; null on a draft |
+| `currency` | string | yes |   |   |
+| `taxMode` | `"exclusive"`, `"inclusive"` | yes |   |   |
+| `billTo` | object | yes |   |   |
+| `billTo.personId` | string or null | yes |   |   |
+| `billTo.organisationId` | string or null | yes |   |   |
+| `billTo.printed` | object or null | yes |   | As printed, fixed when sent or issued |
+| `billTo.printed.name` | string or null | yes |   |   |
+| `billTo.printed.address` | string or null | yes |   |   |
+| `billTo.printed.taxNumber` | string or null | yes |   |   |
+| `billTo.printed.email` | string or null | yes |   |   |
+| `siteAddress` | string or null | yes |   |   |
+| `about` | object or null | yes |   |   |
+| `about.object` | string | yes |   |   |
+| `about.id` | string | yes |   |   |
+| `title` | string or null | yes |   |   |
+| `notes` | string or null | yes |   |   |
+| `lines` | array of object | yes |   |   |
+| `lines[].id` | string | yes |   |   |
+| `lines[].position` | number | yes |   |   |
+| `lines[].description` | string | yes |   |   |
+| `lines[].quantity` | number | yes |   |   |
+| `lines[].unit` | string or null | yes |   |   |
+| `lines[].unitPrice` | number | yes |   | For one, in minor units, as the document's amounts are typed |
+| `lines[].taxRate` | object or null | yes |   |   |
+| `lines[].taxRate.key` | string | yes |   |   |
+| `lines[].taxRate.label` | string | yes |   |   |
+| `lines[].taxRate.rate` | number | yes |   |   |
+| `lines[].discount` | object or null | yes |   |   |
+| `lines[].discount.kind` | `"amount"`, `"percent"` | yes |   |   |
+| `lines[].discount.value` | number | yes |   |   |
+| `lines[].discount.reason` | string | yes |   |   |
+| `lines[].discount.amount` | number | yes |   | What it took off, in minor units |
+| `lines[].net` | number | yes |   |   |
+| `lines[].tax` | number | yes |   |   |
+| `lines[].total` | number | yes |   |   |
+| `lines[].source` | `"record"`, `"custom"`, `"deduction"` | yes |   |   |
+| `lines[].item` | object or null | yes |   |   |
+| `lines[].item.object` | string | yes |   |   |
+| `lines[].item.id` | string | yes |   |   |
+| `netTotal` | number | yes |   |   |
+| `taxTotal` | number | yes |   |   |
+| `total` | number | yes |   |   |
+| `taxByRate` | array of object | yes |   |   |
+| `taxByRate[].key` | string | yes |   |   |
+| `taxByRate[].label` | string | yes |   |   |
+| `taxByRate[].rate` | number | yes |   |   |
+| `taxByRate[].net` | number | yes |   |   |
+| `taxByRate[].tax` | number | yes |   |   |
+| `taxByRate[].total` | number | yes |   |   |
+| `version` | number | yes |   | Moves with every write |
+| `createdAt` | string | yes |   |   |
+| `updatedAt` | string | yes |   |   |
+| `kind` | `"standard"`, `"deposit"`, `"final"` | yes |   |   |
+| `quoteId` | string or null | yes |   |   |
+| `orderId` | string or null | yes |   |   |
+| `paymentTermsDays` | number | yes |   |   |
+| `issuedOn` | string or null | yes |   |   |
+| `dueOn` | string or null | yes |   | Set on a draft, or worked out at issue from the terms |
+| `allowPartPayments` | boolean | yes |   |   |
+| `remindersPaused` | boolean | yes |   |   |
+| `money` | object or null |   |   | Once issued (invoice.get): its order's money |
+| `money.paid` | number | yes |   |   |
+| `money.credited` | number | yes |   | What credit notes took off what was owed |
+| `money.refunded` | number | yes |   | What has gone back, confirmed or recorded |
+| `money.balance` | number | yes |   | What is still owed: total less paid less credited |
+| `money.owedBack` | number | yes |   | What credit notes give back that has not gone back yet, nor waits for approval |
+| `money.orderState` | string | yes |   |   |
+| `email` | object | yes |   |   |
+| `email.status` | `"sent"`, `"waiting"`, `"not_sent"` | yes |   | sent: handed to the email provider. waiting: held for a person's approval. not_sent: it did not go; reason says why |
+| `email.reason` | string or null | yes |   | Why it was not sent, in plain words; null otherwise |
+
 ## invoice.settings.get
 
 The invoice settings: the business's details and bank details as printed on documents, its tax rates (key, label, rate in hundredths of a percent, retired) and the default, whether amounts are typed with or without tax, payment terms, quote validity, deposit invoices' terms, the reminder schedule, the threshold over which a recorded payment tells the admins, the PDF footer, how long documents are kept, and each numbering series (prefix, next number, version). Read-only.
@@ -1330,6 +1482,90 @@ Change a line of a draft invoice: its description, quantity, unit, unit price (a
 | `money.balance` | number | yes |   | What is still owed: total less paid less credited |
 | `money.owedBack` | number | yes |   | What credit notes give back that has not gone back yet, nor waits for approval |
 | `money.orderState` | string | yes |   |   |
+
+## invoice.view
+
+See one invoice from its link, as its customer: give the invoice's id and the link's token (or, for the deposit invoice a quote's acceptance issued, the quote's id and the quote's token). Returns the invoice as issued (the lines, the tax, the total, the due date, the business's bank details), what has been paid and what is still owed, and whether it can be paid online. The link opens that invoice only, from issue until 90 days after it is paid or credited in full; never a draft or a void invoice, and never once the business withdraws its links. A wrong id, a wrong token and an old link are all not found. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer`, `public` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The invoice's id (inv_…) |
+| `token` | string | yes | min length 1, max length 128 | The token from the link, as the customer's email gave it |
+| `quoteId` | string |   | min length 1, max length 64 | For a quote's deposit invoice: the quote's id, with the quote's own token. Without it the token is one of the invoice's own links |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `number` | string or null | yes |   |   |
+| `currency` | string | yes |   |   |
+| `taxMode` | `"exclusive"`, `"inclusive"` | yes |   |   |
+| `billTo` | object | yes |   |   |
+| `billTo.name` | string or null | yes |   |   |
+| `billTo.address` | string or null | yes |   |   |
+| `billTo.taxNumber` | string or null | yes |   |   |
+| `siteAddress` | string or null | yes |   |   |
+| `title` | string or null | yes |   |   |
+| `notes` | string or null | yes |   |   |
+| `lines` | array of object | yes |   |   |
+| `lines[].position` | number | yes |   |   |
+| `lines[].description` | string | yes |   |   |
+| `lines[].quantity` | number | yes |   |   |
+| `lines[].unit` | string or null | yes |   |   |
+| `lines[].unitPrice` | number | yes |   |   |
+| `lines[].taxRate` | object or null | yes |   |   |
+| `lines[].taxRate.label` | string | yes |   |   |
+| `lines[].taxRate.rate` | number | yes |   |   |
+| `lines[].discount` | number | yes |   | What a discount took off this line, in minor units; 0 for none |
+| `lines[].net` | number | yes |   |   |
+| `lines[].tax` | number | yes |   |   |
+| `lines[].total` | number | yes |   |   |
+| `lines[].deduction` | boolean | yes |   | A line that takes off what was paid before (a deposit) |
+| `netTotal` | number | yes |   |   |
+| `taxTotal` | number | yes |   |   |
+| `total` | number | yes |   |   |
+| `taxByRate` | array of object | yes |   |   |
+| `taxByRate[].key` | string | yes |   |   |
+| `taxByRate[].label` | string | yes |   |   |
+| `taxByRate[].rate` | number | yes |   |   |
+| `taxByRate[].net` | number | yes |   |   |
+| `taxByRate[].tax` | number | yes |   |   |
+| `taxByRate[].total` | number | yes |   |   |
+| `business` | object | yes |   |   |
+| `business.name` | string | yes |   | The business's name, as its customers know it |
+| `business.details` | object | yes |   |   |
+| `business.details.legalName` | string or null | yes |   |   |
+| `business.details.addressLines` | array of string | yes | at most 6 |   |
+| `business.details.taxNumber` | string or null | yes |   |   |
+| `business.details.taxNumberLabel` | string or null | yes |   | What the business's tax number is called on its documents |
+| `business.bank` | array of object | yes |   | For a bank transfer, as the business entered them |
+| `business.bank[].label` | string | yes | min length 1, max length 60 |   |
+| `business.bank[].value` | string | yes | min length 1, max length 120 |   |
+| `business.footer` | string or null | yes |   |   |
+| `state` | `"issued"`, `"sent"`, `"part_paid"`, `"paid"`, `"credited"` | yes |   |   |
+| `kind` | `"standard"`, `"deposit"`, `"final"` | yes |   |   |
+| `issuedOn` | string or null | yes |   |   |
+| `dueOn` | string or null | yes |   |   |
+| `quote` | object or null | yes |   | The quote it bills, when it came from one |
+| `quote.number` | string or null | yes |   |   |
+| `quote.acceptedAt` | string or null | yes |   |   |
+| `money` | object | yes |   |   |
+| `money.paid` | number | yes |   |   |
+| `money.credited` | number | yes |   |   |
+| `money.balance` | number | yes |   | What is still owed, in minor units |
+| `allowPartPayments` | boolean | yes |   |   |
+| `payOnline` | boolean | yes |   | Whether it can be paid on this page: something is owed and payments are online |
 
 ## invoice.void
 

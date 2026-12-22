@@ -72,6 +72,15 @@ no live screens until stages 71 to 74 bring them to Node: those say they are not
   `CREATEDB` and `CREATEROLE`. Runs never share a name, so worktrees can test against one server at
   once; a killed run's databases are dropped by a later run after six hours. The e2e suite builds a
   fresh schema for each run. `pnpm db:seed` fills the dev schema with demo records.
+- **Review comments** (stage 105, ADR 1332): the comments someone leaves on the running app reach
+  a coding agent through `cos review`, on the dev server or a staging client (`--host`).
+  `pnpm cos review start` connects this checkout to the host as an agent (once, on the host's
+  consent page in your browser) and opens a review; `pnpm cos review hooks install` adds Claude
+  Code hooks to `.claude/settings.json` that hand the agent new comments and answers after each
+  tool call, and wait for the next one when it stops; `pnpm cos review stop` closes the review,
+  and the hooks then do nothing. `pnpm cos review --help` lists the rest. Its state is in
+  `.cos/review/`, which git ignores; a comment's picture is saved in `.cos/review/pictures/` and
+  its path printed, read with `file.read`, which the host answers on a test environment only.
 - **A migration** changes a core table: a new file `packages/db/postgres/migrations/NNNN_name.sql`,
   in Postgres's SQL and types (`boolean`, `timestamptz`, `date`, `time`, `jsonb`; money in whole
   minor units as `bigint`; every `text` column `COLLATE "C"`), numbered above the baseline's
@@ -82,6 +91,11 @@ no live screens until stages 71 to 74 bring them to Node: those say they are not
   A trigger that refuses a write raises a rule code (`packages/db/postgres/README.md`, "Porting a
   trigger"); a new code goes in core's error table. Never edit `baseline.sql` or touch an `x_*`
   table.
+- **A product locally:** `COS_DEV_PRODUCT=gym pnpm dev` runs the Gym (its packs installed at
+  start, its menu and words), as a deployed gym does; the checkout remembers it for the next
+  `pnpm dev` (`apps/app/.wrangler/cos-product`), and `COS_DEV_PRODUCT=none` goes back to the
+  fixture. The e2e suite's own server never takes it. A schema built new starts past the setup
+  wizard, as "Skip setup" leaves it; `COS_DEV_WIZARD=1` keeps the wizard, to work on it.
 - **Signing in locally:** under `pnpm dev` the sign-in page offers one-click buttons, the admin
   (the e2e suite's `e2e@example.com`) and a coach (`coach@example.com`, given the coach role by the
   admin), making either account when it is missing. They exist only in a dev build on a local
@@ -195,6 +209,9 @@ the first step of the `changes` job ("What changed") in `ci.yml`.
 step), set the repository variable `CI_FAST_RUNNER` to `ubuntu-latest` (Settings → Secrets and
 variables → Actions → Variables) and re-run. Every job then runs on GitHub's runners, with no
 commit. Delete the variable to go back. `CI_STANDARD_RUNNER` does the same for the standard lane.
+While the fast lane is GitHub's runners, the runner's unit tests run in five shards of two files
+at once, not three of three (the "What changed" job decides, with the lanes): the same tests take
+about three times as long there, and at three files at once some passed the 20 second limit.
 A shard that moves lanes, or a new shard on the critical path, is a change to
 `scripts/ci-unit-shards.mjs`: measure it first.
 

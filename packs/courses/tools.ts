@@ -159,15 +159,62 @@ const stateOf = (row: RecordShape | null | undefined): ProgressState | null => {
 const doneKeys = (rows: Map<string, RecordShape>): Set<string> =>
   new Set([...rows].filter(([, row]) => stateOf(row) === "done").map(([key]) => key));
 
-/** The caller's own progress rows on a course, by lesson key. */
+/** The most pages one read follows: 5,000 rows, the most lessons an outline holds. */
+const MAX_PAGES = 25;
+
+/** Every one of the caller's own records a filter matches, page after page (200 a page). */
+async function allMine(
+  ctx: ExtensionContext,
+  input: { object: string; filter?: unknown },
+): Promise<RecordShape[]> {
+  const items: RecordShape[] = [];
+  let cursor: string | null | undefined;
+  for (let pages = 0; pages < MAX_PAGES; pages += 1) {
+    const page = await ctx.ops.call<ListShape>("my.list", {
+      ...input,
+      limit: 200,
+      ...(cursor ? { cursor } : {}),
+    });
+    items.push(...page.items);
+    cursor = page.nextCursor;
+    if (!cursor) break;
+  }
+  return items;
+}
+
+/**
+ * The caller's own progress rows on a course, by lesson key. A lesson has one row (the object's
+ * `unique`); of two written before that rule, the one marked done is kept.
+ */
 async function progressRows(ctx: ExtensionContext, courseId: string) {
-  const page = await ctx.ops.call<ListShape>("my.list", {
+  const items = await allMine(ctx, {
     object: PROGRESS,
     filter: { field: "course", op: "eq", value: courseId },
-    limit: 200,
   });
-  return new Map(page.items.map((row) => [String(row.values.lessonKey), row]));
+  const rows = new Map<string, RecordShape>();
+  for (const row of items) {
+    const key = String(row.values.lessonKey);
+    if (stateOf(rows.get(key)) !== "done") rows.set(key, row);
+  }
+  return rows;
 }
+
+/**
+ * Whether an enrolment gives access now, as the host counts it (`access`, ADR 0477): active and
+ * inside its `until`. One that is ended, void or past its date explains nothing a student holds.
+ */
+const givesAccess = (enrolment: RecordShape, now = Date.now()): boolean => {
+  if (enrolment.values.status !== "active") return false;
+  const until = text(enrolment.values.until);
+  return until === null || !(Date.parse(until) <= now);
+};
+
+/** Why the host refused a write: its rule's name, or "" (a second row under `unique`). */
+const ruleOf = (error: unknown): string => {
+  const details = error instanceof OpsCallError ? error.details : null;
+  const rule = (details as { rule?: unknown } | null)?.rule;
+  return typeof rule === "string" ? rule : "";
+};
 
 /** The caller's own progress row on one lesson of a course, if they have one. */
 async function progressRow(ctx: ExtensionContext, courseId: string, lessonKey: string) {
@@ -458,25 +505,52 @@ export const progress = defineTool({
     ]);
     const outline = asOutline(record.values.outline);
     if (!findLesson(outline, input.lessonKey)) throw notFound("lesson", input.lessonKey);
-    const existing = rows.get(input.lessonKey);
     const now = new Date().toISOString();
     const ended = input.position !== undefined && watchedToEnd(input.position, input.duration);
-    const before = stateOf(existing);
-    const state: ProgressState =
-      input.state === "done" || ended || before === "done" ? "done" : "started";
-    const values: Record<string, unknown> = {
-      state,
-      ...(input.position !== undefined ? { position: input.position } : {}),
-      ...(state === "done" && before !== "done" ? { doneAt: now } : {}),
+    /** What this call writes over a row in the state `before`: a lesson done stays done. */
+    const write = (before: ProgressState | null) => {
+      const next: ProgressState =
+        input.state === "done" || ended || before === "done" ? "done" : "started";
+      return {
+        state: next,
+        values: {
+          state: next,
+          ...(input.position !== undefined ? { position: input.position } : {}),
+          ...(next === "done" && before !== "done" ? { doneAt: now } : {}),
+        } as Record<string, unknown>,
+      };
     };
     // The host checks the student holds access to the course on create and on every update.
+    const update = async (row: RecordShape) => {
+      const { state, values } = write(stateOf(row));
+      await ctx.ops.call("my.update", { object: PROGRESS, id: row.id, values });
+      return state;
+    };
+    let existing = rows.get(input.lessonKey) ?? null;
+    let state: ProgressState;
     if (existing) {
-      await ctx.ops.call("my.update", { object: PROGRESS, id: existing.id, values });
+      state = await update(existing);
     } else {
-      await ctx.ops.call("my.create", {
-        object: PROGRESS,
-        values: { course: input.courseId, lessonKey: input.lessonKey, startedAt: now, ...values },
-      });
+      const first = write(null);
+      try {
+        await ctx.ops.call("my.create", {
+          object: PROGRESS,
+          values: {
+            course: input.courseId,
+            lessonKey: input.lessonKey,
+            startedAt: now,
+            ...first.values,
+          },
+        });
+        state = first.state;
+      } catch (error) {
+        // Another call of theirs made the lesson's row first (the player's position and its
+        // "done" arrive together): the host refused a second, so this one changes that row.
+        if (ruleOf(error) !== "unique") throw error;
+        existing = await progressRow(ctx, input.courseId, input.lessonKey);
+        if (!existing) throw error;
+        state = await update(existing);
+      }
     }
     const done = doneKeys(rows);
     if (state === "done") done.add(input.lessonKey);
@@ -526,17 +600,20 @@ export const myCourses = defineTool({
   async handler(_input, ctx) {
     // A course subscription covers every published course (ADR 0488): the published ones the host
     // says they hold that no enrolment of theirs explains are through it.
-    const [enrolments, published] = await Promise.all([
-      ctx.ops.call<ListShape>("my.list", { object: ENROLMENT, limit: 200 }),
+    const [every, published] = await Promise.all([
+      allMine(ctx, { object: ENROLMENT }),
       ctx.ops.call<ListShape>("public.list", {
         object: COURSE,
         sort: { field: "title", direction: "asc" },
         limit: 100,
       }),
     ]);
+    // Only an enrolment that gives access now says why a course is held: a refunded, ended or
+    // lapsed one explains nothing, and its imported "completed" is not this access's.
+    const enrolments = every.filter((e) => givesAccess(e));
     // Each bundle once, as its published version lists its courses; one no longer published
     // gives nothing to list.
-    const bundleIds = new Set(enrolments.items.map((e) => text(e.values.bundle)));
+    const bundleIds = new Set(enrolments.map((e) => text(e.values.bundle)));
     bundleIds.delete(null);
     const bundles = new Map(
       await Promise.all(
@@ -550,7 +627,7 @@ export const myCourses = defineTool({
     );
     const why = new Map<string, Why>();
     const completed = new Set<string>();
-    for (const e of enrolments.items) {
+    for (const e of enrolments) {
       const courseId = text(e.values.course);
       const bundleId = text(e.values.bundle);
       if (courseId) {
@@ -632,13 +709,13 @@ export const buy = defineTool({
       throw notFound(COURSE, input.courseId);
     }
     if (input.bundleId && isCustomer(ctx)) {
-      const mine = await ctx.ops.call<ListShape>("my.list", {
+      // Held only while an enrolment in it gives access: one given until a date that has passed
+      // is not in the way of buying it, as a lapsed course's is not.
+      const mine = await allMine(ctx, {
         object: ENROLMENT,
         filter: { field: "bundle", op: "eq", value: input.bundleId },
-        limit: 5,
       });
-      if (mine.items.some((e) => e.values.status === "active"))
-        throw notFound(BUNDLE, input.bundleId);
+      if (mine.some((e) => givesAccess(e))) throw notFound(BUNDLE, input.bundleId);
     }
     const order = await ctx.ops.call<{
       id: string;
