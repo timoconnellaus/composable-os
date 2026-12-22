@@ -349,6 +349,7 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 | `classes[].endsAt` | string or null | yes |   |   |
 | `classes[].timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
 | `classes[].staffMember` | string or null | yes |   |   |
+| `classes[].staffMemberId` | string or null | yes |   | The coach's record; null when it has no coach |
 | `classes[].room` | string or null | yes |   |   |
 | `classes[].places` | number or null | yes |   |   |
 | `classes[].booked` | number | yes |   | Places taken |
@@ -387,6 +388,7 @@ A class's list for staff and coaches: the class (as on the day view) and every b
 | `class.endsAt` | string or null | yes |   |   |
 | `class.timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
 | `class.staffMember` | string or null | yes |   |   |
+| `class.staffMemberId` | string or null | yes |   | The coach's record; null when it has no coach |
 | `class.room` | string or null | yes |   |   |
 | `class.places` | number or null | yes |   |   |
 | `class.booked` | number | yes |   | Places taken |
@@ -438,6 +440,7 @@ A class's list for its coach: the class (as on the day view) and every booking o
 | `class.endsAt` | string or null | yes |   |   |
 | `class.timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
 | `class.staffMember` | string or null | yes |   |   |
+| `class.staffMemberId` | string or null | yes |   | The coach's record; null when it has no coach |
 | `class.room` | string or null | yes |   |   |
 | `class.places` | number or null | yes |   |   |
 | `class.booked` | number | yes |   | Places taken |

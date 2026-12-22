@@ -2047,7 +2047,7 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/slice-shell",
       "name": "TopBar",
-      "template": "<TopBar businessName={businessName} sidebarTrigger={…} links={…} search={…} build={…} askAI={…} notificationBell={…} userMenu={…} />",
+      "template": "<TopBar businessName={businessName} sidebarTrigger={…} links={…} search={…} build={…} askAI={…} review={…} notificationBell={…} userMenu={…} />",
       "source": "packages/ui/src/components/slice-shell.tsx"
     },
     {

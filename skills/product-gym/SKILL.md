@@ -1,6 +1,6 @@
 ---
 name: product-gym
-description: What the Gym product is - who it is for, its 12 packs, the gym's words, the owner's slices and places and the coach's menu, the decisions behind them, the known gaps and where its files live. Read before any work that touches the Gym product (products/gym/, its packs, menu, words, setup, demo or scenarios), or a client that runs it.
+description: What the Gym product is - who it is for, its 14 packs, the gym's words, the owner's slices and places and the coach's menu, the decisions behind them, the known gaps and where its files live. Read before any work that touches the Gym product (products/gym/, its packs, menu, words, setup, demo or scenarios), or a client that runs it.
 ---
 
 # The Gym product
@@ -19,7 +19,7 @@ The Gym is one definition, `products/gym/product.ts`, built once; every gym runs
 
 ## Packs
 
-The 12 packs in `product.ts`. Each is **general** (a business of another kind would install it
+The 14 packs in `product.ts`. Each is **general** (a business of another kind would install it
 unchanged) or **domain** (serves one kind of business); see
 [General pack and domain pack](../../CONTEXT.md).
 
@@ -30,12 +30,14 @@ unchanged) or **domain** (serves one kind of business); see
 | `courses` | general | Video courses sold singly or in bundles, watched lesson by lesson |
 | `dailychecks` | general | Opening, closing and cleaning checklists, ticked off each day |
 | `equipment` | general | A register of the gym's equipment and the faults reported on it |
+| `feedback` | general | Review comments on the running app, for building it: on local development and staging only, never used by a live gym (stage 105) |
 | `forms` | general | Enquiry, sign-up and feedback forms and their answers |
 | `knowledge` | general | Staff procedures read and confirmed, and help pages for members |
 | `memberships` | general | Membership plans paid monthly and class passes bought once |
 | `programs` | domain | The exercise bank, programs and logged training |
 | `rostering` | general | Who works when: duties, shifts, offers, time off |
 | `shop` | general | Things sold online or in person, stock, and shipments to send |
+| `signage` | general | The screens on the gym's walls (its TV) |
 | `ticketing` | general | Events, ticket types and tickets, with check-in at the door |
 
 ## Words
@@ -64,11 +66,15 @@ the sidebar with its settings link, then the places across the business. The own
 
 - **Today** (the landing place, first across the top, with the count of what waits for review):
   today's page with its checklists, tasks, approvals ("Waiting for you") and the desk.
-- **Classes**: Timetable (the Bookings pack's staff week, `bookings/timetable`; a class opens its
-  class list; Book someone in), Bookings, Appointments, Weekly classes, Equipment (the register and
-  faults); Class settings.
+- **Classes**: Timetable (the Bookings pack's staff week, `bookings/timetable`; a class opens a
+  small card with its coach and bookings, and "Open class" its class list in a panel beside the
+  week; Book someone in), Bookings, Appointments, Weekly classes ("New weekly class" takes
+  a row for each time, each with its own days), Equipment (the register and faults); Class settings.
 - **Programs**: Programs (the Programs pack's builder, `programs/builder`: the list, and a
   program opens in it to be edited where it stands; there is no generic list of programs), the
+  Plan (`programs/plan`, stage 100: the classes' programs along the weeks, with "Next program" where
+  a class's last one ends), the Library (`programs/library`, stage 100: blocks and sessions saved
+  to add to any program from the builder's Add box; a block is made there), the
   exercise bank, who has what, and Progressions (their list until the library screen is drawn;
   each person's levels and level changes are left out of the menu, and so are the gym's phases and
   saved warm-ups, kept in the class program builder). The builder is "the sheet" (the owner,
@@ -152,7 +158,9 @@ The reasons are written elsewhere; read them, do not copy them here.
   program library and linked copies.
 - [ADR 1290](../../docs/adr/1290-class-programs-follow-the-timetable.md): a class program's
   sessions are numbered 1, 2, 3 (no weekday); each class in the timetable runs one of them, set on
-  its series, and a class type runs a queue of programs from a start week.
+  its series, and a class type runs a queue of programs from a start week. Amended 2026-12-22
+  (issue #909): a member reads the weekly class of a class they booked and its session number,
+  nothing else of it (ADR 0402 amended), so their class shows its own session, not the week's.
 - [ADR 1300](../../docs/adr/1300-the-class-program-builder.md): the class program builder: the
   gym's phases (Base, Build, Peak, Deload, Test), kinds of block, the set table, a coach's note no
   member sees, saved warm-ups.
@@ -164,6 +172,10 @@ The reasons are written elsewhere; read them, do not copy them here.
 `product.ts` names what the mockups drew that has nothing behind it yet, and leaves it to stage 80:
 **Overdue** in Payments, **Mine** and **Unassigned** in Inbox, and Reports' own pages.
 
+A gym set up before 2026-12-22 that never chose a time zone counts in UTC until an admin sets one
+in Settings → General: nothing asks for it yet (the app asks only while setup is open). A bespoke
+copy (`cos product copy gym`) does not carry `setupRequires` yet.
+
 ## Where things live
 
 - `products/gym/product.ts`: packs, menu, words, theme.
@@ -172,6 +184,11 @@ The reasons are written elsewhere; read them, do not copy them here.
   `equipment:location-from-place`, which carries each item's old free-text place into its
   Location (Equipment 0.2.0, `fieldOptions.carry`) once. An equipment item's **Location** is a
   pick-or-add list (the owner, 2026-12-11): never call it a place, which is a menu section.
+- `setupRequires: ["timezone"]` in `product.ts` (the owner, 2026-12-22): the gym's time zone is
+  chosen before setup closes. The setup wizard offers the device's zone on its Organisation step
+  and has no Skip until a zone is chosen; the host refuses `setup.finish` until then. Everything
+  that counts "today" for a gym (Programs for staff, coaches, members and the wall screens) reads
+  that one zone (`settings.timezone`).
 - `products/gym/demo/`: the demo gym (its class program and client programs in `training.ts`).
 - `products/gym/scenarios/`: scenario tests.
 - `products/released.json`: the release's packs per product; a pack a product drops is retired here.

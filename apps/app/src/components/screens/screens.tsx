@@ -10,10 +10,11 @@
 // id and its links (where its pack's screens and a record's page are, stage 96 step 7). Each screen is wrapped in an error boundary, so one that throws leaves the shell standing.
 // When a screen closes, everything its client read or sent is forgotten (`forgetScreen`).
 
-import { OWN_HEADER, SCREEN_WIDTHS, SCREENS } from "virtual:cos-screens";
+import { OWN_HEADER, SCREEN_BLOCKS, SCREEN_WIDTHS, SCREENS } from "virtual:cos-screens";
 import type { HookCalls, ScreenLinks } from "@composable-os/client";
 import type { PageWidth } from "@composable-os/ui/components/page-layout";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { named } from "@composable-os/ui/lib/cos-name";
 import {
   type QueryClient,
   queryOptions,
@@ -404,7 +405,11 @@ function PackScreenView({
   props.texts = textsHooks;
   return (
     <ScreenBoundary label={screen.label}>
-      <div data-screen={scope} {...pointAt({ kind: "block", block: scope, label: screen.label })}>
+      <div
+        data-screen={scope}
+        {...named("block", SCREEN_BLOCKS[scope] ?? scope)}
+        {...pointAt({ kind: "block", block: scope, label: screen.label })}
+      >
         <Screen {...props} />
       </div>
     </ScreenBoundary>

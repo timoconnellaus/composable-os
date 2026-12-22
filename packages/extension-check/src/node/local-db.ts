@@ -59,7 +59,7 @@ async function load<T>(name: string, importer: () => Promise<T>): Promise<T> {
 
 /**
  * The core schema on Postgres in PGlite, in memory: the baseline in `postgresDir` (tables, seed
- * rows, search, views, triggers), built in transactions of 40 statements as a client's schema is,
+ * rows, search, views, triggers) and the migrations after it, built in transactions of 40 statements as a client's schema is,
  * and the host's handle (`createPostgresCrmDb`) on it, so a batch is one unit under the client's
  * lock with its path set, as on Neon. PGlite is one connection: the pool holds one.
  */
@@ -70,7 +70,7 @@ export async function createLocalPostgresDb(postgresDir: string): Promise<LocalD
     () => import("@electric-sql/pglite-socket"),
   );
   const handle = await import("@composable-os/db/postgres");
-  const { baselineFrom } = await import("@composable-os/db/postgres-files");
+  const { baselineFrom, migrationsFrom } = await import("@composable-os/db/postgres-files");
   const pglite = await PGlite.create();
   const server = new PGLiteSocketServer({ db: pglite, host: "127.0.0.1", port: 0 });
   await server.start();
@@ -87,7 +87,13 @@ export async function createLocalPostgresDb(postgresDir: string): Promise<LocalD
     const client = await pool.connect();
     try {
       await client.query(`CREATE SCHEMA "${LOCAL_SCHEMA}"`);
-      const statements = baselineFrom(baselineFiles(postgresDir)).statements;
+      // The baseline, then the migrations after it (postgres/migrations/), as a client's schema
+      // has them once `cos client add` has run.
+      const files = baselineFiles(postgresDir);
+      const statements = [
+        ...baselineFrom(files).statements,
+        ...migrationsFrom(files).flatMap((m) => m.queries),
+      ];
       const path = `SET LOCAL search_path TO "${LOCAL_SCHEMA}", ${handle.EXTENSIONS_SCHEMA}`;
       for (let i = 0; i < statements.length; i += 40) {
         await client.query(["BEGIN", path, ...statements.slice(i, i + 40), "COMMIT"].join(";\n"));

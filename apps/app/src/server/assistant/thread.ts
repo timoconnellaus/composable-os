@@ -124,6 +124,7 @@ import { approvalExpiryDays } from "../approval-expiry.ts";
 import { blobStoreFor, integrationRuntimeFor } from "../integrations.ts";
 import type { LiveServerSocket } from "../live/upgrade.ts";
 import type { McpCaller } from "../mcp/tools.ts";
+import { mediaStoreFor } from "../media.ts";
 import {
   agentJobsFor,
   automationWiring,
@@ -1273,11 +1274,14 @@ export class AssistantThread {
     const extensionHost = extensionHostFor(env);
     const integrations = integrationRuntimeFor(env);
     const blobs = blobStoreFor(env);
+    // Record files' storage: `file.read`, a review picture on a test environment (ADR 0834).
+    const media = mediaStoreFor(env);
     const db = turn?.db ?? env.DB;
     const agentJobs = agentJobsFor(env);
     const context: InvocationContext = {
       ...(integrations ? { integrations } : {}),
       ...(blobs ? { blobs } : {}),
+      ...(media ? { media } : {}),
       actor: "assistant",
       user,
       // The thread is the assistant's MCP session: its pending actions group in its change set,
