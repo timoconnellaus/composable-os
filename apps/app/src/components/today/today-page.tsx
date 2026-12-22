@@ -12,7 +12,7 @@ import { Button } from "@composable-os/ui/components/button";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Link } from "@tanstack/react-router";
 import { CheckCheckIcon } from "lucide-react";
-import { useMyPlaces } from "#/lib/places";
+import { todayScreenRefs, useMyPlaces } from "#/lib/places";
 import { useOp } from "#/lib/query";
 import { AwaitingReview, useAwaitingReview } from "../approvals/awaiting-review.tsx";
 import { EmptyState, ErrorState } from "../empty-state.tsx";
@@ -43,14 +43,8 @@ function useToday() {
 function useTodayScreens() {
   const places = useMyPlaces();
   const mine = useMyScreens();
-  const parts =
-    (places.data?.places ?? [])
-      .flatMap((place) => place.tabs)
-      .find((tab) => tab.parts.some((part) => part.kind === "core" && part.ref === "today"))
-      ?.parts ?? [];
-  const screens = parts
-    .filter((part) => part.kind === "screen")
-    .map((part) => mine.data?.screens.find((s) => `${s.pack}/${s.key}` === part.ref))
+  const screens = todayScreenRefs(places.data?.places ?? [])
+    .map((ref) => mine.data?.screens.find((s) => `${s.pack}/${s.key}` === ref))
     .filter((s): s is MyScreen => s !== undefined && isBuiltScreen(s.pack, s.key));
   return { screens, isPending: places.isPending || mine.isPending };
 }

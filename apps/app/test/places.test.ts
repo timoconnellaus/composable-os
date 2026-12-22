@@ -3,7 +3,13 @@
 import { NEUTRAL_PLACE_ICONS } from "@composable-os/core";
 import { PRODUCTS } from "@composable-os/products/built";
 import { describe, expect, it } from "vitest";
-import { PLACE_ICONS, type Place, placeCommands, whereIs } from "../src/lib/places.ts";
+import {
+  PLACE_ICONS,
+  type Place,
+  placeCommands,
+  todayScreenRefs,
+  whereIs,
+} from "../src/lib/places.ts";
 
 const part = (ref: string, route: string) => ({ kind: "list" as const, ref, label: ref, route });
 const PLACES: Place[] = [
@@ -169,5 +175,39 @@ describe("placeCommands (the palette, step 7)", () => {
     const coach = placeCommands({ places: [PLACES[0] as Place], settings: [] });
     expect(coach.map((c) => c.id)).toEqual(["place:today"]);
     expect(find(coach, "members")).toEqual([]);
+  });
+});
+
+describe("the pack screens on Today's page (ADR 1410)", () => {
+  const core = { kind: "core" as const, ref: "today", label: "Today", route: "/" };
+  const screen = (ref: string) => ({
+    kind: "screen" as const,
+    ref,
+    label: ref,
+    route: `/s/${ref}`,
+  });
+  const today = (parts: Place["tabs"][number]["parts"]): Place[] => [
+    {
+      key: "home",
+      label: "Home",
+      icon: "sun",
+      group: null,
+      tabs: [
+        { key: "tasks", label: "Tasks", parts: [screen("tasks/mine")], keywords: [] },
+        { key: "today", label: "Today", parts, keywords: [] },
+      ],
+    },
+  ];
+
+  it("are the screen parts of the tab holding Today's page, in the host's order", () => {
+    expect(
+      todayScreenRefs(today([core, screen("bookings/today"), screen("dailychecks/today")])),
+    ).toEqual(["bookings/today", "dailychecks/today"]);
+    expect(todayScreenRefs(today([core]))).toEqual([]);
+  });
+
+  it("are none for a person whose menu has no Today's page", () => {
+    expect(todayScreenRefs(PLACES.slice(1))).toEqual([]);
+    expect(todayScreenRefs([])).toEqual([]);
   });
 });
