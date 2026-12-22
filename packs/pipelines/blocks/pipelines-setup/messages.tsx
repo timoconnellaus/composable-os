@@ -4,8 +4,12 @@
 //
 // The host holds each setting and applies it when a text is due (`followUp.settings.*`); only an
 // admin, and only a person, changes one.
-import { type PipelinesHooks, refusalOf } from "@composable-os/pack-pipelines/client";
-import { type ReactNode, useState } from "react";
+import {
+  OFFERS_QUESTION,
+  type PipelinesHooks,
+  refusalOf,
+} from "@composable-os/pack-pipelines/client";
+import { type ReactNode, useId, useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,15 +20,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "../ui-alert-dialog/alert-dialog.tsx";
-import { FieldError } from "../ui-field/field.tsx";
+import { Button } from "../ui-button/button.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { SelectItem } from "../ui-select/select.tsx";
 import { SettingSentence } from "../ui-setting-sentence/setting-sentence.tsx";
+import { Textarea } from "../ui-textarea/textarea.tsx";
 
 type Hooks = Pick<PipelinesHooks, "useFollowUpSettings" | "useUpdateFollowUpSettings">;
-
-/** The offers question every form and every staff member asks, in the same words. */
-export const OFFERS_QUESTION = "Want free trials and offers by text?";
 
 export function MessageSettings({
   pipelines,
@@ -39,12 +42,22 @@ export function MessageSettings({
   const update = pipelines.useUpdateFollowUpSettings();
   const [asking, setAsking] = useState<"sendOnOwn" | "termsCount" | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
+  // The line in the terms, as typed; null until it is touched, when the saved one shows.
+  const [typed, setTyped] = useState<string | null>(null);
+  const [lineMissing, setLineMissing] = useState(false);
+  const lineId = useId();
 
-  async function change(input: { sendOnOwn?: boolean; weekLimit?: number; termsCount?: boolean }) {
+  async function change(input: {
+    sendOnOwn?: boolean;
+    weekLimit?: number;
+    termsCount?: boolean;
+    termsLine?: string;
+  }) {
     setRefused(null);
     try {
       await update.mutateAsync(input);
       await settings.refetch?.();
+      if (input.termsLine !== undefined) setTyped(null);
     } catch (error) {
       setRefused(
         refusalOf(error)?.code === "forbidden"
@@ -55,6 +68,7 @@ export function MessageSettings({
   }
 
   const data = settings.data;
+  const line = (typed ?? data?.termsLine ?? "").trim();
   return (
     <div className="flex flex-col">
       <PageHeader title="Messages" back={back} tabs={tabs} />
@@ -119,10 +133,39 @@ export function MessageSettings({
                   checked: data.termsCount,
                   disabled: update.isPending,
                   "aria-label": "Accepting the terms counts as a yes",
-                  onCheckedChange: (on: boolean) =>
-                    on ? setAsking("termsCount") : void change({ termsCount: false }),
+                  onCheckedChange: (on: boolean) => {
+                    if (!on) return void change({ termsCount: false });
+                    setLineMissing(!line);
+                    if (line) setAsking("termsCount");
+                  },
                 }}
               />
+              <Field>
+                <FieldLabel htmlFor={lineId}>The line in your terms that says so</FieldLabel>
+                <Textarea
+                  id={lineId}
+                  rows={2}
+                  maxLength={500}
+                  value={typed ?? data.termsLine}
+                  aria-invalid={lineMissing}
+                  onChange={(e) => {
+                    setTyped(e.target.value);
+                    setLineMissing(false);
+                  }}
+                />
+                {lineMissing && <FieldError>Add the line from your terms</FieldError>}
+              </Field>
+              {data.termsCount && typed !== null && line !== data.termsLine && (
+                <div>
+                  <Button
+                    size="sm"
+                    disabled={update.isPending}
+                    onClick={() => (line ? void change({ termsLine: line }) : setLineMissing(true))}
+                  >
+                    Save
+                  </Button>
+                </div>
+              )}
             </section>
           </>
         )}
@@ -149,7 +192,8 @@ export function MessageSettings({
               onClick={() => {
                 const what = asking;
                 setAsking(null);
-                if (what) void change({ [what]: true });
+                if (what === "termsCount") void change({ termsCount: true, termsLine: line });
+                else if (what) void change({ sendOnOwn: true });
               }}
             >
               {asking === "termsCount" ? "Switch on" : "Send by themselves"}

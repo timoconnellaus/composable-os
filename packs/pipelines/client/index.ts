@@ -77,6 +77,25 @@ export interface FollowUpSettings {
   sendOnOwn: boolean;
   weekLimit: number;
   termsCount: boolean;
+  /** The line in the business's terms that says so. */
+  termsLine: string;
+}
+
+/** The offers question every form and every staff member asks, in the same words. */
+export const OFFERS_QUESTION = "Want free trials and offers by text?";
+
+/** A person's answer to offers by text, as the register holds it. */
+export interface OffersAnswer {
+  personId: string;
+  /** Null: nobody has asked, which counts as no. */
+  answer: "yes" | "no" | null;
+  how: string | null;
+  /** Where it came from, in words. */
+  from: string | null;
+  at: string | null;
+  wording: string | null;
+  /** Their number asked for no texts at all. */
+  stopped: boolean;
 }
 
 export interface StaffUser {
@@ -100,6 +119,22 @@ export type PipelinesOperations = {
     kind: "query";
     input: { fields?: string[]; limit?: number };
     output: { items: StaffUser[]; nextCursor: string | null };
+  };
+  "contact.offers": {
+    kind: "query";
+    input: { personIds: string[]; stops?: boolean };
+    output: { items: OffersAnswer[] };
+  };
+  "person.contact.record": {
+    kind: "mutation";
+    input: {
+      personId: string;
+      choices: { scope: "news_and_offers"; channel: "text"; value: "yes" | "no" }[];
+      how: "staff_on_request";
+      reason: string;
+      wording: string;
+    };
+    output: unknown;
   };
   "followUp.list": {
     kind: "query";
@@ -237,6 +272,8 @@ export const PIPELINES_HOOKS_CALL = {
   useLogContact: ["x.pipelines.contactLog"],
   useSavePipeline: ["x.pipelines.pipelineSave"],
   useSaveSource: ["x.pipelines.sourceSave"],
+  useOffers: ["contact.offers"],
+  useRecordOffers: ["person.contact.record"],
   useFollowUps: ["followUp.list"],
   useSkipFollowUp: ["followUp.skip"],
   useStopFollowUps: ["followUp.stopGroup"],
@@ -265,6 +302,12 @@ function allPipelinesHooks({ useQuery, useMutation }: React, api: PipelinesClien
     useLogContact: () => useMutation(api.mutation("x.pipelines.contactLog")),
     useSavePipeline: () => useMutation(api.mutation("x.pipelines.pipelineSave")),
     useSaveSource: () => useMutation(api.mutation("x.pipelines.sourceSave")),
+    useOffers: (personId: string | null) =>
+      useQuery({
+        ...api.query("contact.offers", { personIds: personId ? [personId] : [], stops: true }),
+        enabled: !!personId,
+      }),
+    useRecordOffers: () => useMutation(api.mutation("person.contact.record")),
     useFollowUps: (
       input: { tab?: "coming" | "sent" | "not_sent"; group?: string; limit?: number },
       enabled = true,
@@ -296,3 +339,12 @@ export function createPipelinesHooks<C extends ClientHolding>(react: React, clie
 }
 
 export type PipelinesHooks = ReturnType<typeof allPipelinesHooks>;
+
+/** What staff record when a person answers the offers question in front of them. */
+export const offersRecord = (personId: string, value: "yes" | "no") => ({
+  personId,
+  choices: [{ scope: "news_and_offers" as const, channel: "text" as const, value }],
+  how: "staff_on_request" as const,
+  reason: "Asked by staff",
+  wording: OFFERS_QUESTION,
+});

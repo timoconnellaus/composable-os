@@ -3,6 +3,8 @@
 // (`x.pipelines.cardAdd`); when it may be, the people it may be are shown and staff choose.
 import {
   type NewEnquiry,
+  OFFERS_QUESTION,
+  offersRecord,
   type PipelinesHooks,
   possibleDuplicates,
   refusalOf,
@@ -20,8 +22,9 @@ import {
   SelectValue,
 } from "../ui-select/select.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
+import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 
-type Hooks = Pick<PipelinesHooks, "useSources" | "useAddCard">;
+type Hooks = Pick<PipelinesHooks, "useSources" | "useAddCard" | "useRecordOffers">;
 
 function Asked({
   label,
@@ -46,7 +49,6 @@ export function EnquirySheet({
   pipelines,
   pipelineId,
   firstStep,
-  extra,
   onClose,
   onAdded,
 }: {
@@ -54,13 +56,13 @@ export function EnquirySheet({
   pipelineId: string;
   /** The step a new enquiry starts on, for the button. */
   firstStep: string;
-  /** More to ask, under the contact details (the offers question). Told the person once added. */
-  extra?: { fields: ReactNode; onAdded: (personId: string) => Promise<void> } | undefined;
   onClose: () => void;
   onAdded: (words: string) => void;
 }) {
   const sources = pipelines.useSources();
   const add = pipelines.useAddCard();
+  const record = pipelines.useRecordOffers();
+  const [offers, setOffers] = useState<"yes" | "no" | "">("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [mobile, setMobile] = useState("");
@@ -105,7 +107,8 @@ export function EnquirySheet({
     };
     try {
       const done = await add.mutateAsync(input);
-      await extra?.onAdded(done.personId);
+      // The card is added either way; an answer that could not be kept is asked again on the card.
+      if (offers) await record.mutateAsync(offersRecord(done.personId, offers)).catch(() => null);
       const who = "personId" in as ? (maybe.find((p) => p.id === as.personId)?.name ?? name) : name;
       onAdded(
         done.cardCreated
@@ -220,7 +223,19 @@ export function EnquirySheet({
               autoComplete="off"
             />
           </Asked>
-          {extra?.fields}
+          <Asked label={`Ask: “${OFFERS_QUESTION}”`} need="optional">
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              aria-label="Offers by text"
+              value={offers || "none"}
+              onValueChange={(next) => setOffers(next === "yes" || next === "no" ? next : "")}
+            >
+              <ToggleGroupItem value="yes">Yes please</ToggleGroupItem>
+              <ToggleGroupItem value="no">No thanks</ToggleGroupItem>
+              <ToggleGroupItem value="none">Not asked</ToggleGroupItem>
+            </ToggleGroup>
+          </Asked>
           <Asked label="Source" need="required">
             <Select value={sourceId} onValueChange={setSourceId}>
               <SelectTrigger className="w-full">

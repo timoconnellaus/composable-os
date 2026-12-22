@@ -2338,7 +2338,8 @@ export interface CoreContactChoiceTable {
     | "stop_reply"
     | "start_reply"
     | "import"
-    | "merge";
+    | "merge"
+    | "terms";
   by_id: string | null;
   reason: string | null;
   wording: string | null;

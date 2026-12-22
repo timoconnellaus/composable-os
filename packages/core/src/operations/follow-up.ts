@@ -593,6 +593,7 @@ const settingsOutput = z.object({
     .int()
     .describe("The most texts a week one person gets from follow-ups and campaigns"),
   termsCount: z.boolean().describe("Accepted terms count as a yes to offers by text"),
+  termsLine: z.string().describe("The line in the business's terms that says so"),
 });
 
 export const followUpSettingsGet = defineOperation({
@@ -617,13 +618,20 @@ export const followUpSettingsUpdate = defineOperation({
     "Changes how follow-ups and campaigns send: sendOnOwn (follow-up texts go when due, with " +
     "nobody pressing Send), weekLimit (1, 2 or 3 texts a week to one person, never more) and " +
     "termsCount (accepted terms count as a yes to offers by text: get legal advice first; a no " +
-    "or a STOP always beats the terms). Only what you pass changes. Admins only, and only a " +
+    "or a STOP always beats the terms; it needs termsLine, the line in the terms that says " +
+    "so). Only what you pass changes. Admins only, and only a " +
     "person can call it.",
   input: z
     .object({
       sendOnOwn: z.boolean().optional(),
       weekLimit: z.number().int().min(1).max(OUTREACH_WEEK_MAX).optional(),
       termsCount: z.boolean().optional(),
+      termsLine: z
+        .string()
+        .trim()
+        .max(500)
+        .optional()
+        .describe("The line in the terms: kept as the words of every yes that comes from them"),
     })
     .strict(),
   output: settingsOutput,
@@ -640,7 +648,13 @@ export const followUpSettingsUpdate = defineOperation({
       sendOnOwn: input.sendOnOwn ?? previous.sendOnOwn,
       weekLimit: input.weekLimit ?? previous.weekLimit,
       termsCount: input.termsCount ?? previous.termsCount,
+      termsLine: input.termsLine ?? previous.termsLine,
     });
+    if (next.termsCount && !next.termsLine) {
+      throw new ValidationError("Write the line in your terms that says so", {
+        field: "termsLine",
+      });
+    }
     const value = JSON.stringify(next);
     ctx.write(
       ctx.db

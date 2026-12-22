@@ -20,6 +20,7 @@ import {
   invoke,
   invokeByName,
   outreachRoom,
+  recordFromTerms,
   recordSentText,
   runFollowUpsDue,
 } from "../src/index.ts";
@@ -640,6 +641,110 @@ describe("staff", () => {
       segments: 1,
       tooLong: false,
       missing: [],
+    });
+  });
+});
+
+describe("offers by text", () => {
+  const LINE = "By joining you agree to get offers by text.";
+  const terms = (on: boolean) =>
+    invoke(
+      "followUp.settings.update",
+      on ? { termsCount: true, termsLine: LINE } : { termsCount: false },
+      context(admin),
+    );
+  const accept = async (personId: string) => {
+    const settings = await invoke("followUp.settings.get", {}, context(admin));
+    const statement = await recordFromTerms(db.query, {
+      personId,
+      at: MIDDAY,
+      termsCount: settings.termsCount,
+      line: settings.termsLine,
+    });
+    if (statement) await statement.execute();
+    return Boolean(statement);
+  };
+  const offers = async (personId: string) =>
+    (await invoke("contact.offers", { personIds: [personId], stops: true }, context(member)))
+      .items[0];
+
+  it("accepted terms count only when the business says so, with its line", async () => {
+    expect(
+      await refusal(invoke("followUp.settings.update", { termsCount: true }, context(admin))),
+    ).toMatchObject({ code: "invalid_input" });
+    const p = await person();
+    expect(await accept(p.id)).toBe(false);
+    expect(await offers(p.id)).toMatchObject({ answer: null, from: null, stopped: false });
+    await terms(true);
+    expect(await accept(p.id)).toBe(true);
+    expect(await offers(p.id)).toMatchObject({
+      answer: "yes",
+      how: "terms",
+      from: "Accepted terms",
+      wording: LINE,
+    });
+    await terms(false);
+  });
+
+  it("a no always beats the terms, and a yes the person gave stands", async () => {
+    await terms(true);
+    const no = await person();
+    const yes = await person();
+    await sayYes(no.id, "no");
+    await sayYes(yes.id);
+    expect(await accept(no.id)).toBe(false);
+    expect(await accept(yes.id)).toBe(false);
+    expect(await offers(no.id)).toMatchObject({ answer: "no", how: "staff_on_request" });
+    expect(await offers(yes.id)).toMatchObject({ answer: "yes", how: "staff_on_request" });
+    expect((await offers(yes.id))?.from).toMatch(/^Asked by /);
+    await terms(false);
+  });
+
+  it("a yes from terms sends a later text only while the setting is on", async () => {
+    await sendOnOwn(true);
+    await terms(true);
+    const key = await plan([TEXT_2D]);
+    const p = await person();
+    expect(await accept(p.id)).toBe(true);
+    await terms(false);
+    const off = group();
+    await start(key, off, p.id);
+    expect(await run(later(2881))).toMatchObject({ sent: 0, notSent: 1 });
+    expect(
+      (await invoke("followUp.list", { tab: "not_sent", group: off }, context(member))).items,
+    ).toMatchObject([{ reason: "no_consent" }]);
+    await terms(true);
+    const on = group();
+    await start(key, on, p.id, later(3000));
+    expect(await run(later(3000 + 2881))).toMatchObject({ sent: 1 });
+    await terms(false);
+  });
+
+  it("is read by people only, and never across two businesses", async () => {
+    const p = await person();
+    await sayYes(p.id);
+    expect(
+      await refusal(
+        invoke(
+          "contact.offers",
+          { personIds: [p.id] },
+          context(member, { actor: "assistant", origin: { surface: "assistant" } }),
+        ),
+      ),
+    ).toBeTruthy();
+    const otherAdmin = await otherClient();
+    await asOtherClient(async () => {
+      const theirs = await invoke(
+        "contact.offers",
+        { personIds: [p.id] },
+        {
+          actor: "human" as const,
+          user: otherAdmin,
+          origin: { surface: "ui" as const },
+          db: otherDb,
+        },
+      );
+      expect(theirs.items).toEqual([]);
     });
   });
 });

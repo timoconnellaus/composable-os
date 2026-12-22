@@ -5220,6 +5220,11 @@
                           "def": "map",
                           "optional": true,
                           "type": "use"
+                        },
+                        "offers": {
+                          "description": "The person's yes or no to offers by text: the host keeps it on the consent register with the question's words. The question is required, and a form has one at most",
+                          "optional": true,
+                          "type": "boolean"
                         }
                       },
                       "type": "object"

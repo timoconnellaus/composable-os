@@ -178,7 +178,7 @@ Working in parallel).
 
 - **Step 5** — built — branch `timoconnellaus/gym-crm-build` — Pipeline set-up (`packs/pipelines/blocks/pipelines-setup`): the pipelines, a new one from a starter (its follow-ups saved with it) or blank, steps and endings with what moves a card to each, who new cards go to, the follow-ups on each step with the message writer and the text as a person gets it, whether a reply stops them, quiet days, the sources with where new people start, how messages go out (send by themselves, the weekly limit, the terms switch), and Follow-ups coming up, sent and not sent. Reached from a board (see Deviations)
 
-- **Step 6** — not built — needs: step 2 — Offers by text
+- **Step 6** — built — branch `timoconnellaus/gym-crm-build` — Offers by text: a form's yes/no question marked `offers` (always answered, once a form, never anonymous) is kept on the consent register with its words; staff record an answer on a card or with a new enquiry; `contact.offers` reads each person's answer and where it came from. A yes from accepted terms (`recordFromTerms`, how `terms`, migration 1951) is written only while the business's setting is on with the line from its terms, never over an answer already given, and counts only while the setting stays on. The offers answer from an address the host could not confirm as that person's is not kept
 
 - **Step 7** — not built — needs: step 2, step 6 — Campaigns
 

@@ -21,6 +21,7 @@ import { jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { TEXT_MAX_SEGMENTS, textSegments, wrapText } from "@composable-os/sdk";
 import type { Kysely } from "kysely";
 import { z } from "zod";
+import { offersChoice, offersYesCounts } from "../contact/offers.ts";
 import { newId } from "../ids.ts";
 import type { IntegrationRuntime } from "../integrations/runtime.ts";
 import { invokeByName } from "../invoke.ts";
@@ -99,6 +100,8 @@ export const followUpSettingsSchema = z.object({
   weekLimit: z.number().int().min(1).max(OUTREACH_WEEK_MAX).default(OUTREACH_WEEK_MAX),
   /** Accepted terms count as a yes to offers by text. Off unless a human admin turns it on. */
   termsCount: z.boolean().default(false),
+  /** The line in the business's terms that says so: the words kept with a yes from terms. */
+  termsLine: z.string().trim().max(500).default(""),
 });
 export type FollowUpSettings = z.infer<typeof followUpSettingsSchema>;
 
@@ -479,8 +482,19 @@ export async function followUpDecision(
                 : "no_number";
     return { send: false, reason: why, detail: refusal.detail };
   }
-  if (standing.quietUntil) return { send: false, wait: standing.quietUntil, why: "quiet_hours" };
   const limits = settings ?? (await loadFollowUpSettings(db));
+  // A yes that came from accepted terms counts only while the business says terms count.
+  if (!text.answers && !limits.termsCount) {
+    const choice = await offersChoice(db, text.personId);
+    if (!offersYesCounts(choice, false)) {
+      return {
+        send: false,
+        reason: "no_consent",
+        detail: "their yes came from accepted terms, which do not count as a yes",
+      };
+    }
+  }
+  if (standing.quietUntil) return { send: false, wait: standing.quietUntil, why: "quiet_hours" };
   const room = await outreachRoom(db, text.personId, now, limits.weekLimit);
   if (!room.ok) return { send: false, wait: room.until, why: room.why };
   return { send: true, body, segments, standing };

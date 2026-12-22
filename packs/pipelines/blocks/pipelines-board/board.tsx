@@ -44,6 +44,8 @@ type Hooks = Pick<
   | "useUpdateCard"
   | "useLogContact"
   | "useFollowUps"
+  | "useOffers"
+  | "useRecordOffers"
   | "useSkipFollowUp"
   | "useStopFollowUps"
   | "useSendFollowUp"

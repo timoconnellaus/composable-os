@@ -29239,7 +29239,8 @@
                     "stop_reply",
                     "start_reply",
                     "import",
-                    "merge"
+                    "merge",
+                    "terms"
                   ]
                 },
                 "by": {
@@ -29281,6 +29282,129 @@
           "child",
           "lines",
           "history"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "contact.offers",
+      "description": "Each person's answer to offers by text (the register's news and offers by text): yes, no or not asked (which counts as no), with where it came from, when, who recorded it and the words shown. With `stops`, also whether the person's number asked for no texts at all (a STOP), for up to 20 people. For people only. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personIds": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "stops": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "personIds"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "answer": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "yes",
+                        "no"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "how": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "member",
+                        "staff_on_request",
+                        "staff_from_paper",
+                        "form",
+                        "checkout",
+                        "stop_link",
+                        "stop_reply",
+                        "start_reply",
+                        "import",
+                        "merge",
+                        "terms"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "from": {
+                  "description": "Where it came from, in words",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "wording": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "stopped": {
+                  "type": "boolean",
+                  "description": "Their number asked for no texts (only with `stops`)"
+                }
+              },
+              "required": [
+                "personId",
+                "answer",
+                "how",
+                "from",
+                "at",
+                "wording",
+                "stopped"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
         ],
         "additionalProperties": false
       },
@@ -47932,12 +48056,17 @@
           "termsCount": {
             "type": "boolean",
             "description": "Accepted terms count as a yes to offers by text"
+          },
+          "termsLine": {
+            "type": "string",
+            "description": "The line in the business's terms that says so"
           }
         },
         "required": [
           "sendOnOwn",
           "weekLimit",
-          "termsCount"
+          "termsCount",
+          "termsLine"
         ],
         "additionalProperties": false
       },
@@ -47945,7 +48074,7 @@
     },
     {
       "name": "followUp.settings.update",
-      "description": "Changes how follow-ups and campaigns send: sendOnOwn (follow-up texts go when due, with nobody pressing Send), weekLimit (1, 2 or 3 texts a week to one person, never more) and termsCount (accepted terms count as a yes to offers by text: get legal advice first; a no or a STOP always beats the terms). Only what you pass changes. Admins only, and only a person can call it.",
+      "description": "Changes how follow-ups and campaigns send: sendOnOwn (follow-up texts go when due, with nobody pressing Send), weekLimit (1, 2 or 3 texts a week to one person, never more) and termsCount (accepted terms count as a yes to offers by text: get legal advice first; a no or a STOP always beats the terms; it needs termsLine, the line in the terms that says so). Only what you pass changes. Admins only, and only a person can call it.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -47964,6 +48093,11 @@
           },
           "termsCount": {
             "type": "boolean"
+          },
+          "termsLine": {
+            "description": "The line in the terms: kept as the words of every yes that comes from them",
+            "type": "string",
+            "maxLength": 500
           }
         },
         "additionalProperties": false
@@ -47984,12 +48118,17 @@
           "termsCount": {
             "type": "boolean",
             "description": "Accepted terms count as a yes to offers by text"
+          },
+          "termsLine": {
+            "type": "string",
+            "description": "The line in the business's terms that says so"
           }
         },
         "required": [
           "sendOnOwn",
           "weekLimit",
-          "termsCount"
+          "termsCount",
+          "termsLine"
         ],
         "additionalProperties": false
       },
