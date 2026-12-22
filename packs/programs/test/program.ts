@@ -1,23 +1,23 @@
 // A class program as data, in the shape a coach's document has (written for these tests): a
-// warm-up with words and an exercise, a block of "Approx 4-7 rounds", items labelled as written
+// warm-up with words and an exercise, a block of "About 3-5 rounds", items labelled as written
 // (B1, B3, B4), an item with five levels, levels of two exercises together and two alternatives, an
 // item with an exercise for everyone beside its levels, tempos, a hold, notes for coaches and
 // notes shown to members. `BANK` is the exercise bank it names.
 import type { ProgramData } from "../program-data.ts";
 
 export const BANK = [
-  { id: "rec_ex0", name: "L sit", measure: "time" },
-  { id: "rec_ex1", name: "Planche lean", measure: "reps" },
-  { id: "rec_ex2", name: "Pike push throughs", measure: "reps" },
-  { id: "rec_ex3", name: "L-sit walk ups", measure: "reps" },
-  { id: "rec_ex4", name: "Tuck planche", measure: "reps" },
-  { id: "rec_ex5", name: "Ring rows", measure: "weight_reps" },
-  { id: "rec_ex6", name: "Ring push ups", measure: "reps" },
+  { id: "rec_ex0", name: "Wall sit", measure: "time" },
+  { id: "rec_ex1", name: "Calf raise", measure: "reps" },
+  { id: "rec_ex2", name: "Split squats", measure: "reps" },
+  { id: "rec_ex3", name: "Step-ups", measure: "reps" },
+  { id: "rec_ex4", name: "Box jump", measure: "reps" },
+  { id: "rec_ex5", name: "Goblet squat", measure: "weight_reps" },
+  { id: "rec_ex6", name: "Reverse lunge", measure: "reps" },
   { id: "rec_ex7", name: "Hollow hold", measure: "hold" },
-  { id: "rec_ex8", name: "Scap push ups", measure: "reps" },
-  { id: "rec_ex9", name: "Muscle up", measure: "reps" },
+  { id: "rec_ex8", name: "Leg swings", measure: "reps" },
+  { id: "rec_ex9", name: "Pistol squat", measure: "reps" },
   { id: "rec_ex10", name: "Dragon flag", measure: "reps" },
-  { id: "rec_ex11", name: "Straddle planche", measure: "time" },
+  { id: "rec_ex11", name: "Single-leg wall sit", measure: "time" },
 ] as const;
 
 const reps = (n: number, count: number, more: Record<string, unknown> = {}) =>
@@ -26,8 +26,7 @@ const reps = (n: number, count: number, more: Record<string, unknown> = {}) =>
 export const PROGRAM: ProgramData = {
   title: "Strength block",
   kind: "class",
-  guidance:
-    "Reps and tempo are followed literally; rounds are a guide.\nHarder levels need longer rest.",
+  guidance: "Keep to the reps and the tempo; the rounds may vary.\nRest more at the higher levels.",
   weeks: [
     {
       sessions: [
@@ -35,14 +34,14 @@ export const PROGRAM: ProgramData = {
           name: "Monday",
           focus: "Slow, controlled reps",
           warmup: {
-            text: "Wrists, shoulders and a light forward fold\n- Wrist circles",
-            exercises: [{ exercise: "Scap push ups", sets: reps(10, 1) }],
+            text: "Hips, ankles and five easy squats\n- Ankle circles",
+            exercises: [{ exercise: "Leg swings", sets: reps(10, 1) }],
           },
           blocks: [
             {
               label: "A",
               rounds: 4,
-              roundsText: "Approx 4-7 rounds",
+              roundsText: "About 3-5 rounds",
               items: [
                 {
                   label: "A1",
@@ -51,15 +50,15 @@ export const PROGRAM: ProgramData = {
                       level: 1,
                       exercises: [
                         {
-                          exercise: "L sit",
+                          exercise: "Wall sit",
                           sets: Array.from({ length: 4 }, () => ({
                             kind: "time" as const,
                             seconds: 8,
                           })),
-                          note: "8-12 sec, legs as straight as possible",
+                          note: "20-30 sec, knees soft",
                         },
                         {
-                          exercise: "planche lean",
+                          exercise: "calf raise",
                           sets: Array.from({ length: 4 }, () => ({
                             kind: "hold" as const,
                             seconds: 5,
@@ -72,29 +71,27 @@ export const PROGRAM: ProgramData = {
                       level: 3,
                       mode: "alternatives",
                       exercises: [
-                        { exercise: "Pike push throughs", sets: reps(3, 4, { tempo: "32X3" }) },
-                        { exercise: "L-sit walk ups", sets: reps(3, 4) },
+                        { exercise: "Split squats", sets: reps(3, 4, { tempo: "31X2" }) },
+                        { exercise: "Step-ups", sets: reps(3, 4) },
                       ],
                     },
                     {
                       level: 5,
-                      exercises: [
-                        { exercise: "Tuck planche", sets: reps(3, 4, { tempo: "32X3" }) },
-                      ],
+                      exercises: [{ exercise: "Box jump", sets: reps(3, 4, { tempo: "31X2" }) }],
                     },
                   ],
                   notes: [
-                    { text: "L sit to planche", members: true },
-                    { text: "if this is too hard they can do L-sit walk ups" },
+                    { text: "Squat to lunge", members: true },
+                    { text: "swap to step-ups when the split squat hurts a knee" },
                     { text: "Breathe out on the press", members: true },
                   ],
                 },
                 {
                   label: "A2",
                   exercises: [
-                    { exercise: "Ring rows", sets: reps(5, 4, { tempo: "5050", rpe: 7 }) },
+                    { exercise: "Goblet squat", sets: reps(5, 4, { tempo: "4040", rpe: 7 }) },
                   ],
-                  notes: [{ text: "elevate the feet to make it harder" }],
+                  notes: [{ text: "hold a heavier bell to make it harder" }],
                 },
               ],
             },
@@ -105,7 +102,7 @@ export const PROGRAM: ProgramData = {
                 {
                   label: "B1",
                   exercises: [
-                    { exercise: "Ring push ups", sets: reps(8, 3, { repsMax: 12, rest: 90 }) },
+                    { exercise: "Reverse lunge", sets: reps(8, 3, { repsMax: 12, rest: 90 }) },
                   ],
                 },
                 {
@@ -120,15 +117,15 @@ export const PROGRAM: ProgramData = {
                     },
                   ],
                   levels: [
-                    { level: 1, exercises: [{ exercise: "Ring rows", sets: reps(5, 3) }] },
+                    { level: 1, exercises: [{ exercise: "Goblet squat", sets: reps(5, 3) }] },
                     { level: 2, exercises: [{ exercise: "Dragon flag", sets: reps(3, 3) }] },
-                    { level: 3, exercises: [{ exercise: "Muscle up", sets: reps(1, 3) }] },
-                    { level: 4, exercises: [{ exercise: "Tuck planche", sets: reps(3, 3) }] },
+                    { level: 3, exercises: [{ exercise: "Pistol squat", sets: reps(1, 3) }] },
+                    { level: 4, exercises: [{ exercise: "Box jump", sets: reps(3, 3) }] },
                     {
                       level: 5,
                       exercises: [
                         {
-                          exercise: "Straddle planche",
+                          exercise: "Single-leg wall sit",
                           sets: Array.from({ length: 3 }, () => ({
                             kind: "time" as const,
                             seconds: 5,
@@ -151,9 +148,7 @@ export const PROGRAM: ProgramData = {
             {
               label: "A",
               rounds: 2,
-              items: [
-                { label: "A1", exercises: [{ exercise: "Pike push throughs", sets: reps(5, 2) }] },
-              ],
+              items: [{ label: "A1", exercises: [{ exercise: "Split squats", sets: reps(5, 2) }] }],
             },
           ],
         },

@@ -2430,7 +2430,7 @@ export const programSave = defineTool({
     "weeks; a later week of a phase may repeat its first) and weeks of sessions, numbered by " +
     "their order (an optional name, a focus, a warm-up or a saved one; a client program may give " +
     "a day 1 to 7, a class program never), blocks (A, B, … with a kind and its settings, or " +
-    "rounds as a number and as words such as 'Approx 4-7 rounds') and items (labels as written, " +
+    "rounds as a number and as words such as 'About 3-5 rounds') and items (labels as written, " +
     "A1, B3). An item has exercises for everyone, up to five levels (a level is one exercise, or " +
     "two or three done together or as alternatives), both, or a progression. Each exercise is a " +
     "bank exercise by id or exact name, with one entry per set (reps with a range, time, holds, " +
@@ -2627,9 +2627,7 @@ export const PROGRAMS_SCREEN = "programs:screen";
 
 const laneExerciseOut = z.object({
   name: z.string(),
-  rx: z
-    .string()
-    .describe("The target, tidied for the wall: 8–12 sec · legs as straight as possible"),
+  rx: z.string().describe("The target, tidied for the wall: 20–30 sec · knees soft"),
   tempo: z.string(),
   note: z.string(),
 });
@@ -2655,8 +2653,8 @@ const laneMovement = z.object({
 const screenPage = z.object({
   label: z.string().describe("Warm-up, or the block's label"),
   warmup: z.boolean(),
-  rounds: z.string().nullable().describe("The rounds as the coach wrote them: Approx 4-7 rounds"),
-  roundsNote: z.string().nullable().describe("What follows the rounds: depending on time"),
+  rounds: z.string().nullable().describe("The rounds as the coach wrote them: About 3-5 rounds"),
+  roundsNote: z.string().nullable().describe("What follows the rounds: if time allows"),
   loading: z
     .object({
       title: z.string(),
@@ -2664,7 +2662,7 @@ const screenPage = z.object({
       note: z.string(),
     })
     .nullable()
-    .describe("Loading across rounds, when written as Round 1 = 8 reps, …"),
+    .describe("Loading across rounds, when written as Round 1 = 10 reps, …"),
   loadingText: z.string().nullable().describe("Loading as written, when it is not round by round"),
   text: z.string().nullable().describe("A warm-up's words"),
   drills: z.array(laneExerciseOut).describe("A warm-up's exercises"),

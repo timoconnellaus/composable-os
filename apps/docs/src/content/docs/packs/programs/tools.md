@@ -647,7 +647,7 @@ Add exercises to the bank, or change ones already in it, many at once: what load
 
 ### programSave
 
-Make or change a program from structured data: how an agent loads a coach's program from their document (programs are data; there is no text form). Give the whole program: title, kind (class, client or course), guidance, its phases (the gym's, by name, over runs of weeks; a later week of a phase may repeat its first) and weeks of sessions, numbered by their order (an optional name, a focus, a warm-up or a saved one; a client program may give a day 1 to 7, a class program never), blocks (A, B, … with a kind and its settings, or rounds as a number and as words such as 'Approx 4-7 rounds') and items (labels as written, A1, B3). An item has exercises for everyone, up to five levels (a level is one exercise, or two or three done together or as alternatives), both, or a progression. Each exercise is a bank exercise by id or exact name, with one entry per set (reps with a range, time, holds, a distance or max; % of best, RPE, tempo, rest; load in kilograms, never on a class program), each side, its note (members see it) and a coach's note (they never do). Notes are for coaches only unless marked members: true. A name the bank lacks is a problem, never guessed. With programId it replaces that program; with key it makes one program per key, changed while it holds what was last saved under it, unchanged when the same, and a conflict when edited since. dryRun checks and writes nothing. Always a working copy, which a person publishes. Read it back with x.programs.programGet.
+Make or change a program from structured data: how an agent loads a coach's program from their document (programs are data; there is no text form). Give the whole program: title, kind (class, client or course), guidance, its phases (the gym's, by name, over runs of weeks; a later week of a phase may repeat its first) and weeks of sessions, numbered by their order (an optional name, a focus, a warm-up or a saved one; a client program may give a day 1 to 7, a class program never), blocks (A, B, … with a kind and its settings, or rounds as a number and as words such as 'About 3-5 rounds') and items (labels as written, A1, B3). An item has exercises for everyone, up to five levels (a level is one exercise, or two or three done together or as alternatives), both, or a progression. Each exercise is a bank exercise by id or exact name, with one entry per set (reps with a range, time, holds, a distance or max; % of best, RPE, tempo, rest; load in kilograms, never on a class program), each side, its note (members see it) and a coach's note (they never do). Notes are for coaches only unless marked members: true. A name the bank lacks is a problem, never guessed. With programId it replaces that program; with key it makes one program per key, changed while it holds what was last saved under it, unchanged when the same, and a conflict when edited since. dryRun checks and writes nothing. Always a working copy, which a person publishes. Read it back with x.programs.programGet.
 
 |  |  |
 | --- | --- |
@@ -679,7 +679,7 @@ Make or change a program from structured data: how an agent loads a coach's prog
 | `program.weeks[].sessions[].warmup.exercises` | array of object |   | at most 15 | Bank exercises of the warm-up, with their sets |
 | `program.weeks[].sessions[].warmup.exercises[].exercise` | string | yes | min length 1, max length 200 | The bank exercise: its id, or its exact name in the bank (case and punctuation aside). A name the bank does not have is a problem, never guessed: add the exercise to the bank first (record.create on programs.exercise) or use the bank's name for it |
 | `program.weeks[].sessions[].warmup.exercises[].sets` | array of object | yes | at least 1, at most 12 | One entry per set. An exercise in a block of 4 rounds has four sets: 4 rounds of 8 reps is four of {"kind":"reps","reps":8} |
-| `program.weeks[].sessions[].warmup.exercises[].note` | string |   | min length 1, max length 300 | The coach's words beside the numbers, kept as written and shown to members: legs as straight as possible, a video link |
+| `program.weeks[].sessions[].warmup.exercises[].note` | string |   | min length 1, max length 300 | The coach's words beside the numbers, kept as written and shown to members: knees soft, a video link |
 | `program.weeks[].sessions[].warmup.exercises[].eachSide` | boolean |   |   | Done on each side: 8 each side |
 | `program.weeks[].sessions[].warmup.exercises[].byRound` | boolean |   |   | In a rounds block: one set a round (R1, R2, R3); left out, one set done each round |
 | `program.weeks[].sessions[].warmup.exercises[].coachNote` | string |   | min length 1, max length 600 | For coaches only: never shown to a member or on the TV |
@@ -688,8 +688,8 @@ Make or change a program from structured data: how an agent loads a coach's prog
 | `program.weeks[].sessions[].blocks[].format` | object |   |   | The kind of block and its settings: rounds, everyMinute (EMOM), amrap, intervals (work and rest, Tabata), forTime (optional cap), practice, ladder or deathBy |
 | `program.weeks[].sessions[].blocks[].rounds` | integer |   | ≥ 1, ≤ 50 | The number of rounds when the coach gives one number |
 | `program.weeks[].sessions[].blocks[].name` | string |   | max length 60 | What the block is, beside its letter: Strength, Skill, Core circuit |
-| `program.weeks[].sessions[].blocks[].roundsText` | string |   | min length 1, max length 160 | The rounds as written when they are more than a number (Approx 4-7 rounds, EMOM 10 min); shown to members |
-| `program.weeks[].sessions[].blocks[].loading` | string |   | min length 1, max length 600 | How the load or reps change across the rounds, shown to everyone: Pyramid loading: Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps |
+| `program.weeks[].sessions[].blocks[].roundsText` | string |   | min length 1, max length 160 | The rounds as written when they are more than a number (About 3-5 rounds, EMOM 10 min); shown to members |
+| `program.weeks[].sessions[].blocks[].loading` | string |   | min length 1, max length 600 | How the load or reps change across the rounds, shown to everyone: Wave loading: Round 1 = 10 reps, Round 2 = 6 reps, Round 3 = 4 reps |
 | `program.weeks[].sessions[].blocks[].items` | array of object | yes | at least 1, at most 12 |   |
 | `program.weeks[].sessions[].blocks[].items[].label` | string | yes | min length 1, max length 6 | Its label as written (A1, B3, B4: numbers may skip); unique in its block |
 | `program.weeks[].sessions[].blocks[].items[].exercises` | array of object |   | at least 1, at most 3 | For everyone: one exercise, or two or three done together. Beside levels: what everyone does whatever level they take |
@@ -770,7 +770,7 @@ Read a program as data, in the shape x.programs.programSave takes: its title, ki
 | `program.weeks[].sessions[].warmup.exercises` | array of object |   | at most 15 | Bank exercises of the warm-up, with their sets |
 | `program.weeks[].sessions[].warmup.exercises[].exercise` | string | yes | min length 1, max length 200 | The bank exercise: its id, or its exact name in the bank (case and punctuation aside). A name the bank does not have is a problem, never guessed: add the exercise to the bank first (record.create on programs.exercise) or use the bank's name for it |
 | `program.weeks[].sessions[].warmup.exercises[].sets` | array of object | yes | at least 1, at most 12 | One entry per set. An exercise in a block of 4 rounds has four sets: 4 rounds of 8 reps is four of {"kind":"reps","reps":8} |
-| `program.weeks[].sessions[].warmup.exercises[].note` | string |   | min length 1, max length 300 | The coach's words beside the numbers, kept as written and shown to members: legs as straight as possible, a video link |
+| `program.weeks[].sessions[].warmup.exercises[].note` | string |   | min length 1, max length 300 | The coach's words beside the numbers, kept as written and shown to members: knees soft, a video link |
 | `program.weeks[].sessions[].warmup.exercises[].eachSide` | boolean |   |   | Done on each side: 8 each side |
 | `program.weeks[].sessions[].warmup.exercises[].byRound` | boolean |   |   | In a rounds block: one set a round (R1, R2, R3); left out, one set done each round |
 | `program.weeks[].sessions[].warmup.exercises[].coachNote` | string |   | min length 1, max length 600 | For coaches only: never shown to a member or on the TV |
@@ -779,8 +779,8 @@ Read a program as data, in the shape x.programs.programSave takes: its title, ki
 | `program.weeks[].sessions[].blocks[].format` | object |   |   | The kind of block and its settings: rounds, everyMinute (EMOM), amrap, intervals (work and rest, Tabata), forTime (optional cap), practice, ladder or deathBy |
 | `program.weeks[].sessions[].blocks[].rounds` | integer |   | ≥ 1, ≤ 50 | The number of rounds when the coach gives one number |
 | `program.weeks[].sessions[].blocks[].name` | string |   | max length 60 | What the block is, beside its letter: Strength, Skill, Core circuit |
-| `program.weeks[].sessions[].blocks[].roundsText` | string |   | min length 1, max length 160 | The rounds as written when they are more than a number (Approx 4-7 rounds, EMOM 10 min); shown to members |
-| `program.weeks[].sessions[].blocks[].loading` | string |   | min length 1, max length 600 | How the load or reps change across the rounds, shown to everyone: Pyramid loading: Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps |
+| `program.weeks[].sessions[].blocks[].roundsText` | string |   | min length 1, max length 160 | The rounds as written when they are more than a number (About 3-5 rounds, EMOM 10 min); shown to members |
+| `program.weeks[].sessions[].blocks[].loading` | string |   | min length 1, max length 600 | How the load or reps change across the rounds, shown to everyone: Wave loading: Round 1 = 10 reps, Round 2 = 6 reps, Round 3 = 4 reps |
 | `program.weeks[].sessions[].blocks[].items` | array of object | yes | at least 1, at most 12 |   |
 | `program.weeks[].sessions[].blocks[].items[].label` | string | yes | min length 1, max length 6 | Its label as written (A1, B3, B4: numbers may skip); unique in its block |
 | `program.weeks[].sessions[].blocks[].items[].exercises` | array of object |   | at least 1, at most 3 | For everyone: one exercise, or two or three done together. Beside levels: what everyone does whatever level they take |
@@ -845,9 +845,9 @@ A class's program on a screen on the wall: with no class type, the class types w
 | `session.pages` | array of object | yes |   |   |
 | `session.pages[].label` | string | yes |   | Warm-up, or the block's label |
 | `session.pages[].warmup` | boolean | yes |   |   |
-| `session.pages[].rounds` | string or null | yes |   | The rounds as the coach wrote them: Approx 4-7 rounds |
-| `session.pages[].roundsNote` | string or null | yes |   | What follows the rounds: depending on time |
-| `session.pages[].loading` | object or null | yes |   | Loading across rounds, when written as Round 1 = 8 reps, … |
+| `session.pages[].rounds` | string or null | yes |   | The rounds as the coach wrote them: About 3-5 rounds |
+| `session.pages[].roundsNote` | string or null | yes |   | What follows the rounds: if time allows |
+| `session.pages[].loading` | object or null | yes |   | Loading across rounds, when written as Round 1 = 10 reps, … |
 | `session.pages[].loading.title` | string | yes |   |   |
 | `session.pages[].loading.rounds` | array of object | yes |   |   |
 | `session.pages[].loading.rounds[].round` | number | yes |   |   |
@@ -858,7 +858,7 @@ A class's program on a screen on the wall: with no class type, the class types w
 | `session.pages[].text` | string or null | yes |   | A warm-up's words |
 | `session.pages[].drills` | array of object | yes |   | A warm-up's exercises |
 | `session.pages[].drills[].name` | string | yes |   |   |
-| `session.pages[].drills[].rx` | string | yes |   | The target, tidied for the wall: 8–12 sec · legs as straight as possible |
+| `session.pages[].drills[].rx` | string | yes |   | The target, tidied for the wall: 20–30 sec · knees soft |
 | `session.pages[].drills[].tempo` | string | yes |   |   |
 | `session.pages[].drills[].note` | string | yes |   |   |
 | `session.pages[].groups` | array of object | yes |   |   |
@@ -869,7 +869,7 @@ A class's program on a screen on the wall: with no class type, the class types w
 | `session.pages[].groups[].movements[].kind` | `"all"`, `"levels"`, `"setup"` | yes |   | setup: for everyone, its levels only a choice of set-up, drawn inside its ALL lane |
 | `session.pages[].groups[].movements[].everyone` | array of object | yes |   | Done by everyone (an ALL movement, or beside the levels) |
 | `session.pages[].groups[].movements[].everyone[].name` | string | yes |   |   |
-| `session.pages[].groups[].movements[].everyone[].rx` | string | yes |   | The target, tidied for the wall: 8–12 sec · legs as straight as possible |
+| `session.pages[].groups[].movements[].everyone[].rx` | string | yes |   | The target, tidied for the wall: 20–30 sec · knees soft |
 | `session.pages[].groups[].movements[].everyone[].tempo` | string | yes |   |   |
 | `session.pages[].groups[].movements[].everyone[].note` | string | yes |   |   |
 | `session.pages[].groups[].movements[].levels` | array of object | yes |   |   |
