@@ -375,6 +375,19 @@ describe("the fake provider's failures and cursors", () => {
     expect(await ledger.makePayout({ currency: "AUD", only: [] })).toBeNull();
   });
 
+  it("lists payments in the order they were made, however close together", async () => {
+    // Two checkouts made in the same millisecond once tied on their time and fell back to their
+    // random references (CI run 50905044890); the ledger's clock now stamps each one.
+    const ledger = fakeLedger();
+    await ledger.configurePayoutReads({ auto: false, pageSize: 100, reads: "ok" });
+    const made: string[] = [];
+    for (let i = 0; i < 12; i++) made.push(await paid(1_000 + i));
+    const payout = await ledger.makePayout({ currency: "AUD", only: made });
+    expect(payout?.lines.map((l) => l.paymentRef)).toEqual(made);
+    const times = payout?.lines.map((l) => l.occurredAt) ?? [];
+    expect(new Set(times).size).toBe(made.length);
+  });
+
   it("an unknown cursor is refused, never answered with the first page again", async () => {
     const h = await host();
     expect(

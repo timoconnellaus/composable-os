@@ -9,13 +9,13 @@
     "skin": "web",
     "width": 390,
     "height": 551,
-    "fingerprint": "0aafd24a84bfe3f6"
+    "fingerprint": "92937f6c9b609db9"
   },
   "bookings-desk": {
     "skin": "web",
     "width": 720,
     "height": 790,
-    "fingerprint": "debc3ae40791e6a0"
+    "fingerprint": "600f6c161a69207d"
   },
   "bookings-drop-in": {
     "skin": "web",
@@ -183,7 +183,7 @@
     "skin": "web",
     "width": 1024,
     "height": 667,
-    "fingerprint": "af62afae70e33201"
+    "fingerprint": "33bcab82424f4de7"
   },
   "dailychecks-native-today": {
     "skin": "native",
@@ -195,7 +195,7 @@
     "skin": "web",
     "width": 720,
     "height": 1412,
-    "fingerprint": "ff9ef18746c2f20d"
+    "fingerprint": "7080e92485fb3d72"
   },
   "forms-form": {
     "skin": "web",
@@ -645,7 +645,7 @@
     "skin": "web",
     "width": 1440,
     "height": 988,
-    "fingerprint": "ddf57727a8cca974"
+    "fingerprint": "38b0f5488ac7f168"
   },
   "shop-basket": {
     "skin": "web",
@@ -681,7 +681,7 @@
     "skin": "web",
     "width": 1024,
     "height": 656,
-    "fingerprint": "34628ad3a75b2d9f"
+    "fingerprint": "dec72ec6592ae1f9"
   },
   "signage-tv": {
     "skin": "web",
