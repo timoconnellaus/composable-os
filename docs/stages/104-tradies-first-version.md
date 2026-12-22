@@ -360,52 +360,51 @@ Reversible choices, made by the builder. A product choice that is the owner's is
 - **Urgent changes the order of a list and nothing else**: no price, no text and no alert follows
   from it.
 
-## Pick-up note (2026-12-22, evening)
+## Pick-up note (2026-12-22, 8 pm)
 
 Where the branch stands, for whoever builds next.
 
-- **Steps 1, 3 and 7 are each part built**; none is finished. Their Status bullets say what is
-  built and what is not. Step 2, 5 and 10 are with cloud builders (J1 to J3, above).
-- **Next in `packs/jobs/` on this Mac, in order:**
-  1. The week's bar across a booking's days. The grouping is `dayBars`; the week grid
-     (`blocks/ui-week`) has no bar, and the mock-up does not draw one, so it is drawn and agreed
-     first.
-  2. Look at the Book sheet in the app. It now offers crews and, as the time's last choice, whole
-     days (1 to 10 working days, 7 am to 3:30 pm until usual hours say otherwise), booked through
-     `bookDays`. It passes typecheck and the pack's tests but has not been opened in a browser.
-     Each crew's line does not yet say who is free on the days (mock-up 02 does).
-  3. The "To arrange" screen over `visitsToArrange`, once step 4 says what was texted.
-  4. A crew's page under Team, when step 8 builds Team's pages; crews are made in Jobs settings
-     until then.
-- **Still waiting on a shared piece:** step 1's page (a product's words), typing a work order in
-  (the name part), step 8 (the weekly hours editor), "Who is told" (blanks a pack declares). None
-  of these was on `main` at 853374aee's merge of `main`.
+- **Merged in:** J1 (step 2, pricing and urgent, pull request 990, ADR 1383), J3 (step 5, quotes,
+  974, ADR 1386) and J2 (step 10, time on a job, 965, ADR 1384). Each was read before it was
+  merged; the pack's 113 tests, the products tests, the Jobs real-host tests and `pnpm lint` pass
+  on the three together.
+- **Steps 1, 2, 3, 5, 7 and 10 are each part built**; their Status bullets say what is built and
+  what is not.
+- **One sum that two steps have not joined.** A call-out covers the first minutes of labour
+  (step 2, `chargeableMinutes`), and labour lines drafted from time (step 10, `draftLabour`)
+  charge every minute. Before they are joined the owner says which minutes a call-out covers
+  when two people are on the job at different rates: each person's first half hour on site (the
+  builder's pick: it is what "the first half hour" means to a customer), or half an hour of the
+  job's total.
+- **For the owner to see as a mock-up:** one bar across the days of a job booked for whole days,
+  on the week by crew. Nothing draws it yet; the week says "All day · day 2 of 5" on each day.
+- **Next on this Mac, in order:**
+  1. When pull request 964 is on `main` (the panel beside a page and the weekly hours editor),
+     take `main` in. Then the new job form with Price and Urgent on it, and typing a work order
+     in (step 3), in that panel with the shared name part; then step 8.
+  2. Look at the week by crew and the Book sheet in the app. Both pass typecheck and tests; only
+     the day and the work orders list have been looked at, as pictures.
+  3. The Book sheet says who is free on each crew's line (mock-up 02).
+  4. The "To arrange" screen over `visitsToArrange`, once step 4 says what was texted.
+- **Still waiting on a shared piece:** step 1's page (a product's words), "Who is told" (blanks a
+  pack declares), Today for one person (Today by declaration).
 - **One rule that is not Jobs' to build:** the last person qualified for a visit's work cannot
   be taken off it while others stay. Who is qualified is the roster's, and a pack does not hook
   writes, so it is a host rule on a crew place.
+- **Customer jobs has no red "Urgent" yet.** Its view is generated and its row has no place for
+  the mark; an urgent job is first in its group there. The product's menu chooses the lists: with
+  work ordered by other businesses on, Work orders (`only="ordered"`) and Customer jobs; with it
+  off, one list.
+- **A fault to fix in the shared row:** a work order row with no name and no line under its title
+  draws a lone dot there.
 - **Running the real-host tests here:** `node scripts/bundle.mjs` in `apps/runner`, then
   `pnpm exec vitest run --config vitest.node.config.ts test/jobs.test.ts`.
+- **After merging `main`:** keep this branch's `apps/docs/public/screens/screens.json`, then run
+  the docs `generate` and reshoot what it names. Taking `main`'s copy marks about 160 pictures
+  stale.
 - **Kept off the branch:** the first cut of the Jobs settings page, on the local branch
   `timoconnellaus/tradies-held-settings-page` (not pushed). It is reworked onto a product's
   words before it is used.
-
-### Step 2, from the cloud builder (J1, branch `cloud/j1-job-pricing`)
-
-- **Built and tested:** the rules of pricing a job three ways and of urgent (ADR 1383). The
-  names quotes (step 5) and time on a job (step 10) build on are in `packs/jobs/pricing.ts` and
-  the section "How a job is priced" of `tools.ts`.
-- **Next for step 2, on this Mac, since each is a screen:** Price and Urgent on the new job form
-  (mock-up "New customer job, with the three ways to price it"), with "Fixed price" asking for an
-  amount when `priceJob` answers `fixed_price_needed`; a row's price words (`pricingWords`, then
-  `jobPrice` for someone who sees prices); "Urgent" in red on a row, on the schedule and on the
-  phone (`urgent` is on `workOrderOf`, `jobSummary` and each visit of `myVisits`). The hooks for
-  `setPricing`, `priceJob` and `jobPrice` are not in `client/index.ts` yet.
-- **For step 10:** take the call-out's included minutes off the job's labour once
-  (`chargeableMinutes`), and use `outOfHoursAt` with the visit's time to pick the rate.
-- **Left for the platform:** the general board and tables sort by one field, so they show Urgent
-  as a column and do not put it first.
-- **Redrawn in the cloud:** the Jobs blocks' docs pictures, because the pack's client changed.
-  They differ from this Mac's by a pixel or two in a hundred; redraw them here if that matters.
 
 ## Acceptance criteria
 
@@ -417,7 +416,7 @@ Written for each step when it is started, in its Status bullet's words and its t
 
 - **Step 2** — in progress — branch `timoconnellaus/tradies-build` — Ways to price, and urgent. Built (ADR 1383): the job's `pricing`, `workType`, `outOfHours` and `urgent`; `enquire` taking them; `setPricing`, `priceJob` and `jobPrice`; the sums (`packs/jobs/pricing.ts`); urgent first in the work orders list's groups and on the crew's day (`myVisits`). Tests: `packs/jobs/test/pricing.test.ts`. Not built: the screens that show it (the new job form's Price and Urgent, a row's price words, Urgent on the schedule and the phone), and urgent first on the general board and tables, which sort by one field
 
-- **Step 3** — in progress — branch `timoconnellaus/tradies-build` — Work orders. Built, the rules (ADR 1382): the work order beside its job (`jobs.order`: the ordering business's number, its spending limit, how it came), `enquire` taking one, the client's reads (`ordersByJob`, `useOrders`), and the limit and number on each row of the work orders list. Tests: `packs/jobs/test/orders.test.ts`. Not built: typing one in (its form waits for the shared name part and the side panel), the six groups by what a job is waiting on (they need quotes, step 5, and what was texted, step 4; the list groups by stage until then), search and one business's orders only
+- **Step 3** — in progress — branch `timoconnellaus/tradies-build` — Work orders. Built, the rules (ADR 1382): the work order beside its job (`jobs.order`: the ordering business's number, its spending limit, how it came), `enquire` taking one, the client's reads (`ordersByJob`, `useOrders`), the limit and number on each row of the work orders list, with how the job is priced and "Urgent" in red on an urgent one; the Customer jobs list (`blocks/jobs-work-orders/customer-jobs.tsx`): the open jobs with no work order, each row saying how it is priced, and Work orders able to show only the ordered ones. Tests: `packs/jobs/test/orders.test.ts`. Not built: typing one in (its form waits for the shared name part and the side panel), the six groups by what a job is waiting on (they need quotes, step 5, and what was texted, step 4; the list groups by stage until then), search and one business's orders only
 
 - **Step 4** — not built — needs: stage 98 step 6, blanks a pack declares — Texting inside the Tradies screens
 
