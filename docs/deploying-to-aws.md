@@ -31,7 +31,7 @@ and tested against.
   | `cos fleet install --env <e> --domain <d> --callback-hostname <h>` | The fleet's first release on the box; its secrets made once |
   | `cos fleet upgrade --env <e> [--version x.y.z] [--again]` | A newer release ([What a deploy does](#what-a-deploy-does)) |
   | `cos fleet rollback --env <e>` | The release before restarted; the database is not rewound |
-  | `cos fleet status --env <e>` | The release, the processes, each client's sandbox version, the newest backup |
+  | `cos fleet status --env <e>` | The release, the processes, each client's sandbox version, the root disk's free space, the newest backup |
   | `cos fleet check --env <e>` | The sandbox's boundary, proved from inside the functions ([below](#checking-the-sandboxs-boundary)) |
   | `cos client add <id> --product <p> --env <e>` | A client: its registry rows, its schema, its sandbox function, its sender |
   | `cos client remove <id> --env <e>` | Exported, then erased, with its sandbox function and its senders |
@@ -258,6 +258,12 @@ it leaves the running release as it was.
 8. **Smoke:** `https://<callback hostname>/api/health` through the fleet distribution. The deploy does not run
    `cos fleet check` yet: run it after.
 9. **Record:** `/<name>/release`.
+10. **Tidy:** the fleet's old host images removed from the box. Each release's image is pulled by
+    digest and a root disk of 20 GB fills after some releases, so every image in the fleet's
+    repository goes but this release's and the one before (a rollback restarts that one), and any
+    image a unit on the box still names. Docker's build cache is pruned. It runs only after the
+    record, so a deploy that stopped earlier leaves the images as they were; when it fails the
+    deploy still succeeds, says so, and the next upgrade tries again.
 
 The deployer's keys come from the environment (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
 `AWS_SESSION_TOKEN`: GitHub's OIDC action gives them, or `aws configure export-credentials
@@ -287,7 +293,7 @@ client's migrations are the release's own files on the box.
 - `cos fleet rollback --env <e>`: the release before restarted with its sandbox versions; the
   database is not rewound. Refused after a breaking migration.
 - `cos fleet status --env <e>`: the release, the units, each client's sandbox version, whether a
-  rollback is possible and the newest backup.
+  rollback is possible, the root disk's free space and the newest backup.
 - `cos fleet check --env <e>`: the sandbox's boundary, below.
 
 **Breaking migrations.** A migration that drops, renames or tightens carries the line
