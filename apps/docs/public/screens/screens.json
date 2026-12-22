@@ -620,7 +620,7 @@
   "rostering-pay": {
     "skin": "web",
     "width": 900,
-    "height": 830,
+    "height": 1310,
     "fingerprint": "6b806133aa77c534"
   },
   "rostering-qualifications": {
@@ -656,7 +656,7 @@
   "shop-checkout": {
     "skin": "web",
     "width": 640,
-    "height": 966,
+    "height": 1098,
     "fingerprint": "e79d92f1bf07d466"
   },
   "shop-item": {
