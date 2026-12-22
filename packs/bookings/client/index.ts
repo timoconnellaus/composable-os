@@ -33,6 +33,7 @@ import type {
   classAdd,
   classGet,
   classList,
+  classMove,
   classTimes,
   day,
   family,
@@ -110,6 +111,7 @@ export type BookingsOperations = {
   "x.bookings.streams": { kind: "query" } & Io<typeof streams>;
   "x.bookings.classAdd": { kind: "mutation" } & Io<typeof classAdd>;
   "x.bookings.classTimes": { kind: "mutation" } & Io<typeof classTimes>;
+  "x.bookings.classMove": { kind: "mutation" } & Io<typeof classMove>;
   "record.create": {
     kind: "mutation";
     input: { object: string; values: Record<string, unknown> };
@@ -432,6 +434,7 @@ export const BOOKINGS_HOOKS_CALL = {
   useStreams: ["x.bookings.streams"],
   useAddClass: ["x.bookings.classAdd"],
   useChangeTimes: ["x.bookings.classTimes"],
+  useMoveClass: ["x.bookings.classMove"],
   useAddStream: ["record.create"],
   useRemoveStream: ["record.delete"],
   useMyCode: ["me.code"],
@@ -598,6 +601,13 @@ function allBookingsHooks(
      */
     useChangeTimes() {
       return useMutation(api.mutation("x.bookings.classTimes"));
+    },
+    /**
+     * Staff: move one class, or its weekly class from its date, to another day or time, or change
+     * its length. It answers `confirm` when people are booked; call again with that count.
+     */
+    useMoveClass() {
+      return useMutation(api.mutation("x.bookings.classMove"));
     },
     /** Staff: make a stream, `{ object: "bookings.stream", values }`. */
     useAddStream() {

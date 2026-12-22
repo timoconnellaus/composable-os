@@ -63,6 +63,69 @@ try {
     const view = page.getByRole("radiogroup", { name: "View" });
     await view.getByRole("radio", { name: "Calendar" }).waitFor();
     await shot("1-calendar");
+    if (!phone) {
+      // The week on an hour scale: a class is as tall as it is long, under its day's name.
+      const week = page.getByRole("region", { name: "Timetable" });
+      await week.locator("span", { hasText: /^Wed 4$/ }).waitFor();
+      const tuesday = week.locator('[data-day="2026-03-03"]');
+      const strength = tuesday.getByRole("button", { name: "Open Strength Foundations" });
+      const from = await strength.boundingBox();
+      const yoga = await tuesday.getByRole("button", { name: "Open Lunchtime Yoga" }).boundingBox();
+      // An hour is 64 high: 9:30 to 12:15 is two and three quarter hours down.
+      assert.ok(from && yoga && Math.abs(yoga.y - from.y - 176) <= 2, `the hours' scale ${at}`);
+      const wednesday = await week.locator('[data-day="2026-03-04"]').boundingBox();
+      assert.ok(from && wednesday, `the days ${at}`);
+      const drag = async (toX, toY, drop = true) => {
+        await page.mouse.move(from.x + from.width / 2, from.y + 12);
+        await page.mouse.down();
+        await page.mouse.move(toX, toY - 20, { steps: 4 });
+        await page.mouse.move(toX, toY, { steps: 4 });
+        if (drop) await page.mouse.up();
+      };
+      const onWednesday = wednesday.x + wednesday.width / 2;
+      // Escape while it is dragged leaves it where it was, and asks nothing.
+      await drag(onWednesday, from.y + 12 + 96, false);
+      await week.locator("[data-dragged]").waitFor();
+      await page.keyboard.press("Escape");
+      await page.mouse.up();
+      assert.equal(await page.getByRole("alertdialog").count(), 0, `Escape asked ${at}`);
+      // Dropped on Wednesday an hour and a half later: one question, naming where it ends up.
+      await drag(onWednesday, from.y + 12 + 96);
+      const moved = page.getByRole("alertdialog");
+      await moved.getByRole("heading", { name: "Move Strength Foundations?" }).waitFor();
+      await moved.getByText("Wed 4 Mar, 11:00 am, 60 min").waitFor();
+      await moved.getByRole("button", { name: "Only this week" }).waitFor();
+      await shot("1b-moved-asks");
+      await moved.getByRole("button", { name: "Every Wednesday from 4 Mar" }).click();
+      // People are booked: it says how many move before anything does.
+      await moved.getByText("6 bookings in 1 class move. Everyone booked is emailed.").waitFor();
+      await moved.getByRole("button", { name: "Move class" }).click();
+      await page.getByRole("status").getByText("Strength Foundations moved").waitFor();
+      // Its bottom edge makes it longer, and asks the same.
+      const edge = tuesday.locator("[data-stretch]").nth(1);
+      const grip = await edge.boundingBox();
+      assert.ok(grip, `the edge a class is stretched by ${at}`);
+      await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(grip.x + grip.width / 2, grip.y + 20, { steps: 3 });
+      await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 + 32, { steps: 3 });
+      await page.mouse.up();
+      await moved.getByText("Tue 3 Mar, 9:30 am, 90 min").waitFor();
+      await moved.getByRole("button", { name: "Keep as it is" }).click();
+      await moved.waitFor({ state: "detached" });
+      // A class that has started is not picked up.
+      const past = week
+        .locator('[data-day="2026-03-02"]')
+        .getByRole("button", { name: "Open Morning HIIT" });
+      const was = await past.boundingBox();
+      assert.ok(was, `Monday's first class ${at}`);
+      await page.mouse.move(was.x + 20, was.y + 10);
+      await page.mouse.down();
+      await page.mouse.move(was.x + 20, was.y + 90, { steps: 4 });
+      assert.equal(await week.locator("[data-dragged]").count(), 0, `a past class dragged ${at}`);
+      await page.mouse.up();
+      await page.keyboard.press("Escape");
+    }
     await view.getByRole("radio", { name: "Classes" }).click();
     await page.getByRole("heading", { name: "Classes", exact: true }).waitFor();
 

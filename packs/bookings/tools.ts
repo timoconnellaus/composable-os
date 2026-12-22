@@ -2104,7 +2104,7 @@ export const classMove = defineTool({
     );
     const retimed =
       input.time !== text(series.values.time) || input.length !== num(series.values.length);
-    const from = was.date < input.date ? was.date : input.date;
+    const from = [was.date, input.date].sort()[0] as string;
     const swapped = WEEKDAY_ORDER.filter(
       (d) => (d === to || days.includes(d)) && (d === to || d !== was.weekday),
     );

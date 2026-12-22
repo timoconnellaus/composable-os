@@ -23,7 +23,7 @@ import {
   viewerTimeZone,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,6 +37,7 @@ import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.ts
 import { type CardHooks, ClassCard } from "./class-card.tsx";
 import { ClassesSetup, type SetupHooks } from "./classes.tsx";
 import { StaffTimetableView, type StaffTimetableViewProps } from "./timetable-view.tsx";
+import { type MoveHooks, WeekCalendar } from "./week-calendar.tsx";
 
 type Day = NonNullable<ReturnType<BookingsHooks["useDay"]>["data"]>;
 type Klass = Day["classes"][number];
@@ -446,6 +447,7 @@ function WeekWithSheet({
   onRefused,
   classesThisWeek,
   changes,
+  below,
 }: {
   bookings: SheetHooks;
   week: StaffTimetableViewProps;
@@ -457,6 +459,8 @@ function WeekWithSheet({
   classesThisWeek: Klass[];
   /** Goes up when a class was changed outside the panel: its list is read again. */
   changes: number;
+  /** What the page draws under the view: the week on an hour scale. */
+  below?: ReactNode;
 }) {
   const list = bookings.useClassList({ classId });
   const { refetch } = list;
@@ -557,6 +561,7 @@ function WeekWithSheet({
   return (
     <>
       <StaffTimetableView {...props} />
+      {below}
       {menu ? (
         <DropdownMenu open onOpenChange={(open) => (open ? null : setMenu(null))}>
           <DropdownMenuTrigger asChild>
@@ -591,7 +596,8 @@ export function StaffTimetable({
   links,
   viewer,
 }: {
-  bookings: Pick<BookingsHooks, "useDay"> & Partial<SheetHooks & CardHooks & SetupHooks>;
+  bookings: Pick<BookingsHooks, "useDay"> &
+    Partial<SheetHooks & CardHooks & SetupHooks & MoveHooks>;
   links?: ScreenLinks;
   /** Who reads it: a coach's chip opens its class list, the check-in, as on a phone. */
   viewer?: "owner" | "coach" | "staff";
@@ -683,6 +689,41 @@ export function StaffTimetable({
   const cards = Boolean(sheets && bookings.useCoaches && bookings.useChangeClass);
   const klass = reads.flatMap((r) => r.data?.classes ?? []).find((k) => k.id === pressed?.classId);
   const desk = links ? () => links.go(links.screen("desk")) : undefined;
+  // On the desk a class opens its card beside it; on a phone, its class list.
+  const open =
+    sheets && !phone
+      ? (classId: string, chip: HTMLElement) =>
+          cards ? setPressed({ classId, chip }) : setOpened(classId)
+      : links
+        ? (classId: string) => links.go(links.screen("classList", classId))
+        : undefined;
+  // Whoever sets classes up has the week on an hour scale, where a class is dragged (stage 102).
+  const hours = setup && !phone;
+  const refetchAll = () => {
+    for (const r of reads) void r.refetch?.();
+    setChanges((n) => n + 1);
+  };
+  const calendar = hours ? (
+    // The view's own week has no days here: the space it leaves under the heading is taken back.
+    <div className="-mt-12 px-4 max-md:hidden sm:px-6">
+      <WeekCalendar
+        bookings={bookings}
+        monday={monday}
+        today={today}
+        // A class is on the week once, whichever days' reads it came with.
+        classes={[
+          ...new Map(
+            reads.flatMap((r) => r.data?.classes ?? []).map((k) => [k.id, k] as const),
+          ).values(),
+        ]}
+        snug={Boolean(opened)}
+        current={opened ?? pressed?.classId ?? null}
+        {...(open ? { onOpen: open } : {})}
+        onChanged={refetchAll}
+        className="h-[calc(100dvh-13rem)] min-h-[26rem]"
+      />
+    </div>
+  ) : null;
   const week = {
     ...NO_SHEET,
     ...timetableProps(
@@ -693,19 +734,13 @@ export function StaffTimetable({
         choose: setChosen,
         previous: () => move(-7),
         next: () => move(7),
-        // On the desk a class opens its card beside it; on a phone, its class list.
-        ...(sheets && !phone
-          ? {
-              open: (classId: string, chip: HTMLElement) =>
-                cards ? setPressed({ classId, chip }) : setOpened(classId),
-            }
-          : links
-            ? { open: (classId: string) => links.go(links.screen("classList", classId)) }
-            : {}),
+        ...(open ? { open } : {}),
         ...(desk ? { bookSomeoneIn: desk } : {}),
         ...(links ? { classSettings: () => links.go(links.list("bookings.class")) } : {}),
       },
     ),
+    // The hour-scale week is drawn under the view's heading, in place of its bands.
+    ...(hours ? { empty: false, dayHeads: [], crewWeeks: [] } : {}),
   } as StaffTimetableViewProps;
   return (
     <section aria-label="Timetable">
@@ -722,9 +757,13 @@ export function StaffTimetable({
             {...(desk ? { onDesk: desk } : {})}
             {...(links ? { onRefused: () => links.go(links.screen("classList", opened)) } : {})}
             classesThisWeek={reads.flatMap((r) => r.data?.classes ?? [])}
+            below={calendar}
           />
         ) : (
-          <StaffTimetableView {...week} />
+          <>
+            <StaffTimetableView {...week} />
+            {calendar}
+          </>
         )}
       </SideDock>
       {pressed && klass && cards && !phone ? (
