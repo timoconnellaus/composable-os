@@ -153,9 +153,9 @@ const PRESCRIPTION = z.object({
     .optional()
     .describe(
       "The target in the coach's own words, shown as written on the gym's TV and to members " +
-        "in place of the sets read out: 8-12 sec, 3 reps with a 5 sec hold each rep, 60 sec to " +
-        "settle then 5 x 5 sec squeeze. Give it whenever the document says more than the sets " +
-        "can (a range of seconds, a hold on the last rep, parts in a row, 1+1); the sets stay " +
+        "in place of the sets read out: 20-30 sec, 4 reps with a 6 sec hold each rep, 45 sec " +
+        "easy then 4 x 6 sec hard. Give it whenever the document says more than the sets " +
+        "can (a range of seconds, one rep held longer, parts in a row, 2+1); the sets stay " +
         "the nearest numbers. Empty text: no target shown (a level that is only a choice of set-up)",
     ),
   eachSide: z.boolean().optional().describe("Done on each side: 8 each side"),

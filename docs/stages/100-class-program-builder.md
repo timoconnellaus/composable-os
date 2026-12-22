@@ -213,6 +213,16 @@ at all, are the owner's to decide.
   `record.update` checks a record's state (`from`, `while`), not its version, so there is nothing to
   guard these writes with yet.
 
+- **A cancelled class under "Next session every class"** (ADR 1680, decision 5, built
+  2026-12-22): the class misses its session and no later date moves, so a list of four loses that
+  one for that turn. The other way is to push every later session back a class; then published
+  dates change, and two classes that share a slot can drift apart. Say which.
+- **A class added or ended while a program in turn is running** (ADR 1680, decision 6): the
+  running entry keeps the classes it was dealt over, and the change takes effect when the program
+  is next queued. Say if a running program should be dealt again at once.
+- The "Target in words" line and the "Next session every class" menu item were built without an
+  agreed frame; the owner was sent a picture of both from the built screen on 2026-12-22.
+
 ## Out of scope
 
 - A program with more sessions a week than the class has days (to settle).

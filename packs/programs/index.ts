@@ -347,7 +347,7 @@ export default defineExtension({
         // over three classes a week, each class taking the next.
         inTurn: {
           type: "boolean",
-          label: "Sessions run in turn",
+          label: "Next session every class",
           description:
             "A class program: its sessions are one list, and each class of the week takes the " +
             "next, starting again after the last. Never on with Same session every day.",
@@ -579,8 +579,8 @@ export default defineExtension({
         // The program's "Same session every day" as it was queued (stage 100): every class runs
         // session 1.
         sameSession: { type: "boolean", label: "Same session every day", readOnly: true },
-        // The program's "Sessions run in turn" as it was queued (ADR 1680).
-        inTurn: { type: "boolean", label: "Sessions run in turn", readOnly: true },
+        // The program's "Next session every class" as it was queued (ADR 1680).
+        inTurn: { type: "boolean", label: "Next session every class", readOnly: true },
         // The session numbers the class type's classes named when it was queued ("1,2,3"): the
         // slots its sessions were dealt over, kept so a later change to the timetable does not
         // move the weeks, the end date or a session already run.

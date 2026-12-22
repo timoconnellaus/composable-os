@@ -1043,7 +1043,7 @@ describe("Same session every day", () => {
   });
 });
 
-describe("Sessions run in turn (ADR 1680)", () => {
+describe("Next session every class: sessions in turn (ADR 1680)", () => {
   const fourInTurn = (host: Host, more: Record<string, unknown> = {}) => {
     const program = host.records.get("programs.program")?.get("rec_three") as Record<
       string,

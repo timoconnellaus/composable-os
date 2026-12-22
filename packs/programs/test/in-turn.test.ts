@@ -1,4 +1,4 @@
-// "Sessions run in turn" (ADR 1680), as pure functions: a program's sessions are one list, and
+// "Next session every class" (ADR 1680), as pure functions: a program's sessions are one list, and
 // each class slot of each week takes the next, by the calendar.
 import { describe, expect, it } from "vitest";
 import type { Layout } from "../layout.ts";

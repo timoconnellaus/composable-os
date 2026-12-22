@@ -344,7 +344,7 @@ async function seriesFor(ctx: ExtensionContext, classTypeId: string): Promise<Se
 }
 
 /**
- * A class program's weeks as a class type's classes run them. "Sessions run in turn" (ADR 1680)
+ * A class program's weeks as a class type's classes run them. "Next session every class" (ADR 1680)
  * deals its list of sessions across the class slots the timetable has that day; any other
  * program runs its weeks as written.
  */
@@ -496,7 +496,7 @@ export const assign = defineTool({
     }
     const layout = version.values.layout as Layout;
     const kind = input.personId ? "personal" : "class";
-    // "Sessions run in turn" (ADR 1680): a class type's weeks are dealt from the list of sessions.
+    // "Next session every class" (ADR 1680): a class type's weeks are dealt from the list of sessions.
     const turn =
       kind === "class" &&
       !datedByDay(layout) &&
@@ -2469,7 +2469,7 @@ export const programSave = defineTool({
     "bank exercise by id or exact name, with one entry per set (reps with a range, time, holds, " +
     "a distance or max; % of best, RPE, tempo, rest; load in kilograms, never on a class " +
     "program), each side, its target in the coach's own words when the sets cannot say it (rx: " +
-    "8-12 sec, 3 reps with a 5 sec hold each rep; shown as written), its note (members see it) " +
+    "20-30 sec, 4 reps with a 6 sec hold each rep; shown as written), its note (members see it) " +
     "and a coach's note (they never do). Notes " +
     "are for coaches only unless marked members: true. A name the bank lacks is a problem, never " +
     "guessed. With programId it replaces that program; with key it makes one program per key, " +

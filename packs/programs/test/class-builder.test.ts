@@ -483,10 +483,10 @@ describe("the Next program box's dates (review 2, finding 8)", () => {
 describe("a target as the coach wrote it (ADR 1680)", () => {
   const sets = [{ kind: "time" as const, seconds: 60 }];
   it("stands in for the sets on a card, tidied as on the gym's TV", () => {
-    expect(cardSummary({ exercise: "e", sets, rx: "8-12 sec (legs straight)" }).text).toBe(
-      "8–12 sec · legs straight",
+    expect(cardSummary({ exercise: "e", sets, rx: "20-30 sec (knees bent)" }).text).toBe(
+      "20–30 sec · knees bent",
     );
-    expect(cardSummary({ exercise: "e", sets }).text).not.toContain("legs");
+    expect(cardSummary({ exercise: "e", sets }).text).not.toContain("knees");
   });
 
   it("is set on a level's first exercise and taken away when emptied", () => {
@@ -500,18 +500,18 @@ describe("a target as the coach wrote it (ADR 1680)", () => {
           level: 2,
           exercises: [
             { exercise: "b", sets },
-            { exercise: "c", sets, rx: "1+1" },
+            { exercise: "c", sets, rx: "2+1" },
           ],
         },
       ],
     };
-    const one = withLevelRx(item, 1, " 60 sec to settle, then 5 x 5 sec squeeze ");
-    expect(levelRx(one, 1)).toBe("60 sec to settle, then 5 x 5 sec squeeze");
-    const two = withLevelRx(one, 2, "3 reps with a 5 sec hold each rep");
-    expect(levelRx(two, 2)).toBe("3 reps with a 5 sec hold each rep");
+    const one = withLevelRx(item, 1, " 45 sec easy, then 4 x 6 sec hard ");
+    expect(levelRx(one, 1)).toBe("45 sec easy, then 4 x 6 sec hard");
+    const two = withLevelRx(one, 2, "4 reps with a 6 sec hold each rep");
+    expect(levelRx(two, 2)).toBe("4 reps with a 6 sec hold each rep");
     // The level's other exercises keep theirs.
     const l2 = two.kind === "levels" ? two.levels[1] : undefined;
-    expect(l2?.mode === "alternatives" ? l2.exercises[1]?.rx : null).toBe("1+1");
+    expect(l2?.mode === "alternatives" ? l2.exercises[1]?.rx : null).toBe("2+1");
     const none = withLevelRx(two, 1, "  ");
     expect(levelRx(none, 1)).toBe("");
     const l1 = none.kind === "levels" ? none.levels[0] : undefined;

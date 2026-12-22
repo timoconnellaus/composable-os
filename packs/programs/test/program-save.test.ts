@@ -108,7 +108,7 @@ describe("a program as data", () => {
           {
             exercise: "Hollow hold",
             sets: [{ kind: "time", seconds: 60 }],
-            rx: "60 sec to settle, then 5 x 5 sec squeeze",
+            rx: "45 sec easy, then 4 x 6 sec hard",
           },
         ],
         levels: [
@@ -119,7 +119,7 @@ describe("a program as data", () => {
               exercise,
               sets: [{ kind: "reps" as const, reps: 3 }],
               // Empty is a target too: nothing shown at this choice.
-              ...(i === 0 ? { rx: "1+1" } : i === 1 ? { rx: "" } : {}),
+              ...(i === 0 ? { rx: "2+1" } : i === 1 ? { rx: "" } : {}),
             })),
           },
         ],
@@ -129,10 +129,10 @@ describe("a program as data", () => {
     expect(problems).toEqual([]);
     const item = layout.weeks[0]?.sessions[0]?.blocks[0]?.items[0];
     if (item?.kind !== "levels") throw new Error("A1 has levels");
-    expect(item.exercises?.[0]?.rx).toBe("60 sec to settle, then 5 x 5 sec squeeze");
+    expect(item.exercises?.[0]?.rx).toBe("45 sec easy, then 4 x 6 sec hard");
     const level = item.levels[0];
     if (level?.mode !== "alternatives") throw new Error("alternatives");
-    expect(level.exercises.map((e) => e.rx)).toEqual(["1+1", "", undefined, undefined, undefined]);
+    expect(level.exercises.map((e) => e.rx)).toEqual(["2+1", "", undefined, undefined, undefined]);
     // Read, then saved as read: nothing is dropped.
     const back = dataOf(data, layout);
     expect(layoutOf(back, bank).layout).toEqual(layout);
