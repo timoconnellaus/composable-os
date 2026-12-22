@@ -128,6 +128,30 @@ async function byIds(ctx: ExtensionContext, object: string, ids: readonly string
   return found;
 }
 
+/** The most records the host answers in one record.list call (its LIST_MAX_LIMIT). */
+const PAGE_MAX = 200;
+
+/** Every record a list matches, page by page: at most `pages` calls of the host's largest page. */
+async function listAll(
+  ctx: ExtensionContext,
+  input: { object: string; filter: unknown; sort?: { field: string; direction: "asc" | "desc" } },
+  pages = 10,
+) {
+  const items: HostRecord[] = [];
+  let cursor: string | null | undefined;
+  for (let i = 0; i < pages; i++) {
+    const page = await ctx.ops.call<Page>("record.list", {
+      ...input,
+      limit: PAGE_MAX,
+      ...(cursor ? { cursor } : {}),
+    });
+    items.push(...page.items);
+    cursor = page.nextCursor;
+    if (!cursor) break;
+  }
+  return { items };
+}
+
 const warningOut = z.object({
   code: z.string(),
   account: z.string().nullable(),
@@ -985,14 +1009,14 @@ export const visitsToArrange = defineTool({
   permission: SCHEDULE,
   async handler(_input, ctx) {
     staffOf(ctx);
-    const LIMIT = 200;
+    const LIMIT = PAGE_MAX;
     const now = Date.now();
     const [jobs, upcoming] = await Promise.all([
       ctx.ops.call<Page>("record.list", {
         object: JOB,
         filter: { field: "status", op: "eq", value: "open" },
         sort: { field: "createdAt", direction: "asc" },
-        limit: LIMIT + 1,
+        limit: LIMIT,
       }),
       ctx.ops.call<Page>("record.list", {
         object: VISIT,
@@ -1008,21 +1032,20 @@ export const visitsToArrange = defineTool({
           ],
         },
         sort: { field: "starts", direction: "asc" },
-        limit: LIMIT + 1,
+        limit: LIMIT,
       }),
     ]);
     const atSite = jobs.items.slice(0, LIMIT).filter((job) => text(job.values.site));
     const [visits, places] = await Promise.all([
       atSite.length
-        ? ctx.ops.call<Page>("record.list", {
+        ? listAll(ctx, {
             object: VISIT,
             filter: { field: "job", op: "in", value: atSite.map((job) => job.id) },
             sort: { field: "starts", direction: "asc" },
-            limit: 1000,
           })
         : { items: [] },
       upcoming.items.length
-        ? ctx.ops.call<Page>("record.list", {
+        ? listAll(ctx, {
             object: PLACE,
             filter: {
               and: [
@@ -1030,7 +1053,6 @@ export const visitsToArrange = defineTool({
                 { field: "state", op: "eq", value: "booked" },
               ],
             },
-            limit: 1000,
           })
         : { items: [] },
     ]);
@@ -1073,7 +1095,8 @@ export const visitsToArrange = defineTool({
           missed: lastState.get(job.id) === "missed",
           since: job.createdAt ?? null,
         })),
-      truncated: jobs.items.length > LIMIT || upcoming.items.length > LIMIT,
+      // The host answers at most 200 a call: a further page says there were more.
+      truncated: Boolean(jobs.nextCursor) || Boolean(upcoming.nextCursor),
     };
   },
 });
