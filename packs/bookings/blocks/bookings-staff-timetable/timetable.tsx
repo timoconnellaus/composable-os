@@ -45,7 +45,7 @@ import {
 import { SideDock } from "../ui-side-dock/side-dock.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { type CardHooks, ClassCard } from "./class-card.tsx";
-import { ClassesSetup, type SetupHooks } from "./classes.tsx";
+import { AddAtSlot, ClassesSetup, type SetupHooks, type Slot } from "./classes.tsx";
 import { type Closed, CloseGym, type CloseHooks } from "./close-gym.tsx";
 import { StaffTimetableView, type StaffTimetableViewProps } from "./timetable-view.tsx";
 import { type MoveHooks, WeekCalendar, WeekStrip, weekDays } from "./week-calendar.tsx";
@@ -631,6 +631,8 @@ export function StaffTimetable({
   // The day the gym is being closed from, or a closed day that was pressed.
   const [closing, setClosing] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
+  // An empty time pressed on the week, and where: a class is added there.
+  const [slot, setSlot] = useState<(Slot & { x: number; y: number }) | null>(null);
   // A day each, Monday to Sunday: seven reads, always in this order.
   const d0 = bookings.useDay({ date: monday, timeZone });
   const d1 = bookings.useDay({ date: addDays(monday, 1), timeZone });
@@ -661,6 +663,7 @@ export function StaffTimetable({
         setView(next);
         setOpened(null);
         setPressed(null);
+        setSlot(null);
       }}
     >
       <ToggleGroupItem value="calendar" className="px-3 max-md:min-h-11">
@@ -694,6 +697,7 @@ export function StaffTimetable({
     setMonday(next);
     setOpened(null);
     setPressed(null);
+    setSlot(null);
     setChosen(next <= today && today < addDays(next, 7) ? today : next);
   };
   const sheets = Boolean(
@@ -780,12 +784,18 @@ export function StaffTimetable({
         monday={monday}
         today={today}
         classes={shown}
-        snug={Boolean(opened)}
+        snug={Boolean(opened || slot)}
         current={opened ?? pressed?.classId ?? null}
         {...(open ? { onOpen: open } : {})}
         onChanged={refetchAll}
         closed={closedDays}
         {...(closes ? { onClosed: setClosing } : {})}
+        // An empty time adds a class there; one pressed while a new class is open is added to it.
+        onAdd={(date, starts, at) => {
+          setOpened(null);
+          setPressed(null);
+          setSlot((was) => ({ ...(was ?? at), n: (was?.n ?? 0) + 1, date, starts }));
+        }}
         {...(phone ? { day: chosen } : {})}
         className="h-[calc(100dvh-13rem)] min-h-[26rem] max-md:h-[calc(100dvh-19rem)]"
       />
@@ -839,6 +849,20 @@ export function StaffTimetable({
             {calendar}
           </>
         )}
+        {slot && hours ? (
+          <AddAtSlot
+            bookings={bookings as SetupHooks}
+            today={today}
+            slot={slot}
+            at={slot}
+            onDone={(words) => {
+              setSlot(null);
+              setSaid(words);
+              refetchAll();
+            }}
+            onClose={() => setSlot(null)}
+          />
+        ) : null}
       </SideDock>
       {closing && closes ? (
         <CloseGym

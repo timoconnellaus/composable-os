@@ -101,6 +101,9 @@ try {
       await moved.getByText("6 bookings in 1 class move. Everyone booked is emailed.").waitFor();
       await moved.getByRole("button", { name: "Move class" }).click();
       await page.getByRole("status").getByText("Strength Foundations moved").waitFor();
+      // Every week's move is put back too.
+      await page.locator('[data-slot="undo"]').getByRole("button", { name: "Undo" }).click();
+      await page.getByRole("status").getByText("Strength Foundations put back").waitFor();
       // Its bottom edge makes it longer, and asks the same.
       const edge = tuesday.locator("[data-stretch]").nth(1);
       const grip = await edge.boundingBox();
@@ -197,6 +200,64 @@ try {
       const box = await week.locator('[data-day="2026-03-03"]').boundingBox();
       assert.ok(box && box.x + box.width <= viewport.width + 1, `the day fits the phone ${at}`);
       await shot("1b-day");
+    }
+    {
+      // An empty time pressed: the stream is asked for, then the new class opens with that time.
+      const week = page.getByRole("region", { name: "Timetable" });
+      /** The first empty half hour of a day from two in the afternoon, by its date and start. */
+      const free = (date) =>
+        page.evaluate((on) => {
+          for (const cell of document.querySelectorAll(`[data-add^="${on} "]`)) {
+            const box = cell.getBoundingClientRect();
+            const time = cell.getAttribute("data-add").slice(11);
+            if (time < "14:00") continue;
+            cell.scrollIntoView({ block: "center" });
+            const at = cell.getBoundingClientRect();
+            const top = document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2);
+            if (box.height > 0 && top === cell) return time;
+          }
+          return null;
+        }, date);
+      const first = phone ? "2026-03-03" : "2026-03-04";
+      const starts = await free(first);
+      assert.ok(starts, `an empty time on ${first} ${at}`);
+      await week.locator(`[data-add="${first} ${starts}"]`).click();
+      const menu = page.getByRole("menu");
+      await menu.getByText(/^Add a class, (Tuesday|Wednesday), /).waitFor();
+      await shot("1f-slot-streams");
+      await menu.getByRole("menuitem", { name: "Strength" }).click();
+      const fresh = page.locator("[role=dialog], [data-slot=dock-panel]").last();
+      await fresh.getByRole("button", { name: "Add class" }).waitFor();
+      assert.equal(await fresh.getByLabel("Starts").inputValue(), starts, `the pressed time ${at}`);
+      assert.equal(
+        await fresh
+          .getByRole("button", { name: phone ? "Tuesday" : "Wednesday" })
+          .getAttribute("data-state"),
+        "on",
+        `the pressed day ${at}`,
+      );
+      await shot("1g-slot-class");
+      if (!phone) {
+        // Another day pressed at the same time joins its row; another time is a row of its own.
+        await week.locator(`[data-add="2026-03-07 ${starts}"]`).click();
+        await fresh
+          .getByRole("button", { name: "Saturday" })
+          .and(fresh.locator("[data-state=on]"))
+          .waitFor();
+        assert.equal(await fresh.getByLabel(/^Starts/).count(), 1, `one row for one time ${at}`);
+        const later = await page.evaluate(
+          (was) =>
+            [...document.querySelectorAll('[data-add^="2026-03-07 "]')]
+              .map((c) => c.getAttribute("data-add").slice(11))
+              .find((t) => t > was),
+          starts,
+        );
+        await week.locator(`[data-add="2026-03-07 ${later}"]`).click();
+        await fresh.getByLabel("Starts 2").waitFor();
+        assert.equal(await fresh.getByLabel("Starts 2").inputValue(), later, `a second time ${at}`);
+      }
+      await fresh.getByRole("button", { name: "Close" }).first().click();
+      await fresh.getByRole("button", { name: "Add class" }).waitFor({ state: "detached" });
     }
     await view.getByRole("radio", { name: "Classes" }).click();
     await page.getByRole("heading", { name: "Classes", exact: true }).waitFor();

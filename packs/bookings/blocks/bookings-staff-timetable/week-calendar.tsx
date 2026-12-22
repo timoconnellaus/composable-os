@@ -245,13 +245,15 @@ export function WeekStrip({
   );
 }
 
-/** A class as it was before it was moved alone: where Undo puts it back. */
+/** A class as it was before it was moved, alone or every week: where Undo puts it back. */
 interface Moved {
   classId: string;
   name: string;
   date: string;
   time: string;
   length: number;
+  /** Its weekly class moved with it, and goes back with it. */
+  every: boolean;
 }
 
 export function WeekCalendar({
@@ -267,6 +269,7 @@ export function WeekCalendar({
   className,
   closed,
   onClosed,
+  onAdd,
   day,
 }: {
   bookings: Partial<MoveHooks>;
@@ -286,6 +289,8 @@ export function WeekCalendar({
   closed?: Readonly<Record<string, Closed>>;
   /** A closed day pressed. */
   onClosed?: (date: string) => void;
+  /** An empty time pressed: a class is added there. */
+  onAdd?: (date: string, starts: string, at: { x: number; y: number }) => void;
   /** One day alone, on the week's hours: a phone. */
   day?: string;
 }) {
@@ -326,8 +331,9 @@ export function WeekCalendar({
         return;
       }
       setMessage(`${nameOf(dropped.klass)} moved`);
-      // One class moved alone goes back where it was; every week's is asked first, never undone.
-      const was = every ? null : weekItem(dropped.klass);
+      // It goes back where it was, alone or every week, unless a class was cancelled by the move:
+      // that one would stay cancelled.
+      const was = out.cancelled.classes ? null : weekItem(dropped.klass);
       setUndo(
         was
           ? {
@@ -336,6 +342,7 @@ export function WeekCalendar({
               date: was.date,
               time: was.starts,
               length: Number(was.length),
+              every,
             }
           : null,
       );
@@ -357,7 +364,7 @@ export function WeekCalendar({
       date: undo.date,
       time: undo.time,
       length: undo.length,
-      every: false,
+      every: undo.every,
     };
     setUndo(null);
     try {
@@ -394,6 +401,7 @@ export function WeekCalendar({
         {...(className ? { className } : {})}
         movable={(item) => movable(item.klass, now)}
         {...(onClosed ? { onClosed } : {})}
+        {...(onAdd ? { onAdd } : {})}
         {...(move
           ? {
               onDrag: (item, on, date, starts, length) =>

@@ -39,7 +39,7 @@ import {
   WeightIcon,
   ZapIcon,
 } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -51,6 +51,13 @@ import {
   AlertDialogTitle,
 } from "../ui-alert-dialog/alert-dialog.tsx";
 import { Button } from "../ui-button/button.tsx";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "../ui-dropdown-menu/dropdown-menu.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { FieldNeed } from "../ui-field-need/field-need.tsx";
@@ -67,6 +74,7 @@ import { DockPanel } from "../ui-side-dock/side-dock.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { cn } from "../ui-utils/utils.ts";
 import {
+  WEEK_DAYS,
   type WeeklyTime,
   WeeklyTimes,
   weeklyTimesProblem,
@@ -338,15 +346,48 @@ export function timesInput(rows: readonly WeeklyTime[]) {
   }));
 }
 
+/** An empty time pressed on the calendar: its date and start; `n` counts the presses. */
+export interface Slot {
+  n: number;
+  date: string;
+  starts: string;
+}
+
+const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+const weekdayOf = (date: string) =>
+  WEEKDAYS[(new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7] as string;
+/** A pressed time as the list of streams says it: "Monday, 6:00 am". */
+const formatSlot = (slot: Slot) =>
+  `${WEEK_DAYS.find((d) => d.value === weekdayOf(slot.date))?.label ?? ""}, ${clockLine(slot.starts)}`;
+
+/** The rows with a pressed time among them: on the row that has its start, or a row of its own. */
+export function withSlot(rows: readonly WeeklyTime[], slot: Slot, id: string): WeeklyTime[] {
+  const day = weekdayOf(slot.date);
+  const blank = rows.length === 1 && !rows[0]?.days.length && !rows[0]?.starts;
+  if (blank) return [{ id: rows[0]?.id ?? id, days: [day], starts: slot.starts, length: "60" }];
+  const same = rows.find((r) => r.starts === slot.starts);
+  if (same) {
+    return rows.map((r) =>
+      r === same
+        ? { ...r, days: WEEKDAYS.filter((d) => d === day || r.days.includes(d)) as string[] }
+        : r,
+    );
+  }
+  return [...rows, { id, days: [day], starts: slot.starts, length: rows.at(-1)?.length || "60" }];
+}
+
 function NewClassPanel({
   bookings,
   stream,
   rooms,
   taken,
   today,
+  slot,
   onDone,
   onClose,
 }: {
+  /** A time pressed on the calendar: the class takes it, and each one pressed after it. */
+  slot?: Slot | undefined;
   bookings: SetupHooks;
   /** The stream it is added in; none for a gym with no streams. */
   stream: Stream | null;
@@ -365,8 +406,12 @@ function NewClassPanel({
   ]);
   const [room, setRoom] = useState(NONE);
   const [capacity, setCapacity] = useState("");
-  const [first, setFirst] = useState(today);
+  const [first, setFirst] = useState(slot && slot.date > today ? slot.date : today);
   const [problem, setProblem] = useState<string | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once for each press, by its count.
+  useEffect(() => {
+    if (slot) setRows((was) => withSlot(was, slot, `${id}-slot-${slot.n}`));
+  }, [slot?.n]);
   const clash = taken.some((other) => other.toLowerCase() === name.trim().toLowerCase());
   const times = timesInput(rows);
   // The number typed, whole and not negative: the form's own check, not the class's capacity (the host's).
@@ -524,7 +569,8 @@ function ClassPanel({
   /** The names other classes have. */
   taken: string[];
   today: string;
-  onDone: (message: string) => void;
+  /** Saved: what to say, and how it is put back where that leaves everything as it was. */
+  onDone: (message: string, undo?: () => Promise<void>) => void;
   onClose: () => void;
 }) {
   const change = bookings.useChangeClass();
@@ -566,6 +612,7 @@ function ClassPanel({
   /** The times as wanted, or none to end the class; asked again with the count once confirmed. */
   const send = async (ends: boolean, confirm?: number) => {
     setProblem(null);
+    let exact = !ends;
     try {
       if (!ends && renamed) {
         await change.mutateAsync({
@@ -593,9 +640,36 @@ function ClassPanel({
           setAsk({ classes: out.classes, moved: out.moved, cancelled: out.cancelled, ends });
           return;
         }
+        // A time ended or added, or a class cancelled, is not put back as it was: no Undo then.
+        exact = !ends && !out.ended && !out.added.length && !out.cancelled.classes;
       }
       setAsk(null);
-      onDone(ends ? `${name.trim()} ended` : `${name.trim()} saved`);
+      const back = async () => {
+        if (renamed) {
+          await change.mutateAsync({
+            object: "bookings.classtype",
+            id: klass.id,
+            values: { name: klass.name, stream: mine?.id ?? null },
+          });
+        }
+        if (!retimed) return;
+        const input = {
+          classTypeId: klass.id,
+          from,
+          times: klass.times.map((time) => ({
+            id: time.id,
+            weekdays: time.weekdays as ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[],
+            time: time.time ?? "",
+            length: time.length ?? 60,
+          })),
+          roomId: first?.roomId ?? null,
+          ...(first?.places == null ? {} : { places: first.places }),
+        };
+        // The people booked were asked about once already: it goes back with them.
+        const out = await retime.mutateAsync(input);
+        if (out.result === "confirm") await retime.mutateAsync({ ...input, confirm: out.classes });
+      };
+      onDone(ends ? `${name.trim()} ended` : `${name.trim()} saved`, exact ? back : undefined);
     } catch (error) {
       setAsk(null);
       setProblem(said(error, "The class was not saved. Try again."));
@@ -774,19 +848,41 @@ export function ClassesSetup({
   const read = bookings.useStreams();
   const [open, setOpen] = useState<Open>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // A class's change that can be put back as it was, for a few seconds after it.
+  const [undo, setUndo] = useState<{ words: string; run: () => Promise<void> } | null>(null);
+  useEffect(() => {
+    if (!undo) return undefined;
+    const over = setTimeout(() => setUndo(null), 8000);
+    return () => clearTimeout(over);
+  }, [undo]);
   if (read.isPending) return <p aria-busy="true">Loading the classes…</p>;
   if (read.error || !read.data) return <FieldError>We could not load the classes.</FieldError>;
   const { streams, unstreamed, rooms } = read.data;
   const classes = [...streams.flatMap((s) => s.classes), ...unstreamed];
-  const done = (said: string) => {
+  const done = (said: string, back?: () => Promise<void>) => {
     setMessage(said);
+    setUndo(back ? { words: said, run: back } : null);
     setOpen(null);
     void read.refetch?.();
     onChanged?.();
   };
   const begin = (next: Open) => {
     setMessage(null);
+    setUndo(null);
     setOpen(next);
+  };
+  const putBack = async () => {
+    if (!undo) return;
+    const { run } = undo;
+    setUndo(null);
+    try {
+      await run();
+      setMessage("Change undone");
+    } catch {
+      setMessage("The change was not undone");
+    }
+    void read.refetch?.();
+    onChanged?.();
   };
   const namesBut = (list: { id: string; name: string | null }[], id?: string) =>
     list.filter((x) => x.id !== id).flatMap((x) => (x.name ? [x.name] : []));
@@ -896,6 +992,21 @@ export function ClassesSetup({
           ) : null}
         </div>
       )}
+      {undo ? (
+        <div
+          data-slot="undo"
+          className="fixed right-6 bottom-6 z-30 flex items-center gap-6 rounded-lg border border-border bg-background px-5 py-3 shadow-lg max-md:inset-x-4 max-md:right-4"
+        >
+          <span className="text-sm font-medium text-foreground">{undo.words}</span>
+          <Button
+            variant="link"
+            className="h-auto p-0 max-md:min-h-11"
+            onClick={() => void putBack()}
+          >
+            Undo
+          </Button>
+        </div>
+      ) : null}
       {open?.panel === "newStream" ? (
         <StreamPanel
           key="new-stream"
@@ -942,5 +1053,75 @@ export function ClassesSetup({
         />
       ) : null}
     </div>
+  );
+}
+
+/**
+ * A class added from an empty time on the calendar: the stream is asked for first where there is
+ * more than one, then the new class opens with that time. A time pressed while it is open is added
+ * to it. Inside a SideDock.
+ */
+export function AddAtSlot({
+  bookings,
+  today,
+  slot,
+  at,
+  onDone,
+  onClose,
+}: {
+  bookings: SetupHooks;
+  today: string;
+  slot: Slot;
+  /** Where the pointer was: the streams are listed there. */
+  at: { x: number; y: number };
+  onDone: (message: string) => void;
+  onClose: () => void;
+}) {
+  const read = bookings.useStreams();
+  const [streamId, setStreamId] = useState<string | null>(null);
+  // The list closes as a stream is chosen from it: that is not the person turning away.
+  const chose = useRef(false);
+  if (!read.data) return null;
+  const { streams, unstreamed, rooms } = read.data;
+  const only = streams.length < 2 ? (streams[0]?.id ?? null) : streamId;
+  if (streams.length > 1 && !only) {
+    return (
+      <DropdownMenu open onOpenChange={(open) => (open || chose.current ? null : onClose())}>
+        <DropdownMenuTrigger asChild>
+          <span aria-hidden="true" style={{ position: "fixed", left: at.x, top: at.y }} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <DropdownMenuLabel>{`Add a class, ${formatSlot(slot)}`}</DropdownMenuLabel>
+          {streams.map((s) => (
+            <DropdownMenuItem
+              key={s.id}
+              onSelect={() => {
+                chose.current = true;
+                setStreamId(s.id);
+              }}
+            >
+              <StreamMark colour={s.colour} icon={s.icon} />
+              {s.name ?? "No name"}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+  const on = [...streams.flatMap((s) => s.classes), ...unstreamed].filter(
+    (c) => c.times.length > 0,
+  );
+  return (
+    <NewClassPanel
+      key={`slot-class-${only ?? "none"}`}
+      bookings={bookings}
+      stream={streams.find((s) => s.id === only) ?? null}
+      rooms={rooms}
+      taken={on.flatMap((c) => (c.name ? [c.name] : []))}
+      today={today}
+      slot={slot}
+      onDone={onDone}
+      onClose={onClose}
+    />
   );
 }

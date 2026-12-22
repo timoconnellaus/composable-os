@@ -140,8 +140,15 @@ as on `timoconnellaus/gym-setup-build`, and its block `ui-field-need`. The made-
    given as a new time, while the first time changes in nothing else. A day swapped at the same
    time, or a time changed on every day, moves them with their bookings too. (Before, that day's
    booked classes were cancelled.)
-10. Undo is offered where it puts things back exactly: one class moved or stretched alone. A change
-    to every week, a class's times and a closure are asked about first and not undone (U20, U11).
+10. Undo is offered where it puts things back exactly: a class moved or stretched, alone or
+    every week, and a class's saved change (its name, stream, times, location or capacity) when
+    no time was ended or added and no class cancelled. A day that became a weekly class of its
+    own goes back to its time and stays its own weekly class. A change that ends or adds a time
+    or cancels a class, and a closure, are asked about first and not undone (U20, U11).
+16. An empty half hour of the calendar pressed adds a class there: with more than one stream the
+    streams are listed at the pointer first; the new class opens with that day and time, and a
+    time pressed while it is open is added to it (the same time on another day joins its row).
+    The empty times are pressed by pointer or finger; the keyboard adds a class from Classes.
 11. Opening the gym again removes the closure; a class it cancelled stays cancelled, and the weekly
     classes of its days that were never made are made by the next run.
 12. Only whoever sets classes up has the hour-scale week; a coach's week is unchanged.
@@ -154,13 +161,11 @@ as on `timoconnellaus/gym-setup-build`, and its block `ui-field-need`. The made-
 
 - On the plan: bars pulled and slid, a week pressed to open it in the calendar, a class dragged to
   another stream, each class's times under its name.
-- An empty half hour of the calendar pressed to add a class there.
 - Dragging on a phone (the phone has the strip and the day's hours; a class is changed in its
   panel), and the filter by coach.
 - Cancelling one date from a class's card.
 - A location added in place from a class.
-- Undo after adding a class or a stream, and after a change to every week; reordering streams and
-  classes by dragging.
+- Undo after adding a class or a stream; reordering streams and classes by dragging.
 - A stream's picture, and "See it as a member".
 - Area in place of room, and the coach off the weekly class (stage 99 steps 2 and 4). Stage 99's
   steps were not needed first: its step 5 operations are this stage's `classTimes` and

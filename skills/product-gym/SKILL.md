@@ -179,11 +179,12 @@ The reasons are written elsewhere; read them, do not copy them here.
 Of the class set-up click-through (`.kim/mockups/gym/classes-changes`), stage 102 built streams, a
 class added inside its stream, the panel beside the page with a class's times changed from a
 date, the week on an hour scale with dragging and stretching, closing the gym, the location
-filter, the phone's week strip, Undo after one class is moved, the stream on a member's bookings
-and the Plan's classes under their streams. Not built: on the plan, bars pulled and slid and a
-week pressed to open the calendar; an empty half hour pressed to add a class; dragging on a
-phone; the filter by coach; locations added in place; Undo after adding or after a change to
-every week. Its list is in
+filter, the phone's week strip, an empty half hour pressed to add a class there, Undo after a
+class is moved (alone or every week) or its change saved, the stream on a member's bookings
+and the Plan's classes under their streams. One day's time changed on a class that is on several
+days keeps that day's bookings (`recurring.split`). Not built: on the plan, bars pulled and slid
+and a week pressed to open the calendar; dragging on a phone; the filter by coach; locations
+added in place; Undo after adding. Its list is in
 [stage 102's spec](../../docs/stages/102-classes-set-up-in-streams.md).
 
 A gym set up before 2026-12-22 that never chose a time zone counts in UTC until an admin sets one

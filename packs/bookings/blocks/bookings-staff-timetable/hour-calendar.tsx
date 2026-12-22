@@ -158,6 +158,7 @@ export function HourCalendar<T extends HourItem>({
   snug = false,
   onClosed,
   onDrag,
+  onAdd,
   movable,
   className,
 }: {
@@ -179,6 +180,8 @@ export function HourCalendar<T extends HourItem>({
   snug?: boolean;
   /** A class dropped on another time or day, or stretched to another length. */
   onDrag?: (t: T, on: string, date: string, starts: string, length: string) => void;
+  /** An empty time pressed, and where the pointer was: a class is added there. */
+  onAdd?: (date: string, starts: string, at: { x: number; y: number }) => void;
   /** Whether a class can be dragged: not one that has started or is off. Default every class. */
   movable?: (t: T) => boolean;
   className?: string;
@@ -481,7 +484,20 @@ export function HourCalendar<T extends HourItem>({
                       key={at}
                       className={cn(at.endsWith("00") && "border-t")}
                       style={{ height: HOUR / 2 }}
-                    />
+                    >
+                      {onAdd && d.closed === undefined ? (
+                        // By pointer alone: the keyboard adds a class from Classes.
+                        <Pressable
+                          className="block size-full cursor-pointer hover:bg-muted/60"
+                          press={{
+                            "aria-label": `Add a class on ${d.long} at ${clockLine(at)}`,
+                            "data-add": `${d.date} ${at}`,
+                            tabIndex: -1,
+                            onClick: (e) => onAdd(d.date, at, { x: e.clientX, y: e.clientY }),
+                          }}
+                        />
+                      ) : null}
+                    </div>
                   ))}
                 {d.closed === undefined ? null : (
                   // A closed day takes no class: it says so wherever the hours are scrolled to.
