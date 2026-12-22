@@ -22,7 +22,11 @@ interface Doc extends Summary {
   text: string | null;
 }
 interface Attention {
-  items: { kind: string; record: { object: string; id: string; title: string }; person: { self: boolean } }[];
+  items: {
+    kind: string;
+    record: { object: string; id: string; title: string };
+    person: { self: boolean };
+  }[];
 }
 
 let admin: ActingUser;
@@ -117,7 +121,9 @@ describe("nothing is shared until a person shares it", () => {
   it("is closed to the public, and a customer cannot share", async () => {
     const id = await log(author, "Not theirs to share", "staff", [client.principal.personId]);
     expect(await codeOf(run("me.documents.list", {}, outside(PUBLIC)))).toBe("unknown_operation");
-    expect(await codeOf(run("me.documents.get", { id }, outside(PUBLIC)))).toBe("unknown_operation");
+    expect(await codeOf(run("me.documents.get", { id }, outside(PUBLIC)))).toBe(
+      "unknown_operation",
+    );
     expect(await codeOf(run("note.share", { id }, me(client)))).toBe("unknown_operation");
     expect(await listed(client)).not.toContain(id);
   });

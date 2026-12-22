@@ -1,15 +1,8 @@
 // me.documents.* (stage 56 step 5, ADR 1730): what the business shared with a signed-in customer,
 // and what they sent. Open to customers only, outside MCP and the assistant.
 //
-// A customer reads a note only when all of this holds now, checked on every call:
-//
-//   - a person shared it (`shared_at`), or this customer account sent it (`from_customer`);
-//   - it is a live note (not in the Trash, not a private synced activity);
-//   - it is about exactly one Person, and that Person is the caller's own or a live dependant's
-//     (the family link, ADR 0540), out of the Trash.
-//
-// Its level changes none of that: sharing is a person's act on one note, and unsharing takes it
-// away on the next read. Anything else is the one not-found. Nothing here reads a staff name.
+// What a customer may read is the customer's note scope in the seam
+// (`visibility/shared-notes.ts`), asked on every call; anything else is the one not-found.
 //
 // `hostInternal`: it reads the host's own note and file rows for the caller (taken from the
 // principal, never from input). `me.documents.get` also remembers that this account opened a
@@ -17,13 +10,12 @@
 //
 // Cost: list is two statements (the page, its files); get is two and the seen row.
 import { jsonColumn } from "@composable-os/db";
-import { sql } from "kysely";
 import { z } from "zod";
-import { sharedNotesWhere } from "../customers/documents.ts";
 import { OperationError } from "../errors.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import type { CustomerPrincipal } from "../principals.ts";
 import { filesOfNotes, recordFileSchema } from "../records/files.ts";
+import { markSharedNoteSeen, type SharedNoteRow, sharedNotes } from "../visibility/shared-notes.ts";
 
 /** The most documents one call lists, newest first. */
 const DOCUMENTS_LISTED = 50;
@@ -59,47 +51,10 @@ function customerOf(ctx: HandlerContext): CustomerPrincipal {
   return principal;
 }
 
-const documentNotFound = () =>
-  new OperationError("not_found", "Not found", { object: "document" });
-
-interface DocumentRow {
-  id: string;
-  subject: string | null;
-  body: string | null;
-  sections: unknown;
-  kind_name: string | null;
-  person_id: string;
-  person_name: string | null;
-  shared_at: string | null;
-  created_at: string;
-  mine: boolean;
-  seen: boolean;
-}
-
-async function documentRows(
-  ctx: HandlerContext,
-  me: CustomerPrincipal,
-  only?: string,
-): Promise<DocumentRow[]> {
-  const { rows } = await sql<DocumentRow>`SELECT a.id, a.subject, a.body, a.sections,
-      k.name AS kind_name, l.record_id AS person_id, p.display_name AS person_name,
-      a.shared_at, a.created_at,
-      (a.from_customer IS NOT NULL AND a.from_customer = ${me.customerId}) AS mine,
-      EXISTS (SELECT 1 FROM core_note_share_seen s
-              WHERE s.activity_id = a.id AND s.customer_id = ${me.customerId}) AS seen
-    FROM core_activity a
-    JOIN core_activity_links l ON l.activity_id = a.id AND l.object_type = 'person'
-    JOIN core_person p ON p.id = l.record_id
-    LEFT JOIN core_note_kind k ON k.id = a.kind_id
-    WHERE ${sharedNotesWhere(me)}
-      ${only ? sql`AND a.id = ${only}` : sql``}
-    ORDER BY coalesce(a.shared_at, a.created_at) DESC, a.id
-    LIMIT ${DOCUMENTS_LISTED}`.execute(ctx.db);
-  return rows;
-}
+const documentNotFound = () => new OperationError("not_found", "Not found", { object: "document" });
 
 function summaryOf(
-  row: DocumentRow,
+  row: SharedNoteRow,
   me: CustomerPrincipal,
   files: z.infer<typeof recordFileSchema>[],
 ): z.infer<typeof documentSummary> {
@@ -137,7 +92,7 @@ export const meDocumentsList = defineOperation({
   mcp: { expose: false },
   async handler(_input, ctx) {
     const me = customerOf(ctx);
-    const rows = await documentRows(ctx, me);
+    const rows = await sharedNotes(ctx.db, me, { limit: DOCUMENTS_LISTED });
     const files = await filesOfNotes(
       ctx.db,
       rows.map((row) => row.id),
@@ -161,15 +116,11 @@ export const meDocumentsGet = defineOperation({
   mcp: { expose: false },
   async handler(input, ctx) {
     const me = customerOf(ctx);
-    const [row] = await documentRows(ctx, me, input.id);
+    const [row] = await sharedNotes(ctx.db, me, { only: input.id, limit: 1 });
     if (!row) throw documentNotFound();
     const files = await filesOfNotes(ctx.db, [row.id]);
     if (row.shared_at !== null && !row.mine && !row.seen) {
-      // Only while it is still shared with this caller: the same rule, in the same statement.
-      await sql`INSERT INTO core_note_share_seen (activity_id, customer_id, seen_at)
-        SELECT a.id, ${me.customerId}, ${ctx.now} FROM core_activity a
-        WHERE a.id = ${row.id} AND a.shared_at IS NOT NULL AND ${sharedNotesWhere(me)}
-        ON CONFLICT DO NOTHING`.execute(ctx.db);
+      await markSharedNoteSeen(ctx.db, me, row.id, ctx.now);
     }
     const sections = row.sections
       ? jsonColumn<{ label: string; text: string }[]>(row.sections as string)

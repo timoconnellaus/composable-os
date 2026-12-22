@@ -55,7 +55,7 @@ import { ORDER_CLAIM_TYPE } from "../orders/holds.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { dependantsSql } from "../visibility/guardians.ts";
 import { visibleSource } from "../visibility/index.ts";
-import { sharedNotesWhere } from "./documents.ts";
+import { unseenSharedNotes } from "../visibility/shared-notes.ts";
 import { loadAttentionDays } from "./settings.ts";
 
 export const ATTENTION_KINDS = [
@@ -502,22 +502,18 @@ export async function attentionOf(
 
   // --- document_new: notes shared with them or a live dependant, not opened yet (ADR 1730) -----
   // One statement. The item says whose it is and when it was shared, never its kind or text.
-  const shared = await sql<{ id: string; person_id: string; shared_at: string }>`SELECT a.id,
-      l.record_id AS person_id, a.shared_at
-    FROM core_activity a
-    JOIN core_activity_links l ON l.activity_id = a.id AND l.object_type = 'person'
-    WHERE a.shared_at IS NOT NULL AND ${sharedNotesWhere(ctx.principal)}
-      AND NOT EXISTS (SELECT 1 FROM core_note_share_seen s
-                      WHERE s.activity_id = a.id AND s.customer_id = ${ctx.principal.customerId})
-    ORDER BY a.shared_at DESC, a.id LIMIT ${DOCUMENTS_READ}`.execute(ctx.db);
-  for (const note of shared.rows) {
+  const shared = await unseenSharedNotes(ctx.db, ctx.principal, DOCUMENTS_READ);
+  for (const note of shared) {
     const person = people.get(note.person_id);
     if (!person) continue;
     add({
       kind: "document_new",
       person,
       record: { object: "document", id: note.id, title: DOCUMENT_NEW_TITLE },
-      at: typeof note.shared_at === "string" ? note.shared_at : new Date(note.shared_at).toISOString(),
+      at:
+        typeof note.shared_at === "string"
+          ? note.shared_at
+          : new Date(note.shared_at).toISOString(),
       amount: null,
       currency: null,
     });

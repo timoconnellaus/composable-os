@@ -25,7 +25,7 @@ every read.
    `activity.update` refuses a change to its links (`note_shared_links`), so an edit never hands
    it to someone else. The customer's read also counts the Person links itself, so a note with
    two shows to neither.
-4. **What a client reads** is one predicate (`customers/documents.ts`, `sharedNotesWhere`), used
+4. **What a client reads** is one predicate (the customer's note scope in the seam, `visibility/shared-notes.ts`), used
    by `me.documents.list`, `me.documents.get` and the attention kind: a live note, not private,
    shared by a person or sent from this customer account, about exactly one Person, who is the
    caller or a live dependant of theirs (ADR 0540), out of the Trash. Nothing is cached, so
