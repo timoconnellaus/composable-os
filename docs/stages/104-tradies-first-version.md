@@ -476,8 +476,8 @@ Where the branch stands, for whoever builds next.
      Undo takes back only what the booking made; a day's own hours leave appointment-only
      hours alone; changing usual hours writes the new before ending the old. The small ones
      left are issue 1048.
-  3. Built (2026-12-23): the new job form typed in by the office, on the Schedule, with its
-     journey in the app. `enquire` takes a new customer, so Jobs may now ask the host for a person
+  3. Built and on `main` (2026-12-23, pull request 1050, after a fresh review): the new job
+     form typed in by the office, on the Schedule, with its journey in the app. `enquire` takes a new customer, so Jobs may now ask the host for a person
      made with a job (`person.createWith`, after the host's check for someone on file) and
      writes a person no other way; the job is made before its site, so a refused job leaves
      nothing behind. Every pack screen is
