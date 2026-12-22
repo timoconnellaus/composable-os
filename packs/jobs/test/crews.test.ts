@@ -3,7 +3,14 @@
 // bars follow from the roster with no rule of their own.
 import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
-import { crewPeople, crewRunsOfDay, crewsOf, crewsOfWeek, dayBars } from "../client/crews.ts";
+import {
+  crewChoices,
+  crewPeople,
+  crewRunsOfDay,
+  crewsOf,
+  crewsOfWeek,
+  dayBars,
+} from "../client/crews.ts";
 import type { DayVisit, Run, Visit } from "../client/index.ts";
 import extension from "../index.ts";
 
@@ -238,6 +245,34 @@ describe("the schedule's rows and bars (stage 104 step 7)", () => {
     expect(day.map((r) => [r.name, r.crew.map((c) => c.name)])).toEqual([
       ["Van 2", ["Dale Nguyen", "Sam Ortiz"]],
       [null, ["Sam Ortiz"]],
+    ]);
+  });
+
+  it("crewChoices offers each crew with its people, then the people on no crew", () => {
+    const crews = crewsOf(listed(TEAM), listed(MEMBER));
+    const choices = crewChoices(crews, [
+      { account: "usr_sam", name: "Sam Ortiz" },
+      { account: "usr_liam", name: "Liam Kelly" },
+      { account: "usr_dale", name: "Dale Nguyen" },
+      { account: "usr_amy", name: "Amy Tran" },
+    ]);
+    // Priya has left the roster, so her crew is not offered; Van 10 has nobody on it.
+    expect(choices).toEqual([
+      {
+        value: "crew:crew_2",
+        crewId: "crew_2",
+        title: "Van 2",
+        line: "Dale Nguyen with Liam Kelly",
+        accounts: ["usr_dale", "usr_liam"],
+      },
+      { value: "person:usr_amy", crewId: null, title: "Amy Tran", line: "", accounts: ["usr_amy"] },
+      {
+        value: "person:usr_sam",
+        crewId: null,
+        title: "Sam Ortiz",
+        line: "",
+        accounts: ["usr_sam"],
+      },
     ]);
   });
 
