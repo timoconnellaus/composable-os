@@ -1,0 +1,759 @@
+// Classes, set up in their streams (stage 102, ADR 1350; the owner, 2026-12-17 and 18): every
+// stream with the classes in it and the times each is on. A class is added inside its stream, so
+// the stream is never asked for afterwards; a gym with no stream adds a class on its own. A stream,
+// a class and a new class each open in the panel beside the page, which narrows to make room (a
+// sheet on a phone). One row per time with its days as buttons: a class at 6 am and 6 pm is two
+// rows. Every field says whether it is required or optional.
+import type { BookingsHooks, StreamsView } from "@composable-os/pack-bookings/client";
+import {
+  clockLine,
+  daysLine,
+  STREAM_COLOURS,
+  STREAM_ICONS,
+  streamHex,
+} from "@composable-os/pack-bookings/client";
+import {
+  ActivityIcon,
+  BicepsFlexedIcon,
+  BikeIcon,
+  DumbbellIcon,
+  FlameIcon,
+  Flower2Icon,
+  FootprintsIcon,
+  HeartPulseIcon,
+  LayersIcon,
+  LeafIcon,
+  type LucideIcon,
+  MoonIcon,
+  MountainIcon,
+  MusicIcon,
+  PersonStandingIcon,
+  PlusIcon,
+  TargetIcon,
+  TimerIcon,
+  TrophyIcon,
+  UsersIcon,
+  WavesIcon,
+  WeightIcon,
+  ZapIcon,
+} from "lucide-react";
+import { type ReactNode, useId, useState } from "react";
+import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { FieldNeed } from "../ui-field-need/field-need.tsx";
+import { Input } from "../ui-input/input.tsx";
+import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
+import { DockPanel } from "../ui-side-dock/side-dock.tsx";
+import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
+import { cn } from "../ui-utils/utils.ts";
+import {
+  type WeeklyTime,
+  WeeklyTimes,
+  weeklyTimesProblem,
+} from "../ui-weekly-times/weekly-times.tsx";
+
+export type SetupHooks = Pick<
+  BookingsHooks,
+  "useStreams" | "useAddClass" | "useAddStream" | "useRemoveStream" | "useChangeClass"
+>;
+
+type Stream = StreamsView["streams"][number];
+type StreamClass = Stream["classes"][number];
+
+const ICONS: Record<string, LucideIcon> = {
+  weight: WeightIcon,
+  dumbbell: DumbbellIcon,
+  arm: BicepsFlexedIcon,
+  person: PersonStandingIcon,
+  flame: FlameIcon,
+  timer: TimerIcon,
+  heart: HeartPulseIcon,
+  bike: BikeIcon,
+  feet: FootprintsIcon,
+  waves: WavesIcon,
+  flower: Flower2Icon,
+  leaf: LeafIcon,
+  moon: MoonIcon,
+  mountain: MountainIcon,
+  target: TargetIcon,
+  trophy: TrophyIcon,
+  zap: ZapIcon,
+  music: MusicIcon,
+  users: UsersIcon,
+  activity: ActivityIcon,
+};
+
+/** A stream's mark: its icon on its colour. */
+export function StreamMark({
+  colour,
+  icon,
+  className,
+}: {
+  colour: string | null;
+  icon: string | null;
+  className?: string;
+}) {
+  const Icon = ICONS[icon ?? ""] ?? LayersIcon;
+  return (
+    <span
+      aria-hidden="true"
+      data-slot="stream-mark"
+      className={cn(
+        "flex size-6 shrink-0 items-center justify-center rounded-md text-white [&>svg]:size-3.5",
+        className,
+      )}
+      style={{ backgroundColor: streamHex(colour) }}
+    >
+      <Icon />
+    </span>
+  );
+}
+
+/** "Mon and Wed 6:00 am, Mon 6:00 pm": when a class is on, a time after another. */
+export const timesLine = (klass: StreamClass): string =>
+  klass.times
+    .map((time) => [daysLine(time.weekdays), clockLine(time.time)].filter(Boolean).join(" "))
+    .join(", ");
+
+/** What the host said when it refused, as a person reads it. */
+const said = (error: unknown, otherwise: string): string =>
+  error instanceof Error && error.message ? error.message : otherwise;
+
+type Open =
+  | { panel: "newStream" }
+  | { panel: "stream"; id: string }
+  | { panel: "newClass"; streamId: string | null }
+  | { panel: "class"; id: string }
+  | null;
+
+/** A label with whether its field must be filled, the same on every form. */
+function Labelled({
+  id,
+  label,
+  need,
+  children,
+  error,
+}: {
+  id: string;
+  label: string;
+  need: "required" | "optional";
+  children: ReactNode;
+  error?: string | null;
+}) {
+  return (
+    <Field className="grid gap-1.5">
+      <FieldLabel htmlFor={id} className="gap-1.5">
+        {label}
+        <FieldNeed need={need} />
+      </FieldLabel>
+      {children}
+      {error ? <FieldError>{error}</FieldError> : null}
+    </Field>
+  );
+}
+
+const NONE = "none";
+
+function StreamPanel({
+  bookings,
+  stream,
+  taken,
+  onDone,
+  onClose,
+}: {
+  bookings: SetupHooks;
+  /** The stream opened; none for a new one. */
+  stream: Stream | null;
+  /** The names other streams have. */
+  taken: string[];
+  onDone: (message: string) => void;
+  onClose: () => void;
+}) {
+  const add = bookings.useAddStream();
+  const change = bookings.useChangeClass();
+  const remove = bookings.useRemoveStream();
+  const [name, setName] = useState(stream?.name ?? "");
+  const [colour, setColour] = useState(stream?.colour ?? "");
+  const [icon, setIcon] = useState(stream?.icon ?? "");
+  const [problem, setProblem] = useState<string | null>(null);
+  const id = useId();
+  const busy = add.isPending || change.isPending || remove.isPending;
+  const clash = taken.some((other) => other.toLowerCase() === name.trim().toLowerCase());
+  const values = { name: name.trim(), colour: colour || null, icon: icon || null };
+  const run = async (work: Promise<unknown>, message: string) => {
+    setProblem(null);
+    try {
+      await work;
+      onDone(message);
+    } catch (error) {
+      setProblem(said(error, "That did not work. Try again."));
+    }
+  };
+  const save = () =>
+    stream
+      ? run(
+          change.mutateAsync({ object: "bookings.stream", id: stream.id, values }),
+          `${values.name} saved`,
+        )
+      : run(add.mutateAsync({ object: "bookings.stream", values }), `${values.name} added`);
+  return (
+    <DockPanel
+      title={
+        <span className="flex items-center gap-2">
+          <StreamMark colour={colour || null} icon={icon || null} />
+          {name.trim() || "New stream"}
+        </span>
+      }
+      {...(stream ? { line: classCount(stream.classes.length) } : {})}
+      size="wide"
+      focus={`${id}-name`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button disabled={busy || !values.name || clash} onClick={() => void save()}>
+            {stream ? "Save" : "Add stream"}
+          </Button>
+          {stream ? (
+            <Button
+              variant="ghost"
+              className="text-destructive"
+              disabled={busy}
+              onClick={() =>
+                void run(
+                  remove.mutateAsync({ object: "bookings.stream", id: stream.id }),
+                  `${stream.name ?? "Stream"} removed`,
+                )
+              }
+            >
+              Remove stream
+            </Button>
+          ) : null}
+        </>
+      }
+    >
+      <Labelled
+        id={`${id}-name`}
+        label="Name"
+        need="required"
+        error={clash ? "Another stream has this name" : problem}
+      >
+        <Input
+          id={`${id}-name`}
+          value={name}
+          maxLength={80}
+          autoComplete="off"
+          onChange={(e) => setName(e.target.value)}
+        />
+      </Labelled>
+      <Labelled id={`${id}-colour`} label="Colour" need="optional">
+        <ToggleGroup
+          id={`${id}-colour`}
+          type="single"
+          spacing={2}
+          aria-label="Colour"
+          className="flex-wrap"
+          value={colour}
+          onValueChange={(next: string) => setColour(next)}
+        >
+          {STREAM_COLOURS.map((c) => (
+            <ToggleGroupItem
+              key={c.value}
+              value={c.value}
+              aria-label={c.label}
+              title={c.label}
+              className="size-8 min-w-0 rounded-full p-0 outline-offset-2 outline-foreground data-[state=on]:outline-2 max-md:size-11"
+              style={{ backgroundColor: c.hex }}
+            />
+          ))}
+        </ToggleGroup>
+      </Labelled>
+      <Labelled id={`${id}-icon`} label="Icon" need="optional">
+        <ToggleGroup
+          id={`${id}-icon`}
+          type="single"
+          variant="outline"
+          spacing={1}
+          aria-label="Icon"
+          className="flex-wrap"
+          value={icon}
+          onValueChange={(next: string) => setIcon(next)}
+        >
+          {STREAM_ICONS.map((i) => {
+            const Icon = ICONS[i.value] ?? LayersIcon;
+            return (
+              <ToggleGroupItem
+                key={i.value}
+                value={i.value}
+                aria-label={i.label}
+                title={i.label}
+                className="size-9 min-w-0 p-0 data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background max-md:size-11"
+              >
+                <Icon />
+              </ToggleGroupItem>
+            );
+          })}
+        </ToggleGroup>
+      </Labelled>
+    </DockPanel>
+  );
+}
+
+const classCount = (n: number) => `${n} ${n === 1 ? "class" : "classes"}`;
+
+/** What the form's rows ask the host for; null while they cannot be kept. */
+export function timesInput(rows: readonly WeeklyTime[]) {
+  if (!rows.length || weeklyTimesProblem(rows)) return null;
+  return rows.map((row) => ({
+    weekdays: row.days as ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[],
+    time: row.starts,
+    length: Number(row.length),
+  }));
+}
+
+function NewClassPanel({
+  bookings,
+  stream,
+  rooms,
+  taken,
+  today,
+  onDone,
+  onClose,
+}: {
+  bookings: SetupHooks;
+  /** The stream it is added in; none for a gym with no streams. */
+  stream: Stream | null;
+  rooms: StreamsView["rooms"];
+  /** The names classes that are on have. */
+  taken: string[];
+  today: string;
+  onDone: (message: string) => void;
+  onClose: () => void;
+}) {
+  const add = bookings.useAddClass();
+  const id = useId();
+  const [name, setName] = useState("");
+  const [rows, setRows] = useState<WeeklyTime[]>([
+    { id: `${id}-row`, days: [], starts: "", length: "60" },
+  ]);
+  const [room, setRoom] = useState(NONE);
+  const [capacity, setCapacity] = useState("");
+  const [first, setFirst] = useState(today);
+  const [problem, setProblem] = useState<string | null>(null);
+  const clash = taken.some((other) => other.toLowerCase() === name.trim().toLowerCase());
+  const times = timesInput(rows);
+  const places = capacity.trim() === "" ? Number.NaN : Number(capacity);
+  const ready =
+    Boolean(name.trim()) && !clash && times !== null && Number.isInteger(places) && places >= 0;
+  const save = async () => {
+    if (!ready || !times) return;
+    setProblem(null);
+    try {
+      await add.mutateAsync({
+        name: name.trim(),
+        ...(stream ? { streamId: stream.id } : {}),
+        times,
+        ...(room === NONE ? {} : { roomId: room }),
+        places,
+        firstDate: first,
+      });
+      onDone(`${name.trim()} added`);
+    } catch (error) {
+      setProblem(said(error, "The class was not added. Try again."));
+    }
+  };
+  return (
+    <DockPanel
+      title={
+        <span className="flex items-center gap-2">
+          {stream ? <StreamMark colour={stream.colour} icon={stream.icon} /> : null}
+          {name.trim() || "New class"}
+        </span>
+      }
+      {...(stream?.name ? { line: stream.name } : {})}
+      size="wide"
+      focus={`${id}-name`}
+      onClose={onClose}
+      footer={
+        <Button disabled={!ready || !first || add.isPending} onClick={() => void save()}>
+          Add class
+        </Button>
+      }
+    >
+      <Labelled
+        id={`${id}-name`}
+        label="Name"
+        need="required"
+        error={clash ? "Another class has this name" : problem}
+      >
+        <Input
+          id={`${id}-name`}
+          value={name}
+          maxLength={80}
+          autoComplete="off"
+          onChange={(e) => setName(e.target.value)}
+        />
+      </Labelled>
+      <Field className="grid gap-1.5">
+        <FieldLabel className="gap-1.5">
+          Days and times
+          <FieldNeed need="required" />
+        </FieldLabel>
+        <WeeklyTimes value={rows} onChange={setRows} />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Labelled id={`${id}-room`} label="Location" need="optional">
+          <Select value={room} onValueChange={setRoom}>
+            <SelectTrigger id={`${id}-room`} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NONE}>None</SelectItem>
+              {rooms.map((r) => (
+                <SelectItem key={r.id} value={r.id}>
+                  {r.name ?? "No name"}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Labelled>
+        <Labelled id={`${id}-capacity`} label="Class capacity" need="required">
+          <Input
+            id={`${id}-capacity`}
+            type="number"
+            inputMode="numeric"
+            min={0}
+            step={1}
+            value={capacity}
+            onChange={(e) => setCapacity(e.target.value)}
+          />
+        </Labelled>
+      </div>
+      <Labelled id={`${id}-first`} label="First date" need="required">
+        <Input
+          id={`${id}-first`}
+          type="date"
+          value={first}
+          onChange={(e) => setFirst(e.target.value)}
+        />
+      </Labelled>
+    </DockPanel>
+  );
+}
+
+function ClassPanel({
+  bookings,
+  klass,
+  streams,
+  taken,
+  onDone,
+  onClose,
+}: {
+  bookings: SetupHooks;
+  klass: StreamClass;
+  streams: Stream[];
+  /** The names other classes have. */
+  taken: string[];
+  onDone: (message: string) => void;
+  onClose: () => void;
+}) {
+  const change = bookings.useChangeClass();
+  const mine = streams.find((s) => s.classes.some((c) => c.id === klass.id)) ?? null;
+  const [name, setName] = useState(klass.name ?? "");
+  const [stream, setStream] = useState(mine?.id ?? NONE);
+  const [problem, setProblem] = useState<string | null>(null);
+  const id = useId();
+  const clash = taken.some((other) => other.toLowerCase() === name.trim().toLowerCase());
+  const chosen = streams.find((s) => s.id === stream) ?? null;
+  const save = async () => {
+    setProblem(null);
+    try {
+      await change.mutateAsync({
+        object: "bookings.classtype",
+        id: klass.id,
+        values: { name: name.trim(), stream: stream === NONE ? null : stream },
+      });
+      onDone(`${name.trim()} saved`);
+    } catch (error) {
+      setProblem(said(error, "The class was not saved. Try again."));
+    }
+  };
+  return (
+    <DockPanel
+      title={
+        <span className="flex items-center gap-2">
+          {chosen ? <StreamMark colour={chosen.colour} icon={chosen.icon} /> : null}
+          {name.trim() || klass.name || "Class"}
+        </span>
+      }
+      {...(timesLine(klass) ? { line: timesLine(klass) } : {})}
+      size="wide"
+      onClose={onClose}
+      footer={
+        <Button disabled={!name.trim() || clash || change.isPending} onClick={() => void save()}>
+          Save
+        </Button>
+      }
+    >
+      <Labelled
+        id={`${id}-name`}
+        label="Name"
+        need="required"
+        error={clash ? "Another class has this name" : problem}
+      >
+        <Input
+          id={`${id}-name`}
+          value={name}
+          maxLength={80}
+          autoComplete="off"
+          onChange={(e) => setName(e.target.value)}
+        />
+      </Labelled>
+      <Labelled id={`${id}-stream`} label="Stream" need="optional">
+        <Select value={stream} onValueChange={setStream}>
+          <SelectTrigger id={`${id}-stream`} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={NONE}>None</SelectItem>
+            {streams.map((s) => (
+              <SelectItem key={s.id} value={s.id}>
+                {s.name ?? "No name"}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Labelled>
+      {klass.times.length ? (
+        <ul aria-label="Days and times" className="flex flex-col gap-2 text-sm">
+          {klass.times.map((time) => (
+            <li key={time.id} className="flex flex-col rounded-md border p-3">
+              <span className="font-medium">
+                {[daysLine(time.weekdays), clockLine(time.time)].filter(Boolean).join(" ")}
+              </span>
+              <span className="text-muted-foreground">
+                {[
+                  time.length == null ? null : `${time.length} min`,
+                  time.room,
+                  time.places == null ? null : `Class capacity ${time.places}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </DockPanel>
+  );
+}
+
+function ClassRow({ klass, onOpen }: { klass: StreamClass; onOpen: () => void }) {
+  const line = timesLine(klass);
+  return (
+    <li>
+      <Button
+        variant="ghost"
+        className="h-auto w-full flex-col items-start gap-0 px-3 py-2 text-left whitespace-normal max-md:min-h-11"
+        onClick={onOpen}
+      >
+        <span className="font-medium">{klass.name ?? "No name"}</span>
+        <span className="text-sm font-normal text-muted-foreground">{line || "No times"}</span>
+      </Button>
+    </li>
+  );
+}
+
+/** Classes in their streams, with the panel that is open beside them. Inside a SideDock. */
+export function ClassesSetup({
+  bookings,
+  today,
+  toolbar,
+  onChanged,
+}: {
+  bookings: SetupHooks;
+  /** Today in the reader's zone: a new class's first date. */
+  today: string;
+  /** What sits above the title: the switch back to the week. */
+  toolbar?: ReactNode;
+  /** A class, a stream or a class's stream changed: the week is read again. */
+  onChanged?: () => void;
+}) {
+  const read = bookings.useStreams();
+  const [open, setOpen] = useState<Open>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  if (read.isPending) return <p aria-busy="true">Loading the classes…</p>;
+  if (read.error || !read.data) return <FieldError>We could not load the classes.</FieldError>;
+  const { streams, unstreamed, rooms } = read.data;
+  const classes = [...streams.flatMap((s) => s.classes), ...unstreamed];
+  const done = (said: string) => {
+    setMessage(said);
+    setOpen(null);
+    void read.refetch?.();
+    onChanged?.();
+  };
+  const begin = (next: Open) => {
+    setMessage(null);
+    setOpen(next);
+  };
+  const namesBut = (list: { id: string; name: string | null }[], id?: string) =>
+    list.filter((x) => x.id !== id).flatMap((x) => (x.name ? [x.name] : []));
+  // A class with no time on is not on: its name can be taken up again.
+  const on = classes.filter((c) => c.times.length > 0);
+  const empty = streams.length === 0 && classes.length === 0;
+  const opened = open?.panel === "class" ? classes.find((c) => c.id === open.id) : undefined;
+  const openedStream = open?.panel === "stream" ? streams.find((s) => s.id === open.id) : undefined;
+  return (
+    <div className="flex flex-col self-stretch">
+      <PageHeader
+        className="self-stretch"
+        title="Classes"
+        count={false}
+        back={toolbar}
+        actions={
+          empty ? null : (
+            <>
+              {streams.length === 0 ? (
+                <Button
+                  className="h-9"
+                  onClick={() => begin({ panel: "newClass", streamId: null })}
+                >
+                  <PlusIcon />
+                  Add class
+                </Button>
+              ) : null}
+              <Button
+                className="h-9"
+                variant="outline"
+                onClick={() => begin({ panel: "newStream" })}
+              >
+                <PlusIcon />
+                Add stream
+              </Button>
+            </>
+          )
+        }
+      />
+      {message ? (
+        <p role="status" className="px-4 pt-3 text-sm text-muted-foreground sm:px-6">
+          {message}
+        </p>
+      ) : null}
+      {empty ? (
+        <div className="px-4 py-6 sm:px-6">
+          <EmptyState
+            title="No classes yet"
+            action={
+              <Button onClick={() => begin({ panel: "newClass", streamId: null })}>
+                <PlusIcon />
+                Add your first class
+              </Button>
+            }
+          />
+        </div>
+      ) : (
+        <div className="flex flex-col gap-6 px-4 py-4 sm:px-6">
+          {streams.map((stream) => (
+            <section key={stream.id} aria-label={stream.name ?? "Stream"}>
+              <div className="flex items-center gap-1 border-b pb-1">
+                <Button
+                  variant="ghost"
+                  className="h-auto min-w-0 flex-1 justify-start gap-2 px-2 py-1.5 text-base font-semibold max-md:min-h-11"
+                  aria-label={`Open ${stream.name ?? "stream"}`}
+                  onClick={() => begin({ panel: "stream", id: stream.id })}
+                >
+                  <StreamMark colour={stream.colour} icon={stream.icon} />
+                  <span className="truncate">{stream.name ?? "No name"}</span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="shrink-0 text-muted-foreground max-md:min-h-11"
+                  aria-label={`Add class in ${stream.name ?? "this stream"}`}
+                  onClick={() => begin({ panel: "newClass", streamId: stream.id })}
+                >
+                  <PlusIcon />
+                  Add class
+                </Button>
+              </div>
+              {stream.classes.length ? (
+                <ul className="flex flex-col pt-1 pl-6">
+                  {stream.classes.map((klass) => (
+                    <ClassRow
+                      key={klass.id}
+                      klass={klass}
+                      onOpen={() => begin({ panel: "class", id: klass.id })}
+                    />
+                  ))}
+                </ul>
+              ) : null}
+            </section>
+          ))}
+          {unstreamed.length ? (
+            <section aria-label="Classes in no stream">
+              <ul className={cn("flex flex-col", streams.length > 0 && "border-t pt-3 pl-6")}>
+                {unstreamed.map((klass) => (
+                  <ClassRow
+                    key={klass.id}
+                    klass={klass}
+                    onOpen={() => begin({ panel: "class", id: klass.id })}
+                  />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </div>
+      )}
+      {open?.panel === "newStream" ? (
+        <StreamPanel
+          key="new-stream"
+          bookings={bookings}
+          stream={null}
+          taken={namesBut(streams)}
+          onDone={done}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
+      {openedStream ? (
+        <StreamPanel
+          key={openedStream.id}
+          bookings={bookings}
+          stream={openedStream}
+          taken={namesBut(streams, openedStream.id)}
+          onDone={done}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
+      {open?.panel === "newClass" ? (
+        <NewClassPanel
+          key={`new-class-${open.streamId ?? "none"}`}
+          bookings={bookings}
+          stream={streams.find((s) => s.id === open.streamId) ?? null}
+          rooms={rooms}
+          taken={namesBut(on)}
+          today={today}
+          onDone={done}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
+      {opened ? (
+        <ClassPanel
+          key={opened.id}
+          bookings={bookings}
+          klass={opened}
+          streams={streams}
+          taken={namesBut(classes, opened.id)}
+          onDone={done}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
+    </div>
+  );
+}

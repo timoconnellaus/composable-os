@@ -7,6 +7,9 @@
 // late); the sheet books someone onto a full class's waitlist (14695) and cancels the class
 // (13816). On a phone a chip opens the class list. How full a class is, whether a cancel is late
 // and what a move or a booking may do are the host's; this shows its answers.
+// Whoever sets classes up (staff, never a coach) switches the page between the week (Calendar) and
+// the classes in their streams (Classes, classes.tsx; stage 102, ADR 1350), and a class in a stream
+// has its stream's colour on its chip.
 // Not designed yet (stage 96 step 7's Status): booking someone into a class with places (the desk
 // does it, as before), who came to a done class ("13 of 14 came"), the gym's closed weeks.
 import type { ScreenLinks } from "@composable-os/client";
@@ -15,6 +18,7 @@ import type { BookingsHooks } from "@composable-os/pack-bookings/client";
 import {
   classTime,
   ordinal,
+  streamHex,
   takenLabel,
   viewerTimeZone,
 } from "@composable-os/pack-bookings/client";
@@ -29,7 +33,9 @@ import {
 import { FieldError } from "../ui-field/field.tsx";
 import { useIsMobile } from "../ui-hooks/use-mobile.ts";
 import { SideDock } from "../ui-side-dock/side-dock.tsx";
+import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { type CardHooks, ClassCard } from "./class-card.tsx";
+import { ClassesSetup, type SetupHooks } from "./classes.tsx";
 import { StaffTimetableView, type StaffTimetableViewProps } from "./timetable-view.tsx";
 
 type Day = NonNullable<ReturnType<BookingsHooks["useDay"]>["data"]>;
@@ -74,6 +80,15 @@ function chipOf(
             tabIndex: 0,
             "aria-label": `Open ${name}`,
             className: CHIP,
+            // Its stream's colour down its left edge; a class in no stream is plain.
+            ...(klass.stream
+              ? {
+                  style: {
+                    borderLeftWidth: 3,
+                    borderLeftColor: streamHex(klass.stream.colour),
+                  },
+                }
+              : {}),
             onClick: (event) => open(klass.id, event.currentTarget),
             onKeyDown: (event) => {
               if (event.key === "Enter" || event.key === " ") {
@@ -576,7 +591,7 @@ export function StaffTimetable({
   links,
   viewer,
 }: {
-  bookings: Pick<BookingsHooks, "useDay"> & Partial<SheetHooks & CardHooks>;
+  bookings: Pick<BookingsHooks, "useDay"> & Partial<SheetHooks & CardHooks & SetupHooks>;
   links?: ScreenLinks;
   /** Who reads it: a coach's chip opens its class list, the check-in, as on a phone. */
   viewer?: "owner" | "coach" | "staff";
@@ -590,6 +605,7 @@ export function StaffTimetable({
   const [pressed, setPressed] = useState<{ classId: string; chip: HTMLElement } | null>(null);
   // The panel reads its class again when the card has changed it.
   const [changes, setChanges] = useState(0);
+  const [view, setView] = useState<"calendar" | "classes">("calendar");
   // A day each, Monday to Sunday: seven reads, always in this order.
   const d0 = bookings.useDay({ date: monday, timeZone });
   const d1 = bookings.useDay({ date: addDays(monday, 1), timeZone });
@@ -599,6 +615,53 @@ export function StaffTimetable({
   const d5 = bookings.useDay({ date: addDays(monday, 5), timeZone });
   const d6 = bookings.useDay({ date: addDays(monday, 6), timeZone });
   const reads = [d0, d1, d2, d3, d4, d5, d6];
+  // Setting classes up is for staff who hold its hooks, never a coach.
+  const setup = Boolean(
+    viewer !== "coach" &&
+      bookings.useStreams &&
+      bookings.useAddClass &&
+      bookings.useAddStream &&
+      bookings.useRemoveStream &&
+      bookings.useChangeClass,
+  );
+  const views = setup ? (
+    <ToggleGroup
+      type="single"
+      variant="outline"
+      size="sm"
+      aria-label="View"
+      value={view}
+      onValueChange={(next: string) => {
+        if (next !== "calendar" && next !== "classes") return;
+        setView(next);
+        setOpened(null);
+        setPressed(null);
+      }}
+    >
+      <ToggleGroupItem value="calendar" className="px-3 max-md:min-h-11">
+        Calendar
+      </ToggleGroupItem>
+      <ToggleGroupItem value="classes" className="px-3 max-md:min-h-11">
+        Classes
+      </ToggleGroupItem>
+    </ToggleGroup>
+  ) : null;
+  if (setup && view === "classes") {
+    return (
+      <section aria-label="Classes">
+        <SideDock scrolls>
+          <ClassesSetup
+            bookings={bookings as SetupHooks}
+            today={today}
+            toolbar={views}
+            onChanged={() => {
+              for (const r of reads) void r.refetch?.();
+            }}
+          />
+        </SideDock>
+      </section>
+    );
+  }
   if (reads.some((r) => r.isPending)) return <p aria-busy="true">Loading the timetable…</p>;
   if (reads.some((r) => r.error)) return <FieldError>We could not load the timetable.</FieldError>;
   const move = (days: number) => {
@@ -647,6 +710,7 @@ export function StaffTimetable({
   return (
     <section aria-label="Timetable">
       <SideDock scrolls>
+        {views ? <div className="px-4 pt-3 sm:px-6">{views}</div> : null}
         {opened && sheets && !phone ? (
           <WeekWithSheet
             key={opened}
