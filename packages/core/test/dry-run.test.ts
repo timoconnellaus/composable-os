@@ -651,7 +651,9 @@ describe("a dry run", () => {
     }
     // Run for real (by a person), every runtime is reached.
     await invokeByName("dryRunTest.everyRuntime", { swallow: false }, context(admin, hosts));
-    expect(acted.sort()).toEqual([...DRY_RUN_RUNTIMES].sort());
+    // The address lookup is handed only to the `address.*` operations (ADR 1690), so this one
+    // never holds it.
+    expect(acted.sort()).toEqual(DRY_RUN_RUNTIMES.filter((r) => r !== "addresses").sort());
   });
 
   it("an agent's grant dry run creates nothing, and sees the nested change", async () => {

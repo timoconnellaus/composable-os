@@ -3026,6 +3026,15 @@ plan paid every period, below), which shares the word and nothing else
 A date range in which a series makes nothing, and whose records already made are cancelled (a
 gym's holidays) (ADR 0500).
 
+### Stream
+
+(Bookings)
+
+A group of classes (Strength, Mobility, Gymnastics): Bookings' own `bookings.stream`, with a name,
+a colour and an icon its classes show in. A class type is in one stream at most, or in none; staff
+set classes up inside their stream on the timetable's Classes view, and members see the stream's
+name with a class. A stream deleted leaves its classes on, in no stream (stage 102, ADR 1350).
+
 ### Class type
 
 (Bookings)
@@ -4490,6 +4499,19 @@ record, the business's country (Settings → General) when one is set. A text fi
 against the country's list or format where the host keeps one (ADR 0023, note of 2026-12-01).
 _Avoid_: nation, locale; "state" for the field (it is a region of any country)
 
+### Address field
+
+and **address lookup**
+
+The one part a street address is typed in (`AddressField`, ADR 1690): its first line suggests
+addresses as it is typed and choosing one fills the rest; every part can be typed by hand. Its
+value is one shape (`line1`, `line2`, `city`, `region`, `postalCode`, `country`). The **address
+lookup** is the host's two operations behind it, `address.suggest` and `address.pick`, which ask
+the host's provider (Google Places, or the fake) with a key only the host holds. A record's
+address is a text field with `format: "address"` and `addressFields` naming its other parts.
+_Avoid_: autocomplete (the browser's own filling-in is another thing), geocoding (no coordinates
+are asked for or kept)
+
 ### Signed-in scope
 
 (`signedIn`)
@@ -5035,6 +5057,53 @@ Every minute, AMRAP, Intervals, For time, Practice, Ladder, Death by), and a cla
 no weights (ADR 1300, being built).
 _Avoid_: programme, plan (alone), workout, program text, shorthand
 
+### Client
+
+(Programs)
+
+A person, or a small group, that a coach writes programs for: who they are and the days they
+train (who looks after them is the coach on their program). A client's own program has no Publish: saving it changes their sessions that are not
+yet done. The next program is lined up to start the day after the current one ends (ADR 1360).
+_Avoid_: PT client (on screens), customer, assignee
+
+### Start rule
+
+(Programs)
+
+When an online program starts for a person: their first day, one date for everyone, or a number of
+days or weeks before or after a date of theirs (when they joined, got the program, finished another
+program, or a date of their own such as a competition). A person whose date is not known yet waits
+(ADR 1360).
+_Avoid_: schedule (alone), offset, anchor
+
+### Sales page
+
+(Programs, Courses)
+
+The page of an online program or a course as a visitor reads it before buying: a banner, who it is
+for, what they can do by the end, a session to try, the coach, what is inside, members' reviews, and
+the price with Buy (the web only; the app shows neither). Its words are the course's, written from
+the program on the Online screen; one shared page draws both (ADR 1360).
+_Avoid_: landing page, product page, listing
+
+### Review
+
+(Courses)
+
+What a member who has a course or an online program says of it: stars and a few words under their
+first name, one a person, after a third of it is done. It is the member's record: nobody on the
+staff side changes it, and everyone reads it once a person at the business shows it (publishes it,
+ADR 0810) and not after they hide it. Never sample data. Not a **Review comment** (Feedback).
+_Avoid_: testimonial, rating (alone), feedback
+
+### Library mark
+
+(Programs)
+
+What a block added from the library says beside its name: "Library" while it is written as it was
+added, "Changed for Nina" once it is written over (ADR 1360).
+_Avoid_: origin, source, linked block
+
 ### Phase
 
 (Programs)
@@ -5197,6 +5266,47 @@ The three checks that the code draws what the library draws (stage 95, ADR 1210)
 (`design/tools/parts-links.mjs`, in `pnpm lint`), **styles** (`parts-styles.mjs`) and
 **pictures** (`parts-pictures.mjs`). Each fails on anything it finds; a difference that is meant
 is recorded with its reason in `design/parts-checks.json` (a part's `intended`).
+
+### Board
+
+(the Pipelines pack; a **card**, a **step**, a **move**)
+
+A business's own pipeline of people (`pipelines.pipeline`): **steps** it names and orders, and one
+open **card** per person on each. A **move** (`pipelines.move`) is a record naming the **signals**
+of other packs that count as one thing happening ("when they book a class"); a step names the move
+that brings a card to it. The pack ships no board, source or move: a product's setup makes the
+first ones and the business changes them (stage 103, ADR 1370). Not the Deals pack's **Pipeline**.
+_Avoid_: funnel, lead stage
+
+### Follow-up plan
+
+and **follow-up**
+
+A plan (`core_follow_up_plan`) is what the host does after something starts it (a card reaching a
+step): texts and staff tasks, each after a wait. A **follow-up** (`core_follow_up`) is one of them
+due for one person. A plan's texts are marketing unless a person marks the plan as about the
+person's own enquiry, quote or job; a marketing text goes only with a yes to **offers by text**.
+A reply stops the rest unless the plan says otherwise (stage 103, ADR 1370).
+_Avoid_: sequence, drip, cadence
+
+### Campaign
+
+One text a person on staff sends to many people at once (`core_campaign`, one
+`core_campaign_recipient` per person with what became of it). The host answers for each person
+at the moment of sending: no yes, a no, STOP, no number, a child and the weekly limit each leave
+them out with the reason (stage 103, ADR 1370).
+_Avoid_: blast, broadcast
+
+### Offers by text
+
+A Person's yes or no to promotional texts on the **consent register** (`news_and_offers`, channel
+text), with the words they were shown: from a form's question, from staff's record, or from
+accepted terms while the business's setting allows it. A no or STOP always wins.
+
+### Weekly limit
+
+The most automatic texts one person gets in seven days, follow-ups and campaigns counted
+together. A follow-up over it waits; a campaign leaves the person out.
 
 ### Review comment
 

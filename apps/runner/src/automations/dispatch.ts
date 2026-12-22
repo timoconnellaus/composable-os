@@ -59,6 +59,7 @@ export interface AutomationRunParams {
   period?: string;
   manual?: { userId: string; recordIds: string[] };
   integration?: RunCandidate["integration"];
+  signal?: RunCandidate["signal"];
   /** Cascade tags: the run's own depth and chain (its writes carry them). */
   depth: number;
   chain: string[];
@@ -394,7 +395,7 @@ function debounced(
 
 /** What a run's trigger carries, as its params and its stored trigger hold it (unset ones left out). */
 function eventFields(
-  t: Pick<StoredTrigger, "record" | "change" | "approval" | "period" | "integration">,
+  t: Pick<StoredTrigger, "record" | "change" | "approval" | "period" | "integration" | "signal">,
   manual: StoredTrigger["manual"],
 ) {
   return {
@@ -403,6 +404,7 @@ function eventFields(
     ...(t.approval ? { approval: t.approval } : {}),
     ...(t.period ? { period: t.period } : {}),
     ...(t.integration ? { integration: t.integration } : {}),
+    ...(t.signal ? { signal: t.signal } : {}),
     ...(manual ? { manual } : {}),
   };
 }
@@ -625,6 +627,7 @@ interface StoredTrigger {
   approval?: RunCandidate["approval"];
   period?: string;
   integration?: RunCandidate["integration"];
+  signal?: RunCandidate["signal"];
   manual?: { userId: string; recordIds: string[] };
   chain?: string[];
   journal?: AutomationJournalEntry[];

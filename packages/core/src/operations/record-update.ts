@@ -131,6 +131,10 @@ export async function updateRecord(
     recurringConfirm?: number | undefined;
     /** A series change applies from this local date (`recurring.change { from }`). */
     recurringFrom?: string | undefined;
+    /** A series change is only previewed: refused with what it would do, nothing written. */
+    recurringPreview?: boolean | undefined;
+    /** Weekdays leaving a series go to this one, made in the batch (`recurring.split`). */
+    recurringHandTo?: { id: string; values: Record<string, unknown> } | undefined;
     /** The record this one moves into, made in this batch (`movedFrom`, ADR 0551). */
     movedInto?: string | undefined;
     /** Platform code only: a value names a record made in this same batch (ADR 0560). */
@@ -371,6 +375,8 @@ export async function updateRecord(
   await seriesChanged(ctx, object, id, before.values, after, {
     confirm: options.recurringConfirm,
     from: options.recurringFrom,
+    preview: options.recurringPreview,
+    handTo: options.recurringHandTo,
   });
   await closureWritten(ctx, object, before.values, after, options.recurringConfirm);
   // A published record's old address keeps pointing to it (ADR 0442).

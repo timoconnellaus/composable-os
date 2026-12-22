@@ -673,6 +673,7 @@
     "lifecycle": "general",
     "memberships": "general",
     "offers": "general",
+    "pipelines": "general",
     "programs": "domain",
     "reviews": "general",
     "rostering": "general",

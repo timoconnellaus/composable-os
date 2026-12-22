@@ -44,6 +44,8 @@ export const CHOICE_HOWS = [
   "start_reply",
   "import",
   "merge",
+  // Accepted terms, while the business's setting says they count (stage 103, ADR 1370).
+  "terms",
 ] as const;
 export type ChoiceHow = (typeof CHOICE_HOWS)[number];
 

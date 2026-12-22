@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Field, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldLabel, Form, WithoutFieldId } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
   Select,
@@ -314,18 +314,17 @@ export function RuleDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        <form onSubmit={submit} className="grid gap-4">
+        <Form onSubmit={submit} className="grid gap-4">
           <DialogHeader>
             <DialogTitle>{rule ? "Edit rule" : "New rule"}</DialogTitle>
             <DialogDescription>
               All conditions must hold. With none, the rule matches every record.
             </DialogDescription>
           </DialogHeader>
-          <Field className="grid gap-1.5">
+          <Field need="required" missing="Add a name" className="grid gap-1.5">
             <FieldLabel htmlFor="rule-name">Name</FieldLabel>
             <Input
               id="rule-name"
-              required
               maxLength={100}
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -380,41 +379,47 @@ export function RuleDialog({
             </Select>
           </Field>
           {method === "user" ? (
-            <Select value={userIds[0] ?? ""} onValueChange={(id) => setUserIds([id])}>
-              <SelectTrigger aria-label="User" className="w-56">
-                <SelectValue placeholder="Choose a user" />
-              </SelectTrigger>
-              <SelectContent>
-                {users.map((u) => (
-                  <SelectItem key={u.id} value={u.id}>
-                    {u.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Field need="required" missing="Choose a user">
+              <Select value={userIds[0] ?? ""} onValueChange={(id) => setUserIds([id])}>
+                <SelectTrigger aria-label="User" className="w-56">
+                  <SelectValue placeholder="Choose a user" />
+                </SelectTrigger>
+                <SelectContent>
+                  {users.map((u) => (
+                    <SelectItem key={u.id} value={u.id}>
+                      {u.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
           ) : (
-            <fieldset className="grid gap-1.5">
-              <legend className="sr-only">Users to rotate through</legend>
-              {users.map((u) => (
-                <FieldLabel key={u.id} className="flex items-center gap-2 font-normal">
-                  <Checkbox
-                    checked={userIds.includes(u.id)}
-                    onCheckedChange={(on) => toggleUser(u.id, on === true)}
-                  />
-                  {u.name}
-                </FieldLabel>
-              ))}
-            </fieldset>
+            <Field need="required" missing="Choose at least one user" empty={!userIds.length}>
+              <WithoutFieldId>
+                <fieldset className="grid gap-1.5">
+                  <legend className="sr-only">Users to rotate through</legend>
+                  {users.map((u) => (
+                    <FieldLabel key={u.id} className="flex items-center gap-2 font-normal">
+                      <Checkbox
+                        checked={userIds.includes(u.id)}
+                        onCheckedChange={(on) => toggleUser(u.id, on === true)}
+                      />
+                      {u.name}
+                    </FieldLabel>
+                  ))}
+                </fieldset>
+              </WithoutFieldId>
+            </Field>
           )}
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={pending || !userIds.length}>
+            <Button type="submit" disabled={pending}>
               Save rule
             </Button>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

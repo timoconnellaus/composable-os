@@ -18,9 +18,16 @@ import {
   detailsInput,
   detailsProblems,
 } from "@composable-os/client";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import {
+  Field,
+  FieldError,
+  FieldLabel,
+  FieldTitle,
+  Form,
+  WithoutFieldId,
+} from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import {
   Select,
@@ -36,11 +43,27 @@ type Hooks = Pick<AccountHooks, "useMe" | "useUpdateMe"> &
     Pick<AccountHooks, "useBirthday" | "useSetBirthday" | "useChangeEmail" | "useConfirmEmail">
   >;
 
-const FIELDS: { key: keyof DetailsForm; label: string; autoComplete: string }[] = [
-  { key: "displayName", label: "Name", autoComplete: "name" },
-  { key: "givenName", label: "First name", autoComplete: "given-name" },
-  { key: "familyName", label: "Last name", autoComplete: "family-name" },
-  { key: "primaryPhone", label: "Phone", autoComplete: "tel" },
+// Each field's need (screen standard E2): a name is all an account must have.
+const FIELDS: (
+  | {
+      key: keyof DetailsForm;
+      label: string;
+      autoComplete: string;
+      need: "required";
+      missing: string;
+    }
+  | { key: keyof DetailsForm; label: string; autoComplete: string; need: "optional" }
+)[] = [
+  {
+    key: "displayName",
+    label: "Name",
+    autoComplete: "name",
+    need: "required",
+    missing: "Enter your name",
+  },
+  { key: "givenName", label: "First name", autoComplete: "given-name", need: "optional" },
+  { key: "familyName", label: "Last name", autoComplete: "family-name", need: "optional" },
+  { key: "primaryPhone", label: "Phone", autoComplete: "tel", need: "optional" },
 ];
 
 export function YourDetails({
@@ -108,9 +131,15 @@ export function YourDetails({
 
   return (
     <div className="grid gap-8">
-      <form className="grid gap-4" onSubmit={submit} noValidate aria-label="Your details">
+      <Form className="grid gap-4" onSubmit={submit} noValidate aria-label="Your details">
         {FIELDS.map((field) => (
-          <Field key={field.key} className="gap-1">
+          <Field
+            key={field.key}
+            className="gap-1"
+            {...(field.need === "required"
+              ? { need: field.need, missing: field.missing }
+              : { need: field.need })}
+          >
             <FieldLabel htmlFor={`account-${field.key}`}>{field.label}</FieldLabel>
             <Input
               id={`account-${field.key}`}
@@ -133,7 +162,7 @@ export function YourDetails({
           {said ? <span role="status">{said}</span> : null}
           {error ? <FieldError>{error}</FieldError> : null}
         </div>
-      </form>
+      </Form>
       {changeEmail}
       {birthday}
     </div>
@@ -146,6 +175,7 @@ function YourBirthday({
 }: {
   account: Pick<AccountHooks, "useBirthday" | "useSetBirthday">;
 }) {
+  const titleId = useId();
   const current = account.useBirthday();
   const set = account.useSetBirthday();
   const [form, setForm] = useState<BirthdayForm | null>(null);
@@ -180,47 +210,49 @@ function YourBirthday({
 
   return (
     <form className="grid gap-4" onSubmit={submit} noValidate aria-label="Your birthday">
-      <fieldset className="grid gap-1">
-        <legend className="text-sm font-medium">Birthday (optional)</legend>
-        <div className="flex flex-wrap gap-2">
-          <Select
-            value={shown.day}
-            onValueChange={(day) => setForm({ ...shown, day })}
-            none="No day"
-          >
-            <SelectTrigger aria-label="Day" aria-invalid={problem ? true : undefined}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {birthdayDays(shown.month).map((day) => (
-                <SelectItem key={day} value={String(day)}>
-                  {day}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={shown.month}
-            onValueChange={(month) => setForm({ ...shown, month })}
-            none="No month"
-          >
-            <SelectTrigger aria-label="Month" aria-invalid={problem ? true : undefined}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {birthdayMonths().map((month) => (
-                <SelectItem key={month.value} value={month.value}>
-                  {month.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <span className="text-muted-foreground text-sm">
-          Day and month only. The business may send you a message on the day.
-        </span>
+      <Field need="optional" className="gap-1" aria-labelledby={titleId}>
+        <FieldTitle id={titleId}>Birthday</FieldTitle>
+        <WithoutFieldId>
+          <div className="flex flex-wrap gap-2">
+            <Select
+              value={shown.day}
+              onValueChange={(day) => setForm({ ...shown, day })}
+              none="No day"
+            >
+              <SelectTrigger aria-label="Day" aria-invalid={problem ? true : undefined}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {birthdayDays(shown.month).map((day) => (
+                  <SelectItem key={day} value={String(day)}>
+                    {day}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              value={shown.month}
+              onValueChange={(month) => setForm({ ...shown, month })}
+              none="No month"
+            >
+              <SelectTrigger aria-label="Month" aria-invalid={problem ? true : undefined}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {birthdayMonths().map((month) => (
+                  <SelectItem key={month.value} value={month.value}>
+                    {month.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <span className="text-muted-foreground text-sm">
+            Day and month only. The business may send you a message on the day.
+          </span>
+        </WithoutFieldId>
         {problem ? <FieldError>{problem}</FieldError> : null}
-      </fieldset>
+      </Field>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={set.isPending}>
           Save birthday

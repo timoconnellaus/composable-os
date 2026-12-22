@@ -7,7 +7,13 @@
 // patterns above one element too (issue #577, step 4), each found by its mark: an error line
 // (role="alert", or words in the destructive colour), a hand-written label (<label> or a bare
 // Label, where Field and FieldLabel are the part) and a button with aria-pressed (picking by
-// toggling buttons: ToggleGroup, Picker or ItemButton).
+// toggling buttons: ToggleGroup, Picker or ItemButton). And two of the one rule for a form's fields
+// (screen standard E2, ADR 1317): a control with the browser's `required` (the Field's
+// need="required" is the setting, and its Form does the checking), and a need written by hand
+// ("(optional)", "(required)" or an asterisk in a label's words), which the Field's `need` writes.
+// And a street address typed into a box of the screen's own (ADR 1690), where AddressField is the
+// one part: found by the browser's name for a street address, or a control named as one.
+// A hand-written need is refused in a phone block too (native-base's Field takes the same `need`).
 //
 //   node scripts/check-shared-parts.mjs            fails on a hand-written element
 //   node scripts/check-shared-parts.mjs --update   records fewer in the baseline, never more
@@ -45,6 +51,18 @@ export const PARTS = {
   // A button with aria-pressed: picking by toggling buttons.
   "pressed button":
     "ToggleGroup or Toggle (ui-toggle-group, ui-toggle), or a picker that searches where the list can be long (U5); a row that is chosen is ItemButton (ui-item)",
+  // The one rule for a form's fields (E2, ADR 1317). A control with the browser's `required`:
+  // the browser then checks it its own way, before the Form can go to the field and say its words.
+  "required attribute":
+    'Field with need="required" and missing="…" around the control, in a Form (ui-field; @composable-os/ui/components/field)',
+  // An address typed into a box of the screen's own (ADR 1690): found by the browser's name for
+  // a street address on a control, or by a control named or hinted "Street address" or "Address
+  // line". Wherever a person types a street address, they type it in the one address field.
+  "address box":
+    "AddressField (ui-address-field; @composable-os/ui/components/address-field): one field for every address, with the host's suggestions; a record's address is a text field with format \"address\"",
+  // "(optional)", "(required)" or an asterisk written into a label's words.
+  "need mark":
+    'Field with need="optional" (it writes "(optional)" after the label; a required field has no mark), or native-base\'s Field with the same need',
 };
 
 /** `<input>` types no shared part holds: the browser's own control is the part. */
@@ -78,7 +96,48 @@ export const ALLOW = [
     element: "text input",
     why: "the field inside a cell of the sheet's set grid, typed where the number stands (the library's SetCell does the same): the cell draws the ring, and Input would draw a border of its own inside it",
   },
+  {
+    file: "apps/app/src/routes/_app/setup.tsx",
+    element: "need mark",
+    why: 'the titles of two set-up steps that may be skipped ("Bring in your contacts (optional)"): a step of a checklist, not a field of a form, so no Field writes them',
+  },
+  {
+    file: "apps/app/src/routes/_app/settings/updates.tsx",
+    element: "need mark",
+    why: 'a line of a report that lists an update\'s secrets, each "(required)" or not: what the update needs of the deployment, not a field a person fills',
+  },
 ];
+
+/** The controls a Field's need is said for: one of these never takes `required` itself. */
+const CONTROLS = new Set([
+  "input",
+  "textarea",
+  "select",
+  "Input",
+  "Textarea",
+  "Select",
+  "Checkbox",
+  "RadioGroup",
+  "SearchSelect",
+]);
+
+/** The browser's names for a street address's lines: a control that takes one is an address box. */
+const STREET = new Set(["street-address", "address-line1", "address-line2", "address-line3"]);
+/** A control named or hinted as a street address. */
+const STREET_WORDS = /\b(street address|address line|address, second line)\b/i;
+const addressBox = (element, file) =>
+  STREET.has(literal(element, "autoComplete", file) ?? "") ||
+  ["aria-label", "placeholder"].some((name) =>
+    STREET_WORDS.test(literal(element, name, file) ?? ""),
+  );
+
+/** A need written by hand: the words, or an asterisk alone or ending a label. */
+const NEED_WORDS = /\((?:optional|required)\)/i;
+const NEED_STAR = /(?:^|\s)\*\s*$/;
+/** In a string an asterisk alone is a wildcard or a sum, never a mark: it follows a word there. */
+const NEED_STAR_AFTER_WORDS = /\S\s+\*\s*$/;
+const needMark = (text, jsx) =>
+  NEED_WORDS.test(text) || (jsx ? NEED_STAR.test(text) : NEED_STAR_AFTER_WORDS.test(text));
 
 /** Elements that hold words: one of these in the destructive colour is an error line. */
 const WORDS = new Set(["p", "span", "div", "li"]);
@@ -158,6 +217,26 @@ export function handWritten(source, fileName = "screen.tsx") {
       if (tag === "label" || tag === "Label") found.push({ line, element: "label" });
       if ((intrinsic || tag === "Button") && has(element, "aria-pressed", file))
         found.push({ line, element: "pressed button" });
+      if (CONTROLS.has(tag) && has(element, "required", file))
+        found.push({ line, element: "required attribute" });
+      if (CONTROLS.has(tag) && addressBox(element, file))
+        found.push({ line, element: "address box" });
+    }
+    // Words as they are written: a JSX text, a string, or the fixed part of a template.
+    const words = ts.isJsxText(node)
+      ? node.text
+      : ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)
+        ? node.text
+        : ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)
+          ? node.text
+          : null;
+    if (
+      words !== null &&
+      needMark(words, ts.isJsxText(node)) &&
+      !ts.isImportDeclaration(node.parent)
+    ) {
+      const line = file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1;
+      found.push({ line, element: "need mark" });
     }
     ts.forEachChild(node, visit);
   };
@@ -199,12 +278,42 @@ export function screenFiles(root) {
   return out.sort();
 }
 
+/** Every .tsx of the phone blocks, native-base left out: only a hand-written need is refused there. */
+export function nativeFiles(root) {
+  const out = [];
+  const blocks = (parent) => {
+    if (!existsSync(parent)) return;
+    for (const name of readdirSync(parent)) {
+      const dir = join(parent, name);
+      const json = join(dir, "block.json");
+      if (!statSync(dir).isDirectory() || !existsSync(json) || name === "native-base") continue;
+      if (JSON.parse(readFileSync(json, "utf8")).skin === "native") out.push(...tsxFiles(dir));
+    }
+  };
+  blocks(join(root, "blocks"));
+  if (existsSync(join(root, "packs"))) {
+    for (const pack of readdirSync(join(root, "packs")))
+      blocks(join(root, "packs", pack, "blocks"));
+  }
+  return out.sort();
+}
+
 /** What is hand-written under `root`, allowed ones left out: `{ "<file>": { "<element>": [lines] } }`. */
 export function survey(root, allow = ALLOW) {
   const out = {};
   for (const path of screenFiles(root)) {
     const file = relative(root, path).split(sep).join("/");
     for (const { line, element } of handWritten(readFileSync(path, "utf8"), path)) {
+      if (allow.some((a) => a.file === file && a.element === element)) continue;
+      out[file] ??= {};
+      out[file][element] ??= [];
+      out[file][element].push(line);
+    }
+  }
+  for (const path of nativeFiles(root)) {
+    const file = relative(root, path).split(sep).join("/");
+    for (const { line, element } of handWritten(readFileSync(path, "utf8"), path)) {
+      if (element !== "need mark") continue;
       if (allow.some((a) => a.file === file && a.element === element)) continue;
       out[file] ??= {};
       out[file][element] ??= [];

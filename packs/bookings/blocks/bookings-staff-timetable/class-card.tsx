@@ -88,7 +88,7 @@ export function ClassCard({
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="font-semibold">{name}</span>
             <span className="text-sm text-muted-foreground">
-              {[classTime(klass), klass.room].filter(Boolean).join(" · ")}
+              {[classTime(klass), klass.stream?.name, klass.room].filter(Boolean).join(" · ")}
             </span>
             <span className="text-sm text-muted-foreground">
               {klass.state === "cancelled"

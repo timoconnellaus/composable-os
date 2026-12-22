@@ -34,6 +34,7 @@ unchanged) or **domain** (serves one kind of business); see
 | `forms` | general | Enquiry, sign-up and feedback forms and their answers |
 | `knowledge` | general | Staff procedures read and confirmed, and help pages for members |
 | `memberships` | general | Membership plans paid monthly and class passes bought once |
+| `pipelines` | general | Boards of enquiries and members to win back: a card per person, the sources people arrive from, and follow-ups on each step |
 | `programs` | domain | The exercise bank, programs and logged training |
 | `rostering` | general | Who works when: duties, shifts, offers, time off |
 | `shop` | general | Things sold online or in person, stock, and shipments to send |
@@ -63,6 +64,10 @@ platform's words. No shipped pack refers to a term yet (stage 78 step 10), so th
 spell the gym's words out. The menu labels are the gym's words too, written out (for example
 "Timetable", "Weekly classes", "Everyone").
 
+`words` in `product.ts` holds the gym's words for what a pack names neutrally, by
+`<pack>.<key>`: for Pipelines, the offers question ("Want free trials and offers by text?"), the
+line about terms and the hint for an ending's name. A pack's screen is given its own.
+
 ## Screens
 
 The staff app is in slices (stage 86, ADR 1080): links across the top, the open slice's places as
@@ -73,14 +78,26 @@ the sidebar with its settings link, then the places across the business. The own
   today's page with its checklists, tasks, approvals ("Waiting for you") and the desk.
 - **Classes**: Timetable (the Bookings pack's staff week, `bookings/timetable`; a class opens a
   small card with its coach and bookings, and "Open class" its class list in a panel beside the
-  week; Book someone in), Bookings, Appointments, Weekly classes ("New weekly class" takes
-  a row for each time, each with its own days), Equipment (the register and faults); Class settings.
+  week; Book someone in; for staff, never a coach, a Calendar and Classes switch: Classes lists
+  each stream with the classes in it, a class is added inside its stream in a panel beside the
+  page, and a class in a stream has its colour on the week; a class's panel changes its times,
+  location and capacity from a date and ends it; their week is on an hour scale, where a class is
+  dragged to another day or time or made longer, this week or every week, the gym is closed for
+  a day or more and opened again, one location is shown alone, and a phone has a strip of the
+  week's days over one day's hours; a change that touches booked classes says how many bookings
+  move or are cancelled first), Bookings, Appointments, Weekly
+  classes ("New weekly class" takes a row for each time, each with its own days), Equipment (the
+  register and faults); Class settings.
 - **Programs**: Programs (the Programs pack's builder, `programs/builder`: the list, and a
   program opens in it to be edited where it stands; there is no generic list of programs), the
   Plan (`programs/plan`, stage 100: the classes' programs along the weeks, with "Next program" where
   a class's last one ends), the Library (`programs/library`, stage 100: blocks and sessions saved
   to add to any program from the builder's Add box; a block is made there), the
-  exercise bank, who has what, and Progressions (their list until the library screen is drawn;
+  exercise bank, Clients (`programs/clients`, stage 101: the people a coach writes programs for,
+  each with training days, the program now and the next one; it replaces "who has what"), Online
+  (`programs/online`, stage 101: the online programs, when each person starts and who is on which
+  week, each one's sales page with "Sold on its own" and its price, and the members' reviews
+  shown or hidden there), and Progressions (their list until the library screen is drawn;
   each person's levels and level changes are left out of the menu, and so are the gym's phases and
   saved warm-ups, kept in the class program builder). The builder is "the sheet" (the owner,
   2026-12-12): a block is a letter in the margin with a line down it, an exercise a flat row whose
@@ -94,7 +111,7 @@ the sidebar with its settings link, then the places across the business. The own
   builder is Hevy-like cards: the gym's phases as labels on a strip of weeks, looped
   repeats, block kinds, no weights, saving as you go with Publish. Mockups:
   `.kim/mockups/class-builder-*.html`.
-- **Members**: Members (everyone, memberships to sort, memberships, passes) and Inbox; Member
+- **Members**: Members (everyone, pipelines, campaigns, memberships to sort, memberships, passes) and Inbox; Member
   settings. The Inbox has three tabs: Conversations, **Texts** (everyone the gym has texts with;
   a person opens their whole text history as a chat, with the shared message writer under it) and
   **Saved messages** (the texts the gym keeps to use again). Texts are read and sent by admins
@@ -130,7 +147,7 @@ domain, read from a connected mailbox). It is in no place and the command palett
 it. The CRM stays: people, organisations (the shop's suppliers), the inbox, notes, tasks,
 duplicates and recent activity.
 
-Settings by slice: Classes (class types, rooms, coaches, closures, services), Members (plans, pass
+Settings by slice: Classes (streams, class types, rooms, coaches, closures, services), Members (plans, pass
 types), Online (courses), Events (ticket types), Shop (delivery), Team (duties, sections), Website
 (categories, help topics). Rostering's own Team settings screen (the trades' page) is left out:
 a gym sets Rostering on Settings, under Team.
@@ -173,9 +190,22 @@ The reasons are written elsewhere; read them, do not copy them here.
   its series, and a class type runs a queue of programs from a start week. Amended 2026-12-22
   (issue #909): a member reads the weekly class of a class they booked and its session number,
   nothing else of it (ADR 0402 amended), so their class shows its own session, not the week's.
+- [ADR 1350](../../docs/adr/1350-streams-group-classes.md): a stream groups classes ("Strength",
+  "Mobility") and gives them a colour and icon; a class type is in one at most; members see the
+  stream's name with a class; a class is added inside its stream, a weekly class for each time;
+  its times are changed from a date, a class is moved alone or every week, and the gym is closed,
+  each asking first with the bookings it moves or cancels, and each a person's act.
 - [ADR 1300](../../docs/adr/1300-the-class-program-builder.md): the class program builder: the
   gym's phases (Base, Build, Peak, Deload, Test), kinds of block, the set table, a coach's note no
   member sees, saved warm-ups.
+- [ADR 1360](../../docs/adr/1360-one-program-builder-clients-and-online-programs.md): one builder
+  for a class's, a client's and an online program; a client record with training days, whose own
+  program has no Publish; the next program lined up; when an online program starts (first day, one
+  date, or counted from a date of the person's), with people waiting for a date. Amended the same
+  day: a program's sales page is its course's, written from the program, on one shared page for web
+  and app (no price or Buy in the app); a review is its writer's and shows once a person at the gym
+  publishes it; a member keeps their own date and people start and move on without staff; a block
+  from the library says "Library" or "Changed for Nina".
 - [Stage 79's spec](../../docs/stages/79-places-and-presets.md).
 - The mockups in [`.kim/mockups/`](../../.kim/mockups/).
 
@@ -189,6 +219,17 @@ meetings on timelines.
 `product.ts` names what the mockups drew that has nothing behind it yet, and leaves it to stage 80:
 **Overdue** in Payments, **Mine** and **Unassigned** in Inbox, and Reports' own pages.
 
+Of the class set-up click-through (`.kim/mockups/gym/classes-changes`), stage 102 built streams, a
+class added inside its stream, the panel beside the page with a class's times changed from a
+date, the week on an hour scale with dragging and stretching, closing the gym, the location
+filter, the phone's week strip, an empty half hour pressed to add a class there, Undo after a
+class is moved (alone or every week) or its change saved, the stream on a member's bookings
+and the Plan's classes under their streams. One day's time changed on a class that is on several
+days keeps that day's bookings (`recurring.split`). Not built: on the plan, bars pulled and slid
+and a week pressed to open the calendar; dragging on a phone; the filter by coach; locations
+added in place; Undo after adding. Its list is in
+[stage 102's spec](../../docs/stages/102-classes-set-up-in-streams.md).
+
 A gym set up before 2026-12-22 that never chose a time zone counts in UTC until an admin opens the
 app, which then shows "Your gym" and asks for it; a gym with no name is asked the same way. A bespoke copy (`cos product copy gym`) does
 not carry `setupRequires` or `setupScreen` yet.
@@ -201,9 +242,23 @@ in a gym's app.
 A "Get started" item is not ticked off when it is done: the list stays until an admin dismisses
 it. A richer setup is issue #930.
 
+Online programs (stage 101): the Online panel does not name or change the memberships that give a
+program; a sales page's banner is picked from the gym's pictures (no upload there) and its coach is
+a name and a line; nobody is told a review waits to be shown; the member's phone preview from the
+panel and a member's list of what follows the next session are not built. The coach role does not
+hold the Clients screen's permission; a coach keeps "My clients". The site still says the online
+set-up screen is not built.
+
 ## Where things live
 
-- `products/gym/product.ts`: packs, menu, glossary (its words), theme.
+- `products/gym/product.ts`: packs, menu, glossary (its words), `words` for what a pack names neutrally, theme.
+- `products/gym/setup.ts` also holds what a gym's Pipelines start from (ADR 1370 as amended
+  2026-12-22): six moves (what moves a card, each naming Bookings' or Memberships' journey
+  signals), four pipelines to start from (Enquiries, Online coaching, Win back, Member check-in)
+  with their follow-ups, and six sources. They are ordinary records the gym changes or removes
+  in Pipeline settings; each is an `upgrade` entry with a `find`, so a gym already running gets
+  them once and one it already has is left alone. The Pipelines pack itself names nothing of a
+  gym's.
 - `products/gym/setup.ts`: the set-up records every gym starts with (safety and front-desk
   sections, two help topics, the News category), and one upgrade for gyms already running:
   `equipment:location-from-place`, which carries each item's old free-text place into its

@@ -40,5 +40,6 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 0764](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0764-appointments-in-the-bookings-pack.md) | Appointments in the Bookings pack, booked by staff |
 | [ADR 0765](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0765-occupies-the-claim-on-a-thing.md) | `occupies`, the claim on a thing |
 | [ADR 0980](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0980-general-and-domain-packs.md) | General and domain packs, and the class type in Bookings |
+| [ADR 1350](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1350-streams-group-classes.md) | Streams group classes |
 
 The specification is stage 31's, [31-bookings.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/31-bookings.md).

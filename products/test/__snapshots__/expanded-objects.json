@@ -7,6 +7,15 @@
       ],
       "label": "New class type"
     },
+    "customerVia": {
+      "field": "classType",
+      "from": "bookings.booking",
+      "read": [
+        "name",
+        "order",
+        "stream"
+      ]
+    },
     "description": "A kind of class (Strength, Yoga, Kids): what a series and its classes are of, with its booking rules when they differ from the organisation's.",
     "fields": {
       "name": {
@@ -17,6 +26,11 @@
       "order": {
         "label": "Order",
         "type": "number"
+      },
+      "stream": {
+        "label": "Stream",
+        "to": "bookings.stream",
+        "type": "relation"
       },
       "colour": {
         "description": "How its classes show on the timetable, e.g. #2f6fed.",
@@ -109,13 +123,205 @@
       "key": "bookings"
     },
     "plural": "Class types",
-    "signedIn": {
+    "public": {
       "read": [
         "name",
-        "order"
-      ]
+        "order",
+        "stream"
+      ],
+      "when": {
+        "field": "staffOnly",
+        "is": false
+      }
     },
     "titleField": "name"
+  },
+  "bookings.stream": {
+    "byHand": {
+      "fields": [
+        "name",
+        "colour",
+        "icon"
+      ],
+      "label": "New stream"
+    },
+    "description": "A group of classes (Strength, Mobility, Gymnastics): its name, and the colour and icon its classes show in on the timetable. A class type is in one stream at most.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "colour": {
+        "label": "Colour",
+        "options": [
+          {
+            "label": "Purple",
+            "value": "purple"
+          },
+          {
+            "label": "Indigo",
+            "value": "indigo"
+          },
+          {
+            "label": "Blue",
+            "value": "blue"
+          },
+          {
+            "label": "Sky blue",
+            "value": "sky"
+          },
+          {
+            "label": "Teal",
+            "value": "teal"
+          },
+          {
+            "label": "Green",
+            "value": "green"
+          },
+          {
+            "label": "Lime",
+            "value": "lime"
+          },
+          {
+            "label": "Yellow",
+            "value": "yellow"
+          },
+          {
+            "label": "Orange",
+            "value": "orange"
+          },
+          {
+            "label": "Pink",
+            "value": "pink"
+          },
+          {
+            "label": "Brown",
+            "value": "brown"
+          },
+          {
+            "label": "Grey",
+            "value": "grey"
+          }
+        ],
+        "type": "select"
+      },
+      "icon": {
+        "label": "Icon",
+        "options": [
+          {
+            "label": "Weight",
+            "value": "weight"
+          },
+          {
+            "label": "Dumbbell",
+            "value": "dumbbell"
+          },
+          {
+            "label": "Arm",
+            "value": "arm"
+          },
+          {
+            "label": "Person",
+            "value": "person"
+          },
+          {
+            "label": "Flame",
+            "value": "flame"
+          },
+          {
+            "label": "Timer",
+            "value": "timer"
+          },
+          {
+            "label": "Heart rate",
+            "value": "heart"
+          },
+          {
+            "label": "Bike",
+            "value": "bike"
+          },
+          {
+            "label": "Footprints",
+            "value": "feet"
+          },
+          {
+            "label": "Waves",
+            "value": "waves"
+          },
+          {
+            "label": "Flower",
+            "value": "flower"
+          },
+          {
+            "label": "Leaf",
+            "value": "leaf"
+          },
+          {
+            "label": "Moon",
+            "value": "moon"
+          },
+          {
+            "label": "Mountain",
+            "value": "mountain"
+          },
+          {
+            "label": "Target",
+            "value": "target"
+          },
+          {
+            "label": "Trophy",
+            "value": "trophy"
+          },
+          {
+            "label": "Lightning",
+            "value": "zap"
+          },
+          {
+            "label": "Music",
+            "value": "music"
+          },
+          {
+            "label": "People",
+            "value": "users"
+          },
+          {
+            "label": "Pulse",
+            "value": "activity"
+          }
+        ],
+        "type": "select"
+      },
+      "order": {
+        "internal": true,
+        "label": "Order",
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "layers",
+    "label": "Stream",
+    "navigation": "settings",
+    "place": {
+      "key": "bookings"
+    },
+    "plural": "Streams",
+    "public": {
+      "read": [
+        "name",
+        "colour",
+        "icon"
+      ]
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "name"
+        ]
+      }
+    ]
   },
   "bookings.room": {
     "byHand": {
@@ -2410,6 +2616,39 @@
         "label": "Trailer",
         "type": "video"
       },
+      "whoFor": {
+        "label": "Who it's for",
+        "type": "longText"
+      },
+      "byTheEnd": {
+        "description": "What they will be able to do by the end, one to a line.",
+        "label": "By the end",
+        "type": "longText"
+      },
+      "equipment": {
+        "label": "Equipment",
+        "type": "text"
+      },
+      "minutes": {
+        "label": "Minutes a session",
+        "max": 600,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "coachName": {
+        "label": "Coach",
+        "type": "text"
+      },
+      "coachAbout": {
+        "label": "About the coach",
+        "type": "text"
+      },
+      "showReviews": {
+        "description": "On: the reviews members have written show on its page.",
+        "label": "Show members' reviews",
+        "type": "boolean"
+      },
       "price": {
         "label": "Price",
         "required": true,
@@ -2417,6 +2656,10 @@
       },
       "onSaleFrom": {
         "label": "On sale from",
+        "type": "datetime"
+      },
+      "onSaleUntil": {
+        "label": "On sale until",
         "type": "datetime"
       },
       "outline": {
@@ -2702,6 +2945,21 @@
                                 "optional": true,
                                 "type": "number"
                               },
+                              "about": {
+                                "description": "A line everyone who may read the course reads under the title: a session's exercises",
+                                "max": 400,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
+                              },
+                              "sample": {
+                                "description": "A session to try before buying, for everyone who may read the course: what it holds, an exercise and its sets to a line",
+                                "max": 2000,
+                                "multiline": true,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
+                              },
                               "preview": {
                                 "description": "A free preview: everyone who may read the course reads it, and plays its video",
                                 "optional": true,
@@ -2758,6 +3016,21 @@
                                 "min": 0,
                                 "optional": true,
                                 "type": "number"
+                              },
+                              "about": {
+                                "description": "A line everyone who may read the course reads under the title: a session's exercises",
+                                "max": 400,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
+                              },
+                              "sample": {
+                                "description": "A session to try before buying, for everyone who may read the course: what it holds, an exercise and its sets to a line",
+                                "max": 2000,
+                                "multiline": true,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
                               },
                               "preview": {
                                 "description": "A free preview: everyone who may read the course reads it, and plays its video",
@@ -2842,6 +3115,21 @@
                                 "optional": true,
                                 "type": "number"
                               },
+                              "about": {
+                                "description": "A line everyone who may read the course reads under the title: a session's exercises",
+                                "max": 400,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
+                              },
+                              "sample": {
+                                "description": "A session to try before buying, for everyone who may read the course: what it holds, an exercise and its sets to a line",
+                                "max": 2000,
+                                "multiline": true,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
+                              },
                               "preview": {
                                 "description": "A free preview: everyone who may read the course reads it, and plays its video",
                                 "optional": true,
@@ -2888,6 +3176,21 @@
                                 "min": 0,
                                 "optional": true,
                                 "type": "number"
+                              },
+                              "about": {
+                                "description": "A line everyone who may read the course reads under the title: a session's exercises",
+                                "max": 400,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
+                              },
+                              "sample": {
+                                "description": "A session to try before buying, for everyone who may read the course: what it holds, an exercise and its sets to a line",
+                                "max": 2000,
+                                "multiline": true,
+                                "noMarkup": true,
+                                "optional": true,
+                                "type": "text"
                               },
                               "preview": {
                                 "description": "A free preview: everyone who may read the course reads it, and plays its video",
@@ -2976,7 +3279,15 @@
         "trailer",
         "price",
         "onSaleFrom",
-        "outline"
+        "onSaleUntil",
+        "outline",
+        "whoFor",
+        "byTheEnd",
+        "equipment",
+        "minutes",
+        "coachName",
+        "coachAbout",
+        "showReviews"
       ]
     },
     "publishable": {
@@ -3013,7 +3324,8 @@
       },
       "price": "price",
       "saleWindow": {
-        "from": "onSaleFrom"
+        "from": "onSaleFrom",
+        "until": "onSaleUntil"
       },
       "tax": {
         "code": "txcd_20060158"
@@ -3410,6 +3722,92 @@
       ]
     },
     "titleField": "title"
+  },
+  "courses.review": {
+    "customer": {
+      "field": "holder",
+      "read": [
+        "by",
+        "course",
+        "stars",
+        "words"
+      ],
+      "write": [
+        "by",
+        "course",
+        "stars",
+        "words"
+      ]
+    },
+    "description": "What a member who has a course says of it: stars and a few words, under their first name. Shown on the course's page once someone at the business publishes it.",
+    "fields": {
+      "by": {
+        "description": "The first name it is shown under.",
+        "label": "By",
+        "type": "text"
+      },
+      "course": {
+        "label": "Course",
+        "to": "courses.course",
+        "type": "relation"
+      },
+      "holder": {
+        "label": "Member",
+        "to": "person",
+        "type": "relation"
+      },
+      "stars": {
+        "label": "Stars",
+        "max": 5,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "words": {
+        "label": "Review",
+        "type": "longText"
+      }
+    },
+    "icon": "star",
+    "indexes": [
+      [
+        "course"
+      ],
+      [
+        "holder"
+      ]
+    ],
+    "label": "Review",
+    "plural": "Reviews",
+    "public": {
+      "read": [
+        "by",
+        "course",
+        "stars",
+        "words",
+        "publishedAt"
+      ]
+    },
+    "publishable": {
+      "content": [
+        "by",
+        "course",
+        "stars",
+        "words"
+      ]
+    },
+    "timelineLinks": [
+      "holder"
+    ],
+    "titleField": "by",
+    "unique": [
+      {
+        "fields": [
+          "holder",
+          "course"
+        ]
+      }
+    ]
   },
   "courses.progress": {
     "customer": {
@@ -6241,6 +6639,11 @@
                           "def": "map",
                           "optional": true,
                           "type": "use"
+                        },
+                        "offers": {
+                          "description": "The person's yes or no to offers by text: the host keeps it on the consent register with the question's words. The question is required, and a form has one at most",
+                          "optional": true,
+                          "type": "boolean"
                         }
                       },
                       "type": "object"
@@ -7517,6 +7920,14 @@
         "type": "relation"
       },
       "line1": {
+        "addressFields": {
+          "city": "suburb",
+          "country": "country",
+          "line2": "line2",
+          "postalCode": "postcode",
+          "region": "region"
+        },
+        "format": "address",
         "label": "Address",
         "type": "text"
       },
@@ -10716,6 +11127,540 @@
     "plural": "Single-use codes",
     "titleField": "label"
   },
+  "pipelines.pipeline": {
+    "description": "A board: steps in order that a person's card moves through, and where a card ends.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "position": {
+        "label": "Order",
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      },
+      "newCardsGoTo": {
+        "description": "Who looks after a new card. Empty: whoever adds it, or no one.",
+        "label": "New cards go to",
+        "type": "user"
+      }
+    },
+    "icon": "kanban",
+    "indexes": [
+      [
+        "position"
+      ]
+    ],
+    "label": "Pipeline",
+    "navigation": "settings",
+    "place": {
+      "key": "people"
+    },
+    "plural": "Pipelines",
+    "titleField": "name"
+  },
+  "pipelines.step": {
+    "description": "One column of a pipeline: a step a card sits on, or an ending that closes it. It says what moves a card here and after how many days without contact a card is quiet.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "pipeline": {
+        "label": "Pipeline",
+        "required": true,
+        "to": "pipelines.pipeline",
+        "type": "relation"
+      },
+      "position": {
+        "label": "Order",
+        "min": 0,
+        "required": true,
+        "step": 1,
+        "type": "number"
+      },
+      "type": {
+        "default": "open",
+        "description": "A step, or an ending: Done when it ended well, Dropped when it did not.",
+        "label": "Kind",
+        "options": [
+          {
+            "label": "Step",
+            "value": "open"
+          },
+          {
+            "color": "green",
+            "label": "Done",
+            "value": "won"
+          },
+          {
+            "label": "Dropped",
+            "value": "lost"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "movesOn": {
+        "description": "What moves a card to this step by itself. Empty: when someone moves it.",
+        "label": "A card moves here",
+        "to": "pipelines.move",
+        "type": "relation"
+      },
+      "quietDays": {
+        "description": "A card here with no contact by staff and no reply for this many days is marked quiet. 0 or empty: never.",
+        "label": "Quiet after (days)",
+        "max": 14,
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "list-ordered",
+    "indexes": [
+      [
+        "pipeline",
+        "position"
+      ]
+    ],
+    "label": "Step",
+    "navigation": "settings",
+    "place": {
+      "key": "people"
+    },
+    "plural": "Steps",
+    "titleField": "name"
+  },
+  "pipelines.card": {
+    "description": "One person on one pipeline: the step they are on, who looks after them and the last note. A person has one card on a pipeline; a card that ended and is moved back to a step is open again.",
+    "fields": {
+      "name": {
+        "description": "Left blank, the person's name.",
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "pipeline": {
+        "label": "Pipeline",
+        "required": true,
+        "to": "pipelines.pipeline",
+        "type": "relation"
+      },
+      "step": {
+        "description": "Defaults to the pipeline's first step.",
+        "label": "Step",
+        "to": "pipelines.step",
+        "track": "timeline",
+        "type": "relation"
+      },
+      "status": {
+        "description": "Open while on a step; Done or Dropped once it ends.",
+        "label": "Status",
+        "options": [
+          {
+            "label": "Open",
+            "value": "open"
+          },
+          {
+            "color": "green",
+            "label": "Done",
+            "value": "won"
+          },
+          {
+            "label": "Dropped",
+            "value": "lost"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "owner": {
+        "label": "Looked after by",
+        "type": "user"
+      },
+      "source": {
+        "label": "Source",
+        "to": "pipelines.source",
+        "type": "relation"
+      },
+      "note": {
+        "label": "Last note",
+        "type": "longText"
+      },
+      "closedAt": {
+        "label": "Ended",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "stepSince": {
+        "description": "When the card reached its step.",
+        "label": "On this step since",
+        "type": "datetime"
+      },
+      "movedBy": {
+        "description": "What moved the card to its step: a person, or something that happened.",
+        "label": "Moved by",
+        "options": [
+          {
+            "label": "A person",
+            "value": "hand"
+          },
+          {
+            "label": "By itself",
+            "value": "itself"
+          }
+        ],
+        "type": "select"
+      },
+      "movedWhy": {
+        "description": "What happened, in words: “Quote accepted”.",
+        "label": "How it moved",
+        "type": "text"
+      },
+      "lastContactAt": {
+        "description": "The last call, email or message a staff member logged.",
+        "label": "Last contact by staff",
+        "type": "datetime"
+      },
+      "lastContactKind": {
+        "label": "Last contact",
+        "options": [
+          {
+            "label": "Call",
+            "value": "call"
+          },
+          {
+            "label": "Text",
+            "value": "text"
+          },
+          {
+            "label": "Email",
+            "value": "email"
+          },
+          {
+            "label": "Message",
+            "value": "message"
+          }
+        ],
+        "type": "select"
+      },
+      "round": {
+        "description": "Goes up each time a card that ended is opened again.",
+        "internal": true,
+        "label": "Round",
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "followedStep": {
+        "description": "The step and round whose follow-ups were last lined up.",
+        "internal": true,
+        "label": "Follow-ups started for",
+        "type": "text"
+      }
+    },
+    "icon": "square-user",
+    "indexes": [
+      [
+        "step"
+      ],
+      [
+        "pipeline",
+        "status"
+      ],
+      [
+        "person"
+      ],
+      [
+        "owner",
+        "status"
+      ]
+    ],
+    "label": "Card",
+    "owner": "owner",
+    "plural": "Cards",
+    "stages": {
+      "closedDate": "closedAt",
+      "field": "step",
+      "group": "pipeline",
+      "stage": {
+        "group": "pipeline",
+        "order": "position",
+        "type": "type"
+      },
+      "status": "status"
+    },
+    "timelineLinks": [
+      "person"
+    ],
+    "titleDefault": {
+      "from": [
+        "person"
+      ]
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "pipeline"
+        ]
+      }
+    ]
+  },
+  "pipelines.source": {
+    "description": "How a person arrived (a website form, a walk-in, a phone call) and the step a new person from it starts on.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "how": {
+        "default": "staff",
+        "label": "How people arrive",
+        "options": [
+          {
+            "label": "Added by staff",
+            "value": "staff"
+          },
+          {
+            "label": "Arrives by itself",
+            "value": "itself"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "start": {
+        "description": "Empty: not on a pipeline.",
+        "label": "New people start on",
+        "to": "pipelines.step",
+        "type": "relation"
+      },
+      "position": {
+        "label": "Order",
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "signpost",
+    "indexes": [
+      [
+        "position"
+      ]
+    ],
+    "label": "Source",
+    "navigation": "settings",
+    "place": {
+      "key": "people"
+    },
+    "plural": "Sources",
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "name"
+        ]
+      }
+    ]
+  },
+  "pipelines.move": {
+    "description": "Something that moves a card to a step by itself, in the business's words (“when they accept a quote”), and the things installed packs say happen to a person that count as it.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "key": {
+        "description": "What a template names it by.",
+        "internal": true,
+        "label": "Key",
+        "type": "text"
+      },
+      "signals": {
+        "description": "The signals (<pack>.<name>) that count, any one of them.",
+        "label": "When",
+        "required": true,
+        "schema": {
+          "root": {
+            "fields": {
+              "items": {
+                "max": 12,
+                "min": 1,
+                "of": {
+                  "max": 80,
+                  "min": 3,
+                  "type": "text"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      },
+      "position": {
+        "label": "Order",
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "zap",
+    "indexes": [
+      [
+        "position"
+      ]
+    ],
+    "label": "What moves a card",
+    "navigation": "settings",
+    "place": {
+      "key": "people"
+    },
+    "plural": "What moves a card",
+    "titleField": "name"
+  },
+  "pipelines.template": {
+    "description": "A pipeline to start from: its steps and endings, what moves a card to each, and the follow-ups offered with a step. Starting from one copies it; the copy is the business's.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "outline": {
+        "label": "Steps",
+        "required": true,
+        "schema": {
+          "root": {
+            "fields": {
+              "steps": {
+                "max": 12,
+                "min": 1,
+                "of": {
+                  "fields": {
+                    "name": {
+                      "max": 100,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "move": {
+                      "max": 40,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "quietDays": {
+                      "integer": true,
+                      "max": 14,
+                      "min": 0,
+                      "optional": true,
+                      "type": "number"
+                    },
+                    "ownMatter": {
+                      "optional": true,
+                      "type": "boolean"
+                    },
+                    "followUps": {
+                      "max": 8,
+                      "of": {
+                        "fields": {
+                          "after": {
+                            "integer": true,
+                            "max": 10080,
+                            "min": 0,
+                            "type": "number"
+                          },
+                          "kind": {
+                            "options": [
+                              "text",
+                              "task"
+                            ],
+                            "type": "choice"
+                          },
+                          "words": {
+                            "max": 600,
+                            "min": 1,
+                            "multiline": true,
+                            "type": "text"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "optional": true,
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "ends": {
+                "max": 6,
+                "min": 1,
+                "of": {
+                  "fields": {
+                    "name": {
+                      "max": 100,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "move": {
+                      "max": 40,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "type": {
+                      "options": [
+                        "won",
+                        "lost"
+                      ],
+                      "type": "choice"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      },
+      "position": {
+        "label": "Order",
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "copy",
+    "indexes": [
+      [
+        "position"
+      ]
+    ],
+    "label": "Pipeline template",
+    "navigation": "settings",
+    "place": {
+      "key": "people"
+    },
+    "plural": "Pipeline templates",
+    "titleField": "name"
+  },
   "programs.exercise": {
     "byHand": {
       "fields": [
@@ -11118,6 +12063,12 @@
         "to": "bookings.classtype",
         "type": "relation"
       },
+      "client": {
+        "description": "The client it is written for: one person or a small group. Its sessions follow the working copy, with no Publish.",
+        "label": "Client",
+        "to": "programs.client",
+        "type": "relation"
+      },
       "theme": {
         "label": "Theme",
         "type": "text"
@@ -11167,6 +12118,101 @@
         "description": "A class program: every class of the week runs session 1, whatever number its timetable line names.",
         "label": "Same session every day",
         "type": "boolean"
+      },
+      "inTurn": {
+        "description": "A class program: its sessions are one list, and each class of the week takes the next, starting again after the last. Never on with Same session every day.",
+        "label": "Next session every class",
+        "type": "boolean"
+      },
+      "starts": {
+        "description": "Online: when each person starts. Their first day (the day they get it), one date for everyone, or so long before or after a date of theirs.",
+        "label": "Starts",
+        "options": [
+          {
+            "label": "Each person's first day",
+            "value": "join"
+          },
+          {
+            "label": "On a date",
+            "value": "date"
+          },
+          {
+            "label": "Before or after a date",
+            "value": "rule"
+          }
+        ],
+        "type": "select"
+      },
+      "startsOn": {
+        "description": "Online, starting on a date: the day everyone starts.",
+        "label": "Start date",
+        "type": "date"
+      },
+      "startRule": {
+        "description": "Online, starting before or after a date: { n, unit: days|weeks, side: before|after, from: gym|got|finish|own, program?, own?, late: fit|first }. From the day they joined the gym, got the program, finished another program (program), or a date kept for them by name (own, such as Competition).",
+        "label": "Start rule",
+        "maxBytes": 2048,
+        "schema": {
+          "root": {
+            "fields": {
+              "n": {
+                "integer": true,
+                "max": 520,
+                "min": 1,
+                "type": "number"
+              },
+              "unit": {
+                "options": [
+                  "days",
+                  "weeks"
+                ],
+                "type": "choice"
+              },
+              "side": {
+                "options": [
+                  "before",
+                  "after"
+                ],
+                "type": "choice"
+              },
+              "from": {
+                "options": [
+                  "gym",
+                  "got",
+                  "finish",
+                  "own"
+                ],
+                "type": "choice"
+              },
+              "program": {
+                "optional": true,
+                "to": "programs.program",
+                "type": "ref"
+              },
+              "own": {
+                "max": 60,
+                "optional": true,
+                "type": "text"
+              },
+              "late": {
+                "optional": true,
+                "options": [
+                  "fit",
+                  "first"
+                ],
+                "type": "choice"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      },
+      "after": {
+        "description": "Online: the program each person goes on to when they finish this one.",
+        "label": "Next program",
+        "to": "programs.program",
+        "type": "relation"
       },
       "copiedFrom": {
         "label": "Copied from",
@@ -11397,6 +12443,12 @@
                   "optional": true,
                   "type": "text"
                 },
+                "library": {
+                  "description": "Set by the builder on a block added from the library or saved to it: a mark of how it was written then, so a block changed since says so. Never written by hand",
+                  "max": 40,
+                  "optional": true,
+                  "type": "text"
+                },
                 "rounds": {
                   "integer": true,
                   "max": 50,
@@ -11457,7 +12509,7 @@
                       "type": "text"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 1,
                       "of": {
                         "def": "prescription",
@@ -11493,7 +12545,7 @@
                     },
                     "exercises": {
                       "description": "Done by everyone, whatever level they take",
-                      "max": 3,
+                      "max": 5,
                       "min": 1,
                       "of": {
                         "def": "prescription",
@@ -11595,7 +12647,7 @@
                       "type": "number"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 2,
                       "of": {
                         "def": "prescription",
@@ -11648,7 +12700,7 @@
                       "type": "number"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 2,
                       "of": {
                         "def": "prescription",
@@ -12193,6 +13245,9 @@
       ],
       [
         "library"
+      ],
+      [
+        "client"
       ]
     ],
     "label": "Program",
@@ -12211,7 +13266,8 @@
         "sessionsPerWeek",
         "where",
         "startLevel",
-        "sameSession"
+        "sameSession",
+        "inTurn"
       ],
       "pinnedBy": {
         "field": "program",
@@ -12235,6 +13291,124 @@
       }
     ]
   },
+  "programs.client": {
+    "description": "Someone a coach writes programs for: one person, or a small group that trains together on one program. Holds the days they train.",
+    "fields": {
+      "name": {
+        "description": "The person's name, or the group's.",
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "people": {
+        "description": "Who it is: one person, or each person of a small group.",
+        "label": "People",
+        "many": true,
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "days": {
+        "description": "The days they train. Their program's sessions fall on these days, in order. Empty: the sessions are numbered and done in order, whenever they train.",
+        "label": "Training days",
+        "options": [
+          {
+            "label": "Monday",
+            "value": "mon"
+          },
+          {
+            "label": "Tuesday",
+            "value": "tue"
+          },
+          {
+            "label": "Wednesday",
+            "value": "wed"
+          },
+          {
+            "label": "Thursday",
+            "value": "thu"
+          },
+          {
+            "label": "Friday",
+            "value": "fri"
+          },
+          {
+            "label": "Saturday",
+            "value": "sat"
+          },
+          {
+            "label": "Sunday",
+            "value": "sun"
+          }
+        ],
+        "type": "multiSelect"
+      },
+      "sessionsPerWeek": {
+        "description": "How many sessions a week a new program of theirs starts with.",
+        "label": "Sessions a week",
+        "max": 7,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "user-round",
+    "label": "Client",
+    "navigation": "none",
+    "plural": "Clients",
+    "titleField": "name"
+  },
+  "programs.keydate": {
+    "customer": {
+      "field": "person",
+      "read": [
+        "name",
+        "date"
+      ],
+      "write": []
+    },
+    "description": "A date kept for a person, by name: a competition, a holiday. An online program may start a number of days or weeks before or after it.",
+    "fields": {
+      "name": {
+        "description": "What the date is: Competition.",
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "date": {
+        "label": "Date",
+        "required": true,
+        "type": "date"
+      }
+    },
+    "icon": "calendar-heart",
+    "indexes": [
+      [
+        "person"
+      ]
+    ],
+    "label": "Date",
+    "navigation": "none",
+    "plural": "Dates",
+    "timelineLinks": [
+      "person"
+    ],
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "name"
+        ]
+      }
+    ]
+  },
   "programs.assignment": {
     "customer": {
       "field": "person",
@@ -12250,6 +13424,9 @@
         "startLevel",
         "weekly",
         "sameSession",
+        "inTurn",
+        "waitingOn",
+        "waitingName",
         "assignedByName"
       ],
       "write": []
@@ -12299,6 +13476,13 @@
         "to": "bookings.classtype",
         "type": "relation"
       },
+      "client": {
+        "description": "The client whose program this is. Its sessions that are not done follow the program as it is changed, with no Publish.",
+        "label": "Client",
+        "readOnly": true,
+        "to": "programs.client",
+        "type": "relation"
+      },
       "startDate": {
         "label": "Starts",
         "required": true,
@@ -12325,6 +13509,16 @@
         "label": "Same session every day",
         "readOnly": true,
         "type": "boolean"
+      },
+      "inTurn": {
+        "label": "Next session every class",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "turnNumbers": {
+        "label": "Session numbers in turn",
+        "readOnly": true,
+        "type": "text"
       },
       "numbered": {
         "label": "Done in order",
@@ -12358,6 +13552,14 @@
             "value": "generating"
           },
           {
+            "label": "Waiting for a date",
+            "value": "waiting"
+          },
+          {
+            "label": "Starting",
+            "value": "starting"
+          },
+          {
             "label": "Active",
             "value": "active"
           },
@@ -12380,6 +13582,45 @@
       "assignedByName": {
         "label": "Assigned by",
         "snapshotOf": "assignedBy",
+        "type": "text"
+      },
+      "waitingOn": {
+        "label": "Waiting for",
+        "options": [
+          {
+            "label": "A date of their own",
+            "value": "own"
+          },
+          {
+            "label": "Another program finished",
+            "value": "finish"
+          },
+          {
+            "label": "The day they joined",
+            "value": "gym"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "claimedOn": {
+        "description": "The gym's day a run took this entry to start it; tried again from the next.",
+        "internal": true,
+        "label": "Being started on",
+        "readOnly": true,
+        "type": "date"
+      },
+      "startingFrom": {
+        "description": "The gym's day it was first taken to be started: a later try gives the program from the same day, so it is the same program given, not a second.",
+        "internal": true,
+        "label": "Started from",
+        "readOnly": true,
+        "type": "date"
+      },
+      "waitingName": {
+        "description": "The date's name (Competition), or the other program's title.",
+        "label": "Waiting for (name)",
+        "readOnly": true,
         "type": "text"
       },
       "coach": {
@@ -12409,6 +13650,10 @@
       [
         "coach",
         "state"
+      ],
+      [
+        "client",
+        "state"
       ]
     ],
     "label": "Assignment",
@@ -12433,7 +13678,8 @@
         "endDate",
         "state",
         "weekly",
-        "sameSession"
+        "sameSession",
+        "inTurn"
       ],
       "when": {
         "field": "kind",
@@ -12457,6 +13703,27 @@
           "by": [
             "staff"
           ],
+          "from": "generating",
+          "to": "waiting"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "waiting",
+          "to": "starting"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "starting",
+          "to": "waiting"
+        },
+        {
+          "by": [
+            "staff"
+          ],
           "final": true,
           "from": "active",
           "to": "ended"
@@ -12468,6 +13735,8 @@
           "final": true,
           "from": [
             "generating",
+            "waiting",
+            "starting",
             "active"
           ],
           "to": "cancelled"
@@ -12805,6 +14074,12 @@
                   "optional": true,
                   "type": "text"
                 },
+                "library": {
+                  "description": "Set by the builder on a block added from the library or saved to it: a mark of how it was written then, so a block changed since says so. Never written by hand",
+                  "max": 40,
+                  "optional": true,
+                  "type": "text"
+                },
                 "rounds": {
                   "integer": true,
                   "max": 50,
@@ -12865,7 +14140,7 @@
                       "type": "text"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 1,
                       "of": {
                         "def": "prescription",
@@ -12901,7 +14176,7 @@
                     },
                     "exercises": {
                       "description": "Done by everyone, whatever level they take",
-                      "max": 3,
+                      "max": 5,
                       "min": 1,
                       "of": {
                         "def": "prescription",
@@ -13003,7 +14278,7 @@
                       "type": "number"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 2,
                       "of": {
                         "def": "prescription",
@@ -13056,7 +14331,7 @@
                       "type": "number"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 2,
                       "of": {
                         "def": "prescription",
@@ -14614,6 +15889,12 @@
                   "optional": true,
                   "type": "text"
                 },
+                "library": {
+                  "description": "Set by the builder on a block added from the library or saved to it: a mark of how it was written then, so a block changed since says so. Never written by hand",
+                  "max": 40,
+                  "optional": true,
+                  "type": "text"
+                },
                 "rounds": {
                   "integer": true,
                   "max": 50,
@@ -14674,7 +15955,7 @@
                       "type": "text"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 1,
                       "of": {
                         "def": "prescription",
@@ -14710,7 +15991,7 @@
                     },
                     "exercises": {
                       "description": "Done by everyone, whatever level they take",
-                      "max": 3,
+                      "max": 5,
                       "min": 1,
                       "of": {
                         "def": "prescription",
@@ -14812,7 +16093,7 @@
                       "type": "number"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 2,
                       "of": {
                         "def": "prescription",
@@ -14865,7 +16146,7 @@
                       "type": "number"
                     },
                     "exercises": {
-                      "max": 3,
+                      "max": 5,
                       "min": 2,
                       "of": {
                         "def": "prescription",
@@ -17557,6 +18838,13 @@
         "type": "text"
       },
       "taxAddress": {
+        "addressFields": {
+          "city": "taxCity",
+          "country": "taxCountry",
+          "postalCode": "taxPostcode",
+          "region": "taxRegion"
+        },
+        "format": "address",
         "label": "Street address (for tax)",
         "type": "text"
       },

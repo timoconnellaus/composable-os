@@ -12,6 +12,8 @@ const programs = createProgramsHooks(
   fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, {
     "settings.timezone": { timezone: "Australia/Sydney", chosen: true },
     "x.programs.today": today,
+    // Nothing waits for a date and nothing starts later.
+    "x.programs.startsMine": { today: "2027-01-13", waiting: [], later: [] },
     "x.programs.progress": progress,
     "my.list": listRead,
   }),

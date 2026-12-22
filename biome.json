@@ -116,6 +116,8 @@
         "packs/stockkeeping/blocks/stockkeeping-stock/**",
         "packs/stockkeeping/blocks/stockkeeping-stocktakes/**",
         "apps/screens/waiting/**",
+        "blocks/test/form-fields.dom.test.tsx",
+        "blocks/test/address-field.dom.test.tsx",
         "blocks/test/return-focus.dom.test.tsx"
       ],
       "linter": { "rules": { "correctness": { "noReactNativeRawText": "off" } } }

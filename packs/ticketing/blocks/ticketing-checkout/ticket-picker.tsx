@@ -31,7 +31,7 @@ import {
 } from "@composable-os/pack-ticketing/client";
 import { type FormEvent, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
-import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, FieldLegend, FieldSet, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
@@ -179,7 +179,7 @@ export function TicketPicker({
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-4">
+    <Form onSubmit={submit} className="grid gap-4">
       {event.ticketTypes.map((type) => (
         <div key={type.id} className="grid gap-1">
           <Field className="gap-1">
@@ -235,13 +235,12 @@ export function TicketPicker({
         <p>{picker.empty ? "Choose your tickets." : formatMoney(picker.estimate.full, currency)}</p>
       )}
       {signedIn ? null : (
-        <Field className="gap-1">
+        <Field need="required" missing="Add your email" className="gap-1">
           <FieldLabel htmlFor="buyer-email">Email (your tickets are sent here)</FieldLabel>
           <Input
             id="buyer-email"
             type="email"
             autoComplete="email"
-            required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
@@ -257,7 +256,7 @@ export function TicketPicker({
       <Button type="submit" disabled={picker.empty || busy}>
         {busy ? "Opening the payment page…" : "Pay"}
       </Button>
-    </form>
+    </Form>
   );
 }
 

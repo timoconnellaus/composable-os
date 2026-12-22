@@ -109,6 +109,8 @@ describe("bookings pack (test host)", () => {
     expect(h.manifest.fields).toEqual({});
     expect(Object.keys(h.manifest.objects)).toEqual([
       "classtype",
+      // Stage 102 (ADR 1350): a group of classes, with their colour and icon.
+      "stream",
       "room",
       "staffmember",
       "series",
@@ -123,6 +125,7 @@ describe("bookings pack (test host)", () => {
     expect(Object.keys(h.manifest.objects.classtype?.fields ?? {})).toEqual([
       "name",
       "order",
+      "stream",
       "colour",
       "opensDays",
       "closesMinutes",
@@ -539,6 +542,7 @@ describe("bookings pack (test host)", () => {
         id: "cls_1",
         title: "Strength",
         classType: "ct_1",
+        stream: null,
         startsAt: CLASS.startsAt,
         endsAt: CLASS.endsAt,
         timeZone: "Australia/Sydney",
@@ -779,9 +783,13 @@ describe("bookings pack (test host)", () => {
                 },
               ],
             }
-          : {
-              items: [{ id: "cls_1", values: { ...CLASS, startsAt: "2099-01-01T00:00:00.000Z" } }],
-            },
+          : input.object === "bookings.class"
+            ? {
+                items: [
+                  { id: "cls_1", values: { ...CLASS, startsAt: "2099-01-01T00:00:00.000Z" } },
+                ],
+              }
+            : { items: [] },
       // The host's answer of until when a cancel is in time: the first in time, the second late.
       "state.resolve": (input) =>
         input.id === "bkg_1"
@@ -820,7 +828,13 @@ describe("bookings pack (test host)", () => {
     };
     expect(asked.filter.and).toEqual([{ field: "person", op: "eq", value: "per_me" }]);
     await h.runTool("mine", { personId: "per_kid" }, { caller: MEMBER });
-    const forKid = h.calls.filter((c) => c.operation === "my.list").at(-2)?.input as {
+    const forKid = h.calls
+      .filter(
+        (c) =>
+          c.operation === "my.list" &&
+          (c.input as { object?: string }).object === "bookings.booking",
+      )
+      .at(-1)?.input as {
       filter: { and: unknown[] };
     };
     expect(forKid.filter.and).toEqual([{ field: "person", op: "eq", value: "per_kid" }]);
@@ -1003,6 +1017,7 @@ describe("bookings pack (test host)", () => {
         booked: 3,
         available: 9,
         staffOnly: true,
+        weekly: false,
       }),
     ]);
     // Sydney's 2 December starts at 13:00 UTC on 1 December (summer time, +11).

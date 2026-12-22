@@ -122,6 +122,32 @@ describe("automation contract checks", () => {
     ).toEqual([]);
   });
 
+  it("a signal trigger (ADR 1370): it reads people, and names each signal once", () => {
+    const tellAdmins = [
+      { name: "tellAdmins", notifies: [{ to: "admins" as const, message: "Hi" }] },
+    ];
+    expect(issues({ trigger: { type: "signal" }, steps: tellAdmins })).toEqual([
+      'permissions.read: Automation thing runs on what happens to people: add "person" to permissions.read',
+    ]);
+    const reads = { permissions: { ...base.permissions, read: ["person"] } };
+    expect(issues({ trigger: { type: "signal" }, steps: tellAdmins }, reads)).toEqual([]);
+    expect(
+      issues(
+        { trigger: { type: "signal", signals: ["quotes.accepted"] }, steps: tellAdmins },
+        reads,
+      ),
+    ).toEqual([]);
+    expect(
+      issues(
+        {
+          trigger: { type: "signal", signals: ["quotes.accepted", "quotes.accepted"] },
+          steps: tellAdmins,
+        },
+        reads,
+      ),
+    ).toEqual(["automations.thing.trigger.signals: List each signal once"]);
+  });
+
   it("connections: camelCase unique ids, gatekeeper declared in modules", () => {
     expect(
       issues({

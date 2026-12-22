@@ -33,6 +33,8 @@ import {
   myCourses,
   plans,
   progress,
+  reviews,
+  reviewWrite,
   startSession,
   stats,
 } from "./tools.ts";
@@ -83,6 +85,10 @@ export default defineExtension({
       // The organisation's time zone: the weeks staff read lessons done by (`stats`), and the
       // day a student's sessions start from.
       "settings.get",
+      // A review is shown under its writer's first name (reviewWrite), and read by everyone as
+      // a person published it.
+      "me.get",
+      "content.list",
       // A session lesson's program, assigned to its student on their first open (step 6).
       "x.programs.assign",
     ],
@@ -134,8 +140,33 @@ export default defineExtension({
         description: { type: "richText", label: "Description" },
         cover: { type: "image", label: "Cover" },
         trailer: { type: "video", label: "Trailer" },
+        // Its sales page (stage 101, ADR 1360): every one optional, and the page reads without it.
+        whoFor: { type: "longText", label: "Who it's for" },
+        byTheEnd: {
+          type: "longText",
+          label: "By the end",
+          description: "What they will be able to do by the end, one to a line.",
+        },
+        equipment: { type: "text", label: "Equipment" },
+        minutes: {
+          type: "number",
+          label: "Minutes a session",
+          min: 1,
+          max: 600,
+          step: 1,
+        },
+        coachName: { type: "text", label: "Coach" },
+        coachAbout: { type: "text", label: "About the coach" },
+        showReviews: {
+          type: "boolean",
+          label: "Show members' reviews",
+          description: "On: the reviews members have written show on its page.",
+        },
         price: { type: "currency", label: "Price", required: true },
         onSaleFrom: { type: "datetime", label: "On sale from" },
+        // After it the course is no longer bought on its own (stage 101): a membership that
+        // includes online programs still gives it.
+        onSaleUntil: { type: "datetime", label: "On sale until" },
         outline: {
           type: "document",
           label: "Outline",
@@ -168,13 +199,21 @@ export default defineExtension({
           "trailer",
           "price",
           "onSaleFrom",
+          "onSaleUntil",
           "outline",
+          "whoFor",
+          "byTheEnd",
+          "equipment",
+          "minutes",
+          "coachName",
+          "coachAbout",
+          "showReviews",
         ],
       },
       agreements: BUYING,
       sellable: {
         price: "price",
-        saleWindow: { from: "onSaleFrom" },
+        saleWindow: { from: "onSaleFrom", until: "onSaleUntil" },
         // On-demand online courses, no place (ADR 0479): taxed only once an admin turns tax on.
         tax: { code: "txcd_20060158" },
         // In the finance reports (ADR 0792): earned when it is bought.
@@ -407,6 +446,45 @@ export default defineExtension({
       timelineLinks: ["holder"],
       indexes: [["holder"], ["course"], ["bundle"], ["order"]],
     },
+    // A member's review of a course they hold (stage 101, ADR 1360). Only a member writes one
+    // (`reviewWrite`: they hold the course and have done a third of it), one each; the gym hides
+    // one, and a hidden one is nobody's but staff's and its writer's.
+    // A member's review (stage 101, ADR 1360): its author's record, which the public reads only
+    // as a person at the business published it (publishable with an author, ADR 0810). Nobody on
+    // the staff side changes its words; publishing shows it and unpublishing hides it.
+    review: {
+      label: "Review",
+      plural: "Reviews",
+      icon: "star",
+      titleField: "by",
+      description:
+        "What a member who has a course says of it: stars and a few words, under their first " +
+        "name. Shown on the course's page once someone at the business publishes it.",
+      // In no menu: a program's reviews are shown and hidden on its Sales page (Programs).
+      fields: {
+        by: {
+          type: "text",
+          label: "By",
+          description: "The first name it is shown under.",
+        },
+        course: { type: "relation", label: "Course", to: "courses.course" },
+        holder: { type: "relation", label: "Member", to: "person" },
+        stars: { type: "number", label: "Stars", min: 1, max: 5, step: 1 },
+        words: { type: "longText", label: "Review" },
+      },
+      unique: [{ fields: ["holder", "course"] }],
+      customer: {
+        field: "holder",
+        read: ["by", "course", "stars", "words"],
+        // The writer's own fields (ADR 0810): naming them here is what keeps staff from changing
+        // a member's words. A member writes them only through reviewWrite, which holds the rules.
+        write: ["by", "course", "stars", "words"],
+      },
+      publishable: { content: ["by", "course", "stars", "words"] },
+      public: { read: ["by", "course", "stars", "words", "publishedAt"] },
+      timelineLinks: ["holder"],
+      indexes: [["course"], ["holder"]],
+    },
     progress: {
       label: "Progress",
       plural: "Progress",
@@ -538,6 +616,8 @@ export default defineExtension({
     stats,
     draft,
     startSession,
+    reviews,
+    reviewWrite,
   },
   // A staff screen in the product's admin (stage 47, ADR 0660): the course builder, a tab on the
   // course (it builds one course). It saves the course through the host's record writes, so it is

@@ -173,6 +173,15 @@ if (existsSync(appVars) && !/^STREAM_FAKE=/m.test(readFileSync(appVars, "utf8"))
   );
 }
 
+// Local dev asks no one for addresses: the address field's suggestions come from the fake
+// provider (ADR 1690), in new and existing .dev.vars alike. Never in a deployment.
+if (existsSync(appVars) && !/^ADDRESS_LOOKUP_FAKE=/m.test(readFileSync(appVars, "utf8"))) {
+  writeFileSync(
+    appVars,
+    `${readFileSync(appVars, "utf8").trimEnd()}\n\n# Local only: address suggestions come from the fake provider (no Google key locally).\nADDRESS_LOOKUP_FAKE=true\n`,
+  );
+}
+
 // Local dev is a test environment (ADR 1060): demo data loads here, with its carried clock, in
 // both Workers that run a demo's calls. Never in a deployment of a real client.
 for (const file of [appVars, runnerVars]) {
@@ -255,6 +264,11 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
       "exercise-options.ts",
       "timetable.ts",
       "library.ts",
+      "clients.ts",
+      "client-tools.ts",
+      "online.ts",
+      "online-tools.ts",
+      "automations.ts",
     ].map((file) => [file, readFileSync(join(root, "packs/programs", file), "utf8")]),
   );
   // And Courses (stage 42), which requires Programs, the same way, for its e2e specs.
@@ -268,7 +282,14 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
   // Memberships pack is connected (step 4), local dev's Bookings also lets the e2e spec's fixture
   // holder (`bkfixture.pass`) pay; the shipped pack names only the Memberships pack's holders.
   const bookings = Object.fromEntries(
-    ["index.ts", "tools.ts", "automations.ts", "dashboards.ts", "routine-mail.ts"].map((file) => [
+    [
+      "index.ts",
+      "tools.ts",
+      "automations.ts",
+      "dashboards.ts",
+      "routine-mail.ts",
+      "streams.ts",
+    ].map((file) => [
       file,
       readFileSync(join(root, "packs/bookings", file), "utf8").replace(
         'paidBy: ["memberships.membership", "memberships.pass"]',
@@ -388,7 +409,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
   const { loadCatalogue } = await import("../packages/product/src/node.ts");
   const catalogue = await loadCatalogue();
   // - Product-shaped (COS_DEV_PRODUCT=gym pnpm dev): the app and the runner run that product (its
-  //   COS_PRODUCT and label, vite.config.ts) and the runner installs its packs at boot, as a
+  //   COS_PRODUCT and label, apps/app/node/dev.mjs) and the runner installs its packs at boot, as a
   //   deployed client of it does. Remembered in .wrangler/cos-product, so a later plain `pnpm dev`
   //   in this checkout stays on it; COS_DEV_PRODUCT=none goes back to the fixture.
   const productFile = join(root, "apps/app/.wrangler/cos-product");

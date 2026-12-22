@@ -11,6 +11,8 @@ import { AUTOMATION_SETTINGS, type AutomationDefinition, DEFAULT_RAILS } from ".
 /** The trigger's object, when it has one (the matching index keys on it). */
 export function triggerObject(spec: AutomationManifest): string | null {
   const t = spec.trigger;
+  // A signal is about a Person, whichever pack's record made it.
+  if (t.type === "signal") return "person";
   return "object" in t && typeof t.object === "string" ? t.object : null;
 }
 

@@ -1,19 +1,23 @@
 // A member's day (stage 41): their own sessions on a date, each opened to do it. Built on the
 // web base layer and the session block. Which sessions are theirs is the host's (`useToday`).
 import type { ProgramsHooks } from "@composable-os/pack-programs/client";
+import { sessionNumberLine } from "@composable-os/pack-programs/client";
 import { useState } from "react";
 import { SessionView } from "../programs-session/session-view.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { Starts } from "./starts.tsx";
 
 export function Today({
   programs,
   date,
   onRestDone,
 }: {
-  programs: Pick<ProgramsHooks, "useMarkSession" | "useSessionLog" | "useToday">;
+  programs: Pick<ProgramsHooks, "useMarkSession" | "useSessionLog" | "useToday"> &
+    // With these, their online programs that have not started are shown, and a date asked for.
+    Partial<Pick<ProgramsHooks, "useStartsMine" | "useKeyDateSet">>;
   /** The member's local date (YYYY-MM-DD); the host's UTC today when left out. */
   date?: string;
   onRestDone?: () => void;
@@ -32,6 +36,14 @@ export function Today({
           className="w-44"
         />
       </div>
+      {programs.useStartsMine && programs.useKeyDateSet ? (
+        <Starts
+          programs={{
+            useStartsMine: programs.useStartsMine,
+            useKeyDateSet: programs.useKeyDateSet,
+          }}
+        />
+      ) : null}
       {today.isPending ? <p aria-busy="true">Loading your day…</p> : null}
       {today.error ? <FieldError>We could not load your sessions.</FieldError> : null}
       {today.data && !today.data.sessions.length ? (
@@ -49,6 +61,8 @@ export function Today({
               </Button>
               <span className="text-sm text-muted-foreground">
                 {[
+                  // A named session keeps its number: an online program is done in order.
+                  sessionNumberLine(s),
                   s.programTitle,
                   s.state === "done" ? "done" : s.state === "skipped" ? "skipped" : null,
                 ]

@@ -60,6 +60,72 @@ function shop(
 const issues = (m: ReturnType<typeof shop>) =>
   validateManifest(m).issues.map((issue) => `${issue.path}: ${issue.message}`);
 
+describe("a tick box as a condition (stage 102)", () => {
+  const id = extId("tick");
+  const kinds = (extra: Record<string, unknown> = {}) =>
+    manifest(id, {
+      objects: {
+        kind: {
+          label: "Kind",
+          plural: "Kinds",
+          titleField: "name",
+          fields: {
+            name: { type: "text", label: "Name", required: true },
+            staffOnly: { type: "boolean", label: "Staff only" },
+            range: select("core", "seasonal"),
+          },
+          public: { read: ["name"], when: { field: "staffOnly", is: false } },
+          ...extra,
+        },
+      },
+    } as never);
+  let admin: ActingUser;
+  beforeAll(async () => {
+    admin = await createUser("admin");
+    await reconcile(kinds());
+  }, 60_000);
+
+  it("is declared on a boolean field of the record, alone", () => {
+    const said = (m: ReturnType<typeof kinds>) =>
+      validateManifest(m).issues.map((issue) => `${issue.path}: ${issue.message}`);
+    expect(said(kinds())).toEqual([]);
+    const wrong = "public.when.is names a boolean field of kind, with no via and no in";
+    expect(
+      said(kinds({ public: { read: ["name"], when: { field: "range", is: false } } })),
+    ).toEqual([`objects.kind.public.when: ${wrong}`]);
+    expect(
+      said(
+        kinds({ public: { read: ["name"], when: { field: "staffOnly", is: false, in: ["x"] } } }),
+      ),
+    ).toEqual([`objects.kind.public.when: ${wrong}`]);
+  });
+
+  it("shows the public the records not ticked, an empty one too, and never a ticked one", async () => {
+    const make = async (values: Record<string, unknown>) =>
+      (await run("record.create", { object: `${id}.kind`, values }, context(admin))).id as string;
+    const open = await make({ name: unique("Open") });
+    const unticked = await make({ name: unique("Unticked"), staffOnly: false });
+    const staff = await make({ name: unique("Staff"), staffOnly: true });
+    const reader = { principal: PUBLIC, db: db.query };
+    const seen = (await listVisible(reader, `${id}.kind`, { limit: 100 })).items.map((r) => r.id);
+    expect(seen).toContain(open);
+    expect(seen).toContain(unticked);
+    expect(seen).not.toContain(staff);
+    expect(await refusal(getVisible(reader, `${id}.kind`, staff))).toMatchObject({
+      code: "not_found",
+    });
+    // Ticked later, it is gone.
+    await run(
+      "record.update",
+      { object: `${id}.kind`, id: open, values: { staffOnly: true } },
+      context(admin),
+    );
+    expect(await refusal(getVisible(reader, `${id}.kind`, open))).toMatchObject({
+      code: "not_found",
+    });
+  });
+});
+
 describe("the declaration (ADR 0689)", () => {
   it("takes a list of conditions and via alone", () => {
     expect(issues(shop(extId("all")))).toEqual([]);

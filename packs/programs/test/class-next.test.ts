@@ -1042,3 +1042,296 @@ describe("Same session every day", () => {
     expect(host.records.get("programs.assignment")?.get(out.assignmentId)?.sameSession).toBe(true);
   });
 });
+
+describe("Next session every class: sessions in turn (ADR 1680)", () => {
+  const fourInTurn = (host: Host, more: Record<string, unknown> = {}) => {
+    const program = host.records.get("programs.program")?.get("rec_three") as Record<
+      string,
+      unknown
+    >;
+    const week = threeAWeek().weeks[0]?.sessions ?? [];
+    program.layout = { weeks: [{ sessions: [...week, session("Light", press, 3)] }] };
+    program.inTurn = true;
+    Object.assign(program, more);
+    host.publish("programs.program", "rec_three");
+  };
+  const short = (s: Record<string, unknown>) => String(s.name).replace(/^Barbell basics \d · /, "");
+
+  it("four sessions over three classes a week: each class takes the next, for four weeks", async () => {
+    const host = hostWith();
+    fourInTurn(host);
+    const out = await next(host, { programId: "rec_three", startDate: "2027-01-04" });
+    expect(out.sessions).toBe(12);
+    expect(out.endDate).toBe("2027-01-31");
+    const made = sessionsOf(host, out.assignmentId);
+    expect(made.map((s) => [s.week, s.number])).toEqual(
+      [1, 2, 3, 4].flatMap((w) => [1, 2, 3].map((n) => [w, n])),
+    );
+    expect(made.map(short)).toEqual([
+      ...["Squat", "Press", "Both"],
+      ...["Light", "Squat", "Press"],
+      ...["Both", "Light", "Squat"],
+      ...["Press", "Both", "Light"],
+    ]);
+    expect(host.records.get("programs.assignment")?.get(out.assignmentId)?.inTurn).toBe(true);
+    // Wednesday of week 2 names session 2, which that week is the list's first again.
+    const today = await host.runTool<{ sessions: { number: number; series: string[] }[] }>(
+      "classToday",
+      { classTypeId: "rec_bb", date: "2027-01-13" },
+      { caller: STAFF },
+    );
+    expect(today.sessions.map((s) => [s.number, s.series])).toEqual([[2, ["wed"]]]);
+    const q = await queue(host, "2027-01-13");
+    expect(q.series.map((s) => [s.seriesId, s.number, s.runs])).toEqual([
+      ["mon", 1, true],
+      ["wed", 2, true],
+      ["fri", 3, true],
+    ]);
+  });
+
+  it("assign queues it the same way", async () => {
+    const host = hostWith();
+    fourInTurn(host);
+    const out = await host.runTool<{ assignmentId: string; sessions: number; endDate: string }>(
+      "assign",
+      { programId: "rec_three", classTypeId: "rec_bb", startDate: "2027-01-04" },
+      { caller: STAFF },
+    );
+    expect(out.sessions).toBe(12);
+    expect(out.endDate).toBe("2027-01-31");
+    expect(sessionsOf(host, out.assignmentId).slice(3, 6).map(short)).toEqual([
+      "Light",
+      "Squat",
+      "Press",
+    ]);
+  });
+
+  it("turned on and published again, the weeks to come are dealt in turn", async () => {
+    const host = hostWith();
+    host.publish("programs.program", "rec_three");
+    const out = await next(host, { programId: "rec_three", startDate: "2027-01-04" });
+    fourInTurn(host);
+    // The Monday of week 2, before its first class: 5 in the morning in Sydney.
+    at("2027-01-11");
+    vi.setSystemTime(new Date("2027-01-10T18:00:00Z"));
+    await host.runTool("classRefresh", { programId: "rec_three" }, { caller: STAFF });
+    const made = sessionsOf(host, out.assignmentId);
+    // Week 1 stays as it ran; week 2 on is the list in turn.
+    expect(made.slice(0, 3).map(short)).toEqual(["Squat", "Press", "Both"]);
+    expect(made.slice(3, 6).map(short)).toEqual(["Light", "Squat", "Press"]);
+    expect(host.records.get("programs.assignment")?.get(out.assignmentId)?.inTurn).toBe(true);
+  });
+
+  it("a class added after it is queued moves nothing: the entry keeps the numbers it was dealt over", async () => {
+    const host = hostWith();
+    fourInTurn(host);
+    const out = await next(host, { programId: "rec_three", startDate: "2027-01-04" });
+    const entry = () =>
+      host.records.get("programs.assignment")?.get(out.assignmentId) as Record<string, unknown>;
+    expect(entry().turnNumbers).toBe("1,2,3");
+    const before = sessionsOf(host, out.assignmentId).map((s) => ({ ...s }));
+    // Week 1 has run. A fourth weekly class joins the timetable, naming session 4, and the
+    // program is published again with a word changed.
+    host.records.get("bookings.series")?.set("sun", series("sun", "rec_bb", ["sun"], 4) as never);
+    const program = host.records.get("programs.program")?.get("rec_three") as Record<
+      string,
+      unknown
+    >;
+    program.title = "Three days, again";
+    host.publish("programs.program", "rec_three");
+    at("2027-01-13");
+    const refreshed = await host.runTool<{
+      refreshed: { endDate: string; sessions: number }[];
+      staleSessionIds: string[];
+    }>("classRefresh", { programId: "rec_three" }, { caller: STAFF });
+    expect(refreshed.staleSessionIds).toEqual([]);
+    expect(refreshed.refreshed.map((r) => [r.endDate, r.sessions])).toEqual([["2027-01-31", 12]]);
+    expect(entry().turnNumbers).toBe("1,2,3");
+    const after = sessionsOf(host, out.assignmentId);
+    // The same twelve, in the same turn; week 1, already run, is not written again.
+    expect(after.map((s) => [s.week, s.number, short(s)])).toEqual(
+      before.map((s) => [s.week, s.number, short(s)]),
+    );
+    expect(after.slice(0, 3)).toEqual(before.slice(0, 3));
+    // The new class names a number this entry has no session for, as with any program.
+    const q = await queue(host, "2027-01-13");
+    expect(q.series.find((s) => s.seriesId === "sun")).toMatchObject({ number: 4, runs: false });
+    // Queued again, the program is dealt over the timetable as it is then: four slots, one week.
+    const again = await host.runTool<{ assignmentId: string; sessions: number }>(
+      "assign",
+      { programId: "rec_three", classTypeId: "rec_bb", startDate: "2027-02-01" },
+      { caller: STAFF },
+    );
+    expect(again.sessions).toBe(4);
+    expect(host.records.get("programs.assignment")?.get(again.assignmentId)?.turnNumbers).toBe(
+      "1,2,3,4",
+    );
+  });
+
+  it("a class that ends after it is queued moves nothing either", async () => {
+    const host = hostWith();
+    fourInTurn(host);
+    const out = await next(host, { programId: "rec_three", startDate: "2027-01-04" });
+    const before = sessionsOf(host, out.assignmentId).map((s) => [s.week, s.number, short(s)]);
+    (host.records.get("bookings.series")?.get("fri") as Record<string, unknown>).state = "ended";
+    const program = host.records.get("programs.program")?.get("rec_three") as Record<
+      string,
+      unknown
+    >;
+    program.title = "Three days, again";
+    host.publish("programs.program", "rec_three");
+    at("2027-01-13");
+    const refreshed = await host.runTool<{
+      refreshed: { endDate: string; sessions: number }[];
+      staleSessionIds: string[];
+    }>("classRefresh", { programId: "rec_three" }, { caller: STAFF });
+    expect(refreshed.staleSessionIds).toEqual([]);
+    expect(refreshed.refreshed.map((r) => [r.endDate, r.sessions])).toEqual([["2027-01-31", 12]]);
+    expect(sessionsOf(host, out.assignmentId).map((s) => [s.week, s.number, short(s)])).toEqual(
+      before,
+    );
+  });
+
+  it("dealt again, a session that has had its class or holds a logged set stays as it was run", async () => {
+    const host = hostWith();
+    fourInTurn(host);
+    const out = await next(host, { programId: "rec_three", startDate: "2027-01-04" });
+    const week2 = () => sessionsOf(host, out.assignmentId).filter((s) => s.week === 2);
+    expect(week2().map(short)).toEqual(["Light", "Squat", "Press"]);
+    const [monday, wednesday] = week2().map((s) => ({ ...s }));
+    // Wednesday of week 2: Monday's class has been held, and a member has logged a set in
+    // Wednesday's session.
+    if (!host.records.has("programs.log")) host.records.set("programs.log", new Map());
+    host.records.get("programs.log")?.set("rec_log", {
+      id: "rec_log",
+      session: wednesday?.id,
+      date: "2027-01-13",
+    } as never);
+    // The coach turns the list round and publishes.
+    const program = host.records.get("programs.program")?.get("rec_three") as Record<
+      string,
+      unknown
+    >;
+    const list = (program.layout as Layout).weeks[0]?.sessions ?? [];
+    program.layout = { weeks: [{ sessions: [...list].reverse() }] };
+    host.publish("programs.program", "rec_three");
+    at("2027-01-13");
+    const refreshed = await host.runTool<{ staleSessionIds: string[] }>(
+      "classRefresh",
+      { programId: "rec_three" },
+      { caller: STAFF },
+    );
+    expect(refreshed.staleSessionIds).toEqual([]);
+    // The new deal gives week 2 Squat, Light, Both: only Friday's, still to come, takes it.
+    expect(week2().map(short)).toEqual(["Light", "Squat", "Both"]);
+    expect(week2()[0]).toEqual(monday);
+    expect(week2()[1]).toEqual(wednesday);
+    // Week 1 is as it ran, and week 3 on is the new deal.
+    const all = sessionsOf(host, out.assignmentId);
+    expect(all.slice(0, 3).map(short)).toEqual(["Squat", "Press", "Both"]);
+    expect(all.slice(6, 9).map(short)).toEqual(["Press", "Squat", "Light"]);
+  });
+
+  it("published again at midday, a class of that morning keeps the session it ran", async () => {
+    const host = hostWith();
+    fourInTurn(host);
+    const out = await next(host, { programId: "rec_three", startDate: "2027-01-04" });
+    const week2 = () => sessionsOf(host, out.assignmentId).filter((s) => s.week === 2);
+    const [monday, wednesday] = week2().map((s) => ({ ...s }));
+    const program = host.records.get("programs.program")?.get("rec_three") as Record<
+      string,
+      unknown
+    >;
+    const list = (program.layout as Layout).weeks[0]?.sessions ?? [];
+    program.layout = { weeks: [{ sessions: [...list].reverse() }] };
+    host.publish("programs.program", "rec_three");
+    // Wednesday of week 2, and nobody has logged a set.
+    at("2027-01-13");
+    await host.runTool("classRefresh", { programId: "rec_three" }, { caller: STAFF });
+    expect(week2().map(short)).toEqual(["Light", "Squat", "Both"]);
+    expect(week2()[0]).toEqual(monday);
+    expect(week2()[1]).toEqual(wednesday);
+    // Published again before Friday's class that day, Friday takes the new deal too; after it, not.
+    program.layout = { weeks: [{ sessions: list }] };
+    host.publish("programs.program", "rec_three");
+    vi.setSystemTime(new Date("2027-01-14T18:00:00Z"));
+    await host.runTool("classRefresh", { programId: "rec_three" }, { caller: STAFF });
+    expect(week2().map(short)).toEqual(["Light", "Squat", "Press"]);
+    program.layout = { weeks: [{ sessions: [...list].reverse() }] };
+    host.publish("programs.program", "rec_three");
+    vi.setSystemTime(new Date("2027-01-15T02:00:00Z"));
+    await host.runTool("classRefresh", { programId: "rec_three" }, { caller: STAFF });
+    expect(week2().map(short)).toEqual(["Light", "Squat", "Press"]);
+  });
+
+  const dated = (host: Host, values: Record<string, unknown>) => {
+    if (!host.records.has("bookings.class")) host.records.set("bookings.class", new Map());
+    host.records
+      .get("bookings.class")
+      ?.set(String(values.id), { classType: "rec_bb", ...values } as never);
+  };
+  const ranOn = async (host: Host, date: string, classId?: string) =>
+    (
+      await host.runTool<{ sessions: { number: number; name: string }[] }>(
+        "classToday",
+        { classTypeId: "rec_bb", date, ...(classId ? { classId } : {}) },
+        { caller: STAFF },
+      )
+    ).sessions.map((s) => [s.number, short(s)]);
+
+  it("a class cancelled for one date moves no other class's session", async () => {
+    const host = hostWith();
+    fourInTurn(host);
+    const out = await next(host, { programId: "rec_three", startDate: "2027-01-04" });
+    const before = sessionsOf(host, out.assignmentId).map((s) => [s.week, s.number, short(s)]);
+    // Wednesday of week 2 is cancelled.
+    dated(host, {
+      id: "cls_wed",
+      series: "wed",
+      startsAt: "2027-01-13T07:00:00.000Z",
+      state: "cancelled",
+    });
+    const program = host.records.get("programs.program")?.get("rec_three") as Record<
+      string,
+      unknown
+    >;
+    program.title = "Three days, again";
+    host.publish("programs.program", "rec_three");
+    at("2027-01-12");
+    const refreshed = await host.runTool<{ staleSessionIds: string[] }>(
+      "classRefresh",
+      { programId: "rec_three" },
+      { caller: STAFF },
+    );
+    expect(refreshed.staleSessionIds).toEqual([]);
+    expect(sessionsOf(host, out.assignmentId).map((s) => [s.week, s.number, short(s)])).toEqual(
+      before,
+    );
+    // Friday runs what it would have, and the session Wednesday missed is not handed on.
+    expect(await ranOn(host, "2027-01-15")).toEqual([[3, "Press"]]);
+    expect(await ranOn(host, "2027-01-18")).toEqual([[1, "Both"]]);
+  });
+
+  it("a class moved to another day that week runs its own session there, and no other moves", async () => {
+    const host = hostWith();
+    fourInTurn(host);
+    const out = await next(host, { programId: "rec_three", startDate: "2027-01-04" });
+    const before = sessionsOf(host, out.assignmentId).map((s) => [s.week, s.number, short(s)]);
+    // Wednesday's class of week 2 is held on the Thursday.
+    dated(host, { id: "cls_wed", series: "wed", startsAt: "2027-01-14T07:00:00.000Z" });
+    at("2027-01-12");
+    expect(await ranOn(host, "2027-01-14", "cls_wed")).toEqual([[2, "Squat"]]);
+    expect(await ranOn(host, "2027-01-15")).toEqual([[3, "Press"]]);
+    expect(sessionsOf(host, out.assignmentId).map((s) => [s.week, s.number, short(s)])).toEqual(
+      before,
+    );
+  });
+
+  it("with Same session every day on too, every class runs session 1", async () => {
+    const host = hostWith();
+    fourInTurn(host, { sameSession: true });
+    const out = await next(host, { programId: "rec_three", startDate: "2027-01-04" });
+    expect(out.sessions).toBe(1);
+    expect(host.records.get("programs.assignment")?.get(out.assignmentId)?.inTurn).not.toBe(true);
+  });
+});

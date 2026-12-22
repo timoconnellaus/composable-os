@@ -44,6 +44,7 @@ import {
   setReps,
   setSeconds,
   type WarmupContent,
+  type Week,
   weeksAsRun,
 } from "./layout.ts";
 import {
@@ -57,7 +58,9 @@ import {
   matchRank,
   nameTaken,
   sameWritten,
+  withoutMark,
 } from "./library.ts";
+import { onlineStart, type PersonDates, type StartSettings, startSettingsOf } from "./online.ts";
 import { dataOf, layoutOf, PROGRAM_DATA, type ProgramData } from "./program-data.ts";
 import {
   currentOf,
@@ -70,8 +73,14 @@ import {
   seriesNumbers,
   seriesRuns,
   sessionLabel,
+  sessionNumberOf,
+  timeInZone,
+  turnNumbers,
+  turnNumbersOf,
+  turnNumbersText,
   WEEKDAYS,
   weekOfProgram,
+  weeksInTurn,
 } from "./timetable.ts";
 import { BODY_AREAS, defaultMeasure, TRAINING_TYPES } from "./training.ts";
 
@@ -98,28 +107,29 @@ const SESSIONS_PER_BATCH = 50;
 /** The most sets a history or progress reads (pages of 200). */
 const SETS_READ_MAX = 2000;
 
-interface RecordShape {
+export interface RecordShape {
   id: string;
   title?: string | null;
   values: Record<string, unknown>;
 }
-interface ListShape {
+export interface ListShape {
   items: RecordShape[];
   nextCursor?: string | null;
 }
-type Filter = Record<string, unknown>;
+export type Filter = Record<string, unknown>;
 
-const id = z.string().min(1).max(64);
-const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "A date: YYYY-MM-DD");
-const text = (value: unknown): string | null =>
+// Exported for the pack's other tool files (client-tools.ts, stage 101).
+export const id = z.string().min(1).max(64);
+export const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "A date: YYYY-MM-DD");
+export const text = (value: unknown): string | null =>
   value === null || value === undefined ? null : String(value);
-const num = (value: unknown): number | null =>
+export const num = (value: unknown): number | null =>
   typeof value === "number" ? value : value == null ? null : Number(value);
 
 const isCustomer = (ctx: ExtensionContext) => ctx.caller?.kind === "customer";
 
 /** A page of records: the caller's own (and shared) for a customer, any for staff. */
-function list(
+export function list(
   ctx: ExtensionContext,
   object: string,
   input: {
@@ -132,7 +142,7 @@ function list(
   return ctx.ops.call<ListShape>(isCustomer(ctx) ? "my.list" : "record.list", { object, ...input });
 }
 
-function get(ctx: ExtensionContext, object: string, recordId: string): Promise<RecordShape> {
+export function get(ctx: ExtensionContext, object: string, recordId: string): Promise<RecordShape> {
   return ctx.ops.call<RecordShape>(isCustomer(ctx) ? "my.get" : "record.get", {
     object,
     id: recordId,
@@ -140,7 +150,7 @@ function get(ctx: ExtensionContext, object: string, recordId: string): Promise<R
 }
 
 /** Every page, up to `cap` records. */
-async function all(
+export async function all(
   ctx: ExtensionContext,
   object: string,
   filter: Filter | undefined,
@@ -189,12 +199,12 @@ function addDays(day: string, days: number): string {
  * last week's would rewrite sessions classes have just run. An organisation that never chose a
  * zone counts in UTC, as the host does.
  */
-async function gymToday(ctx: ExtensionContext): Promise<string> {
+export async function gymToday(ctx: ExtensionContext): Promise<string> {
   return dateInZone(new Date(), await gymZone(ctx));
 }
 
 /** The gym's time zone (`settings.timezone`). */
-async function gymZone(ctx: ExtensionContext): Promise<string> {
+export async function gymZone(ctx: ExtensionContext): Promise<string> {
   return (await ctx.ops.call<{ timezone: string }>("settings.timezone", {})).timezone;
 }
 
@@ -290,7 +300,7 @@ function refuseClassFaults(layout: Layout, title: string | null): void {
   );
 }
 
-const and = (...filters: (Filter | null | undefined)[]): Filter | undefined => {
+export const and = (...filters: (Filter | null | undefined)[]): Filter | undefined => {
   const kept = filters.filter((f): f is Filter => Boolean(f));
   return kept.length === 0 ? undefined : kept.length === 1 ? kept[0] : { and: kept };
 };
@@ -334,6 +344,25 @@ async function seriesFor(ctx: ExtensionContext, classTypeId: string): Promise<Se
   return page.items.map(seriesOf);
 }
 
+/**
+ * A class program's weeks as a class type's classes run them. "Next session every class" (ADR 1680)
+ * deals its list of sessions across the class slots the timetable has that day; any other
+ * program runs its weeks as written.
+ */
+async function classRun(
+  ctx: ExtensionContext,
+  values: Record<string, unknown>,
+  classTypeId: string,
+  /** The numbers a queue entry was dealt over when it was queued; none: the timetable's now. */
+  kept?: string | null,
+): Promise<{ run: Week[]; numbers: string | null }> {
+  const layout = values.layout as Layout;
+  if (values.inTurn !== true || values.sameSession === true)
+    return { run: weeksAsRun(layout), numbers: null };
+  const numbers = turnNumbersOf(kept) ?? turnNumbers(await seriesFor(ctx, classTypeId));
+  return { run: weeksInTurn(layout, numbers), numbers: turnNumbersText(numbers) };
+}
+
 /** A class type's queue: its class programs that run by session number, newest start first. */
 async function queueOf(ctx: ExtensionContext, classTypeId: string): Promise<RecordShape[]> {
   const page = await list(ctx, ASSIGNMENT, {
@@ -357,7 +386,7 @@ const queued = (r: RecordShape) => ({
 });
 
 /** The saved warm-ups the sessions name, by id. */
-async function savedWarmups(
+export async function savedWarmups(
   ctx: ExtensionContext,
   sessions: readonly Session[],
 ): Promise<Map<string, WarmupContent>> {
@@ -371,7 +400,7 @@ async function savedWarmups(
 }
 
 /** A session with its saved warm-up's words and exercises copied in, as a session made keeps them. */
-function withWarmup(session: Session, saved: ReadonlyMap<string, WarmupContent>): Session {
+export function withWarmup(session: Session, saved: ReadonlyMap<string, WarmupContent>): Session {
   const id = session.warmup?.saved;
   const content = id ? saved.get(id) : undefined;
   if (!id || !content) return session;
@@ -431,13 +460,24 @@ export const assign = defineTool({
       .object({ assignmentId: z.string(), endDate: z.string() })
       .nullable()
       .describe("The queued program cutShort ended early, and its new last day"),
+    waiting: z
+      .enum(["finish", "own", "gym"])
+      .nullable()
+      .optional()
+      .describe(
+        "An online program that starts from a date this person does not have yet (the other " +
+          "program not finished, no date of that name kept for them): no sessions are made " +
+          "until x.programs.onlineStartWaiting finds the date",
+      ),
   }),
   // Many sessions in one call.
   risk: "bulk-write",
   // Staff, and a coach through the role (stage 79 step 12): their own clients only, the role's
   // limit on assignments (a new one must be about someone they look after).
   permission: "programs:assign",
-  async handler(input, ctx) {
+  async handler(given, ctx) {
+    // An online program's start is worked out below, from the day given.
+    let input = given;
     const program = await ctx.ops.call<RecordShape>("record.get", {
       object: PROGRAM,
       id: input.programId,
@@ -456,10 +496,17 @@ export const assign = defineTool({
       throw error;
     }
     const layout = version.values.layout as Layout;
-    const runWeeks = weeksAsRun(layout);
-    const weeks = layout.weeks.length;
-    let endDate = addDays(input.startDate, weeks * 7 - 1);
     const kind = input.personId ? "personal" : "class";
+    // "Next session every class" (ADR 1680): a class type's weeks are dealt from the list of sessions.
+    const turn =
+      kind === "class" &&
+      !datedByDay(layout) &&
+      version.values.inTurn === true &&
+      version.values.sameSession !== true;
+    const dealt = turn ? await classRun(ctx, version.values, input.classTypeId as string) : null;
+    const runWeeks = dealt?.run ?? weeksAsRun(layout);
+    const weeks = turn ? Math.max(1, runWeeks.length) : layout.weeks.length;
+    let endDate = addDays(input.startDate, weeks * 7 - 1);
     // A class program numbered by session joins its class type's queue (ADR 1290); one written
     // with weekdays (a version from before the move) is still dated by them.
     const weekly = kind === "class" && !datedByDay(layout);
@@ -487,7 +534,85 @@ export const assign = defineTool({
     if (startLevel === "test") {
       throw new OpsCallError("invalid_input", TEST_START_PROBLEM.message);
     }
+    // An online program starts when it says (stage 101, ADR 1360): the day they get it (the date
+    // given), one date for everyone, or so long before or after a date of theirs. Someone who
+    // joins part-way begins at the week everyone is on (`fromWeek`).
+    let fromWeek = 1;
     if (online) {
+      const settings = startSettingsOf(program.values);
+      const start =
+        settings.starts === "join"
+          ? { startDate: input.startDate, fromWeek: 1 }
+          : onlineStart(
+              settings,
+              await personDates(ctx, input.personId as string, input.startDate, settings),
+              runWeeks.length,
+            );
+      if ("waiting" in start) {
+        // Given again while they wait: the entry that waits already is the answer, not a second.
+        const waits = await ctx.ops.call<ListShape>("record.list", {
+          object: ASSIGNMENT,
+          filter: {
+            and: [
+              { field: "program", op: "eq", value: input.programId },
+              { field: "person", op: "eq", value: input.personId as string },
+              { field: "state", op: "in", value: ["waiting", "starting"] },
+            ],
+          },
+          limit: 1,
+        });
+        if (waits.items[0]) {
+          return {
+            assignmentId: waits.items[0].id,
+            programVersion: num(waits.items[0].values.programVersion) ?? version.version,
+            sessions: 0,
+            startDate: text(waits.items[0].values.startDate) ?? input.startDate,
+            endDate: text(waits.items[0].values.startDate) ?? input.startDate,
+            weekly: false,
+            shortened: null,
+            waiting: start.waiting,
+          };
+        }
+        const held = await ctx.ops.call<RecordShape>("record.create", {
+          object: ASSIGNMENT,
+          values: {
+            title: text(version.values.title) ?? program.title ?? "Program",
+            program: input.programId,
+            programVersion: version.version,
+            kind,
+            person: input.personId,
+            startDate: input.startDate,
+            numbered: true,
+            startLevel,
+            // What it waits for, so the person can be told (and set a date of their own).
+            waitingOn: start.waiting,
+            waitingName:
+              start.waiting === "own"
+                ? (settings.rule?.own ?? null)
+                : start.waiting === "finish" && settings.rule?.program
+                  ? await titleOf(ctx, settings.rule.program)
+                  : null,
+          },
+        });
+        await ctx.ops.call("record.update", {
+          object: ASSIGNMENT,
+          id: held.id,
+          from: "generating",
+          values: { state: "waiting" },
+        });
+        return {
+          assignmentId: held.id,
+          programVersion: version.version,
+          sessions: 0,
+          startDate: input.startDate,
+          endDate: input.startDate,
+          weekly: false,
+          shortened: null,
+          waiting: start.waiting,
+        };
+      }
+      input = { ...input, startDate: start.startDate };
+      fromWeek = start.fromWeek;
       const total = runWeeks.reduce((n, w) => n + w.sessions.length, 0);
       endDate = addDays(input.startDate, Math.max(0, Math.floor(((total - 1) * 7) / perWeek)));
     }
@@ -521,11 +646,26 @@ export const assign = defineTool({
           { field: who.field, op: "eq", value: who.value },
           { field: "startDate", op: "eq", value: input.startDate },
           { field: "programVersion", op: "eq", value: version.version },
-          { field: "state", op: "eq", value: "generating" },
+          { field: "state", op: "in", value: ["generating", "active"] },
         ],
       },
       limit: 1,
     });
+    // The same program, person, start and version given already: that one is the answer. Two
+    // calls at about the same moment (a date kept, the automation that follows it, the last two
+    // sessions marked together) give it once.
+    const givenAlready = (record: RecordShape) => ({
+      assignmentId: record.id,
+      programVersion: version.version,
+      sessions: num(record.values.sessionCount) ?? 0,
+      startDate: input.startDate,
+      endDate: text(record.values.endDate) ?? endDate,
+      weekly,
+      shortened: null,
+    });
+    if (earlier.items[0] && text(earlier.items[0].values.state) === "active") {
+      return givenAlready(earlier.items[0]);
+    }
     // The class type's queue: no two programs share a week (decision 43).
     let shortened: { assignmentId: string; endDate: string } | null = null;
     if (weekly && !earlier.items[0]) {
@@ -574,12 +714,43 @@ export const assign = defineTool({
             ...(online ? { numbered: true, startLevel } : {}),
             ...(weekly ? { weekly: true } : {}),
             ...(same ? { sameSession: true } : {}),
+            ...(turn ? { inTurn: true, turnNumbers: dealt?.numbers ?? null } : {}),
             ...(ctx.caller?.kind === "staff"
               ? { assignedBy: ctx.caller.userId, assignedByName: ctx.caller.name }
               : {}),
           },
         })
       ).id;
+    // Made at the same moment by another call (neither saw the other's when it looked): the one
+    // with the lower id goes on, and this one is cancelled before it has a session.
+    if (!earlier.items[0] && input.personId) {
+      const twins = await ctx.ops.call<ListShape>("record.list", {
+        object: ASSIGNMENT,
+        filter: {
+          and: [
+            { field: "program", op: "eq", value: input.programId },
+            { field: "person", op: "eq", value: input.personId },
+            { field: "startDate", op: "eq", value: input.startDate },
+            { field: "programVersion", op: "eq", value: version.version },
+            { field: "state", op: "in", value: ["generating", "active"] },
+          ],
+        },
+        limit: 10,
+      });
+      const first = twins.items.reduce<RecordShape | null>(
+        (lowest, t) => (!lowest || t.id < lowest.id ? t : lowest),
+        null,
+      );
+      if (first && first.id !== assignmentId) {
+        await ctx.ops.call("record.update", {
+          object: ASSIGNMENT,
+          id: assignmentId,
+          from: "generating",
+          values: { state: "cancelled" },
+        });
+        return givenAlready(first);
+      }
+    }
 
     const made = new Set(
       (
@@ -604,6 +775,8 @@ export const assign = defineTool({
         number += 1;
         const key = `${assignmentId}:${w + 1}:${position}`;
         if (made.has(key)) return;
+        // Joined part-way (an online program on one date): the weeks gone by are not theirs.
+        if (w + 1 < fromWeek) return;
         const session = withWarmup(written, saved);
         // A queued class program's session: dated by its week's Monday, run on any day of it.
         const dated = weekly
@@ -672,6 +845,68 @@ export const assign = defineTool({
     };
   },
 });
+
+/** The dates of a person an online program's start may count from (stage 101). */
+export async function personDates(
+  ctx: ExtensionContext,
+  personId: string,
+  today: string,
+  settings: StartSettings,
+): Promise<PersonDates> {
+  const rule = settings.rule;
+  const dates: PersonDates = { today };
+  if (!rule) return dates;
+  if (rule.from === "gym") {
+    const person = await ctx.ops.call<{ createdAt?: string | null }>("person.get", {
+      id: personId,
+    });
+    dates.joined = person.createdAt
+      ? dateInZone(new Date(person.createdAt), await gymZone(ctx))
+      : null;
+  }
+  if (rule.from === "own" && rule.own) {
+    const kept = await list(ctx, "programs.keydate", {
+      filter: and(
+        { field: "person", op: "eq", value: personId },
+        { field: "name", op: "eq", value: rule.own },
+      ) as Filter,
+      limit: 1,
+    });
+    dates.own = text(kept.items[0]?.values.date);
+  }
+  if (rule.from === "finish" && rule.program) {
+    // Finished: an assignment of it with no session left to do, on the day the last was marked.
+    const theirs = await list(ctx, ASSIGNMENT, {
+      filter: and(
+        { field: "person", op: "eq", value: personId },
+        { field: "program", op: "eq", value: rule.program },
+        { field: "state", op: "in", value: ["active", "ended"] },
+      ) as Filter,
+      sort: { field: "startDate", direction: "desc" },
+      limit: 5,
+    });
+    const zone = await gymZone(ctx);
+    for (const assignment of theirs.items) {
+      const sessions = await all(
+        ctx,
+        SESSION,
+        { field: "assignment", op: "eq", value: assignment.id },
+        { field: "date", direction: "asc" },
+        2_000,
+      );
+      if (!sessions.items.length) continue;
+      if (sessions.items.some((s) => (text(s.values.state) ?? "planned") === "planned")) continue;
+      const marked = sessions.items
+        .map((s) => text(s.values.completedAt))
+        .filter((at): at is string => Boolean(at))
+        .sort()
+        .at(-1);
+      dates.finished = marked ? dateInZone(new Date(marked), zone) : today;
+      break;
+    }
+  }
+  return dates;
+}
 
 // --- Reading sessions ----------------------------------------------------------------------------
 
@@ -864,6 +1099,20 @@ const personInput = id.optional().describe("Staff: the person. A member is alway
  * 38): an online program's sessions are done in order on any day, so its session for today is the
  * next one not yet done, with any marked done that day, never one by its suggested date.
  */
+/** A program's title, or null when it is gone. */
+async function titleOf(ctx: ExtensionContext, programId: string): Promise<string | null> {
+  try {
+    const program = await ctx.ops.call<RecordShape>("record.get", {
+      object: PROGRAM,
+      id: programId,
+    });
+    return text(program.values.title) ?? program.title ?? null;
+  } catch (error) {
+    if (error instanceof OpsCallError && error.code === "not_found") return null;
+    throw error;
+  }
+}
+
 async function withNumbered(
   ctx: ExtensionContext,
   dated: RecordShape[],
@@ -874,6 +1123,8 @@ async function withNumbered(
     filter: and(
       { field: "numbered", op: "eq", value: true },
       { field: "state", op: "eq", value: "active" },
+      // One that starts on a later day is not today's yet (stage 101).
+      { field: "startDate", op: "lte", value: day },
       person,
     ) as Filter,
     sort: { field: "startDate", direction: "asc" },
@@ -2228,10 +2479,12 @@ export const programSave = defineTool({
     "a day 1 to 7, a class program never), blocks (A, B, … with a kind and its settings, or " +
     "rounds as a number and as words such as 'About 3-5 rounds') and items (labels as written, " +
     "A1, B3). An item has exercises for everyone, up to five levels (a level is one exercise, or " +
-    "two or three done together or as alternatives), both, or a progression. Each exercise is a " +
+    "two to five done together or as alternatives), both, or a progression. Each exercise is a " +
     "bank exercise by id or exact name, with one entry per set (reps with a range, time, holds, " +
     "a distance or max; % of best, RPE, tempo, rest; load in kilograms, never on a class " +
-    "program), each side, its note (members see it) and a coach's note (they never do). Notes " +
+    "program), each side, its target in the coach's own words when the sets cannot say it (rx: " +
+    "20-30 sec, 4 reps with a 6 sec hold each rep; shown as written), its note (members see it) " +
+    "and a coach's note (they never do). Notes " +
     "are for coaches only unless marked members: true. A name the bank lacks is a problem, never " +
     "guessed. With programId it replaces that program; with key it makes one program per key, " +
     "changed while it holds what was last saved under it, unchanged when the same, and a " +
@@ -4050,7 +4303,8 @@ export const librarySave = defineTool({
   }),
   risk: "write",
   async handler(input, ctx) {
-    const blocks = lettered(input.blocks as unknown as Block[]);
+    // The library keeps no mark of itself.
+    const blocks = lettered(withoutMark(input.blocks as unknown as Block[]));
     const library = await libraryOf(ctx);
     if (input.answer === "update") {
       const target = library.find((item) => item.id === input.itemId);
@@ -4331,14 +4585,13 @@ async function staleOf(
   ctx: ExtensionContext,
   assignmentId: string,
   version: { values: Record<string, unknown> },
+  run: readonly Week[],
   weeks: number,
   fromWeek: number,
 ): Promise<string[]> {
   const same = version.values.sameSession === true;
   const wanted = new Set<string>();
-  for (const [w, week] of weeksAsRun(version.values.layout as Layout)
-    .slice(0, weeks)
-    .entries()) {
+  for (const [w, week] of run.slice(0, weeks).entries()) {
     const sessions = same ? week.sessions.slice(0, 1) : week.sessions;
     for (const position of sessions.keys()) wanted.add(`${assignmentId}:${w + 1}:${position}`);
   }
@@ -4364,13 +4617,19 @@ async function fillWeekly(
     startDate: string;
   },
   version: { version: number; values: Record<string, unknown> },
+  run: readonly Week[],
   weeks: number,
   fromWeek: number,
+  /**
+   * Sessions in turn, dealt again (ADR 1680, decision 7): the sessions of `week` with these
+   * numbers have had their class, and with any session a member has logged a set in they stay as
+   * they were run, whatever the new deal gives their place.
+   */
+  ran?: { week: number; numbers: ReadonlySet<number> },
 ): Promise<{ count: number; stale: string[] }> {
-  const layout = version.values.layout as Layout;
   const same = version.values.sameSession === true;
   const programTitle = text(version.values.title) ?? "Program";
-  const runWeeks = weeksAsRun(layout).slice(0, weeks);
+  const runWeeks = run.slice(0, weeks);
   const existing = new Map(
     (
       await all(
@@ -4390,6 +4649,27 @@ async function fillWeekly(
   const creates: Record<string, unknown>[] = [];
   const stale: string[] = [];
   let kept = 0;
+  const done = new Set<string>();
+  if (ran) {
+    const toCome = [...existing.values()].filter((s) => (num(s.values.week) ?? 0) >= fromWeek);
+    for (const s of toCome) {
+      if (num(s.values.week) === ran.week && ran.numbers.has(num(s.values.number) ?? 0))
+        done.add(s.id);
+    }
+    const logged = toCome.length
+      ? await all(
+          ctx,
+          LOG,
+          { field: "session", op: "in", value: toCome.map((s) => s.id) },
+          { field: "date", direction: "desc" },
+          SETS_READ_MAX,
+        )
+      : { items: [] as RecordShape[] };
+    for (const l of logged.items) {
+      const id = text(l.values.session);
+      if (id) done.add(id);
+    }
+  }
   for (const [w, week] of runWeeks.entries()) {
     const sessions = same ? week.sessions.slice(0, 1) : week.sessions;
     for (const [position, written] of sessions.entries()) {
@@ -4411,6 +4691,7 @@ async function fillWeekly(
       };
       const there = existing.get(key);
       if (there) {
+        if (done.has(there.id)) continue;
         await ctx.ops.call("record.update", { object: SESSION, id: there.id, values });
       } else {
         creates.push({
@@ -4440,6 +4721,11 @@ async function fillWeekly(
       kept += 1;
       continue;
     }
+    // Run or logged already: it stays, though the new deal has no place for it.
+    if (done.has(record.id)) {
+      kept += 1;
+      continue;
+    }
     // A week to come that the new version no longer has: named for whoever asked to delete. A
     // tool deletes nothing itself (the host holds a tool's delete for a person's approval).
     stale.push(record.id);
@@ -4451,6 +4737,32 @@ async function fillWeekly(
     });
   }
   return { count: kept + creates.length, stale };
+}
+
+/**
+ * The session numbers whose class has already been held in a week of a queue entry: a live weekly
+ * class naming the number ran on a day of that week before `today`, or today at a time that has
+ * come (a class with no time counts from the morning). A program published again at midday so
+ * leaves the morning's class as it was run.
+ */
+async function ranThisWeek(
+  ctx: ExtensionContext,
+  classTypeId: string,
+  start: string,
+  week: number,
+  today: string,
+): Promise<Set<number>> {
+  const monday = addDays(start, (week - 1) * 7);
+  const now = timeInZone(new Date(), await gymZone(ctx));
+  const ran = new Set<number>();
+  for (const s of await seriesFor(ctx, classTypeId)) {
+    for (let d = 0; d < 7; d += 1) {
+      const date = addDays(monday, d);
+      const held = date < today || (date === today && (s.time ?? "") <= now);
+      if (held && runsOn(s, date)) ran.add(sessionNumberOf(s));
+    }
+  }
+  return ran;
 }
 
 /** A program's published version, or null when it has never been published. */
@@ -4610,6 +4922,7 @@ export const classNext = defineTool({
             guidance: v.guidance ?? null,
             layout: written,
             ...(v.sameSession === true ? { sameSession: true } : {}),
+            ...(v.inTurn === true ? { inTurn: true } : {}),
             copiedFrom: source.id,
           },
         });
@@ -4653,7 +4966,9 @@ export const classNext = defineTool({
     }
 
     const version = madeProgram ? null : await publishedOf(ctx, programId);
-    const length = ((version?.values.layout as Layout | undefined) ?? written).weeks.length;
+    const dealt = version ? await classRun(ctx, version.values, input.classTypeId) : null;
+    const run = dealt?.run ?? [];
+    const length = version ? Math.max(1, run.length) : written.weeks.length;
     const room = after ? weeksBetween(input.startDate, after.startDate) : length;
     const weeks = Math.max(1, Math.min(length, room));
     const endDate = addDays(input.startDate, weeks * 7 - 1);
@@ -4689,6 +5004,7 @@ export const classNext = defineTool({
         endDate,
         weekly: true,
         ...(version?.values.sameSession === true ? { sameSession: true } : {}),
+        ...(dealt?.numbers ? { inTurn: true, turnNumbers: dealt.numbers } : {}),
         ...(ctx.caller?.kind === "staff"
           ? { assignedBy: ctx.caller.userId, assignedByName: ctx.caller.name }
           : {}),
@@ -4706,6 +5022,7 @@ export const classNext = defineTool({
               startDate: input.startDate,
             },
             version,
+            run,
             weeks,
             1,
           )
@@ -4778,12 +5095,21 @@ export const classRefresh = defineTool({
     });
     const refreshed = [];
     const staleSessionIds: string[] = [];
-    const length = (version.values.layout as Layout).weeks.length;
     for (const entry of entries.items) {
       const start = text(entry.values.startDate) ?? "";
       const classTypeId = text(entry.values.classType);
       const ends = text(entry.values.endDate);
       if (!classTypeId || (ends && ends < day)) continue;
+      // An entry already in turn keeps the numbers it was dealt over (ADR 1680, decision 6): the
+      // timetable changed since moves no week, no end date and no session already run.
+      const dealt = await classRun(
+        ctx,
+        version.values,
+        classTypeId,
+        text(entry.values.turnNumbers),
+      );
+      const run = dealt.run;
+      const length = Math.max(1, run.length);
       const after = (await queueOf(ctx, classTypeId))
         .map(queued)
         .filter((q) => liveQueued(q) && q.startDate > start)
@@ -4796,7 +5122,7 @@ export const classRefresh = defineTool({
       // weeks to come it no longer has are named again, so a delete that failed is finished on
       // the next call (Try again after Publish, review 2 finding 3).
       if (num(entry.values.programVersion) === version.version) {
-        staleSessionIds.push(...(await staleOf(ctx, entry.id, version, weeks, fromWeek)));
+        staleSessionIds.push(...(await staleOf(ctx, entry.id, version, run, weeks, fromWeek)));
         continue;
       }
       const className = await classTypeName(ctx, classTypeId);
@@ -4810,8 +5136,12 @@ export const classRefresh = defineTool({
           startDate: start,
         },
         version,
+        run,
         weeks,
         fromWeek,
+        dealt.numbers === null
+          ? undefined
+          : { week: fromWeek, numbers: await ranThisWeek(ctx, classTypeId, start, fromWeek, day) },
       );
       const sessions = filled.count;
       staleSessionIds.push(...filled.stale);
@@ -4825,6 +5155,8 @@ export const classRefresh = defineTool({
           endDate,
           sessionCount: sessions,
           sameSession: version.values.sameSession === true,
+          inTurn: dealt.numbers !== null,
+          turnNumbers: dealt.numbers,
         },
       });
       refreshed.push({ assignmentId: entry.id, classTypeId, fromWeek, sessions, endDate });

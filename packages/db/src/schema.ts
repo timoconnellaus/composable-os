@@ -894,6 +894,14 @@ export interface CoreConnectionActionTable {
   updated_at: string;
 }
 
+/** Migration 2010 (ADR 1690): address lookups made in a day, for everyone and for outside callers. */
+export interface CoreAddressLookupDayTable {
+  /** YYYY-MM-DD. */
+  day: string;
+  who: "all" | "outside";
+  lookups: Generated<number>;
+}
+
 /** Migration 1790: an inbound event a gatekeeper verified, kept with its id until delivered. */
 export interface CoreConnectionEventTable {
   connection_id: string;
@@ -2256,6 +2264,73 @@ export interface CoreRoutineMailTable {
   updated_at: string;
 }
 
+/** Migration 1950 (stage 103 step 2, ADR 1370): a step's follow-ups, a person's words. */
+export interface CoreFollowUpPlanTable {
+  key: string;
+  /** JSON: the items, each `{ id, after, kind, words, assigneeId? }`. */
+  items: ColumnType<unknown, string, string>;
+  stop_on_reply: Defaulted<number>;
+  /** Migration 1952: 0 when the texts are about the person's own matter and need no yes. */
+  marketing: Defaulted<number>;
+  updated_at: string;
+  updated_by: string | null;
+}
+
+/** Migration 1950: one follow-up lined up for one card, read by the minute's step when due. */
+export interface CoreFollowUpTable {
+  seq: Generated<number>;
+  id: string;
+  plan_key: string;
+  item_id: string;
+  /** The card and its round. */
+  group_key: string;
+  person_id: string;
+  kind: "text" | "task";
+  words: string;
+  assignee_id: Defaulted<string | null>;
+  owner_id: Defaulted<string | null>;
+  label: Defaulted<string | null>;
+  about: Defaulted<string | null>;
+  record_object: Defaulted<string | null>;
+  record_id: Defaulted<string | null>;
+  /** The one text that answers the enquiry: it needs no yes to offers by text. */
+  answers: Defaulted<number>;
+  stop_on_reply: Defaulted<number>;
+  due_at: string;
+  wait_until: Defaulted<string | null>;
+  status: "due" | "held" | "sending" | "sent" | "done" | "not_sent";
+  reason: Defaulted<string | null>;
+  detail: Defaulted<string | null>;
+  text_id: Defaulted<string | null>;
+  task_id: Defaulted<string | null>;
+  settled_at: Defaulted<string | null>;
+  settled_by: Defaulted<string | null>;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Migration 1953 (stage 103 step 7, ADR 1370): one text written once for many people. */
+export interface CoreCampaignTable {
+  seq: Generated<number>;
+  id: string;
+  name: string;
+  words: string;
+  sent_by: string;
+  sent_at: string;
+  created_at: string;
+}
+
+/** Migration 1953: one person a campaign named, and what became of their text. */
+export interface CoreCampaignRecipientTable {
+  campaign_id: string;
+  person_id: string;
+  outcome: "pending" | "sending" | "sent" | "left_out" | "failed";
+  reason: Defaulted<string | null>;
+  detail: Defaulted<string | null>;
+  text_id: Defaulted<string | null>;
+  settled_at: Defaulted<string | null>;
+}
+
 /** Migration 1890 (stage 98 step 1, ADR 1320): one text to or from a person, whatever sent it. */
 export interface CoreTextMessageTable {
   seq: Generated<number>;
@@ -2331,7 +2406,8 @@ export interface CoreContactChoiceTable {
     | "stop_reply"
     | "start_reply"
     | "import"
-    | "merge";
+    | "merge"
+    | "terms";
   by_id: string | null;
   reason: string | null;
   wording: string | null;
@@ -5533,6 +5609,7 @@ export interface CoreDatabase {
   core_record_link: CoreRecordLinkTable;
   core_connection_action: CoreConnectionActionTable;
   core_connection_event: CoreConnectionEventTable;
+  core_address_lookup_day: CoreAddressLookupDayTable;
   core_notification_preference: CoreNotificationPreferenceTable;
   core_notification_delivery: CoreNotificationDeliveryTable;
   core_assistant_conversation: CoreAssistantConversationTable;
@@ -5611,6 +5688,10 @@ export interface CoreDatabase {
   core_sellable_refund_due: CoreSellableRefundDueTable;
   core_routine_mail: CoreRoutineMailTable;
   core_text_message: CoreTextMessageTable;
+  core_follow_up_plan: CoreFollowUpPlanTable;
+  core_follow_up: CoreFollowUpTable;
+  core_campaign: CoreCampaignTable;
+  core_campaign_recipient: CoreCampaignRecipientTable;
   core_text_spend: CoreTextSpendTable;
   core_phone_check: CorePhoneCheckTable;
   core_contact_choice: CoreContactChoiceTable;

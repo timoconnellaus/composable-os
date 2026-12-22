@@ -30,10 +30,10 @@ A block is a screen, or part of one, for a pack or the base layer, in a web or a
 | [content-rich-text](/reference/blocks/content-rich-text/) | web | [content](/packs/content/) | Rich text for the web (stage 28, ADR 0440): a post's body drawn block by block with React elements, never as HTML. |
 | [courses-builder](/reference/blocks/courses-builder/) | web | [courses](/packs/courses/) | The course builder (stage 42), a staff block in the company's web app: sections and lessons in order (moved by buttons, so by keyboard too), each lesson's kind, video from the media library, session from a published Programs program, text, preview flag and minutes; save, then publish. |
 | [courses-catalogue](/reference/blocks/courses-catalogue/) | web | [courses](/packs/courses/) | The course catalogue for a studio's site (stage 42): courses by theme and level, and bundles, with their prices. |
-| [courses-course](/reference/blocks/courses-course/) | web | [courses](/packs/courses/) | A course's page on a studio's site (stage 42): its description, trailer and outline with lesson titles and minutes, the free previews, and either "buy" or "open". |
+| [courses-course](/reference/blocks/courses-course/) | web | [courses](/packs/courses/) | A course's page on a studio's site (stage 42), drawn as the sales page everything sold online shares (stage 101, ADR 1360): a banner, who it is for, what is inside with lesson titles and minutes, the free previews, members' reviews, and either the price and "Buy" or "Start". |
 | [courses-my-courses](/reference/blocks/courses-my-courses/) | web | [courses](/packs/courses/) | What a signed-in student holds (stage 42), with how far they are and where to carry on. |
 | [courses-native-catalogue](/reference/blocks/courses-native-catalogue/) | native | [courses](/packs/courses/) | The course catalogue in the studio's app (stage 42). |
-| [courses-native-course](/reference/blocks/courses-native-course/) | native | [courses](/packs/courses/) | A course in the studio's app (stage 42): its summary and outline with lesson titles and minutes; "open" for a holder and for a free preview. |
+| [courses-native-course](/reference/blocks/courses-native-course/) | native | [courses](/packs/courses/) | A course in the studio's app (stage 42), the sales page without a price (stage 101, ADR 1360): its name and summary, who it is for, what they can do by the end, the coach, what is inside with lesson titles and minutes, and members' reviews; "open" for a holder and a free preview. |
 | [courses-native-my-courses](/reference/blocks/courses-native-my-courses/) | native | [courses](/packs/courses/) | The courses a signed-in student holds, in the studio's app (stage 42), with how far they are. |
 | [courses-native-player](/reference/blocks/courses-native-player/) | native | [courses](/packs/courses/) | One lesson in the studio's app (stage 42). |
 | [courses-native-subscription](/reference/blocks/courses-native-subscription/) | native | [courses](/packs/courses/) | A member's course subscription in the studio's app (stage 32a), read only: its state, the next charge date or when it ends, and that it gives every course; and a continuation offer they have not taken yet (moving from another platform), in words, to take on the web. |
@@ -83,6 +83,9 @@ A block is a screen, or part of one, for a pack or the base layer, in a web or a
 | [native-my-agreements](/reference/blocks/native-my-agreements/) | native | base layer | My agreements (stage 44 step 5), for the mobile app: what the signed-in member and each child linked to them has agreed to (the document, the version, when, how and by whom), what is due (with a notice when a document changed), the signed PDF, and a health form's answers to update. |
 | [native-note-composer](/reference/blocks/native-note-composer/) | native | base layer | The note composer (stage 56 step 2), for the staff app: a coach writes a note about a Person (and, beside them, the class it was in): picks a kind, fills the kind's template (or writes the note, for a kind with none) and picks who reads it from the levels the host lists for that kind. |
 | [native-sign-in](/reference/blocks/native-sign-in/) | native | base layer | Sign-in with a code by email, for the mobile app. |
+| [pipelines-board](/reference/blocks/pipelines-board/) | web | [pipelines](/packs/pipelines/) | A pipeline's board (stage 103 step 4, ADR 1370): a column for each step with its cards, the endings in a column of their own, a card opened to its person, and a new enquiry added. |
+| [pipelines-campaigns](/reference/blocks/pipelines-campaigns/) | web | [pipelines](/packs/pipelines/) | Campaigns (stage 103 step 7, ADR 1370 decision 13): one text written once for the people on a pipeline. |
+| [pipelines-setup](/reference/blocks/pipelines-setup/) | web | [pipelines](/packs/pipelines/) | Pipeline set-up (stage 103 step 5, ADR 1370): the business's pipelines, a new one from a template or blank, one pipeline's steps and the follow-ups on each, the sources people arrive from, what moves a card by itself and how messages go out. |
 | [programs-bank](/reference/blocks/programs-bank/) | web | [programs](/packs/programs/) | The exercise bank (stage 41; its view stage 96, BankView from the design): browse, search and filter the gym's exercises, open one to read it, add one, and edit one with its easier and harder versions. |
 | [programs-builder](/reference/blocks/programs-builder/) | web | [programs](/packs/programs/) | The program builder (stage 96 step 11, redrawn as the sheet 2026-12-12; a class program's is the class builder, class-builder.tsx, stage 93 step 21): the designed screens over one program's working copy. |
 | [programs-class-today](/reference/blocks/programs-class-today/) | web | [programs](/packs/programs/) | A class type's session for a day (stage 41): its plan with every level, for a member to choose the level they take and log their numbers, or for a coach running the class. |
@@ -140,12 +143,14 @@ A block is a screen, or part of one, for a pack or the base layer, in a web or a
 | [ticketing-native-scanner](/reference/blocks/ticketing-native-scanner/) | native | [ticketing](/packs/ticketing/) | The door scanner, for the staff app (stage 27): the camera reads a code, the host checks it in, and the screen says clearly let in or not and why, with a haptic, and counts who was let in on this device. |
 | [ticketing-native-ticket](/reference/blocks/ticketing-native-ticket/) | native | [ticketing](/packs/ticketing/) | One ticket with its code, for the mobile app (stage 27): a QR carrying the code alone, large on a white card, with the screen at full brightness while it is shown and as it was afterwards. |
 | [ticketing-order](/reference/blocks/ticketing-order/) | web | [ticketing](/packs/ticketing/) | The page the buyer comes back to from the payment provider (stage 27). |
+| [ui-address-field](/reference/blocks/ui-address-field/) | web | base layer |   |
 | [ui-alert](/reference/blocks/ui-alert/) | web | base layer |   |
 | [ui-alert-dialog](/reference/blocks/ui-alert-dialog/) | web | base layer |   |
 | [ui-assistant-message](/reference/blocks/ui-assistant-message/) | web | base layer | @generated by design/tools/gen.mjs: design/library.figcraft#AssistantMessage |
 | [ui-at-width](/reference/blocks/ui-at-width/) | web | base layer | What a screen draws at one width only where a class cannot hide it: a part open in a portal (a sheet, a dialog) is drawn outside the screen, beyond the reach of md:hidden on the screen. |
 | [ui-avatar](/reference/blocks/ui-avatar/) | web | base layer |   |
 | [ui-badge](/reference/blocks/ui-badge/) | web | base layer |   |
+| [ui-board](/reference/blocks/ui-board/) | web | base layer | @generated by design/tools/gen.mjs: design/library.figcraft#BoardCard |
 | [ui-button](/reference/blocks/ui-button/) | web | base layer |   |
 | [ui-card](/reference/blocks/ui-card/) | web | base layer |   |
 | [ui-checkbox](/reference/blocks/ui-checkbox/) | web | base layer |   |
@@ -157,6 +162,7 @@ A block is a screen, or part of one, for a pack or the base layer, in a web or a
 | [ui-empty](/reference/blocks/ui-empty/) | web | base layer |   |
 | [ui-empty-state](/reference/blocks/ui-empty-state/) | web | base layer |   |
 | [ui-field](/reference/blocks/ui-field/) | web | base layer |   |
+| [ui-field-need](/reference/blocks/ui-field-need/) | web | base layer |   |
 | [ui-hooks](/reference/blocks/ui-hooks/) | web | base layer |   |
 | [ui-inline-edit](/reference/blocks/ui-inline-edit/) | web | base layer | @generated by design/tools/gen.mjs: design/library.figcraft#InlineEdit --name InlineEditLook --local --press root --edit value |
 | [ui-input](/reference/blocks/ui-input/) | web | base layer |   |
@@ -174,12 +180,15 @@ A block is a screen, or part of one, for a pack or the base layer, in a web or a
 | [ui-party-card](/reference/blocks/ui-party-card/) | web | base layer | @generated by design/tools/gen.mjs: design/library.figcraft#PartyCard |
 | [ui-photo](/reference/blocks/ui-photo/) | web | base layer | @generated by design/tools/gen.mjs: design/library.figcraft#Photo |
 | [ui-picker](/reference/blocks/ui-picker/) | web | base layer |   |
+| [ui-place-inputs](/reference/blocks/ui-place-inputs/) | web | base layer |   |
+| [ui-places](/reference/blocks/ui-places/) | web | base layer | What the time zone picker shows (ADR 0023, amended 2026-12-01): the country each zone is in, for finding a zone by its country, and its place and offset. |
 | [ui-plan-grid](/reference/blocks/ui-plan-grid/) | web | base layer | @generated by design/tools/gen.mjs: design/library.figcraft#PlanGrid |
 | [ui-popover](/reference/blocks/ui-popover/) | web | base layer |   |
 | [ui-pressable](/reference/blocks/ui-pressable/) | web | base layer |   |
 | [ui-queue](/reference/blocks/ui-queue/) | web | base layer | @generated by design/tools/gen.mjs: design/library.figcraft#Queue |
 | [ui-radio-group](/reference/blocks/ui-radio-group/) | web | base layer |   |
 | [ui-record](/reference/blocks/ui-record/) | web | base layer | @generated by design/tools/gen.mjs: design/library.figcraft#RecordSection |
+| [ui-sale-page](/reference/blocks/ui-sale-page/) | web | base layer | The page of one thing a business sells online (stage 101, ADR 1360): a banner with its name and one line over its picture, a few facts, who it is for, what they can do by the end, something to try first, the coach, what is inside, members' reviews, and the offer (a price and one button) kept in view: beside the page on a wide window, a bar at the foot of a phone. |
 | [ui-schedule](/reference/blocks/ui-schedule/) | web | base layer | @generated by design/tools/gen.mjs: design/library.figcraft#VisitChip |
 | [ui-search-select](/reference/blocks/ui-search-select/) | web | base layer |   |
 | [ui-select](/reference/blocks/ui-select/) | web | base layer |   |

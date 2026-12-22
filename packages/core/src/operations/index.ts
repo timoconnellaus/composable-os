@@ -9,6 +9,7 @@ import { accessMineOperations } from "./access-mine.ts";
 import { accountingOperations } from "./accounting.ts";
 import { ackOperations } from "./ack.ts";
 import { activityOperations } from "./activity.ts";
+import { addressOperations } from "./address.ts";
 import { adjudicatorOperations } from "./adjudicator.ts";
 import { affiliationOperations } from "./affiliation.ts";
 import { agentOperations } from "./agent.ts";
@@ -31,6 +32,7 @@ import { buildOperations } from "./build.ts";
 import { buildExtensionOperations } from "./build-extension.ts";
 import { buildPreviewOperations } from "./build-preview.ts";
 import { buildUsageOperations } from "./build-usage.ts";
+import { campaignOperations } from "./campaign.ts";
 import { capacityOperations } from "./capacity.ts";
 import { carerOperations } from "./carer.ts";
 import { checklistOperations } from "./checklist.ts";
@@ -58,6 +60,7 @@ import { extensionUiOperations } from "./extension-ui.ts";
 import { fieldOptionsOperations } from "./field-options.ts";
 import { fileOperations } from "./file.ts";
 import { financeOperations } from "./finance.ts";
+import { followUpOperations } from "./follow-up.ts";
 import { importOperations } from "./import.ts";
 import { importRecordsOperations } from "./import-records.ts";
 import { inboxOperations } from "./inbox.ts";
@@ -172,6 +175,8 @@ export const coreOperations = [
   ...inboxSettingsOperations,
   ...savedReplyOperations,
   ...textOperations,
+  ...followUpOperations,
+  ...campaignOperations,
   ...textSavedOperations,
   ...exportOperations,
   ...recordOperations,
@@ -252,6 +257,7 @@ export const coreOperations = [
   ...personCodeOperations,
   ...orderOperations,
   ...discountOperations,
+  ...addressOperations,
   ...subscriptionOperations,
   ...subscriptionOfferOperations,
   ...myOperations,

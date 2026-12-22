@@ -1,0 +1,17 @@
+{
+  "name": "ui-place-inputs",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "place-inputs.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-field",
+    "ui-input",
+    "ui-places",
+    "ui-search-select"
+  ],
+  "packages": {}
+}

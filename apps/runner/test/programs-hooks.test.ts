@@ -268,6 +268,14 @@ describe("the hooks against the host", () => {
         "useClassTypes",
         "useClientPastSessions",
         "useClientSessions",
+        // Stage 101's reads of an online program's settings and the course that sells it, typed
+        // by record.list, which the role holds; the Online screen itself asks for
+        // programs:online, which it does not.
+        "useCoursesOffering",
+        "useOnlineSettings",
+        // A sales page's reads are operations the role holds; the host still refuses a coach
+        // the course itself.
+        "useSalesPage",
         "useCreateExercise",
         "useCreateProgram",
         "useExercises",
@@ -291,6 +299,7 @@ describe("the hooks against the host", () => {
         "useSessionLog",
         // Where a client stands on an exercise, beside it in the builder.
         "useStanding",
+        "useStreams",
         "useToday",
         "useUnsavedSets",
         "useUpdateExercise",

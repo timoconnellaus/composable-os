@@ -1,5 +1,6 @@
 "use client";
 
+import { useFieldControl } from "@composable-os/ui/components/field";
 import { cn } from "@composable-os/ui/lib/utils";
 import { CheckIcon } from "lucide-react";
 import { Checkbox as CheckboxPrimitive } from "radix-ui";
@@ -13,6 +14,9 @@ function Checkbox({
   /** Not shadcn's: `touch` is the same box in a 44 by 44 target, for a phone. */
   size?: "default" | "touch";
 }) {
+  // What its Field says of it (that it must be ticked, its missing words), but not the Field's
+  // id: a tick box's label is tied to it by the screen.
+  const { id: _id, ...field } = useFieldControl();
   const indicator = (
     <CheckboxPrimitive.Indicator
       data-slot="checkbox-indicator"
@@ -31,6 +35,7 @@ function Checkbox({
           "group/checkbox peer inline-flex size-11 shrink-0 items-center justify-center outline-none disabled:cursor-not-allowed",
           className,
         )}
+        {...field}
         {...props}
       >
         <span
@@ -49,6 +54,7 @@ function Checkbox({
         "peer size-4 shrink-0 rounded-[4px] border border-input shadow-xs transition-shadow outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground aria-invalid:data-[state=checked]:border-destructive dark:bg-input/30 dark:aria-invalid:ring-destructive/40 dark:data-[state=checked]:bg-primary",
         className,
       )}
+      {...field}
       {...props}
     >
       {indicator}
