@@ -535,7 +535,8 @@ export async function sendScheduledTexts(
 ): Promise<{ sent: number; failed: number; waiting: number }> {
   const out = { sent: 0, failed: 0, waiting: 0 };
   out.failed += await settleStuckTexts(deps.db, now);
-  await purgeUnmatchedTexts(deps.db, now);
+  // Once an hour is often enough for what is kept 30 days, and keeps the idle minute cheap.
+  if (new Date(now).getUTCMinutes() === 0) await purgeUnmatchedTexts(deps.db, now);
   if (!deps.integrations?.callAsHost) return out;
   const due = await deps.db
     .selectFrom("core_text_message")

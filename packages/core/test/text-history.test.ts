@@ -671,6 +671,17 @@ describe("replies the database or the clock would trip on", () => {
     expect((await thread(p.id)).items.map((m) => m.body)).toEqual(["Yes please"]);
   });
 
+  it("half of an emoji is replaced, and the reply is stored", async () => {
+    const number = mobile();
+    const p = await person(number);
+    expect(
+      await applyTextEvent(db.query, reply(number, "Yes \ud83d please \ud83d\udc4b", at(0))),
+    ).toBe("received");
+    expect((await thread(p.id)).items.map((m) => m.body)).toEqual([
+      "Yes \ufffd please \ud83d\udc4b",
+    ]);
+  });
+
   it("a reply the provider stamps in the future arrived now", async () => {
     const number = mobile();
     const p = await person(number);

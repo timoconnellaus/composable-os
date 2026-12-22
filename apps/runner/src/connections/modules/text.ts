@@ -90,6 +90,8 @@ const IDEMPOTENCY_KEEP_MS = 30 * DAY_MS;
 const CODES_PER_NUMBER_DAY = 3;
 /** The most of a reply's words passed to the host. */
 const REPLY_MAX = 2000;
+/** Half of an emoji: a high surrogate with no low one after it, or a low one with none before. */
+const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9_.:-]{1,200}$/;
 
 const TOO_MANY_PENDING =
@@ -264,9 +266,12 @@ export async function receiveText(
     const keyword = keywordOf(e.body);
     // Not from a number: nothing the host could match to a person.
     if (!/^\+[1-9]\d{7,14}$/.test(e.from)) continue;
-    // No NUL: the host's database stores none in text, and one would fail the reply on every try.
+    // No NUL and no half of an emoji (a lone surrogate, as sent or as the cut leaves it): the
+    // host's database stores neither, and one would fail the reply on every try.
     const words =
-      typeof e.body === "string" ? e.body.replaceAll("\u0000", "").slice(0, REPLY_MAX) : "";
+      typeof e.body === "string"
+        ? e.body.replaceAll("\u0000", "").slice(0, REPLY_MAX).replace(LONE_SURROGATE, "\ufffd")
+        : "";
     // Every reply goes to the host with its words (ADR 1320); one with none is nothing to keep.
     if (!keyword && !words.trim()) continue;
     const hash = await hashOf(resource, e.from);

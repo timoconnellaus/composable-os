@@ -19,6 +19,7 @@ import {
   loadPackRole,
   PACK_ROLE_CORE_READS,
   PACK_ROLE_READS,
+  PACK_ROLE_TEXTS,
   PACK_ROLE_WRITES,
   packRoleReaches,
   personMayCall,
@@ -91,6 +92,7 @@ const ROSTERERS = [
   "rostering/checklists",
   // Team home (stage 96 step 4): what waits on whoever approves.
   "rostering/home",
+  "rostering/hours",
   "rostering/patterns",
   "rostering/qualifications",
   "rostering/timeOff",
@@ -539,10 +541,10 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
       const todays = ["today.get", "today.rows"];
       // And anyone's basics, for a role a part of which declares it (stage 79 step 12).
       const people = role.people === "basics" ? ["person.basics", "person.find"] : [];
-      // And the texts of the People its holder looks after, to read (stage 98, ADR 1320 as
-      // amended on 2026-12-22): only a role that reads anyone's basics and looks after people.
+      // And the texts of the People it looks after, to read only, for a role that reads basics
+      // and is limited to those People (ADR 1320's amendment: the operation holds the limit).
       const texts =
-        role.people === "basics" && role.looksAfter !== undefined ? ["text.thread"] : [];
+        role.people === "basics" && role.looksAfter !== undefined ? PACK_ROLE_TEXTS : [];
       // And the record writes of a role that makes or changes records itself (ADR 1001).
       const writes = Object.keys(role.writes ?? {}).length ? PACK_ROLE_WRITES : [];
       expect(reached.sort()).toEqual(

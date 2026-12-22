@@ -194,14 +194,29 @@ export async function personOfNumber(db: Db, number: string, hash: string): Prom
  */
 export const UNMATCHED_TEXT_KEEP_DAYS = 30;
 
-/** Deletes the unmatched replies older than `UNMATCHED_TEXT_KEEP_DAYS`. Returns how many. */
+/**
+ * Deletes the unmatched replies older than `UNMATCHED_TEXT_KEEP_DAYS`. Returns how many. It reads
+ * first and writes only when there is one to delete, so a minute with nothing to do writes nothing.
+ */
 export async function purgeUnmatchedTexts(db: Db, now = new Date().toISOString()): Promise<number> {
   const before = new Date(Date.parse(now) - UNMATCHED_TEXT_KEEP_DAYS * 86_400_000).toISOString();
-  const gone = await db
-    .deleteFrom("core_text_message")
+  const old = await db
+    .selectFrom("core_text_message")
+    .select("id")
     .where("person_id", "is", null)
     .where("direction", "=", "in")
     .where("created_at", "<", before)
+    .limit(500)
+    .execute();
+  if (!old.length) return 0;
+  const gone = await db
+    .deleteFrom("core_text_message")
+    .where(
+      "id",
+      "in",
+      old.map((row) => row.id),
+    )
+    .where("person_id", "is", null)
     .executeTakeFirst();
   return Number(gone.numDeletedRows);
 }
@@ -257,7 +272,16 @@ export async function recordReceivedText(
   const hash = await saltedHash(db, reply.from);
   const personId = await personOfNumber(db, reply.from, hash);
   // Postgres stores no NUL in text: one in a reply would fail the insert on every try.
-  const body = reply.body.replaceAll("\u0000", "").trim().slice(0, TEXT_BODY_MAX) || "(no words)";
+  // Nor half of an emoji (a lone surrogate, as sent or as the cut leaves it).
+  const body =
+    reply.body
+      .replaceAll("\u0000", "")
+      .trim()
+      .slice(0, TEXT_BODY_MAX)
+      .replace(
+        /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g,
+        "\ufffd",
+      ) || "(no words)";
   // A provider's time is often in whole seconds, while a text we sent is stamped to the
   // millisecond. A whole second is read as the end of that second, so an answer that comes back
   // in the same second as the text it answers still reads after it (ADR 1320 decision 8).

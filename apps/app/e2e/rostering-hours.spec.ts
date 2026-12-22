@@ -1,0 +1,81 @@
+// Usual hours (stage 104 step 8, ADR 1389), one journey on Rostering's Hours screen
+// (`/s/rostering/hours`): the office sets a person's usual hours with Thursday at TAFE; next week
+// reads 32 hours with Thursday "At TAFE"; hours on that Thursday warn first and go ahead with
+// "Add anyway", for that week only; Undo puts the TAFE day back. All text is fixture text.
+import { type APIRequestContext, expect, test } from "@playwright/test";
+import { installShipped, staffAccount, unique } from "./helpers.ts";
+
+async function op<T>(request: APIRequestContext, name: string, input: unknown) {
+  const response = await request.post(`/api/v1/op/${name}`, {
+    data: input,
+    headers: { "idempotency-key": crypto.randomUUID() },
+  });
+  const body = (await response.json()) as { data?: T; error?: unknown };
+  expect(response.status(), `${name}: ${JSON.stringify(body).slice(0, 300)}`).toBe(200);
+  return body.data as T;
+}
+
+/** A local date some days on. */
+const addDays = (date: string, days: number) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+test("the office sets usual hours with a TAFE day, gives hours on it for one week, and undoes that", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(180_000);
+  await installShipped(page.request, "rostering");
+  const tradie = await staffAccount(browser, page, baseURL ?? "", unique("Hours Liam "));
+  try {
+    const me = await op<{ today: string }>(page.request, "x.rostering.me", {});
+    // The Thursday of next week, where no day has passed.
+    const weekday = (new Date(`${me.today}T00:00:00Z`).getUTCDay() + 6) % 7;
+    const thursday = addDays(me.today, 7 - weekday + 3);
+
+    await page.goto("/s/rostering/hours");
+    const screen = page.locator('[data-screen="rostering/hours"]');
+    await screen
+      .getByRole("button", { name: `Set ${tradie.name}'s usual hours` })
+      .locator("visible=true")
+      .first()
+      .click({ timeout: 60_000 });
+
+    // Change usual hours: Monday to Friday is offered; Thursday comes off, with its reason.
+    const change = page.getByRole("complementary", { name: `Change ${tradie.name}'s usual hours` });
+    await change.getByRole("group", { name: "Days" }).getByLabel("Thursday").click();
+    await change.getByRole("combobox", { name: /Thursday/ }).click();
+    await page.getByRole("option", { name: "TAFE" }).click();
+    await change.getByRole("button", { name: "Save" }).click();
+    await expect(change).toHaveCount(0, { timeout: 30_000 });
+
+    // Next week: four days of eight paid hours, and Thursday says why not.
+    await screen.getByRole("button", { name: "Next week" }).click();
+    const row = screen.getByRole("row").filter({ hasText: tradie.name });
+    await expect(row).toContainText("32 h this week", { timeout: 30_000 });
+    await expect(row).toContainText("At TAFE");
+
+    // Hours on that Thursday: a warning first, then "Add anyway".
+    await screen.getByRole("button", { name: "Add an exception" }).first().click();
+    const add = page.getByRole("complementary", { name: "Add an exception" });
+    await add.getByRole("combobox", { name: "Who" }).click();
+    await page.getByRole("option", { name: tradie.name }).click();
+    await add.getByLabel("Day").fill(thursday);
+    await add.getByRole("button", { name: "Add an exception" }).click();
+    await expect(add.getByRole("alert")).toContainText("TAFE", { timeout: 30_000 });
+    await add.getByRole("button", { name: "Add anyway" }).click();
+    await expect(add).toHaveCount(0, { timeout: 30_000 });
+
+    // That week only: 40 hours, said with its Undo.
+    const said = screen.getByRole("status").filter({ hasText: "that day only" });
+    await expect(said).toBeVisible({ timeout: 30_000 });
+    await expect(row).toContainText("40 h this week");
+    await expect(row).toContainText("this week only");
+
+    await said.getByRole("button", { name: "Undo" }).click();
+    await expect(row).toContainText("32 h this week", { timeout: 30_000 });
+    await expect(row).toContainText("At TAFE");
+  } finally {
+    await tradie.context.close();
+  }
+});

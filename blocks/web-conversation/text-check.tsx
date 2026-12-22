@@ -60,9 +60,9 @@ export function TextCheck({
   const shown = items.find((i) => i.person.id === open) ?? null;
 
   return (
-    <div className={cn("grid gap-4 md:grid-cols-2", className)} data-testid="text-check">
+    <div className={cn("grid gap-4 md:grid-cols-2", className)} data-cos="block:texts.check">
       <div className="grid content-start gap-2">
-        <p className="text-sm" data-testid="text-check-total">
+        <p className="text-sm" data-cos="part:texts.check.total">
           {[
             plural(going, "person", "people"),
             `${plural(each, "text")} each`,
