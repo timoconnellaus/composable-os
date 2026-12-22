@@ -15,8 +15,8 @@ Drawn with dummy data.
 | Pack | the base layer |
 | Add it | `cos add ui-field` |
 | Files | `field.tsx`, `LICENSE` |
-| Depends on | [ui-label](/reference/blocks/ui-label/), [ui-separator](/reference/blocks/ui-separator/), [ui-utils](/reference/blocks/ui-utils/) |
-| Packages | `class-variance-authority` |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-label](/reference/blocks/ui-label/), [ui-separator](/reference/blocks/ui-separator/), [ui-utils](/reference/blocks/ui-utils/) |
+| Packages | `class-variance-authority`, `lucide-react` |
 
 ## Operations it calls
 

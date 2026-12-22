@@ -114,6 +114,7 @@
         "packs/jobs/blocks/jobs-native-parts/**",
         "packs/jobs/blocks/jobs-work-orders/**",
         "apps/screens/waiting/**",
+        "blocks/test/form-fields.dom.test.tsx",
         "blocks/test/return-focus.dom.test.tsx"
       ],
       "linter": { "rules": { "correctness": { "noReactNativeRawText": "off" } } }

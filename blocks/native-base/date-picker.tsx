@@ -32,6 +32,7 @@ import {
   View,
 } from "react-native";
 import { Button } from "./button.tsx";
+import { type Need, OPTIONAL } from "./field.tsx";
 import { Sheet } from "./sheet.tsx";
 import { theme } from "./theme.ts";
 
@@ -198,8 +199,13 @@ export function pickerValue(mode: PickerMode, parts: PickerParts, zone?: string)
 type FieldCommon = {
   /** The field's name, said with its value ("Birthday, 14 March") and the sheet's title. */
   label: string;
-  /** Words above the field: "Birthday (optional): day and month only". */
+  /** Words above the field, after its name and need: "day and month only". */
   caption?: string;
+  /**
+   * Whether it may be left unset (screen standard E2): an optional one is named above the field
+   * with the shared mark, "Birthday (optional): day and month only".
+   */
+  need?: Need;
   /** The sheet's title, when not the label. */
   title?: string;
   /** Offered as Remove while there is a value. */
@@ -246,7 +252,14 @@ export function DatePickerField(props: DatePickerFieldProps) {
 
   return (
     <View style={styles.part}>
-      {caption ? <Text style={styles.caption}>{caption}</Text> : null}
+      {props.need === "optional" ? (
+        <Text style={styles.caption}>
+          {`${label} ${OPTIONAL}`}
+          {caption ? `: ${caption}` : ""}
+        </Text>
+      ) : caption ? (
+        <Text style={styles.caption}>{caption}</Text>
+      ) : null}
       <Pressable
         testID={testID}
         accessibilityRole="button"

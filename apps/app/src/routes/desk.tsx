@@ -15,7 +15,7 @@
 import type { AgreeInput, AgreementVersion, DueReason } from "@composable-os/client";
 import { NetworkError } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { pageWidthClass } from "@composable-os/ui/components/page-layout";
 import { cn } from "@composable-os/ui/lib/utils";
@@ -187,7 +187,7 @@ function EnterCode({
     }
   }
   return (
-    <form onSubmit={submit} className="grid max-w-md gap-4" aria-labelledby="code-heading">
+    <Form onSubmit={submit} className="grid max-w-md gap-4" aria-labelledby="code-heading">
       <h1 id="code-heading" className="text-2xl font-semibold">
         Enter code
       </h1>
@@ -199,7 +199,7 @@ function EnterCode({
           {notice}
         </p>
       )}
-      <Field className="grid gap-2">
+      <Field need="required" missing="Enter the code" className="grid gap-2">
         <FieldLabel htmlFor="desk-code">Code</FieldLabel>
         <Input
           id="desk-code"
@@ -216,10 +216,10 @@ function EnterCode({
         />
         {error && <FieldError id="desk-code-error">{error}</FieldError>}
       </Field>
-      <Button type="submit" size="lg" disabled={busy || code.trim().length < 4}>
+      <Button type="submit" size="lg" disabled={busy}>
         {busy ? "Checking…" : "Continue"}
       </Button>
-    </form>
+    </Form>
   );
 }
 

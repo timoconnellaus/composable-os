@@ -7,6 +7,7 @@ import {
   CommandItem,
   CommandList,
 } from "../ui-command/command.tsx";
+import { useFieldControl } from "../ui-field/field.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui-popover/popover.tsx";
 import { cn } from "../ui-utils/utils.ts";
 import { CheckIcon, ChevronsUpDownIcon } from "lucide-react";
@@ -81,6 +82,8 @@ function SearchSelect({
    */
   onQueryChange?: (query: string) => void;
 }) {
+  // What its Field says of it: its id, that a choice is required, its missing words.
+  const field = useFieldControl();
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const current = value === null ? undefined : options.find((o) => o.value === value);
@@ -119,12 +122,14 @@ function SearchSelect({
       >
         <PopoverTrigger asChild>
           <Button
-            id={id}
+            {...field}
+            id={id ?? field.id}
             type="button"
             variant="outline"
             role="combobox"
+            data-empty={value === null ? "" : undefined}
             aria-expanded={open}
-            aria-invalid={invalid || undefined}
+            aria-invalid={invalid || field["aria-invalid"] || undefined}
             aria-label={`${label}: ${current?.label ?? value ?? placeholder}`}
             disabled={disabled}
             className="w-full justify-between px-3 font-normal"

@@ -44,7 +44,7 @@ import { type FormEvent, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
@@ -289,21 +289,22 @@ export function Subscribe({
       <section className="grid max-w-sm gap-3" aria-label="Subscribe" data-no-trial={reason}>
         <p role="status">{noTrialWords(reason)}</p>
         {reason === "sign_in" && signIn ? (
-          <form className="grid gap-2" onSubmit={(e) => void onCode(e, planId)}>
+          <Form className="grid gap-2" onSubmit={(e) => void onCode(e, planId)}>
             {codeSent ? (
               <>
                 <p className="text-sm">
                   {`If ${email} can sign in here, we have emailed it a code.`}
                 </p>
-                <FieldLabel htmlFor="subscriber-code">The code we emailed you</FieldLabel>
-                <Input
-                  id="subscriber-code"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  required
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                />
+                <Field need="required" missing="Enter the code we emailed you" className="gap-2">
+                  <FieldLabel htmlFor="subscriber-code">The code we emailed you</FieldLabel>
+                  <Input
+                    id="subscriber-code"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                  />
+                </Field>
               </>
             ) : null}
             <Button type="submit" disabled={busy || subscribe.isPending}>
@@ -320,7 +321,7 @@ export function Subscribe({
               </Button>
             ) : null}
             {problem ? <FieldError>{problem}</FieldError> : null}
-          </form>
+          </Form>
         ) : reason === "sign_in" && (onSignInForTrial || signInUrl) ? (
           <Button
             onClick={() =>
@@ -367,7 +368,7 @@ export function Subscribe({
             <CardContent>
               {plan.description ? <p>{plan.description}</p> : null}
               {offer ? <p data-testid="continuation-offer">{offerWords(offer)}</p> : null}
-              <form
+              <Form
                 className="grid max-w-sm gap-2"
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -389,14 +390,15 @@ export function Subscribe({
                         , or subscribe now and pay from today.
                       </p>
                     ) : null}
-                    <FieldLabel htmlFor={`subscriber-email-${plan.id}`}>Your email</FieldLabel>
-                    <Input
-                      id={`subscriber-email-${plan.id}`}
-                      type="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                    />
+                    <Field need="required" missing="Add your email" className="gap-2">
+                      <FieldLabel htmlFor={`subscriber-email-${plan.id}`}>Your email</FieldLabel>
+                      <Input
+                        id={`subscriber-email-${plan.id}`}
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                      />
+                    </Field>
                   </>
                 )}
                 <Button type="submit" disabled={subscribe.isPending}>
@@ -419,7 +421,7 @@ export function Subscribe({
                     free trial per person.
                   </p>
                 ) : null}
-              </form>
+              </Form>
             </CardContent>
           </Card>
         );

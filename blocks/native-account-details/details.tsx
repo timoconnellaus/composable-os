@@ -30,8 +30,9 @@ type Hooks = Pick<AccountHooks, "useMe" | "useUpdateMe"> &
     Pick<AccountHooks, "useBirthday" | "useSetBirthday" | "useChangeEmail" | "useConfirmEmail">
   >;
 
-const FIELDS: { key: keyof DetailsForm; label: string }[] = [
-  { key: "displayName", label: "Name" },
+// Each field's need (screen standard E2): a name is all an account must have.
+const FIELDS: { key: keyof DetailsForm; label: string; missing?: string }[] = [
+  { key: "displayName", label: "Name", missing: "Enter your name" },
   { key: "givenName", label: "First name" },
   { key: "familyName", label: "Last name" },
   { key: "primaryPhone", label: "Phone" },
@@ -87,6 +88,8 @@ export function YourDetails({
         <Field
           key={field.key}
           label={field.label}
+          need={field.missing ? "required" : "optional"}
+          missing={field.missing ?? ""}
           value={shown[field.key]}
           error={problems[field.key] ?? null}
           keyboardType={field.key === "primaryPhone" ? "phone-pad" : "default"}
@@ -162,7 +165,8 @@ function YourBirthday({
         mode="day-month"
         testID="birthday-field"
         label="Birthday"
-        caption="Birthday (optional): day and month only"
+        need="optional"
+        caption="day and month only"
         value={saved}
         busy={set.isPending}
         onSave={(next) => void send(next)}

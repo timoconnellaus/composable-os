@@ -46,6 +46,7 @@ import {
   FieldLabel,
   FieldLegend,
   FieldSet,
+  Form,
 } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
@@ -84,10 +85,17 @@ function wholeAddress(form: AddressForm): PostalAddress | null {
   return out;
 }
 
-const ADDRESS_FIELDS: { key: keyof AddressForm; label: string; autoComplete: string }[] = [
-  { key: "name", label: "Name", autoComplete: "name" },
-  { key: "line1", label: "Address", autoComplete: "address-line1" },
-  { key: "line2", label: "Address, second line (optional)", autoComplete: "address-line2" },
+// Each field's need is the host's (deliveryAddressSchema): a name and a first line are all it
+// asks for; `missing` is what a required one says when it is left empty (screen standard E2).
+const ADDRESS_FIELDS: {
+  key: keyof AddressForm;
+  label: string;
+  autoComplete: string;
+  missing?: string;
+}[] = [
+  { key: "name", label: "Name", autoComplete: "name", missing: "Add a name" },
+  { key: "line1", label: "Address", autoComplete: "address-line1", missing: "Add an address" },
+  { key: "line2", label: "Address, second line", autoComplete: "address-line2" },
   { key: "city", label: "Town or city", autoComplete: "address-level2" },
   { key: "region", label: "State", autoComplete: "address-level1" },
   { key: "postcode", label: "Postcode", autoComplete: "postal-code" },
@@ -166,13 +174,19 @@ export function Checkout({
   }
 
   const priced = quote.data;
-  // What is still to do before "Pay", in the buyer's words (E2): the host's list, then the email.
+  // A field still empty is said at the field when Pay is pressed (E2), so it neither holds the
+  // button back nor is listed here; the host's own word on the address is, once the fields are in.
+  const fieldsMissing =
+    (option?.kind === "post" && [form.name, form.line1, form.country].some((v) => !v.trim())) ||
+    (!signedIn && !email.trim());
+  // What stops "Pay" that no field answers, in the buyer's words: the host's list.
   const toDo = [
     ...(option ? [] : ["This shop does not post or hand over orders online yet."]),
-    ...(priced?.problems.map((p) => p.message) ?? []),
-    ...(!signedIn && !email.trim() ? ["Enter your email address."] : []),
+    ...(priced?.problems
+      .filter((p) => p.rule !== "address_needed" || !fieldsMissing)
+      .map((p) => p.message) ?? []),
   ];
-  const ready = Boolean(priced?.ready) && toDo.length === 0;
+  const ready = Boolean(priced) && toDo.length === 0 && (fieldsMissing || Boolean(priced?.ready));
 
   async function pay(given: AgreeInput[] | null = agreed) {
     if (!delivery) return;
@@ -253,7 +267,7 @@ export function Checkout({
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-6" aria-labelledby="checkout-title">
+    <Form onSubmit={submit} className="grid gap-6" aria-labelledby="checkout-title">
       <h2 id="checkout-title" className="text-2xl font-semibold">
         Checkout
       </h2>
@@ -295,23 +309,30 @@ export function Checkout({
           </FieldLegend>
           <FieldGroup className="gap-3">
             {ADDRESS_FIELDS.map((f) => (
-              <Field key={f.key} className="gap-1">
+              <Field
+                key={f.key}
+                className="gap-1"
+                need={f.missing ? "required" : "optional"}
+                missing={f.missing ?? ""}
+              >
                 <FieldLabel htmlFor={`address-${f.key}`}>{f.label}</FieldLabel>
                 <Input
                   id={`address-${f.key}`}
                   autoComplete={f.autoComplete}
-                  required={f.key === "name" || f.key === "line1"}
                   value={form[f.key]}
                   onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
                 />
               </Field>
             ))}
-            <Field className="max-w-40 gap-1">
+            <Field
+              need="required"
+              missing="Add a country, as two letters"
+              className="max-w-40 gap-1"
+            >
               <FieldLabel htmlFor="address-country">Country</FieldLabel>
               <Input
                 id="address-country"
                 autoComplete="country"
-                required
                 maxLength={2}
                 value={form.country}
                 onChange={(e) => setForm({ ...form, country: e.target.value.toUpperCase() })}
@@ -322,13 +343,12 @@ export function Checkout({
         </FieldSet>
       ) : null}
       {signedIn ? null : (
-        <Field className="gap-1">
+        <Field need="required" missing="Add your email" className="gap-1">
           <FieldLabel htmlFor="buyer-email">Email (your receipt is sent here)</FieldLabel>
           <Input
             id="buyer-email"
             type="email"
             autoComplete="email"
-            required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
@@ -388,7 +408,7 @@ export function Checkout({
       <Button type="submit" size="lg" disabled={!ready || busy}>
         {busy ? "Opening the payment page…" : "Pay"}
       </Button>
-    </form>
+    </Form>
   );
 }
 

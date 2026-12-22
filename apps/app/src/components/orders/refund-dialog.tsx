@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Textarea } from "@composable-os/ui/components/textarea";
@@ -111,8 +111,8 @@ export function RefundDialog({
             </DialogFooter>
           </div>
         ) : (
-          <form onSubmit={onSubmit} className="grid gap-4">
-            <Field className="grid gap-2">
+          <Form onSubmit={onSubmit} className="grid gap-4">
+            <Field need="required" missing="Add an amount" className="grid gap-2">
               <FieldLabel htmlFor="refund-amount">Amount ({currency})</FieldLabel>
               <Input
                 id="refund-amount"
@@ -120,7 +120,6 @@ export function RefundDialog({
                 inputMode="decimal"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                required
               />
               {refundable !== undefined && (
                 <p className="text-xs text-muted-foreground">
@@ -128,7 +127,7 @@ export function RefundDialog({
                 </p>
               )}
             </Field>
-            <Field className="grid gap-2">
+            <Field need="required" missing="Add a reason" className="grid gap-2">
               <FieldLabel htmlFor="refund-reason">Reason</FieldLabel>
               <Textarea
                 id="refund-reason"
@@ -136,7 +135,6 @@ export function RefundDialog({
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 maxLength={500}
-                required
               />
             </Field>
             {(error || payments.isError) && (
@@ -150,7 +148,7 @@ export function RefundDialog({
                 {refund.isPending ? "Sending…" : "Ask for refund"}
               </Button>
             </DialogFooter>
-          </form>
+          </Form>
         )}
       </DialogContent>
     </Dialog>

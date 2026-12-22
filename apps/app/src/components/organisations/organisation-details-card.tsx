@@ -17,7 +17,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
   CountryPicker,
@@ -249,7 +249,7 @@ function DetailsForm({
   }
 
   return (
-    <form
+    <Form
       ref={formRef}
       onSubmit={onSubmit}
       className="grid gap-4"
@@ -265,12 +265,11 @@ function DetailsForm({
         }
       }}
     >
-      <Field className="grid gap-1.5">
+      <Field need="required" missing="Add a name" className="grid gap-1.5">
         <FieldLabel htmlFor="edit-org-name">Name</FieldLabel>
         <Input
           id="edit-org-name"
           value={draft.name}
-          required
           onChange={(e) => set("name", e.target.value)}
         />
       </Field>
@@ -305,7 +304,7 @@ function DetailsForm({
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-        <Field className="grid gap-1.5">
+        <Field need="optional" className="grid gap-1.5">
           <FieldLabel htmlFor="edit-org-website">Website</FieldLabel>
           <Input
             id="edit-org-website"
@@ -314,7 +313,7 @@ function DetailsForm({
             onChange={(e) => set("website", e.target.value)}
           />
         </Field>
-        <Field className="grid gap-1.5">
+        <Field need="optional" className="grid gap-1.5">
           <FieldLabel htmlFor="edit-org-industry">Industry</FieldLabel>
           <Input
             id="edit-org-industry"
@@ -401,7 +400,7 @@ function DetailsForm({
         )}
       />
 
-      <Field className="grid gap-1.5">
+      <Field need="optional" className="grid gap-1.5">
         <FieldLabel htmlFor="edit-org-parent">Parent organisation</FieldLabel>
         <RecordPicker
           id="edit-org-parent"
@@ -421,7 +420,7 @@ function DetailsForm({
         onChange={(ownerId) => set("ownerId", ownerId)}
       />
 
-      <Field className="grid gap-1.5">
+      <Field need="optional" className="grid gap-1.5">
         <FieldLabel htmlFor="edit-org-tags">Tags</FieldLabel>
         <TagInput id="edit-org-tags" value={draft.tags} onChange={(tags) => set("tags", tags)} />
       </Field>
@@ -445,6 +444,6 @@ function DetailsForm({
           {update.isPending ? "Saving…" : "Save"}
         </Button>
       </div>
-    </form>
+    </Form>
   );
 }

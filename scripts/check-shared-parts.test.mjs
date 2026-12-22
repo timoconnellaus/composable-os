@@ -198,3 +198,47 @@ test("the repository passes: nothing hand-written beyond its baseline, no <selec
     assert.equal(elements.select, undefined, file);
   for (const entry of ALLOW) assert.ok(entry.why.length > 20, `${entry.file}: say why`);
 });
+
+test("a need written by hand, or the browser's required, is found (E2, ADR 1317)", () => {
+  const found = handWritten(`
+    const FIELDS = [{ key: "line2", label: "Address, second line (optional)" }];
+    export function Screen({ item, required }) {
+      return (
+        <Form>
+          <Field need="required" missing="Add a title">
+            <FieldLabel>Title <span aria-hidden="true">*</span></FieldLabel>
+            <Input name="title" required />
+          </Field>
+          <FieldLabel>{item.label}{required && <FieldError> *</FieldError>}</FieldLabel>
+          <FieldLabel>{\`\${item.label} (required)\`}</FieldLabel>
+          <Textarea required={item.required} />
+          <ColumnPicker required={["name"]} />
+          <Field need="optional"><FieldLabel>Note</FieldLabel><Input name="note" /></Field>
+          <p>2 * 3 is six, and * marks nothing here</p>
+          <Picker value={"*"} label={ACTORS["*"]} />
+        </Form>
+      );
+    }`);
+  assert.deepEqual(
+    found.map((f) => f.element),
+    [
+      "need mark",
+      "need mark",
+      "required attribute",
+      "need mark",
+      "need mark",
+      "required attribute",
+    ],
+  );
+});
+
+test("a phone block is held to the need mark alone", () => {
+  const dir = repo({
+    "blocks/native-thing/block.json": JSON.stringify({ skin: "native" }),
+    "blocks/native-thing/thing.tsx":
+      'export const A = () => <Field label="Note (optional)" required />;\nexport const B = () => <button />;',
+    "blocks/native-base/block.json": JSON.stringify({ skin: "native" }),
+    "blocks/native-base/field.tsx": 'export const OPTIONAL = "(optional)";',
+  });
+  assert.deepEqual(survey(dir, []), { "blocks/native-thing/thing.tsx": { "need mark": [1] } });
+});
