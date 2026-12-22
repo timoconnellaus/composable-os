@@ -31,6 +31,7 @@ import {
   removeWeek,
   reorderInPhase,
   repeatWeekAgain,
+  rxAfter,
   savedToLibrary,
   setPhaseLength,
   undo,
@@ -516,5 +517,31 @@ describe("a target as the coach wrote it (ADR 1680)", () => {
     expect(levelRx(none, 1)).toBe("");
     const l1 = none.kind === "levels" ? none.levels[0] : undefined;
     expect(l1?.mode === "one" ? "rx" in l1.exercise : null).toBe(false);
+  });
+
+  it("an empty target saved as empty stays empty when the line is committed with no words", () => {
+    // Saved through x.programs.programSave with rx "": no target is shown for that level.
+    const item: Item = {
+      kind: "levels",
+      label: "A1",
+      levels: [
+        { level: 1, mode: "one", exercise: { exercise: "ex_a", sets: [], rx: "" } },
+        { level: 2, mode: "one", exercise: { exercise: "ex_b", sets: [], rx: "20-30 sec" } },
+      ],
+    };
+    const same = withLevelRx(item, 1, "  ");
+    const l1 = same.kind === "levels" ? same.levels[0] : undefined;
+    expect(l1?.mode === "one" ? l1.exercise.rx : null).toBe("");
+    // Words cleared from a target that had some: the sets are read out again.
+    const cleared = withLevelRx(item, 2, "");
+    const l2 = cleared.kind === "levels" ? cleared.levels[1] : undefined;
+    expect(l2?.mode === "one" ? "rx" in l2.exercise : null).toBe(false);
+    // The open card's line follows the same rule.
+    expect([
+      rxAfter("", " "),
+      rxAfter("20-30 sec", ""),
+      rxAfter(undefined, ""),
+      rxAfter("", " 2+1 "),
+    ]).toEqual(["", undefined, undefined, "2+1"]);
   });
 });

@@ -1328,12 +1328,23 @@ export function levelRx(item: Item, level: number): string {
   return (found ? levelExercises(found)[0]?.rx : undefined) ?? "";
 }
 
-/** A level with its target as written set, or taken away when the words are empty. */
-export function withLevelRx(item: Item, level: number, text: string): Item {
+/**
+ * A target as written after the coach's line is committed: the words; with no words, the empty
+ * target it already was (saved empty, it means no target is shown, and an empty line leaves that
+ * alone), otherwise none, so the sets are read out again.
+ */
+export function rxAfter(was: string | undefined, text: string): string | undefined {
   const words = text.trim();
+  if (words) return words;
+  return was === "" ? "" : undefined;
+}
+
+/** A level with its target as written set; with no words it follows `rxAfter`. */
+export function withLevelRx(item: Item, level: number, text: string): Item {
   const set = <T extends { rx?: string }>(x: T): T => {
-    const { rx: _was, ...rest } = x;
-    return (words ? { ...rest, rx: words } : rest) as T;
+    const { rx: was, ...rest } = x;
+    const next = rxAfter(was, text);
+    return (next === undefined ? rest : { ...rest, rx: next }) as T;
   };
   if (item.kind === "progression")
     return { ...item, levels: item.levels.map((l) => (l.level === level ? set(l) : l)) };

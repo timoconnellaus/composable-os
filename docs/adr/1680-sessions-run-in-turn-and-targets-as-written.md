@@ -58,12 +58,15 @@ Three things a gym's real programs needed that the builder could not hold.
 7. **Publishing a new version deals the weeks to come again, over the kept numbers.** Weeks before
    this one are left as they ran, as for any class program. In this week and after, a session
    stays as it was run when its class has already been held (a live weekly class naming its
-   number fell on a day of this week before today) or a member has logged a set in it, whatever
+   number fell on a day of this week before today, or today at a time that has come in the
+   gym's zone) or a member has logged a set in it, whatever
    the new deal gives its place; such a session is never named for deletion either.
 8. **`programSave` takes `rx` on an exercise and `programGet` returns it,** an empty one too (it
    says no target is shown at that choice). The sets stay the nearest numbers: they are what a
    set is logged against. The builder's open card and open level have a "Target in words" line
    under the note, and a closed card shows the wording in place of the sets, as the TV does.
+   An empty target saved as empty stays empty when its line is committed with no words; words
+   cleared from a target that had some take it away, and the sets are read out again.
 9. **A level, and an item's exercises for everyone, hold up to five exercises** (were three).
 
 ## Not done here

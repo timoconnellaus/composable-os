@@ -74,6 +74,7 @@ import {
   seriesRuns,
   sessionLabel,
   sessionNumberOf,
+  timeInZone,
   turnNumbers,
   turnNumbersOf,
   turnNumbersText,
@@ -4696,7 +4697,9 @@ async function fillWeekly(
 
 /**
  * The session numbers whose class has already been held in a week of a queue entry: a live weekly
- * class naming the number ran on a day of that week before `today`.
+ * class naming the number ran on a day of that week before `today`, or today at a time that has
+ * come (a class with no time counts from the morning). A program published again at midday so
+ * leaves the morning's class as it was run.
  */
 async function ranThisWeek(
   ctx: ExtensionContext,
@@ -4706,11 +4709,13 @@ async function ranThisWeek(
   today: string,
 ): Promise<Set<number>> {
   const monday = addDays(start, (week - 1) * 7);
+  const now = timeInZone(new Date(), await gymZone(ctx));
   const ran = new Set<number>();
   for (const s of await seriesFor(ctx, classTypeId)) {
     for (let d = 0; d < 7; d += 1) {
       const date = addDays(monday, d);
-      if (date < today && runsOn(s, date)) ran.add(sessionNumberOf(s));
+      const held = date < today || (date === today && (s.time ?? "") <= now);
+      if (held && runsOn(s, date)) ran.add(sessionNumberOf(s));
     }
   }
   return ran;

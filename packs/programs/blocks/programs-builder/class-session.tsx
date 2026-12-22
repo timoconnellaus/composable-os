@@ -47,6 +47,7 @@ import {
   relettered,
   restText,
   roundsOf,
+  rxAfter,
   type Session,
   type SetTarget,
   savedToLibrary,
@@ -1767,12 +1768,14 @@ function OpenCard({
 }) {
   const setNote = (key: "note" | "coachNote" | "rx", text: string) => {
     const { [key]: _was, ...rest } = p;
-    const words = text.trim();
-    const next: Prescription = words
-      ? key === "coachNote"
-        ? { ...rest, coachNote: { text: words } }
-        : { ...rest, [key]: words }
-      : rest;
+    // An empty target saved as empty stays (no target shown); see rxAfter.
+    const words = key === "rx" ? rxAfter(p.rx, text) : text.trim() || undefined;
+    const next: Prescription =
+      words === undefined
+        ? rest
+        : key === "coachNote"
+          ? { ...rest, coachNote: { text: words } }
+          : { ...rest, [key]: words };
     onChange(next, t(`gym.programs.builder.${key}Changed`, { name }));
   };
   return (

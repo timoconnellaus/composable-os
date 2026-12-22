@@ -56,6 +56,22 @@ export function weekdayOf(date: string): Weekday {
   return WEEKDAYS[i] as Weekday;
 }
 
+/** The clock time "HH:MM" of an instant in a zone (UTC when the zone is unknown). */
+export function timeInZone(at: Date, zone: string | null | undefined): string {
+  const read = (timeZone: string) =>
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(at);
+  try {
+    return read(zone || "UTC");
+  } catch {
+    return read("UTC");
+  }
+}
+
 /**
  * A moment's calendar date (`2027-01-11`) in a time zone: the gym's day, which at nine on a Monday
  * morning in Sydney is not UTC's (still Sunday). An unknown zone reads as UTC.
