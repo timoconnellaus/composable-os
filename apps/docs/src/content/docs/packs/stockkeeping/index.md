@@ -75,7 +75,7 @@ It requires no other pack, and nothing in it knows a trade. Its id is `stockkeep
 ## Main flows
 
 1. **Set up.** An admin adds the places and the parts, names who holds each van, and records each
-   part's opening stock at each place with `stock.opening`.
+   part's opening stock at each place on the Stock screen (the host's `stock.opening`).
 2. **Count a place.** The storeperson calls `startStocktake` for the van. They, or the van's
    holder, enter a count for each part with `count` or `countMine`. `stocktake` shows what is
    counted, what is short, what is over and what nobody has counted.
@@ -88,13 +88,15 @@ It requires no other pack, and nothing in it knows a trade. Its id is `stockkeep
 
 ## What is built
 
-The five objects, the Stockroom role and twelve tools: `places`, `stockAt`, `stocktakes`, `stocktake`,
+The five objects, the Stockroom role and thirteen tools: `places`, `stockList`, `stockAt`, `stocktakes`, `stocktake`,
 `startStocktake`, `count`, `finishStocktake`, `undoFinish`, `myPlaces`, `myStockAt`, `myStocktake`
 and `countMine`. A stocktake counts up to 500 parts. Tests run the tools against the SDK's test
 host (`packs/stockkeeping/test/`) and against the real host with Postgres
 (`apps/runner/test/stockkeeping.test.ts`).
 
-One screen for the office, **Stocktakes**: the stocktakes not finished and finished, "New
+Two screens for the office. **Stock** lists every part with how many each place holds and the
+total, finds a part by name, and opens a part beside the page to record its opening stock at a
+place or correct it with why. **Stocktakes** shows the stocktakes not finished and finished, "New
 stocktake" choosing the place, and one stocktake opened beside the page to count each part, see
 the differences, finish it and undo the finish. Parts, stock places and place holders are lists in
 the Stock place of the menu.

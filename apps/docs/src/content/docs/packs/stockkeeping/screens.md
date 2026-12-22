@@ -12,11 +12,18 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 
 | Screen | Label | Block | Suggested place | Opens | On a record |
 | --- | --- | --- | --- | --- | --- |
+| `stock` | Stock | [stockkeeping-stock](/reference/blocks/stockkeeping-stock/) (`Stock`) | `stock`, 5 | [stockList](/packs/stockkeeping/tools/#stocklist) |   |
 | `stocktakes` | Stocktakes | [stockkeeping-stocktakes](/reference/blocks/stockkeeping-stocktakes/) (`Stocktakes`) | `stock`, 30 | [stocktakes](/packs/stockkeeping/tools/#stocktakes), [startStocktake](/packs/stockkeeping/tools/#startstocktake) |   |
 
 ## Blocks
 
 Each drawn with dummy data.
+
+### stockkeeping-stock
+
+Web. Stock (stage 105 step 3): every part with how many each place holds and the total, a search, and one part opened beside the page to record its opening stock at a place or correct it. [The block](/reference/blocks/stockkeeping-stock/).
+
+<img class="cos-screen" src="/screens/stockkeeping-stock.png" alt="stockkeeping-stock, drawn with dummy data" width="960" height="605" loading="lazy" decoding="async" />
 
 ### stockkeeping-stocktakes
 

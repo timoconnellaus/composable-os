@@ -35,6 +35,40 @@ No fields.
 | `places[].stocktakeId` | string or null | yes |   | The stocktake of it being counted |
 | `places[].lastFinishedAt` | string or null | yes |   | When its last stocktake finished |
 
+### stockList
+
+Every part in use with how many each stock place holds and the total, by name: the business's stock at a glance. With search, the parts whose name contains it. The numbers are the host's, from the stock ledger. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `stockkeeping:count` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `search` | string |   | min length 2, max length 80 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `places` | array of object | yes |   |   |
+| `places[].id` | string | yes |   |   |
+| `places[].name` | string or null | yes |   |   |
+| `parts` | array of object | yes |   |   |
+| `parts[].partId` | string | yes |   |   |
+| `parts[].name` | string or null | yes |   |   |
+| `parts[].code` | string or null | yes |   |   |
+| `parts[].unit` | string or null | yes |   |   |
+| `parts[].total` | number | yes |   | In all places |
+| `parts[].at` | array of object | yes |   | Each place that holds any, in the order of places |
+| `parts[].at[].placeId` | string | yes |   |   |
+| `parts[].at[].onHand` | number | yes |   |   |
+| `truncated` | boolean | yes |   | There are more parts than one call answers: search |
+
 ### stockAt
 
 What one stock place (the warehouse, a van) holds: each part it holds any of, with how many, 200 a page. With search, the parts whose name contains it, held there or not. The numbers are the host's, from the stock ledger. Read-only.
