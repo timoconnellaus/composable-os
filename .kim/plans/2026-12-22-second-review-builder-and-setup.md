@@ -79,36 +79,10 @@ Nothing found loses data, opens a permission, or shows one client or member anot
 - The builder's and the setup screen's look. The owner passes screens.
 - Native twins.
 
-## Pick-up note, 10:30 PM
+## Landed
 
-**The gym base, pull request #960** (`timoconnellaus/overnight-programs-issues`, head c360c68ca,
-`main` merged through #975): reviewed and passed; every fix is pushed. 13 of 14 jobs pass. The
-one left, `Unit runner 1/3`, times out in tests this branch does not touch
-(`bookings-drop-in`, `rostering-checklists`) since CI moved to GitHub's runners at 8:54 PM; the
-same job fails the same way on `main` (5ced20808) and on #964. The session that moved the
-runners has been told. A rerun of the job is the only thing waiting.
-
-- When that job passes and the pull request is mergeable: `gh pr merge 960 --squash`, then tell
-  the #964 session the commit. Never `--admin`.
-- If `main` moves first and #960 conflicts: in the worktree `review-builder-and-setup`, on the
-  branch `timoconnellaus/review-builder-and-setup`, merge `origin/main`; for `screens.json` and
-  any picture take ours, then `pnpm --filter @composable-os/screens shoot`, then
-  `pnpm --filter @composable-os/docs generate`; push with
-  `git push origin HEAD:refs/heads/timoconnellaus/overnight-programs-issues`. `main` split
-  `operations/record.ts` (#978): this branch's record changes now live in the `record-*.ts` files.
-- After a redraw, check each picture's size in `screens.json` against its file: this machine under
-  load measured two short (rostering-pay, shop-checkout), which fails the docs test.
-- Before each push, the new commits and messages are scanned for secrets, private hosts and names.
-
-**The gym's setup** (`timoconnellaus/gym-setup-landing`, pushed, no pull request yet): the setup
-branch bf07601fa merged onto the gym base, two conflicts settled, its targeted tests passing
-locally. Reviewed and passed.
-
-- Once #960 is on `main`: merge `origin/main` into this branch (the same changes arrive squashed,
-  so expect none or only the pictures' list), redraw and regenerate if the check says stale, push,
-  open the pull request against `main`, wait for green, squash-merge.
-- Its description should say: one setup screen (Your gym) in a frame without the menu, Get started
-  on Today, `setup.dismissGetStarted`, `setupRequires` now holds the name too; a gym already set up
-  is asked only for what it lacks.
-
-Merging only: no release, tag, publish, deploy or migration run.
+- The gym base: pull request #960, on `main` as 03a491ae9 (23 December, just before midnight).
+- The gym's setup: `timoconnellaus/gym-setup-landing`, the setup branch bf07601fa merged onto
+  `main` after #960; its own pull request.
+- The builder's three follow-ups (the kept sign-in token, the restore's check, a published version
+  naming a record in the Trash) come as a pull request of their own.
