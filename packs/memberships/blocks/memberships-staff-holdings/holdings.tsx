@@ -15,7 +15,7 @@ import {
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import {
   Select,
@@ -140,7 +140,7 @@ export function PersonHoldings({
                   {s.state === "paused" ? "End the pause now" : "Withdraw the pause"}
                 </Button>
               ) : s.state === "active" ? (
-                <form
+                <Form
                   className="flex flex-wrap items-end gap-2"
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -155,12 +155,15 @@ export function PersonHoldings({
                     );
                   }}
                 >
-                  <Field className="gap-1 w-auto">
+                  <Field
+                    need="required"
+                    missing="Add the date the pause ends"
+                    className="gap-1 w-auto"
+                  >
                     <FieldLabel htmlFor={`pause-until-${s.id}`}>Pause until</FieldLabel>
                     <Input
                       id={`pause-until-${s.id}`}
                       type="date"
-                      required
                       value={until}
                       onChange={(e) => setUntil(e.target.value)}
                     />
@@ -168,16 +171,16 @@ export function PersonHoldings({
                   <Button
                     type="submit"
                     variant="outline"
-                    disabled={pause.isPending || !until || reason.trim().length < 3}
+                    disabled={pause.isPending || reason.trim().length < 3}
                   >
                     Pause membership
                   </Button>
-                </form>
+                </Form>
               ) : null}
             </CardContent>
           </Card>
         ))}
-      <form
+      <Form
         className="grid max-w-sm gap-2"
         onSubmit={(e) => {
           e.preventDefault();
@@ -187,7 +190,7 @@ export function PersonHoldings({
           );
         }}
       >
-        <Field className="gap-2">
+        <Field need="required" missing="Choose a pass" className="gap-2">
           <FieldLabel htmlFor="give-pass-type">Pass to give</FieldLabel>
           <Select value={type} onValueChange={setType}>
             <SelectTrigger id="give-pass-type">
@@ -202,20 +205,19 @@ export function PersonHoldings({
             </SelectContent>
           </Select>
         </Field>
-        <Field className="gap-2">
+        <Field need="required" missing="Add a reason" className="gap-2">
           <FieldLabel htmlFor="give-pass-reason">Why (kept on the pass, or the pause)</FieldLabel>
           <Input
             id="give-pass-reason"
-            required
             minLength={3}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />
         </Field>
-        <Button type="submit" disabled={give.isPending || !type}>
+        <Button type="submit" disabled={give.isPending}>
           Give pass
         </Button>
-      </form>
+      </Form>
       {said ? <p role="status">{said}</p> : null}
       {problem ? <FieldError>{problem}</FieldError> : null}
     </section>

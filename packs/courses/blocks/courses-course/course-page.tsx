@@ -20,7 +20,7 @@ import type { CoursesHooks } from "@composable-os/pack-courses/client";
 import { COURSE, formatPrice, minutes } from "@composable-os/pack-courses/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
-import { FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
@@ -180,7 +180,7 @@ export function CoursePage({
           </Button>
         </p>
       ) : (
-        <form
+        <Form
           className="grid max-w-sm gap-2"
           onSubmit={(e) => {
             e.preventDefault();
@@ -189,14 +189,15 @@ export function CoursePage({
         >
           {signedIn ? null : (
             <>
-              <FieldLabel htmlFor="buyer-email">Your email</FieldLabel>
-              <Input
-                id="buyer-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
+              <Field need="required" missing="Add your email" className="gap-2">
+                <FieldLabel htmlFor="buyer-email">Your email</FieldLabel>
+                <Input
+                  id="buyer-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </Field>
             </>
           )}
           <Button type="submit" disabled={busy}>
@@ -209,7 +210,7 @@ export function CoursePage({
             </p>
           ) : null}
           {problem ? <FieldError>{problem}</FieldError> : null}
-        </form>
+        </Form>
       )}
       <ol className="grid gap-4" aria-label="Outline">
         {course.sections.map((section) => (

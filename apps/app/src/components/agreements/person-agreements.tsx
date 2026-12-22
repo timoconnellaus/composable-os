@@ -17,7 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
@@ -417,7 +417,7 @@ function EmailCopyDialog({ acceptanceId, onClose }: { acceptanceId: string; onCl
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent>
-        <form onSubmit={submit} className="grid gap-3" data-testid="email-copy">
+        <Form onSubmit={submit} className="grid gap-3" data-testid="email-copy">
           <DialogHeader>
             <DialogTitle>Email a copy</DialogTitle>
             <DialogDescription>
@@ -450,29 +450,31 @@ function EmailCopyDialog({ acceptanceId, onClose }: { acceptanceId: string; onCl
               <legend className="mb-1 text-sm">
                 This form is for a child: choose the parent or guardian to send it to.
               </legend>
-              <RadioGroup
-                name={radioName}
-                value={picked ?? ""}
-                onValueChange={setPicked}
-                className="grid gap-2"
-              >
-                {guardians.map((g) => {
-                  const itemId = `${radioName}-${g.personId}`;
-                  return (
-                    <FieldLabel
-                      key={g.personId}
-                      htmlFor={itemId}
-                      className="flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal has-[[data-state=checked]]:border-primary"
-                    >
-                      <RadioGroupItem id={itemId} value={g.personId} className="mt-0.5" />
-                      <span className="grid min-w-0 gap-0.5">
-                        <span className="font-medium">{g.name}</span>
-                        <span className="text-muted-foreground break-all text-sm">{g.to}</span>
-                      </span>
-                    </FieldLabel>
-                  );
-                })}
-              </RadioGroup>
+              <Field need="required" missing="Choose who to send it to">
+                <RadioGroup
+                  name={radioName}
+                  value={picked ?? ""}
+                  onValueChange={setPicked}
+                  className="grid gap-2"
+                >
+                  {guardians.map((g) => {
+                    const itemId = `${radioName}-${g.personId}`;
+                    return (
+                      <FieldLabel
+                        key={g.personId}
+                        htmlFor={itemId}
+                        className="flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal has-[[data-state=checked]]:border-primary"
+                      >
+                        <RadioGroupItem id={itemId} value={g.personId} className="mt-0.5" />
+                        <span className="grid min-w-0 gap-0.5">
+                          <span className="font-medium">{g.name}</span>
+                          <span className="text-muted-foreground break-all text-sm">{g.to}</span>
+                        </span>
+                      </FieldLabel>
+                    );
+                  })}
+                </RadioGroup>
+              </Field>
             </fieldset>
           ) : (
             <p className="text-sm">
@@ -489,12 +491,12 @@ function EmailCopyDialog({ acceptanceId, onClose }: { acceptanceId: string; onCl
               Cancel
             </Button>
             {(!preview.data?.state || preview.data.askAgain) && !preview.data?.refused && (
-              <Button type="submit" disabled={!to || send.isPending}>
+              <Button type="submit" disabled={(!to && !guardians.length) || send.isPending}>
                 Send the copy
               </Button>
             )}
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );
@@ -560,7 +562,7 @@ function PaperDialog({
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent>
-        <form onSubmit={submit} className="grid gap-3">
+        <Form onSubmit={submit} className="grid gap-3">
           <DialogHeader>
             <DialogTitle>Record a paper form: {version.title}</DialogTitle>
             <DialogDescription>
@@ -569,30 +571,24 @@ function PaperDialog({
                 " A paper health form's answers stay on the paper unless typed in elsewhere."}
             </DialogDescription>
           </DialogHeader>
-          <Field className="grid gap-1">
+          <Field need="required" missing="Add the name on the form" className="grid gap-1">
             <FieldLabel htmlFor="paper-name">Name on the form</FieldLabel>
-            <Input
-              id="paper-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
+            <Input id="paper-name" value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field className="grid gap-1">
+          <Field need="required" missing="Add the date on the form" className="grid gap-1">
             <FieldLabel htmlFor="paper-date">Date on the form</FieldLabel>
             <Input
               id="paper-date"
               type="date"
               value={signedOn}
               onChange={(e) => setSignedOn(e.target.value)}
-              required
             />
           </Field>
-          <Field className="grid gap-1">
+          <Field need="optional" className="grid gap-1">
             <FieldLabel htmlFor="paper-by">Signed by (for a child)</FieldLabel>
             <Input id="paper-by" value={signedBy} onChange={(e) => setSignedBy(e.target.value)} />
           </Field>
-          <Field className="grid gap-1">
+          <Field need="optional" className="grid gap-1">
             <FieldLabel htmlFor="paper-note">Note</FieldLabel>
             <Textarea id="paper-note" value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
@@ -604,7 +600,7 @@ function PaperDialog({
               Record paper form
             </Button>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

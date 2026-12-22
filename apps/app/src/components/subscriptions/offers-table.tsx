@@ -15,7 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import {
@@ -260,7 +260,7 @@ function WithdrawDialog({ offer, onDone }: { offer: Offer | null; onDone: () => 
   return (
     <Dialog open={offer !== null} onOpenChange={(open) => !open && onDone()}>
       <DialogContent>
-        <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4">
+        <Form onSubmit={(e) => void onSubmit(e)} className="grid gap-4">
           <DialogHeader>
             <DialogTitle>Withdraw this offer?</DialogTitle>
             <DialogDescription>
@@ -269,13 +269,12 @@ function WithdrawDialog({ offer, onDone }: { offer: Offer | null; onDone: () => 
                 : ""}
             </DialogDescription>
           </DialogHeader>
-          <Field className="grid gap-2">
+          <Field need="required" missing="Add a reason" className="grid gap-2">
             <FieldLabel htmlFor="offer-withdraw-reason">Reason</FieldLabel>
             <Input
               id="offer-withdraw-reason"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              required
               maxLength={500}
             />
           </Field>
@@ -284,11 +283,11 @@ function WithdrawDialog({ offer, onDone }: { offer: Offer | null; onDone: () => 
             <Button type="button" variant="outline" onClick={onDone}>
               Keep it
             </Button>
-            <Button type="submit" disabled={withdraw.isPending || !reason.trim()}>
+            <Button type="submit" disabled={withdraw.isPending}>
               Withdraw
             </Button>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );
