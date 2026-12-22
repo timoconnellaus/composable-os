@@ -4,6 +4,10 @@ Status: accepted, 2026-11-21 (stage 41, build steps 2 and 3). Builds on ADRs
 [0445](0445-the-document-field.md), [0446](0446-publishable-without-its-public-half.md) and
 [0447](0447-the-signed-in-scope.md).
 
+Amended 2026-12-22 by [ADR 1680](1680-sessions-run-in-turn-and-targets-as-written.md): a level, and an
+item's exercises for everyone, hold up to five exercises (were three), and `programSave` and
+`programGet` carry an exercise's target as the coach wrote it (`rx`).
+
 ## Context
 The stage 41 interview settled one layout for every program, real dated sessions from a start
 date, and a log of every set against its target that the gym's data comes from. The coordinator's

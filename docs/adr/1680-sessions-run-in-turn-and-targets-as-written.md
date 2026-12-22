@@ -2,7 +2,7 @@
 
 Status: proposed, 2026-12-22. Asked for by the owner after a gym's own programs were checked
 against the builder; the choices below are the builder's and not yet agreed by him.
-Builds on [ADR 1290](1290-class-programs-follow-the-timetable.md) (a class
+Amends [ADR 1290](1290-class-programs-follow-the-timetable.md) (a class
 program's sessions by number, a class type's queue), stage 100 ("Same session every day") and
 [ADR 0448](0448-programs-the-layout-assignments-and-the-log.md) (programs are data).
 
