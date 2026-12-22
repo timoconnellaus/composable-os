@@ -52,11 +52,12 @@ test("a coach adds a client, writes their program and lines up the next one", as
   await expect(screen.getByRole("heading", { name: "Clients" })).toBeVisible({ timeout: 30_000 });
   await screen.getByRole("button", { name: "Add client" }).click();
   const dialog = byName(page, "part:programs.clients.add");
-  // Each field says whether it is needed.
-  await expect(dialog.getByText("Required")).toHaveCount(1);
-  await expect(dialog.getByText("Optional")).toHaveCount(2);
+  // Only an optional field is marked, and the button is never held back: pressed with no first
+  // name, the field says what it needs (ADR 1317).
+  await expect(dialog.getByText("(optional)")).toHaveCount(2);
   const add = dialog.getByRole("button", { name: "Add client" });
-  await expect(add).toBeDisabled();
+  await add.click();
+  await expect(dialog.getByText("Add a first name")).toBeVisible();
   await dialog.getByLabel(/First name/).fill(first);
   await dialog.getByLabel(/Last name/).fill(last);
   await dialog.getByLabel("Monday").click();

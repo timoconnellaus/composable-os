@@ -137,43 +137,51 @@ test("a coach makes an online program's sales page and sells it on its own", asy
   await expect(line).toContainText("Offered");
 });
 
-test("a coach writes a sales page on a phone, the words and the page one at a time @phone", async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
-  const title = unique("Handstand at home ");
-  const program = await op<{ id: string }>(page.request, "record.create", {
-    object: "programs.program",
-    values: {
-      title,
-      kind: "course",
-      sessionsPerWeek: 1,
-      layout: { weeks: [{ sessions: [{ name: "Wrists", blocks: [] }] }] },
-    },
-  });
-  await op(page.request, "record.publish", { object: "programs.program", id: program.id });
+test(
+  "a coach writes a sales page on a phone, the words and the page one at a time",
+  {
+    tag: "@phone",
+  },
+  async ({ page }, testInfo) => {
+    // The words and the page sit side by side on a desktop: that is the journey above.
+    test.skip(testInfo.project.name !== "phone", "phone width only");
+    test.setTimeout(120_000);
+    const title = unique("Handstand at home ");
+    const program = await op<{ id: string }>(page.request, "record.create", {
+      object: "programs.program",
+      values: {
+        title,
+        kind: "course",
+        sessionsPerWeek: 1,
+        layout: { weeks: [{ sessions: [{ name: "Wrists", blocks: [] }] }] },
+      },
+    });
+    await op(page.request, "record.publish", { object: "programs.program", id: program.id });
 
-  await page.goto(block("programs-builder", "OnlineScreen"));
-  const screen = byName(page, "part:programs.online");
-  await expect(screen.getByRole("heading", { name: "Online" })).toBeVisible({ timeout: 30_000 });
-  await byName(screen, "row:programs.online").filter({ hasText: title }).click();
-  const offered = byName(page, "part:programs.online.offered");
-  await offered.getByRole("button", { name: "Make the sales page" }).click();
+    await page.goto(block("programs-builder", "OnlineScreen"));
+    const screen = byName(page, "part:programs.online");
+    await expect(screen.getByRole("heading", { name: "Online" })).toBeVisible({ timeout: 30_000 });
+    await byName(screen, "row:programs.online").filter({ hasText: title }).click();
+    const offered = byName(page, "part:programs.online.offered");
+    await offered.getByRole("button", { name: "Make the sales page" }).click();
 
-  const sales = byName(page, "part:programs.sales");
-  await expect(sales.getByRole("heading", { name: "Sales page" })).toBeVisible({ timeout: 30_000 });
-  const visitor = byName(sales, "part:programs.sales.page");
-  // One side at a time: the words first, the page behind "Preview".
-  await expect(visitor).toBeHidden();
-  await sales.getByLabel(/Summary/).fill("Hold a handstand against the wall");
-  await sales.getByRole("radio", { name: "Preview" }).click();
-  await expect(visitor).toBeVisible();
-  await expect(visitor).toContainText("Hold a handstand against the wall");
-  await expect(sales.getByLabel(/Summary/)).toBeHidden();
-  // Nothing runs off the side of the screen.
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-    await page.evaluate(() => window.innerWidth),
-  );
-  await sales.getByRole("button", { name: "Done" }).click();
-  await expect(offered).toContainText("Included with memberships", { timeout: 30_000 });
-});
+    const sales = byName(page, "part:programs.sales");
+    await expect(sales.getByRole("heading", { name: "Sales page" })).toBeVisible({
+      timeout: 30_000,
+    });
+    const visitor = byName(sales, "part:programs.sales.page");
+    // One side at a time: the words first, the page behind "Preview".
+    await expect(visitor).toBeHidden();
+    await sales.getByLabel(/Summary/).fill("Hold a handstand against the wall");
+    await sales.getByRole("radio", { name: "Preview" }).click();
+    await expect(visitor).toBeVisible();
+    await expect(visitor).toContainText("Hold a handstand against the wall");
+    await expect(sales.getByLabel(/Summary/)).toBeHidden();
+    // Nothing runs off the side of the screen.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      await page.evaluate(() => window.innerWidth),
+    );
+    await sales.getByRole("button", { name: "Done" }).click();
+    await expect(offered).toContainText("Included with memberships", { timeout: 30_000 });
+  },
+);
