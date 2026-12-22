@@ -33,11 +33,11 @@ Gives the replies from one unmatched number to a person: the reply named and eve
 
 ## text.blanks
 
-The blanks a text to one person may hold about one record (a visit's day, a job's address), as the pack that owns the record declares them, each with what the host would put in for this record and why not when it has nothing. A blank is written in the text in braces by its key ({day of the visit}); pass the same record as about to text.send. The record is read as the caller and must be this person's. An object that declares no blanks answers none. People only. Read-only.
+The blanks a text to one person may hold about one record (a visit's day, a job's address), as the pack that owns the record declares them, each with what the host would put in for this record and why not when it has nothing. A blank is written in the text in braces by its key ({day of the visit}); pass the same record as about to text.send. The record is read as the caller and must be this person's. An object that declares no blanks answers none. For staff who may send texts. People only. Read-only.
 
 |  |  |
 | --- | --- |
-| Permission | `texts:send` |
+| Permission | `texts:read` |
 | Risk | `read` |
 | Audiences | `staff` |
 | Actors | `human` |
