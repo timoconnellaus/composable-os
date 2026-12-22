@@ -294,6 +294,41 @@ describe("what the feed shows (criteria 1 and 3)", () => {
     expect(untyped?.place).toBe(null);
   });
 
+  it("with the organisation's names setting off, every event is a booking at the business (criterion 2)", async () => {
+    const before = await run<{ calendarNames: boolean }>("customer.settings.get", {}, context(admin));
+    expect(before.calendarNames).toBe(true);
+    await run("customer.settings.update", { calendarNames: false }, context(admin));
+    try {
+      const events = await feedOf(member);
+      expect(events.length).toBeGreaterThan(3);
+      for (const event of events) {
+        // A child's first name still tells two children apart; what was booked is not said.
+        expect(event.title).toBe(
+          event.id === ids.child ? "Ava: Booking at Fixture Gym" : "Booking at Fixture Gym",
+        );
+      }
+      const text = JSON.stringify(events);
+      expect(text).not.toContain("Strength");
+      expect(text).not.toContain("Junior swim");
+      // Times and places still show.
+      expect(events.find((e) => e.id === ids.soon)).toMatchObject({
+        place: "Studio A",
+        startsAt: at(2),
+      });
+    } finally {
+      await run("customer.settings.update", { calendarNames: true }, context(admin));
+    }
+    expect((await feedOf(member)).find((e) => e.id === ids.soon)?.title).toBe("Strength");
+  });
+
+  it("only a person who is an admin changes the names setting", async () => {
+    await expect(
+      run("customer.settings.update", { calendarNames: false }, context(admin, { actor: "mcp" })),
+    ).rejects.toThrow();
+    const after = await run<{ calendarNames: boolean }>("customer.settings.get", {}, context(admin));
+    expect(after.calendarNames).toBe(true);
+  });
+
   it("never another customer's: theirs is theirs alone", async () => {
     expect((await feedOf(other)).map((e) => e.id)).toEqual([ids.others]);
   });

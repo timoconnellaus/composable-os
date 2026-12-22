@@ -18,7 +18,8 @@
 // - each record's declared start, end, title and place, read through the seam on every object the
 //   path passes, in the window from 14 days back to 120 days ahead, soonest first, at most 500;
 // - a dependant's event begins with the child's given name ("Ava: Junior swim"); an event with no
-//   title is "Booking at <business>".
+//   title, and every event while the organisation's names setting is off (decision 10's switch,
+//   ./settings.ts), is "Booking at <business>".
 // Nothing else: no other person, no price, no note, no order.
 //
 // Cost: one statement per declaring object (the customer's own live rows of it, joined to what the
@@ -45,6 +46,7 @@ import {
   visibleObject,
   visibleSource,
 } from "../visibility/index.ts";
+import { loadCustomerCalendarNames } from "./settings.ts";
 
 /** The feed's address, before the token. */
 export const CUSTOMER_FEED_PATH_PREFIX = "/api/v1/me/feed/";
@@ -253,8 +255,9 @@ export async function customerFeedEvents(reader: Reader, now: Date): Promise<Cus
   const queries = objects
     .map((object) => ({ object, compiled: entryQuery(reader, object, window) }))
     .filter((q) => q.compiled !== null);
-  const [firstNames, ...results] = await Promise.all([
+  const [firstNames, names, ...results] = await Promise.all([
     dependantFirstNames(reader),
+    loadCustomerCalendarNames(reader.db),
     ...queries.map((q) => q.compiled?.query.execute(reader.db)),
   ]);
   // A child's first name (never blank), so a parent tells two children's events apart.
@@ -275,7 +278,9 @@ export async function customerFeedEvents(reader: Reader, now: Date): Promise<Cus
       // own rows; skip it rather than show it under no name.
       const child = own ? null : firstNames.get(row.owner);
       if (!own && child === undefined) continue;
-      const name = shown(compiled.title.field, row.title) ?? (await fallback());
+      // Names off: what was booked is never in the link, only that something was.
+      const name =
+        (names ? shown(compiled.title.field, row.title) : null) ?? (await fallback());
       out.push({
         object: q.object.name,
         id: row.id,
