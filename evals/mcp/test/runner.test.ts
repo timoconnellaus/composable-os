@@ -21,9 +21,11 @@ const reportsDir = fileURLToPath(new URL("../reports", import.meta.url));
 /** The environment without any model credentials. */
 function withoutCredentials(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const {
-    CLOUDFLARE_ACCOUNT_ID: _a,
-    CLOUDFLARE_API_TOKEN: _t,
-    CF_AI_GATEWAY_ID: _g,
+    AWS_ACCESS_KEY_ID: _a,
+    AWS_SECRET_ACCESS_KEY: _s,
+    AWS_SESSION_TOKEN: _t,
+    COS_AWS_CREDENTIALS_FILE: _f,
+    AI_BEDROCK: _r,
     EVAL_BASE_URL: _b,
     EVAL_API_KEY: _k,
     ...rest
@@ -40,14 +42,14 @@ describe("runner CLI", () => {
     });
     expect(result.status).toBe(2);
     expect(result.stderr).toContain("No model credentials");
-    expect(result.stderr).toContain("CLOUDFLARE_API_TOKEN");
+    expect(result.stderr).toContain("AWS_ACCESS_KEY_ID");
     expect(result.stderr).toContain("No report was written");
     expect(existsSync(reportsDir) ? readdirSync(reportsDir).length : 0).toBe(before);
   });
 
   it("checks credentials without exiting the test process", () => {
     expect(checkCredentials({})).toEqual({ code: 2, message: MISSING_CREDENTIALS_MESSAGE });
-    expect(checkCredentials({ CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_API_TOKEN: " " })).toEqual({
+    expect(checkCredentials({ AWS_ACCESS_KEY_ID: "AKIA", AWS_SECRET_ACCESS_KEY: " " })).toEqual({
       code: 2,
       message: MISSING_CREDENTIALS_MESSAGE,
     });
@@ -55,7 +57,7 @@ describe("runner CLI", () => {
       code: 2,
     });
     expect(
-      checkCredentials({ CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_API_TOKEN: "tok" }),
+      checkCredentials({ AWS_ACCESS_KEY_ID: "AKIA", AWS_SECRET_ACCESS_KEY: "secret" }),
     ).toHaveProperty("provider");
   });
 
@@ -117,7 +119,7 @@ const report: Report = {
   startedAt: "2026-11-04T10:00:00.000Z",
   finishedAt: "2026-11-04T10:05:00.000Z",
   model: "@cf/test/model",
-  provider: "Workers AI",
+  provider: "Amazon Bedrock",
   params: { temperature: 0.2 },
   baseUrl: "http://localhost:5173",
   target: 17,
@@ -137,7 +139,7 @@ describe("report", () => {
   it("renders a table and per-task details", () => {
     const md = renderMarkdown(report);
     expect(md).toContain("**1/2 passed (target ≥17: below)**");
-    expect(md).toContain("- Model: `@cf/test/model` via Workers AI (temperature 0.2)");
+    expect(md).toContain("- Model: `@cf/test/model` via Amazon Bedrock (temperature 0.2)");
     expect(md).toContain(
       "| `create-person` | pass | search_global, call_operation(person.merge) ⏳ |  |",
     );

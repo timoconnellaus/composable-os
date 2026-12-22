@@ -600,7 +600,7 @@ export default defineExtension({
       label: "Visit",
       plural: "Visits",
       icon: "calendar-clock",
-      titleDefault: { from: ["job"], suffix: "visit" },
+      titleDefault: { from: ["job"], suffix: " visit" },
       description:
         "One booked time at a job's site, with its crew. Moving it moves everyone on it; it is " +
         "marked on the way, on site and done by the crew, or cancelled by the office.",

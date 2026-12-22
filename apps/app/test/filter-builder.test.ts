@@ -19,6 +19,7 @@ import {
   newCondition,
   opsForField,
   removeNode,
+  sameFilter,
   toFilter,
   updateNode,
 } from "../src/components/filter-builder/model.ts";
@@ -253,5 +254,23 @@ describe("tree edits", () => {
     );
     expect(changed.op).toBe("eq");
     expect(changed.value).toBe("");
+  });
+});
+
+describe("sameFilter", () => {
+  const vip = { field: "jobTitle", op: "eq" as const, value: "CTO" };
+  const late = { field: "location", op: "is_null" as const };
+
+  it("reads a group of one as its member, so a saved view's condition is not written back", () => {
+    expect(sameFilter(vip, { and: [vip] })).toBe(true);
+    expect(sameFilter({ or: [{ and: [vip] }] }, vip)).toBe(true);
+    // The builder's own round trip of a bare condition is the same filter.
+    expect(sameFilter(vip, toFilter(personObject, fromFilter(personObject, vip)))).toBe(true);
+  });
+
+  it("tells apart filters that select differently", () => {
+    expect(sameFilter(vip, undefined)).toBe(false);
+    expect(sameFilter({ and: [vip, late] }, { or: [vip, late] })).toBe(false);
+    expect(sameFilter(undefined, undefined)).toBe(true);
   });
 });

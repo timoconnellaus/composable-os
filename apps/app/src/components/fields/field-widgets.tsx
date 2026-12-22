@@ -37,7 +37,7 @@ import {
 } from "@composable-os/ui/components/select";
 import { Textarea } from "@composable-os/ui/components/textarea";
 import { countryName } from "@composable-os/ui/lib/places";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouteContext } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { HrefLink } from "#/components/href-link";
@@ -55,6 +55,7 @@ import {
   WEEKDAY_NAMES,
 } from "#/lib/format";
 import { errorMessage, opKey, useOp, useOpMutation } from "#/lib/query";
+import { recordTitle, recordTitleKey } from "#/lib/record-titles";
 import { inputIn, momentFromInput, zoneWords } from "#/lib/record-zone";
 import { richTextSummary } from "#/lib/rich-text-map";
 import type { FieldInfo } from "#/lib/schema";
@@ -116,14 +117,20 @@ function formatNumber(value: number, kind: string): string {
 }
 
 function RecordLink({ object, id, kept }: { object: string; id: string; kept?: string }) {
-  const query = useOp("record.get", { object, id }, { staleTime: 60_000, retry: false });
+  // Read with the other cells' titles in one call (lib/record-titles.ts), not one per row.
+  const query = useQuery({
+    queryKey: recordTitleKey(object, id),
+    queryFn: () => recordTitle(object, id),
+    staleTime: 60_000,
+    retry: false,
+  });
   // Gone (or not this person's to read): its name as it was kept, never its id (U14).
   if (query.error) {
     return <span className="text-muted-foreground">{kept || "No longer here"}</span>;
   }
   return (
     <HrefLink href={recordHref(object, id)} className="hover:underline">
-      {query.data?.title?.trim() || kept || ""}
+      {query.data?.trim() || kept || ""}
     </HrefLink>
   );
 }
