@@ -3658,7 +3658,10 @@ A piece of work for a customer, or an internal project (`jobs.job`), moving thro
 its pipeline (seeded Trades and Projects). Charged at a **fixed price** (its accepted estimate and
 approved variations) or by **time and materials** (the labour and materials used). Its
 **accepted**, **signed off** and **invoiced** facts are the host's: the Accepted, Signed off and
-Invoiced stages need them, and only the act they record sets them (ADR 0750). A plain project is a
+Invoiced stages need them, and only the act they record sets them (ADR 0750). A trade's job also
+says how it is priced, one of three ways (the call-out fee then by the hour, its type of work's
+fixed price, or a quote first; ADR 1383), and may be marked urgent, which puts it first in its
+group in a list. A plain project is a
 job with no site or visits. Not an **agent**'s job (`core_agent_job` in code).
 _Avoid_: ticket, work order, project record (say job)
 

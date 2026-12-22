@@ -126693,6 +126693,7 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
@@ -126767,6 +126768,7 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
@@ -126894,6 +126896,7 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
@@ -126969,6 +126972,7 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
@@ -127053,6 +127057,7 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
@@ -127256,6 +127261,7 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
@@ -127445,6 +127451,7 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
@@ -127498,6 +127505,7 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
@@ -127573,6 +127581,7 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
@@ -127767,6 +127776,7 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
@@ -127863,6 +127873,29 @@
               "fixed",
               "time_and_materials"
             ]
+          },
+          "workTypeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The type of work (a visit type): it gives the way the job is priced"
+          },
+          "pricing": {
+            "type": "string",
+            "enum": [
+              "callout",
+              "fixed",
+              "quote"
+            ],
+            "description": "The way this job is priced, where it is not the type of work's own"
+          },
+          "outOfHours": {
+            "type": "boolean",
+            "description": "The work is done out of hours"
+          },
+          "urgent": {
+            "type": "boolean",
+            "description": "First in its group in every list of jobs"
           },
           "description": {
             "type": "string",
@@ -127963,6 +127996,7 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
@@ -128017,6 +128051,176 @@
           "contentType",
           "csv",
           "lines",
+          "truncated"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.jobPrice",
+      "description": "What a job comes to so far, by the way it is priced. Call-out then by the hour: its labour and material lines, with the call-out fee and the minutes of labour it includes. Fixed price and quote first: its estimate and variation lines, with the price list's price for its type of work. Agreed is what is approved or billed, draft what is not yet approved; unpriced counts lines with no price (a material the crew recorded). Amounts are integers in minor units (cents), before tax. At most 200 lines counted. Read-only. (Extension tool from Jobs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "pricing": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "callout",
+                  "fixed",
+                  "quote"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "billing": {
+            "type": "string",
+            "enum": [
+              "fixed",
+              "time_and_materials"
+            ]
+          },
+          "outOfHours": {
+            "type": "boolean"
+          },
+          "callOut": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "fee": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "includesMinutes": {
+                    "type": "number"
+                  },
+                  "outOfHours": {
+                    "type": "boolean"
+                  },
+                  "lineId": {
+                    "description": "The job's call-out line, once priceJob wrote it",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "fee",
+                  "includesMinutes",
+                  "outOfHours",
+                  "lineId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fixed": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "priceList": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The type of work's price, if it has one"
+                  },
+                  "lineId": {
+                    "description": "The job's fixed price line, once written",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "priceList",
+                  "lineId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agreed": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "draft": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "total": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Agreed and draft together"
+          },
+          "unpriced": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "jobId",
+          "pricing",
+          "billing",
+          "outOfHours",
+          "callOut",
+          "fixed",
+          "agreed",
+          "draft",
+          "total",
+          "unpriced",
           "truncated"
         ],
         "additionalProperties": false
@@ -128099,6 +128303,35 @@
               "string",
               "null"
             ]
+          },
+          "pricing": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "callout",
+                  "fixed",
+                  "quote"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The way it is priced, where one is set"
+          },
+          "workType": {
+            "description": "Its type of work (a visit type's id)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outOfHours": {
+            "type": "boolean"
+          },
+          "urgent": {
+            "type": "boolean"
           },
           "site": {
             "anyOf": [
@@ -128344,6 +128577,10 @@
           "organisation",
           "owner",
           "billing",
+          "pricing",
+          "workType",
+          "outOfHours",
+          "urgent",
           "site",
           "acceptedAt",
           "acceptedBy",
@@ -128405,6 +128642,7 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
@@ -128458,6 +128696,7 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
@@ -128511,6 +128750,7 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
@@ -128564,6 +128804,7 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
@@ -128680,6 +128921,7 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
@@ -129073,11 +129315,15 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "urgent": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
                         "id",
-                        "title"
+                        "title",
+                        "urgent"
                       ],
                       "additionalProperties": false
                     },
@@ -129202,6 +129448,104 @@
       "pack": "jobs"
     },
     {
+      "name": "x.jobs.priceJob",
+      "description": "Writes a job's starting price from the way it is priced, as one draft line. Call-out then by the hour: the business's call-out fee (the out-of-hours one for a job out of hours), as a labour line that says what it includes. Fixed price: the type of work's price from the price list, or the amount given for this job, as an estimate line; refused (fixed_price_needed) where there is neither. Quote first: nothing is written, since the quote carries the price. A job has one such line: sent again, this answers the one it has. The amount is an integer in minor units (cents), before tax. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000000,
+            "description": "A fixed price for this job alone, in the base currency before tax"
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "pricing": {
+            "type": "string",
+            "enum": [
+              "callout",
+              "fixed",
+              "quote"
+            ]
+          },
+          "lineId": {
+            "description": "The line holding the price; null where none is",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "existing": {
+            "type": "boolean",
+            "description": "True when the job already had the line"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "includesMinutes": {
+            "description": "The minutes of labour a call-out includes; null for the other ways",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "outOfHours": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "jobId",
+          "pricing",
+          "lineId",
+          "existing",
+          "amount",
+          "includesMinutes",
+          "outOfHours"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobSummary",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
+      ],
+      "pack": "jobs"
+    },
+    {
       "name": "x.jobs.proposeVariation",
       "description": "Proposes extra work on a job (a variation): what, why and who asked, with its lines (what and how many; the office prices them). It is approved before the work is done. By someone with a place on the job, or the office. Pass requestId to make it safe to send again. (Extension tool from Jobs 0.1.0.)",
       "risk": "write",
@@ -129304,6 +129648,7 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
@@ -129393,6 +129738,7 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
@@ -129441,6 +129787,103 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobSummary",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
+      ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.setPricing",
+      "description": "Says how a job is priced: by the call-out fee then the hourly rate, at its type of work's fixed price, or by a quote first. Naming a type of work takes that type's own way unless another is named; out of hours takes the out-of-hours call-out where the business has one. Keeps how the job is charged in step (call-out: time and materials; fixed price and quote: fixed). Refused once the customer has accepted the work. Writes no price and shows none: priceJob does that. Safe to send again. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "workTypeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The type of work (a visit type)"
+          },
+          "pricing": {
+            "type": "string",
+            "enum": [
+              "callout",
+              "fixed",
+              "quote"
+            ]
+          },
+          "outOfHours": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "pricing": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "callout",
+                  "fixed",
+                  "quote"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "billing": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outOfHours": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "jobId",
+          "pricing",
+          "billing",
+          "workType",
+          "outOfHours"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
@@ -129495,6 +129938,7 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
@@ -129545,6 +129989,7 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
@@ -129978,6 +130423,7 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
@@ -130046,6 +130492,7 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
@@ -130103,6 +130550,7 @@
       },
       "invalidates": [
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",

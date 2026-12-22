@@ -256,7 +256,7 @@ step 14's invoice (S6), step 15 (S8), step 17 (S4), step 18 (Pipelines for any p
 boards agreed).
 
 Numbers, as the session landing the Mac's branches set them (2026-12-22): this branch holds ADRs
-1380 to 1389 (1380, 1381 and 1382 are written) and migrations 1960 to 1969 (none written; the gym
+1380 to 1389 (1380 to 1383 are written) and migrations 1960 to 1969 (none written; the gym
 line keeps 1910 to 1929). A cloud builder takes ADRs from 1400 and stage numbers from 120. The
 panel beside a page and the weekly hours editor reach `main` by pull request 964: take `main` in
 to use them, and copy neither from a gym branch.
@@ -332,6 +332,21 @@ Reversible choices, made by the builder. A product choice that is the owner's is
 - **Money on the settings page is picked from amounts in steps**, because the Set-up page pattern
   has a pick and a switch and no typed amount. A typed amount is a change to the shared part, for
   the owner's review of the screen.
+- **A job's way to price decides how it is charged** (ADR 1383). Call-out then by the hour is
+  time and materials; a fixed price and a quote are fixed price. The way is not changed once the
+  customer has accepted the job.
+- **A call-out is a labour line, and a fixed price an estimate line**, each written once for a job
+  by `priceJob`. A business with no call-out fee set gets no line. A fixed price given for one
+  job does not change the price list.
+- **Saying how a job is priced is for anyone who manages jobs; writing and reading the price is
+  for those who see prices.** An office member without prices picks "Fixed price" and someone who
+  sees prices writes the line. If the office should always write it, `priceJob` moves to
+  everyone who manages jobs, and they then see that one price.
+- **Out of hours is ticked on the job.** It is not worked out from the booked time, because a job
+  is priced before it is booked and Jobs keeps no list of public holidays.
+- **The call-out's included minutes cover the job once**, not each visit.
+- **Urgent changes the order of a list and nothing else**: no price, no text and no alert follows
+  from it.
 
 ## Pick-up note (2026-12-22, evening)
 
@@ -362,6 +377,24 @@ Where the branch stands, for whoever builds next.
   `timoconnellaus/tradies-held-settings-page` (not pushed). It is reworked onto a product's
   words before it is used.
 
+### Step 2, from the cloud builder (J1, branch `cloud/j1-job-pricing`)
+
+- **Built and tested:** the rules of pricing a job three ways and of urgent (ADR 1383). The
+  names quotes (step 5) and time on a job (step 10) build on are in `packs/jobs/pricing.ts` and
+  the section "How a job is priced" of `tools.ts`.
+- **Next for step 2, on this Mac, since each is a screen:** Price and Urgent on the new job form
+  (mock-up "New customer job, with the three ways to price it"), with "Fixed price" asking for an
+  amount when `priceJob` answers `fixed_price_needed`; a row's price words (`pricingWords`, then
+  `jobPrice` for someone who sees prices); "Urgent" in red on a row, on the schedule and on the
+  phone (`urgent` is on `workOrderOf`, `jobSummary` and each visit of `myVisits`). The hooks for
+  `setPricing`, `priceJob` and `jobPrice` are not in `client/index.ts` yet.
+- **For step 10:** take the call-out's included minutes off the job's labour once
+  (`chargeableMinutes`), and use `outOfHoursAt` with the visit's time to pick the rate.
+- **Left for the platform:** the general board and tables sort by one field, so they show Urgent
+  as a column and do not put it first.
+- **Redrawn in the cloud:** the Jobs blocks' docs pictures, because the pack's client changed.
+  They differ from this Mac's by a pixel or two in a hundred; redraw them here if that matters.
+
 ## Acceptance criteria
 
 Written for each step when it is started, in its Status bullet's words and its tests.
@@ -370,7 +403,7 @@ Written for each step when it is started, in its Status bullet's words and its t
 
 - **Step 1** — in progress — branch `timoconnellaus/tradies-build` — The trade's settings. Built: the settings (`packs/jobs/settings.ts`), the price list's fields on a visit type (`pricing`, `doneBy`), the fixed price record (`jobs.price`) and its tab on a type of work, the trades and their starter lists as data (`packs/jobs/trades.ts`), the client's reads (`packs/jobs/client/settings.ts`, the settings, rates and fixed price hooks). Tests: `packs/jobs/test/trades.test.ts`. Not built: the Jobs settings page, which waits for a product's words
 
-- **Step 2** — not built — needs: step 1 — Ways to price, and urgent
+- **Step 2** — in progress — branch `timoconnellaus/tradies-build` — Ways to price, and urgent. Built (ADR 1383): the job's `pricing`, `workType`, `outOfHours` and `urgent`; `enquire` taking them; `setPricing`, `priceJob` and `jobPrice`; the sums (`packs/jobs/pricing.ts`); urgent first in the work orders list's groups and on the crew's day (`myVisits`). Tests: `packs/jobs/test/pricing.test.ts`. Not built: the screens that show it (the new job form's Price and Urgent, a row's price words, Urgent on the schedule and the phone), and urgent first on the general board and tables, which sort by one field
 
 - **Step 3** — in progress — branch `timoconnellaus/tradies-build` — Work orders. Built, the rules (ADR 1382): the work order beside its job (`jobs.order`: the ordering business's number, its spending limit, how it came), `enquire` taking one, the client's reads (`ordersByJob`, `useOrders`), and the limit and number on each row of the work orders list. Tests: `packs/jobs/test/orders.test.ts`. Not built: typing one in (its form waits for the shared name part and the side panel), the six groups by what a job is waiting on (they need quotes, step 5, and what was texted, step 4; the list groups by stage until then), search and one business's orders only
 

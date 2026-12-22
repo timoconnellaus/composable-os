@@ -6274,6 +6274,45 @@
         "required": true,
         "type": "select"
       },
+      "pricing": {
+        "description": "The call-out fee then the hourly rate, the type of work's fixed price, or a quote first. Starts as the type of work's own way; the office changes it on one job with setPricing.",
+        "label": "Priced by",
+        "options": [
+          {
+            "label": "Call-out, then by the hour",
+            "value": "callout"
+          },
+          {
+            "label": "Fixed price",
+            "value": "fixed"
+          },
+          {
+            "label": "Quote first",
+            "value": "quote"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "workType": {
+        "description": "What the job is, from the price list: it gives the way the job is priced and, at a fixed price, the price. Set by enquire and setPricing.",
+        "label": "Type of work",
+        "readOnly": true,
+        "to": "jobs.visittype",
+        "type": "relation"
+      },
+      "outOfHours": {
+        "description": "The work is done out of hours: its call-out is the out-of-hours one where the business has out-of-hours prices. Set by enquire and setPricing.",
+        "label": "Out of hours",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "urgent": {
+        "default": false,
+        "description": "First in its group in every list of jobs, and marked for the crew. The office sets it when the job is taken or at any time after.",
+        "label": "Urgent",
+        "type": "boolean"
+      },
       "defaultRate": {
         "description": "The charge-out rate its labour is priced at unless changed.",
         "label": "Default rate",

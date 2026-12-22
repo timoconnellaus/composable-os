@@ -383,6 +383,8 @@
         "x.jobs.approveLine",
         "x.jobs.editLine",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.priceJob",
         "x.jobs.unbilled",
         "x.jobs.voidLine"
       ]

@@ -56,6 +56,7 @@ import {
   enquire,
   exportUnbilled,
   JOB,
+  jobPrice,
   jobSummary,
   LINE,
   markDone,
@@ -69,10 +70,12 @@ import {
   PLACE,
   PRICE,
   PRICES,
+  priceJob,
   proposeVariation,
   recordAcceptance,
   removeCrew,
   SITE,
+  setPricing,
   startApproval,
   startSignOff,
   unbilled,
@@ -246,20 +249,20 @@ const setup = adoptAlongside(staged, {
     board: {
       key: "jobsBoard",
       label: "Jobs board",
-      cardFields: ["customer", "site", "owner", "billing"],
+      cardFields: ["customer", "site", "owner", "billing", "urgent"],
       sort: { field: "updatedAt", direction: "desc" },
     },
     open: {
       key: "openJobs",
       label: "Open jobs",
       sort: { field: "updatedAt", direction: "desc" },
-      columns: ["title", "stage", "customer", "site", "owner", "billing"],
+      columns: ["title", "urgent", "stage", "customer", "site", "owner", "billing"],
     },
     mine: {
       key: "myJobs",
       label: "My jobs",
       sort: { field: "updatedAt", direction: "desc" },
-      columns: ["title", "stage", "customer", "site", "billing"],
+      columns: ["title", "urgent", "stage", "customer", "site", "billing"],
     },
   },
 });
@@ -285,6 +288,8 @@ export default defineExtension({
       "agreement.record.acceptances",
       // The client's name and phone on the crew's day (myVisits).
       "record.contacts",
+      // The call-out fee and what it includes (priceJob, jobPrice), from Jobs' own settings.
+      "extensionSettings.list",
     ],
     modules: ["ops"],
   },
@@ -405,6 +410,49 @@ export default defineExtension({
             { value: "time_and_materials", label: "Time and materials" },
           ],
         },
+        // How the job is priced (stage 104 step 2). Set by enquire and setPricing, which keep
+        // `billing` in step with it (pricing.ts, BILLING_OF): call-out then by the hour is time
+        // and materials, a fixed price and a quote are fixed. Empty on a plain project and on a
+        // job made before this field, which `billing` alone describes.
+        pricing: {
+          type: "select",
+          label: "Priced by",
+          readOnly: true,
+          description:
+            "The call-out fee then the hourly rate, the type of work's fixed price, or a quote " +
+            "first. Starts as the type of work's own way; the office changes it on one job " +
+            "with setPricing.",
+          options: [
+            { value: "callout", label: "Call-out, then by the hour" },
+            { value: "fixed", label: "Fixed price" },
+            { value: "quote", label: "Quote first" },
+          ],
+        },
+        workType: {
+          type: "relation",
+          label: "Type of work",
+          to: "jobs.visittype",
+          readOnly: true,
+          description:
+            "What the job is, from the price list: it gives the way the job is priced and, at " +
+            "a fixed price, the price. Set by enquire and setPricing.",
+        },
+        outOfHours: {
+          type: "boolean",
+          label: "Out of hours",
+          readOnly: true,
+          description:
+            "The work is done out of hours: its call-out is the out-of-hours one where the " +
+            "business has out-of-hours prices. Set by enquire and setPricing.",
+        },
+        urgent: {
+          type: "boolean",
+          label: "Urgent",
+          default: false,
+          description:
+            "First in its group in every list of jobs, and marked for the crew. The office " +
+            "sets it when the job is taken or at any time after.",
+        },
         defaultRate: {
           type: "relation",
           label: "Default rate",
@@ -473,6 +521,10 @@ export default defineExtension({
         "stage",
         "status",
         "billing",
+        "pricing",
+        "workType",
+        "outOfHours",
+        "urgent",
         "defaultRate",
         "owner",
         "description",
@@ -1366,6 +1418,9 @@ export default defineExtension({
     editLine,
     approveLine,
     voidLine,
+    setPricing,
+    priceJob,
+    jobPrice,
     proposeVariation,
     approveVariation,
     declineVariation,

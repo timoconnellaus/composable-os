@@ -24,6 +24,20 @@
 // Not here yet: clocking in and out, and labour lines from approved time (stage 58 step 7); the
 // customer's link and My account (step 6).
 import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
+import {
+  BILLING_OF,
+  type Billing,
+  CALL_OUT_ITEM,
+  callOutOf,
+  callOutWords,
+  FIXED_PRICE_ITEM,
+  jobSums,
+  minor,
+  PRICING,
+  type Pricing,
+  pricingOf,
+} from "./pricing.ts";
+import { SETTINGS } from "./settings.ts";
 
 export const JOB = "jobs.job";
 export const SITE = "jobs.site";
@@ -177,6 +191,15 @@ export const enquire = defineTool({
     site: siteInput.optional().describe("A new site, when siteId is not given"),
     pipelineId: id.optional(),
     billing: z.enum(["fixed", "time_and_materials"]).optional(),
+    workTypeId: id
+      .optional()
+      .describe("The type of work (a visit type): it gives the way the job is priced"),
+    pricing: z
+      .enum(PRICING)
+      .optional()
+      .describe("The way this job is priced, where it is not the type of work's own"),
+    outOfHours: z.boolean().optional().describe("The work is done out of hours"),
+    urgent: z.boolean().optional().describe("First in its group in every list of jobs"),
     description: z.string().trim().max(5000).optional(),
     order: z
       .object({
@@ -256,6 +279,14 @@ export const enquire = defineTool({
       const found = await byKey(ctx, JOB, key);
       if (found) return done(found, true);
     }
+    // Before anything is made: a way to price and a billing basis that disagree make nothing.
+    const priced = await pricedAs(ctx, input, null);
+    if (priced.pricing && input.billing && input.billing !== priced.billing) {
+      throw new OpsCallError(
+        "invalid_input",
+        `A job priced by ${priced.pricing} is charged as ${priced.billing}: leave billing out`,
+      );
+    }
     let siteId = input.siteId ?? null;
     if (input.site) {
       const site = await ctx.ops.call<HostRecord>("record.create", {
@@ -280,6 +311,8 @@ export const enquire = defineTool({
           ...(siteId ? { site: siteId } : {}),
           ...(input.pipelineId ? { pipeline: input.pipelineId } : {}),
           ...(input.billing ? { billing: input.billing } : {}),
+          ...priced.values,
+          ...(input.urgent ? { urgent: true } : {}),
           ...(input.description ? { description: input.description } : {}),
           ...(key ? { requestKey: key } : {}),
         },
@@ -336,6 +369,10 @@ export const jobSummary = defineTool({
     organisation: z.string().nullable(),
     owner: z.string().nullable(),
     billing: z.string().nullable(),
+    pricing: z.enum(PRICING).nullable().describe("The way it is priced, where one is set"),
+    workType: z.string().nullable().describe("Its type of work (a visit type's id)"),
+    outOfHours: z.boolean(),
+    urgent: z.boolean(),
     site: z
       .object({
         id: z.string(),
@@ -407,6 +444,10 @@ export const jobSummary = defineTool({
       organisation: text(v.organisation),
       owner: text(v.owner),
       billing: text(v.billing),
+      pricing: pricingOf(v.pricing),
+      workType: text(v.workType),
+      outOfHours: v.outOfHours === true,
+      urgent: v.urgent === true,
       site: site ? siteOut(site) : null,
       acceptedAt: text(v.acceptedAt),
       acceptedBy: text(v.acceptedBy),
@@ -1113,7 +1154,7 @@ const myVisitOut = visitOut.extend({
   placeId: z.string(),
   lead: z.boolean(),
   crewNotes: z.string().nullable(),
-  job: z.object({ id: z.string(), title: z.string().nullable() }).nullable(),
+  job: z.object({ id: z.string(), title: z.string().nullable(), urgent: z.boolean() }).nullable(),
   client: clientOut.describe(
     "Who lets the crew in: the job's tenant, else its customer; name and phone only",
   ),
@@ -1209,7 +1250,9 @@ export const myVisits = defineTool({
         placeId: p.id,
         lead: p.values.lead === true,
         crewNotes: text(visit.values.crewNotes),
-        job: job ? { id: job.id, title: text(job.values.title) } : null,
+        job: job
+          ? { id: job.id, title: text(job.values.title), urgent: job.values.urgent === true }
+          : null,
         site: site ? siteOut(site) : null,
         client: job ? (clients.get(job.id) ?? null) : null,
       });
@@ -1571,6 +1614,348 @@ export const voidLine = defineTool({
         values: { state: "void", voidReason: "voided" },
       }),
     );
+  },
+});
+
+// --- How a job is priced (stage 104 step 2) ------------------------------------------------------
+// The three ways: the call-out fee then by the hour, the type of work's fixed price, or a quote
+// first. The way is a fact of the job that anyone who manages jobs sets; the money is written and
+// read only by those who see prices. Every sum is pricing.ts's, so that time on a job and quotes
+// work a price out the same way.
+
+/** Jobs' settings as they stand: what the business saved over each setting's default. */
+async function settingsOf(ctx: ExtensionContext): Promise<Record<string, unknown>> {
+  const answer = await ctx.ops.call<{
+    items: { extension?: string; values?: Record<string, unknown> }[];
+  }>("extensionSettings.list", { extension: "jobs" });
+  const stored =
+    (answer.items.find((i) => i.extension === "jobs") ?? answer.items[0])?.values ?? {};
+  const out: Record<string, unknown> = {};
+  for (const [name, spec] of Object.entries(SETTINGS)) {
+    const fallback = "default" in spec ? spec.default : null;
+    out[name] = stored[name] ?? fallback;
+  }
+  return out;
+}
+
+/**
+ * The way a job is priced from what was asked: the way named, else the named type of work's own,
+ * else the job's as it stands. Answers the job values to write, with `billing` kept in step.
+ */
+async function pricedAs(
+  ctx: ExtensionContext,
+  input: { workTypeId?: string; pricing?: Pricing; outOfHours?: boolean },
+  job: HostRecord | null,
+): Promise<{ pricing: Pricing | null; billing: Billing | null; values: Record<string, unknown> }> {
+  const type = input.workTypeId ? await get(ctx, VISIT_TYPE, input.workTypeId) : null;
+  const pricing =
+    input.pricing ??
+    (type
+      ? (pricingOf(type.values.pricing) ?? "callout")
+      : job
+        ? pricingOf(job.values.pricing)
+        : null);
+  const billing = pricing ? BILLING_OF[pricing] : null;
+  return {
+    pricing,
+    billing,
+    values: {
+      ...(pricing ? { pricing, billing } : {}),
+      ...(type ? { workType: type.id } : {}),
+      ...(input.outOfHours !== undefined ? { outOfHours: input.outOfHours } : {}),
+    },
+  };
+}
+
+const LINE_LIVE = ["draft", "approved", "billed"] as const;
+
+/** The job's live call-out or fixed price line, or null. */
+async function priceLine(ctx: ExtensionContext, jobId: string, item: string) {
+  const page = await ctx.ops.call<Page>("record.list", {
+    object: LINE,
+    filter: {
+      and: [
+        { field: "job", op: "eq", value: jobId },
+        { field: "itemCode", op: "eq", value: item },
+        { field: "state", op: "in", value: LINE_LIVE },
+      ],
+    },
+    limit: 1,
+  });
+  return page.items[0] ?? null;
+}
+
+/** The price list's fixed price for a type of work, or null where it has none. */
+async function listPrice(ctx: ExtensionContext, workTypeId: string | null) {
+  if (!workTypeId) return null;
+  const page = await ctx.ops.call<Page>("record.list", {
+    object: PRICE,
+    filter: { field: "visitType", op: "eq", value: workTypeId },
+    limit: 1,
+  });
+  return num(page.items[0]?.values.amount);
+}
+
+const pricingOut = z.object({
+  jobId: z.string(),
+  pricing: z.enum(PRICING).nullable(),
+  billing: z.string().nullable(),
+  workType: z.string().nullable(),
+  outOfHours: z.boolean(),
+});
+
+export const setPricing = defineTool({
+  description:
+    "Says how a job is priced: by the call-out fee then the hourly rate, at its type of work's " +
+    "fixed price, or by a quote first. Naming a type of work takes that type's own way unless " +
+    "another is named; out of hours takes the out-of-hours call-out where the business has " +
+    "one. Keeps how the job is charged in step (call-out: time and materials; fixed price and " +
+    "quote: fixed). Refused once the customer has accepted the work. Writes no price and " +
+    "shows none: priceJob does that. Safe to send again.",
+  input: z.object({
+    jobId: id,
+    workTypeId: id.optional().describe("The type of work (a visit type)"),
+    pricing: z.enum(PRICING).optional(),
+    outOfHours: z.boolean().optional(),
+  }),
+  output: pricingOut,
+  risk: "write",
+  permission: MANAGE,
+  async handler(input, ctx) {
+    staffOf(ctx);
+    const job = await get(ctx, JOB, input.jobId);
+    const priced = await pricedAs(ctx, input, job);
+    if (!priced.pricing) {
+      throw new OpsCallError("invalid_input", "Name a way to price the job, or its type of work");
+    }
+    const changes = Object.fromEntries(
+      Object.entries(priced.values).filter(([name, value]) => (job.values[name] ?? null) !== value),
+    );
+    if (
+      text(job.values.acceptedAt) &&
+      (Object.hasOwn(changes, "pricing") || Object.hasOwn(changes, "billing"))
+    ) {
+      throw refuse(
+        "accepted",
+        "The customer has accepted this job, so the way it is priced stays. Extra work is a variation.",
+      );
+    }
+    const now = Object.keys(changes).length
+      ? await ctx.ops.call<HostRecord>("record.update", {
+          object: JOB,
+          id: job.id,
+          values: changes,
+        })
+      : job;
+    return {
+      jobId: job.id,
+      pricing: pricingOf(now.values.pricing),
+      billing: text(now.values.billing),
+      workType: text(now.values.workType),
+      outOfHours: now.values.outOfHours === true,
+    };
+  },
+});
+
+export const priceJob = defineTool({
+  description:
+    "Writes a job's starting price from the way it is priced, as one draft line. Call-out then " +
+    "by the hour: the business's call-out fee (the out-of-hours one for a job out of hours), " +
+    "as a labour line that says what it includes. Fixed price: the type of work's price from " +
+    "the price list, or the amount given for this job, as an estimate line; refused " +
+    "(fixed_price_needed) where there is neither. Quote first: nothing is written, since the " +
+    "quote carries the price. A job has one such line: sent again, this answers the one it " +
+    "has. The amount is an integer in minor units (cents), before tax.",
+  input: z.object({
+    jobId: id,
+    amount: money
+      .optional()
+      .describe("A fixed price for this job alone, in the base currency before tax"),
+  }),
+  output: z.object({
+    jobId: z.string(),
+    pricing: z.enum(PRICING),
+    lineId: z.string().nullable().describe("The line holding the price; null where none is"),
+    existing: z.boolean().describe("True when the job already had the line"),
+    amount: z.number().int().nullable(),
+    includesMinutes: z
+      .number()
+      .nullable()
+      .describe("The minutes of labour a call-out includes; null for the other ways"),
+    outOfHours: z.boolean(),
+  }),
+  risk: "write",
+  permission: PRICES,
+  async handler(input, ctx) {
+    const caller = staffOf(ctx);
+    const job = await get(ctx, JOB, input.jobId);
+    const pricing = pricingOf(job.values.pricing);
+    if (!pricing) {
+      throw refuse("not_priced", "Say how this job is priced first (setPricing).");
+    }
+    const base = { jobId: job.id, pricing, outOfHours: job.values.outOfHours === true };
+    if (pricing === "quote") {
+      return { ...base, lineId: null, existing: false, amount: null, includesMinutes: null };
+    }
+    const item = pricing === "fixed" ? FIXED_PRICE_ITEM : CALL_OUT_ITEM;
+    const callOut =
+      pricing === "callout" ? callOutOf(await settingsOf(ctx), base.outOfHours) : null;
+    const includesMinutes = callOut ? callOut.includesMinutes : null;
+    const had = await priceLine(ctx, job.id, item);
+    if (had) {
+      return {
+        ...base,
+        outOfHours: callOut ? callOut.outOfHours : base.outOfHours,
+        lineId: had.id,
+        existing: true,
+        amount: minor((num(had.values.quantity) ?? 0) * (num(had.values.unitPrice) ?? 0)),
+        includesMinutes,
+      };
+    }
+    const workTypeId = text(job.values.workType);
+    let description: string;
+    let unitPrice: number;
+    if (callOut) {
+      // A business that charges no call-out has no line to write.
+      if (callOut.fee <= 0) {
+        return {
+          ...base,
+          outOfHours: callOut.outOfHours,
+          lineId: null,
+          existing: false,
+          amount: 0,
+          includesMinutes,
+        };
+      }
+      description = callOutWords(callOut);
+      unitPrice = callOut.fee;
+    } else {
+      const listed = input.amount ?? (await listPrice(ctx, workTypeId));
+      if (listed === null) {
+        throw refuse(
+          "fixed_price_needed",
+          "This type of work has no fixed price yet. Give the price for this job.",
+        );
+      }
+      const type = workTypeId ? await get(ctx, VISIT_TYPE, workTypeId) : null;
+      description = text(type?.values.name) ?? text(job.values.title) ?? "Fixed price";
+      unitPrice = listed;
+    }
+    // The key holds a job to one such line; a line voided or replaced since keeps the key, and
+    // the look-up above is then what finds the live one.
+    const key = `price:${job.id}:${pricing}`;
+    const made = await makeLine(ctx, (await byKey(ctx, LINE, key)) ? null : key, {
+      job: job.id,
+      kind: callOut ? "labour" : "estimate",
+      description,
+      quantity: 1,
+      unit: "each",
+      unitPrice,
+      itemCode: item,
+      recordedBy: caller.userId,
+      recordedByName: caller.name,
+    });
+    return {
+      ...base,
+      outOfHours: callOut ? callOut.outOfHours : base.outOfHours,
+      lineId: made.lineId,
+      existing: made.existing,
+      amount: minor(unitPrice),
+      includesMinutes,
+    };
+  },
+});
+
+/** The most lines a job's price counts: the most one record.list answers. */
+export const PRICE_LINES_LIMIT = 200;
+
+export const jobPrice = defineTool({
+  description:
+    "What a job comes to so far, by the way it is priced. Call-out then by the hour: its " +
+    "labour and material lines, with the call-out fee and the minutes of labour it includes. " +
+    "Fixed price and quote first: its estimate and variation lines, with the price list's " +
+    "price for its type of work. Agreed is what is approved or billed, draft what is not yet " +
+    "approved; unpriced counts lines with no price (a material the crew recorded). Amounts " +
+    "are integers in minor units (cents), before tax. At most 200 lines counted. Read-only.",
+  input: z.object({ jobId: id }),
+  output: z.object({
+    jobId: z.string(),
+    pricing: z.enum(PRICING).nullable(),
+    billing: z.enum(["fixed", "time_and_materials"]),
+    outOfHours: z.boolean(),
+    callOut: z
+      .object({
+        fee: z.number().int(),
+        includesMinutes: z.number(),
+        outOfHours: z.boolean(),
+        lineId: z.string().nullable().describe("The job's call-out line, once priceJob wrote it"),
+      })
+      .nullable(),
+    fixed: z
+      .object({
+        priceList: z.number().int().nullable().describe("The type of work's price, if it has one"),
+        lineId: z.string().nullable().describe("The job's fixed price line, once written"),
+      })
+      .nullable(),
+    agreed: z.number().int(),
+    draft: z.number().int(),
+    total: z.number().int().describe("Agreed and draft together"),
+    unpriced: z.number().int(),
+    truncated: z.boolean(),
+  }),
+  risk: "read",
+  permission: PRICES,
+  async handler(input, ctx) {
+    staffOf(ctx);
+    const job = await get(ctx, JOB, input.jobId);
+    const pricing = pricingOf(job.values.pricing);
+    const billing: Billing =
+      text(job.values.billing) === "time_and_materials" ? "time_and_materials" : "fixed";
+    const outOfHours = job.values.outOfHours === true;
+    const lines = await ctx.ops.call<Page>("record.list", {
+      object: LINE,
+      filter: { field: "job", op: "eq", value: job.id },
+      sort: { field: "createdAt", direction: "asc" },
+      limit: PRICE_LINES_LIMIT,
+    });
+    const counted = lines.items.slice(0, PRICE_LINES_LIMIT);
+    const live = (item: string) =>
+      counted.find((l) => text(l.values.itemCode) === item && text(l.values.state) !== "void")
+        ?.id ?? null;
+    const sums = jobSums(
+      billing,
+      counted.map((l) => ({
+        kind: l.values.kind,
+        state: l.values.state,
+        quantity: l.values.quantity,
+        unitPrice: l.values.unitPrice,
+      })),
+    );
+    const callOut = pricing === "callout" ? callOutOf(await settingsOf(ctx), outOfHours) : null;
+    const listed = pricing === "fixed" ? await listPrice(ctx, text(job.values.workType)) : null;
+    return {
+      jobId: job.id,
+      pricing,
+      billing,
+      outOfHours,
+      callOut: callOut
+        ? {
+            fee: minor(callOut.fee),
+            includesMinutes: callOut.includesMinutes,
+            outOfHours: callOut.outOfHours,
+            lineId: live(CALL_OUT_ITEM),
+          }
+        : null,
+      fixed:
+        pricing === "fixed"
+          ? { priceList: listed === null ? null : minor(listed), lineId: live(FIXED_PRICE_ITEM) }
+          : null,
+      agreed: sums.agreed,
+      draft: sums.draft,
+      total: sums.agreed + sums.draft,
+      unpriced: sums.unpriced,
+      truncated: Boolean(lines.nextCursor),
+    };
   },
 });
 
