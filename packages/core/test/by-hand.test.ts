@@ -42,6 +42,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "jobs.job": {
     none: "taken with the enquire tool, which opens it at its pipeline's first stage and makes its site",
   },
+  "jobs.labourtime": { none: "made by draftLabour, one for each time entry on a labour line" },
   "jobs.line": {
     none: "recorded with addLine or addMaterial: only the tools write its words and numbers",
   },

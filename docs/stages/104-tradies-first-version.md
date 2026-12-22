@@ -431,7 +431,7 @@ Written for each step when it is started, in its Status bullet's words and its t
 
 - **Step 9** — not built — needs: step 7 — The crew's day on the phone
 
-- **Step 10** — not built — needs: step 9, stage 39 step 8b — Time on a job
+- **Step 10** — in progress — branch `cloud/j2-job-time` — Time on a job. Built, the data and tools (ADR 1384): `workedOn` on a job and `partOf` on a crew place, `clockIn`, `clockOut`, `jobTime`, and `draftLabour` (a draft labour line for each person at their rate, each entry on one line: `jobs.labourtime`); a person's usual rate on their crew member record. Tests: `packs/jobs/test/job-time.test.ts`. Not built: Start and Finish on the phone (step 9), a job's time on the office's screens, approving time through Jobs where Rostering is not installed, and a test against the real host
 
 - **Step 11** — not built — needs: step 5, step 6, step 9, Today by declaration — The whole job on the phone, for one person
 

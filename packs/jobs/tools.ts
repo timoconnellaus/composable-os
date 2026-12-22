@@ -21,8 +21,11 @@
 //     approving and voiding lines, and what is unbilled, as numbers and as a CSV (audited).
 // No tool here returns a price, a cost or a rate but those naming jobs:prices.
 //
-// Not here yet: clocking in and out, and labour lines from approved time (stage 58 step 7); the
-// customer's link and My account (step 6).
+// Time on a job (stage 104 step 10, ADR 1384): clockIn and clockOut are the caller's own act and
+// call stage 58's time operations, which hold every rule of an entry; jobTime reads a job's time
+// and draftLabour turns its approved time into labour lines, a person and rate each.
+//
+// Not here yet: the customer's link and My account (step 6).
 import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
 import {
   BILLING_OF,
@@ -57,6 +60,8 @@ export const PRICE = "jobs.price";
 export const ORDER = "jobs.order";
 export const CREW_TEAM = "jobs.crewteam";
 export const CREW_MEMBER = "jobs.crewmember";
+export const RATE = "jobs.rate";
+export const LABOUR_TIME = "jobs.labourtime";
 export const MANAGE = "jobs:manage";
 export const SCHEDULE = "jobs:schedule";
 export const CREW = "jobs:crew";
@@ -992,7 +997,7 @@ export const removeCrew = defineTool({
 // --- Visits to arrange ---------------------------------------------------------------------------
 
 /** Every record a list answers, a page at a time, up to `cap`. */
-async function listAll(
+async function listEvery(
   ctx: ExtensionContext,
   input: Record<string, unknown>,
   cap = 1000,
@@ -1083,14 +1088,14 @@ export const visitsToArrange = defineTool({
     const atSite = jobs.items.slice(0, LIMIT).filter((job) => text(job.values.site));
     const [visits, places] = await Promise.all([
       atSite.length
-        ? listAll(ctx, {
+        ? listEvery(ctx, {
             object: VISIT,
             filter: { field: "job", op: "in", value: atSite.map((job) => job.id) },
             sort: { field: "starts", direction: "asc" },
           })
         : [],
       upcoming.items.length
-        ? listAll(ctx, {
+        ? listEvery(ctx, {
             object: PLACE,
             filter: {
               and: [
@@ -1526,6 +1531,14 @@ export const editLine = defineTool({
     const changes = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
     const old = await get(ctx, LINE, lineId);
     if (!Object.keys(changes).length) return lineOf(old);
+    // A labour line made from recorded time stands for those entries: it is not rewritten.
+    if (num(old.values.minutes) !== null) {
+      throw new OpsCallError(
+        "invalid_input",
+        "This labour line was made from recorded time: void it and draft the labour again, " +
+          "naming another rate if it needs one",
+      );
+    }
     // The key names the line it replaces: one copy, however often this is sent.
     const key = `replace:${old.id}`;
     if (old.values.state !== "void" || old.values.voidReason !== "replaced") {
@@ -1587,6 +1600,21 @@ export const approveLine = defineTool({
           : "A variation's lines are approved with the variation",
       );
     }
+    // A labour line made from recorded time is approved only while it holds all of that time.
+    const minutes = num(line.values.minutes);
+    if (kind === "labour" && minutes !== null) {
+      const held = (await timeOnLine(ctx, line.id)).reduce(
+        (sum, t) => sum + (num(t.values.minutes) ?? 0),
+        0,
+      );
+      if (held !== minutes) {
+        throw new OpsCallError(
+          "conflict",
+          "This labour line no longer holds all the time it was made from: void it and draft " +
+            "the labour again",
+        );
+      }
+    }
     return lineOf(
       await ctx.ops.call<HostRecord>("record.update", {
         object: LINE,
@@ -1612,15 +1640,422 @@ export const voidLine = defineTool({
     staffOf(ctx);
     const line = await get(ctx, LINE, input.lineId);
     const from = text(line.values.state) ?? "draft";
-    if (from === "void") return lineOf(line);
-    return lineOf(
-      await ctx.ops.call<HostRecord>("record.update", {
-        object: LINE,
-        id: line.id,
-        from,
-        values: { state: "void", voidReason: "voided" },
+    if (from === "void") {
+      await releaseTime(ctx, line.id);
+      return lineOf(line);
+    }
+    const voided = await ctx.ops.call<HostRecord>("record.update", {
+      object: LINE,
+      id: line.id,
+      from,
+      values: { state: "void", voidReason: "voided" },
+    });
+    // The time a labour line stood for is free to go on another (ADR 1384). Sent again, a void
+    // that stopped half way finishes here.
+    await releaseTime(ctx, line.id);
+    return lineOf(voided);
+  },
+});
+
+// --- Time on a job (stage 104 step 10, ADR 1384) -------------------------------------------------
+//
+// Time is stage 58's time entry: the host keeps it, approves it and refuses a person's overlap.
+// Jobs records against a job, or against the caller's place on a visit (which counts to the
+// visit's job), reads a job's time, and drafts labour lines from the approved part. Which
+// entries a line stands for are jobs.labourtime records, one an entry, unique while counted.
+
+/** An entry as staffing.time.forRecord lists it. */
+interface TimeItem {
+  id: string;
+  account: string;
+  name: string;
+  localDate: string;
+  minutes: number | null;
+  state: "open" | "waiting" | "approved" | "rejected";
+  against: { object: string; id: string };
+}
+interface RecordTime {
+  items: TimeItem[];
+  approvedMinutes: number;
+}
+interface EntryAnswer {
+  id: string;
+  entry: Record<string, unknown>;
+}
+
+/** Every record of a filter, a hundred at a time (at most `max`). */
+async function listAll(
+  ctx: ExtensionContext,
+  object: string,
+  filter: unknown,
+  max = 2000,
+): Promise<HostRecord[]> {
+  const out: HostRecord[] = [];
+  let cursor: string | null | undefined;
+  do {
+    const page = await ctx.ops.call<Page>("record.list", {
+      object,
+      filter,
+      limit: 100,
+      ...(cursor ? { cursor } : {}),
+    });
+    out.push(...page.items);
+    cursor = page.nextCursor;
+  } while (cursor && out.length < max);
+  return out;
+}
+
+/** The time a labour line stands for now. */
+const timeOnLine = (ctx: ExtensionContext, lineId: string) =>
+  listAll(ctx, LABOUR_TIME, {
+    and: [
+      { field: "line", op: "eq", value: lineId },
+      { field: "state", op: "eq", value: "counted" },
+    ],
+  });
+
+/** Frees the time a line stood for. Safe to run again. */
+async function releaseTime(ctx: ExtensionContext, lineId: string): Promise<void> {
+  for (const held of await timeOnLine(ctx, lineId)) {
+    try {
+      await ctx.ops.call("record.update", {
+        object: LABOUR_TIME,
+        id: held.id,
+        from: "counted",
+        values: { state: "released" },
+      });
+    } catch (error) {
+      // Released meanwhile by the same void sent twice.
+      if (!isConflict(error)) throw error;
+    }
+  }
+}
+
+/** The key stage 58 takes for a start sent again (16 to 128 of its characters). */
+const startKey = (request: string) => `jobs.clockIn:${request.replace(/[^A-Za-z0-9._:-]/g, "_")}`;
+
+export const clockIn = defineTool({
+  description:
+    "Starts recording the time you work, from now: on a visit you have a place on (it counts " +
+    "to the visit's job), or on a job itself (workshop or project work with no visit). One " +
+    "started entry at a time. Your own act, never an assistant's. Pass requestId to make it " +
+    "safe to send again.",
+  input: z
+    .object({ visitId: id.optional(), jobId: id.optional(), requestId })
+    .refine((v) => (v.visitId === undefined) !== (v.jobId === undefined), {
+      message: "Name the visit or the job, one of them",
+    }),
+  output: z.object({ entryId: z.string(), existing: z.boolean() }),
+  risk: "write",
+  permission: [CREW, MANAGE],
+  humanOnly: true,
+  async handler(input, ctx) {
+    const caller = staffOf(ctx);
+    let against = { object: JOB, id: input.jobId ?? "" };
+    // A job the caller reaches (a crew account: one it has a place on); the host refuses others.
+    if (input.jobId) await get(ctx, JOB, input.jobId);
+    if (input.visitId) {
+      const page = await ctx.ops.call<Page>("record.list", {
+        object: PLACE,
+        filter: {
+          and: [
+            { field: "visit", op: "eq", value: input.visitId },
+            { field: "staff", op: "eq", value: caller.userId },
+            { field: "state", op: "eq", value: "booked" },
+          ],
+        },
+        limit: 1,
+      });
+      const place = page.items[0];
+      if (!place) {
+        throw new OpsCallError("forbidden", "You have no place on this visit");
+      }
+      against = { object: PLACE, id: place.id };
+    }
+    const out = await ctx.ops.call<EntryAnswer & { replayed?: boolean }>("staffing.time.clockIn", {
+      against,
+      ...(input.requestId ? { key: startKey(input.requestId) } : {}),
+    });
+    return { entryId: out.id, existing: out.replayed === true };
+  },
+});
+
+export const clockOut = defineTool({
+  description:
+    "Finishes the time entry you started, now, with the unpaid break minutes you took. It is " +
+    "approved by the host when it matches your visit's times, and otherwise waits for whoever " +
+    "approves time. Your own act, never an assistant's.",
+  input: z.object({ breakMinutes: z.number().int().min(0).max(600).optional() }),
+  output: z.object({ entryId: z.string() }),
+  risk: "write",
+  permission: [CREW, MANAGE],
+  humanOnly: true,
+  async handler(input, ctx) {
+    staffOf(ctx);
+    const out = await ctx.ops.call<EntryAnswer>("staffing.time.clockOut", {
+      ...(input.breakMinutes === undefined ? {} : { breakMinutes: input.breakMinutes }),
+    });
+    return { entryId: out.id };
+  },
+});
+
+/** The live labour time records of these entries, by entry. */
+async function countedByEntry(ctx: ExtensionContext, entryIds: readonly string[]) {
+  const found = new Map<string, HostRecord>();
+  for (let i = 0; i < entryIds.length; i += 100) {
+    const some = await listAll(ctx, LABOUR_TIME, {
+      and: [
+        { field: "entry", op: "in", value: entryIds.slice(i, i + 100) },
+        { field: "state", op: "eq", value: "counted" },
+      ],
+    });
+    for (const t of some) found.set(String(t.values.entry), t);
+  }
+  return found;
+}
+
+const timeStates = ["open", "waiting", "approved", "rejected"] as const;
+
+export const jobTime = defineTool({
+  description:
+    "The time recorded against a job and its visits: each entry's person, day, minutes and " +
+    "state, whether it is already on a labour line, and the totals of approved minutes and of " +
+    "approved minutes not yet on a line. No prices. For a person in the office, never an " +
+    "assistant; every read is in the audit log.",
+  input: z.object({ jobId: id }),
+  output: z.object({
+    jobId: z.string(),
+    entries: z.array(
+      z.object({
+        id: z.string(),
+        staff: z.string(),
+        name: z.string(),
+        date: z.string(),
+        minutes: z.number().int().nullable(),
+        state: z.enum(timeStates),
+        visitPlace: z.string().nullable(),
+        lineId: z.string().nullable(),
       }),
+    ),
+    approvedMinutes: z.number().int(),
+    notOnALineMinutes: z.number().int(),
+  }),
+  risk: "read",
+  permission: MANAGE,
+  humanOnly: true,
+  auditReads: true,
+  async handler(input, ctx) {
+    staffOf(ctx);
+    const time = await ctx.ops.call<RecordTime>("staffing.time.forRecord", {
+      object: JOB,
+      id: input.jobId,
+    });
+    const counted = await countedByEntry(
+      ctx,
+      time.items.map((e) => e.id),
     );
+    const entries = time.items.map((e) => ({
+      id: e.id,
+      staff: e.account,
+      name: e.name,
+      date: e.localDate,
+      minutes: e.minutes,
+      state: e.state,
+      visitPlace: e.against.object === PLACE ? e.against.id : null,
+      lineId: text(counted.get(e.id)?.values.line),
+    }));
+    return {
+      jobId: input.jobId,
+      entries,
+      approvedMinutes: time.approvedMinutes,
+      notOnALineMinutes: entries.reduce(
+        (sum, e) => sum + (e.state === "approved" && !e.lineId ? (e.minutes ?? 0) : 0),
+        0,
+      ),
+    };
+  },
+});
+
+/** Hours for a line's quantity: the minutes over 60, to a millionth, so the amount rounds once. */
+const hoursOf = (minutes: number) => Math.round((minutes / 60) * 1_000_000) / 1_000_000;
+
+export const draftLabour = defineTool({
+  description:
+    "Drafts labour lines from a job's approved time that is not yet on a line: one draft line " +
+    "for each person, in hours at their rate (the rate named here for them, else their usual " +
+    "rate, else the job's default rate; with none of these the line has no price until the " +
+    "office voids it and drafts again with a rate). notCharged drafts the time at a price of " +
+    "zero, so it is accounted for and not billed. Each entry goes on one line only. Approve " +
+    "a line with approveLine; voiding it frees its time. For a person who sees prices, never " +
+    "an assistant. Pass requestId to make it safe to send again.",
+  input: z.object({
+    jobId: id,
+    rates: z
+      .array(z.object({ staffId: id, rateId: id }))
+      .max(50)
+      .optional()
+      .describe(
+        "A rate for one person's time on this draft (After hours), in place of their usual",
+      ),
+    staffIds: z.array(id).max(50).optional().describe("Only these people's time"),
+    notCharged: z.boolean().optional(),
+    requestId,
+  }),
+  output: z.object({
+    lines: z.array(
+      z.object({
+        lineId: z.string(),
+        staff: z.string(),
+        name: z.string(),
+        minutes: z.number().int(),
+        hours: z.number(),
+        rateId: z.string().nullable(),
+        rate: z.string().nullable(),
+        priced: z.boolean(),
+        existing: z.boolean(),
+      }),
+    ),
+    minutes: z.number().int(),
+  }),
+  risk: "write",
+  permission: PRICES,
+  humanOnly: true,
+  async handler(input, ctx) {
+    const caller = staffOf(ctx);
+    const job = await get(ctx, JOB, input.jobId);
+    const time = await ctx.ops.call<RecordTime>("staffing.time.forRecord", {
+      object: JOB,
+      id: job.id,
+    });
+    const only = input.staffIds ? new Set(input.staffIds) : null;
+    const approved = time.items.filter(
+      (e) => e.state === "approved" && (e.minutes ?? 0) > 0 && (!only || only.has(e.account)),
+    );
+    // Time on a line that was voided and never released (a void that stopped half way) is freed
+    // first; what is still on a live line is left where it is.
+    const counted = await countedByEntry(
+      ctx,
+      approved.map((e) => e.id),
+    );
+    const lines = await byIds(
+      ctx,
+      LINE,
+      [...counted.values()].map((t) => String(t.values.line)),
+    );
+    const taken = new Set<string>();
+    const stale = new Set<string>();
+    for (const [entry, held] of counted) {
+      const line = lines.get(String(held.values.line));
+      if (!line || line.values.state === "void") stale.add(String(held.values.line));
+      else taken.add(entry);
+    }
+    for (const lineId of stale) await releaseTime(ctx, lineId);
+
+    const byPerson = new Map<string, TimeItem[]>();
+    for (const e of approved) {
+      if (taken.has(e.id)) continue;
+      byPerson.set(e.account, [...(byPerson.get(e.account) ?? []), e]);
+    }
+    if (!byPerson.size) return { lines: [], minutes: 0 };
+
+    // Each person's rate: named here, else their usual (their crew member record), else the job's.
+    const named = new Map((input.rates ?? []).map((r) => [r.staffId, r.rateId]));
+    const usual = new Map<string, string>();
+    const people = [...byPerson.keys()];
+    for (let i = 0; i < people.length; i += 100) {
+      const members = await listAll(ctx, CREW_MEMBER, {
+        field: "staff",
+        op: "in",
+        value: people.slice(i, i + 100),
+      });
+      for (const m of members) {
+        const rate = text(m.values.rate);
+        if (rate) usual.set(String(m.values.staff), rate);
+      }
+    }
+    const jobRate = text(job.values.defaultRate);
+    const rateOf = (staff: string) => named.get(staff) ?? usual.get(staff) ?? jobRate;
+    const rates = await byIds(
+      ctx,
+      RATE,
+      people.map(rateOf).filter((r): r is string => r !== null && r !== undefined),
+    );
+    for (const [staffId, rateId] of named) {
+      if (byPerson.has(staffId) && !rates.has(rateId)) {
+        throw new OpsCallError("invalid_input", "That rate is not one of the business's rates");
+      }
+    }
+
+    const out = [];
+    for (const [staff, entries] of byPerson) {
+      const minutes = entries.reduce((sum, e) => sum + (e.minutes ?? 0), 0);
+      const rate = rates.get(rateOf(staff) ?? "") ?? null;
+      const perHour = input.notCharged ? 0 : num(rate?.values.perHour);
+      const rateName = text(rate?.values.name);
+      const made = await makeLine(
+        ctx,
+        input.requestId ? `labour:${job.id}:${staff}:${input.requestId}` : null,
+        {
+          job: job.id,
+          kind: "labour",
+          description: input.notCharged
+            ? "Labour, not charged"
+            : rateName
+              ? `Labour (${rateName})`
+              : "Labour",
+          quantity: hoursOf(minutes),
+          unit: "hours",
+          ...(perHour === null ? {} : { unitPrice: perHour }),
+          worker: staff,
+          minutes,
+          ...(rate ? { rate: rate.id } : {}),
+          recordedBy: caller.userId,
+          recordedByName: caller.name,
+        },
+      );
+      try {
+        for (const e of entries) {
+          await ctx.ops.call("record.create", {
+            object: LABOUR_TIME,
+            values: { entry: e.id, line: made.lineId, worker: staff, minutes: e.minutes ?? 0 },
+          });
+        }
+      } catch (error) {
+        if (!isConflict(error)) throw error;
+        // The same request sent again finds its own line holding this time: nothing to do. Else
+        // someone drafted this time meanwhile: this line is taken back whole, never left short.
+        const holder = await countedByEntry(
+          ctx,
+          entries.map((e) => e.id),
+        );
+        const own = entries.every((e) => text(holder.get(e.id)?.values.line) === made.lineId);
+        if (!own) {
+          await ctx.ops.call("record.update", {
+            object: LINE,
+            id: made.lineId,
+            from: "draft",
+            values: { state: "void", voidReason: "voided" },
+          });
+          await releaseTime(ctx, made.lineId);
+          throw new OpsCallError(
+            "conflict",
+            "Some of this time was put on another labour line just now: draft the labour again",
+          );
+        }
+      }
+      out.push({
+        lineId: made.lineId,
+        staff,
+        name: entries[0]?.name ?? "",
+        minutes,
+        hours: hoursOf(minutes),
+        rateId: rate?.id ?? null,
+        rate: rateName,
+        priced: perHour !== null,
+        existing: made.existing,
+      });
+    }
+    return { lines: out, minutes: out.reduce((sum, l) => sum + l.minutes, 0) };
   },
 });
 
