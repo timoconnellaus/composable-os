@@ -209,6 +209,12 @@
     "height": 844,
     "fingerprint": "55e9ec7d401a0be2"
   },
+  "invoicing-invoices": {
+    "skin": "web",
+    "width": 1024,
+    "height": 997,
+    "fingerprint": "954d288f4c1d21c4"
+  },
   "jobs-native-my-day": {
     "skin": "native",
     "width": 390,
