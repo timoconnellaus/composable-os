@@ -227,6 +227,12 @@
     "height": 366,
     "fingerprint": "ee87b89cd886db0a"
   },
+  "jobs-properties": {
+    "skin": "web",
+    "width": 1024,
+    "height": 577,
+    "fingerprint": "d90844badd8cb6ad"
+  },
   "jobs-schedule": {
     "skin": "web",
     "width": 1280,
@@ -243,7 +249,7 @@
     "skin": "web",
     "width": 1024,
     "height": 432,
-    "fingerprint": "f6067a92fc5653dc"
+    "fingerprint": "f232f5115b42e422"
   },
   "knowledge-help-centre": {
     "skin": "web",
