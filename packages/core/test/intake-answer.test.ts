@@ -344,6 +344,25 @@ describe("an answer by a personal link", () => {
     expect((await answer(token, { rating: 5 })).ok).toBe(true);
   });
 
+  it("leaves the ask open and the link good when an answer's value is refused", async () => {
+    const { personId, askId } = await asked("sent");
+    const { id, token } = await linkFor(personId, askId);
+    for (const values of [{ rating: 0 }, { rating: 6 }, { rating: "five" }]) {
+      const sent = await answer(token, values);
+      expect(sent, JSON.stringify(values)).toMatchObject({ ok: false });
+      expect((sent as { error: { code: string } }).error.code).not.toBe("not_found");
+    }
+    expect(await reviewsOf(askId)).toHaveLength(0);
+    expect(await askState(askId)).toBe("sent");
+    const link = await rawSql.first<{ used_at: string | null }>(
+      "SELECT used_at FROM core_intake_link WHERE id = ?",
+      id,
+    );
+    expect(link?.used_at).toBeNull();
+    expect((await answer(token, { rating: 5 })).ok).toBe(true);
+    expect(await askState(askId)).toBe("answered");
+  });
+
   it("answers a filled honeypot as received, keeping nothing and leaving the link good", async () => {
     const { personId, askId } = await asked();
     const { token } = await linkFor(personId, askId);

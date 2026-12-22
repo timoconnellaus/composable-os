@@ -58,7 +58,9 @@ Not built, and each needs a decision before Reviews can use the door:
   Person) and the `form_to_fill` attention item for a signed-in member.
 - **Withdrawing by link**, which is a second public write of its own.
 - **The cap is per object and tells nobody.** Forms' hourly cap counts submissions only and tells
-  the admins once. The two should be one count, with one notice.
+  the admins once. The two should be one count, with one notice. It is also one number for a
+  whole deployment, counted over every record made in the object in the last hour: a busy
+  business reaches it for everybody at once. A known limit.
 - **Limits on text** (length, links) that forms get from the question schema.
 - **A child's link.** A form's link for a child goes to the guardian. Reviews never asks a child,
   but the door does not check it.

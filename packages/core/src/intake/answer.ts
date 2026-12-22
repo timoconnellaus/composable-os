@@ -17,7 +17,13 @@
 //   - a deployment takes at most `DECLARED_HOURLY_CAP` answers an hour for one object; the
 //     operation's `publicLimit` bounds each link.
 import { sql } from "kysely";
-import { RateLimitedError, UnknownOperationError, ValidationError } from "../errors.ts";
+import {
+  ConflictError,
+  NotFoundError,
+  RateLimitedError,
+  UnknownOperationError,
+  ValidationError,
+} from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
 import { getObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -88,13 +94,22 @@ export async function answerDeclared(
 
   const view = hostView(ctx, false);
   // The asked record moves to `answered` first: its states let only the host make the move, and
-  // only from a state it may be answered in. Whatever is wrong with it is the link's one refusal.
+  // only from a state it may be answered in. A record that is gone, already moved or not in such
+  // a state is the link's one refusal; any other fault (the database's, say) is thrown as it is,
+  // so it is never read as a bad link.
   try {
     await updateRecordAsHost(view, asked.name, link.recordId, {
       [stateField]: declared.answered,
     });
-  } catch {
-    throw linkRefused();
+  } catch (error) {
+    if (
+      error instanceof NotFoundError ||
+      error instanceof ConflictError ||
+      error instanceof ValidationError
+    ) {
+      throw linkRefused();
+    }
+    throw error;
   }
   const id = await createRecord(
     view,
