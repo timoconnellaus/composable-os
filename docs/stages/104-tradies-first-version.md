@@ -162,10 +162,10 @@ missing. A screen counts as done only once it has been used in the running app.
 | --- | --- | --- |
 | The screens drawn (counting, entering a count, differences, finished; the office's list) | Done | `.kim/mockups/trade/crew-app-storeperson-stocktake/` and `stocktakes/` |
 | Stock the host keeps from a ledger, and a count that sets it (`stock`, `stockMoves`) | Part | Stock in several places is built and tested on the branch `timoconnellaus/stock-pack` (stage 105 step 1, ADR 1387, draft pull request 1033): each place holds its own number and a stocktake sets one place. Not reviewed, not merged |
-| A Stock pack: parts, stock places, counts, a stocktake and its differences | Part | Built and tested on the branch `timoconnellaus/stock-pack` (stage 105 steps 2 and 3, `packs/stockkeeping`, draft pull request 1033): places and who holds each, parts, a stocktake of one place, counts, what is short and over, finishing, undoing a finish for ten minutes, and the office's Stocktakes screen, which has run in the app (a van counted, finished and undone). Missing: a screen for a place's stock and for opening stock at a place (today through the host's operation only), the phone's screens. Not merged |
+| A Stock pack: parts, stock places, counts, a stocktake and its differences | Part | Built and tested on the branch `timoconnellaus/stock-pack` (stage 105 steps 2 and 3, `packs/stockkeeping`, draft pull request 1033): places and who holds each, parts, each part's number at each place, opening stock and corrections, a stocktake of one place, what is short and over, finishing, undoing a finish for ten minutes. The office's two screens, Stock and Stocktakes, have run in the app (opening stock recorded and corrected, a van counted, finished and undone). Missing: the phone's screens (the office's work on a phone's browser). Not merged |
 | The spec for the pack | Part | Written: [stage 105](105-stock-and-stocktakes.md). The owner has not read it |
 | Counting on site with poor signal | Not done | Settled in the spec: counts are kept on the phone and sent when signal returns. Not built |
-| A fresh security review of the pack | Part | Done on steps 1 and 2 by an agent that wrote none of it: nothing critical or high, five findings fixed, one known gap recorded in the spec. The Stocktakes screen and one tool were added after it and are not reviewed |
+| A fresh security review of the pack | Part | Done on steps 1 and 2 by an agent that wrote none of it: nothing critical or high, five findings fixed, one known gap recorded in the spec. A second read of what came after (the two screens, two tools, the fixes) is running |
 
 ### What is not programming
 
@@ -175,7 +175,7 @@ missing. A screen counts as done only once it has been used in the running app.
 | A host for this business, deployed | Not done | In the private repository. Nothing goes to staging or live until the owner says so |
 | Each of its people given an account and a role | Not done | |
 | Its customers, sites and open jobs brought in from the system it uses now | Not done | Nothing brings in customers, sites or jobs from another system yet |
-| Its parts list and opening stock for each place | Not done | Needs the Stock pack |
+| Its parts list and opening stock for each place | Not done | The Stock screen takes them one part and one place at a time; nothing brings in a list. Needs the pack merged and their list |
 | The phone app on each tradie's phone | Not done | Needs the app built and a way to hand it out |
 | Training: the office on the schedule, the crew on the phone, whoever counts on a stocktake | Not done | |
 | Running beside its current system until it trusts this one | Not done | The owner's call when |
