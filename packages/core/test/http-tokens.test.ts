@@ -281,21 +281,80 @@ describe("tokens", () => {
       expect(await sessionExists(t1.sessionId)).toBe(true);
     });
 
-    it("a grace answer racing the next rotation leaves no seal behind (review of #554)", async () => {
+    /**
+     * `db`, with every write held at the door until `release` is called; `waiting` resolves when
+     * the first one arrives. Two refreshes left to race land in whichever order the machine gives
+     * them, and each order has its own right answer, so a test picks the order.
+     */
+    function writesHeld() {
+      let release = () => {};
+      let arrived = () => {};
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const waiting = new Promise<void>((resolve) => {
+        arrived = resolve;
+      });
+      const held = <T extends object>(builder: T): T =>
+        new Proxy(builder, {
+          get(target, key) {
+            const value = Reflect.get(target, key, target);
+            if (typeof value !== "function") return value;
+            return (...args: unknown[]) => {
+              if (key === "execute" || key === "executeTakeFirst") {
+                arrived();
+                return gate.then(() => value.apply(target, args));
+              }
+              const out = value.apply(target, args);
+              return out !== null && typeof out === "object" ? held(out) : out;
+            };
+          },
+        });
+      const query = new Proxy(db.query, {
+        get(target, key) {
+          const value = Reflect.get(target, key, target);
+          if (key !== "updateTable")
+            return typeof value === "function" ? value.bind(target) : value;
+          return (...args: unknown[]) => held(value.apply(target, args));
+        },
+      });
+      return { db: { ...db, query }, waiting, release };
+    }
+
+    it("a grace answer landing while the next rotation is under way leaves no seal behind (review of #554)", async () => {
       const t1 = await start();
       const at = new Date();
       const t2 = await refreshDeviceSession(db, t1.refreshToken, at);
       // The answer to t1 was lost; the phone retries with t1 just as it also refreshes with t2
-      // (the answer it did get, by another request).
-      const [grace, next] = await Promise.all([
-        refreshDeviceSession(db, t1.refreshToken, seconds(at, 1)),
-        refreshDeviceSession(db, t2.refreshToken, seconds(at, 1)),
-      ]);
+      // (the answer it did get, by another request). The rotation has read the row, seal and
+      // unspent grace and all, when the retry is answered; then it writes.
+      const rotation = writesHeld();
+      const rotating = refreshDeviceSession(rotation.db, t2.refreshToken, seconds(at, 1));
+      await rotation.waiting;
+      const grace = await refreshDeviceSession(db, t1.refreshToken, seconds(at, 1));
+      rotation.release();
+      const next = await rotating;
       expect(grace).toEqual(t2);
       expect(next.sessionId).toBe(t1.sessionId);
       expect(await replays(t1.sessionId)).toHaveLength(1);
-      // The grace is spent, so the rotation kept no seal, whichever read the row first.
+      // The grace is spent, so the rotation kept no seal, though it read the row before that.
       expect((await rowOf(t1.sessionId)).successor_sealed).toBeNull();
+    });
+
+    it("the next rotation landing first closes the grace: the retry ends the session", async () => {
+      const t1 = await start();
+      const at = new Date();
+      const t2 = await refreshDeviceSession(db, t1.refreshToken, at);
+      // The same two requests, the other way round: the retry has read the row and opened the
+      // sealed answer when the rotation lands, so the answer it was about to give is used.
+      const retry = writesHeld();
+      const retrying = reason(refreshDeviceSession(retry.db, t1.refreshToken, seconds(at, 1)));
+      await retry.waiting;
+      await refreshDeviceSession(db, t2.refreshToken, seconds(at, 1));
+      retry.release();
+      expect(await retrying).toBe("refresh_reused");
+      expect(await replays(t1.sessionId)).toHaveLength(0);
+      expect(await sessionExists(t1.sessionId)).toBe(false);
     });
 
     it("keeps no token as given, and a forged token opens nothing", async () => {

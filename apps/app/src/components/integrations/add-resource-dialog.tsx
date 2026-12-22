@@ -1,8 +1,10 @@
 // "Add resource" on a connection: choose a resource type the account can grant
 // (connection.resourceTypes), choose the resource in that type's picker, then Save binds it
 // (connection.bindResource). The picker is the gatekeeper's configurator spec rendered with our
-// shadcn runtime; its `ui` calls go through connection.configure. A type with no spec (the
-// dev-only fake gatekeeper) gets a generic form: one field per named group of its URL pattern.
+// shadcn runtime; its `ui` calls go through connection.configureRead where the method only reads
+// (the type's `reads`: a listing works while people's writes are held) and connection.configure
+// otherwise. A type with no spec (the dev-only fake gatekeeper) gets a generic form: one field per
+// named group of its URL pattern.
 import type { ConfiguratorUISpec } from "@composable-os/gatekeeper-configurator-ui";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -112,6 +114,7 @@ function AddResourceBody({
           connectionId={connection.id}
           vendor={chosen.vendor}
           pattern={chosen.urlPattern}
+          reads={chosen.reads}
           title={chosen.title}
           onDone={onDone}
         />
@@ -129,12 +132,14 @@ function ResourcePicker({
   connectionId,
   vendor,
   pattern,
+  reads,
   title,
   onDone,
 }: {
   connectionId: string;
   vendor: string;
   pattern: string;
+  reads: readonly string[];
   title: string;
   onDone: () => void;
 }) {
@@ -174,6 +179,7 @@ function ResourcePicker({
     <SpecPicker
       connectionId={connectionId}
       pattern={pattern}
+      reads={reads}
       spec={spec.spec}
       busy={bind.isPending}
       onSave={save}
@@ -184,12 +190,14 @@ function ResourcePicker({
 function SpecPicker({
   connectionId,
   pattern,
+  reads,
   spec,
   busy,
   onSave,
 }: {
   connectionId: string;
   pattern: string;
+  reads: readonly string[];
   spec: ConfiguratorUISpec<unknown>;
   busy: boolean;
   onSave: (url: string) => Promise<void>;
@@ -199,15 +207,13 @@ function SpecPicker({
   const ui = useMemo(
     () =>
       uiProxy(async (method, args) => {
-        const out = await callOp("connection.configure", {
-          id: connectionId,
-          pattern,
-          method,
-          args,
-        });
+        const input = { id: connectionId, pattern, method, args };
+        const out = reads.includes(method)
+          ? await callOp("connection.configureRead", input)
+          : await callOp("connection.configure", input);
         return out.value;
       }),
-    [connectionId, pattern],
+    [connectionId, pattern, reads],
   );
 
   async function submit() {
