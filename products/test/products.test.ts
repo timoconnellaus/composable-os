@@ -556,6 +556,8 @@ describe("a release changing a product (stage 81 step 4)", () => {
         customer: { one: "member", other: "members" },
         staffmember: { one: "coach", other: "coaches" },
       },
+      // Build is off for a gym (ADR 1420), which `cos product copy` writes too.
+      build: false,
     });
     // A product with no words of its own carries no glossary.
     expect(carried.crm).not.toHaveProperty("glossary");

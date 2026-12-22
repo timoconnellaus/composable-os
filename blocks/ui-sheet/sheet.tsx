@@ -42,6 +42,8 @@ type SheetContentProps = React.ComponentProps<typeof SheetPrimitive.Content> & {
   /** Not upstream's: a side sheet's width at a desk, default (384px) or wide (480px). */
   size?: "default" | "wide";
   showCloseButton?: boolean;
+  /** Not shadcn's: the close button's name for a screen reader, in the product's own words. */
+  closeLabel?: string;
 };
 
 function SheetContent(props: SheetContentProps) {
@@ -59,6 +61,7 @@ function SheetContentOpen({
   side = "right",
   size = "default",
   showCloseButton = true,
+  closeLabel = "Close",
   onCloseAutoFocus,
   ...props
 }: SheetContentProps) {
@@ -93,7 +96,7 @@ function SheetContentOpen({
             <span className="flex size-4 items-center justify-center rounded-xs ring-offset-background group-focus-visible:ring-2 group-focus-visible:ring-ring group-focus-visible:ring-offset-2 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0">
               <XIcon />
             </span>
-            <span className="sr-only">Close</span>
+            <span className="sr-only">{closeLabel}</span>
           </SheetPrimitive.Close>
         )}
       </SheetPrimitive.Content>

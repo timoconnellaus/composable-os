@@ -29,6 +29,8 @@ export interface KitProduct {
   theme?: ProductTheme;
   /** Its own words for the platform's terms (`Product.glossary`); absent when it gives none. */
   glossary?: Glossary;
+  /** `false` when the product turns Build off (`Product.build`, ADR 1420); absent when it has it. */
+  build?: false;
 }
 
 const parts = (by: Readonly<Record<string, readonly string[]>> | undefined) =>
@@ -56,6 +58,7 @@ export function kitProducts(
           ...(p.glossary && Object.keys(p.glossary).length
             ? { glossary: JSON.parse(JSON.stringify(p.glossary)) as Glossary }
             : {}),
+          ...(p.build === false ? { build: false as const } : {}),
         };
         return [id, product];
       }),

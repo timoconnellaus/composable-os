@@ -231,6 +231,12 @@ export interface ClientProductDefinition {
    */
   glossary?: ClientGlossary;
   /**
+   * Whether the business has Build (ADR 1420): the Build link, the page and the builder. Read
+   * with `menu`, as part of a bespoke product: `cos product copy` writes `false` when the copied
+   * product turns it off, and `true` or leaving it out turns it on. Without `menu` it is not read.
+   */
+  build?: boolean;
+  /**
    * The web app, if the repo has one: its folder, its Worker's name, its hostname (else
    * workers.dev) and where its generated client is (default `src/client`).
    */
@@ -904,6 +910,9 @@ export function defineClientProduct(definition: ClientProductDefinition): Client
         fail(`glossary.${term} needs its words for one and for other`);
       }
     }
+  }
+  if (definition.build !== undefined && typeof definition.build !== "boolean") {
+    fail("build is true or false");
   }
   if (definition.menu !== undefined) {
     // Its shape only: cos deploy holds it to the release's packs and the own extensions.

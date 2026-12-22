@@ -137,6 +137,9 @@ The reasons are written elsewhere; read them, do not copy them here.
 - [ADR 1002](../../docs/adr/1002-products-built-once-added-to-or-bespoke.md): products built once, added to, or bespoke.
 - [ADR 1160](../../docs/adr/1160-a-product-holds-its-whole-composition.md): a product holds its whole composition.
 - [ADR 1400](../../docs/adr/1400-a-products-own-words.md): a product's own words, as a glossary of the platform's terms.
+- [ADR 1420](../../docs/adr/1420-a-product-may-turn-build-off.md): the gym has no Build
+  (`build: false` in `product.ts`): no Build link, page or builder, enforced by the host. Saved
+  views and dashboards stay, made from a list's views, from Dashboards and by the Assistant.
 - [ADR 1260](../../docs/adr/1260-a-screen-as-a-records-page.md): a screen as the page of an
   object's records. A link to a program opens the builder on it.
 - [ADR 1270](../../docs/adr/1270-training-types-and-body-areas.md): an exercise's training type

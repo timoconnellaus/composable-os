@@ -10,6 +10,7 @@ import {
   holdsPermission,
   loadStaffRights,
   loadSupportGrant,
+  productHasBuild,
   resolveActingUser,
   SUPPORT_EMAIL_DOMAIN,
 } from "@composable-os/core";
@@ -45,6 +46,10 @@ export const getSession = createServerFn({ method: "GET" }).handler(async ({ con
       user && rights && !packRole
         ? NAV_PERMISSIONS.filter((p) => holdsPermission(user, rights.grants, p))
         : [],
+    // Build (ADR 1090) is for the owner and admins of a business whose product has it (ADR 1420):
+    // the frame draws its Build link from this, and `/build` is not found without it. Decided
+    // here, by the host; the `build.*` operations refuse the same.
+    build: user?.role === "admin" && !packRole && productHasBuild(),
     // A support session (ADR 0212): the app shows a banner with when access ends.
     support: user ? await supportSession(db, user) : null,
     signOutUrl: provider.signOutUrl,

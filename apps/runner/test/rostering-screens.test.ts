@@ -792,19 +792,29 @@ describe("one person's roster in a busy range (x.rostering.mine)", () => {
   it("keeps their own later shifts when more than 1,000 of others' come first", async () => {
     const who = await fixedRole(unique("Late Lou"), "rostering.team");
     const day = 300 * DAY;
-    // 1,001 shifts with nobody on them in the morning, then theirs in the evening.
-    for (let made = 0; made < 1001; made += 50) {
-      const records = Array.from({ length: Math.min(50, 1001 - made) }, (_, i) => {
-        const startsAt = new Date(Date.now() + day + (made + i) * 1000).toISOString();
-        return {
-          duty,
-          startsAt,
-          endsAt: new Date(Date.parse(startsAt) + HOUR).toISOString(),
-          timezone: ZONE,
-        };
-      });
-      await run("record.createMany", { object: SHIFT, records }, staff());
-    }
+    // 1,001 shifts with nobody on them in the morning, then theirs in the evening. The first is
+    // made through record.create; the other 1,000 are copies of its row a second apart, in one
+    // statement: made one by one they took ~32 s here and past the 120 s limit on a loaded CI
+    // shard (#880), and the read under test is the same over either.
+    const first = await dutyShift(day, null);
+    const prefix = unique("rec_copy");
+    await rawSql.run(
+      `INSERT INTO x_rostering_shift (id, created_at, updated_at, created_by, updated_by, title,
+         duty, series, starts_at, ends_at, timezone, staff, notes, state, changed)
+       SELECT ? || '_' || g, created_at, updated_at, created_by, updated_by, title, duty, series,
+         starts_at + g * interval '1 second', ends_at + g * interval '1 second', timezone, staff,
+         notes, state, changed
+       FROM x_rostering_shift, generate_series(1, 1000) AS g WHERE id = ?`,
+      prefix,
+      first,
+    );
+    // Everyone's view of the range holds more than 1,000 others' shifts: past the limit.
+    const all = await run<{ truncated: boolean }>(
+      "x.rostering.week",
+      { from: localDate(day - DAY), to: localDate(day + DAY) },
+      staff(),
+    );
+    expect(all.truncated).toBe(true);
     const theirs = await dutyShift(day + 10 * HOUR, who.id);
     const week = await run<{ shifts: { id: string }[]; truncated: boolean }>(
       "x.rostering.mine",

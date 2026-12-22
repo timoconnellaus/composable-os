@@ -488,6 +488,11 @@ describe("a bespoke product's menu", () => {
     expect(text).toContain('"customer": {');
     expect(text).toContain('"one": "member"');
     expect(copied.output).toContain("Its own words are copied too: gym, member, coach.");
+    // And Build off, as the gym has it (ADR 1420).
+    expect(text).toContain("build: false,");
+    expect(copied.output).toContain(
+      "Build stays off, as in the Gym product: build: false in product.ts.",
+    );
   });
 
   it("refuses a product the platform does not ship, and a product.ts with a menu already", async () => {
@@ -518,6 +523,8 @@ describe("a bespoke product's menu", () => {
     expect(definition).toMatchObject({ id: "shop", label: "Shop" });
     expect(definition.menu.places[0]).toMatchObject({ key: "today", label: "Today" });
     expect(definition.packs).toContain("programs");
+    // The copied gym's Build switch is pinned with the menu, for the host to read (ADR 1420).
+    expect(definition.build).toBe(false);
     const again = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(again.code, again.output).toBe(0);
     expect(pinned()).toBe(hash);
