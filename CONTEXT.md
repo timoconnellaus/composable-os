@@ -1706,6 +1706,9 @@ own a place: each screen and each object's list **suggests** one by a **place ke
 share), and a pack's settings name the place they are about (`settingsPlace`). An object with no
 place is reached by links and search only. A business's preset decides its places and maps the
 keys to them; with no preset the menu has one place per suggested key, named by the key's words.
+A product may **leave out** one of the host's own pages its kind of business does not have
+(`menu.without`, ADR 1440: a gym has no Suggested contacts): it is in no place and the command
+palette does not offer it, and its operations and data are untouched.
 The host decides each person's menu: the places their role sees, holding only what they may open
 (`places.mine`).
 _Avoid_: section, group, nav group (a pack names no section of its own), module, the "Extensions"

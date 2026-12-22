@@ -275,7 +275,8 @@ export function buildPlaces({ menu: preset, role, packRole, offers }: BuildPlace
   }
 
   // Everything the preset mentions, whether or not this caller sees it: never placed again.
-  const mentioned = new Set<string>(preset.leaves ?? []);
+  // What the product leaves out (`without`, ADR 1440) is mentioned too: placed by no suggestion.
+  const mentioned = new Set<string>([...(preset.leaves ?? []), ...(preset.without ?? [])]);
   for (const place of preset.places) {
     for (const tab of place.holds) {
       for (const item of tabItems(tab)) {

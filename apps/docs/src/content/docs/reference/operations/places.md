@@ -8,7 +8,7 @@ editUrl: false
 
 ## places.mine
 
-The signed-in person's menu in the admin: the places their role sees, in the business's order and words, each with its tabs (a pack screen, a list or a core page, with its route), how they group into the business's slices (the links across the top: each slice's places, its settings link and its packs; the landing place; the places across every slice), and Settings → Your business grouped by the same places. Only what is installed and the person may open is listed. Empty for anyone but a person. Read-only.
+The signed-in person's menu in the admin: the places their role sees, in the business's order and words, each with its tabs (a pack screen, a list or a core page, with its route), how they group into the business's slices (the links across the top: each slice's places, its settings link and its packs; the landing place; the places across every slice), the routes of the host's own pages this kind of business does not have, and Settings → Your business grouped by the same places. Only what is installed and the person may open is listed. Empty for anyone but a person. Read-only.
 
 |  |  |
 | --- | --- |
@@ -51,6 +51,7 @@ No fields.
 | `slices[].settingsLabel` | string | yes |   |   |
 | `slices[].packs` | array of string | yes |   |   |
 | `across` | array of string | yes |   |   |
+| `without` | array of string | yes |   |   |
 | `settings` | array of object | yes |   |   |
 | `settings[].place` | string | yes |   |   |
 | `settings[].label` | string | yes |   |   |

@@ -98,6 +98,8 @@ export function parseBespokeProduct(value: unknown): Product | string {
   }
   if (menu.leaves !== undefined && !isStrings(menu.leaves))
     return "its menu's leaves is not a list";
+  if (menu.without !== undefined && !isStrings(menu.without))
+    return "its menu's without is not a list";
   if (product.words !== undefined && !isRecord(product.words)) return "its words are not a map";
   // Its theme, when it names one, is a product theme: never a client's brand (ADR 1041).
   if (product.theme !== undefined && !isProductTheme(product.theme)) {

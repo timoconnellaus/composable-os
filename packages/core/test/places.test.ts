@@ -378,6 +378,25 @@ describe("places.mine with no preset", () => {
   });
 });
 
+describe("places.mine with a product that leaves out one of the host's pages (ADR 1440)", () => {
+  afterEach(() => setDeployedProduct({ [PRODUCT_VAR]: "fixture" }));
+
+  it("gives the gym no Suggested contacts, in People or by suggestion, and names its route", async () => {
+    setDeployedProduct({ [PRODUCT_VAR]: "gym" });
+    const answer = await placesOf(await account("admin"));
+    expect(answer.preset).toBe("gym");
+    expect(refs(answer)).not.toContain("suggestedContacts");
+    expect(tabsOf(answer, "people")).toEqual(["Duplicates", "Recent activity"]);
+    expect(answer.without).toEqual(["/suggested-contacts"]);
+  });
+
+  it("gives a product that leaves nothing out the page, and no routes", async () => {
+    const answer = await placesOf(await account("admin"));
+    expect(refs(answer)).toContain("suggestedContacts");
+    expect(answer.without).toEqual([]);
+  });
+});
+
 describe("who reaches places.mine", () => {
   it("every pack role, as it reaches screens.mine", async () => {
     const coach = await account("viewer", "bookings.staffmember");

@@ -19,6 +19,7 @@ import {
   buildPlaces,
   buildSettings,
   buildSlices,
+  CORE_PAGE_PLACES,
   CORE_SETTINGS,
   corePageOffer,
   type Offer,
@@ -102,6 +103,11 @@ const placesOut = z.object({
   ),
   /** The keys of the caller's places across every slice (People, Payments, Reports, Settings). */
   across: z.array(z.string()),
+  /**
+   * The routes of the host's own pages this kind of business does not have (the product's
+   * `without`, ADR 1440): in no place, and the command palette offers none of them.
+   */
+  without: z.array(z.string()),
   /** Settings → Your business, by place: what the preset files under each, installed and readable. */
   settings: z.array(
     z.object({
@@ -322,6 +328,7 @@ export const placesMine = defineOperation({
     "order and words, each with its tabs (a pack screen, a list or a core page, with its route), " +
     "how they group into the business's slices (the links across the top: each slice's places, " +
     "its settings link and its packs; the landing place; the places across every slice), " +
+    "the routes of the host's own pages this kind of business does not have, " +
     "and Settings → Your business grouped by the same places. Only what is installed and the " +
     "person may open is listed. Empty for anyone but a person. Read-only.",
   input: z.object({}),
@@ -340,6 +347,7 @@ export const placesMine = defineOperation({
         landing: null,
         slices: [],
         across: [],
+        without: [],
         settings: [],
       };
     }
@@ -369,6 +377,7 @@ export const placesMine = defineOperation({
       role,
       places,
       ...buildSlices(menu, places, business),
+      without: (menu?.without ?? []).flatMap((id) => CORE_PAGE_PLACES[id]?.route ?? []),
       settings: business,
     };
   },

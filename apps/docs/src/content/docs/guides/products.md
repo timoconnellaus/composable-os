@@ -106,6 +106,10 @@ export const studio = defineProduct({
   of Settings → Your business.
 - **`packs`** (the product's) names the packs it runs; the menu answers for each. **`leaves`**
   names what they offer that is reached only by links and search.
+- **`without`** names the host's own pages this kind of business does not have, by core page id
+  (ADR 1440): the gym's is `["suggestedContacts"]`. The menu puts such a page in no place and the
+  command palette does not offer it. Its operations, permissions and data are unchanged, and no
+  place may hold it.
 - **`recordTabs`** orders and labels the tab keys core and packs name on a record page (U26).
 - **`retired`** names the packs the product once listed and has dropped (stage 81 step 4). Every
   client that has one installed keeps it, updated by each release, until an operator uninstalls

@@ -232,6 +232,8 @@ export function CommandPalette({
     ),
     ...placed.map((c) => splitRoute(c.route).path),
   ]);
+  // The host's own pages this kind of business does not have (the product's `without`, ADR 1440).
+  const without = new Set<string>(mine.data?.without ?? []);
   /**
    * A core page's older words (`MAIN_NAV`'s keywords: "contacts" for People), and a settings
    * page's older name and words (`SETTINGS_NAV`: "Notes" for Kinds of note, step 11), so each is
@@ -261,7 +263,8 @@ export function CommandPalette({
     ),
     ...[
       ...MAIN_NAV.filter(
-        (item) => navItemShown(item, navPermissions) && !placedRoutes.has(item.to),
+        (item) =>
+          navItemShown(item, navPermissions) && !placedRoutes.has(item.to) && !without.has(item.to),
       ),
       NOTIFICATIONS_NAV,
       ...SETTINGS_NAV.filter((item) => (isAdmin || !item.adminOnly) && !placedRoutes.has(item.to)),
