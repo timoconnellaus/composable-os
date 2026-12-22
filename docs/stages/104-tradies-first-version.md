@@ -175,7 +175,7 @@ missing. A screen counts as done only once it has been used in the running app.
 | A host for this business, deployed | Not done | In the private repository. Nothing goes to staging or live until the owner says so |
 | Each of its people given an account and a role | Not done | |
 | Its customers, sites and open jobs brought in from the system it uses now | Not done | Nothing brings in customers, sites or jobs from another system yet |
-| Its parts list and opening stock for each place | Not done | The Stock screen takes them one part and one place at a time; nothing brings in a list. Needs the pack merged and their list |
+| Its parts list and opening stock for each place | Not done | The means are there, on the branch: a parts list comes in from a CSV file on the Parts page (the host's import for any pack's records; not yet run for parts in the app), and the first stocktake of a place sets its stock, parts it never held included (tested on the real host). One part at one place can be typed on the Stock screen. Nothing brings in a list of numbers. Needs the pack merged, their list, and each place counted once |
 | The phone app on each tradie's phone | Not done | Needs the app built and a way to hand it out |
 | Training: the office on the schedule, the crew on the phone, whoever counts on a stocktake | Not done | |
 | Running beside its current system until it trusts this one | Not done | The owner's call when |
