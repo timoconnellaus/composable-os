@@ -180,6 +180,7 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "ai/summaries.ts": [17, WHY.later],
   "finance/book.ts": [8, WHY.finance],
   "accounting/documents.ts": [5, WHY.accounting],
+  "accounting/readback.ts": [1, WHY.accounting],
   // Stage 32b (ADR 0493): a spend checks its Person is not in the Trash, in the write's own path.
   "agreements/due.ts": [2, WHY.agreements],
   // Stage 44 step 4 (ADR 0645): the signed PDF names whom it is for, and a paper copy goes to
