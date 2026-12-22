@@ -206,6 +206,28 @@ describe("the pack screens on Today's page (ADR 1410)", () => {
     expect(todayScreenRefs(today([core]))).toEqual([]);
   });
 
+  it("leave a screen with a place of its own in that place", () => {
+    const team: Place = {
+      key: "team",
+      label: "Team",
+      icon: "contact",
+      group: null,
+      tabs: [
+        {
+          key: "dailychecks/today",
+          label: "Today's checklists",
+          parts: [screen("dailychecks/today")],
+          keywords: [],
+        },
+      ],
+    };
+    const places = [...today([core, screen("bookings/today"), screen("dailychecks/today")]), team];
+    expect(whereIs(places, "/s/dailychecks/today")?.place.key).toBe("team");
+    // A screen that is only a part of Today is found there.
+    expect(whereIs(places, "/s/bookings/today")?.tab.key).toBe("today");
+    expect(whereIs(places, "/")?.tab.key).toBe("today");
+  });
+
   it("are none for a person whose menu has no Today's page", () => {
     expect(todayScreenRefs(PLACES.slice(1))).toEqual([]);
     expect(todayScreenRefs([])).toEqual([]);
