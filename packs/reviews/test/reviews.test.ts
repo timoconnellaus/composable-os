@@ -48,7 +48,10 @@ function hostWith(
   const host = createTestHost(extension, {
     records,
     operations: {
-      "person.get": note("person.get", (input) => ({ id: input.id, emails: person(input.id).emails })),
+      "person.get": note("person.get", (input) => ({
+        id: input.id,
+        emails: person(input.id).emails,
+      })),
       "agreement.person": note("agreement.person", (input) => {
         const minor = person(input.personId).minor;
         return {
@@ -62,6 +65,13 @@ function hostWith(
   });
   return { host, calls };
 }
+
+type Asked = {
+  asked: { personId: string; askId: string }[];
+  notAsked: { personId: string; reason: string; words: string }[];
+};
+type Links = { links: { label: string; url: string }[] };
+type Feedback = { feedback: { reviewId: string; words: string | null }[] };
 
 const asks = (host: ReturnType<typeof hostWith>["host"]) => [
   ...(host.records.get(ASK)?.values() ?? []),
@@ -113,7 +123,7 @@ describe("the Reviews manifest", () => {
 
   it("opens only reads, and a customer's own withdrawal, outside the staff", () => {
     const open = Object.entries(extension.tools ?? {})
-      .filter(([, tool]) => tool.audiences?.some((a) => a !== "staff"))
+      .filter(([, tool]) => tool.audiences?.some((a: string) => a !== "staff"))
       .map(([name, tool]) => [name, tool.risk, tool.audiences]);
     expect(open).toEqual([
       ["links", "read", ["staff", "customer", "public"]],
@@ -125,7 +135,9 @@ describe("the Reviews manifest", () => {
   it("allows one live ask per Person, moved on only by the host", () => {
     const ask = extension.objects?.ask;
     expect(ask?.unique).toEqual([{ fields: ["person"], states: ["pending", "sent"] }]);
-    const byStaff = ask?.states?.moves.filter((move) => move.by.includes("staff"));
+    const byStaff = ask?.states?.moves.filter((move) =>
+      (move.by as readonly string[]).includes("staff"),
+    );
     expect(byStaff?.map((move) => move.to)).toEqual(["cancelled"]);
   });
 });
@@ -133,7 +145,7 @@ describe("the Reviews manifest", () => {
 describe("ask", () => {
   it("asks an adult with an email address, and records who asked", async () => {
     const { host } = hostWith();
-    const out = await host.runTool("ask", { personIds: ["per_adult"], about: "Strength" });
+    const out = await host.runTool<Asked>("ask", { personIds: ["per_adult"], about: "Strength" });
     expect(out.notAsked).toEqual([]);
     expect(out.asked).toHaveLength(1);
     expect(asks(host)).toMatchObject([
@@ -149,7 +161,7 @@ describe("ask", () => {
 
   it("never asks a child, whether linked to a guardian or marked by staff", async () => {
     const { host } = hostWith();
-    const out = await host.runTool("ask", { personIds: ["per_child", "per_marked"] });
+    const out = await host.runTool<Asked>("ask", { personIds: ["per_child", "per_marked"] });
     expect(out.asked).toEqual([]);
     expect(out.notAsked).toEqual([
       { personId: "per_child", reason: "minor", words: REFUSALS.minor },
@@ -165,11 +177,11 @@ describe("ask", () => {
         { id: "ask_old", person: "per_other", state: "answered", askedAt: daysAgo(100) },
       ],
     });
-    const out = await host.runTool("ask", {
+    const out = await host.runTool<Asked>("ask", {
       personIds: ["per_adult", "per_other", "per_noemail", "per_gone"],
     });
     expect(out.asked).toEqual([]);
-    expect(out.notAsked.map((n: { reason: string }) => n.reason)).toEqual([
+    expect(out.notAsked.map((n) => n.reason)).toEqual([
       "already_asked",
       "asked_recently",
       "no_email",
@@ -185,7 +197,7 @@ describe("ask", () => {
         { id: "ask_off", person: "per_other", state: "cancelled", askedAt: daysAgo(2) },
       ],
     });
-    const out = await host.runTool("ask", { personIds: ["per_adult", "per_other"] });
+    const out = await host.runTool<Asked>("ask", { personIds: ["per_adult", "per_other"] });
     expect(out.notAsked).toEqual([]);
     expect(out.asked).toHaveLength(2);
   });
@@ -195,13 +207,13 @@ describe("ask", () => {
       { [ASK]: [{ id: "ask_old", person: "per_adult", state: "expired", askedAt: daysAgo(40) }] },
       { cooldownDays: 30 },
     );
-    const out = await host.runTool("ask", { personIds: ["per_adult"] });
+    const out = await host.runTool<Asked>("ask", { personIds: ["per_adult"] });
     expect(out.asked).toHaveLength(1);
   });
 
   it("asks one Person once when they are named twice", async () => {
     const { host } = hostWith();
-    const out = await host.runTool("ask", { personIds: ["per_adult", "per_adult"] });
+    const out = await host.runTool<Asked>("ask", { personIds: ["per_adult", "per_adult"] });
     expect(out.asked).toHaveLength(1);
     expect(asks(host)).toHaveLength(1);
   });
@@ -227,7 +239,7 @@ describe("links", () => {
         link3Url: "https://reviews.example/three",
       },
     );
-    const out = await host.runTool("links", {}, { caller: { kind: "public" } });
+    const out = await host.runTool<Links>("links", {}, { caller: { kind: "public" } });
     expect(out.links).toEqual([
       { label: "Google", url: "https://reviews.example/one" },
       { label: "Leave a review", url: "https://reviews.example/three" },
@@ -318,7 +330,7 @@ describe("withdraw and withdrawFor", () => {
     const out = await host.runTool(
       "withdraw",
       { reviewId: "rev_1" },
-      { caller: { kind: "customer", customerId: "cus_1", personId: "per_adult" } },
+      { caller: { kind: "customer" } },
     );
     expect(seen).toEqual([{ object: REVIEW, id: "rev_1", values: { state: "withdrawn" } }]);
     expect(out).toEqual({ reviewId: "rev_1", state: "withdrawn" });
@@ -369,10 +381,8 @@ describe("feedback", () => {
         },
       },
     );
-    const out = await host.runTool("feedback", { reviewIds: ["rev_1", "rev_2"] });
-    expect(seen).toEqual([
-      { object: REVIEW, field: "privateFeedback", ids: ["rev_1", "rev_2"] },
-    ]);
+    const out = await host.runTool<Feedback>("feedback", { reviewIds: ["rev_1", "rev_2"] });
+    expect(seen).toEqual([{ object: REVIEW, field: "privateFeedback", ids: ["rev_1", "rev_2"] }]);
     expect(out.feedback).toEqual([
       { reviewId: "rev_1", words: "The changing rooms were cold" },
       { reviewId: "rev_2", words: null },
@@ -529,7 +539,13 @@ describe("unhappyAnswer", () => {
 describe("reviewsWaiting", () => {
   const rows: Row[] = [
     { id: "rev_1", person: "per_adult", rating: 5, state: "consented", publishState: "draft" },
-    { id: "rev_2", person: "per_other", rating: 4, state: "consented", publishState: "unpublished" },
+    {
+      id: "rev_2",
+      person: "per_other",
+      rating: 4,
+      state: "consented",
+      publishState: "unpublished",
+    },
     { id: "rev_3", person: "per_other", rating: 5, state: "consented", publishState: "published" },
     { id: "rev_4", person: "per_other", rating: 5, state: "private", publishState: "draft" },
   ];

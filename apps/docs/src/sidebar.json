@@ -450,6 +450,36 @@
         ]
       },
       {
+        "label": "Reviews",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "packs/reviews"
+          },
+          {
+            "slug": "packs/reviews/data-model"
+          },
+          {
+            "slug": "packs/reviews/tools"
+          },
+          {
+            "slug": "packs/reviews/permissions"
+          },
+          {
+            "slug": "packs/reviews/screens"
+          },
+          {
+            "slug": "packs/reviews/messages"
+          },
+          {
+            "slug": "packs/reviews/settings"
+          },
+          {
+            "slug": "packs/reviews/decisions"
+          }
+        ]
+      },
+      {
         "label": "Rostering",
         "collapsed": true,
         "items": [

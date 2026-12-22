@@ -1228,6 +1228,21 @@ its provider is **Jev**. With no Jev key it is off, makes no network call, and n
 (ADR 0230).
 _Avoid_: reviewer (that is the adjudicator's), classifier, the `review` role
 
+**Review** (stage 54; ADRs 0810, 1720)
+A Person's rating and words about the business (`reviews.review`), theirs to write and nobody
+else's to change. Its state is their consent: not to be shown, may be shown, or withdrawn. It is
+shown only when it may be shown and a person published it, as written.
+_Avoid_: testimonial (there is one record only), rating (a Forms answer kind)
+
+**Review ask**
+An invitation to one Person to review (`reviews.ask`), with the moment it was made for. One live
+per Person; a child is never asked.
+
+**Private feedback**
+What an unhappy reviewer told the business privately: a restricted field of the review (ADR 0811),
+read only by a person holding `reviews:feedback`, every read recorded.
+_Avoid_: feedback (alone: Forms' submission kind)
+
 **Reviewer**
 Who gives the policy adjudicator its verdict, behind the `PolicyReviewer` seam: the LLM reviewer
 (model role `review`, through the `Reviewer` interface in `adjudicator/reviewers.ts`) or the Jev

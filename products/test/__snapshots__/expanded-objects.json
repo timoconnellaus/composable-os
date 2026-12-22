@@ -13564,6 +13564,364 @@
       }
     ]
   },
+  "reviews.ask": {
+    "description": "An invitation to one Person to review the business, with the moment it was made for. Made by the ask tool or an automation, never by hand.",
+    "fields": {
+      "person": {
+        "label": "Person",
+        "lockedIn": [
+          "pending",
+          "sent",
+          "answered",
+          "expired",
+          "cancelled"
+        ],
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "moment": {
+        "label": "Moment",
+        "options": [
+          {
+            "label": "Asked by staff",
+            "value": "by_hand"
+          },
+          {
+            "label": "After a number of classes",
+            "value": "classes"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "about": {
+        "description": "What the review is about: a class type or a service.",
+        "label": "About",
+        "readOnly": true,
+        "type": "text"
+      },
+      "askedBy": {
+        "label": "Asked by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "askedAt": {
+        "label": "Asked",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "sentAt": {
+        "label": "Sent",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "answeredAt": {
+        "label": "Answered",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Not sent yet",
+            "value": "pending"
+          },
+          {
+            "label": "Sent",
+            "value": "sent"
+          },
+          {
+            "label": "Answered",
+            "value": "answered"
+          },
+          {
+            "label": "Expired",
+            "value": "expired"
+          },
+          {
+            "label": "Cancelled",
+            "value": "cancelled"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "send",
+    "indexes": [
+      [
+        "person"
+      ],
+      [
+        "state"
+      ],
+      [
+        "askedAt"
+      ]
+    ],
+    "label": "Review ask",
+    "plural": "Review asks",
+    "states": {
+      "field": "state",
+      "initial": "pending",
+      "moves": [
+        {
+          "by": [
+            "host"
+          ],
+          "from": "pending",
+          "to": "sent"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": [
+            "pending",
+            "sent"
+          ],
+          "to": "answered"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": [
+            "pending",
+            "sent"
+          ],
+          "to": "expired"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "final": true,
+          "from": [
+            "pending",
+            "sent"
+          ],
+          "to": "cancelled"
+        }
+      ]
+    },
+    "titleDefault": {
+      "from": [
+        "person"
+      ]
+    },
+    "titleField": "about",
+    "unique": [
+      {
+        "fields": [
+          "person"
+        ],
+        "states": [
+          "pending",
+          "sent"
+        ]
+      }
+    ]
+  },
+  "reviews.review": {
+    "customer": {
+      "field": "person",
+      "read": [
+        "rating",
+        "words",
+        "shownName",
+        "about",
+        "date",
+        "consentWording",
+        "consentAt",
+        "contactMe",
+        "privateFeedback",
+        "state"
+      ],
+      "write": [
+        "rating",
+        "words",
+        "shownName",
+        "contactMe",
+        "privateFeedback",
+        "state"
+      ]
+    },
+    "description": "A Person's rating and words about the business. Shown only when its author agreed and a person approved it, as written.",
+    "fields": {
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "ask": {
+        "label": "Ask",
+        "readOnly": true,
+        "to": "reviews.ask",
+        "type": "relation"
+      },
+      "rating": {
+        "label": "Rating",
+        "max": 5,
+        "min": 1,
+        "required": true,
+        "step": 1,
+        "type": "number"
+      },
+      "words": {
+        "label": "Words",
+        "type": "longText"
+      },
+      "shownName": {
+        "description": "The name the author chose to show with their review.",
+        "label": "Name shown",
+        "type": "text"
+      },
+      "about": {
+        "description": "What the review is about, from the ask.",
+        "label": "About",
+        "readOnly": true,
+        "type": "text"
+      },
+      "date": {
+        "label": "Shown since",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "consentWording": {
+        "description": "The words shown beside the tick when they answered.",
+        "label": "What they agreed to",
+        "readOnly": true,
+        "type": "longText"
+      },
+      "consentAt": {
+        "label": "Agreed",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "contactMe": {
+        "label": "May be contacted",
+        "type": "boolean"
+      },
+      "privateFeedback": {
+        "label": "Private feedback",
+        "restricted": "reviews:feedback",
+        "type": "longText"
+      },
+      "withdrawnReason": {
+        "description": "Set when staff record a withdrawal the author asked for.",
+        "label": "Why it was withdrawn",
+        "readOnly": true,
+        "type": "text"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Not to be shown",
+            "value": "private"
+          },
+          {
+            "label": "May be shown",
+            "value": "consented"
+          },
+          {
+            "label": "Withdrawn",
+            "value": "withdrawn"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "star",
+    "indexes": [
+      [
+        "person"
+      ],
+      [
+        "state"
+      ],
+      [
+        "about"
+      ]
+    ],
+    "label": "Review",
+    "place": {
+      "key": "website",
+      "order": 60
+    },
+    "plural": "Reviews",
+    "public": {
+      "read": [
+        "rating",
+        "words",
+        "shownName",
+        "about",
+        "date",
+        "publishedAt"
+      ],
+      "when": {
+        "field": "state",
+        "in": [
+          "consented"
+        ]
+      }
+    },
+    "publishable": {
+      "content": [
+        "rating",
+        "words",
+        "shownName",
+        "about",
+        "date"
+      ],
+      "date": "date",
+      "publishIn": [
+        "consented"
+      ]
+    },
+    "states": {
+      "field": "state",
+      "initial": "private",
+      "moves": [
+        {
+          "by": [
+            "customer"
+          ],
+          "from": "private",
+          "to": "consented"
+        },
+        {
+          "by": [
+            "customer"
+          ],
+          "from": "consented",
+          "to": "private"
+        },
+        {
+          "by": [
+            "customer"
+          ],
+          "final": true,
+          "from": [
+            "private",
+            "consented"
+          ],
+          "to": "withdrawn"
+        }
+      ]
+    },
+    "titleDefault": {
+      "from": [
+        "person"
+      ]
+    },
+    "titleField": "shownName"
+  },
   "rostering.duty": {
     "byHand": {
       "fields": [

@@ -257,7 +257,7 @@ export const withdrawFor = defineTool({
   description:
     "Records that the author asked, by phone or in person, for their review to be withdrawn: " +
     "it stops being shown at once and cannot be shown again. Give the reason in a few words " +
-    "(\"asked at the front desk\"). Only a person on the staff may call it; it cannot be undone.",
+    '("asked at the front desk"). Only a person on the staff may call it; it cannot be undone.',
   input: z.object({ reviewId: ids, reason: z.string().trim().min(3).max(300) }),
   output: z.object({ reviewId: z.string(), state: z.string() }),
   risk: "write",
