@@ -1,4 +1,4 @@
-import { useFieldId } from "../ui-field/field.tsx";
+import { useFieldControl } from "../ui-field/field.tsx";
 import { cn } from "../ui-utils/utils.ts";
 import type * as React from "react";
 
@@ -7,15 +7,18 @@ function Textarea({
   size = "default",
   id,
   defaultValue,
+  "aria-describedby": describedBy,
   ...props
 }: React.ComponentProps<"textarea"> & {
   /** Not shadcn's: `touch` starts 44 high, one line, for a field on a phone. */
   size?: "default" | "touch";
 }) {
-  const fieldId = useFieldId();
+  // What its Field says of it: its id, that it is required, its missing words (field.tsx).
+  const field = useFieldControl();
   return (
     <textarea
-      id={id ?? fieldId}
+      {...field}
+      id={id ?? field.id}
       // Not shadcn's: a value given (a controlled field) wins over a starting one (a screen's sample).
       defaultValue={props.value === undefined ? defaultValue : undefined}
       data-slot="textarea"
@@ -25,6 +28,9 @@ function Textarea({
         className,
       )}
       {...props}
+      aria-describedby={
+        [describedBy, field["aria-describedby"]].filter(Boolean).join(" ") || undefined
+      }
     />
   );
 }

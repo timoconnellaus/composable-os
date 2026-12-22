@@ -1,4 +1,4 @@
-import { useFieldId } from "@composable-os/ui/components/field";
+import { useFieldControl } from "@composable-os/ui/components/field";
 import { cn } from "@composable-os/ui/lib/utils";
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { Select as SelectPrimitive } from "radix-ui";
@@ -9,6 +9,9 @@ import * as React from "react";
 // and its value is "" while that item is chosen: the way to clear a choice. Not shadcn's.
 const NONE = "__none__";
 const SelectNoneContext = React.createContext<React.ReactNode>(undefined);
+// Whether a select with `none` is on it: its trigger says so (`data-empty`), which is how a Field
+// reads that it holds no choice (field.tsx, controlEmpty).
+const SelectEmptyContext = React.createContext(false);
 
 function Select({
   none,
@@ -39,16 +42,18 @@ function Select({
   const current = value ?? own;
   return (
     <SelectNoneContext value={none}>
-      <SelectPrimitive.Root
-        data-slot="select"
-        value={current === "" ? NONE : current}
-        onValueChange={(next) => {
-          const chosen = next === NONE ? "" : next;
-          setOwn(chosen);
-          onValueChange?.(chosen);
-        }}
-        {...props}
-      />
+      <SelectEmptyContext value={current === ""}>
+        <SelectPrimitive.Root
+          data-slot="select"
+          value={current === "" ? NONE : current}
+          onValueChange={(next) => {
+            const chosen = next === NONE ? "" : next;
+            setOwn(chosen);
+            onValueChange?.(chosen);
+          }}
+          {...props}
+        />
+      </SelectEmptyContext>
       {/* A form gets "" for no choice, never the value underneath. */}
       {name ? <input type="hidden" name={name} form={form} value={current} /> : null}
     </SelectNoneContext>
@@ -68,15 +73,19 @@ function SelectTrigger({
   size = "default",
   children,
   id,
+  "aria-describedby": describedBy,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Trigger> & {
   /** Not shadcn's: `touch` is 44 high, for a field on a phone. */
   size?: "sm" | "default" | "touch";
 }) {
-  const fieldId = useFieldId();
+  const field = useFieldControl();
+  const empty = React.use(SelectEmptyContext);
   return (
     <SelectPrimitive.Trigger
-      id={id ?? fieldId}
+      {...field}
+      id={id ?? field.id}
+      data-empty={empty ? "" : undefined}
       data-slot="select-trigger"
       data-size={size}
       className={cn(
@@ -84,6 +93,9 @@ function SelectTrigger({
         className,
       )}
       {...props}
+      aria-describedby={
+        [describedBy, field["aria-describedby"]].filter(Boolean).join(" ") || undefined
+      }
     >
       {children}
       <SelectPrimitive.Icon asChild>

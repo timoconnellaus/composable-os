@@ -1,4 +1,4 @@
-import { useFieldId } from "@composable-os/ui/components/field";
+import { useFieldControl } from "@composable-os/ui/components/field";
 import { cn } from "@composable-os/ui/lib/utils";
 import type * as React from "react";
 
@@ -8,15 +8,18 @@ function Input({
   size = "default",
   id,
   defaultValue,
+  "aria-describedby": describedBy,
   ...props
 }: Omit<React.ComponentProps<"input">, "size"> & {
   /** Not shadcn's: `touch` is 44 high, for a field on a phone. */
   size?: "default" | "touch";
 }) {
-  const fieldId = useFieldId();
+  // What its Field says of it: its id, that it is required, its missing words (field.tsx).
+  const field = useFieldControl();
   return (
     <input
-      id={id ?? fieldId}
+      {...field}
+      id={id ?? field.id}
       // Not shadcn's: a value given (a controlled field) wins over a starting one (a screen's sample).
       defaultValue={props.value === undefined ? defaultValue : undefined}
       type={type}
@@ -29,6 +32,9 @@ function Input({
         className,
       )}
       {...props}
+      aria-describedby={
+        [describedBy, field["aria-describedby"]].filter(Boolean).join(" ") || undefined
+      }
     />
   );
 }

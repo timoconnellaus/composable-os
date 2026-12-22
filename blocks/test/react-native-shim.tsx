@@ -6,7 +6,14 @@
 // press is also a click. A sheet's Modal draws its content only while visible, and an adjustable
 // element (a picker's wheel) is kept in `adjustables` by its label, so a test can turn it as a
 // screen reader does.
-import { Children, createElement, isValidElement, type ReactNode } from "react";
+import {
+  Children,
+  createElement,
+  isValidElement,
+  type ReactNode,
+  type Ref,
+  useImperativeHandle,
+} from "react";
 
 type Props = {
   testID?: string;
@@ -93,9 +100,20 @@ export const Image = (props: Props) => {
   const source = props.source as { uri?: string } | undefined;
   return createElement("rn-image", { "data-uri": source?.uri ?? "" });
 };
-export const TextInput = (props: Props) => (
-  <Host name="input" props={{ ...props, children: String(props.value ?? "") }} />
-);
+/** Each text field last drawn, by its label as a screen reader says it: typing into it. */
+export const inputs = new Map<string, (text: string) => void>();
+/** The labels of the text fields the caret was put in, in order. */
+export const focused: string[] = [];
+
+export const TextInput = (props: Props) => {
+  const label = props.accessibilityLabel ?? "";
+  const onChangeText = props.onChangeText as ((text: string) => void) | undefined;
+  if (onChangeText) inputs.set(label, onChangeText);
+  useImperativeHandle(props.ref as Ref<{ focus: () => void }> | undefined, () => ({
+    focus: () => focused.push(label),
+  }));
+  return <Host name="input" props={{ ...props, children: String(props.value ?? "") }} />;
+};
 export const Pressable = (props: Props) => {
   if (props.onPress) {
     presses.push({
