@@ -3506,7 +3506,16 @@
       "key": "courses"
     },
     "plural": "Progress",
-    "titleField": "lessonKey"
+    "titleField": "lessonKey",
+    "unique": [
+      {
+        "fields": [
+          "holder",
+          "course",
+          "lessonKey"
+        ]
+      }
+    ]
   },
   "deals.pipeline": {
     "byHand": {

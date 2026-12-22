@@ -283,6 +283,77 @@ describe("the Offers pack (test host)", () => {
     expect(host.calls.some((c) => c.operation === "record.createMany")).toBe(false);
   });
 
+  it("gives each batch made without a name its own, so one can be voided alone", async () => {
+    const { host } = hostWith({
+      [DISCOUNT]: [{ id: "dis_1", name: "Promo", kind: "percent", percent: 10, state: "active" }],
+    });
+    // Two batches in the same minute: for a newsletter, then for a partner.
+    const first = await host.runTool<{ batch: string }>("generateCodes", {
+      discountId: "dis_1",
+      count: 2,
+    });
+    const second = await host.runTool<{ batch: string }>("generateCodes", {
+      discountId: "dis_1",
+      count: 2,
+    });
+    expect(second.batch).not.toBe(first.batch);
+    // Voiding the first leaves the second's codes working.
+    expect(
+      await host.runTool("voidBatch", { discountId: "dis_1", batch: first.batch }),
+    ).toMatchObject({ voided: 2 });
+    const working = host.calls
+      .filter((c) => c.operation === "record.createMany")
+      .flatMap((c) => (c.input as { records: { batch: string }[] }).records)
+      .filter((r) => r.batch === second.batch);
+    expect(working.length).toBe(2);
+    expect(
+      await host.runTool("voidBatch", { discountId: "dis_1", batch: second.batch }),
+    ).toMatchObject({ voided: 2 });
+  });
+
+  it("refuses to make live a discount that could never apply, and says what it lacks", async () => {
+    const draft = (id: string, values: Record<string, unknown>) => ({
+      id,
+      name: id,
+      state: "draft",
+      ...values,
+    });
+    const { host } = hostWith({
+      [DISCOUNT]: [
+        draft("no_percent", { kind: "percent" }),
+        draft("no_amount", { kind: "amount", amount: 0 }),
+        draft("no_price", { kind: "price" }),
+        draft("no_organisation", { kind: "percent", percent: 10, who: "organisation" }),
+        draft("no_tag", { kind: "percent", percent: 10, who: "tag", tag: " " }),
+        draft("backwards", {
+          kind: "percent",
+          percent: 10,
+          from: "2027-02-01",
+          until: "2027-01-01",
+        }),
+        draft("free_for_members", { kind: "price", amount: 0, who: "members" }),
+        draft("one_day", { kind: "amount", amount: 5, from: "2027-01-01", until: "2027-01-01" }),
+      ],
+    });
+    const live = (discountId: string) =>
+      host.runTool<{ state: string }>("activateDiscount", { discountId });
+    await expect(live("no_percent")).rejects.toThrow(/no percentage/);
+    await expect(live("no_amount")).rejects.toThrow(/no amount/);
+    await expect(live("no_price")).rejects.toThrow(/no set price/);
+    await expect(live("no_organisation")).rejects.toThrow(/names no organisation/);
+    await expect(live("no_tag")).rejects.toThrow(/names no tag/);
+    await expect(live("backwards")).rejects.toThrow(/last day is before its first/);
+    // Nothing was moved.
+    expect(host.calls.some((c) => c.operation === "record.update")).toBe(false);
+    // A set price of nothing and a discount for one day are terms like any other.
+    expect((await live("free_for_members")).state).toBe("active");
+    expect((await live("one_day")).state).toBe("active");
+    // Ending one is never held up by what it lacks.
+    expect(
+      (await host.runTool<{ state: string }>("endDiscount", { discountId: "no_percent" })).state,
+    ).toBe("ended");
+  });
+
   it("voids codes by batch, or the codes a person types", async () => {
     const leaked = "ABCDEFGHJKLMNPQR";
     const { host } = hostWith({

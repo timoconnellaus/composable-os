@@ -3,6 +3,8 @@
 // the provider's reason, recurring revenue by month net of tax, and classes taken per week.
 // Read-only SQL over the rec_* views. Revenue is the paid orders of membership subscriptions, one
 // per paid period (ADR 0486), less what was refunded and the tax inside them (rec_order's `net`).
+// The statement runs in UTC and the date window is the business's, so a month is the business's
+// (`timezone(:zone, …)`, ADR 0871) and a week is the week of the class's own local date (`at_date`).
 import type { DashboardDeclaration } from "@composable-os/sdk";
 
 const PLAN = "'memberships.plan'";
@@ -123,7 +125,7 @@ AND ${IN("u.at")}`,
       type: "bar",
       title: "Recurring revenue by month, net of tax",
       description: "Membership periods paid per month, less refunds and tax.",
-      sql: `SELECT to_char(o.paid_at, 'YYYY-MM') AS month, sum(o.net) / 100.0 AS revenue
+      sql: `SELECT to_char(timezone(:zone, o.paid_at), 'YYYY-MM') AS month, sum(o.net) / 100.0 AS revenue
 FROM rec_order o JOIN rec_subscription s ON s.id = o.subscription_id
 WHERE s.plan_object = 'memberships.plan' AND o.state IN ('paid', 'part_paid', 'refunded')
   AND o.paid_at >= :dates_from AND o.paid_at < :dates_to
@@ -138,7 +140,7 @@ GROUP BY month ORDER BY month`,
       description:
         "Memberships cancelled per month, by the provider's reason: asked for (by the member or " +
         "staff) or payments failed.",
-      sql: `SELECT to_char(s.canceled_at, 'YYYY-MM') AS month,
+      sql: `SELECT to_char(timezone(:zone, s.canceled_at), 'YYYY-MM') AS month,
   CASE coalesce(s.end_reason, '') WHEN 'payment_failed' THEN 'Payments failed'
     WHEN 'cancellation_requested' THEN 'Asked for' ELSE 'Other' END AS reason,
   count(*) AS cancelled
@@ -152,7 +154,7 @@ AND s.canceled_at >= :dates_from AND s.canceled_at < :dates_to GROUP BY month, r
       type: "line",
       title: "Classes taken by week",
       description: "Uses of memberships and passes per week of the classes, not given back.",
-      sql: `SELECT to_char(date_trunc('week', u.at), 'YYYY-MM-DD') AS week, count(*) AS uses
+      sql: `SELECT to_char(date_trunc('week', u.at_date), 'YYYY-MM-DD') AS week, count(*) AS uses
 FROM rec_allowance_use u
 WHERE u.object_type IN ('memberships.membership', 'memberships.pass') AND u.returned_at IS NULL
 AND u.at >= :dates_from AND u.at < :dates_to GROUP BY week ORDER BY week`,
