@@ -35,6 +35,7 @@ import {
   opNeedsValue,
   opsForField,
   removeNode,
+  sameFilter,
   toFilter,
   updateNode,
 } from "./model.ts";
@@ -54,9 +55,6 @@ export interface FilterBuilderProps {
   debounceMs?: number;
   className?: string;
 }
-
-const same = (a: Filter | undefined, b: Filter | undefined) =>
-  JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 export function FilterBuilder({
   object,
@@ -82,7 +80,7 @@ export function FilterBuilder({
 
   // The value changed from outside (back button, saved view): rebuild the draft.
   useEffect(() => {
-    if (!same(value, lastEmitted.current)) {
+    if (!sameFilter(value, lastEmitted.current)) {
       lastEmitted.current = value;
       setDraft(fromFilter(object, value));
     }
@@ -91,7 +89,7 @@ export function FilterBuilder({
   // Emit the draft's filter, debounced, when it differs from what we last emitted.
   useEffect(() => {
     const next = toFilter(object, draft);
-    if (same(next, lastEmitted.current)) return;
+    if (sameFilter(next, lastEmitted.current)) return;
     const timer = setTimeout(() => {
       lastEmitted.current = next;
       onChange(next);
