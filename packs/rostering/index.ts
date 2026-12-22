@@ -818,6 +818,16 @@ export default defineExtension({
       place: { key: "team", order: 50 },
       opens: ["feed", "feedRotate"],
     },
+    // Usual hours (stage 104 step 8, ADR 1389): for a business whose people work the same hours
+    // every week. A product shows it in place of the roster.
+    hours: {
+      label: "Hours",
+      block: "rostering-hours",
+      export: "Hours",
+      width: "wide",
+      place: { key: "team", order: 11 },
+      opens: ["hoursWeek", "usualHours", "setUsualHours", "addException", "undoException"],
+    },
     patterns: {
       label: "Patterns",
       block: "rostering-patterns",

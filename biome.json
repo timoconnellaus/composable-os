@@ -85,6 +85,7 @@
         "packs/rostering/blocks/rostering-offers/**",
         "packs/rostering/blocks/rostering-my-availability/**",
         "packs/rostering/blocks/rostering-patterns/**",
+        "packs/rostering/blocks/rostering-hours/**",
         "packs/rostering/blocks/rostering-qualifications/**",
         "packs/rostering/blocks/rostering-away/**",
         "packs/rostering/blocks/rostering-pay/**",

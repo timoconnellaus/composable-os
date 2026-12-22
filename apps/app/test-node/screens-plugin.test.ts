@@ -120,6 +120,7 @@ describe("the screens registry (ADR 0660)", () => {
       "programs/client",
       "rostering/checklists",
       "rostering/home",
+      "rostering/hours",
       "rostering/myCalendar",
       "rostering/myShifts",
       "rostering/myTimeOff",
