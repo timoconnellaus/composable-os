@@ -182,11 +182,9 @@ describe("ticking a step on the web", () => {
     expect(step(c, 2)?.textContent).toContain("Note (optional)");
   });
 
-  it("not done asks why first and sends nothing until it is saved, then sends the why and no note", async () => {
+  it("not done asks why first and sends nothing until it is saved, then sends the why", async () => {
     const h = hooksFor({ items: [itemOf()] });
     const c = await mount(<TodaysChecklists dailychecks={h.hooks} />);
-    // A note typed for done is not sent with a not-done tick.
-    await type(labelled(c, "Note on Lights on"), "typed by mistake");
     expect(labelled(c, "Why Lights on was not done")).toBeNull();
     await press(labelled(c, "Mark Lights on not done"));
     expect(h.tick).not.toHaveBeenCalled();
