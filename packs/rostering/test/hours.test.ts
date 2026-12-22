@@ -289,3 +289,37 @@ describe("the week and its exceptions", () => {
     });
   });
 });
+
+describe("the words the Hours screens say", () => {
+  it("name days as a person does", async () => {
+    const { daysWords } = await import("../client/hours.ts");
+    expect(daysWords(["mon", "tue", "wed", "thu"])).toBe("Mon to Thu");
+    expect(daysWords(["mon", "tue", "wed", "fri"])).toBe("Mon to Wed and Fri");
+    expect(daysWords(["sat", "sun"])).toBe("Sat and Sun");
+    expect(daysWords(["mon", "wed", "fri"])).toBe("Mon, Wed and Fri");
+    expect(daysWords(["mon", "tue", "wed", "thu"], true)).toBe("Monday to Thursday");
+  });
+
+  it("say a usual week, a day not worked and the warning on one", async () => {
+    const words = await import("../client/hours.ts");
+    const line = {
+      days: ["mon", "tue", "wed", "fri"] as const,
+      starts: "07:00",
+      length: 510,
+      breakMinutes: 30,
+    };
+    expect(
+      words.usualWords([{ ...line, days: [...line.days] }], [{ weekday: "thu", reason: "tafe" }]),
+    ).toBe("usually Mon to Wed and Fri, 7:00 am to 3:30 pm, TAFE on Thu");
+    expect(words.usualWords([])).toBe("no usual hours");
+    expect(words.notWorkedWords("tafe")).toBe("At TAFE");
+    expect(words.notWorkedWords(null)).toBe("Not working");
+    expect(words.usuallyOffWords("Liam", "thu", "tafe")).toBe(
+      "Liam is usually at TAFE on Thursdays. Going ahead changes this Thursday only.",
+    );
+    expect(words.hoursWords(1920)).toBe("32 h");
+    expect(words.finishOf("07:30", 510)).toBe("16:00");
+    expect(words.lengthBetween("07:30", "16:00")).toBe(510);
+    expect(words.lengthBetween("22:00", "06:00")).toBe(480);
+  });
+});

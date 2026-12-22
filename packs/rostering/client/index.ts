@@ -36,6 +36,13 @@ import {
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import type {
+  addException,
+  hoursWeek,
+  setUsualHours,
+  undoException,
+  usualHours,
+} from "../hours-tools.ts";
+import type {
   assign,
   away,
   awayFor,
@@ -179,6 +186,11 @@ export type RosteringOperations = {
   "x.rostering.people": { kind: "query" } & Io<typeof people>;
   "x.rostering.patterns": { kind: "query" } & Io<typeof patterns>;
   "x.rostering.setPattern": { kind: "mutation" } & Io<typeof setPattern>;
+  "x.rostering.usualHours": { kind: "query" } & Io<typeof usualHours>;
+  "x.rostering.setUsualHours": { kind: "mutation" } & Io<typeof setUsualHours>;
+  "x.rostering.hoursWeek": { kind: "query" } & Io<typeof hoursWeek>;
+  "x.rostering.addException": { kind: "mutation" } & Io<typeof addException>;
+  "x.rostering.undoException": { kind: "mutation" } & Io<typeof undoException>;
   "x.rostering.planCheck": { kind: "query" } & Io<typeof planCheck>;
   "x.rostering.qualify": { kind: "mutation" } & Io<typeof qualify>;
   "x.rostering.qualifications": { kind: "query" } & Io<typeof qualifications>;
@@ -646,6 +658,11 @@ export const ROSTERING_HOOKS_CALL = {
   usePeople: ["x.rostering.people"],
   usePatterns: ["x.rostering.patterns"],
   useSetPattern: ["x.rostering.setPattern"],
+  useUsualHours: ["x.rostering.usualHours"],
+  useSetUsualHours: ["x.rostering.setUsualHours"],
+  useHoursWeek: ["x.rostering.hoursWeek"],
+  useAddException: ["x.rostering.addException"],
+  useUndoException: ["x.rostering.undoException"],
   useQualify: ["x.rostering.qualify"],
   useQualifications: ["x.rostering.qualifications"],
   useAwayFor: ["x.rostering.awayFor"],
@@ -794,6 +811,29 @@ function allRosteringHooks(
     /** A rosterer: a pattern's person from a date. */
     useSetPattern() {
       return useMutation(api.mutation("x.rostering.setPattern"));
+    },
+    /** A rosterer: one person's usual hours; null asks for nobody's. */
+    useUsualHours(account: string | null) {
+      return useQuery({
+        ...api.query("x.rostering.usualHours", { account: account ?? "" }),
+        enabled: account !== null,
+      });
+    },
+    /** A rosterer: set a person's usual hours from a date. */
+    useSetUsualHours() {
+      return useMutation(api.mutation("x.rostering.setUsualHours"));
+    },
+    /** A rosterer: seven days of everyone's hours from a date. */
+    useHoursWeek(from: string, enabled = true) {
+      return useQuery({ ...api.query("x.rostering.hoursWeek", { from }), enabled });
+    },
+    /** A rosterer: other hours for one person on one day. */
+    useAddException() {
+      return useMutation(api.mutation("x.rostering.addException"));
+    },
+    /** A rosterer: take back an exception just added. */
+    useUndoException() {
+      return useMutation(api.mutation("x.rostering.undoException"));
     },
     /** A rosterer: say whether someone may do a kind of work. */
     useQualify() {
@@ -1036,3 +1076,12 @@ export function dutyRows(
 
 /** Every hook of this entry. A block takes the ones it calls: `Pick<RosteringHooks, "useWeek">`. */
 export type RosteringHooks = ReturnType<typeof allRosteringHooks>;
+
+// Usual hours (stage 104 step 8, ADR 1389): the week of everyone's hours and one person's, as the
+// tools answer them, and the words the Hours screens say of them.
+export type UsualHours = Out<"x.rostering.usualHours">;
+export type HoursWeek = Out<"x.rostering.hoursWeek">;
+export type HoursPerson = HoursWeek["people"][number];
+export type HoursDay = HoursPerson["days"][number];
+export type HoursException = Out<"x.rostering.addException">;
+export * from "./hours.ts";
