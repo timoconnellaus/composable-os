@@ -269,3 +269,5 @@ reviewed.
 - **Step 11** — built — commit 1b17375b3 — `recurring.split` on the platform (ADR 0500 amended); `classMove` and `classTimes` use it, so one day's time changed on a class that is on several days keeps its bookings; core and real-host tests
 
 - **Step 12** — built — commit 0d2c84435 — An empty half hour of the calendar adds a class there; Undo after a class moved every week and after a class's saved change; the browser check presses a slot at 1024 and 390
+
+- **Step 13** — built — commit 9a20a9b4f — The review's findings fixed (a split keeps the last date, location and capacity of the time it leaves; `recurring.split` refuses a first date before the split; closing the gym says the bookings it cancelled); tests for a split across the end of daylight saving, another client refused, and a weekly move undone on the real host; a phone's side panel keeps focus when it opens as another closes

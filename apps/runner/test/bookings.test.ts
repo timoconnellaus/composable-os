@@ -1227,6 +1227,22 @@ describe("streams", () => {
       class: one.id,
       state: "booked",
     });
+    // Undo: the same move back, every week. Its time is as it was and the booking is kept.
+    const undo = { ...retime, time: "12:00" };
+    expect(await move(undo)).toMatchObject({
+      result: "confirm",
+      classes: 1,
+      cancelled: { classes: 0, bookings: 0 },
+    });
+    expect(await move({ ...undo, confirm: 1 })).toMatchObject({ result: "changed", added: [] });
+    expect(local((await get(CLASS, one.id)).values.startsAt)).toEqual({
+      date: local(day).date,
+      time: "12:00",
+    });
+    expect((await get(BOOKING, third.bookingId as string)).values).toMatchObject({
+      class: one.id,
+      state: "booked",
+    });
     // The day is not made a second time for its new weekly class.
     await run("recurring.generate", { object: SERIES, id: own }, staff({ actor: "automation" }));
     const ofOwn = (

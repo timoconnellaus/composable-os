@@ -29,6 +29,7 @@ import {
 import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
+import { asOtherClient, otherClient, otherDb } from "./other-client.ts";
 
 const ext = extId("rec");
 const SERIES = `${ext}.series`;
@@ -1843,6 +1844,75 @@ describe("a preview of a change, and a weekday swapped for another (stage 102)",
         >
       ).weekdays,
     ).toEqual(["tue"]);
+  });
+
+  it("a split keeps each side's wall clock across the end of daylight saving", async () => {
+    // Sydney's clocks go back on Sunday 1 April 2029.
+    const now = "2029-03-12T00:00:00.000Z";
+    const id = await series({ firstDate: "2029-03-12" }, now);
+    await tick(now);
+    const done = (await invoke(
+      "recurring.split",
+      {
+        object: SERIES,
+        id,
+        weekdays: ["thu"],
+        from: "2029-03-19",
+        values: {
+          name: "Evening class",
+          weekdays: ["thu"],
+          time: "18:00",
+          length: 60,
+          timezone: "Australia/Sydney",
+          coach: "Coach A",
+          places: 12,
+          state: "active",
+          firstDate: "2029-03-19",
+        },
+      },
+      as(now),
+    )) as { made: string };
+    await tick(now);
+    const gone = await made(done.made);
+    const left = await made(id);
+    // Handed and made alike, on both sides of the change: 6 pm on the wall, 6 am for the rest.
+    expect(gone.some((c) => c.date < "2029-04-01")).toBe(true);
+    expect(gone.some((c) => c.date > "2029-04-01")).toBe(true);
+    for (const c of gone) {
+      expect(wallClock(c.values.startsAt, "Australia/Sydney")).toBe("18:00");
+      expect(wallClock(c.values.endsAt, "Australia/Sydney")).toBe("19:00");
+    }
+    // Thursdays before the split's date stay with the first series, at its time.
+    const stayed = left.filter((c) => weekdayOf(c.date) === 4);
+    expect(stayed.map((c) => c.date)).toEqual(["2029-03-15"]);
+    for (const c of left) expect(wallClock(c.values.startsAt, "Australia/Sydney")).toBe("06:00");
+    // Each instant differs by the hour the clocks moved.
+    const hourOf = (c: Made) => new Date(String(c.values.startsAt)).getUTCHours();
+    const before = gone.find((c) => c.date < "2029-04-01");
+    const after = gone.find((c) => c.date > "2029-04-01");
+    expect(before && after && hourOf(after) - hourOf(before)).toBe(1);
+  });
+
+  it("another client cannot split this client's series", async () => {
+    const now = "2029-07-02T00:00:00.000Z";
+    const id = await series({ firstDate: "2029-07-02" }, now);
+    const them = await otherClient();
+    await expect(
+      asOtherClient(() =>
+        invoke(
+          "recurring.split",
+          {
+            object: SERIES,
+            id,
+            weekdays: ["thu"],
+            values: { weekdays: ["thu"], time: "18:00", firstDate: "2029-07-02" },
+          },
+          { ...context(them, { clock: () => new Date(now) }), db: otherDb },
+        ),
+      ),
+    ).rejects.toMatchObject({ code: expect.stringMatching(/not_found|invalid_input|forbidden/) });
+    const mine = await invoke("record.get", { object: SERIES, id }, as(now));
+    expect((mine.values as Record<string, unknown>).weekdays).toEqual(["tue", "thu"]);
   });
 
   it("a weekday dropped with none joining still cancels its booked class", async () => {
