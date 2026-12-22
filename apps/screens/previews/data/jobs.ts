@@ -130,6 +130,8 @@ export const me: Out<"x.rostering.me"> = {
 export const answers: Answers<RosteringOperations> = {
   "x.rostering.me": me,
   "x.rostering.week": day,
+  // Everyone works the day drawn: no crew's column says otherwise.
+  "x.rostering.people": { people: [], kinds: [], truncated: false },
 };
 
 /** The day's visits as Jobs lists them: one record for each visit its crew's places are on. */
@@ -184,6 +186,7 @@ const toArrange = [
 
 export const jobsAnswers: Answers<JobsOperations> = {
   "x.jobs.visitsToArrange": { toMove: [], toArrange, truncated: false },
+  "x.jobs.crewDays": { crews: [] },
   "record.list": (input) => ({
     items:
       input.object === "jobs.crewteam"

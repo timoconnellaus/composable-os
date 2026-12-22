@@ -219,37 +219,37 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "ce41f33f42895c14"
+    "fingerprint": "c82c8d9f8e54c7f2"
   },
   "jobs-native-parts": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "18375172dba148f2"
+    "fingerprint": "e99b3d219053c7c3"
   },
   "jobs-parts": {
     "skin": "web",
     "width": 640,
     "height": 366,
-    "fingerprint": "cf04b08403cf6eab"
+    "fingerprint": "bd70047b5fb45c63"
   },
   "jobs-schedule": {
     "skin": "web",
     "width": 1280,
     "height": 923,
-    "fingerprint": "ae35696d0467034a"
+    "fingerprint": "5ba94009475fb36c"
   },
   "jobs-texts": {
     "skin": "web",
     "width": 900,
     "height": 604,
-    "fingerprint": "7edc21a3f92d0b18"
+    "fingerprint": "e463a111ac9ca44c"
   },
   "jobs-work-orders": {
     "skin": "web",
     "width": 1024,
     "height": 495,
-    "fingerprint": "b0e5a6be2386f8da"
+    "fingerprint": "3c3af9dfe6cb1b2e"
   },
   "knowledge-help-centre": {
     "skin": "web",

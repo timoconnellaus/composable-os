@@ -15,8 +15,10 @@ import {
   formatClock,
   formatClockRange,
   formatMinuteOfDay,
+  momentAt,
 } from "@composable-os/client";
 import {
+  awayLine,
   type CrewRun,
   crewRunsOfDay,
   crewsOf,
@@ -37,7 +39,9 @@ import { HourRow, NowLine, RunHead, VisitBlock } from "../ui-schedule/schedule.t
 import { DayByPersonView } from "./day-view.tsx";
 import { type Moved, MoveVisit, type MovingVisit } from "./move.tsx";
 
-type Hooks = Pick<RosteringHooks, "useMe" | "useWeek">;
+type Hooks = Pick<RosteringHooks, "useMe" | "useWeek"> &
+  // With the people, a crew's column names who of it is not working, on a visit or not.
+  Partial<Pick<RosteringHooks, "usePeople">>;
 type Shift = ScheduleShift & { object: string; kind: { name: string } | null };
 
 /** An hour's height on the day, in pixels (the design's: 84). */
@@ -208,7 +212,7 @@ export function ScheduleDay({
   turn?: number;
   /** With the Jobs hooks, a visit pressed opens the Move a visit sheet. */
   jobs?: Pick<JobsHooks, "useVisits" | "useMoveVisit"> &
-    Partial<Pick<JobsHooks, "useCrews" | "useCrewMembers">>;
+    Partial<Pick<JobsHooks, "useCrews" | "useCrewMembers" | "useCrewDays">>;
   /** A visit moved in the sheet: the page says so, with its undo. */
   onMoved?: (moved: Moved) => void;
   /** The date to open on; today in the business's zone by default. */
@@ -231,6 +235,15 @@ export function ScheduleDay({
   );
   const teams = jobs?.useCrews?.();
   const members = jobs?.useCrewMembers?.();
+  const staff = rostering.usePeople?.();
+  // Who of each crew does not work this day: the host says, from their usual hours.
+  const working = jobs?.useCrewDays?.(
+    (teams?.data?.items ?? []).map((team) => team.id),
+    // The day's own start, weekend or not (the week's helper keeps to working days).
+    date ? [momentAt(date, 7, 0, zoneNow)] : [],
+    zoneNow,
+    date !== "",
+  );
   // biome-ignore lint/correctness/useExhaustiveDependencies: read again when the page says so, not when the queries change
   useEffect(() => {
     if (!turn) return;
@@ -241,10 +254,26 @@ export function ScheduleDay({
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   if (week.error) return <FieldError>{rosterRefusal(week.error).message}</FieldError>;
   const zone = week.data?.zone ?? me.data.zone;
+  const crews = crewsOf(teams?.data?.items ?? [], members?.data?.items ?? []);
   const runs = crewRunsOfDay(
     week.data ? runsOfDay(week.data as { shifts: Shift[]; zone: string }, date) : [],
-    crewsOf(teams?.data?.items ?? [], members?.data?.items ?? []),
+    crews,
   );
+  const names = new Map((staff?.data?.people ?? []).map((p) => [p.account, p.name]));
+  const awayOf = new Map(
+    (working?.data?.crews ?? []).map((crew) => [crew.crewTeamId, crew.days[0]]),
+  );
+  /** Under a crew's name: who is on its visits today, then who of it is not working. */
+  const peopleLine = (run: CrewRun) => {
+    const crew = crews.find((c) => c.id === run.key);
+    const away = crew
+      ? awayLine(
+          awayOf.get(crew.id),
+          crew.members.map((m) => ({ account: m.account, name: names.get(m.account) ?? "" })),
+        )
+      : "";
+    return [crewNames(run), away].filter(Boolean).join(" · ");
+  };
   const now = date === me.data.today ? new Date().toISOString() : null;
   const shown = runs.find((r) => r.key === chosen) ?? runs[0];
   const book = onBook ? { onClick: onBook } : { disabled: true };
@@ -287,7 +316,7 @@ export function ScheduleDay({
           id: run.key,
           // The crew's name, and who is on its visits today.
           crew: run.name ?? crewNames(run),
-          van: run.name ? crewNames(run) : "",
+          van: run.name ? peopleLine(run) : "",
           licence: kindsOf(run),
           start: startOf(run, zone),
         }))}
