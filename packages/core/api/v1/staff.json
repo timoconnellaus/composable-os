@@ -92293,6 +92293,100 @@
       ]
     },
     {
+      "name": "recurring.split",
+      "description": "Give some of a weekly series' weekdays a series of their own, from a date: the series loses the weekdays named and a new series is made from values (as record.create takes them, with as many weekdays as leave: its own time, length or day). Each week's record on a leaving day becomes the new series' record of that week, with its bookings, at the new series' time; one that cannot (its new day is closed or has passed) is cancelled or removed as a dropped day's is. Records before from keep the series as it was. With preview nothing is changed: refused (rule recurring_preview) with the count, the followers and the records with places taken it would move or cancel. Without confirm, a split that moves or cancels nothing with places taken is made; any other is refused with the count (rule recurring_confirm): call again with confirm set to it. Returns the series and the one made.",
+      "risk": "destructive",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "weekdays": {
+            "minItems": 1,
+            "maxItems": 7,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16
+            },
+            "description": "The weekdays that leave"
+          },
+          "values": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {},
+            "description": "The new series, as record.create takes it"
+          },
+          "confirm": {
+            "description": "How many records with places taken the split moves or cancels.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "preview": {
+            "description": "Only say what the split would do (refused, rule recurring_preview).",
+            "type": "boolean"
+          },
+          "from": {
+            "description": "The local date (YYYY-MM-DD) the split applies from; default today.",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "weekdays",
+          "values"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "made": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "made"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "record.compareVersions",
+        "record.contacts",
+        "record.count",
+        "record.get",
+        "record.groups",
+        "record.list",
+        "record.readRestricted",
+        "record.similar",
+        "record.usedBy",
+        "record.version",
+        "record.versions",
+        "recurring.exceptions"
+      ]
+    },
+    {
       "name": "residency.get",
       "description": "Where this business's data is (admins): everything the host stores is kept in Sydney, and the outside services that are on are named, each with where it runs, what passes through it and why it is on (a model role on Bedrock's US profile, a model provider whose key the operator set, AssemblyAI for voice, the judge, Turnstile on public forms, Stream for video). Read-only.",
       "risk": "read",
@@ -119997,7 +120091,7 @@
     },
     {
       "name": "x.bookings.classMove",
-      "description": "Move a scheduled class that has not started to another day or time, or make it longer or shorter: this one class (every false), or its weekly class from this date on (every true: that weekday's class every week takes the new day, start and minutes, and each week's class keeps its bookings when only the day or only this weekday's own time changes; when the weekly class is on other days too and the time or minutes change, this weekday becomes a weekly class of its own and its booked classes from the date are cancelled). When people are booked or waiting, nothing is changed and the answer is confirm with how many classes and bookings move and are cancelled: call again with confirm set to that number of classes. They are then emailed the new time, or that the class is cancelled. A person's act: called by anyone else it waits for a person to approve it. Refused for a class that is not scheduled or has started (not_scheduled, started), and for every on a class that is not weekly (not_weekly). (Extension tool from Bookings 0.1.0.)",
+      "description": "Move a scheduled class that has not started to another day or time, or make it longer or shorter: this one class (every false), or its weekly class from this date on (every true: that weekday's class every week takes the new day, start and minutes, and each week's class keeps its bookings; when the weekly class is on other days too and the time or minutes change, this weekday becomes a weekly class of its own and its classes from the date go with it, bookings kept). When people are booked or waiting, nothing is changed and the answer is confirm with how many classes and bookings move and are cancelled: call again with confirm set to that number of classes. They are then emailed the new time, or that the class is cancelled. A person's act: called by anyone else it waits for a person to approve it. Refused for a class that is not scheduled or has started (not_scheduled, started), and for every on a class that is not weekly (not_weekly). (Extension tool from Bookings 0.1.0.)",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -120178,7 +120272,7 @@
     },
     {
       "name": "x.bookings.classTimes",
-      "description": "Change when a class is on, from a date: give every weekly time it is to have from then (each with its days, start and minutes; one it has now by its id, a new one without). A time left out ends the day before the date; a time changed moves its classes from the date, and a day swapped for another moves each week's class to the new day with its bookings; earlier classes stay as they were. roomId and places, when given, are set on every time. When classes with people booked or waiting would move or be cancelled, nothing is changed and the answer is confirm with how many classes and bookings move and how many are cancelled: call again with confirm set to that total of classes. The people booked are then emailed the new time, or that their class is cancelled, as when one class is changed. A person's act: called by anyone else it waits for a person to approve it. Refused when two times share a day and start (same_time) or a time is not this class's (not_found). (Extension tool from Bookings 0.1.0.)",
+      "description": "Change when a class is on, from a date: give every weekly time it is to have from then (each with its days, start and minutes; one it has now by its id, a new one without). A time left out ends the day before the date; a time changed moves its classes from the date, a day swapped for another moves each week's class to the new day with its bookings, and days taken off one time and given as a new time of their own take their classes and bookings to it; earlier classes stay as they were. roomId and places, when given, are set on every time. When classes with people booked or waiting would move or be cancelled, nothing is changed and the answer is confirm with how many classes and bookings move and how many are cancelled: call again with confirm set to that total of classes. The people booked are then emailed the new time, or that their class is cancelled, as when one class is changed. A person's act: called by anyone else it waits for a person to approve it. Refused when two times share a day and start (same_time) or a time is not this class's (not_found). (Extension tool from Bookings 0.1.0.)",
       "risk": "destructive",
       "audiences": [
         "staff"
