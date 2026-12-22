@@ -77,10 +77,7 @@ interface Calls {
   suggest: Parameters<AddressLookup["suggest"]>[0][];
   pick: Parameters<AddressLookup["pick"]>[0][];
 }
-function lookupThat(
-  status = "ok",
-  country = "AU",
-): { lookup: AddressLookup; calls: Calls } {
+function lookupThat(status = "ok", country = "AU"): { lookup: AddressLookup; calls: Calls } {
   const calls: Calls = { suggest: [], pick: [] };
   return {
     calls,

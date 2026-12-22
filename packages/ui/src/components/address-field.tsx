@@ -48,7 +48,7 @@ const EMPTY_ADDRESS: AddressValue = Object.freeze({
   country: "",
 });
 
-/** The host's rules for places (`@composable-os/core`, fields/places.ts). */
+/** The host's rules for places (the core package's fields/places.ts). */
 interface AddressRules {
   /** The ISO codes an address here may be in. */
   countries: readonly string[];

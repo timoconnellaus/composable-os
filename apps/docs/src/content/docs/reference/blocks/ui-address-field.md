@@ -5,7 +5,7 @@ editUrl: false
 
 Its files say nothing about what it shows.
 
-<img class="cos-screen" src="/screens/ui-address-field.png" alt="ui-address-field, drawn with dummy data" width="560" height="392" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/ui-address-field.png" alt="ui-address-field, drawn with dummy data" width="560" height="373" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 

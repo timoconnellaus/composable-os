@@ -102,7 +102,7 @@ function CountryPicker({
 }: {
   id?: string | undefined;
   label?: string;
-  /** The ISO 3166-1 alpha-2 codes the host takes (`COUNTRY_CODES` in `@composable-os/core`). */
+  /** The ISO 3166-1 alpha-2 codes the host takes (the host's `COUNTRY_CODES`). */
   countries: readonly string[];
   /** The code picked (`AU`), or null. */
   value: string | null;
@@ -169,8 +169,8 @@ function RegionInput({
   label?: string;
   /** The country it is a region of (ISO code), or null while none is picked. */
   country: string | null;
-  /** The country's regions the host takes, by code with their names (`regionNamesOf` in
-   * `@composable-os/core`), or null where a region is free text. */
+  /** The country's regions the host takes, by code with their names (the host's
+   * `regionNamesOf`), or null where a region is free text. */
   regions: Readonly<Record<string, string>> | null;
   value: string | null;
   onValueChange: (region: string | null) => void;
@@ -246,7 +246,7 @@ function PostcodeInput({
   digits?: boolean;
   /** One of the country's, shown greyed while it is empty: "2000". */
   example?: string | undefined;
-  /** What is wrong with it, in words (`postcodeProblem` in `@composable-os/core`), or null. */
+  /** What is wrong with it, in words (the host's `postcodeProblem`), or null. */
   problem?: string | null | undefined;
   disabled?: boolean | undefined;
 }) {
