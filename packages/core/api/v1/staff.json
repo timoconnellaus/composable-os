@@ -114105,12 +114105,112 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "text.blanks",
         "text.people",
         "text.preview",
         "text.saved.list",
         "text.thread",
         "text.unmatched"
       ]
+    },
+    {
+      "name": "text.blanks",
+      "description": "The blanks a text to one person may hold about one record (a visit's day, a job's address), as the pack that owns the record declares them, each with what the host would put in for this record and why not when it has nothing. A blank is written in the text in braces by its key ({day of the visit}); pass the same record as about to text.send. The record is read as the caller and must be this person's. An object that declares no blanks answers none. For staff who may send texts. People only. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^per_.*",
+            "description": "Person id (per_…)"
+          },
+          "about": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,39}\\.[a-z][a-zA-Z0-9]{0,39}$",
+                "description": "The object's name: jobs.visit"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The record's id"
+              }
+            },
+            "required": [
+              "object",
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "personId",
+          "about"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "How it is written in a text, in braces"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Its name in the pack's declaration: jobs.visit.day"
+                },
+                "group": {
+                  "type": "string",
+                  "description": "The heading it is offered under"
+                },
+                "value": {
+                  "description": "What goes in for this record",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "problem": {
+                  "description": "Why there is nothing to put in",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "name",
+                "group",
+                "value",
+                "problem"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "text.people",
@@ -114643,6 +114743,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "text.blanks",
         "text.people",
         "text.preview",
         "text.saved.list",
@@ -114722,6 +114823,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "text.blanks",
         "text.people",
         "text.preview",
         "text.saved.list",
@@ -114834,6 +114936,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "text.blanks",
         "text.people",
         "text.preview",
         "text.saved.list",
@@ -114910,6 +115013,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "text.blanks",
         "text.people",
         "text.preview",
         "text.saved.list",
@@ -114919,7 +115023,7 @@
     },
     {
       "name": "text.send",
-      "description": "Sends one text to one person from the business's number, as the staff member calling. words may hold the details {first name}, {business name} and {my first name}, filled by the host. The host checks the number can be texted, that it has not replied STOP, that the person has not turned texts off, that it is at most two texts long, quiet hours, and the day's and the month's limits; a refusal says which (code) and sends nothing. In quiet hours it is refused with the time it may go: pass when 'after_quiet_hours' to send it then. No business name or STOP line is added. People only. Returns the text.",
+      "description": "Sends one text to one person from the business's number, as the staff member calling. words may hold the details {first name}, {business name} and {my first name}, filled by the host, and with about the blanks its pack declares for that record. The host checks the number can be texted, that it has not replied STOP, that the person has not turned texts off, that it is at most two texts long, quiet hours, and the day's and the month's limits; a refusal says which (code) and sends nothing. In quiet hours it is refused with the time it may go: pass when 'after_quiet_hours' to send it then. No business name or STOP line is added. People only. Returns the text.",
       "risk": "outbound",
       "audiences": [
         "staff"
@@ -114948,6 +115052,28 @@
               "now",
               "after_quiet_hours"
             ]
+          },
+          "about": {
+            "description": "The record the text is about, when its words hold a blank its pack declares ({day of the visit}): the host fills each from this record, read as the caller. The record must be this person's. text.blanks lists them",
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,39}\\.[a-z][a-zA-Z0-9]{0,39}$",
+                "description": "The object's name: jobs.visit"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The record's id"
+              }
+            },
+            "required": [
+              "object",
+              "id"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -115093,6 +115219,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "text.blanks",
         "text.people",
         "text.preview",
         "text.saved.list",

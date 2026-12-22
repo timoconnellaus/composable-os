@@ -657,6 +657,16 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
       message: `A runtime extension cannot declare journey signals. ${why}`,
     });
   }
+  // A message blank says what of a record may be put in a message to a person (ADR 1471): only a
+  // shipped extension's reviewed declaration says what one is.
+  for (const name of Object.keys(manifest.messageBlanks ?? {})) {
+    issues.push({
+      stage: "contract",
+      code: "outside_audience",
+      path: `messageBlanks.${name}`,
+      message: `A runtime extension cannot declare message blanks. ${why}`,
+    });
+  }
   // A measure is read in every rule's query by the host (stage 82, ADR 1020): only a shipped
   // pack's reviewed declaration says what one is. (A counted signal is a journey signal, above.)
   for (const name of Object.keys(manifest.measures ?? {})) {
