@@ -1,0 +1,30 @@
+{
+  "name": "@composable-os/pack-pipelines",
+  "version": "0.1.0",
+  "license": "FSL-1.1-ALv2",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "description": "Pipelines (stage 103, ADR 1370): boards a business names itself, a card per person, sources. Bundled as source into cos-runner.",
+  "composableOs": {
+    "optional": true,
+    "label": "Pipelines",
+    "description": "Boards a business names itself, with a card for each person that moves by hand, by a booking or by a check-in, the sources people arrive from, and follow-ups on each step."
+  },
+  "scripts": {
+    "typecheck": "tsgo --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@composable-os/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261104.1",
+    "@composable-os/config": "workspace:*",
+    "@types/node": "24.19.2",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  }
+}

@@ -9695,6 +9695,435 @@
     "plural": "Single-use codes",
     "titleField": "label"
   },
+  "pipelines.pipeline": {
+    "description": "A board: steps in order that a person's card moves through, and where a card ends.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "position": {
+        "label": "Order",
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      },
+      "newCardsGoTo": {
+        "description": "Who looks after a new card. Empty: whoever adds it, or no one.",
+        "label": "New cards go to",
+        "type": "user"
+      }
+    },
+    "icon": "kanban",
+    "indexes": [
+      [
+        "position"
+      ]
+    ],
+    "label": "Pipeline",
+    "navigation": "settings",
+    "place": {
+      "key": "people"
+    },
+    "plural": "Pipelines",
+    "titleField": "name"
+  },
+  "pipelines.step": {
+    "description": "One column of a pipeline: a step a card sits on, or an ending that closes it. It says what moves a card here and after how many days without contact a card is quiet.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "pipeline": {
+        "label": "Pipeline",
+        "required": true,
+        "to": "pipelines.pipeline",
+        "type": "relation"
+      },
+      "position": {
+        "label": "Order",
+        "min": 0,
+        "required": true,
+        "step": 1,
+        "type": "number"
+      },
+      "type": {
+        "default": "open",
+        "description": "A step, or an ending: Done when it ended well, Dropped when it did not.",
+        "label": "Kind",
+        "options": [
+          {
+            "label": "Step",
+            "value": "open"
+          },
+          {
+            "color": "green",
+            "label": "Done",
+            "value": "won"
+          },
+          {
+            "label": "Dropped",
+            "value": "lost"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "movesOn": {
+        "default": "hand",
+        "label": "A card moves here",
+        "options": [
+          {
+            "label": "when someone moves it",
+            "value": "hand"
+          },
+          {
+            "label": "when they book a free trial class",
+            "value": "trialBooked"
+          },
+          {
+            "label": "when they come to their trial class",
+            "value": "trialAttended"
+          },
+          {
+            "label": "when they book any class",
+            "value": "classBooked"
+          },
+          {
+            "label": "when they book an appointment",
+            "value": "appointmentBooked"
+          },
+          {
+            "label": "when they start a membership or buy a pass",
+            "value": "joined"
+          },
+          {
+            "label": "when their membership ends",
+            "value": "membershipEnded"
+          }
+        ],
+        "type": "select"
+      },
+      "quietDays": {
+        "description": "A card here with no contact by staff and no reply for this many days is marked quiet. 0 or empty: never.",
+        "label": "Quiet after (days)",
+        "max": 14,
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "list-ordered",
+    "indexes": [
+      [
+        "pipeline",
+        "position"
+      ]
+    ],
+    "label": "Step",
+    "navigation": "settings",
+    "place": {
+      "key": "people"
+    },
+    "plural": "Steps",
+    "titleField": "name"
+  },
+  "pipelines.card": {
+    "description": "One person on one pipeline: the step they are on, who looks after them and the last note. A person has one card on a pipeline; a card that ended and is moved back to a step is open again.",
+    "fields": {
+      "name": {
+        "description": "Left blank, the person's name.",
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "pipeline": {
+        "label": "Pipeline",
+        "required": true,
+        "to": "pipelines.pipeline",
+        "type": "relation"
+      },
+      "step": {
+        "description": "Defaults to the pipeline's first step.",
+        "label": "Step",
+        "to": "pipelines.step",
+        "track": "timeline",
+        "type": "relation"
+      },
+      "status": {
+        "description": "Open while on a step; Done or Dropped once it ends.",
+        "label": "Status",
+        "options": [
+          {
+            "label": "Open",
+            "value": "open"
+          },
+          {
+            "color": "green",
+            "label": "Done",
+            "value": "won"
+          },
+          {
+            "label": "Dropped",
+            "value": "lost"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "owner": {
+        "label": "Looked after by",
+        "type": "user"
+      },
+      "source": {
+        "label": "Source",
+        "to": "pipelines.source",
+        "type": "relation"
+      },
+      "note": {
+        "label": "Last note",
+        "type": "longText"
+      },
+      "closedAt": {
+        "label": "Ended",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "stepSince": {
+        "description": "When the card reached its step.",
+        "label": "On this step since",
+        "type": "datetime"
+      },
+      "movedBy": {
+        "description": "What moved the card to its step: a person, or a booking or check-in.",
+        "label": "Moved by",
+        "options": [
+          {
+            "label": "when someone moves it",
+            "value": "hand"
+          },
+          {
+            "label": "when they book a free trial class",
+            "value": "trialBooked"
+          },
+          {
+            "label": "when they come to their trial class",
+            "value": "trialAttended"
+          },
+          {
+            "label": "when they book any class",
+            "value": "classBooked"
+          },
+          {
+            "label": "when they book an appointment",
+            "value": "appointmentBooked"
+          },
+          {
+            "label": "when they start a membership or buy a pass",
+            "value": "joined"
+          },
+          {
+            "label": "when their membership ends",
+            "value": "membershipEnded"
+          }
+        ],
+        "type": "select"
+      },
+      "movedWhy": {
+        "description": "What happened, in words: “Booked a free trial class”.",
+        "label": "How it moved",
+        "type": "text"
+      },
+      "lastContactAt": {
+        "description": "The last call, email or message a staff member logged.",
+        "label": "Last contact by staff",
+        "type": "datetime"
+      },
+      "lastContactKind": {
+        "label": "Last contact",
+        "options": [
+          {
+            "label": "Call",
+            "value": "call"
+          },
+          {
+            "label": "Text",
+            "value": "text"
+          },
+          {
+            "label": "Email",
+            "value": "email"
+          },
+          {
+            "label": "Message",
+            "value": "message"
+          }
+        ],
+        "type": "select"
+      },
+      "round": {
+        "description": "Goes up each time a card that ended is opened again.",
+        "internal": true,
+        "label": "Round",
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "followedStep": {
+        "description": "The step and round whose follow-ups were last lined up.",
+        "internal": true,
+        "label": "Follow-ups started for",
+        "type": "text"
+      }
+    },
+    "icon": "square-user",
+    "indexes": [
+      [
+        "step"
+      ],
+      [
+        "pipeline",
+        "status"
+      ],
+      [
+        "person"
+      ],
+      [
+        "owner",
+        "status"
+      ]
+    ],
+    "label": "Card",
+    "owner": "owner",
+    "plural": "Cards",
+    "stages": {
+      "closedDate": "closedAt",
+      "field": "step",
+      "group": "pipeline",
+      "stage": {
+        "group": "pipeline",
+        "order": "position",
+        "type": "type"
+      },
+      "status": "status"
+    },
+    "timelineLinks": [
+      "person"
+    ],
+    "titleDefault": {
+      "from": [
+        "person"
+      ]
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "pipeline"
+        ]
+      }
+    ]
+  },
+  "pipelines.source": {
+    "description": "How a person arrived (a website form, a walk-in, a phone call) and the step a new person from it starts on.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "how": {
+        "default": "staff",
+        "label": "How people arrive",
+        "options": [
+          {
+            "label": "Added by staff",
+            "value": "staff"
+          },
+          {
+            "label": "Arrives by itself",
+            "value": "itself"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "start": {
+        "description": "Empty: not on a pipeline.",
+        "label": "New people start on",
+        "to": "pipelines.step",
+        "type": "relation"
+      },
+      "position": {
+        "label": "Order",
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "signpost",
+    "indexes": [
+      [
+        "position"
+      ]
+    ],
+    "label": "Source",
+    "navigation": "settings",
+    "place": {
+      "key": "people"
+    },
+    "plural": "Sources",
+    "seed": {
+      "freeTrialBooking": {
+        "how": "itself",
+        "name": "Free trial booking",
+        "position": 2
+      },
+      "instagramMessage": {
+        "how": "staff",
+        "name": "Instagram message",
+        "position": 5
+      },
+      "phoneCall": {
+        "how": "staff",
+        "name": "Phone call",
+        "position": 4
+      },
+      "referral": {
+        "how": "staff",
+        "name": "Referral",
+        "position": 6
+      },
+      "walkIn": {
+        "how": "staff",
+        "name": "Walk-in",
+        "position": 3
+      },
+      "websiteForm": {
+        "how": "itself",
+        "name": "Website form",
+        "position": 1
+      }
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "name"
+        ]
+      }
+    ]
+  },
   "programs.exercise": {
     "byHand": {
       "fields": [

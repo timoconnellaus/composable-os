@@ -5,8 +5,7 @@ Status: accepted, 2026-12-22.
 Amends [ADR 1020](1020-rules-automations-a-business-edits-and-pipelines.md) (a booking or a
 check-in moves a card; a pipeline's steps carry follow-ups),
 [ADR 0675](0675-consent-to-be-contacted.md) (a follow-up text after the first needs a yes; `terms`
-as a way a choice was made), [ADR 0502](0502-declared-uniqueness.md) (a rule over a staged
-object's status) and [ADR 1320](1320-a-persons-texts-as-one-history.md) (the gatekeeper's
+as a way a choice was made) and [ADR 1320](1320-a-persons-texts-as-one-history.md) (the gatekeeper's
 `person-text` purpose also carries a follow-up's and a campaign's text). Records the design the
 owner approved on 2026-12-22 (`.kim/plans/2026-12-22-gym-crm-mockups.md`, mock-ups in
 `.kim/mockups/gym/crm/`) and the choices he had not answered, each built as the plan recommends
@@ -27,10 +26,13 @@ hang off a step, a mark on a card nobody has spoken to, campaigns, and a yes to 
    card to "Not now" gives none. The step's type keeps the behaviour's three values; the pack
    shows `won` as Done and `lost` as Dropped (stage 82's words).
 
-2. **One open card per person per pipeline is the database's rule.** A `unique` rule may name
-   `statuses` when its object declares `stages` with a status field: the rule then counts only
-   records whose status is one of them. The card declares
-   `unique: [{ fields: ["person", "pipeline"], statuses: ["open"] }]`.
+2. **One card per person per pipeline is the database's rule.** The card declares
+   `unique: [{ fields: ["person", "pipeline"] }]` ([ADR 0502](0502-declared-uniqueness.md),
+   unchanged). A person who comes back after their card ended gets the same card back on a step,
+   with its history, and the card's `round` goes up by one: a round is what the card's
+   follow-ups are grouped by, so the step's follow-ups go again. Considered and dropped: a rule
+   over open cards only, which needed `unique` to count by a staged object's status (a platform
+   change for one pack) and left a person with several ended cards on one board.
 
 3. **A card moves by a trigger, one per step (amends ADR 1020, which had nothing move a card).**
    A step's `movesOn` is one of a fixed list: by hand, a free trial class booked, a free trial
@@ -40,7 +42,8 @@ hang off a step, a mark on a card nobody has spoken to, campaigns, and a yes to 
    - a card only moves forward (to a step later in the pipeline's order, or to an ending);
    - a trigger on a pipeline's first step starts a card for a person with no open card there (a
      membership ending starts Win back); on any other step it moves a card and never starts one;
-   - a closed card is not moved.
+   - a card that ended is not moved, except back to that first step when its trigger happens
+     again (a member whose membership ends a second time is on the win-back board again).
    A person arriving from a source starts where the source says, not by a trigger.
 
 4. **A reply is not a trigger yet.** The mock-ups list "when they reply to a message". A reply is

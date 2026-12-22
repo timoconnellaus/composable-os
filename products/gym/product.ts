@@ -50,6 +50,7 @@ export const gym = defineProduct({
     "forms",
     "knowledge",
     "memberships",
+    "pipelines",
     "programs",
     "rostering",
     "shop",
@@ -306,6 +307,11 @@ export const gym = defineProduct({
       "rostering.shift",
       "rostering.dutyseries",
       "bookings.class",
+      // Pipelines, their steps and the sources people arrive from are set up on the pipeline
+      // pages (stage 103), never as bare lists.
+      "pipelines.pipeline",
+      "pipelines.step",
+      "pipelines.source",
       // Team settings is the trades' page for Rostering's settings and duties; a gym sets them on
       // Settings, under Team.
       "rostering/settings",

@@ -73,8 +73,8 @@ The decisions and their reasons are ADR 1370's. This section says what is built 
 - `pipelines.step`: name, pipeline, order, type (`open`, `won` shown as Done, `lost` shown as
   Dropped), what moves a card here (`movesOn`), quiet days.
 - `pipelines.card`: person, pipeline, step, looked after by, note, when it reached its step, when
-  staff last made contact. The `stages` behaviour keeps status and closed date. One open card per
-  person per pipeline (`unique` over the open status, a host rule extended here).
+  staff last made contact. The `stages` behaviour keeps status and closed date. One card per
+  person per pipeline (`unique`); a card that ended and comes back to a step starts a new round.
 - `pipelines.source`: name, how people arrive (`staff`, `itself`), where new people start. A
   person's sources are a field the pack adds to `person`.
 - Tools: the board's read, a card's read, add an enquiry, move, look after, note, log a contact,
@@ -130,7 +130,8 @@ The decisions and their reasons are ADR 1370's. This section says what is built 
 
 ## Acceptance criteria
 
-1. A person on a pipeline has one open card; a second is refused by the host.
+1. A person on a pipeline has one card; a second is refused by the host, and a second enquiry
+   moves the one they have.
 2. A card moved by hand, by a booking and by a check-in each end at the right step, and the
    card's history says which.
 3. A card reaching a step lines up that step's follow-ups once; moving it on stops what was due.
@@ -167,7 +168,7 @@ Block **DL** in [`parallel-work.md`](../parallel-work.md): migrations 1950 to 19
 Spec agreed (owner, 2026-12-22). Each build step changes its own line here (CONTRIBUTING.md,
 Working in parallel).
 
-- **Step 1** — not built — The Pipelines pack
+- **Step 1** — built — branch `timoconnellaus/gym-crm-build` — The Pipelines pack: `packs/pipelines` (pipeline, step, card and source; one card per person per pipeline; 11 tools; 8 automations, the booking and membership ones waiting for those packs), listed in the gym product and the hosted product. The test host keeps a staged record's status and closed date, and takes a declared call that writes no record (`packages/sdk/src/testing.ts`). No migration
 
 - **Step 2** — not built — Follow-ups in the host
 
