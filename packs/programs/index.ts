@@ -19,6 +19,7 @@
 // pack for a gym's training and requires Bookings, a general pack; Bookings never requires it.
 // The tools in tools.ts compose the host's operations and add no rules of their own.
 import { defineExtension } from "@composable-os/sdk";
+import { clientDid, clientProgram, clientRefresh, clients, clientUndo } from "./client-tools.ts";
 import { programsDashboards } from "./dashboards.ts";
 import { EXERCISE_OPTIONS } from "./exercise-options.ts";
 import {
@@ -288,6 +289,16 @@ export default defineExtension({
           to: "bookings.classtype",
           description: "The class a class program is written for.",
         },
+        // A client's own program (stage 101, ADR 1350): one person's or a small group's. It has no
+        // Publish: a change reaches the sessions its people have not done yet.
+        client: {
+          type: "relation",
+          label: "Client",
+          to: "programs.client",
+          description:
+            "The client it is written for: one person or a small group. Its sessions follow " +
+            "the working copy, with no Publish.",
+        },
         theme: { type: "text", label: "Theme" },
         // An online program's set-up (decision 36): how often, where, and how each person's
         // starting level on a progression is set.
@@ -387,7 +398,62 @@ export default defineExtension({
       },
       // `x.programs.programSave` with a key: one live program per key, however many run at once.
       unique: [{ fields: ["importKey"] }],
-      indexes: [["kind"], ["person"], ["classType"], ["library"]],
+      indexes: [["kind"], ["person"], ["classType"], ["library"], ["client"]],
+    },
+    // A coach's client (stage 101, ADR 1350): one person, or a small group that trains together
+    // on one program. The training days are the client's, never the program's: with none, their
+    // sessions are numbered and done in order.
+    client: {
+      label: "Client",
+      plural: "Clients",
+      icon: "user-round",
+      titleField: "name",
+      description:
+        "Someone a coach writes programs for: one person, or a small group that trains " +
+        "together on one program. Holds the days they train.",
+      navigation: "none",
+      fields: {
+        name: {
+          type: "text",
+          label: "Name",
+          required: true,
+          description: "The person's name, or the group's.",
+        },
+        people: {
+          type: "relation",
+          label: "People",
+          to: "person",
+          many: true,
+          required: true,
+          description: "Who it is: one person, or each person of a small group.",
+        },
+        days: {
+          type: "multiSelect",
+          label: "Training days",
+          description:
+            "The days they train. Their program's sessions fall on these days, in order. " +
+            "Empty: the sessions are numbered and done in order, whenever they train.",
+          options: [
+            { value: "mon", label: "Monday" },
+            { value: "tue", label: "Tuesday" },
+            { value: "wed", label: "Wednesday" },
+            { value: "thu", label: "Thursday" },
+            { value: "fri", label: "Friday" },
+            { value: "sat", label: "Saturday" },
+            { value: "sun", label: "Sunday" },
+          ],
+        },
+        sessionsPerWeek: {
+          type: "number",
+          label: "Sessions a week",
+          min: 1,
+          max: 7,
+          step: 1,
+          description: "How many sessions a week a new program of theirs starts with.",
+        },
+        coach: { type: "user", label: "Coach", description: "Who writes their programs." },
+      },
+      indexes: [["coach"]],
     },
     assignment: {
       label: "Assignment",
@@ -410,6 +476,17 @@ export default defineExtension({
         kind,
         person: { type: "relation", label: "Person", to: "person" },
         classType: { type: "relation", label: "Class type", to: "bookings.classtype" },
+        // A client's program (stage 101): the client it was given to, so the people of a small
+        // group are on one program together. Its sessions follow the program's working copy.
+        client: {
+          type: "relation",
+          label: "Client",
+          to: "programs.client",
+          readOnly: true,
+          description:
+            "The client whose program this is. Its sessions that are not done follow the " +
+            "program as it is changed, with no Publish.",
+        },
         startDate: { type: "date", label: "Starts", required: true },
         endDate: { type: "date", label: "Ends" },
         sessionCount: { type: "number", label: "Sessions", readOnly: true, min: 0, step: 1 },
@@ -516,6 +593,7 @@ export default defineExtension({
         ["classType", "state"],
         ["program"],
         ["coach", "state"],
+        ["client", "state"],
       ],
     },
     session: {
@@ -1231,6 +1309,12 @@ export default defineExtension({
     classNext,
     classRefresh,
     classUnqueue,
+    // A coach's clients (stage 101, ADR 1350).
+    clients,
+    clientProgram,
+    clientRefresh,
+    clientUndo,
+    clientDid,
   },
   // Staff screens in the product's admin (stage 47, ADR 0660), each gated by what it writes or
   // calls: the bank its exercises and the builder its programs (core record writes: any member,

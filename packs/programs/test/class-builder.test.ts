@@ -277,7 +277,10 @@ describe("blocks and cards", () => {
   });
 
   it("offers the weight column only where sets carry kilograms (stage 101)", () => {
-    const sets = [{ kind: "reps", reps: 5 }, { kind: "reps", reps: 5 }] as SetTarget[];
+    const sets = [
+      { kind: "reps", reps: 5 },
+      { kind: "reps", reps: 5 },
+    ] as SetTarget[];
     expect(columnsToOffer(sets, []).map((c) => c.key)).toEqual(["percent", "rpe", "tempo"]);
     expect(columnsToOffer(sets, [], true).map((c) => c.key)).toEqual([
       "load",

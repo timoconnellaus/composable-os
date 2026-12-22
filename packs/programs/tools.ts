@@ -98,28 +98,29 @@ const SESSIONS_PER_BATCH = 50;
 /** The most sets a history or progress reads (pages of 200). */
 const SETS_READ_MAX = 2000;
 
-interface RecordShape {
+export interface RecordShape {
   id: string;
   title?: string | null;
   values: Record<string, unknown>;
 }
-interface ListShape {
+export interface ListShape {
   items: RecordShape[];
   nextCursor?: string | null;
 }
-type Filter = Record<string, unknown>;
+export type Filter = Record<string, unknown>;
 
-const id = z.string().min(1).max(64);
-const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "A date: YYYY-MM-DD");
-const text = (value: unknown): string | null =>
+// Exported for the pack's other tool files (client-tools.ts, stage 101).
+export const id = z.string().min(1).max(64);
+export const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "A date: YYYY-MM-DD");
+export const text = (value: unknown): string | null =>
   value === null || value === undefined ? null : String(value);
-const num = (value: unknown): number | null =>
+export const num = (value: unknown): number | null =>
   typeof value === "number" ? value : value == null ? null : Number(value);
 
 const isCustomer = (ctx: ExtensionContext) => ctx.caller?.kind === "customer";
 
 /** A page of records: the caller's own (and shared) for a customer, any for staff. */
-function list(
+export function list(
   ctx: ExtensionContext,
   object: string,
   input: {
@@ -132,7 +133,7 @@ function list(
   return ctx.ops.call<ListShape>(isCustomer(ctx) ? "my.list" : "record.list", { object, ...input });
 }
 
-function get(ctx: ExtensionContext, object: string, recordId: string): Promise<RecordShape> {
+export function get(ctx: ExtensionContext, object: string, recordId: string): Promise<RecordShape> {
   return ctx.ops.call<RecordShape>(isCustomer(ctx) ? "my.get" : "record.get", {
     object,
     id: recordId,
@@ -140,7 +141,7 @@ function get(ctx: ExtensionContext, object: string, recordId: string): Promise<R
 }
 
 /** Every page, up to `cap` records. */
-async function all(
+export async function all(
   ctx: ExtensionContext,
   object: string,
   filter: Filter | undefined,
@@ -189,12 +190,12 @@ function addDays(day: string, days: number): string {
  * last week's would rewrite sessions classes have just run. An organisation that never chose a
  * zone counts in UTC, as the host does.
  */
-async function gymToday(ctx: ExtensionContext): Promise<string> {
+export async function gymToday(ctx: ExtensionContext): Promise<string> {
   return dateInZone(new Date(), await gymZone(ctx));
 }
 
 /** The gym's time zone (`settings.timezone`). */
-async function gymZone(ctx: ExtensionContext): Promise<string> {
+export async function gymZone(ctx: ExtensionContext): Promise<string> {
   return (await ctx.ops.call<{ timezone: string }>("settings.timezone", {})).timezone;
 }
 
@@ -290,7 +291,7 @@ function refuseClassFaults(layout: Layout, title: string | null): void {
   );
 }
 
-const and = (...filters: (Filter | null | undefined)[]): Filter | undefined => {
+export const and = (...filters: (Filter | null | undefined)[]): Filter | undefined => {
   const kept = filters.filter((f): f is Filter => Boolean(f));
   return kept.length === 0 ? undefined : kept.length === 1 ? kept[0] : { and: kept };
 };
@@ -357,7 +358,7 @@ const queued = (r: RecordShape) => ({
 });
 
 /** The saved warm-ups the sessions name, by id. */
-async function savedWarmups(
+export async function savedWarmups(
   ctx: ExtensionContext,
   sessions: readonly Session[],
 ): Promise<Map<string, WarmupContent>> {
@@ -371,7 +372,7 @@ async function savedWarmups(
 }
 
 /** A session with its saved warm-up's words and exercises copied in, as a session made keeps them. */
-function withWarmup(session: Session, saved: ReadonlyMap<string, WarmupContent>): Session {
+export function withWarmup(session: Session, saved: ReadonlyMap<string, WarmupContent>): Session {
   const id = session.warmup?.saved;
   const content = id ? saved.get(id) : undefined;
   if (!id || !content) return session;
