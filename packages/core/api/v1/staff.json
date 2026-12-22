@@ -2660,6 +2660,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "sharedAt": {
+            "type": "string"
           }
         },
         "required": [
@@ -3123,6 +3126,9 @@
                     ],
                     "additionalProperties": false
                   }
+                },
+                "sharedAt": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -3461,6 +3467,9 @@
                     ],
                     "additionalProperties": false
                   }
+                },
+                "sharedAt": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -4266,6 +4275,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "sharedAt": {
+            "type": "string"
           }
         },
         "required": [
@@ -4590,6 +4602,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "sharedAt": {
+            "type": "string"
           }
         },
         "required": [
@@ -4894,6 +4909,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "sharedAt": {
+            "type": "string"
           }
         },
         "required": [
@@ -5202,6 +5220,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "sharedAt": {
+            "type": "string"
           }
         },
         "required": [
@@ -5612,6 +5633,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "sharedAt": {
+            "type": "string"
           }
         },
         "required": [
@@ -66916,6 +66940,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "sharedAt": {
+            "type": "string"
           }
         },
         "required": [
@@ -66936,6 +66963,112 @@
         "additionalProperties": false
       },
       "invalidates": []
+    },
+    {
+      "name": "note.share",
+      "description": "Share one note, and its files, with the client it is about: they (and a parent or guardian linked to a child) can then read it in their account. The note must be about exactly one person. Only a person who may read the note can share it, and a sensitive note only someone allowed to read sensitive notes. Nothing is shared until this is called; note.unshare takes it back at once.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^act_.*",
+            "description": "The note (act_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "personId": {
+            "type": "string",
+            "description": "The person the note is about, who reads it when it is shared"
+          },
+          "sharedAt": {
+            "description": "Since when it is shared; null when it is not",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "personId",
+          "sharedAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "note.kinds.list",
+        "note.open"
+      ]
+    },
+    {
+      "name": "note.unshare",
+      "description": "Stop sharing a note with the client it is about: from this moment they can no longer read it or its files in their account. Anyone who may read the note and write records can take it back, its author included.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "format": "starts_with",
+            "pattern": "^act_.*",
+            "description": "The note (act_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "personId": {
+            "type": "string",
+            "description": "The person the note is about, who reads it when it is shared"
+          },
+          "sharedAt": {
+            "description": "Since when it is shared; null when it is not",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "personId",
+          "sharedAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "note.kinds.list",
+        "note.open"
+      ]
     },
     {
       "name": "notification.deliverySettings",
@@ -145496,6 +145629,396 @@
       },
       "invalidates": [],
       "pack": "programs"
+    },
+    {
+      "name": "x.reviews.ask",
+      "description": "Asks one Person, or up to 25, for a review, by hand. Each gets one ask; a Person is left out, with the reason, when they are a child, have an ask they have not answered, were asked within the cool-down (180 days unless Settings says otherwise) or have no email address. Use it when staff want a review from someone in particular. `about` says what the review is about (a class type, a service), at most 60 characters. An AI's call waits for a person. (Extension tool from Reviews 0.1.0.)",
+      "risk": "bulk-write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personIds": {
+            "minItems": 1,
+            "maxItems": 25,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "about": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        },
+        "required": [
+          "personIds"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "asked": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "askId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "personId",
+                "askId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "notAsked": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "personId",
+                "reason",
+                "words"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "asked",
+          "notAsked"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.reviews.feedback",
+        "x.reviews.links",
+        "x.reviews.list"
+      ],
+      "pack": "reviews"
+    },
+    {
+      "name": "x.reviews.cancelAsk",
+      "description": "Cancels an ask the Person has not answered yet, so it can no longer be answered. A cancelled ask does not count towards the cool-down. Refused for an ask that is answered, expired or already cancelled. (Extension tool from Reviews 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "askId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "askId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "askId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "askId",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.reviews.feedback",
+        "x.reviews.links",
+        "x.reviews.list"
+      ],
+      "pack": "reviews"
+    },
+    {
+      "name": "x.reviews.feedback",
+      "description": "What unhappy reviewers told the business privately, for up to 50 reviews by id: each review's private feedback, or none when they left none. Only a person holding the Reviews private feedback permission may call it, and every read is recorded. Read-only. (Extension tool from Reviews 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "reviewIds": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        },
+        "required": [
+          "reviewIds"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "feedback": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "reviewId": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "reviewId",
+                "words"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "feedback"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "reviews"
+    },
+    {
+      "name": "x.reviews.links",
+      "description": "The public review sites the business listed in Settings (up to three, each a label and an https address), shown to everyone after they answer, happy or not. Read-only. Empty when the business listed none. (Extension tool from Reviews 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "label",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "links"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "reviews"
+    },
+    {
+      "name": "x.reviews.list",
+      "description": "The reviews the business shows: only those whose author agreed to show them and a person approved, as approved. Newest first, at most 50 a page; `about` narrows to one subject (a class type, a service). Each has its rating, words, the name its author chose, what it is about and its date, and nothing else. Read-only. (Extension tool from Reviews 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "about": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "limit": {
+            "default": 20,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "reviews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "rating": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "words": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "shownName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "about": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "rating",
+                "words",
+                "shownName",
+                "about",
+                "date"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "reviews",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "reviews"
+    },
+    {
+      "name": "x.reviews.withdrawFor",
+      "description": "Records that the author asked, by phone or in person, for their review to be withdrawn: it stops being shown at once and cannot be shown again. Give the reason in a few words (\"asked at the front desk\"). Only a person on the staff may call it; it cannot be undone. (Extension tool from Reviews 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "reviewId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "reviewId",
+          "reason"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "reviewId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reviewId",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.reviews.feedback",
+        "x.reviews.links",
+        "x.reviews.list"
+      ],
+      "pack": "reviews"
     },
     {
       "name": "x.rostering.adjustBalance",

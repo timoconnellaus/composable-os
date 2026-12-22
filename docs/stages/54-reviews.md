@@ -23,7 +23,8 @@ public-write door and personal links, and after stage 30's preferences and one-t
 54.
 
 Built so far (see "Status" at the end): step 1 (P1, publishable with an author), step 2 (P2,
-restricted fields), step 3 (P3, `onlyWith` automations).
+restricted fields), step 3 (P3, `onlyWith` automations), and the first part of step 4 (the pack
+without its answer, ADR 1720).
 
 ## Goal
 
@@ -520,7 +521,25 @@ the trades' moment and review sites are to be checked with each business during 
   `onlywith/`). Not done: field checks of another extension's object, which a deployment's check
   does not make today (ADR 0812, Consequences).
 
-- **Step 4** — not built — needs: step 1, step 2, step 3, stage 29 step 2, stage 29 step 5, stage 30 step 3 — The Reviews pack's spine: objects, states, settings, tools, automations, views, routine mail kinds, tests
+- **Step 4** — in progress — branch `cloud/reviews-pack` — The Reviews pack's spine: objects, states, settings, tools, automations, views, routine mail kinds, tests
+  (2026-12-22, first part.) [ADR 1720](../adr/1720-the-reviews-pack-lands-before-its-answer.md)
+  (proposed). `packs/reviews`: `reviews.ask` and `reviews.review` with their states and rules
+  (the author's fields, `publishIn`, the public read, the restricted `privateFeedback`, one live
+  ask per Person), the settings (classes before an ask, cool-down, the unhappy rating, three
+  review sites), the tools `ask`, `cancelAsk`, `links`, `list`, `withdraw`, `withdrawFor` and
+  `feedback`, the automations `askAfterClasses` (`onlyWith` Bookings), `askByHand`,
+  `unhappyAnswer` and `reviewsWaiting`, and five lists. Tests: `packs/reviews/test/reviews.test.ts`.
+  The pack is in no product and in `HOSTED_PACKS_LEFT_OUT`. **Still needed, and it is platform
+  work first:** stage 29's door and personal links take a published form only; this step needs the
+  declared intake the spec names (a pack's object with fixed fields and no form record), a
+  personal link about a record with no form, and its routine mail slot. With those: `intake` on
+  the review, the tools `answer` and `page`, the ask's email, reminder and expiry, the thank-you
+  with its withdraw link, and the refusal of a Person who turned asks off. Deviations (ADR 1720):
+  consent is the review's state, with no `consent` field; `ask` is `bulk-write`, up to 25 people;
+  the ask has `askedAt`; the review has `withdrawnReason`; no setting is declared before what
+  reads it is built (link days, reminder days, the consent wording, the average, who gets the
+  task); notices go to the admins, since an automation cannot address the holders of a permission;
+  no limit on the words' length or links, which the door checks.
 
 - **Step 5** — not built — needs: step 4, stage 47 step 1, stage 48 step 5 — Blocks (web and
   native), headless hooks, the staff screen, the My account section
