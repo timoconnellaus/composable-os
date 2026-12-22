@@ -2,7 +2,7 @@
 // installed and its menu (stage 92 Part D). An admin, a member, a coach and a crew account each get
 // their places; an uninstalled pack's tabs are absent; an organisation's own extension's list lands
 // where it suggests; and the read is two statements whatever is installed.
-import type { Product } from "@composable-os/products";
+import type { Menu, Product } from "@composable-os/products";
 import { PRODUCTS } from "@composable-os/products/built";
 import { defineExtension, screenGateFingerprint, toManifest } from "@composable-os/sdk";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -17,7 +17,15 @@ import {
   setDeployedProduct,
 } from "../src/index.ts";
 import type { MyPlaces } from "../src/operations/places.ts";
-import { buildSettings, buildSlices, type MyPlace, type SettingsOffer } from "../src/places.ts";
+import {
+  buildPlaces,
+  buildSettings,
+  buildSlices,
+  corePageOffer,
+  type MyPlace,
+  type Offer,
+  type SettingsOffer,
+} from "../src/places.ts";
 import { meterDatabase, rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 import { releasePackExtensions } from "./release-packs.ts";
@@ -100,6 +108,12 @@ const placesOf = (user: ActingUser, over = {}) =>
 const labels = (answer: MyPlaces) => answer.places.map((p) => p.label);
 const tabsOf = (answer: MyPlaces, key: string) =>
   answer.places.find((p) => p.key === key)?.tabs.map((t) => t.label) ?? [];
+/** The parts of the tab holding Today's page: what Today shows this person. */
+const todayParts = (answer: MyPlaces) =>
+  answer.places
+    .flatMap((p) => p.tabs)
+    .find((t) => t.parts.some((part) => part.kind === "core" && part.ref === "today"))
+    ?.parts.map((part) => part.ref) ?? [];
 const refs = (answer: MyPlaces) =>
   answer.places.flatMap((p) => p.tabs.flatMap((t) => t.parts.map((part) => part.ref)));
 
@@ -136,6 +150,8 @@ describe("places.mine with the fixture's menu and packs", () => {
       "Settings",
     ]);
     expect(tabsOf(answer, "today")).toEqual(["Today", "Tasks", "Waiting for you"]);
+    // Today's page from what packs declare (ADR 1410): Bookings' classes are a part of it.
+    expect(todayParts(answer)).toEqual(["today", "bookings/today"]);
     // Slices (stage 86 Part B): Today first, the four slices across the top, the rest across.
     expect(answer.landing).toBe("today");
     expect(answer.slices.map((s) => [s.label, s.places])).toEqual([
@@ -283,6 +299,8 @@ describe("places.mine with the fixture's menu and packs", () => {
     // People: anyone by name with the basics (`person.find`).
     expect(tabsOf(answer, "people")).toEqual(["People"]);
     expect(answer.settings).toEqual([]);
+    // The coach reads the day, so today's classes are on their Today too.
+    expect(todayParts(answer)).toEqual(["today", "bookings/today"]);
   });
 
   it("gives a crew account, which the product gives no menu, the places holding what it passes", async () => {
@@ -290,6 +308,8 @@ describe("places.mine with the fixture's menu and packs", () => {
     expect(answer.role).toBe("crew");
     expect(labels(answer)).toEqual(["Today"]);
     expect(answer.settings).toEqual([]);
+    // A screen whose gate the account fails is no part of its Today.
+    expect(todayParts(answer)).toEqual(["today"]);
   });
 
   it("drops an uninstalled pack's tabs, and a place left with none", async () => {
@@ -375,6 +395,102 @@ describe("places.mine with no preset", () => {
     const all = refs(answer);
     expect(new Set(all).size).toBe(all.length);
     expect(all).toEqual(expect.arrayContaining(["bookings/desk", "bookings.class", "jobs.job"]));
+    // Today's page has the packs' parts with no product either.
+    expect(todayParts(answer)).toEqual(["today", "bookings/today"]);
+  });
+});
+
+// ADR 1410: Today's page is built from what packs declare, and a product's menu decides first.
+describe("Today's parts (buildPlaces)", () => {
+  const screen = (
+    ref: string,
+    label: string,
+    onToday: { lead: boolean; order: number } | null,
+    passes = true,
+  ): [string, Offer] => [
+    ref,
+    {
+      part: { kind: "screen", ref, label, route: `/s/${ref}` },
+      pack: ref.split("/")[0] as string,
+      suggests: null,
+      onToday,
+      passes,
+    },
+  ];
+  const offers = new Map<string, Offer>([
+    ["today", corePageOffer("today", true)],
+    ["tasks", corePageOffer("tasks", true)],
+    screen("checks/today", "Today's checklists", { lead: false, order: 100 }),
+    screen("jobs/visits", "Today's visits", { lead: true, order: 20 }),
+    screen("bookings/today", "Today's classes", { lead: true, order: 10 }),
+    screen("stock/low", "Low stock", { lead: false, order: 50 }),
+    screen("pay/run", "Pay run", { lead: false, order: 10 }, false),
+    screen("bookings/desk", "Front desk", null),
+  ]);
+  const partsOf = (menu: Menu | null, with_ = offers) =>
+    buildPlaces({ menu, role: "admin", packRole: false, offers: with_ })
+      .flatMap((p) => p.tabs)
+      .find((t) => t.parts.some((p) => p.ref === "today"));
+  const place = (holds: Menu["places"][number]["holds"]): Menu["places"][number] => ({
+    key: "today",
+    label: "Today",
+    icon: "sun",
+    holds,
+  });
+
+  it("adds the screens packs suggest, the leading ones first, each half in the packs' order", () => {
+    const tab = partsOf(null);
+    expect(tab?.parts.map((p) => p.ref)).toEqual([
+      "today",
+      "bookings/today",
+      "jobs/visits",
+      "stock/low",
+      "checks/today",
+    ]);
+    // The tab is still Today's page, found in search by its parts' names.
+    expect(tab).toMatchObject({ key: "today", label: "Today" });
+    expect(tab?.keywords).toEqual([
+      "Today's classes",
+      "Today's visits",
+      "Low stock",
+      "Today's checklists",
+    ]);
+  });
+
+  it("keeps a product's own parts first and adds the rest after them", () => {
+    const menu: Menu = {
+      places: [place([{ label: "Today", parts: [{ core: "today" }, { screen: "checks/today" }] }])],
+      menus: { admin: ["today"] },
+    };
+    expect(partsOf(menu)?.parts.map((p) => p.ref)).toEqual([
+      "today",
+      "checks/today",
+      "bookings/today",
+      "jobs/visits",
+      "stock/low",
+    ]);
+  });
+
+  it("leaves out a screen the product puts elsewhere or leaves to search", () => {
+    const menu: Menu = {
+      places: [
+        place([{ core: "today" }, { screen: "stock/low" }]),
+        { key: "work", label: "Work", icon: "wrench", holds: [{ screen: "jobs/visits" }] },
+      ],
+      menus: { admin: ["today", "work"] },
+      leaves: ["bookings/today"],
+    };
+    expect(partsOf(menu)?.parts.map((p) => p.ref)).toEqual(["today", "checks/today"]);
+  });
+
+  it("adds nothing for a person without Today's page", () => {
+    const without = new Map(offers);
+    without.set("today", corePageOffer("today", false));
+    expect(partsOf(null, without)).toBeUndefined();
+    const places = buildPlaces({ menu: null, role: "admin", packRole: false, offers: without });
+    expect(places.flatMap((p) => p.tabs.flatMap((t) => t.parts.map((x) => x.ref)))).toEqual([
+      "tasks",
+    ]);
   });
 });
 

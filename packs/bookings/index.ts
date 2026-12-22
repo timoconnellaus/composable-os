@@ -2091,12 +2091,13 @@ export default defineExtension({
       record: { object: "bookings.class", as: "classId", tab: "bookings" },
     },
     // Today's classes on Today (stage 96 step 7): still to run and done, from the day view. Placed
-    // in no menu: Today lists it (apps/app's TODAY_SCREENS) for whoever reads the day.
+    // in no menu: it leads Today's page (ADR 1410) for whoever reads the day.
     today: {
       label: "Today's classes",
       block: "bookings-today",
       export: "TodayClasses",
       width: "standard",
+      onToday: { lead: true, order: 10 },
       opens: ["day"],
     },
   },

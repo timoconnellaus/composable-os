@@ -3,14 +3,16 @@
 //
 // The host decides what each person sees. The numbers are `today.get`'s answer for the caller
 // (ADR 0874: a coach's holds only their own items, and no host item); tasks are the caller's own
-// (`task.listMine`); the changes waiting are the approvals queue; the checklists are the pack
-// screen the host lists for them (`screens.mine`), absent where it is not installed. A fixed-role
-// account (a coach, the door) has no tasks or approvals: the host gives its role neither.
+// (`task.listMine`); the changes waiting are the approvals queue; the packs' parts are the screens
+// the host puts on Today for them (`places.mine`: the parts of Today's tab, from what the packs
+// declare and the product's menu, ADR 1410), so this page names no pack. A fixed-role account (a
+// coach, the door) has no tasks or approvals: the host gives its role neither.
 import { todayDayWords } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Link } from "@tanstack/react-router";
 import { CheckCheckIcon } from "lucide-react";
+import { useMyPlaces } from "#/lib/places";
 import { useOp } from "#/lib/query";
 import { AwaitingReview, useAwaitingReview } from "../approvals/awaiting-review.tsx";
 import { EmptyState, ErrorState } from "../empty-state.tsx";
@@ -18,6 +20,7 @@ import { PageLayout } from "../layout/page-layout.tsx";
 import { FixedRoleHome } from "../screens/fixed-role-shell.tsx";
 import {
   isBuiltScreen,
+  type MyScreen,
   ScreenView,
   type ScreenViewer,
   useMyScreens,
@@ -27,33 +30,32 @@ import { TodayItems, WAITING_SECTION_ID } from "./today-items.tsx";
 import { TodaySection } from "./today-section.tsx";
 import { TodayTasks } from "./today-tasks.tsx";
 
-/**
- * The pack screens that are part of Today, shown in it for whoever the host lists them for.
- * Named here until a screen says which place it sits in (stage 79 steps 2 and 5, `places.mine`).
- */
-const TODAY_SCREENS = [
-  // Today's classes lead the page (stage 96 step 7, the gym's Today frames).
-  { pack: "bookings", key: "today", lead: true },
-  { pack: "dailychecks", key: "today", lead: false },
-] as const;
-
-const leads = (screen: { pack: string; key: string }) =>
-  TODAY_SCREENS.some((t) => t.lead && t.pack === screen.pack && t.key === screen.key);
-
 /** The day's numbers, read again every minute and on focus (the host keeps them for 60 seconds). */
 function useToday() {
   return useOp("today.get", {}, { refetchOnWindowFocus: true, refetchInterval: 60_000 });
 }
 
+/**
+ * The pack screens on Today for this person, in the host's order (`places.mine`: the parts of the
+ * tab that holds Today's page), each as `screens.mine` lists it and only where this build can draw
+ * it. A screen its pack suggests as leading (`onToday.lead`) sits above the day's numbers.
+ */
 function useTodayScreens() {
+  const places = useMyPlaces();
   const mine = useMyScreens();
-  const screens = (mine.data?.screens ?? []).filter(
-    (s) =>
-      isBuiltScreen(s.pack, s.key) &&
-      TODAY_SCREENS.some((t) => t.pack === s.pack && t.key === s.key),
-  );
-  return { screens, isPending: mine.isPending };
+  const parts =
+    (places.data?.places ?? [])
+      .flatMap((place) => place.tabs)
+      .find((tab) => tab.parts.some((part) => part.kind === "core" && part.ref === "today"))
+      ?.parts ?? [];
+  const screens = parts
+    .filter((part) => part.kind === "screen")
+    .map((part) => mine.data?.screens.find((s) => `${s.pack}/${s.key}` === part.ref))
+    .filter((s): s is MyScreen => s !== undefined && isBuiltScreen(s.pack, s.key));
+  return { screens, isPending: places.isPending || mine.isPending };
 }
+
+const leads = (screen: MyScreen) => screen.onToday?.lead === true;
 
 export function TodayPage({
   isAdmin,
