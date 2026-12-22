@@ -24,7 +24,7 @@ import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { Field, FieldDescription, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import {
   Select,
@@ -306,18 +306,17 @@ function MessageForm({
     );
   };
   return (
-    <form className="grid gap-3 rounded-md border p-3" onSubmit={submit} aria-label="Message">
-      <Field>
+    <Form className="grid gap-3 rounded-md border p-3" onSubmit={submit} aria-label="Message">
+      <Field need="required" missing="Add a headline">
         <FieldLabel htmlFor="screen-headline">Headline</FieldLabel>
         <Input
           id="screen-headline"
           value={headline}
           maxLength={80}
-          required
           onChange={(e) => setHeadline(e.target.value)}
         />
       </Field>
-      <Field>
+      <Field need="optional">
         <FieldLabel htmlFor="screen-sub">Line under it</FieldLabel>
         <Input
           id="screen-sub"
@@ -327,14 +326,14 @@ function MessageForm({
         />
       </Field>
       <div className="flex gap-2">
-        <Button type="submit" size="lg" disabled={!headline.trim()}>
+        <Button type="submit" size="lg">
           Show message
         </Button>
         <Button type="button" size="lg" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
       </div>
-    </form>
+    </Form>
   );
 }
 
@@ -472,12 +471,12 @@ function PairForm({ usePair }: { usePair: NonNullable<ControlHooks["usePair"]> }
         <CardTitle>Pair a screen</CardTitle>
       </CardHeader>
       <CardContent>
-        <form
+        <Form
           className="grid gap-3 sm:grid-cols-[10rem_1fr_auto] sm:items-end"
           onSubmit={submit}
           aria-label="Pair a screen"
         >
-          <Field>
+          <Field need="required" missing="Enter the code on the TV">
             <FieldLabel htmlFor="pair-code">Code on the TV</FieldLabel>
             <Input
               id="pair-code"
@@ -488,7 +487,7 @@ function PairForm({ usePair }: { usePair: NonNullable<ControlHooks["usePair"]> }
               onChange={(e) => setCode(e.target.value)}
             />
           </Field>
-          <Field>
+          <Field need="required" missing="Add a name">
             <FieldLabel htmlFor="pair-name">Name</FieldLabel>
             <Input
               id="pair-name"
@@ -498,14 +497,10 @@ function PairForm({ usePair }: { usePair: NonNullable<ControlHooks["usePair"]> }
               onChange={(e) => setName(e.target.value)}
             />
           </Field>
-          <Button
-            type="submit"
-            size="lg"
-            disabled={code.trim().length < 6 || !name.trim() || pair.isPending}
-          >
+          <Button type="submit" size="lg" disabled={pair.isPending}>
             Pair
           </Button>
-        </form>
+        </Form>
         {error ? <FieldError className="mt-2">{error}</FieldError> : null}
         {paired ? (
           <p className="mt-2 text-sm">{paired} is paired: it shows its menu in a few seconds.</p>

@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
@@ -79,7 +79,7 @@ export function CreateOrganisationDialog({ open, onOpenChange }: CreateOrganisat
       }}
     >
       <DialogContent className="sm:max-w-md">
-        <form
+        <Form
           onSubmit={onSubmit}
           onChange={onFormChange}
           className="grid gap-4"
@@ -91,11 +91,11 @@ export function CreateOrganisationDialog({ open, onOpenChange }: CreateOrganisat
               Domains link people to the organisation by their email address.
             </DialogDescription>
           </DialogHeader>
-          <Field className="grid gap-2">
+          <Field need="required" missing="Add a name" className="grid gap-2">
             <FieldLabel htmlFor="new-org-name">Name</FieldLabel>
-            <Input id="new-org-name" name="name" maxLength={200} required autoFocus />
+            <Input id="new-org-name" name="name" maxLength={200} autoFocus />
           </Field>
-          <Field className="grid gap-2">
+          <Field need="optional" className="grid gap-2">
             <FieldLabel htmlFor="new-org-domains">Domains</FieldLabel>
             <Input
               id="new-org-domains"
@@ -104,7 +104,7 @@ export function CreateOrganisationDialog({ open, onOpenChange }: CreateOrganisat
               maxLength={2000}
             />
           </Field>
-          <Field className="grid gap-2">
+          <Field need="optional" className="grid gap-2">
             <FieldLabel htmlFor="new-org-industry">Industry</FieldLabel>
             <Input id="new-org-industry" name="industry" maxLength={100} />
           </Field>
@@ -122,7 +122,7 @@ export function CreateOrganisationDialog({ open, onOpenChange }: CreateOrganisat
               {create.isPending ? "Creating…" : warned ? "Create anyway" : "Create organisation"}
             </Button>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

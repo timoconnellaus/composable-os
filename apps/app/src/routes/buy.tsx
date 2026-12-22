@@ -12,7 +12,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -96,19 +96,18 @@ function BuyPage() {
               <AlertDescription>This link does not say what to buy.</AlertDescription>
             </Alert>
           ) : (
-            <form onSubmit={onSubmit} className="grid gap-4">
-              <Field className="grid gap-2">
+            <Form onSubmit={onSubmit} className="grid gap-4">
+              <Field need="required" missing="Add an email" className="grid gap-2">
                 <FieldLabel htmlFor="buy-email">Email</FieldLabel>
                 <Input
                   id="buy-email"
                   name="email"
                   type="email"
                   autoComplete="email"
-                  required
                   maxLength={320}
                 />
               </Field>
-              <Field className="grid gap-2">
+              <Field need="required" missing="Add a quantity" className="grid gap-2">
                 <FieldLabel htmlFor="buy-quantity">Quantity</FieldLabel>
                 <Input
                   id="buy-quantity"
@@ -117,7 +116,6 @@ function BuyPage() {
                   min={1}
                   max={1000}
                   defaultValue={1}
-                  required
                   className="max-w-28"
                 />
               </Field>
@@ -142,7 +140,7 @@ function BuyPage() {
               <Button type="submit" data-testid="buy-continue" disabled={!hydrated || pending}>
                 {pending ? "Starting your order…" : "Continue"}
               </Button>
-            </form>
+            </Form>
           )}
         </CardContent>
       </Card>

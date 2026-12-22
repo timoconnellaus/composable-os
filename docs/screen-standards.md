@@ -97,9 +97,17 @@ The exercise bank, shop items, courses, procedures, forms, equipment, membership
 An exercise, a program, a course, a form's questions, an event.
 
 - **E1.** Every field the record has is on the form, or the pack names it as deliberately left out.
-- **E2.** Every field says whether it is required or optional, as a grey word after its label
-  (`FieldNeed` in `field`), and a disabled Save says what is missing. Where a person is added,
-  First name is required and Last name is optional (the owner, 2026-12-22).
+- **E2.** One rule for a form's fields, on every form of every product
+  ([ADR 1317](adr/1317-one-rule-for-a-forms-fields.md), the owner, 2026-12-22). Each field says
+  its own need (`need` on `Field`), and the rest follows from it:
+  - only an optional field is marked, "(optional)" in grey after its label; a required field has
+    no mark and no asterisk;
+  - an optional field a form rarely needs starts behind a small link ("+ Add email"), and is shown
+    once opened or when it holds a value;
+  - the button is never held back for a missing field: pressing it goes to the first one, and
+    each says under itself what it needs, in plain words ("Add a mobile number").
+
+  Where a person is added, First name is required and Last name is optional.
 - **E3.** Pictures and video are added and seen in place, not as a pasted link.
 - **E4.** Related things are picked by search, never from a wall of buttons (U5).
 - **E5.** It is clear whether changes are saved, and leaving with unsaved changes asks first.

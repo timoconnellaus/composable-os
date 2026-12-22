@@ -87,9 +87,11 @@ test("the parts a screen is built from are all in the base layer", () => {
   ]) {
     assert.ok(COMPONENTS.includes(part), part);
   }
-  // A part built on another brings it: `cos add ui-field` copies the label and the separator.
+  // A part built on another brings it: `cos add ui-field` copies the label and the separator, and
+  // the button its link for an extra field is drawn with (ADR 1317).
   const out = webBase();
   assert.deepEqual(JSON.parse(out.get("ui-field/block.json")).dependsOn, [
+    "ui-button",
     "ui-label",
     "ui-separator",
     "ui-utils",

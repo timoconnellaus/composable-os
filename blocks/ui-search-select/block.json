@@ -10,6 +10,7 @@
   "dependsOn": [
     "ui-button",
     "ui-command",
+    "ui-field",
     "ui-popover",
     "ui-utils"
   ],
