@@ -67,8 +67,9 @@ export class ConnectionsProcess {
   #offered(env: Env, vendor: string): boolean {
     const gatekeeper = this.#gatekeepers.get(vendor);
     if (!gatekeeper) return false;
-    if (vendor === "fake") {
-      // Development and tests only, never on a host of many clients (ADR 0616).
+    if (vendor === "fake" || vendor === "accounting-fake") {
+      // Development and tests only, never on a host of many clients (ADR 0616). The fake books
+      // (stage 61, ADR 1660) go with the fake provider's switch.
       return (
         env.INTEGRATIONS_FAKE_PROVIDER === "true" &&
         clientOf(env) === null &&
@@ -91,7 +92,7 @@ export class ConnectionsProcess {
       // A client with no verified sender domain is told why, in words it can act on.
       if (vendor === "email-send") throw new Error(NO_CLIENT_SENDER_DOMAINS);
       throw new Error(
-        vendor === "fake"
+        vendor === "fake" || vendor === "accounting-fake"
           ? "The fake provider is turned off"
           : `The ${vendor} gatekeeper is not available on this host yet`,
       );
