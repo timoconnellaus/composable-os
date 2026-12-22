@@ -201,10 +201,11 @@ Recorded as built on 2026-12-22, for the owner to accept or change.
   and a delivered reply's webhook event is emptied; an unmatched reply is deleted after 30 days
   (`UNMATCHED_TEXT_KEEP_DAYS`); a reply goes only to someone who holds the number now; a
   scheduled text is checked again when it goes; a text stuck as sending is settled after 10
-  minutes (`SENDING_GIVE_UP_MINUTES`). Left as they were: the stand-in provider is refused by
-  configuration and not again at run time (the same rule as the stand-in for payments, and a
-  change to it touches how a staging host is marked), and two texts sent in the same instant can
-  both pass the day's limit of 20, so a number can get 21.
+  minutes (`SENDING_GIVE_UP_MINUTES`). A reply with half of an emoji is stored (the half
+  becomes U+FFFD), and the client counts a text from `@composable-os/sdk/text-count`, which
+  imports nothing. Left for before texts go to a real provider: a run-time refusal of the
+  stand-in provider (issue #932) and a lock on the day's limit of 20, which sends started in the
+  same instant can pass (issue #931).
 - **Not built from the plan:** `text.test` ("Send a test to me"), an AI's draft into the box, the
   lint rule that only the conversation block may call `text.send`, a real campaign (stage 36
   step 7: `TextCheck` and `text.preview` are ready for it), and the product's set-up calling

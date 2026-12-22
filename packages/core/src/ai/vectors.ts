@@ -66,6 +66,16 @@ function vectorText(values: readonly number[]): string {
   return `[${values.join(",")}]`;
 }
 
+interface VectorRow {
+  vector_id: string;
+  object_type: string;
+  record_id: string;
+  distance: number | string;
+}
+
+/** The settings a query runs with: pgvector's iterative index scan (pgvector 0.8). */
+const ITERATIVE_SCAN = { "hnsw.iterative_scan": "strict_order" } as const;
+
 /**
  * `core_vectors` through pgvector, over the client's handle. A query filters by object in SQL
  * and orders by cosine distance, so the planner chooses an exact scan of the object's rows or the
@@ -114,16 +124,18 @@ export function pgvectorStore(db: CrmDb): VectorStore {
       const filter = objects?.length
         ? sql`WHERE object_type IN (SELECT jsonb_array_elements_text(CAST(${JSON.stringify(objects)} AS jsonb)))`
         : sql``;
-      const { rows } = await sql<{
-        vector_id: string;
-        object_type: string;
-        record_id: string;
-        distance: number | string;
-      }>`SELECT vector_id, object_type, record_id,
+      const query = sql<VectorRow>`SELECT vector_id, object_type, record_id,
           embedding <=> CAST(${target} AS vector) AS distance
         FROM core_vectors ${filter}
         ORDER BY embedding <=> CAST(${target} AS vector), vector_id
-        LIMIT ${limit}`.execute(db.query);
+        LIMIT ${limit}`.compile(db.query);
+      // Filtered on the HNSW index, pgvector reads ef_search (40) candidates and then filters
+      // them, unless its iterative scan is on (off by default in 0.8): a filter on one object
+      // whose rows are not among the nearest 40 found fewer than asked, or none (issue #923).
+      // `strict_order` keeps scanning until the limit is filled, in exact distance order.
+      const rows = db.readWithSettings
+        ? await db.readWithSettings<VectorRow>(ITERATIVE_SCAN, query)
+        : (await db.query.executeQuery(query)).rows;
       return rows.map((row) => ({
         vectorId: row.vector_id,
         score: 1 - Number(row.distance),

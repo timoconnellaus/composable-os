@@ -158,7 +158,7 @@ that day is still the plan's recommendation, for when Tradies is built.
   scheduled); else the only one who holds it; else nobody. A number changes hands: the person
   who had it before is never matched, however lately they were texted at it.
 - **An unmatched reply is kept 30 days** (`UNMATCHED_TEXT_KEEP_DAYS`), long enough for an admin
-  to see it and give it to a person, then deleted by the minute's step. Erasing a person also
+  to see it and give it to a person, then deleted by the minute's step, which looks once an hour. Erasing a person also
   deletes the unmatched replies from the numbers they hold.
 - **A text's words live in the history and nowhere else.** `text.send` redacts its words from the
   audit log and files its audit row under the person, and a refusal the host can tell before it

@@ -225,7 +225,7 @@ Get one record by object and id. For extension objects returns every field; for 
 
 ## record.groups
 
-Count live records of an object per value of a single-select field or a single relation to an extension object (e.g. tasks per status, deals per stage), optionally summing a number or currency field per group, for records matching an optional filter. Board columns use it for their totals. Like record.count it reads at most 10000 matching records and reports capped above that. Read-only.
+Count live records of an object per value of a single-select field or a single relation to an extension object (e.g. tasks per status, deals per stage), optionally summing a number or currency field per group, for records matching an optional filter, in order of value with records without one last. Board columns use it for their totals. Like record.count it reads at most 10000 matching records and reports capped above that. Read-only.
 
 |  |  |
 | --- | --- |
