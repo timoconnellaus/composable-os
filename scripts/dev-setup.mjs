@@ -173,6 +173,15 @@ if (existsSync(appVars) && !/^STREAM_FAKE=/m.test(readFileSync(appVars, "utf8"))
   );
 }
 
+// Local dev asks no one for addresses: the address field's suggestions come from the fake
+// provider (ADR 1690), in new and existing .dev.vars alike. Never in a deployment.
+if (existsSync(appVars) && !/^ADDRESS_LOOKUP_FAKE=/m.test(readFileSync(appVars, "utf8"))) {
+  writeFileSync(
+    appVars,
+    `${readFileSync(appVars, "utf8").trimEnd()}\n\n# Local only: address suggestions come from the fake provider (no Google key locally).\nADDRESS_LOOKUP_FAKE=true\n`,
+  );
+}
+
 // Local dev is a test environment (ADR 1060): demo data loads here, with its carried clock, in
 // both Workers that run a demo's calls. Never in a deployment of a real client.
 for (const file of [appVars, runnerVars]) {

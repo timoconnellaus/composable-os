@@ -79,6 +79,7 @@ import {
 } from "./gate.ts";
 import { guessCounter, tellAdmins } from "./guesses.ts";
 import { findProvisionalIds, newId } from "./ids.ts";
+import type { AddressLookup } from "./addresses/lookup.ts";
 import type { IntakeRuntime } from "./intake/runtime.ts";
 import type { BlobStore, IntegrationRuntime } from "./integrations/runtime.ts";
 import type { HostMail } from "./invites.ts";
@@ -331,6 +332,11 @@ export interface InvocationContext {
    * nothing uses it there; a dry run refuses it as any runtime.
    */
   intake?: IntakeRuntime;
+  /**
+   * The host's address lookup (ADR 1690), built by the adapter from an env-only key: given only to
+   * the `address.*` operations' handlers. Absent: every address is typed by hand.
+   */
+  addresses?: AddressLookup;
   /**
    * Set on an agent's calls (ADR 0344): what its grant allows, checked on every call. Passed by the
    * AgentJob object, never by a model. Not inherited when nested, which is why operations that run
@@ -1246,6 +1252,7 @@ async function invokeOnce<O extends AnyOperation>(
       : {}),
     ...(ctx.personCodes ? { personCodes: ctx.personCodes } : {}),
     ...(ctx.intake ? { intake: ctx.intake } : {}),
+    ...(op.name.startsWith("address.") && ctx.addresses ? { addresses: ctx.addresses } : {}),
     ...(ctx.guesses ? { guesses: ctx.guesses } : {}),
     pipeline: {
       crm: ctx.db,
@@ -2216,6 +2223,11 @@ export interface OutsideInvocationContext {
    * Turnstile secret: given only to the `intake.*` operations' handlers.
    */
   intake?: IntakeRuntime;
+  /**
+   * The host's address lookup (ADR 1690), built by the adapter from an env-only key: given only to
+   * the `address.*` operations' handlers. Absent: every address is typed by hand.
+   */
+  addresses?: AddressLookup;
   /** Never set: these make a context a staff one. */
   user?: undefined;
   actor?: undefined;
@@ -2905,6 +2917,11 @@ async function invokeOutside<O extends AnyOperation>(
           : {}),
         // The public-write door's runtime, for its own operations only (ADR 0722).
         ...(op.name.startsWith("intake.") && ctx.intake ? { intake: ctx.intake } : {}),
+        // The address lookup and who the call is counted as, for its own operations only (ADR 1690).
+        ...(op.name.startsWith("address.") && ctx.addresses ? { addresses: ctx.addresses } : {}),
+        ...(op.name.startsWith("address.") && ctx.clientAddress
+          ? { clientAddress: ctx.clientAddress }
+          : {}),
         // An anonymous form (ADR 0725): from now on nothing this call writes names the account.
         ...(principal.kind === "customer"
           ? {

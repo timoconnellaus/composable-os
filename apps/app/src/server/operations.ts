@@ -1,3 +1,4 @@
+import { addressLookupEntry } from "./addresses.ts";
 import { processHeld } from "@composable-os/core/held";
 import type { CrmDb } from "@composable-os/db";
 import type { Bucket } from "@composable-os/db/bucket";
@@ -416,6 +417,8 @@ export async function staffContext(
     ...(deskHostFor(env, appOrigin) ? { desk: deskHostFor(env, appOrigin) } : {}),
     // Check-in codes, cards and PINs (stage 51, ADR 0783).
     ...personCodeKeysEntry(env),
+    // The address lookup (ADR 1690): Google with the host's key, or the fake locally.
+    ...addressLookupEntry(env),
     ...aiContextFor(env, db),
     approvalExpiryDays: approvalExpiryDays(env.APPROVAL_EXPIRY_DAYS),
   };

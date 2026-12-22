@@ -927,6 +927,12 @@ export interface CoreConnectionActionTable {
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
 }
 
+export interface CoreAddressLookupDayTable {
+  day: string;
+  who: string;
+  lookups: ColumnType<number, number | undefined, number>;
+}
+
 export interface CoreConnectionEventTable {
   connection_id: string;
   event_id: string;
@@ -4775,6 +4781,7 @@ export interface PostgresCoreDatabase {
   core_connection_state: CoreConnectionStateTable;
   core_connection_secret: CoreConnectionSecretTable;
   core_connection_action: CoreConnectionActionTable;
+  core_address_lookup_day: CoreAddressLookupDayTable;
   core_connection_event: CoreConnectionEventTable;
   core_automation_run_records: CoreAutomationRunRecordsTable;
   core_automation_runs: CoreAutomationRunsTable;

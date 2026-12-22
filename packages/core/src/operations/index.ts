@@ -46,6 +46,7 @@ import { dashboardOperations } from "./dashboard.ts";
 import { demoOperations } from "./demo.ts";
 import { deviceOperations } from "./device.ts";
 import { deviceSessionOperations } from "./device-session.ts";
+import { addressOperations } from "./address.ts";
 import { discountOperations } from "./discount.ts";
 import { duplicateOperations } from "./duplicate.ts";
 import { eraseRequestOperations } from "./erase-request.ts";
@@ -245,6 +246,7 @@ export const coreOperations = [
   ...personCodeOperations,
   ...orderOperations,
   ...discountOperations,
+  ...addressOperations,
   ...subscriptionOperations,
   ...subscriptionOfferOperations,
   ...myOperations,
