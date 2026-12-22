@@ -5,6 +5,7 @@
 // (its debits equal its credits), and carries a fingerprint of its lines, so a reader (Accounting
 // sync, stage 61) sees at once which entries a later version changed. Lines carry headings in the
 // host's words, never an account code. An entry names nobody.
+import { sha256Hex } from "../digest.ts";
 import { ValidationError } from "../errors.ts";
 import { parseLocalDate } from "../time/local.ts";
 import { parseMonth } from "./day.ts";
@@ -159,9 +160,6 @@ export function checkEntry(entry: BookEntry): BookEntry {
   return { ...entry, lines: lines.sort(lineOrder) };
 }
 
-const hex = (buffer: ArrayBuffer) =>
-  [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, "0")).join("");
-
 /** The fingerprint of an entry's lines: SHA-256 of their stored order, so equal lines match. */
 export async function lineFingerprint(lines: readonly EntryLine[]): Promise<string> {
   const canonical = JSON.stringify(
@@ -170,7 +168,7 @@ export async function lineFingerprint(lines: readonly EntryLine[]): Promise<stri
       .sort(lineOrder)
       .map((l) => [l.side, l.heading, l.amount, l.taxCode, l.taxCountry, l.method, l.category]),
   );
-  return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical)));
+  return sha256Hex(canonical);
 }
 
 /** Checks an entry and adds its fingerprint. */

@@ -16,6 +16,7 @@
     "./query-reader": "./src/query-reader.ts",
     "./query-sql": "./src/query-sql.ts",
     "./errors": "./src/database-error.ts",
+    "./digest": "./src/digest.ts",
     "./search": "./src/search.ts",
     "./seed": "./src/seed.ts",
     "./registry": "./src/registry.ts",

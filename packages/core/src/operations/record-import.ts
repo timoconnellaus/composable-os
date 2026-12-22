@@ -23,7 +23,7 @@
 import { jsonColumn } from "@composable-os/db";
 import { CompiledQuery } from "kysely";
 import { z } from "zod";
-import { sortedJson } from "../ai/sorted-json.ts";
+import { sameJson } from "../ai/sorted-json.ts";
 import { ValidationError } from "../errors.ts";
 import { defineOperation } from "../operation.ts";
 import { callerMover } from "../records/lifecycle.ts";
@@ -44,7 +44,6 @@ export const IMPORT_BATCH_MAX = 25;
 const outcome = z.enum(["created", "updated", "unchanged", "conflict", "invalid"]);
 
 // By content: a JSON value read back from Postgres's jsonb has its keys in jsonb's order.
-const same = (a: unknown, b: unknown) => sortedJson(a ?? null) === sortedJson(b ?? null);
 
 export const recordImport = defineOperation({
   name: "record.import",
@@ -184,7 +183,7 @@ export const recordImport = defineOperation({
         jsonColumn(prior.written) as Record<string, unknown>,
       );
       // Changed here since the import wrote it: a person's edit is never overwritten.
-      const edited = Object.keys(written).filter((f) => !same(record.values[f], written[f]));
+      const edited = Object.keys(written).filter((f) => !sameJson(record.values[f], written[f]));
       if (edited.length) {
         result("conflict", record.id, {
           fields: edited,
@@ -192,7 +191,7 @@ export const recordImport = defineOperation({
         });
         continue;
       }
-      const changed = Object.keys(normalized).filter((f) => !same(normalized[f], written[f]));
+      const changed = Object.keys(normalized).filter((f) => !sameJson(normalized[f], written[f]));
       if (!changed.length) {
         result("unchanged", record.id);
         continue;

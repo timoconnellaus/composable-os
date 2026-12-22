@@ -5,6 +5,7 @@
 // one address, and only through the code sign-in: the account is made with the invite's role,
 // pack role and grants in the insert, after the invite is marked accepted. Password and Google
 // sign-up never accept an invite.
+
 import {
   acceptInvite,
   assertUserCapacity,
@@ -19,6 +20,7 @@ import {
   recordInviteAccount,
   staffMayGetCode,
 } from "@composable-os/core";
+import { sameInConstantTime, sha256Hex } from "@composable-os/db/digest";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins/email-otp";
@@ -84,19 +86,6 @@ export const FIRST_ADMIN_HEADER = "cos-first-admin-token";
 
 const SIGN_UP_PATH = "/sign-up/email";
 
-async function sha256Hex(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-/** Equal strings, compared in time that does not depend on where they differ. */
-function sameText(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-
 /**
  * Whether this sign-up may make the first account of a client whose first admin is `rule`: by
  * password only, the named address only, with the link's token, before it expires. Null: nobody.
@@ -112,7 +101,7 @@ export async function firstAdminMaySignUp(
   if (!(now.getTime() < Date.parse(rule.expires))) return false;
   const token = attempt.token?.trim();
   if (!token || token.length < 32 || token.length > 128) return false;
-  return sameText(await sha256Hex(token), rule.sha256);
+  return sameInConstantTime(await sha256Hex(token), rule.sha256);
 }
 
 /** How many people (not extension principals) have accounts: none, and the first may be made. */
