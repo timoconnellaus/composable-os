@@ -3078,3 +3078,10 @@ core_connection_event	delivered_at	-	timestamptz	judgment	migration 1790 (stage 
 core_address_lookup_day	day	-	text	judgment	migration 1960 (ADR 1690): no SQLite column; a calendar day as YYYY-MM-DD
 core_address_lookup_day	who	-	text	judgment	migration 1960 (ADR 1690): no SQLite column
 core_address_lookup_day	lookups	-	bigint	judgment	migration 1960 (ADR 1690): no SQLite column
+core_record_link	id	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	object	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	record_id	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	token_hash	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	created_at	-	timestamptz	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	created_by	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	revoked_at	-	timestamptz	judgment	migration 1970 (ADR 1640): no SQLite column

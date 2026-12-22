@@ -256,6 +256,29 @@
       }
     },
     {
+      "name": "invoice.checkout",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "write",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "write",
+        "perCaller": {
+          "by": "id"
+        },
+        "group": "invoice.checkout"
+      }
+    },
+    {
+      "name": "invoice.view",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read",
+        "addressCounts": "invalid"
+      }
+    },
+    {
       "name": "me.agreements.accept",
       "audiences": ["customer"],
       "risk": "write",
@@ -607,6 +630,16 @@
       "hostInternal": true,
       "perAddress": {
         "tier": "write",
+        "addressCounts": "invalid"
+      }
+    },
+    {
+      "name": "quote.view",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read",
         "addressCounts": "invalid"
       }
     },

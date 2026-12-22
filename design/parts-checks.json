@@ -952,6 +952,8 @@
     "packages/ui/src/components/sheet.tsx#SheetHeader": "drawn inside Sheet",
     "packages/ui/src/components/sheet.tsx#SheetTitle": "drawn inside Sheet",
     "packages/ui/src/components/sheet.tsx#SheetTrigger": "no look of its own",
+    "packages/ui/src/components/side-dock.tsx#DockPanel": "built from the shared parts and tried in the click-through (.kim/mockups/gym/classes-changes); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/side-dock.tsx#SideDock": "built from the shared parts and tried in the click-through (.kim/mockups/gym/classes-changes); the design library no longer draws new parts (2026-12-15)",
     "packages/ui/src/components/sidebar.tsx#SidebarContent": "drawn inside Sidebar",
     "packages/ui/src/components/sidebar.tsx#SidebarFooter": "drawn inside Sidebar",
     "packages/ui/src/components/sidebar.tsx#SidebarGroup": "drawn inside Sidebar",
@@ -982,6 +984,8 @@
     "packages/ui/src/components/week.tsx#CrewWeek": "the trade file's part (design/apps/trade.figcraft), not the library's",
     "packages/ui/src/components/week.tsx#WeekDay": "the trade file's part (design/apps/trade.figcraft), not the library's",
     "packages/ui/src/components/week.tsx#WeekDays": "the trade file's part (design/apps/trade.figcraft), not the library's",
-    "packages/ui/src/components/week.tsx#WeekHead": "the trade file's part (design/apps/trade.figcraft), not the library's"
+    "packages/ui/src/components/week.tsx#WeekHead": "the trade file's part (design/apps/trade.figcraft), not the library's",
+    "packages/ui/src/components/weekly-times.tsx#WeekdayButtons": "built from the shared parts and tried in the click-through (.kim/mockups/gym/classes-changes); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/weekly-times.tsx#WeeklyTimes": "built from the shared parts and tried in the click-through (.kim/mockups/gym/classes-changes); the design library no longer draws new parts (2026-12-15)"
   }
 }
