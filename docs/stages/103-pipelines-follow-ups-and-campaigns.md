@@ -183,7 +183,7 @@ Working in parallel).
 
 - **Step 6** — built — commit 78820dc28 — Offers by text: a form's yes/no question marked `offers` (always answered, once a form, never anonymous) is kept on the consent register with its words; staff record an answer on a card or with a new enquiry; `contact.offers` reads each person's answer and where it came from. A yes from accepted terms (`recordFromTerms`, how `terms`, migration 1951) is written only while the business's setting is on with the line from its terms, never over an answer already given, and counts only while the setting stays on. The offers answer from an address the host could not confirm as that person's is not kept
 
-- **Step 7** — not built — needs: step 2, step 6 — Campaigns
+- **Step 7** — built — commit 35853a879 — Campaigns: `core_campaign` and `core_campaign_recipient` (migration 1953), `campaign.check` (who a text would go to and why each other person is left out), `campaign.send` (a person's own act, refused in quiet hours; a first batch at once, the rest by the minute's step), `campaign.list` and `campaign.get`; Members → Campaigns in the gym (`packs/pipelines/blocks/pipelines-campaigns`): the campaigns sent, a new one in three steps and a sent one with who replied and who was left out. A campaign is a text; an email campaign is not built (see Deviations)
 
 - **Step 8** — not built — needs: step 3, step 6 — Free trial booking
 
@@ -204,6 +204,10 @@ Working in parallel).
   and the host needs to know which (the `stages` behaviour's won and lost).
 - **"New cards go to" offers staff only**, not "the coach of their trial class".
 
+- **A campaign is a text only.** The mock-up's choice of Text or Email is left out: an email
+  campaign needs its own yes, sender and unsubscribe, which are not built. The mock-up's "Send a
+  test to me" and the price of a campaign are left out too. A person is looked at, and left out,
+  from the Check step's rows.
 - **Amended 2026-12-22, one pack for every product.** A card's history now says what happened in
   the declaring pack's words ("Class booked", not "Booked a class"). Set-up has a tab the
   mock-ups did not draw, "What moves a card", and a step's follow-ups have a switch for whether

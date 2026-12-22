@@ -25,6 +25,7 @@ Every operation in the core registry, grouped by the first part of its name. Any
 - [`audit`](/reference/operations/audit/)
 - [`automation`](/reference/operations/automation/)
 - [`build`](/reference/operations/build/)
+- [`campaign`](/reference/operations/campaign/)
 - [`capacity`](/reference/operations/capacity/)
 - [`carer`](/reference/operations/carer/)
 - [`changeset`](/reference/operations/changeset/)

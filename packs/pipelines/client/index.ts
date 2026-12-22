@@ -9,6 +9,7 @@ import { packHooks } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import { FOLLOW_UP_AFTER } from "../starters.ts";
 import type {
+  audience,
   board,
   card,
   cardAdd,
@@ -106,6 +107,56 @@ export interface OffersAnswer {
   stopped: boolean;
 }
 
+/** One person a campaign names, as the host answers for them before anything is sent. */
+export interface CampaignChecked {
+  personId: string;
+  name: string;
+  goes: boolean;
+  reason: string | null;
+  /** Why they are left out, in words. */
+  why: string | null;
+  /** The text as they would get it. */
+  text: string | null;
+  texts: number;
+  lastTextAt: string | null;
+  /** A text in the last two days: they replied last, or the business texted last. */
+  recent: "replied" | "texted" | null;
+}
+
+/** A campaign that was sent. */
+export interface CampaignSummary {
+  id: string;
+  name: string;
+  words: string;
+  sentAt: string;
+  sentBy: string | null;
+  sent: number;
+  /** Still going: sent over the next minutes. */
+  pending: number;
+  leftOut: number;
+  failed: number;
+}
+
+export interface CampaignDetail extends CampaignSummary {
+  replied: number;
+  /** Asked for no texts after it. */
+  stopped: number;
+  people: {
+    personId: string;
+    name: string;
+    outcome: "pending" | "sent" | "left_out" | "failed";
+    reason: string | null;
+    why: string | null;
+    replied: boolean;
+  }[];
+}
+
+interface CampaignInput {
+  words: string;
+  people: string[];
+  leaveOut?: string[];
+}
+
 export interface StaffUser {
   id: string;
   name?: string | null;
@@ -128,6 +179,23 @@ export type PipelinesOperations = {
   "x.pipelines.moveRemove": Tool<typeof moveRemove, "mutation">;
   "x.pipelines.stepRemove": Tool<typeof stepRemove, "mutation">;
   "x.pipelines.templates": Tool<typeof templates, "query">;
+  "x.pipelines.audience": Tool<typeof audience, "query">;
+  "campaign.check": {
+    kind: "query";
+    input: CampaignInput;
+    output: { people: CampaignChecked[]; goesTo: number; texts: number; quietUntil: string | null };
+  };
+  "campaign.send": {
+    kind: "mutation";
+    input: CampaignInput & { name: string };
+    output: { id: string; sent: number; pending: number; leftOut: number; failed: number };
+  };
+  "campaign.list": {
+    kind: "query";
+    input: Record<string, never>;
+    output: { items: CampaignSummary[] };
+  };
+  "campaign.get": { kind: "query"; input: { id: string }; output: CampaignDetail };
   "journey.signals": {
     kind: "query";
     input: Record<string, never>;
@@ -303,6 +371,11 @@ export const PIPELINES_HOOKS_CALL = {
   useSaveMove: ["x.pipelines.moveSave"],
   useRemoveMove: ["x.pipelines.moveRemove"],
   useTemplates: ["x.pipelines.templates"],
+  useAudience: ["x.pipelines.audience"],
+  useCampaignCheck: ["campaign.check"],
+  useSendCampaign: ["campaign.send"],
+  useCampaigns: ["campaign.list"],
+  useCampaign: ["campaign.get"],
   useSignals: ["journey.signals"],
   useOffers: ["contact.offers"],
   useRecordOffers: ["person.contact.record"],
@@ -339,6 +412,17 @@ function allPipelinesHooks({ useQuery, useMutation }: React, api: PipelinesClien
     useSaveMove: () => useMutation(api.mutation("x.pipelines.moveSave")),
     useRemoveMove: () => useMutation(api.mutation("x.pipelines.moveRemove")),
     useTemplates: () => useQuery(api.query("x.pipelines.templates", {})),
+    useAudience: (input: { pipelineId?: string; stepId?: string }, enabled = true) =>
+      useQuery({ ...api.query("x.pipelines.audience", input), enabled }),
+    useCampaignCheck: (input: CampaignInput, enabled = true) =>
+      useQuery({
+        ...api.query("campaign.check", input),
+        enabled: enabled && input.people.length > 0 && input.words.trim().length > 0,
+      }),
+    useSendCampaign: () => useMutation(api.mutation("campaign.send")),
+    useCampaigns: () => useQuery(api.query("campaign.list", {})),
+    useCampaign: (id: string | null) =>
+      useQuery({ ...api.query("campaign.get", { id: id ?? "" }), enabled: !!id }),
     useSignals: () => useQuery(api.query("journey.signals", {})),
     useOffers: (personId: string | null) =>
       useQuery({

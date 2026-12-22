@@ -358,6 +358,16 @@ export default defineExtension({
       width: "wide",
       opens: ["board", "cardMove"],
     },
+    // One text written once for the people on a pipeline (stage 103 step 7). The host decides
+    // who it may go to; sending is a person's with `texts:send`.
+    campaigns: {
+      label: "Campaigns",
+      block: "pipelines-campaigns",
+      export: "PipelinesCampaigns",
+      width: "wide",
+      place: { key: "people", order: 20 },
+      opens: ["pipelines", "audience"],
+    },
   },
   tools: pipelineTools,
   automations: pipelineAutomations,

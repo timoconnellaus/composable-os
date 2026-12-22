@@ -184,6 +184,30 @@ describe("Pipelines in the real host", () => {
     expect(card.values.closedAt).toBeTruthy();
   });
 
+  it("a campaign's people come from the pack, and the host answers for each of them", async () => {
+    const added = await run<{ personId: string }>("x.pipelines.cardAdd", {
+      person: { firstName: "Leila", lastName: unique("H"), mobile: "0400 000 124" },
+      stepId: step("New"),
+    });
+    const found = await run<{ people: { id: string; about: string }[] }>("x.pipelines.audience", {
+      pipelineId: pipeline.id,
+      stepId: step("New"),
+    });
+    expect(found.people.map((p) => p.id)).toEqual([added.personId]);
+    expect(found.people[0]?.about).toContain(": New");
+    // Nobody here said yes to offers by text, and no text connection is bound: left out, with why.
+    const checked = await run<{
+      goesTo: number;
+      people: { personId: string; goes: boolean; why: string | null }[];
+    }>("campaign.check", {
+      words: "Hi {first name}, a free class this Saturday.",
+      people: found.people.map((p) => p.id),
+    });
+    expect(checked.goesTo).toBe(0);
+    expect(checked.people).toMatchObject([{ personId: added.personId, goes: false }]);
+    expect(checked.people[0]?.why).toBeTruthy();
+  });
+
   it("a person cannot say a card reached a step, and a runtime extension cannot ask to", async () => {
     const direct = await refusal(
       run("followUp.start", {

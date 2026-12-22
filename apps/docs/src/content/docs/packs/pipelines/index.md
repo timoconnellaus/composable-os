@@ -74,6 +74,9 @@ words a business starts with come from its product's setup, and the business cha
    Follow-ups stop.
 5. **They come back.** A second enquiry puts the same card back on a step, with its history, and
    the step's follow-ups go again.
+6. **A campaign.** Staff choose a pipeline and a step, write one text and check each person: who
+   it goes to, who is in a conversation already and who is left out with why. It goes only to
+   people who said yes to offers by text and have not had the week's texts.
 
 ## What is built
 
@@ -87,7 +90,9 @@ words a business starts with come from its product's setup, and the business cha
 - Words a product replaces (`words.ts`): the board's title, the new-card button, the names of the
   endings, the offers question and the line about terms.
 
-Not built: a reply moving a card, pipelines only some roles can see, and connecting an outside
+- Screens: the board, Pipeline settings, Follow-ups and Campaigns.
+
+Not built: an email campaign, a reply moving a card, pipelines only some roles can see, and connecting an outside
 source.
 
 
