@@ -183,6 +183,8 @@ describe("default closed (criterion 1)", () => {
       "subscription.list",
       // Stage 32a step 4 (ADR 0491): a customer's own continuation offers.
       "subscription.offer.mine",
+      // ADR 1750: a payer reads their own paid periods and a failing payment.
+      "subscription.payments",
       "subscription.portal",
       "subscription.resume",
       "subscription.start",
@@ -628,6 +630,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "subscription.coolingOff",
       "subscription.coolOff",
       "subscription.offer.mine",
+      // ADR 1750: a payer reads their own paid periods and a failing payment.
+      "subscription.payments",
       "subscription.portal",
       "subscription.resume",
       "subscription.start",

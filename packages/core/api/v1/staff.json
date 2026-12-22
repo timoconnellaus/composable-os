@@ -104327,7 +104327,8 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
     },
     {
@@ -104428,7 +104429,8 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
     },
     {
@@ -104491,7 +104493,8 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
     },
     {
@@ -104569,7 +104572,8 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
     },
     {
@@ -104615,7 +104619,8 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
     },
     {
@@ -104667,7 +104672,8 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
     },
     {
@@ -105889,7 +105895,8 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
     },
     {
@@ -106193,7 +106200,8 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
     },
     {
@@ -106283,8 +106291,132 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
+    },
+    {
+      "name": "subscription.payments",
+      "description": "One subscription's payments, newest first: each paid period with when the host recorded it paid, what was paid and what of it was refunded since, in minor units. While a payment is failing (past due), `failing` says since when, the period's price that is owed and when what the subscription gives stops if it stays unpaid; null otherwise. The provider retries on its own schedule: its next try and the card are not the host's. A signed-in customer asks about a subscription they pay for only; another's is not found. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Subscription id (sbs_…)"
+          },
+          "limit": {
+            "default": 12,
+            "description": "How many, newest first",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "orderId": {
+                  "type": "string",
+                  "description": "The order written for the paid period"
+                },
+                "paidAt": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "What was paid, in the currency's minor unit"
+                },
+                "refunded": {
+                  "type": "number",
+                  "description": "What of it was refunded since, in minor units"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "periodStart": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "periodEnd": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "orderId",
+                "paidAt",
+                "amount",
+                "refunded",
+                "currency",
+                "periodStart",
+                "periodEnd"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "failing": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "since": {
+                    "type": "string",
+                    "description": "When the payment first failed"
+                  },
+                  "accessUntil": {
+                    "type": "string",
+                    "description": "When what the subscription gives stops if it is still unpaid"
+                  },
+                  "amount": {
+                    "type": "number",
+                    "description": "One period's price, in the currency's minor unit"
+                  },
+                  "currency": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "since",
+                  "accessUntil",
+                  "amount",
+                  "currency"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "payments",
+          "failing"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "subscription.resume",
@@ -106331,7 +106463,8 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
     },
     {
@@ -106580,7 +106713,8 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
     },
     {
@@ -106644,7 +106778,8 @@
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
-        "subscription.offer.list"
+        "subscription.offer.list",
+        "subscription.payments"
       ]
     },
     {
