@@ -1,6 +1,7 @@
 // Stage 104 step 7, the rules: a crew is the people who usually go out together, a booking can
 // name one, a job can be booked for whole days as one visit a day, and the schedule's rows and
 // bars follow from the roster with no rule of their own.
+import { OpsCallError } from "@composable-os/sdk";
 import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
 import {
@@ -11,6 +12,7 @@ import {
   crewsOf,
   crewsOfWeek,
   dayBars,
+  leftOffWords,
   workingDaysFrom,
 } from "../client/crews.ts";
 import type { DayVisit, Run, Visit } from "../client/index.ts";
@@ -36,7 +38,30 @@ const records = () => ({
     { id: "cm_3", crew: "crew_1", staff: "usr_priya", lead: true },
   ],
 });
-const hostWith = () => createTestHost(extension, { records: records() });
+/** The host's hours entries a test gives its people (`staffing.hours.list`). */
+type Hours = Record<string, unknown>[];
+const weekly = (account: string, weekdays: string[]) => ({
+  account,
+  kind: "weekly",
+  weekdays,
+  fromDate: "2031-01-01",
+  untilDate: null,
+  startsAt: null,
+  onlyFor: [],
+});
+const hostWith = (hours: Hours | "forbidden" = []) =>
+  createTestHost(extension, {
+    records: records(),
+    operations: {
+      "staffing.me": () => ({ zone: "Australia/Sydney", today: "2031-06-01" }),
+      "staffing.hours.list": () => {
+        if (hours === "forbidden") {
+          throw new OpsCallError("forbidden", "Only someone who rosters may read hours.");
+        }
+        return { items: hours };
+      },
+    },
+  });
 const rows = (host: ReturnType<typeof hostWith>, object: string) => [
   ...(host.records.get(object)?.values() ?? []),
 ];
@@ -72,6 +97,100 @@ describe("crews (stage 104 step 7)", () => {
     const places = rows(host, PLACE);
     expect(places).toHaveLength(3);
     expect(places.filter((p) => p.lead === true).map((p) => p.staff)).toEqual(["usr_dale"]);
+  });
+
+  it("a crew follows its people's hours: someone not working that day is left off, and said", async () => {
+    // Liam works Monday to Wednesday and Friday (Thursday is TAFE); Dale has no hours set.
+    const liam = weekly("usr_liam", ["mon", "tue", "wed", "fri"]);
+    const host = hostWith([liam]);
+    type Out = { crew: { staff: string }[]; notWorking: string[] };
+    const book = (starts: string, crew: { staffId: string }[] = []) =>
+      host.runTool<Out>("bookVisit", {
+        jobId: "job_1",
+        visitTypeId: "vt_1",
+        starts,
+        crewTeamId: "crew_2",
+        crew,
+      });
+    // 7 am on Thursday 5 June 2031 in Sydney.
+    const thursday = "2031-06-04T21:00:00.000Z";
+    const out = await book(thursday);
+    expect(out.crew.map((p) => p.staff)).toEqual(["usr_dale"]);
+    expect(out.notWorking).toEqual(["usr_liam"]);
+    // The same instant is Wednesday in UTC: the day is the business's.
+    expect((await book("2031-06-03T21:00:00.000Z")).notWorking).toEqual([]);
+    // Named, he goes whatever his hours.
+    const named = await book("2031-06-11T21:00:00.000Z", [{ staffId: "usr_liam" }]);
+    expect(named.crew.map((p) => p.staff).sort()).toEqual(["usr_dale", "usr_liam"]);
+    expect(named.notWorking).toEqual([]);
+  });
+
+  it("a day of his own puts him on, a crew nobody works is refused, and unread hours leave everyone on", async () => {
+    const hours = [
+      weekly("usr_liam", ["mon"]),
+      weekly("usr_dale", ["mon"]),
+      // Liam has hours of his own on Thursday 5 June.
+      { ...weekly("usr_liam", []), kind: "day", fromDate: "2031-06-05" },
+    ];
+    const input = {
+      jobId: "job_1",
+      visitTypeId: "vt_1",
+      starts: "2031-06-04T21:00:00.000Z",
+      crewTeamId: "crew_2",
+    };
+    const out = await hostWith(hours).runTool<{ crew: { staff: string }[]; notWorking: string[] }>(
+      "bookVisit",
+      input,
+    );
+    expect(out.crew.map((p) => p.staff)).toEqual(["usr_liam"]);
+    expect(out.notWorking).toEqual(["usr_dale"]);
+    // Friday: neither works, and nothing is booked.
+    const host = hostWith(hours);
+    await expect(
+      host.runTool("bookVisit", { ...input, starts: "2031-06-05T21:00:00.000Z" }),
+    ).rejects.toMatchObject({ details: { rule: "crew_not_working", date: "2031-06-06" } });
+    expect(rows(host, VISIT)).toHaveLength(0);
+    // Someone who may not read hours books the whole crew; the host decides the rest.
+    const all = await hostWith("forbidden").runTool<{ crew: unknown[]; notWorking: string[] }>(
+      "bookVisit",
+      { ...input, starts: "2031-06-05T21:00:00.000Z" },
+    );
+    expect(all.crew).toHaveLength(2);
+    expect(all.notWorking).toEqual([]);
+  });
+
+  it("bookDays works out each day's crew, and a day nobody works refuses before anything is made", async () => {
+    const host = hostWith([weekly("usr_liam", ["mon", "tue", "wed", "fri"])]);
+    const day = (date: string, next: string) => ({
+      starts: `${date}T21:00:00.000Z`,
+      ends: `${next}T05:30:00.000Z`,
+    });
+    const out = await host.runTool<{ visits: { crew: unknown[]; notWorking: string[] }[] }>(
+      "bookDays",
+      {
+        jobId: "job_1",
+        visitTypeId: "vt_1",
+        // Wednesday 4 and Thursday 5 June in Sydney.
+        days: [day("2031-06-03", "2031-06-04"), day("2031-06-04", "2031-06-05")],
+        crewTeamId: "crew_2",
+        requestId: "req-days-hours",
+      },
+    );
+    expect(out.visits.map((v) => [v.crew.length, v.notWorking])).toEqual([
+      [2, []],
+      [1, ["usr_liam"]],
+    ]);
+    const priya = hostWith([weekly("usr_priya", ["mon", "tue", "wed"])]);
+    await expect(
+      priya.runTool("bookDays", {
+        jobId: "job_1",
+        visitTypeId: "vt_1",
+        days: [day("2031-06-03", "2031-06-04"), day("2031-06-04", "2031-06-05")],
+        crewTeamId: "crew_1",
+        requestId: "req-days-off",
+      }),
+    ).rejects.toMatchObject({ details: { rule: "crew_not_working", date: "2031-06-05" } });
+    expect(rows(priya, VISIT)).toHaveLength(0);
   });
 
   it("bookDays books one whole-day visit a day under one span, and the same request once", async () => {
@@ -124,6 +243,36 @@ describe("crews (stage 104 step 7)", () => {
       book([day("2031-06-03T21:00:00.000Z", "2031-06-03T20:00:00.000Z")]),
     ).rejects.toMatchObject({ code: "invalid_input" });
     expect(rows(host, VISIT)).toHaveLength(0);
+  });
+});
+
+describe("who a booking left off, in words (stage 104 step 8)", () => {
+  const ZONE = "Australia/Sydney";
+  // 7 am in Sydney on Thursday 5 and Thursday 12 June 2031.
+  const thu5 = "2031-06-04T21:00:00.000Z";
+  const thu12 = "2031-06-11T21:00:00.000Z";
+  it("one visit says that day; several days name each person's days; nobody says nothing", () => {
+    expect(leftOffWords([], 1, ZONE)).toBe("");
+    expect(leftOffWords([{ name: "Dale Nguyen", starts: [] }], 5, ZONE)).toBe("");
+    expect(leftOffWords([{ name: "Liam Kelly", starts: [thu5] }], 1, ZONE)).toBe(
+      "Liam Kelly does not work that day and is not on it.",
+    );
+    expect(leftOffWords([{ name: "Liam Kelly", starts: [thu5] }], 5, ZONE)).toBe(
+      "Liam Kelly does not work Thu 5 Jun and is not on it that day.",
+    );
+    expect(
+      leftOffWords(
+        [
+          { name: "Liam Kelly", starts: [thu5, thu12] },
+          { name: "Pat Marsh", starts: [thu12] },
+        ],
+        8,
+        ZONE,
+      ),
+    ).toBe(
+      "Liam Kelly does not work Thu 5 Jun or Thu 12 Jun and is not on it those days. " +
+        "Pat Marsh does not work Thu 12 Jun and is not on it that day.",
+    );
   });
 });
 

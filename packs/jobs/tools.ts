@@ -630,18 +630,101 @@ async function membersOf(ctx: ExtensionContext, crewTeamId: string) {
   });
 }
 
-/** Who a booking puts on its visits: a crew's usual people, then anyone named, each once. */
-async function crewFor(
+/** One of the host's hours entries (`staffing.hours.list`), as far as a booking reads it. */
+interface HoursEntry {
+  account: string;
+  kind: "weekly" | "extra" | "day";
+  weekdays: string[];
+  fromDate: string | null;
+  untilDate: string | null;
+  startsAt: string | null;
+  onlyFor: unknown[];
+}
+
+const WEEKDAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+/** The local date (YYYY-MM-DD) of an instant in a zone. */
+const localDateOf = (instant: string, zone: string) =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: zone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(instant));
+/** A local date some days on. */
+const dateAfter = (date: string, days: number) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** Whether a person's hours give them any on a local date. */
+function worksOn(entries: readonly HoursEntry[], date: string, zone: string): boolean {
+  const weekday = WEEKDAY_KEYS[new Date(`${date}T00:00:00Z`).getUTCDay()] as string;
+  return entries.some((entry) =>
+    entry.kind === "weekly"
+      ? entry.weekdays.includes(weekday) &&
+        (entry.fromDate ?? "") <= date &&
+        (entry.untilDate === null || entry.untilDate >= date)
+      : entry.kind === "day"
+        ? entry.fromDate === date
+        : entry.startsAt !== null && localDateOf(entry.startsAt, zone) === date,
+  );
+}
+
+/**
+ * Who a booking puts on a visit that starts at a time: a crew's usual people who work that day,
+ * then anyone named, each once. A crew follows its people's hours (stage 104 step 8, ADR 1389):
+ * one of them with usual hours and none on the visit's local date is left off, and `notWorking`
+ * says who. Someone with no hours set is taken to work every day, and so is everyone when the
+ * caller may not read hours (the host then decides who they may put on a visit). Anyone named is
+ * put on whatever their hours: that is the office's own choice. A crew with nobody working that
+ * day, and nobody named, is refused (`crew_not_working`).
+ */
+async function crewPlan(
   ctx: ExtensionContext,
-  input: { crew: z.infer<typeof crewIn>[]; crewTeamId?: string },
+  input: { crew: z.infer<typeof crewIn>[]; crewTeamId?: string; zone?: string },
+  starts: readonly string[],
 ) {
   const usual = input.crewTeamId ? await membersOf(ctx, input.crewTeamId) : [];
-  const out = new Map<string, { staffId: string; lead?: boolean }>();
-  for (const member of [...usual, ...input.crew]) {
-    const before = out.get(member.staffId);
-    out.set(member.staffId, { staffId: member.staffId, lead: before?.lead || member.lead });
+  let zone = input.zone ?? "UTC";
+  const hours = new Map<string, HoursEntry[]>();
+  if (usual.length && starts.length) {
+    if (!input.zone) zone = (await ctx.ops.call<{ zone: string }>("staffing.me", {})).zone;
+    const dates = starts.map((at) => localDateOf(at, zone)).sort();
+    try {
+      const found = await ctx.ops.call<{ items: HoursEntry[] }>("staffing.hours.list", {
+        from: dateAfter(dates[0] as string, -1),
+        to: dateAfter(dates[dates.length - 1] as string, 1),
+      });
+      for (const entry of found.items) {
+        // Hours for some kinds of work only are an appointment book's, not when someone works.
+        if (entry.onlyFor.length) continue;
+        hours.set(entry.account, [...(hours.get(entry.account) ?? []), entry]);
+      }
+    } catch (error) {
+      // Only someone who rosters reads other people's hours.
+      if (!(error instanceof OpsCallError && error.code === "forbidden")) throw error;
+    }
   }
-  return [...out.values()];
+  return (at: string) => {
+    const date = localDateOf(at, zone);
+    const notWorking: string[] = [];
+    const out = new Map<string, { staffId: string; lead?: boolean }>();
+    for (const member of usual) {
+      const theirs = hours.get(member.staffId);
+      if (theirs && !worksOn(theirs, date, zone)) notWorking.push(member.staffId);
+      else out.set(member.staffId, { staffId: member.staffId, lead: member.lead });
+    }
+    for (const member of input.crew) {
+      const before = out.get(member.staffId);
+      out.set(member.staffId, { staffId: member.staffId, lead: before?.lead || member.lead });
+    }
+    if (usual.length && !out.size) {
+      throw new OpsCallError("conflict", "Nobody on that crew works that day", {
+        rule: "crew_not_working",
+        date,
+      });
+    }
+    const named = new Set(input.crew.map((member) => member.staffId));
+    return { crew: [...out.values()], notWorking: notWorking.filter((who) => !named.has(who)) };
+  };
 }
 
 /** A visit ends after it starts: bookDays asks the same of each day. */
@@ -734,7 +817,9 @@ export const bookVisit = defineTool({
   description:
     "Books a visit to a job's site at a time, with its crew (each person a crew place, a shift " +
     "on the roster). Name the people, or a crew (crewTeamId) for the people usually on it, or " +
-    "both. The end defaults to the visit type's usual length. Answers each crew " +
+    "both. Of a crew, only those who work that day go (by their usual hours): `notWorking` " +
+    "names anyone left off, and a crew with nobody working that day is refused " +
+    "(`crew_not_working`) unless someone is named. The end defaults to the visit type's usual length. Answers each crew " +
     "member's warnings (away, not qualified for the visit type); if anyone would be in two " +
     "places at once, nothing is booked and the refusal names them. An assistant's booking waits " +
     "for a person. Pass requestId to make it safe to send again.",
@@ -754,6 +839,7 @@ export const bookVisit = defineTool({
     visitId: z.string(),
     existing: z.boolean(),
     crew: z.array(placeOut),
+    notWorking: z.array(z.string()).describe("The crew's people who do not work that day"),
     open: z.object({ object: z.literal(VISIT), id: z.string() }),
   }),
   risk: "write",
@@ -764,8 +850,13 @@ export const bookVisit = defineTool({
     endsAfterStart(input.starts, input.ends);
     // The key names the job it books for: the same request id on another job is another visit.
     const key = input.requestId ? `visit:${input.jobId}:${input.requestId}` : null;
-    const booked = await bookOne(ctx, input, await crewFor(ctx, input), key);
-    return { ...booked, open: { object: VISIT, id: booked.visitId } as const };
+    const plan = (await crewPlan(ctx, input, [input.starts]))(input.starts);
+    const booked = await bookOne(ctx, input, plan.crew, key);
+    return {
+      ...booked,
+      notWorking: plan.notWorking,
+      open: { object: VISIT, id: booked.visitId } as const,
+    };
   },
 });
 
@@ -776,7 +867,10 @@ export const bookDays = defineTool({
   description:
     "Books a job for whole days (a painter on one site for a week): one visit for each day " +
     "given, each with the same crew, drawn on the schedule as one bar. Give each day's start " +
-    "and end (the working day). Name the people, or a crew (crewTeamId), or both. If anyone " +
+    "and end (the working day). Name the people, or a crew (crewTeamId), or both. Of a crew, " +
+    "only those who work a day go on it (by their usual hours): each visit's `notWorking` names " +
+    "anyone left off, and a day nobody on the crew works refuses the booking " +
+    "(`crew_not_working`) unless someone is named. If anyone " +
     "would be in two places at once on any of the days, nothing is booked and the refusal " +
     "names them. A day can be moved or cancelled alone afterwards. An assistant's booking " +
     "waits for a person. Pass requestId to make it safe to send again.",
@@ -797,7 +891,14 @@ export const bookDays = defineTool({
   output: z.object({
     span: z.string(),
     existing: z.boolean(),
-    visits: z.array(z.object({ visitId: z.string(), starts: z.string(), crew: z.array(placeOut) })),
+    visits: z.array(
+      z.object({
+        visitId: z.string(),
+        starts: z.string(),
+        crew: z.array(placeOut),
+        notWorking: z.array(z.string()).describe("The crew's people who do not work that day"),
+      }),
+    ),
   }),
   risk: "write",
   permission: SCHEDULE,
@@ -814,8 +915,19 @@ export const bookDays = defineTool({
       }
     }
     const span = `days:${input.jobId}:${input.requestId}`;
-    const crew = await crewFor(ctx, input);
-    const visits: { visitId: string; starts: string; crew: z.infer<typeof placeOut>[] }[] = [];
+    const planFor = await crewPlan(
+      ctx,
+      input,
+      input.days.map((day) => day.starts),
+    );
+    // Every day's crew is worked out first: a day nobody works refuses before anything is made.
+    const plans = input.days.map((day) => planFor(day.starts));
+    const visits: {
+      visitId: string;
+      starts: string;
+      crew: z.infer<typeof placeOut>[];
+      notWorking: string[];
+    }[] = [];
     const made: string[] = [];
     let existing = true;
     try {
@@ -832,14 +944,19 @@ export const bookDays = defineTool({
             wholeDay: true,
             span,
           },
-          crew,
+          plans[i]?.crew ?? [],
           `${span}:${i}`,
         );
         if (!booked.existing) {
           existing = false;
           made.push(booked.visitId);
         }
-        visits.push({ visitId: booked.visitId, starts: day.starts, crew: booked.crew });
+        visits.push({
+          visitId: booked.visitId,
+          starts: day.starts,
+          crew: booked.crew,
+          notWorking: plans[i]?.notWorking ?? [],
+        });
       }
     } catch (error) {
       // One day refused refuses the booking: the days already made go with it.

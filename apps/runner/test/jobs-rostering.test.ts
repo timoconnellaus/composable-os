@@ -3,7 +3,9 @@
 // any path (decision 7, AC 4); a crew place is saved with its warnings, the person away or not
 // qualified for the visit type (AC 4); it is on Rostering's week and in the person's calendar
 // feed, and the time claim holds across a duty shift and a visit, so one person is never on both
-// at once (AC 5).
+// at once (AC 5). And usual hours (stage 104 step 8, ADR 1389): hours say when someone is at
+// work and claim nobody's time, so a visit is booked inside them, and a crew booked for a day
+// is its people who work that day.
 import {
   type ActingUser,
   type ExtensionHost,
@@ -13,6 +15,7 @@ import {
   refreshSchemaRegistry,
 } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
+import { addDays, instantAt, weekdayOf } from "../../../packs/rostering/hours.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, createMember, db, host, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
@@ -312,5 +315,97 @@ describe("crew places on the roster (AC 5)", () => {
         )
       ).values.starts,
     ).toBe(at(5, 6));
+  });
+});
+
+describe("a crew follows its people's usual hours (stage 104 step 8, ADR 1389)", () => {
+  it("a visit is booked inside usual hours, and someone at TAFE that day is left off", async () => {
+    const dale = await staffAccount("Dale Leads");
+    const liam = await staffAccount("Liam Learns");
+    const { zone, today } = await run<{ zone: string; today: string }>(
+      "x.rostering.me",
+      {},
+      staff(admin),
+    );
+    const week = { starts: "07:00", length: 510, breakMinutes: 30 };
+    await run(
+      "x.rostering.setUsualHours",
+      { account: dale.id, lines: [{ ...week, days: ["mon", "tue", "wed", "thu", "fri"] }] },
+      staff(rosterer),
+    );
+    await run(
+      "x.rostering.setUsualHours",
+      {
+        account: liam.id,
+        lines: [{ ...week, days: ["mon", "tue", "wed", "fri"] }],
+        daysOff: [{ weekday: "thu", reason: "tafe" }],
+      },
+      staff(rosterer),
+    );
+    const van = (
+      await run<{ id: string }>(
+        "record.create",
+        { object: "jobs.crewteam", values: { name: unique("Van ") } },
+        staff(admin),
+      )
+    ).id;
+    for (const [who, lead] of [
+      [dale, true],
+      [liam, false],
+    ] as const) {
+      await run(
+        "record.create",
+        { object: "jobs.crewmember", values: { crew: van, staff: who.id, lead } },
+        staff(admin),
+      );
+    }
+    let thursday = addDays(today, 7);
+    while (weekdayOf(thursday) !== "thu") thursday = addDays(thursday, 1);
+    const wednesday = addDays(thursday, -1);
+    type Booked = { visitId: string; crew: { staff: string }[]; notWorking: string[] };
+    const book = async (date: string) =>
+      run<Booked>(
+        "x.jobs.bookVisit",
+        {
+          jobId: await newJob(unique("Hours job ")),
+          visitTypeId: visitType,
+          starts: instantAt(date, "08:00", zone),
+          ends: instantAt(date, "10:00", zone),
+          crewTeamId: van,
+        },
+        staff(rosterer),
+      );
+    // Wednesday, inside both people's 7 am to 3:30 pm: both are on it.
+    const both = await book(wednesday);
+    expect(both.crew.map((p) => p.staff).sort()).toEqual([dale.id, liam.id].sort());
+    expect(both.notWorking).toEqual([]);
+    // Thursday is Liam's TAFE day: Dale goes alone, and the answer says who was left off.
+    const alone = await book(thursday);
+    expect(alone.crew.map((p) => p.staff)).toEqual([dale.id]);
+    expect(alone.notWorking).toEqual([liam.id]);
+    // Given hours that Thursday, he is on the crew that day.
+    await run(
+      "x.rostering.addException",
+      {
+        account: liam.id,
+        date: thursday,
+        startsAt: instantAt(thursday, "11:00", zone),
+        endsAt: instantAt(thursday, "15:00", zone),
+        anyway: true,
+      },
+      staff(rosterer),
+    );
+    const again = await run<Booked>(
+      "x.jobs.bookVisit",
+      {
+        jobId: await newJob(unique("Hours job ")),
+        visitTypeId: visitType,
+        starts: instantAt(thursday, "12:00", zone),
+        ends: instantAt(thursday, "13:00", zone),
+        crewTeamId: van,
+      },
+      staff(rosterer),
+    );
+    expect(again.crew.map((p) => p.staff).sort()).toEqual([dale.id, liam.id].sort());
   });
 });

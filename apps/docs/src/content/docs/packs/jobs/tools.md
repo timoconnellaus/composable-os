@@ -162,7 +162,7 @@ Records that the customer accepted the work, on their word or a paper estimate, 
 
 ### bookVisit
 
-Books a visit to a job's site at a time, with its crew (each person a crew place, a shift on the roster). Name the people, or a crew (crewTeamId) for the people usually on it, or both. The end defaults to the visit type's usual length. Answers each crew member's warnings (away, not qualified for the visit type); if anyone would be in two places at once, nothing is booked and the refusal names them. An assistant's booking waits for a person. Pass requestId to make it safe to send again.
+Books a visit to a job's site at a time, with its crew (each person a crew place, a shift on the roster). Name the people, or a crew (crewTeamId) for the people usually on it, or both. Of a crew, only those who work that day go (by their usual hours): `notWorking` names anyone left off, and a crew with nobody working that day is refused (`crew_not_working`) unless someone is named. The end defaults to the visit type's usual length. Answers each crew member's warnings (away, not qualified for the visit type); if anyone would be in two places at once, nothing is booked and the refusal names them. An assistant's booking waits for a person. Pass requestId to make it safe to send again.
 
 |  |  |
 | --- | --- |
@@ -201,13 +201,14 @@ Books a visit to a job's site at a time, with its crew (each person a crew place
 | `crew[].warnings[].code` | string | yes |   |   |
 | `crew[].warnings[].account` | string or null | yes |   |   |
 | `crew[].warnings[].message` | string | yes |   |   |
+| `notWorking` | array of string | yes |   | The crew's people who do not work that day |
 | `open` | object | yes |   |   |
 | `open.object` | `"jobs.visit"` | yes |   |   |
 | `open.id` | string | yes |   |   |
 
 ### bookDays
 
-Books a job for whole days (a painter on one site for a week): one visit for each day given, each with the same crew, drawn on the schedule as one bar. Give each day's start and end (the working day). Name the people, or a crew (crewTeamId), or both. If anyone would be in two places at once on any of the days, nothing is booked and the refusal names them. A day can be moved or cancelled alone afterwards. An assistant's booking waits for a person. Pass requestId to make it safe to send again.
+Books a job for whole days (a painter on one site for a week): one visit for each day given, each with the same crew, drawn on the schedule as one bar. Give each day's start and end (the working day). Name the people, or a crew (crewTeamId), or both. Of a crew, only those who work a day go on it (by their usual hours): each visit's `notWorking` names anyone left off, and a day nobody on the crew works refuses the booking (`crew_not_working`) unless someone is named. If anyone would be in two places at once on any of the days, nothing is booked and the refusal names them. A day can be moved or cancelled alone afterwards. An assistant's booking waits for a person. Pass requestId to make it safe to send again.
 
 |  |  |
 | --- | --- |
@@ -249,6 +250,7 @@ Books a job for whole days (a painter on one site for a week): one visit for eac
 | `visits[].crew[].warnings[].code` | string | yes |   |   |
 | `visits[].crew[].warnings[].account` | string or null | yes |   |   |
 | `visits[].crew[].warnings[].message` | string | yes |   |   |
+| `visits[].notWorking` | array of string | yes |   | The crew's people who do not work that day |
 
 ### moveVisit
 
@@ -1406,5 +1408,7 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`staffing.time.clockIn`](/reference/operations/staffing/#staffingtimeclockin)
 - [`staffing.time.clockOut`](/reference/operations/staffing/#staffingtimeclockout)
 - [`staffing.time.forRecord`](/reference/operations/staffing/#staffingtimeforrecord)
+- [`staffing.hours.list`](/reference/operations/staffing/#staffinghourslist)
+- [`staffing.me`](/reference/operations/staffing/#staffingme)
 
 Host modules it asks for: `ops`.

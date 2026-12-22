@@ -128796,7 +128796,7 @@
     },
     {
       "name": "x.jobs.bookDays",
-      "description": "Books a job for whole days (a painter on one site for a week): one visit for each day given, each with the same crew, drawn on the schedule as one bar. Give each day's start and end (the working day). Name the people, or a crew (crewTeamId), or both. If anyone would be in two places at once on any of the days, nothing is booked and the refusal names them. A day can be moved or cancelled alone afterwards. An assistant's booking waits for a person. Pass requestId to make it safe to send again. (Extension tool from Jobs 0.1.0.)",
+      "description": "Books a job for whole days (a painter on one site for a week): one visit for each day given, each with the same crew, drawn on the schedule as one bar. Give each day's start and end (the working day). Name the people, or a crew (crewTeamId), or both. Of a crew, only those who work a day go on it (by their usual hours): each visit's `notWorking` names anyone left off, and a day nobody on the crew works refuses the booking (`crew_not_working`) unless someone is named. If anyone would be in two places at once on any of the days, nothing is booked and the refusal names them. A day can be moved or cancelled alone afterwards. An assistant's booking waits for a person. Pass requestId to make it safe to send again. (Extension tool from Jobs 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -128969,12 +128969,20 @@
                     ],
                     "additionalProperties": false
                   }
+                },
+                "notWorking": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The crew's people who do not work that day"
                 }
               },
               "required": [
                 "visitId",
                 "starts",
-                "crew"
+                "crew",
+                "notWorking"
               ],
               "additionalProperties": false
             }
@@ -129003,7 +129011,7 @@
     },
     {
       "name": "x.jobs.bookVisit",
-      "description": "Books a visit to a job's site at a time, with its crew (each person a crew place, a shift on the roster). Name the people, or a crew (crewTeamId) for the people usually on it, or both. The end defaults to the visit type's usual length. Answers each crew member's warnings (away, not qualified for the visit type); if anyone would be in two places at once, nothing is booked and the refusal names them. An assistant's booking waits for a person. Pass requestId to make it safe to send again. (Extension tool from Jobs 0.1.0.)",
+      "description": "Books a visit to a job's site at a time, with its crew (each person a crew place, a shift on the roster). Name the people, or a crew (crewTeamId) for the people usually on it, or both. Of a crew, only those who work that day go (by their usual hours): `notWorking` names anyone left off, and a crew with nobody working that day is refused (`crew_not_working`) unless someone is named. The end defaults to the visit type's usual length. Answers each crew member's warnings (away, not qualified for the visit type); if anyone would be in two places at once, nothing is booked and the refusal names them. An assistant's booking waits for a person. Pass requestId to make it safe to send again. (Extension tool from Jobs 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -129154,6 +129162,13 @@
               "additionalProperties": false
             }
           },
+          "notWorking": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The crew's people who do not work that day"
+          },
           "open": {
             "type": "object",
             "properties": {
@@ -129176,6 +129191,7 @@
           "visitId",
           "existing",
           "crew",
+          "notWorking",
           "open"
         ],
         "additionalProperties": false

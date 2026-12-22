@@ -20,6 +20,7 @@ import {
   crewLoad,
   crewsOf,
   type JobsHooks,
+  leftOffWords,
   visitLengths,
   visitTypeOf,
   workingDaysFrom,
@@ -78,6 +79,8 @@ export interface Booked {
   endsAt: string;
   zone: string;
   crew: string[];
+  /** Who of the crew does not work a day of it and was left off (`leftOffWords`); "" for nobody. */
+  leftOff: string;
   /** Cancels the visit just booked. */
   undo: () => Promise<unknown>;
 }
@@ -183,6 +186,16 @@ export function BookVisit({
         endsAt: last.ends,
         zone,
         crew: staff.filter((p) => chosen?.accounts.includes(p.account)).map((p) => p.name),
+        leftOff: leftOffWords(
+          staff.map((p) => ({
+            name: p.name,
+            starts: answer.visits
+              .filter((v) => v.notWorking.includes(p.account))
+              .map((v) => v.starts),
+          })),
+          answer.visits.length,
+          zone,
+        ),
         undo: async () => {
           for (const visit of answer.visits) await cancel.mutateAsync({ visitId: visit.visitId });
         },
@@ -214,6 +227,13 @@ export function BookVisit({
         endsAt,
         zone,
         crew: staff.filter((p) => chosen?.accounts.includes(p.account)).map((p) => p.name),
+        leftOff: leftOffWords(
+          staff
+            .filter((p) => answer.notWorking.includes(p.account))
+            .map((p) => ({ name: p.name, starts: [startsAt] })),
+          1,
+          zone,
+        ),
         undo: () => cancel.mutateAsync({ visitId: answer.visitId }),
       });
     } catch (error) {

@@ -240,7 +240,12 @@ export function Schedule({
             setBooking(null);
             setJobId(null);
             said(
-              `Visit booked for ${when(booked.startsAt, booked.endsAt, booked.zone)}`,
+              [
+                `Visit booked for ${when(booked.startsAt, booked.endsAt, booked.zone)}`,
+                booked.leftOff,
+              ]
+                .filter(Boolean)
+                .join(". "),
               booked.undo,
               booking.date,
             );

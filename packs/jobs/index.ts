@@ -312,6 +312,10 @@ export default defineExtension({
       "staffing.time.clockIn",
       "staffing.time.clockOut",
       "staffing.time.forRecord",
+      // A crew follows its people's hours (stage 104 step 8, ADR 1389): who works the day a
+      // visit is booked for, in the organisation's zone.
+      "staffing.hours.list",
+      "staffing.me",
     ],
     modules: ["ops"],
   },

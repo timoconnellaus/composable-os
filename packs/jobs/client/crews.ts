@@ -4,7 +4,7 @@
 // the rows, so nothing here writes. A job booked for whole days is one visit a day, sharing a
 // span, and is drawn as one bar across the days that follow each other.
 
-import { addDays, dateIn, momentAt } from "@composable-os/client";
+import { addDays, dateIn, formatDay, momentAt } from "@composable-os/client";
 import type { DayVisit, ListedRecord, Run, ScheduleShift, Visit } from "./index.ts";
 
 export const CREW_TEAM_OBJECT = "jobs.crewteam";
@@ -317,4 +317,35 @@ export function crewLoad(
     ).size,
   }));
   return { free, days };
+}
+
+/** Someone a booking left off its crew, and the visits' starts on the days they do not work. */
+export interface LeftOff {
+  name: string;
+  starts: string[];
+}
+
+/** A list in words: "Thu 5 Jun", "Thu 5 Jun or Fri 6 Jun", "Tue, Wed or Thu". */
+const either = (items: readonly string[]) =>
+  items.length < 2
+    ? (items[0] ?? "")
+    : `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`;
+
+/**
+ * Who a booking left off, in words, for the note after it: a crew follows its people's usual
+ * hours, so someone who does not work a day is not on that day's visit (stage 104 step 8). One
+ * visit says "that day"; a booking for several days names each person's days. Nobody: "".
+ */
+export function leftOffWords(left: readonly LeftOff[], days: number, zone: string): string {
+  return left
+    .filter((person) => person.starts.length)
+    .map((person) => {
+      if (days < 2) return `${person.name} does not work that day and is not on it.`;
+      const dates = person.starts.map((at) =>
+        formatDay(dateIn(at, zone), { weekday: "short", year: false }),
+      );
+      const then = dates.length < 2 ? "that day" : "those days";
+      return `${person.name} does not work ${either(dates)} and is not on it ${then}.`;
+    })
+    .join(" ");
 }

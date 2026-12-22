@@ -93,6 +93,11 @@ roster as everyone's shifts.
   by an admin in person. Until quotes are built, the office records an acceptance with
   `recordAcceptance`: a person's own act, recorded as the office's, approving exactly the estimate
   lines the customer accepted.
+- **A crew follows its people's hours.** Booking a crew (`bookVisit`, `bookDays` with
+  `crewTeamId`) puts on its people who work that day, by the hours the host keeps for each
+  (`staffing.hours.list`): someone with usual hours and none that day is left off, and the answer
+  names them (`notWorking`). Someone with no hours set works every day; a person named by hand goes
+  whatever their hours; a crew nobody works that day is refused (`crew_not_working`).
 - **A crew moves with its visit.** Each crew place takes its visit's start, end, time zone and type
   from the host, in the visit's own write ([staffed](/reference/behaviours/#staffed)): moving a
   visit, by any path, moves its whole crew, and a move that would put anyone in two places at once
