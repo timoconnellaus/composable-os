@@ -319,7 +319,18 @@ export interface RecurringSpec {
    * confirm; the platform only holds the number.
    */
   coolingOff?: { setting: string };
+  /**
+   * Notice on cancel (ADR 1751): the extension's number setting holding whole weeks, between 0 and
+   * `MAX_NOTICE_WEEKS`. With more than 0, a member who cancels is held to that many weeks from the
+   * day they cancel (never less than the period already paid for). The weeks in force when a
+   * subscription started are kept with it: a setting changed later, longer or shorter, never
+   * reaches a member who joined before it. What any law allows is the business's to confirm.
+   */
+  notice?: { setting: string };
 }
+
+/** The longest notice on cancel the host keeps, in weeks. */
+export const MAX_NOTICE_WEEKS = 26;
 
 /** The longest cooling-off period the host keeps (days); a longer setting reads as this. */
 export const MAX_COOLING_OFF_DAYS = 90;
@@ -480,6 +491,7 @@ export const sellableManifestSchema = z
           .strict()
           .optional(),
         coolingOff: z.object({ setting: fieldName }).strict().optional(),
+        notice: z.object({ setting: fieldName }).strict().optional(),
         grants: z
           .object({
             object: z.string().max(40),
@@ -627,6 +639,32 @@ export function checkObjectSellable(
         contract(
           at,
           `"${coolingOff.setting}" must be bounded from 0 to at most ${MAX_COOLING_OFF_DAYS} days, and off (0 or no default) until a person sets it`,
+        );
+      }
+    }
+    const notice = sellable.recurring.notice;
+    if (notice) {
+      const settings = m.settings ?? {};
+      const setting = Object.hasOwn(settings, notice.setting) ? settings[notice.setting] : undefined;
+      const at = `${path}.recurring.notice.setting`;
+      if (setting?.type !== "number") {
+        contract(at, `"${notice.setting}" must be a number setting of ${m.id}`);
+      } else if (setting.personApproves !== true) {
+        // It decides how long a member goes on paying: a person's to change, never an AI's.
+        contract(
+          at,
+          `"${notice.setting}" must be a setting a person approves (personApproves): the notice on cancel is never an AI's to change`,
+        );
+      } else if (
+        setting.min === undefined ||
+        setting.min < 0 ||
+        setting.max === undefined ||
+        setting.max > MAX_NOTICE_WEEKS ||
+        (typeof setting.default === "number" && setting.default !== 0)
+      ) {
+        contract(
+          at,
+          `"${notice.setting}" must be bounded from 0 to at most ${MAX_NOTICE_WEEKS} weeks, and none (0 or no default) until a person sets it`,
         );
       }
     }

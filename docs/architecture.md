@@ -3878,6 +3878,17 @@ SHA-256 kept; cos-runner is given the desk origin's address, never its secret) o
 with 200, as screens the page shows. A crew account's limit (ADR 0755) holds those operations as
 it holds `record.get`.
 
+**Notice on cancel** ([ADR 1751](adr/1751-notice-on-cancel-is-kept-from-when-a-member-joined.md),
+proposed, the host's half only): a plan's pack may name a number setting of its own as the weeks
+of notice (`sellable.recurring.notice`, a person's to change, 0 to at most 26, none by default; no
+pack declares one yet). `subscription.start` keeps the weeks in force on the checkout
+(`notice_weeks`, migration 1796), the only number read for that subscription afterwards, so a
+changed setting never reaches a member who has joined. `subscriptions/notice.ts` is the one
+definition of when a cancel made now would end it (the later of now plus the weeks and the paid
+period's end) and the payments until then; `subscription.cancelTerms` (customer, their own as
+payer; staff) reads it. `subscription.cancel` still ends at the period's end: the gatekeeper's
+cancel has no end-on-a-day form yet.
+
 **Cooling off** (stage 44 step 7, [ADR 0647](adr/0647-cooling-off-a-new-member-ends-it-for-a-full-refund-a-person-approves.md)):
 a plan's pack names a number setting of its own as the plan's cooling-off days
 (`sellable.recurring.coolingOff`, a person's to change, 0 to at most 90, off by default; the

@@ -2726,6 +2726,7 @@ core_subscription_checkout	created_at	TEXT	timestamptz	kysely-instant
 core_subscription_checkout	offer_id	TEXT	text	kysely-text	
 core_subscription_checkout	erased_at	TEXT	timestamptz	name-instant	
 core_subscription_checkout	cooling_off_days	INTEGER	bigint	kysely-number	
+core_subscription_checkout	notice_weeks	INTEGER	bigint	kysely-number	
 core_subscription_cool_off	subscription_id	TEXT	text	kysely-text	
 core_subscription_cool_off	holder_person_id	TEXT	text	kysely-text	
 core_subscription_cool_off	asked_by	TEXT	text	kysely-text	

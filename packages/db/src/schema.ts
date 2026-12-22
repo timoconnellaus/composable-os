@@ -4205,6 +4205,8 @@ export interface CoreSubscriptionCheckoutTable {
    * Null: no cooling off on the plan, or started before it was built (0 days).
    */
   cooling_off_days: Defaulted<number | null>;
+  /** The weeks of notice on cancel in force at the start (ADR 1751); null: none. */
+  notice_weeks: Defaulted<number | null>;
 }
 
 /** Migration 0530: a subscription the provider runs and the host mirrors. */

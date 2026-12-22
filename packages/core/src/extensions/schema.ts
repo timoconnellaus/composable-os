@@ -1399,6 +1399,9 @@ function sellableDefinition(object: ObjectState, own: FieldState[]): ObjectDefin
             ...(declared.recurring.coolingOff
               ? { coolingOff: { setting: declared.recurring.coolingOff.setting } }
               : {}),
+            ...(declared.recurring.notice
+              ? { notice: { setting: declared.recurring.notice.setting } }
+              : {}),
             ...(declared.recurring.grants
               ? {
                   grants: {

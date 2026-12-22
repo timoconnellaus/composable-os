@@ -4315,6 +4315,7 @@ export interface CoreSubscriptionCheckoutTable {
   offer_id: ColumnType<string | null, string | null | undefined, string | null>;
   erased_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
   cooling_off_days: ColumnType<number | null, number | null | undefined, number | null>;
+  notice_weeks: ColumnType<number | null, number | null | undefined, number | null>;
 }
 
 export interface CoreSubscriptionCoolOffTable {

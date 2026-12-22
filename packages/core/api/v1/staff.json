@@ -101491,12 +101491,77 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "subscription.cancelTerms",
         "subscription.coolingOff",
         "subscription.get",
         "subscription.list",
         "subscription.offer.export",
         "subscription.offer.list"
       ]
+    },
+    {
+      "name": "subscription.cancelTerms",
+      "description": "What cancelling one subscription now would mean, before anyone cancels: the weeks of notice it is held to (the business's setting as it was when the subscription started, kept with it; 0 is no notice), the day it would end (never before the period already paid for), how many more payments the provider takes until then and one period's price in minor units. `ending` says it is already set to end. The host decides; an app shows these and never works them out. A signed-in customer asks about a subscription they pay for only; another's is not found. Read-only: it cancels nothing.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Subscription id (sbs_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "noticeWeeks": {
+            "type": "number",
+            "description": "Whole weeks of notice this subscription is held to"
+          },
+          "endsAt": {
+            "description": "When a cancel made now would end it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payments": {
+            "type": "number",
+            "description": "Payments the provider takes before then"
+          },
+          "amount": {
+            "type": "number",
+            "description": "One period's price, in the currency's minor unit"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "ending": {
+            "type": "boolean",
+            "description": "Already set to end: cancelling again is refused"
+          }
+        },
+        "required": [
+          "noticeWeeks",
+          "endsAt",
+          "payments",
+          "amount",
+          "currency",
+          "ending"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "subscription.change",
@@ -101592,6 +101657,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "subscription.cancelTerms",
         "subscription.coolingOff",
         "subscription.get",
         "subscription.list",
@@ -101655,6 +101721,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "subscription.cancelTerms",
         "subscription.coolingOff",
         "subscription.get",
         "subscription.list",
@@ -101733,6 +101800,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "subscription.cancelTerms",
         "subscription.coolingOff",
         "subscription.get",
         "subscription.list",
@@ -101779,6 +101847,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "subscription.cancelTerms",
         "subscription.coolingOff",
         "subscription.get",
         "subscription.list",
@@ -101831,6 +101900,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "subscription.cancelTerms",
         "subscription.coolingOff",
         "subscription.get",
         "subscription.list",
@@ -103053,6 +103123,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "subscription.cancelTerms",
         "subscription.coolingOff",
         "subscription.get",
         "subscription.list",
@@ -103357,6 +103428,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "subscription.cancelTerms",
         "subscription.coolingOff",
         "subscription.get",
         "subscription.list",
@@ -103447,6 +103519,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "subscription.cancelTerms",
         "subscription.coolingOff",
         "subscription.get",
         "subscription.list",
@@ -103495,6 +103568,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "subscription.cancelTerms",
         "subscription.coolingOff",
         "subscription.get",
         "subscription.list",
@@ -103744,6 +103818,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "subscription.cancelTerms",
         "subscription.coolingOff",
         "subscription.get",
         "subscription.list",
@@ -103808,6 +103883,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "subscription.cancelTerms",
         "subscription.coolingOff",
         "subscription.get",
         "subscription.list",

@@ -610,6 +610,8 @@ export interface SellableDefinition {
         pause?: { minDays?: string | undefined; maxDays?: string | undefined } | undefined;
         /** The extension's number setting holding the cooling-off days (ADR 0647). */
         coolingOff?: { setting: string } | undefined;
+        /** The extension's number setting holding the weeks of notice on cancel (ADR 1751). */
+        notice?: { setting: string } | undefined;
       }
     | undefined;
   /** A boolean field: while true, a Person buys the record once across the object (ADR 0512). */
