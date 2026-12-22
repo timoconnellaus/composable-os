@@ -209,8 +209,25 @@ as on `timoconnellaus/gym-setup-build`, and its block `ui-field-need`. The made-
 
 ## Picking this up (written 2026-12-22)
 
-The branch is pushed and waits for its review, after the program builder and the gym set-up. It
-holds two merges of `timoconnellaus/overnight-programs-issues` (with main's move to AWS).
+The branch is pushed and not landed: it waits for the program builder and the gym set-up to be on
+main. It holds two merges of `timoconnellaus/overnight-programs-issues` (with main's move to AWS).
+
+**Where it stands.** Reviewed by reading only at commit b8294bc34 and found safe. Main was merged
+in after that (commit 02adbc362: the job report's PDF and the Build switch, one conflict in
+`packages/core/src/product.ts`, both sides kept); on that head the full lint, the full typecheck
+and the two bookings end-to-end specs pass.
+
+**Left before it lands.**
+1. The program builder's pull request, the side panel and weekly hours editor's, and the gym
+   set-up's are on main first.
+2. Merge main, keeping main's side of the side panel, weekly times and item sheet files; keep
+   ADR 1350 and this spec.
+3. Regenerate (the API contract, the docs pages, the products snapshot, the pictures), and run
+   the checks below, the bookings end-to-end specs among them.
+4. Open the pull request, wait for CI, squash merge.
+
+**Open, the owner's to decide.** A scheduled class of a class type booked by staff only is still
+on the public timetable under its own title, with no stream.
 
 **For the review.**
 - `recurring.split` is new platform code: the operation in
