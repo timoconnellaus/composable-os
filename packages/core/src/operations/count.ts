@@ -128,6 +128,9 @@ export const recordGroups = defineOperation({
         sql<number | null>`SUM(s)`.as("total"),
       ])
       .groupBy("g")
+      // By value, the ones without a value last: a hashed GROUP BY keeps no order, and which way
+      // Postgres groups turns on its statistics (issue #914).
+      .orderBy("g")
       .execute()) as { g: string | null; n: number; total: number | null }[];
     const read = rows.reduce((total, row) => total + Number(row.n), 0);
     return {

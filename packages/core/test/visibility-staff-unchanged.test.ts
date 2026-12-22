@@ -264,4 +264,17 @@ describe("staff reads are unchanged by the visibility seam", () => {
       );
     expect(cost(actual)).toEqual(cost(recorded));
   });
+
+  // Issue #914: with fresh statistics Postgres groups by hashing, and a hash keeps no order. The
+  // server's own ANALYZE, which runs when it likes, once reached this file's tables mid-run and
+  // the groups came back in another order. Last in the file, so the reads above keep their plans.
+  it("record.groups gives its groups in the same order once Postgres has statistics", async () => {
+    await rawSql.run("ANALYZE");
+    const again = await measure(
+      "record.groups",
+      { object: "deals.deal", groupBy: "stage", sumField: "value" },
+      member,
+    );
+    expect(again.output).toBe(actual["record.groups deals"]?.output);
+  });
 });

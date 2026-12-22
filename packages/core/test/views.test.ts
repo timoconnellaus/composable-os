@@ -240,6 +240,9 @@ describe("board data", () => {
       Object.fromEntries(groups.groups.map((g) => [String(g.value), [g.count, g.sum]])),
     ).toEqual({ planned: [2, 150], active: [1, 1000], null: [1, 5] });
 
+    // The groups come by value, the ones without a value last (issue #914).
+    expect(groups.groups.map((g) => g.value)).toEqual(["active", "planned", null]);
+
     await expect(
       invoke("record.groups", { object: "task", groupBy: "title" }, context(alice)),
     ).rejects.toBeInstanceOf(ValidationError);
