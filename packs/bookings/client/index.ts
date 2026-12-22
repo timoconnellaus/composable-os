@@ -349,16 +349,20 @@ export function waitlistPlace(position: number | null): string {
   return position === null ? "On the waitlist" : `${ordinal(position)} on the waitlist`;
 }
 
-/** "60 min · Tess Walker": how long a class runs and who coaches it. */
+/**
+ * "60 min · Tess Walker": how long a class runs and who coaches it. With the stream it is in
+ * (stage 102), that first: "Mobility · 60 min · Tess Walker".
+ */
 export function lengthAndCoach(
   klass: { startsAt: string | null; endsAt: string | null },
   coach: string | null | undefined,
+  stream?: string | null,
 ): string {
   const minutes =
     klass.startsAt && klass.endsAt
       ? (Date.parse(klass.endsAt) - Date.parse(klass.startsAt)) / 60_000
       : null;
-  return [formatMinutes(minutes), coach].filter(Boolean).join(" · ");
+  return [stream, formatMinutes(minutes), coach].filter(Boolean).join(" · ");
 }
 
 /** "6:30 pm · Lift & Build": when a class starts, in its own zone, and what it is. */
