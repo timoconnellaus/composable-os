@@ -34,9 +34,10 @@ It requires no other pack. A business with shifts and no classes uses it alone; 
   regular person. The host makes its shifts ahead, as far as the duty horizon setting says.
 - **Duty shift** (`rostering.shift`): one dated shift of a duty.
 - **Usual hours**: when a person works each week, for a business whose people work the same hours
-  every week (a trade crew). They are duty series of one duty marked as hours, with the person
-  as the regular person, so their shifts are made ahead like any series'. A day that differs is
-  an **exception**: that day's shift with other times, or a shift of its own on a day not worked.
+  every week (a trade crew). They are the person's weekly open hours in the host
+  (`staffing.hours.*`), each with its unpaid break. They say when someone is at work and are not
+  shifts: a shift or a visit is booked inside them. A day that differs is an **exception**: that
+  day's own hours, in place of the usual ones.
 - **Day not worked** (`rostering.dayoff`): a weekday someone does not work, with why when a
   reason was given (TAFE, training, a rostered day off). Giving hours on such a day warns first.
 - **Offer and take**: a person offers a shift they cannot work; another qualified person takes
@@ -165,4 +166,4 @@ Not in the code: pay rates, amounts and payroll, screens for time and leave, con
 calendars, two coaches on one class, rules other than weekly,
 and a native screen for rostering others.
 - from stage 104 step 8 (ADR 1389): usual hours as tools (`usualHours`, `setUsualHours`,
-  `hoursWeek`, `addException`, `undoException`). No screen shows them yet.
+  `hoursWeek`, `addException`, `undoException`) and the Hours screen (`rostering/hours`).

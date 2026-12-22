@@ -54,16 +54,16 @@ type Open =
 
 /** What one day of one person's week says: their hours, or why there are none. */
 function DayCell({ day, zone }: { day: HoursDay; zone: string }) {
-  if (!day.shifts.length) {
+  if (!day.hours.length) {
     return <p className="text-sm text-muted-foreground">{notWorkedWords(day.off)}</p>;
   }
   return (
     <ul className="grid gap-1">
-      {day.shifts.map((shift) => (
-        <li key={shift.id} className="text-sm">
-          <span className="block">{formatClockRange(shift.startsAt, shift.endsAt, zone)}</span>
+      {day.hours.map((span) => (
+        <li key={span.startsAt} className="text-sm">
+          <span className="block">{formatClockRange(span.startsAt, span.endsAt, zone)}</span>
           <span className="block text-muted-foreground">
-            {[hoursWords(shift.paidMinutes), shift.asUsual ? null : "this week only"]
+            {[hoursWords(span.paidMinutes), span.asUsual ? null : "this week only"]
               .filter(Boolean)
               .join(" · ")}
           </span>
@@ -100,7 +100,7 @@ export function Hours({ rostering }: { rostering: Hooks }) {
   const people = week.data?.people ?? [];
   // Monday to Friday, and the weekend only when somebody works it.
   const dates = (week.data?.dates ?? []).filter(
-    (_, i) => i < 5 || people.some((p) => (p.days[i]?.shifts.length ?? 0) > 0),
+    (_, i) => i < 5 || people.some((p) => (p.days[i]?.hours.length ?? 0) > 0),
   );
   const names = everyone.data?.people ?? [];
   const nameOf = (account: string) =>
@@ -114,7 +114,7 @@ export function Hours({ rostering }: { rostering: Hooks }) {
     if (!undo) return;
     setRefusal(null);
     try {
-      await takeBack.mutateAsync({ shiftId: undo.shiftId, was: undo.was });
+      await takeBack.mutateAsync({ account: undo.account, date: undo.date, was: undo.was });
       setUndo(null);
       changed();
     } catch (error) {
@@ -178,10 +178,10 @@ export function Hours({ rostering }: { rostering: Hooks }) {
                 </TableHead>
                 {dates.map((date) => {
                   const i = week.data?.dates.indexOf(date) ?? 0;
-                  const working = people.filter((p) => (p.days[i]?.shifts.length ?? 0) > 0);
+                  const working = people.filter((p) => (p.days[i]?.hours.length ?? 0) > 0);
                   const minutes = working.reduce(
                     (sum, p) =>
-                      sum + (p.days[i]?.shifts ?? []).reduce((s, x) => s + x.paidMinutes, 0),
+                      sum + (p.days[i]?.hours ?? []).reduce((s, x) => s + x.paidMinutes, 0),
                     0,
                   );
                   return (
@@ -316,7 +316,7 @@ function UsualPanel({
   const plain = idle.filter((day) => !reasons.has(day));
   const breaks = [...new Set(person.lines.map((line) => line.breakMinutes))];
   const exceptions = person.days.flatMap((day) =>
-    day.shifts.filter((shift) => !shift.asUsual).map((shift) => ({ day, shift })),
+    day.hours.filter((span) => !span.asUsual).map((span) => ({ day, span })),
   );
   return (
     <DockPanel
@@ -367,11 +367,10 @@ function UsualPanel({
         <div>
           <dt className="font-medium">Exceptions this week</dt>
           {exceptions.length ? (
-            exceptions.map(({ day, shift }) => (
-              <dd key={shift.id} className="text-muted-foreground">
+            exceptions.map(({ day, span }) => (
+              <dd key={span.startsAt} className="text-muted-foreground">
                 {formatDay(day.date, { weekday: "short", year: false })},{" "}
-                {formatClockRange(shift.startsAt, shift.endsAt, zone)},{" "}
-                {hoursWords(shift.paidMinutes)}
+                {formatClockRange(span.startsAt, span.endsAt, zone)}, {hoursWords(span.paidMinutes)}
               </dd>
             ))
           ) : (

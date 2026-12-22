@@ -81,7 +81,7 @@ One person's usual hours: the days they work each week, when each starts, its le
 
 ### setUsualHours
 
-Set one person's usual hours from a date (today when left out, never earlier): every set of days with its start, length and unpaid break, and the weekdays not worked that carry a reason. Their shifts from that date follow; hours that do not change are left as they are, with any day changed by hand. No lines: the person has no usual hours from then. Refused if two sets overlap on a day or a day is both worked and not worked; the host refuses hours that would put them on two shifts at once. Whoever rosters; an assistant may ask, and a person applies it.
+Set one person's usual hours from a date (today when left out, never earlier): every set of days with its start, length and unpaid break, and the weekdays not worked that carry a reason. Hours that do not change are left as they are, and so is a day given hours of its own. No lines: the person has no usual hours from then. Refused if two sets overlap on a day or a day is both worked and not worked. Hours say when someone is at work: what they are booked on is not changed. Whoever rosters; an assistant may ask, and a person applies it.
 
 |  |  |
 | --- | --- |
@@ -174,17 +174,16 @@ Seven days of everyone's hours from a date: for each person with usual hours, th
 | `people[].days[].usual.length` | number | yes |   |   |
 | `people[].days[].usual.breakMinutes` | number | yes |   |   |
 | `people[].days[].off` | `"tafe"`, `"training"`, `"rdo"`, `"other"` or null | yes |   | Why the day is not usually worked, when a reason was given |
-| `people[].days[].shifts` | array of object | yes |   |   |
-| `people[].days[].shifts[].id` | string | yes |   |   |
-| `people[].days[].shifts[].startsAt` | string | yes |   |   |
-| `people[].days[].shifts[].endsAt` | string | yes |   |   |
-| `people[].days[].shifts[].breakMinutes` | number | yes |   |   |
-| `people[].days[].shifts[].paidMinutes` | number | yes |   |   |
-| `people[].days[].shifts[].asUsual` | boolean | yes |   | False: an exception, that day only |
+| `people[].days[].hours` | array of object | yes |   |   |
+| `people[].days[].hours[].startsAt` | string | yes |   |   |
+| `people[].days[].hours[].endsAt` | string | yes |   |   |
+| `people[].days[].hours[].breakMinutes` | number | yes |   |   |
+| `people[].days[].hours[].paidMinutes` | number | yes |   |   |
+| `people[].days[].hours[].asUsual` | boolean | yes |   | False: an exception, that day only |
 
 ### addException
 
-Give one person different hours on one day, that day only: an extra morning, an early finish, a Saturday. A day they already work has its hours changed; a day they do not gets hours of its own. Their usual hours stay as they are. On a weekday marked not worked with a reason (TAFE) it is refused once, saying why (`usually_off`), and goes ahead with `anyway`. The host refuses hours that would put them on two shifts at once. Answers what the day was, for `undoException`. Whoever rosters; an assistant may ask, and a person applies it.
+Give one person different hours on one day, that day only: a late start, an early finish, a Saturday. The day's hours stand in place of what they usually work then; their usual hours stay as they are. On a weekday marked not worked with a reason (TAFE) it is refused once, saying why (`usually_off`), and goes ahead with `anyway`. Hours say when someone is at work: what they are booked on is not changed. Answers what the day had, for `undoException`. Whoever rosters; an assistant may ask, and a person applies it.
 
 |  |  |
 | --- | --- |
@@ -208,15 +207,16 @@ Give one person different hours on one day, that day only: an extra morning, an 
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `shiftId` | string | yes |   |   |
-| `was` | object or null | yes |   | The day's hours before the exception; null when the day had none |
+| `account` | string | yes |   |   |
+| `date` | string | yes |   |   |
+| `was` | object or null | yes |   | The day's own hours before the exception; null when it had none |
 | `was.startsAt` | string | yes |   |   |
 | `was.endsAt` | string | yes |   |   |
 | `was.breakMinutes` | number | yes |   |   |
 
 ### undoException
 
-Take back an exception just added: the day goes back to the hours it had (`was`, as addException answered), or to none when it had none. Only a shift of someone's hours. Whoever rosters; an assistant may ask, and a person applies it.
+Take back an exception just added: the day goes back to the hours of its own it had (`was`, as addException answered), or to what the person usually works when it had none. Refused when the day has no hours of its own (`not_hours`). Whoever rosters; an assistant may ask, and a person applies it.
 
 |  |  |
 | --- | --- |
@@ -229,8 +229,9 @@ Take back an exception just added: the day goes back to the hours it had (`was`,
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `shiftId` | string | yes | min length 1, max length 64 |   |
-| `was` | object or null | yes |   | The day's hours before the exception; null when the day had none |
+| `account` | string | yes | min length 1, max length 64 |   |
+| `date` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `was` | object or null | yes |   | The day's own hours before the exception; null when it had none |
 | `was.startsAt` | string | yes |   |   |
 | `was.endsAt` | string | yes |   |   |
 | `was.breakMinutes` | number | yes |   |   |
@@ -239,7 +240,6 @@ Take back an exception just added: the day goes back to the hours it had (`was`,
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `shiftId` | string | yes |   |   |
 | `removed` | boolean | yes |   |   |
 
 ### week
@@ -3188,6 +3188,9 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`staffing.myPay.periods`](/reference/operations/staffing/#staffingmypayperiods)
 - [`staffing.myPay`](/reference/operations/staffing/#staffingmypay)
 - [`staffing.me`](/reference/operations/staffing/#staffingme)
+- [`staffing.hours.set`](/reference/operations/staffing/#staffinghoursset)
+- [`staffing.hours.clear`](/reference/operations/staffing/#staffinghoursclear)
+- [`staffing.hours.list`](/reference/operations/staffing/#staffinghourslist)
 - [`staffing.candidates`](/reference/operations/staffing/#staffingcandidates)
 - [`staffing.people`](/reference/operations/staffing/#staffingpeople)
 - [`staffing.patterns`](/reference/operations/staffing/#staffingpatterns)

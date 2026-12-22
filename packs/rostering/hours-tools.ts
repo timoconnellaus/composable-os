@@ -1,12 +1,11 @@
 // Usual hours (stage 104 step 8, ADR 1389). A trade crew works the same hours every week, so a
 // person has usual hours, and a day that differs is an exception; nobody fills shifts.
 //
-// Nothing new is kept for when someone works: a person's usual hours are weekly duty series of
-// the pack's hours duty (`duty.usualHours`) with them as the regular person, and the host makes
-// their dated shifts ahead as it does any series' (`recurring`). An exception is that day's shift
-// with other times, or a shift of its own on a day not usually worked. So the host's rules hold
-// here as everywhere: nobody is on two shifts at once, time off is the host's, and a person's
-// week reads the same in the roster. A weekday not worked can carry a reason (`dayoff`): giving
+// Nothing new is kept for when someone works: a person's usual hours are their weekly open hours
+// in the host (`staffing.hours.*`, ADR 0762), each with its unpaid break, and an exception is
+// that day's own hours there (kind `day`), which stand in place of the weekly ones. Hours say
+// when someone is at work, not what they are on: they claim nobody's time, so a visit or a shift
+// is booked inside them as before. A weekday not worked can carry a reason (`dayoff`): giving
 // hours on such a day is refused once, saying why, and goes ahead when the caller says so.
 //
 // Whoever rosters (`rostering:manage`). Changing hours is a person's act: an assistant may ask,
@@ -19,11 +18,14 @@ import {
   type DayOffReason,
   type HoursLine,
   hoursProblem,
+  instantAt,
   lineAt,
   localOf,
+  minutesOf,
   paidMinutes,
   paidMinutesAWeek,
   sameLine,
+  timeOf,
   WEEKDAY_KEYS,
   type Weekday,
   weekdayLabel,
@@ -31,9 +33,6 @@ import {
 } from "./hours.ts";
 
 const MANAGE = "rostering:manage";
-const DUTY = "rostering.duty";
-const SERIES = "rostering.dutyseries";
-const SHIFT = "rostering.shift";
 const DAY_OFF = "rostering.dayoff";
 
 interface HostRecord {
@@ -47,8 +46,25 @@ interface Page {
 }
 type Filter = { field: string; op: string; value?: unknown } | { and: Filter[] } | { or: Filter[] };
 
+/** One of the host's hours entries (`staffing.hours.list`). */
+interface Entry {
+  id: string;
+  account: string;
+  name: string;
+  kind: "weekly" | "extra" | "day";
+  weekdays: string[];
+  startTime: string | null;
+  endTime: string | null;
+  fromDate: string | null;
+  untilDate: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  zone: string;
+  onlyFor: { object: string; id: string }[];
+  breakMinutes: number;
+}
+
 const text = (value: unknown): string | null => (typeof value === "string" && value ? value : null);
-const num = (value: unknown): number => (typeof value === "number" ? value : 0);
 /** The id a relation or a user field holds, whichever way the host answers it. */
 const idOf = (value: unknown): string | null => {
   if (typeof value === "string") return value || null;
@@ -79,15 +95,18 @@ async function all(ctx: ExtensionContext, object: string, filter?: Filter, max =
 const now = (ctx: ExtensionContext) =>
   ctx.ops.call<{ zone: string; today: string }>("staffing.me", {});
 
-/** The duties whose series are usual hours. With `make`, the first use makes one. */
-async function hoursDuties(ctx: ExtensionContext, make = false): Promise<string[]> {
-  const found = await all(ctx, DUTY, { field: "usualHours", op: "eq", value: true }, 20);
-  if (found.length || !make) return found.map((duty) => duty.id);
-  const made = await ctx.ops.call<HostRecord>("record.create", {
-    object: DUTY,
-    values: { name: "Work", usualHours: true, lengthMinutes: 480 },
+/**
+ * The host's hours entries that apply between two local dates, of one person or of everyone:
+ * those open for every kind of work. Hours for some kinds only (a coach's assessments) are an
+ * appointment book's, and are left as they are.
+ */
+async function entries(ctx: ExtensionContext, from: string, to: string | null, who?: string) {
+  const found = await ctx.ops.call<{ items: Entry[] }>("staffing.hours.list", {
+    from,
+    ...(to ? { to } : {}),
+    ...(who ? { account: who } : {}),
   });
-  return [made.id];
+  return found.items.filter((entry) => entry.onlyFor.length === 0);
 }
 
 const weekday = z.enum(WEEKDAY_KEYS);
@@ -115,37 +134,25 @@ const usualShape = z.object({
   paidMinutes: z.number().describe("Paid minutes in a usual week"),
 });
 
-function lineOf(series: HostRecord): Line {
-  const v = series.values;
-  const days = Array.isArray(v.weekdays) ? v.weekdays : [];
+/** A weekly entry as a line of usual hours. */
+function lineOf(entry: Entry): Line {
+  const starts = (entry.startTime ?? "00:00").slice(0, 5);
+  const ends = (entry.endTime ?? "00:00").slice(0, 5);
+  const span = minutesOf(ends) - minutesOf(starts);
   return {
-    id: series.id,
-    days: WEEKDAY_KEYS.filter((day) => days.includes(day)),
-    starts: text(v.time) ?? "00:00",
-    length: num(v.length),
-    breakMinutes: num(v.breakMinutes),
-    firstDate: text(v.firstDate) ?? "",
-    lastDate: text(v.lastDate),
+    id: entry.id,
+    days: WEEKDAY_KEYS.filter((day) => entry.weekdays.includes(day)),
+    starts,
+    // An end at or before the start runs into the next day.
+    length: span > 0 ? span : span + 1440,
+    breakMinutes: entry.breakMinutes,
+    firstDate: entry.fromDate ?? "",
+    lastDate: entry.untilDate,
   };
 }
 
-/** The live hours series, of one person or of everyone, by account. */
-async function hoursSeries(ctx: ExtensionContext, duties: readonly string[], who?: string) {
-  const by = new Map<string, Line[]>();
-  if (!duties.length) return by;
-  const active: Filter = { field: "state", op: "eq", value: "active" };
-  const found = await all(
-    ctx,
-    SERIES,
-    who ? { and: [active, { field: "staff", op: "eq", value: who }] } : active,
-  );
-  for (const series of found) {
-    const person = idOf(series.values.staff);
-    if (!person || !duties.includes(idOf(series.values.duty) ?? "")) continue;
-    by.set(person, [...(by.get(person) ?? []), lineOf(series)]);
-  }
-  return by;
-}
+const linesOf = (found: readonly Entry[], who: string) =>
+  found.filter((entry) => entry.kind === "weekly" && entry.account === who).map(lineOf);
 
 async function daysOffOf(ctx: ExtensionContext, who?: string) {
   const found = await all(ctx, DAY_OFF, who ? { field: "staff", op: "eq", value: who } : undefined);
@@ -164,8 +171,7 @@ const onDate = (line: Line, date: string) =>
   line.firstDate <= date && (line.lastDate === null || line.lastDate >= date);
 
 async function readUsual(ctx: ExtensionContext, who: string, today: string) {
-  const duties = await hoursDuties(ctx);
-  const lines = (await hoursSeries(ctx, duties, who)).get(who) ?? [];
+  const lines = linesOf(await entries(ctx, today, null, who), who);
   const current = lines.filter((line) => onDate(line, today));
   return {
     account: who,
@@ -175,6 +181,18 @@ async function readUsual(ctx: ExtensionContext, who: string, today: string) {
     paidMinutes: paidMinutesAWeek(current),
   };
 }
+
+/** A line as the host keeps it: weekly hours from a date, until another when it stops. */
+const weekly = (line: HoursLine, zone: string, fromDate: string, untilDate?: string) => ({
+  kind: "weekly",
+  weekdays: line.days,
+  startTime: line.starts,
+  endTime: timeOf(minutesOf(line.starts) + line.length),
+  breakMinutes: line.breakMinutes,
+  fromDate,
+  ...(untilDate ? { untilDate } : {}),
+  zone,
+});
 
 export const usualHours = defineTool({
   description:
@@ -195,11 +213,10 @@ export const setUsualHours = defineTool({
   description:
     "Set one person's usual hours from a date (today when left out, never earlier): every set " +
     "of days with its start, length and unpaid break, and the weekdays not worked that carry a " +
-    "reason. Their shifts from that date follow; hours that do not change are left as they are, " +
-    "with any day changed by hand. No lines: the person has no usual hours from then. Refused " +
-    "if two sets overlap on a day or a day is both worked and not worked; the host refuses " +
-    "hours that would put them on two shifts at once. Whoever rosters; an assistant may ask, " +
-    "and a person applies it.",
+    "reason. Hours that do not change are left as they are, and so is a day given hours of its " +
+    "own. No lines: the person has no usual hours from then. Refused if two sets overlap on a " +
+    "day or a day is both worked and not worked. Hours say when someone is at work: what they " +
+    "are booked on is not changed. Whoever rosters; an assistant may ask, and a person applies it.",
   input: z.object({
     account,
     lines: z.array(lineInput).max(14),
@@ -211,15 +228,14 @@ export const setUsualHours = defineTool({
   permission: MANAGE,
   personApproves: true,
   async handler(input, ctx) {
-    const { today } = await now(ctx);
+    const { today, zone } = await now(ctx);
     const from = input.from ?? today;
     if (from < today) throw refuse("hours_in_the_past", "Usual hours change from today or later");
     const problem = hoursProblem(input.lines, input.daysOff);
     if (problem) throw refuse("hours_problem", problem);
 
-    const duties = await hoursDuties(ctx, input.lines.length > 0);
-    const had = (await hoursSeries(ctx, duties, input.account)).get(input.account) ?? [];
-    // Hours that go on unchanged are left alone, so a day already changed by hand stays as it is.
+    const had = linesOf(await entries(ctx, from, null, input.account), input.account);
+    // Hours that go on unchanged are left alone.
     const stays = new Set<string>();
     const wanted = input.lines.filter((line) => {
       const same = had.find(
@@ -231,32 +247,19 @@ export const setUsualHours = defineTool({
     for (const line of had) {
       if (stays.has(line.id)) continue;
       if (line.firstDate >= from) {
-        // It never applies from this date: ended whole.
-        await ctx.ops.call("record.update", {
-          object: SERIES,
+        // It never applies from this date: removed whole.
+        await ctx.ops.call("staffing.hours.clear", { id: line.id });
+      } else {
+        await ctx.ops.call("staffing.hours.set", {
           id: line.id,
-          values: { state: "ended" },
-        });
-      } else if (line.lastDate === null || line.lastDate >= from) {
-        await ctx.ops.call("record.update", {
-          object: SERIES,
-          id: line.id,
-          values: { lastDate: addDays(from, -1) },
+          ...weekly(line, zone, line.firstDate, addDays(from, -1)),
         });
       }
     }
     for (const line of wanted) {
-      await ctx.ops.call("record.create", {
-        object: SERIES,
-        values: {
-          duty: duties[0],
-          weekdays: line.days,
-          time: line.starts,
-          length: line.length,
-          breakMinutes: line.breakMinutes,
-          firstDate: from,
-          staff: input.account,
-        },
+      await ctx.ops.call("staffing.hours.set", {
+        account: input.account,
+        ...weekly(line, zone, from),
       });
     }
 
@@ -296,9 +299,8 @@ const dayShape = z.object({
     .nullable()
     .describe("What they usually work that day; null on a day not usually worked"),
   off: reason.nullable().describe("Why the day is not usually worked, when a reason was given"),
-  shifts: z.array(
+  hours: z.array(
     z.object({
-      id: z.string(),
       startsAt: z.string(),
       endsAt: z.string(),
       breakMinutes: z.number(),
@@ -308,31 +310,18 @@ const dayShape = z.object({
   ),
 });
 
-/** The person's hours shifts that start in a span of instants, scheduled ones only. */
-async function hoursShifts(
-  ctx: ExtensionContext,
-  duties: readonly string[],
-  from: string,
-  to: string,
-  who?: string,
-) {
-  if (!duties.length) return [];
-  const found = await all(ctx, SHIFT, {
-    and: [
-      { field: "startsAt", op: "gte", value: from },
-      { field: "startsAt", op: "lt", value: to },
-      { field: "state", op: "eq", value: "scheduled" },
-      ...(who ? [{ field: "staff", op: "eq", value: who }] : []),
-    ],
-  });
-  return found.filter((shift) => duties.includes(idOf(shift.values.duty) ?? ""));
+/** The hours of an entry that is a range of instants (a day's own, or extra hours). */
+function spanOf(entry: Entry) {
+  if (!entry.startsAt || !entry.endsAt) return null;
+  const minutes = Math.round((Date.parse(entry.endsAt) - Date.parse(entry.startsAt)) / 60_000);
+  return {
+    startsAt: new Date(entry.startsAt).toISOString(),
+    endsAt: new Date(entry.endsAt).toISOString(),
+    breakMinutes: entry.breakMinutes,
+    paidMinutes: Math.max(0, minutes - entry.breakMinutes),
+    asUsual: false,
+  };
 }
-
-/** The instants that surely hold every shift starting on these local dates, in any zone. */
-const around = (first: string, last: string) => ({
-  from: new Date(Date.parse(`${first}T00:00:00Z`) - 14 * 3_600_000).toISOString(),
-  to: new Date(Date.parse(`${addDays(last, 1)}T00:00:00Z`) + 14 * 3_600_000).toISOString(),
-});
 
 export const hoursWeek = defineTool({
   description:
@@ -361,56 +350,47 @@ export const hoursWeek = defineTool({
     const { zone } = await now(ctx);
     const dates = Array.from({ length: 7 }, (_, i) => addDays(input.from, i));
     const last = dates[6] ?? input.from;
-    const duties = await hoursDuties(ctx);
-    const series = await hoursSeries(ctx, duties);
-    const span = around(input.from, last);
-    const shifts = await hoursShifts(ctx, duties, span.from, span.to);
+    // A day either side: an entry is kept as instants, and its local date may be the next one.
+    const found = await entries(ctx, addDays(input.from, -1), addDays(last, 1));
     const reasons = await daysOffOf(ctx);
-    const names = new Map(
-      (
-        await ctx.ops.call<{ people: { account: string; name: string }[] }>("staffing.people", {})
-      ).people.map((p) => [p.account, p.name]),
-    );
-    const accounts = new Set([
-      ...series.keys(),
-      ...shifts.flatMap((shift) => idOf(shift.values.staff) ?? []),
-    ]);
-    const people = [...accounts].map((who) => {
-      const all = series.get(who) ?? [];
+    const names = new Map(found.map((entry) => [entry.account, entry.name]));
+    const people = [...names.keys()].map((who) => {
+      const mine = found.filter((entry) => entry.account === who);
+      const all = linesOf(mine, who);
       const current = all.filter(
         (line) => line.firstDate <= last && (line.lastDate ?? last) >= input.from,
       );
       let weekMinutes = 0;
       const days = dates.map((date) => {
         const day = weekdayOf(date);
-        const lines = all.filter((line) => onDate(line, date));
-        const usual = lineAt(lines, day);
-        const mine = shifts
-          .filter((shift) => idOf(shift.values.staff) === who)
-          .flatMap((shift) => {
-            const startsAt = text(shift.values.startsAt);
-            const endsAt = text(shift.values.endsAt);
-            if (!startsAt || !endsAt) return [];
-            const at = localOf(startsAt, zone);
-            if (at.date !== date) return [];
-            const minutes = Math.round((Date.parse(endsAt) - Date.parse(startsAt)) / 60_000);
-            const breakMinutes = num(shift.values.breakMinutes);
-            const line = lineAt(lines, day, at.time);
-            const paid = Math.max(0, minutes - breakMinutes);
-            weekMinutes += paid;
-            return [
-              {
-                id: shift.id,
-                startsAt,
-                endsAt,
-                breakMinutes,
-                paidMinutes: paid,
-                asUsual:
-                  line !== null && line.length === minutes && line.breakMinutes === breakMinutes,
-              },
-            ];
-          })
+        const lines = all.filter((line) => onDate(line, date) && line.days.includes(day));
+        const own = mine.find((entry) => entry.kind === "day" && entry.fromDate === date);
+        const extra = mine.filter(
+          (entry) =>
+            entry.kind === "extra" &&
+            entry.startsAt !== null &&
+            localOf(entry.startsAt, zone).date === date,
+        );
+        const hours = [
+          // A day's own hours stand in place of its usual ones.
+          ...(own
+            ? [spanOf(own)]
+            : lines.map((line) => {
+                const startsAt = instantAt(date, line.starts, zone);
+                return {
+                  startsAt,
+                  endsAt: new Date(Date.parse(startsAt) + line.length * 60_000).toISOString(),
+                  breakMinutes: line.breakMinutes,
+                  paidMinutes: paidMinutes(line),
+                  asUsual: true,
+                };
+              })),
+          ...extra.map(spanOf),
+        ]
+          .flatMap((span) => (span ? [span] : []))
           .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+        for (const span of hours) weekMinutes += span.paidMinutes;
+        const usual = lineAt(lines, day);
         return {
           date,
           weekday: day,
@@ -418,12 +398,12 @@ export const hoursWeek = defineTool({
             ? { starts: usual.starts, length: usual.length, breakMinutes: usual.breakMinutes }
             : null,
           off: reasons.find((r) => r.account === who && r.weekday === day)?.reason ?? null,
-          shifts: mine,
+          hours,
         };
       });
       return {
         account: who,
-        name: names.get(who) ?? null,
+        name: names.get(who) || null,
         lines: current,
         usualMinutes: current.reduce((sum, line) => sum + paidMinutes(line) * line.days.length, 0),
         weekMinutes,
@@ -438,18 +418,29 @@ export const hoursWeek = defineTool({
 const was = z
   .object({ startsAt: z.string(), endsAt: z.string(), breakMinutes: z.number() })
   .nullable()
-  .describe("The day's hours before the exception; null when the day had none");
+  .describe("The day's own hours before the exception; null when it had none");
 const instant = z.string().datetime({ offset: true });
+
+/** The person's own hours for a local date, if the day has any. */
+async function dayEntry(ctx: ExtensionContext, who: string, date: string) {
+  const found = await entries(ctx, addDays(date, -1), addDays(date, 1), who);
+  return found.find((entry) => entry.kind === "day" && entry.fromDate === date) ?? null;
+}
+
+/** An instant as the local date and time the host's hours are given in. */
+const localStamp = (at: string, zone: string) => {
+  const local = localOf(at, zone);
+  return `${local.date}T${local.time}`;
+};
 
 export const addException = defineTool({
   description:
-    "Give one person different hours on one day, that day only: an extra morning, an early " +
-    "finish, a Saturday. A day they already work has its hours changed; a day they do not gets " +
-    "hours of its own. Their usual hours stay as they are. On a weekday marked not worked with " +
-    "a reason (TAFE) it is refused once, saying why (`usually_off`), and goes ahead with " +
-    "`anyway`. The host refuses hours that would put them on two shifts at once. Answers what " +
-    "the day was, for `undoException`. Whoever rosters; an assistant may ask, and a person " +
-    "applies it.",
+    "Give one person different hours on one day, that day only: a late start, an early " +
+    "finish, a Saturday. The day's hours stand in place of what they usually work then; their " +
+    "usual hours stay as they are. On a weekday marked not worked with a reason (TAFE) it is " +
+    "refused once, saying why (`usually_off`), and goes ahead with `anyway`. Hours say when " +
+    "someone is at work: what they are booked on is not changed. Answers what the day had, for " +
+    "`undoException`. Whoever rosters; an assistant may ask, and a person applies it.",
   input: z.object({
     account,
     date: localDate.describe("The local date the hours start on"),
@@ -458,7 +449,7 @@ export const addException = defineTool({
     breakMinutes: z.number().int().min(0).max(600).default(0),
     anyway: z.boolean().optional().describe("Go ahead on a day marked not worked"),
   }),
-  output: z.object({ shiftId: z.string(), was }),
+  output: z.object({ account: z.string(), date: z.string(), was }),
   risk: "write",
   permission: MANAGE,
   personApproves: true,
@@ -482,69 +473,62 @@ export const addException = defineTool({
         reason: off.reason satisfies DayOffReason,
       });
     }
-    const duties = await hoursDuties(ctx, true);
-    const span = around(input.date, input.date);
-    const there = (await hoursShifts(ctx, duties, span.from, span.to, input.account)).filter(
-      (shift) => localOf(text(shift.values.startsAt) ?? "", zone).date === input.date,
-    );
-    const first = there[0];
-    if (first) {
-      const before = {
-        startsAt: text(first.values.startsAt) ?? input.startsAt,
-        endsAt: text(first.values.endsAt) ?? input.endsAt,
-        breakMinutes: num(first.values.breakMinutes),
-      };
-      await ctx.ops.call("record.update", {
-        object: SHIFT,
-        id: first.id,
-        values: {
-          startsAt: input.startsAt,
-          endsAt: input.endsAt,
-          breakMinutes: input.breakMinutes,
-        },
-      });
-      return { shiftId: first.id, was: before };
-    }
-    const made = await ctx.ops.call<HostRecord>("record.create", {
-      object: SHIFT,
-      values: {
-        duty: duties[0],
-        startsAt: input.startsAt,
-        endsAt: input.endsAt,
-        timezone: zone,
-        staff: input.account,
-        breakMinutes: input.breakMinutes,
-      },
+    const before = await dayEntry(ctx, input.account, input.date);
+    // The host keeps one entry for the day: a second changes the first.
+    await ctx.ops.call("staffing.hours.set", {
+      account: input.account,
+      kind: "day",
+      startsAt: localStamp(input.startsAt, zone),
+      endsAt: localStamp(input.endsAt, zone),
+      breakMinutes: input.breakMinutes,
+      zone,
     });
-    return { shiftId: made.id, was: null };
+    return {
+      account: input.account,
+      date: input.date,
+      was:
+        before?.startsAt && before.endsAt
+          ? {
+              startsAt: new Date(before.startsAt).toISOString(),
+              endsAt: new Date(before.endsAt).toISOString(),
+              breakMinutes: before.breakMinutes,
+            }
+          : null,
+    };
   },
 });
 
 export const undoException = defineTool({
   description:
-    "Take back an exception just added: the day goes back to the hours it had (`was`, as " +
-    "addException answered), or to none when it had none. Only a shift of someone's hours. " +
-    "Whoever rosters; an assistant may ask, and a person applies it.",
-  input: z.object({ shiftId: z.string().min(1).max(64), was }),
-  output: z.object({ shiftId: z.string(), removed: z.boolean() }),
+    "Take back an exception just added: the day goes back to the hours of its own it had " +
+    "(`was`, as addException answered), or to what the person usually works when it had none. " +
+    "Refused when the day has no hours of its own (`not_hours`). Whoever rosters; an assistant " +
+    "may ask, and a person applies it.",
+  input: z.object({ account, date: localDate, was }),
+  output: z.object({ removed: z.boolean() }),
   risk: "write",
   permission: MANAGE,
   personApproves: true,
   async handler(input, ctx) {
-    const shift = await ctx.ops.call<HostRecord>("record.get", {
-      object: SHIFT,
-      id: input.shiftId,
-    });
-    const duties = await hoursDuties(ctx);
-    if (!duties.includes(idOf(shift.values.duty) ?? "")) {
-      throw refuse("not_hours", "That shift is not part of anyone's hours");
-    }
+    const { zone } = await now(ctx);
+    const entry = await dayEntry(ctx, input.account, input.date);
+    if (!entry) throw refuse("not_hours", "That day has no hours of its own");
     if (!input.was) {
-      await ctx.ops.call("record.delete", { object: SHIFT, id: shift.id });
-      return { shiftId: shift.id, removed: true };
+      await ctx.ops.call("staffing.hours.clear", { id: entry.id });
+      return { removed: true };
     }
-    await ctx.ops.call("record.update", { object: SHIFT, id: shift.id, values: input.was });
-    return { shiftId: shift.id, removed: false };
+    if (localOf(input.was.startsAt, zone).date !== input.date) {
+      throw refuse("hours_problem", "The hours start on another day");
+    }
+    await ctx.ops.call("staffing.hours.set", {
+      id: entry.id,
+      kind: "day",
+      startsAt: localStamp(input.was.startsAt, zone),
+      endsAt: localStamp(input.was.endsAt, zone),
+      breakMinutes: input.was.breakMinutes,
+      zone,
+    });
+    return { removed: false };
   },
 });
 

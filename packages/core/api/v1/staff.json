@@ -143933,7 +143933,7 @@
     },
     {
       "name": "x.rostering.addException",
-      "description": "Give one person different hours on one day, that day only: an extra morning, an early finish, a Saturday. A day they already work has its hours changed; a day they do not gets hours of its own. Their usual hours stay as they are. On a weekday marked not worked with a reason (TAFE) it is refused once, saying why (`usually_off`), and goes ahead with `anyway`. The host refuses hours that would put them on two shifts at once. Answers what the day was, for `undoException`. Whoever rosters; an assistant may ask, and a person applies it. (Extension tool from Rostering 0.1.0.)",
+      "description": "Give one person different hours on one day, that day only: a late start, an early finish, a Saturday. The day's hours stand in place of what they usually work then; their usual hours stay as they are. On a weekday marked not worked with a reason (TAFE) it is refused once, saying why (`usually_off`), and goes ahead with `anyway`. Hours say when someone is at work: what they are booked on is not changed. Answers what the day had, for `undoException`. Whoever rosters; an assistant may ask, and a person applies it. (Extension tool from Rostering 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -143996,7 +143996,10 @@
       "output": {
         "type": "object",
         "properties": {
-          "shiftId": {
+          "account": {
+            "type": "string"
+          },
+          "date": {
             "type": "string"
           },
           "was": {
@@ -144025,11 +144028,12 @@
                 "type": "null"
               }
             ],
-            "description": "The day's hours before the exception; null when the day had none"
+            "description": "The day's own hours before the exception; null when it had none"
           }
         },
         "required": [
-          "shiftId",
+          "account",
+          "date",
           "was"
         ],
         "additionalProperties": false
@@ -149701,14 +149705,11 @@
                         ],
                         "description": "Why the day is not usually worked, when a reason was given"
                       },
-                      "shifts": {
+                      "hours": {
                         "type": "array",
                         "items": {
                           "type": "object",
                           "properties": {
-                            "id": {
-                              "type": "string"
-                            },
                             "startsAt": {
                               "type": "string"
                             },
@@ -149727,7 +149728,6 @@
                             }
                           },
                           "required": [
-                            "id",
                             "startsAt",
                             "endsAt",
                             "breakMinutes",
@@ -149743,7 +149743,7 @@
                       "weekday",
                       "usual",
                       "off",
-                      "shifts"
+                      "hours"
                     ],
                     "additionalProperties": false
                   }
@@ -155629,7 +155629,7 @@
     },
     {
       "name": "x.rostering.setUsualHours",
-      "description": "Set one person's usual hours from a date (today when left out, never earlier): every set of days with its start, length and unpaid break, and the weekdays not worked that carry a reason. Their shifts from that date follow; hours that do not change are left as they are, with any day changed by hand. No lines: the person has no usual hours from then. Refused if two sets overlap on a day or a day is both worked and not worked; the host refuses hours that would put them on two shifts at once. Whoever rosters; an assistant may ask, and a person applies it. (Extension tool from Rostering 0.1.0.)",
+      "description": "Set one person's usual hours from a date (today when left out, never earlier): every set of days with its start, length and unpaid break, and the weekdays not worked that carry a reason. Hours that do not change are left as they are, and so is a day given hours of its own. No lines: the person has no usual hours from then. Refused if two sets overlap on a day or a day is both worked and not worked. Hours say when someone is at work: what they are booked on is not changed. Whoever rosters; an assistant may ask, and a person applies it. (Extension tool from Rostering 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -156645,7 +156645,7 @@
     },
     {
       "name": "x.rostering.undoException",
-      "description": "Take back an exception just added: the day goes back to the hours it had (`was`, as addException answered), or to none when it had none. Only a shift of someone's hours. Whoever rosters; an assistant may ask, and a person applies it. (Extension tool from Rostering 0.1.0.)",
+      "description": "Take back an exception just added: the day goes back to the hours of its own it had (`was`, as addException answered), or to what the person usually works when it had none. Refused when the day has no hours of its own (`not_hours`). Whoever rosters; an assistant may ask, and a person applies it. (Extension tool from Rostering 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -156654,10 +156654,14 @@
       "input": {
         "type": "object",
         "properties": {
-          "shiftId": {
+          "account": {
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           },
           "was": {
             "anyOf": [
@@ -156685,11 +156689,12 @@
                 "type": "null"
               }
             ],
-            "description": "The day's hours before the exception; null when the day had none"
+            "description": "The day's own hours before the exception; null when it had none"
           }
         },
         "required": [
-          "shiftId",
+          "account",
+          "date",
           "was"
         ],
         "additionalProperties": {}
@@ -156697,15 +156702,11 @@
       "output": {
         "type": "object",
         "properties": {
-          "shiftId": {
-            "type": "string"
-          },
           "removed": {
             "type": "boolean"
           }
         },
         "required": [
-          "shiftId",
           "removed"
         ],
         "additionalProperties": false

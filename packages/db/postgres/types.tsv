@@ -2591,6 +2591,7 @@ core_staff_hours	zone	TEXT	text	kysely-text
 core_staff_hours	only_for	TEXT	jsonb	check-json	
 core_staff_hours	set_by	TEXT	text	kysely-text	
 core_staff_hours	set_at	TEXT	timestamptz	name-instant	
+core_staff_hours	break_minutes	INTEGER	bigint	kysely-number	
 core_staff_not_worked	object_type	TEXT	text	kysely-text	
 core_staff_not_worked	record_id	TEXT	text	kysely-text	
 core_staff_not_worked	starts	INTEGER	bigint	kysely-number	

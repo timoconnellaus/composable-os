@@ -2614,7 +2614,8 @@ export interface CoreLeaveBalanceEntryTable {
 export interface CoreStaffHoursTable {
   id: string;
   account_id: string;
-  kind: "weekly" | "extra";
+  /** `day` (migration 1961): hours on the local date `from_date`, in place of that day's weekly ones. */
+  kind: "weekly" | "extra" | "day";
   weekdays: string | null;
   start_time: string | null;
   end_time: string | null;
@@ -2626,6 +2627,8 @@ export interface CoreStaffHoursTable {
   only_for: string | null;
   set_by: string;
   set_at: string;
+  /** Migration 1961: the unpaid break inside the entry's hours, in minutes. */
+  break_minutes: Generated<number>;
 }
 
 /**

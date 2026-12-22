@@ -2823,9 +2823,10 @@ _Avoid_: margin (the code's word), padding, slot
 
 **Usual hours** (the Rostering pack; stage 104 step 8, ADR 1389)
 When a person works each week, for a business whose people work the same hours every week: lines
-of some weekdays, a start, a length and an unpaid break, changed from a date. Kept as duty series
-of the duty marked as hours, so the roster, the time claim and pay periods read them as any
-shift. An **exception** is one day with other hours, that day only. A **day not worked** can
+of some weekdays, a start, a length and an unpaid break, changed from a date. Kept as the
+person's weekly **open hours** in the host, so they say when someone is at work and claim
+nobody's time: a visit or a shift is booked inside them. An **exception** is one day with hours
+of its own in place of the usual ones, that day only. A **day not worked** can
 carry a reason (TAFE, training, RDO); hours on it warn first and can go ahead. Not a **Roster**,
 which is the shifts themselves, and not **time off**, which is dated.
 

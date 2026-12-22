@@ -1,9 +1,10 @@
 // Stage 104 step 8: usual hours (ADR 1389) on the shipped Rostering pack, in the real host and
-// sandbox with real Postgres. A person's usual hours are weekly duty series of the hours duty, so
-// what is shown here is the host's part: the series make the person's shifts ahead; changing the
-// hours from a date ends the old ones the day before and leaves what did not change; an
-// exception is one day's shift and is taken back; a weekday marked not worked refuses hours once;
-// nobody is on two shifts at once; and an assistant's change waits for a person.
+// sandbox with real Postgres. A person's usual hours are their weekly hours in the host, so what
+// is shown here is the host's part: the hours are kept in core_staff_hours and no shift is made;
+// changing them from a date ends the old ones the day before and leaves what did not change; an
+// exception is that day's own hours and is taken back; a weekday marked not worked refuses hours
+// once; someone is put on a shift inside their hours, and still never on two shifts at once; and
+// an assistant's change waits for a person.
 import {
   type ActingUser,
   type ExtensionHost,
@@ -12,7 +13,7 @@ import {
   refreshSchemaRegistry,
 } from "@composable-os/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addDays, localOf, weekdayOf } from "../../../packs/rostering/hours.ts";
+import { addDays, instantAt, weekdayOf } from "../../../packs/rostering/hours.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, db, host, refusal, run, unique } from "./helpers.ts";
@@ -37,7 +38,6 @@ const shippedHost: ExtensionHost = {
 };
 
 const SHIFT = "rostering.shift";
-const SERIES = "rostering.dutyseries";
 let admin: ActingUser;
 let zone: string;
 /** The Monday after next, so no day of the weeks used has passed. */
@@ -76,69 +76,32 @@ async function person(name: string): Promise<string> {
 }
 
 type Rec = { id: string; values: Record<string, unknown> };
-/** The person's scheduled shifts, as local dates and start times, in order. */
-async function shiftsOf(account: string) {
-  const found: Rec[] = [];
-  let cursor: string | null | undefined;
-  do {
-    const page = await run<{ items: Rec[]; nextCursor?: string | null }>(
+/** The host's hours entries of a person, oldest first. */
+const entriesOf = (account: string) =>
+  rawSql.all(
+    "SELECT kind, weekdays, from_date, until_date, break_minutes FROM core_staff_hours WHERE account_id = ? ORDER BY set_at, id",
+    account,
+  ) as Promise<
+    {
+      kind: string;
+      weekdays: string | null;
+      from_date: string | null;
+      until_date: string | null;
+      break_minutes: number;
+    }[]
+  >;
+/** The person's shifts of any kind. */
+const shiftsOf = async (account: string) =>
+  (
+    await run<{ items: Rec[] }>(
       "record.list",
-      {
-        object: SHIFT,
-        filter: {
-          and: [
-            { field: "staff", op: "eq", value: account },
-            { field: "state", op: "eq", value: "scheduled" },
-          ],
-        },
-        limit: 100,
-        ...(cursor ? { cursor } : {}),
-      },
+      { object: SHIFT, filter: { field: "staff", op: "eq", value: account }, limit: 100 },
       staff(),
-    );
-    found.push(...page.items);
-    cursor = page.nextCursor;
-  } while (cursor);
-  return found
-    .map((shift) => ({ id: shift.id, ...localOf(String(shift.values.startsAt), zone) }))
-    .sort((a, b) => a.date.localeCompare(b.date));
-}
-/** A local date and time in the zone as an instant (the zone has no half-hour surprises here). */
-function instant(date: string, time: string): string {
-  const guess = Date.parse(`${date}T${time}:00Z`);
-  for (let hours = -14; hours <= 14; hours++) {
-    const at = new Date(guess - hours * 3_600_000).toISOString();
-    const local = localOf(at, zone);
-    if (local.date === date && local.time === time) return at;
-  }
-  throw new Error(`no such local time: ${date} ${time}`);
-}
-
-/**
- * Runs the host's job that makes a series' shifts, as its queue does moments after a change (25
- * shifts a run), for every hours series of the person.
- */
-async function made(account: string) {
-  const series = await run<{ items: Rec[] }>(
-    "record.list",
-    { object: SERIES, filter: { field: "staff", op: "eq", value: account }, limit: 100 },
-    staff(),
-  );
-  for (const one of series.items) {
-    for (let i = 0; i < 3; i++) {
-      await run(
-        "recurring.generate",
-        { object: SERIES, id: one.id },
-        staff({ actor: "automation" }),
-      ).catch(() => undefined);
-    }
-  }
-}
-/** Sets a person's usual hours and lets the host make their shifts. */
-async function setHours(input: { account: string } & Record<string, unknown>) {
-  await tool("setUsualHours", input);
-  await made(input.account);
-}
+    )
+  ).items;
+const instant = (date: string, time: string) => instantAt(date, time, zone);
+const setHours = (input: { account: string } & Record<string, unknown>) =>
+  tool("setUsualHours", input);
 
 const WEEKDAYS = {
   days: ["mon", "tue", "wed", "thu", "fri"],
@@ -155,7 +118,7 @@ interface Week {
     days: {
       date: string;
       off: string | null;
-      shifts: { id: string; asUsual: boolean; paidMinutes: number }[];
+      hours: { asUsual: boolean; paidMinutes: number }[];
     }[];
   }[];
 }
@@ -176,17 +139,17 @@ beforeAll(async () => {
 afterAll(() => setPreset("balanced"));
 
 describe("usual hours in the real host", () => {
-  it("make the person's shifts ahead, and the week reads each day as usual", async () => {
+  it("are kept as the person's hours, make no shift, and the week reads each day as usual", async () => {
     const liam = await person("Liam Apprentice");
     await setHours({ account: liam, lines: [WEEKDAYS] });
-    const shifts = await shiftsOf(liam);
-    expect(shifts.length).toBeGreaterThan(20);
-    expect(
-      shifts.every((s) => s.time === "07:00" && !["sat", "sun"].includes(weekdayOf(s.date))),
-    ).toBe(true);
+    expect(await entriesOf(liam)).toMatchObject([
+      { kind: "weekly", weekdays: "mon,tue,wed,thu,fri", until_date: null },
+    ]);
+    expect(Number((await entriesOf(liam))[0]?.break_minutes)).toBe(30);
+    expect(await shiftsOf(liam)).toEqual([]);
     const week = await weekOf(liam, monday);
     expect(week).toMatchObject({ usualMinutes: 2400, weekMinutes: 2400 });
-    expect(week?.days.map((d) => d.shifts.map((s) => s.asUsual))).toEqual([
+    expect(week?.days.map((d) => d.hours.map((s) => s.asUsual))).toEqual([
       [true],
       [true],
       [true],
@@ -195,6 +158,10 @@ describe("usual hours in the real host", () => {
       [],
       [],
     ]);
+    const usual = await tool<{ lines: { starts: string; length: number }[] }>("usualHours", {
+      account: liam,
+    });
+    expect(usual.lines).toMatchObject([{ starts: "07:00", length: 510, breakMinutes: 30 }]);
   });
 
   it("change from a date: later Fridays go, earlier ones and the other days stay", async () => {
@@ -206,20 +173,28 @@ describe("usual hours in the real host", () => {
       lines: [{ ...WEEKDAYS, days: ["mon", "tue", "wed", "thu"] }],
       from,
     });
-    const shifts = await shiftsOf(pat);
-    const fridays = shifts.filter((s) => weekdayOf(s.date) === "fri");
-    expect(fridays.length).toBeGreaterThan(0);
-    expect(fridays.every((s) => s.date < from)).toBe(true);
-    expect(shifts.some((s) => s.date >= from && weekdayOf(s.date) === "thu")).toBe(true);
+    expect(
+      (await entriesOf(pat)).map((e) => [e.weekdays, String(e.until_date ?? "").slice(0, 10)]),
+    ).toEqual([
+      ["mon,tue,wed,thu,fri", addDays(from, -1)],
+      ["mon,tue,wed,thu", ""],
+    ]);
     expect((await weekOf(pat, from))?.weekMinutes).toBe(4 * 480);
     expect((await weekOf(pat, monday))?.weekMinutes).toBe(5 * 480);
+    // The same hours again change nothing.
+    await setHours({
+      account: pat,
+      lines: [{ ...WEEKDAYS, days: ["mon", "tue", "wed", "thu"] }],
+      from: addDays(from, 7),
+    });
+    expect(await entriesOf(pat)).toHaveLength(2);
   });
 
-  it("an exception is that day only, is taken back, and never puts someone on two shifts at once", async () => {
+  it("an exception is that day only and is taken back", async () => {
     const dale = await person("Dale Tradie");
     await setHours({ account: dale, lines: [WEEKDAYS] });
     const saturday = addDays(monday, 5);
-    const made = await tool<{ shiftId: string; was: unknown }>("addException", {
+    const made = await tool<{ was: unknown }>("addException", {
       account: dale,
       date: saturday,
       startsAt: instant(saturday, "07:30"),
@@ -228,54 +203,73 @@ describe("usual hours in the real host", () => {
     expect(made.was).toBeNull();
     let week = await weekOf(dale, monday);
     expect(week?.weekMinutes).toBe(2400 + 240);
-    expect(week?.days[5]?.shifts).toMatchObject([{ asUsual: false, paidMinutes: 240 }]);
+    expect(week?.days[5]?.hours).toMatchObject([{ asUsual: false, paidMinutes: 240 }]);
 
-    // An early finish on the Monday changes that day's shift; the next Monday is as usual.
-    const early = await tool<{ shiftId: string; was: { endsAt: string } | null }>("addException", {
+    // An early finish on the Monday is that day's own hours; the next Monday is as usual.
+    const early = await tool<{ was: unknown }>("addException", {
       account: dale,
       date: monday,
       startsAt: instant(monday, "07:00"),
       endsAt: instant(monday, "12:00"),
     });
-    expect(early.was?.endsAt).toBe(instant(monday, "15:30"));
+    expect(early.was).toBeNull();
     week = await weekOf(dale, monday);
-    expect(week?.days[0]?.shifts).toMatchObject([{ asUsual: false, paidMinutes: 300 }]);
-    expect((await weekOf(dale, addDays(monday, 7)))?.days[0]?.shifts).toMatchObject([
+    expect(week?.days[0]?.hours).toMatchObject([
+      { asUsual: false, paidMinutes: 300, startsAt: instant(monday, "07:00") },
+    ]);
+    expect((await weekOf(dale, addDays(monday, 7)))?.days[0]?.hours).toMatchObject([
       { asUsual: true },
     ]);
+    // Changed again, the day still has one entry, and undo puts the first change back.
+    const later = await tool<{ was: { endsAt: string } | null }>("addException", {
+      account: dale,
+      date: monday,
+      startsAt: instant(monday, "07:00"),
+      endsAt: instant(monday, "13:00"),
+    });
+    expect(later.was?.endsAt).toBe(instant(monday, "12:00"));
+    expect((await entriesOf(dale)).filter((e) => e.kind === "day")).toHaveLength(2);
+    await tool("undoException", later);
+    expect((await weekOf(dale, monday))?.days[0]?.hours).toMatchObject([{ paidMinutes: 300 }]);
 
     await tool("undoException", early);
     await tool("undoException", made);
     week = await weekOf(dale, monday);
     expect(week?.weekMinutes).toBe(2400);
-    expect(week?.days[5]?.shifts).toEqual([]);
+    expect(week?.days[5]?.hours).toEqual([]);
+    expect(await rule(tool("undoException", made))).toBe("not_hours");
+  });
 
-    // Hours of a second line that overlap the first are the pack's refusal; a second shift at
-    // the same time made behind the tools is the host's.
-    expect(
-      await rule(
-        run(
-          "record.create",
-          {
-            object: SHIFT,
-            values: {
-              duty: (
-                await run<{ items: Rec[] }>(
-                  "record.list",
-                  { object: "rostering.duty", limit: 1 },
-                  staff(),
-                )
-              ).items[0]?.id,
-              startsAt: instant(monday, "08:00"),
-              endsAt: instant(monday, "09:00"),
-              timezone: zone,
-              staff: dale,
-            },
+  it("hours leave a person free to be put on a shift inside them, and never on two at once", async () => {
+    const kim = await person("Kim Tradie");
+    await setHours({ account: kim, lines: [WEEKDAYS] });
+    const duty = (
+      await run<Rec>(
+        "record.create",
+        { object: "rostering.duty", values: { name: unique("Depot") } },
+        staff(),
+      )
+    ).id;
+    const shift = (from: string, to: string) =>
+      run<Rec>(
+        "record.create",
+        {
+          object: SHIFT,
+          values: {
+            duty,
+            startsAt: instant(monday, from),
+            endsAt: instant(monday, to),
+            timezone: zone,
+            staff: kim,
           },
-          staff(),
-        ),
-      ),
-    ).toBe("double_booked");
+        },
+        staff(),
+      );
+    // Inside the 7 am to 3:30 pm they work: booked.
+    await shift("08:00", "10:00");
+    expect(await shiftsOf(kim)).toHaveLength(1);
+    // A second at the same time is still the host's refusal.
+    expect(await rule(shift("09:00", "11:00"))).toBe("double_booked");
   });
 
   it("a weekday marked not worked refuses hours once, and goes ahead when told to", async () => {
@@ -298,16 +292,13 @@ describe("usual hours in the real host", () => {
     const week = await weekOf(liam, monday);
     expect(week?.days[3]).toMatchObject({
       off: "tafe",
-      shifts: [{ asUsual: false, paidMinutes: 480 }],
+      hours: [{ asUsual: false, paidMinutes: 480 }],
     });
     expect(week?.weekMinutes).toBe(5 * 480);
   });
 
   it("an assistant's change waits for a person", async () => {
     const jo = await person("Jo Office");
-    const before = (
-      await run<{ items: Rec[] }>("record.list", { object: SERIES, limit: 100 }, staff())
-    ).items.length;
     const e = await refusal(
       tool(
         "setUsualHours",
@@ -316,8 +307,6 @@ describe("usual hours in the real host", () => {
       ),
     );
     expect(e.code).toBe("pending_approval");
-    expect(
-      (await run<{ items: Rec[] }>("record.list", { object: SERIES, limit: 100 }, staff())).items,
-    ).toHaveLength(before);
+    expect(await entriesOf(jo)).toEqual([]);
   });
 });

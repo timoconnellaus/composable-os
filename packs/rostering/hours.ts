@@ -131,3 +131,24 @@ export function lineAt<L extends HoursLine>(
     lines.find((l) => l.days.includes(weekday) && (time === undefined || l.starts === time)) ?? null
   );
 }
+
+/** Minutes into the day (any number, wrapped to a day) as a time written HH:MM. */
+export function timeOf(minutes: number): string {
+  const m = ((Math.round(minutes) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+}
+
+/**
+ * The instant a local date and time (HH:MM) is in a zone, as ISO text. A time the clocks skip
+ * reads as the hour after; one they repeat as its first.
+ */
+export function instantAt(date: string, time: string, zone: string): string {
+  const wall = Date.parse(`${date}T${time}:00Z`);
+  let at = wall;
+  // Twice: the first guess can sit on the other side of a clock change.
+  for (let i = 0; i < 2; i++) {
+    const local = localOf(new Date(at).toISOString(), zone);
+    at += wall - Date.parse(`${local.date}T${local.time}:00Z`);
+  }
+  return new Date(at).toISOString();
+}

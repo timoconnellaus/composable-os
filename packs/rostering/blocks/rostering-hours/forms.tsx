@@ -42,7 +42,8 @@ import { WeekdayButtons } from "../ui-weekly-times/weekly-times.tsx";
 
 /** An exception just added, and what takes it back. */
 export interface Undo {
-  shiftId: string;
+  account: string;
+  date: string;
   was: { startsAt: string; endsAt: string; breakMinutes: number } | null;
   said: string;
 }

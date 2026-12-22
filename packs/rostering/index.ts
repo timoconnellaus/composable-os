@@ -192,6 +192,9 @@ export default defineExtension({
       "staffing.myPay.periods",
       "staffing.myPay",
       "staffing.me",
+      "staffing.hours.set",
+      "staffing.hours.clear",
+      "staffing.hours.list",
       "staffing.candidates",
       "staffing.people",
       "staffing.patterns",
@@ -269,14 +272,6 @@ export default defineExtension({
           personApproves: true,
         },
         active: { type: "boolean", label: "Active", default: true },
-        // A person's usual hours (stage 104 step 8, ADR 1389): the weekly series of this duty are
-        // when each person works, not work to fill. One duty is; the hours tools make it.
-        usualHours: {
-          type: "boolean",
-          label: "Usual hours",
-          default: false,
-          description: "Its weekly series are when each person usually works.",
-        },
       },
     },
     dutyseries: {
@@ -317,14 +312,6 @@ export default defineExtension({
         firstDate: { type: "date", label: "First date", required: true },
         lastDate: { type: "date", label: "Last date", description: "Empty: ongoing." },
         timezone: { type: "timezone", label: "Time zone" },
-        breakMinutes: {
-          type: "number",
-          label: "Unpaid break (minutes)",
-          min: 0,
-          max: 600,
-          step: 1,
-          description: "Taken off the paid hours of each day. Empty: none.",
-        },
         // The pattern's person: a person's to change (an assistant's change waits for a person).
         staff: {
           type: "user",
@@ -359,7 +346,7 @@ export default defineExtension({
           zone: "timezone",
         },
         into: { starts: "startsAt", ends: "endsAt", zone: "timezone", changed: "changed" },
-        copy: { title: "title", duty: "duty", staff: "staff", breakMinutes: "breakMinutes" },
+        copy: { title: "title", duty: "duty", staff: "staff" },
         cancel: "cancelled",
         ended: { field: "state", in: ["ended"] },
         // Eight weeks ahead (decision 17), unless the duty horizon setting says otherwise.
@@ -409,13 +396,6 @@ export default defineExtension({
         // Who works it: a person's to change (ADR 0626). Empty: nobody (uncovered).
         staff: { type: "user", label: "Person", personApproves: true },
         notes: { type: "longText", label: "Notes" },
-        breakMinutes: {
-          type: "number",
-          label: "Unpaid break (minutes)",
-          min: 0,
-          max: 600,
-          step: 1,
-        },
         state: {
           type: "select",
           label: "State",

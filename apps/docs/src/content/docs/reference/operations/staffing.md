@@ -410,7 +410,7 @@ Tool-only (a shipped pack's tool): remove an open-hours entry (weekly or extra).
 
 ## staffing.hours.list
 
-Tool-only (a shipped pack's tool): open hours, weekly and extra, that apply between from and to (local dates; default from today). Your own; someone who rosters reads anyone's, or everyone's when account is left out. Read-only.
+Tool-only (a shipped pack's tool): open hours (weekly, extra, and a day's own), each with its unpaid break, that apply between from and to (local dates; default from today). Your own; someone who rosters reads anyone's, or everyone's when account is left out. Read-only.
 
 |  |  |
 | --- | --- |
@@ -435,7 +435,7 @@ Tool-only (a shipped pack's tool): open hours, weekly and extra, that apply betw
 | `items[].id` | string | yes |   |   |
 | `items[].account` | string | yes |   |   |
 | `items[].name` | string | yes |   |   |
-| `items[].kind` | `"weekly"`, `"extra"` | yes |   |   |
+| `items[].kind` | `"weekly"`, `"extra"`, `"day"` | yes |   |   |
 | `items[].weekdays` | array of string | yes |   |   |
 | `items[].startTime` | string or null | yes |   |   |
 | `items[].endTime` | string or null | yes |   |   |
@@ -447,10 +447,11 @@ Tool-only (a shipped pack's tool): open hours, weekly and extra, that apply betw
 | `items[].onlyFor` | array of object | yes |   |   |
 | `items[].onlyFor[].object` | string | yes |   |   |
 | `items[].onlyFor[].id` | string | yes |   |   |
+| `items[].breakMinutes` | number | yes |   |   |
 
 ## staffing.hours.set
 
-Tool-only (a shipped pack's tool): say when someone takes appointments. Weekly open hours (kind weekly: weekdays, a local startTime and endTime, from fromDate, default today, until untilDate; an end at or before the start runs overnight), or extra hours on a date (kind extra: startsAt and endsAt, local date-times in zone, at most 24 hours). onlyFor limits it to some kinds of work (a service); left out, it is open for every kind. Give id to change an entry instead of adding one. Their own, or anyone's for someone who rosters; an AI's change waits for a person. Time off is staffing.away, not this. At most 50 entries a person. Returns the entry.
+Tool-only (a shipped pack's tool): say when someone takes appointments. Weekly open hours (kind weekly: weekdays, a local startTime and endTime, from fromDate, default today, until untilDate; an end at or before the start runs overnight), or extra hours on a date (kind extra: startsAt and endsAt, local date-times in zone, at most 24 hours), or hours for one day (kind day: startsAt and endsAt as for extra; they stand in place of the weekly hours that start on that date, and a second one for the date changes the first). onlyFor limits it to some kinds of work (a service); left out, it is open for every kind, as a day's hours always are. breakMinutes is the unpaid break inside the hours. Give id to change an entry instead of adding one. Their own, or anyone's for someone who rosters; an AI's change waits for a person. Time off is staffing.away, not this. At most 50 entries a person. Returns the entry.
 
 |  |  |
 | --- | --- |
@@ -465,7 +466,7 @@ Tool-only (a shipped pack's tool): say when someone takes appointments. Weekly o
 | --- | --- | --- | --- | --- |
 | `id` | string |   | min length 1, max length 64 | An entry to change; leave out to add one |
 | `account` | string |   | min length 1, max length 64 | Whose; leave out for your own |
-| `kind` | `"weekly"`, `"extra"` | yes |   |   |
+| `kind` | `"weekly"`, `"extra"`, `"day"` | yes |   |   |
 | `weekdays` | array of `"mon"`, `"tue"`, `"wed"`, `"thu"`, `"fri"`, `"sat"`, `"sun"` |   | at least 1, at most 7 |   |
 | `startTime` | string |   | pattern `^[0-2]\d:[0-5]\d$` |   |
 | `endTime` | string |   | pattern `^[0-2]\d:[0-5]\d$` |   |
@@ -476,6 +477,7 @@ Tool-only (a shipped pack's tool): say when someone takes appointments. Weekly o
 | `onlyFor` | array of object |   | at most 20 | Kinds of work only; empty: every kind |
 | `onlyFor[].object` | string | yes | min length 1, max length 81 |   |
 | `onlyFor[].id` | string | yes | min length 1, max length 64 |   |
+| `breakMinutes` | integer |   | ≥ 0, ≤ 600 | Unpaid; none if left out |
 | `zone` | string |   | min length 1, max length 64 | IANA zone; the organisation's if left out |
 
 ### Output
@@ -487,7 +489,7 @@ Tool-only (a shipped pack's tool): say when someone takes appointments. Weekly o
 | `item.id` | string | yes |   |   |
 | `item.account` | string | yes |   |   |
 | `item.name` | string | yes |   |   |
-| `item.kind` | `"weekly"`, `"extra"` | yes |   |   |
+| `item.kind` | `"weekly"`, `"extra"`, `"day"` | yes |   |   |
 | `item.weekdays` | array of string | yes |   |   |
 | `item.startTime` | string or null | yes |   |   |
 | `item.endTime` | string or null | yes |   |   |
@@ -499,6 +501,7 @@ Tool-only (a shipped pack's tool): say when someone takes appointments. Weekly o
 | `item.onlyFor` | array of object | yes |   |   |
 | `item.onlyFor[].object` | string | yes |   |   |
 | `item.onlyFor[].id` | string | yes |   |   |
+| `item.breakMinutes` | number | yes |   |   |
 
 ## staffing.leave.adjust
 

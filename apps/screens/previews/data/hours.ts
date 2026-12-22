@@ -43,10 +43,9 @@ function person(
     const date = dates[i] as string;
     const usual = lines.find((l) => l.days.includes(weekday));
     const other = extra.also?.[weekday];
-    const shifts: Day["shifts"] = [];
+    const hours: Day["hours"] = [];
     if (usual) {
-      shifts.push({
-        id: `${account}-${weekday}`,
+      hours.push({
         startsAt: at(usual.starts, date),
         endsAt: at(finish(usual.starts, usual.length), date),
         breakMinutes: usual.breakMinutes,
@@ -54,8 +53,7 @@ function person(
         asUsual: true,
       });
     } else if (other) {
-      shifts.push({
-        id: `${account}-${weekday}`,
+      hours.push({
         startsAt: at(other[0], date),
         endsAt: at(finish(other[0], other[1]), date),
         breakMinutes: 0,
@@ -63,7 +61,7 @@ function person(
         asUsual: false,
       });
     }
-    weekMinutes += shifts.reduce((sum, s) => sum + s.paidMinutes, 0);
+    weekMinutes += hours.reduce((sum, s) => sum + s.paidMinutes, 0);
     return {
       date,
       weekday,
@@ -71,7 +69,7 @@ function person(
         ? { starts: usual.starts, length: usual.length, breakMinutes: usual.breakMinutes }
         : null,
       off: extra.off?.[weekday] ?? null,
-      shifts,
+      hours,
     };
   });
   return {

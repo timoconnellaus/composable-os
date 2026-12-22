@@ -33,7 +33,6 @@ A kind of work that is not a class: cleaning, opening up. Its shifts are made by
 | `instructions` | `longText` | What to do |   |   |   |
 | `checklist` | `checklist` | Checklist |   | a person's to change | Ticked off on each of its shifts by whoever is on it. Empty: none. |
 | `active` | `boolean` | Active |   | default `true` |   |
-| `usualHours` | `boolean` | Usual hours |   | default `false` | Its weekly series are when each person usually works. |
 
 ### Behaviour declarations
 
@@ -80,7 +79,6 @@ A duty on chosen weekdays at a local time, from a date, with its regular person.
 | `firstDate` | `date` | First date | yes |   |   |
 | `lastDate` | `date` | Last date |   |   | Empty: ongoing. |
 | `timezone` | `timezone` | Time zone |   |   |   |
-| `breakMinutes` | `number` | Unpaid break (minutes) |   | min 0; max 600 | Taken off the paid hours of each day. Empty: none. |
 | `staff` | `user` | Regular person |   | a person's to change | Who works it every week. Empty: each shift is made with nobody on it. |
 | `state` | `select` | State |   | one of `active`, `ended` |   |
 
@@ -141,8 +139,7 @@ A duty on chosen weekdays at a local time, from a date, with its regular person.
     "copy": {
       "title": "title",
       "duty": "duty",
-      "staff": "staff",
-      "breakMinutes": "breakMinutes"
+      "staff": "staff"
     },
     "cancel": "cancelled",
     "ended": {
@@ -184,7 +181,6 @@ One dated duty shift: made by a duty series, or a one-off. Its person works it; 
 | `timezone` | `timezone` | Time zone | yes |   |   |
 | `staff` | `user` | Person |   | a person's to change |   |
 | `notes` | `longText` | Notes |   |   |   |
-| `breakMinutes` | `number` | Unpaid break (minutes) |   | min 0; max 600 |   |
 | `state` | `select` | State |   | one of `scheduled`, `cancelled` |   |
 | `changed` | `boolean` | Changed from its series |   | read-only | Moved, or its state changed, by hand: its series no longer changes it. A person changed by hand alone stays this shift's own, and later changes to its series still reach the rest. |
 
