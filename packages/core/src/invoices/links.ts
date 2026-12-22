@@ -153,7 +153,12 @@ export async function quoteForLink(
     .executeTakeFirst();
   if (!row?.token_hash || row.token_hash !== (await sha256Hex(token))) return null;
   if (row.state === "draft" || row.state === "withdrawn") return null;
-  const settled = row.accepted_at ?? row.declined_at ?? row.expired_at;
+  // A sent quote past its valid-until has lapsed from that day, whether or not the sweep has run.
+  const settled =
+    row.accepted_at ??
+    row.declined_at ??
+    row.expired_at ??
+    (row.valid_until ? `${row.valid_until}T23:59:59.999Z` : null);
   if (olderThan(settled, ctx.now)) return null;
   return row;
 }
