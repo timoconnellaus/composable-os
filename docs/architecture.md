@@ -3878,6 +3878,13 @@ SHA-256 kept; cos-runner is given the desk origin's address, never its secret) o
 with 200, as screens the page shows. A crew account's limit (ADR 0755) holds those operations as
 it holds `record.get`.
 
+**A payer's own payments** ([ADR 1750](adr/1750-a-members-own-payments-and-notice-on-cancel.md),
+proposed): `subscription.payments` (customer, their own as payer, through the seam; staff) reads
+one subscription's paid periods newest first, from the orders `periods.ts` writes, and while it is
+past due or unpaid since when, one period's price and when what it gives stops
+(`subscriptions/payments.ts`: `failing_since` plus `PAST_DUE_GRACE_DAYS`). Nothing is stored for
+it; the provider's next try and the card stay the provider's.
+
 **Cooling off** (stage 44 step 7, [ADR 0647](adr/0647-cooling-off-a-new-member-ends-it-for-a-full-refund-a-person-approves.md)):
 a plan's pack names a number setting of its own as the plan's cooling-off days
 (`sellable.recurring.coolingOff`, a person's to change, 0 to at most 90, off by default; the
