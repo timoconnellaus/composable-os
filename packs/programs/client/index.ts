@@ -64,7 +64,19 @@ export {
   weekOfProgram,
 } from "../timetable.ts";
 
-import { MAX_PROGRESSION_LEVELS, progressionEntry } from "../layout.ts";
+import type {
+  clientDid,
+  clientProgram,
+  clientRefresh,
+  clients,
+  clientUndo,
+} from "../client-tools.ts";
+import { dayKeys, groupName } from "../clients.ts";
+import { MAX_PROGRESSION_LEVELS, progressionEntry, weeksAsRun } from "../layout.ts";
+import { t } from "../messages/en.ts";
+import type { SalesOutline, StartRule } from "../online.ts";
+import { exerciseIdsOf, previewOf, programsNamedIn, salesOutline } from "../online.ts";
+import type { keyDateSet, onlineList, onlineStartWaiting, startsMine } from "../online-tools.ts";
 import type {
   assign,
   bankUsage,
@@ -102,12 +114,30 @@ import {
 
 /** A date as every screen words it: `3 Dec 2026` (issue #577). */
 export { formatDay } from "@composable-os/client";
+export {
+  type ClientSlot,
+  clientEnd,
+  clientSlots,
+  clientWeek,
+  dayKeys,
+  groupName,
+  nextStart,
+  trainingDays,
+} from "../clients.ts";
 export { EXERCISE_OPTIONS } from "../exercise-options.ts";
+export {
+  type OnlineStarts,
+  programsNamedIn,
+  type SalesOutline,
+  type StartRule,
+  startRuleOf,
+} from "../online.ts";
 export * from "../training.ts";
 export * from "./builder.ts";
 export * from "./class-builder.ts";
 export * from "./library.ts";
 export * from "./logging.ts";
+export * from "./online.ts";
 export * from "./sheet.ts";
 export type {
   Block,
@@ -180,6 +210,37 @@ export type ProgramsOperations = {
   "x.programs.classNext": { kind: "mutation" } & Io<typeof classNext>;
   "x.programs.classRefresh": { kind: "mutation" } & Io<typeof classRefresh>;
   "x.programs.classUnqueue": { kind: "mutation" } & Io<typeof classUnqueue>;
+  "x.programs.clients": { kind: "query" } & Io<typeof clients>;
+  "x.programs.clientDid": { kind: "query" } & Io<typeof clientDid>;
+  "x.programs.clientProgram": { kind: "mutation" } & Io<typeof clientProgram>;
+  "x.programs.clientRefresh": { kind: "mutation" } & Io<typeof clientRefresh>;
+  "x.programs.clientUndo": { kind: "mutation" } & Io<typeof clientUndo>;
+  "x.programs.onlineList": { kind: "query" } & Io<typeof onlineList>;
+  "x.programs.onlineStartWaiting": { kind: "mutation" } & Io<typeof onlineStartWaiting>;
+  "x.programs.keyDateSet": { kind: "mutation" } & Io<typeof keyDateSet>;
+  "x.programs.startsMine": { kind: "query" } & Io<typeof startsMine>;
+  /** A person put on file: a new client who is not on file yet. */
+  "person.create": {
+    kind: "mutation";
+    input: { givenName: string; familyName?: string | null };
+    output: { id: string; displayName: string | null };
+  };
+  /**
+   * A new person and the client record that names them, made together (ADR 0507). Refused with a
+   * conflict when they may be on file already (`details.rule`: `person_exists`,
+   * `possible_duplicates`, with `details.people`), unless `allowDuplicates`.
+   */
+  "person.createWith": {
+    kind: "mutation";
+    input: {
+      person: { givenName: string; familyName?: string };
+      object: string;
+      field: string;
+      values: Record<string, unknown>;
+      allowDuplicates?: boolean;
+    };
+    output: { personId: string; id: string };
+  };
   "record.get": { kind: "query"; input: { object: string; id: string }; output: RecordOut };
   "record.list": { kind: "query"; input: ListInput; output: Page };
   /** A customer's read of what they may see (the class types, ADR 0447). */
@@ -221,6 +282,18 @@ export type ProgramsOperations = {
     kind: "mutation";
     input: { object: string; id: string; note?: string };
     output: VersionSummary;
+  };
+  /** A published record taken down: a course no longer sold (stage 101). */
+  "record.unpublish": {
+    kind: "mutation";
+    input: { object: string; id: string };
+    output: unknown;
+  };
+  /** The media library's pictures, to choose a sales page's banner from. */
+  "media.list": {
+    kind: "query";
+    input: { filter?: unknown; limit?: number };
+    output: { items: { id: string; values: Record<string, unknown> }[]; nextCursor: string | null };
   };
   "record.restoreVersion": {
     kind: "mutation";
@@ -267,6 +340,46 @@ export type PlannedSession = TodayOut["sessions"][number];
 export type SessionDetail = Out<"x.programs.sessionGet">;
 export type LoggedSet = SessionDetail["logged"][number];
 export type SessionExercise = SessionDetail["exercises"][number];
+/** A sales page's words as the coach writes them (stage 101). Every one may be empty. */
+export interface SalesWords {
+  /** The banner picture: a picture of the media library. */
+  cover: string | null;
+  summary: string;
+  whoFor: string;
+  /** What they can do by the end, one to a line. */
+  byTheEnd: string;
+  equipment: string;
+  minutes: number | null;
+  coachName: string;
+  coachAbout: string;
+  /** The session to try before buying: its lesson's key. */
+  preview: string | null;
+  showReviews: boolean;
+}
+export interface SalesPageData {
+  program: {
+    id: string;
+    title: string;
+    published: boolean;
+    weeks: number;
+    sessionsPerWeek: number;
+  };
+  /** The course that sells it; null until the page is first saved. */
+  course: {
+    id: string;
+    slug: string | null;
+    /** Published: on the gym's online list, and given by a membership that includes it. */
+    offered: boolean;
+    /** Bought on its own at its price as well. */
+    sold: boolean;
+    price: number | null;
+  } | null;
+  words: SalesWords;
+  /** The course's outline as the program is now, with one session marked to try. */
+  outline: (preview: string | null) => SalesOutline;
+  reviews: { id: string; by: string; stars: number; words: string | null; hidden: boolean }[];
+}
+export type StartsMine = Out<"x.programs.startsMine">;
 export type HistoryOut = Out<"x.programs.history">;
 export type ProgressOut = Out<"x.programs.progress">;
 
@@ -284,6 +397,10 @@ export const LOG = "programs.log";
 export const PHASE = "programs.phase";
 export const WARMUP = "programs.warmup";
 export const LIBRARY_ITEM = "programs.libraryitem";
+export const CLIENT = "programs.client";
+/** Courses' records, where the host has Courses: what sells an online program, and its reviews. */
+export const COURSE = "courses.course";
+export const REVIEW = "courses.review";
 
 /** Something the Add box found (`x.programs.libraryFind`), with the blocks adding it puts in. */
 export type FoundToAdd = Omit<Out<"x.programs.libraryFind">["results"][number], "blocks"> & {
@@ -1619,6 +1736,28 @@ export const PROGRAMS_HOOKS_CALL = {
   useClassNext: ["x.programs.classNext"],
   useClassRefresh: ["x.programs.classRefresh", "record.delete"],
   useClassUnqueue: ["x.programs.classUnqueue", "record.delete"],
+  // A coach's clients and their programs (stage 101).
+  useClients: ["x.programs.clients"],
+  useClient: ["x.programs.clients"],
+  useClientDid: ["x.programs.clientDid"],
+  useAddClient: ["record.create", "person.createWith", "person.create", "record.update"],
+  useUpdateClient: ["record.update", "x.programs.clientRefresh", "record.delete"],
+  useClientProgram: ["x.programs.clientProgram", "record.delete"],
+  useClientRefresh: ["x.programs.clientRefresh", "record.delete"],
+  useClientUndo: ["x.programs.clientUndo", "x.programs.clientRefresh", "record.delete"],
+  // The gym's online programs (stage 101).
+  useOnlinePrograms: ["x.programs.onlineList"],
+  useOnlineProgram: ["x.programs.onlineList"],
+  useOnlineSettings: ["record.update"],
+  useOnlineStartWaiting: ["x.programs.onlineStartWaiting"],
+  useKeyDateSet: ["x.programs.keyDateSet"],
+  useStartsMine: ["x.programs.startsMine"],
+  useCoursesOffering: ["record.list"],
+  // An online program's sales page (stage 101): the course that sells it, written from the program.
+  useSalesPage: ["record.get", "record.list"],
+  useSaveSalesPage: ["record.create", "record.update", "record.publish", "record.unpublish"],
+  useLibraryPictures: ["media.list"],
+  useReviewShown: ["record.publish", "record.unpublish"],
 } as const;
 
 type ProgramsReact = {
@@ -2205,6 +2344,460 @@ function allProgramsHooks(
           return out;
         },
         isPending: unqueue.isPending || remove.isPending,
+      };
+    },
+    // A coach's clients (stage 101, ADR 1360).
+    /** Every client: their people, days, the program they are on and what is up next. */
+    useClients() {
+      return useQuery(api.query("x.programs.clients", {}));
+    },
+    /** One client, with every session of the program they are on. */
+    useClient(clientId: string | null) {
+      return useQuery({
+        ...api.query("x.programs.clients", { clientId: clientId ?? "" }),
+        enabled: Boolean(clientId),
+      });
+    },
+    /** What each person of a client did in one session, beside what was planned. */
+    useClientDid(input: In<"x.programs.clientDid"> | null) {
+      return useQuery({
+        ...api.query(
+          "x.programs.clientDid",
+          input ?? { programId: "", clientId: "", week: 1, position: 0 },
+        ),
+        enabled: Boolean(input),
+      });
+    },
+    /**
+     * A client added: people already on file by id, and people who are not by their name (a
+     * first name, and a last name when there is one), put on file first. One person is a client
+     * by their own name; more are a small group, named by `name` or by their first names.
+     */
+    useAddClient() {
+      const create = useMutation(api.mutation("record.create"));
+      const withPerson = useMutation(api.mutation("person.createWith"));
+      const person = useMutation(api.mutation("person.create"));
+      const update = useMutation(api.mutation("record.update"));
+      return {
+        /**
+         * `allowDuplicates` after the host answered that a new person may be on file already
+         * (a conflict, rule `possible_duplicates`) and the coach said they are someone else.
+         */
+        mutateAsync: async (input: {
+          people: readonly (
+            | { id: string; name: string }
+            | { givenName: string; familyName?: string | undefined }
+          )[];
+          name?: string | undefined;
+          days: readonly number[];
+          allowDuplicates?: boolean;
+        }): Promise<{ id: string }> => {
+          type OnFile = { id: string; name: string };
+          type Fresh = { givenName: string; familyName?: string | undefined };
+          const onFile = input.people.filter((p): p is OnFile => "id" in p);
+          const fresh = input.people
+            .filter((p): p is Fresh => !("id" in p))
+            .map((p) => {
+              const family = p.familyName?.trim();
+              return { givenName: p.givenName.trim(), ...(family ? { familyName: family } : {}) };
+            });
+          const names = [
+            ...onFile.map((p) => p.name),
+            ...fresh.map((p) => [p.givenName, p.familyName].filter(Boolean).join(" ")),
+          ];
+          const values = {
+            name: input.name?.trim() || (names.length === 1 ? names[0] : groupName(names)),
+            days: dayKeys(input.days),
+          };
+          const ids = onFile.map((p) => p.id);
+          const [first, ...rest] = fresh;
+          if (!first) {
+            return create.mutateAsync({ object: CLIENT, values: { ...values, people: ids } });
+          }
+          // The new person and the client are made together (person.createWith, ADR 0507): the
+          // host checks for someone already on file first, and a refusal leaves no one behind.
+          const made = await withPerson.mutateAsync({
+            person: first,
+            object: CLIENT,
+            field: "people",
+            values: { ...values, people: ids },
+            ...(input.allowDuplicates ? { allowDuplicates: true } : {}),
+          });
+          // A small group's other new people follow, onto the client that now exists.
+          if (rest.length) {
+            const more: string[] = [];
+            for (const who of rest) more.push((await person.mutateAsync(who)).id);
+            await update.mutateAsync({
+              object: CLIENT,
+              id: made.id,
+              values: { people: [...ids, made.personId, ...more] },
+            });
+          }
+          return { id: made.id };
+        },
+        isPending: create.isPending || withPerson.isPending || person.isPending || update.isPending,
+      };
+    },
+    /**
+     * A client's training days, people or name changed. Their sessions that are not done move
+     * to the new days at once, and the ones their program no longer has are deleted.
+     */
+    useUpdateClient() {
+      const update = useMutation(api.mutation("record.update"));
+      const refresh = useMutation(api.mutation("x.programs.clientRefresh"));
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        mutateAsync: async (input: {
+          clientId: string;
+          days?: readonly number[] | undefined;
+          name?: string | undefined;
+          people?: readonly string[] | undefined;
+        }) => {
+          await update.mutateAsync({
+            object: CLIENT,
+            id: input.clientId,
+            values: {
+              ...(input.days ? { days: dayKeys(input.days) } : {}),
+              ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+              ...(input.people ? { people: [...input.people] } : {}),
+            },
+          });
+          if (!input.days) return;
+          const out = await refresh.mutateAsync({ clientId: input.clientId });
+          for (const id of out.staleSessionIds) await remove.mutateAsync({ object: SESSION, id });
+        },
+        isPending: update.isPending || refresh.isPending || remove.isPending,
+      };
+    },
+    /** A client's program started, or their next one lined up. */
+    useClientProgram() {
+      const start = useMutation(api.mutation("x.programs.clientProgram"));
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        // The tool names the sessions of the program it cut short that will not be done; the
+        // person's own call deletes them (a tool's delete would wait for an approval).
+        mutateAsync: async (input: In<"x.programs.clientProgram">) => {
+          const out = await start.mutateAsync(input);
+          for (const id of out.staleSessionIds) await remove.mutateAsync({ object: SESSION, id });
+          return out;
+        },
+        isPending: start.isPending || remove.isPending,
+      };
+    },
+    /** A client's sessions brought up to their program as it was just saved. */
+    useClientRefresh() {
+      const refresh = useMutation(api.mutation("x.programs.clientRefresh"));
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        mutateAsync: async (input: In<"x.programs.clientRefresh">) => {
+          const out = await refresh.mutateAsync(input);
+          for (const id of out.staleSessionIds) await remove.mutateAsync({ object: SESSION, id });
+          return out;
+        },
+        isPending: refresh.isPending || remove.isPending,
+      };
+    },
+    /** A client's program that has not started taken back: the way back from lining it up. */
+    useClientUndo() {
+      const undo = useMutation(api.mutation("x.programs.clientUndo"));
+      const refresh = useMutation(api.mutation("x.programs.clientRefresh"));
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        mutateAsync: async (input: In<"x.programs.clientUndo">) => {
+          const out = await undo.mutateAsync(input);
+          for (const id of out.staleSessionIds) await remove.mutateAsync({ object: SESSION, id });
+          if (out.removableProgramId)
+            await remove.mutateAsync({ object: PROGRAM, id: out.removableProgramId });
+          // The program given its last day back gets the sessions it lost made again.
+          if (input.restore?.length) await refresh.mutateAsync({ clientId: input.clientId });
+          return out;
+        },
+        isPending: undo.isPending || refresh.isPending || remove.isPending,
+      };
+    },
+    // The gym's online programs (stage 101, ADR 1360).
+    /** Every online program: its length, when people start, and its people by week. */
+    useOnlinePrograms() {
+      return useQuery(api.query("x.programs.onlineList", {}));
+    },
+    /** One online program, with the people who wait for a date, by name. */
+    useOnlineProgram(programId: string | null) {
+      return useQuery({
+        ...api.query("x.programs.onlineList", { programId: programId ?? "" }),
+        enabled: Boolean(programId),
+      });
+    },
+    /**
+     * When people start an online program, and the program they go on to. A setting of how it is
+     * run, not part of what is published: it holds for whoever gets the program from then on.
+     */
+    useOnlineSettings() {
+      const update = useMutation(api.mutation("record.update"));
+      return {
+        mutateAsync: (input: {
+          programId: string;
+          starts?: "join" | "date" | "rule" | undefined;
+          startsOn?: string | null | undefined;
+          rule?: StartRule | undefined;
+          after?: string | null | undefined;
+        }) =>
+          update.mutateAsync({
+            object: PROGRAM,
+            id: input.programId,
+            values: {
+              ...(input.starts ? { starts: input.starts } : {}),
+              ...(input.startsOn !== undefined ? { startsOn: input.startsOn } : {}),
+              ...(input.rule ? { startRule: input.rule } : {}),
+              ...(input.after !== undefined ? { after: input.after } : {}),
+            },
+          }),
+        isPending: update.isPending,
+      };
+    },
+    /** Starts whoever was waiting for a date and now has it. */
+    useOnlineStartWaiting() {
+      return useMutation(api.mutation("x.programs.onlineStartWaiting"));
+    },
+    /** A date kept for a person by name (Competition); whoever waited for it is started. */
+    useKeyDateSet() {
+      return useMutation(api.mutation("x.programs.keyDateSet"));
+    },
+    /** A member's online programs that have not started: what each waits for, or its day. */
+    useStartsMine() {
+      return useQuery(api.query("x.programs.startsMine", {}));
+    },
+    /**
+     * The courses that sell each online program (Courses, ADR 1280): a program is sold as the
+     * course whose outline names it. Empty where the host has no Courses.
+     */
+    useCoursesOffering() {
+      const found = useQuery(
+        api.query("record.list", {
+          object: COURSE,
+          sort: { field: "title", direction: "asc" },
+          limit: 200,
+        }),
+      );
+      const by = new Map<
+        string,
+        { id: string; title: string; price: number | null; offered: boolean }[]
+      >();
+      for (const course of found.data?.items ?? []) {
+        for (const programId of programsNamedIn(course.values.outline)) {
+          const list = by.get(programId) ?? [];
+          const price = course.values.price as { amount?: number } | number | null | undefined;
+          list.push({
+            id: course.id,
+            title: String(course.values.title ?? course.title ?? ""),
+            price: typeof price === "number" ? price : (price?.amount ?? null),
+            offered: course.values.publishState === "published",
+          });
+          by.set(programId, list);
+        }
+      }
+      return { isPending: found.isPending, data: by, refetch: found.refetch };
+    },
+    /**
+     * An online program's sales page as the coach writes it: the course that sells it (none
+     * until the page is first saved), its words, the sessions one can be chosen from to try
+     * before buying, and the reviews members wrote of it, hidden ones too.
+     */
+    useSalesPage(programId: string | null): {
+      isPending: boolean;
+      data: SalesPageData | null;
+      refetch: () => Promise<unknown>;
+    } {
+      const program = useQuery({
+        ...api.query("record.get", { object: PROGRAM, id: programId ?? "" }),
+        enabled: Boolean(programId),
+      });
+      const courses = useQuery({
+        ...api.query("record.list", {
+          object: COURSE,
+          sort: { field: "title", direction: "asc" },
+          limit: 200,
+        }),
+        enabled: Boolean(programId),
+      });
+      const course =
+        (courses.data?.items ?? []).find((c) =>
+          programsNamedIn(c.values.outline).includes(programId ?? ""),
+        ) ?? null;
+      const reviews = useQuery({
+        ...api.query("record.list", {
+          object: REVIEW,
+          filter: { field: "course", op: "eq", value: course?.id ?? "" },
+          sort: { field: "createdAt", direction: "desc" },
+          limit: 100,
+        }),
+        enabled: Boolean(course),
+      });
+      const layout = (program.data?.values.layout as Layout | undefined) ?? { weeks: [] };
+      const ids = exerciseIdsOf(layout);
+      const exercises = useQuery({
+        ...api.query("record.list", {
+          object: EXERCISE,
+          filter: { field: "id", op: "in", value: ids },
+          limit: 200,
+        }),
+        enabled: ids.length > 0,
+      });
+      const refetch = () =>
+        Promise.all([program.refetch?.(), courses.refetch?.(), reviews.refetch?.()]);
+      if (!programId || !program.data || courses.isPending) {
+        return { isPending: Boolean(programId), data: null, refetch };
+      }
+      const names = new Map(
+        (exercises.data?.items ?? []).map((e) => [e.id, String(e.values.name ?? "")]),
+      );
+      const v = course?.values ?? {};
+      const str = (value: unknown) => (typeof value === "string" ? value : "");
+      const price = v.price as { amount?: number } | number | null | undefined;
+      const words: SalesWords = {
+        cover: (v.cover as { media?: string } | null | undefined)?.media ?? null,
+        summary: str(v.summary),
+        whoFor: str(v.whoFor),
+        byTheEnd: str(v.byTheEnd),
+        equipment: str(v.equipment),
+        minutes: typeof v.minutes === "number" ? v.minutes : null,
+        coachName: str(v.coachName),
+        coachAbout: str(v.coachAbout),
+        preview: previewOf(v.outline),
+        showReviews: v.showReviews === true,
+      };
+      const title = String(program.data.values.title ?? program.data.title ?? "");
+      const outline = (preview: string | null) =>
+        salesOutline(programId, layout, {
+          exerciseName: (id) => names.get(id),
+          weekWord: (n) => t("gym.programs.sales.week", { n }),
+          sessionWord: (n) => t("gym.programs.sessionNumber", { n }),
+          preview,
+        });
+      return {
+        isPending: false,
+        refetch,
+        data: {
+          program: {
+            id: programId,
+            title,
+            published: program.data.values.publishState === "published",
+            weeks: weeksAsRun(layout).length,
+            sessionsPerWeek: weeksAsRun(layout)[0]?.sessions.length ?? 0,
+          },
+          course: course
+            ? {
+                id: course.id,
+                slug: str(course.values.slug) || null,
+                offered: course.values.publishState === "published",
+                sold:
+                  course.values.publishState === "published" &&
+                  (typeof price === "number" ? price : (price?.amount ?? 0)) > 0 &&
+                  !(
+                    typeof course.values.onSaleUntil === "string" &&
+                    course.values.onSaleUntil < new Date().toISOString()
+                  ),
+                price: typeof price === "number" ? price : (price?.amount ?? null),
+              }
+            : null,
+          words,
+          outline,
+          reviews: (reviews.data?.items ?? []).map((r) => ({
+            id: r.id,
+            by: str(r.values.by),
+            stars: Number(r.values.stars) || 0,
+            words: str(r.values.words) || null,
+            hidden: r.values.publishState !== "published",
+          })),
+        },
+      };
+    },
+    /**
+     * The sales page saved: the course that sells the program is made the first time, and its
+     * outline is written again from the program as it is now. It is published whenever its
+     * program is, so its new words show. `sold` opens or closes its sale on its own.
+     */
+    useSaveSalesPage() {
+      const create = useMutation(api.mutation("record.create"));
+      const update = useMutation(api.mutation("record.update"));
+      const publish = useMutation(api.mutation("record.publish"));
+      const unpublish = useMutation(api.mutation("record.unpublish"));
+      return {
+        mutateAsync: async (input: {
+          page: SalesPageData;
+          words: SalesWords;
+          price?: number | undefined;
+          sold?: boolean | undefined;
+          /** Only the working copy: nothing shown to buyers changes until the page is done. */
+          draft?: boolean | undefined;
+        }): Promise<{ courseId: string }> => {
+          const { page, words } = input;
+          const values = {
+            title: page.program.title,
+            summary: words.summary.trim() || null,
+            cover: words.cover ? { media: words.cover } : null,
+            whoFor: words.whoFor.trim() || null,
+            byTheEnd: words.byTheEnd.trim() || null,
+            equipment: words.equipment.trim() || null,
+            minutes: words.minutes,
+            coachName: words.coachName.trim() || null,
+            coachAbout: words.coachName.trim() ? words.coachAbout.trim() || null : null,
+            showReviews: words.showReviews,
+            outline: page.outline(words.preview),
+            ...(input.price !== undefined ? { price: input.price } : {}),
+            // Taken off sale: its window closed a day ago, which the host refuses an order by.
+            ...(input.sold === undefined
+              ? {}
+              : {
+                  onSaleUntil: input.sold
+                    ? null
+                    : new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+                }),
+          };
+          const courseId = page.course
+            ? (await update.mutateAsync({ object: COURSE, id: page.course.id, values })).id
+            : (
+                await create.mutateAsync({
+                  object: COURSE,
+                  values: {
+                    ...values,
+                    price: input.price ?? 0,
+                    // Not bought on its own until the gym says so.
+                    ...(input.sold ? {} : { onSaleUntil: new Date(0).toISOString() }),
+                  },
+                })
+              ).id;
+          if (input.draft) return { courseId };
+          // Offered once its program is published: on the gym's online list, and given by a
+          // membership that includes online programs. Bought on its own only while `sold`.
+          if (page.program.published) await publish.mutateAsync({ object: COURSE, id: courseId });
+          else if (page.course?.offered) {
+            await unpublish.mutateAsync({ object: COURSE, id: courseId });
+          }
+          return { courseId };
+        },
+        isPending: create.isPending || update.isPending || publish.isPending || unpublish.isPending,
+      };
+    },
+    /** The media library's pictures, to choose a banner from. */
+    useLibraryPictures() {
+      return useQuery(
+        api.query("media.list", {
+          filter: { field: "kind", op: "eq", value: "image" },
+          limit: 100,
+        }),
+      );
+    },
+    /**
+     * A member's review shown on the page (published as they wrote it, which the host lets only
+     * a person do) or hidden again.
+     */
+    useReviewShown() {
+      const publish = useMutation(api.mutation("record.publish"));
+      const unpublish = useMutation(api.mutation("record.unpublish"));
+      return {
+        mutateAsync: (input: { reviewId: string; shown: boolean }) =>
+          (input.shown ? publish : unpublish).mutateAsync({ object: REVIEW, id: input.reviewId }),
+        isPending: publish.isPending || unpublish.isPending,
       };
     },
     /** The session number a weekly class runs (Programs' field on it); null runs 1. */

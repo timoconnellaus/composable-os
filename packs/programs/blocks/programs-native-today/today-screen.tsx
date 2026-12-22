@@ -14,8 +14,12 @@ import type {
   ProgressOut,
   TodayOut,
 } from "@composable-os/pack-programs/client";
-import { useEffect } from "react";
-import { AppState } from "react-native";
+import { type StartNote, sessionNumberLine, startNotes } from "@composable-os/pack-programs/client";
+import { t } from "@composable-os/pack-programs/messages";
+import { useEffect, useState } from "react";
+import { AppState, View } from "react-native";
+import { Button } from "../native-base/button.tsx";
+import { DatePickerField } from "../native-base/date-picker.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { TrainingView, type TrainingViewProps } from "./training-view.tsx";
@@ -23,7 +27,10 @@ import { TrainingView, type TrainingViewProps } from "./training-view.tsx";
 type Hooks = Pick<
   ProgramsHooks,
   "useToday" | "useUnsavedSets" | "usePastSessions" | "useProgress" | "useGymToday"
->;
+> &
+  // With these, a program that waits for a date of the member's asks for it first.
+  Partial<Pick<ProgramsHooks, "useStartsMine" | "useKeyDateSet">>;
+type StartHooks = Pick<ProgramsHooks, "useStartsMine" | "useKeyDateSet">;
 
 /** The view's props from the host's answers. */
 export function trainingProps(
@@ -63,8 +70,11 @@ export function trainingProps(
       ? ["Today", main.week !== null ? `week ${main.week}` : null].filter(Boolean).join(" · ")
       : "",
     sessionName: main?.name ?? "Session",
+    // A named session keeps its number under its name (stage 101): done in order.
     line: main
-      ? [plural(main.exercises.length, "exercise"), main.programTitle].filter(Boolean).join(" · ")
+      ? [sessionNumberLine(main), plural(main.exercises.length, "exercise"), main.programTitle]
+          .filter(Boolean)
+          .join(" · ")
       : "",
     nativeHeroPress: main ? () => onOpen(main) : undefined,
     itemRows: sessions
@@ -72,7 +82,7 @@ export function trainingProps(
       .map((s) => ({
         id: s.id,
         title: s.name ?? "Session",
-        detail: [s.programTitle, s.focus].filter(Boolean).join(" · "),
+        detail: [sessionNumberLine(s), s.programTitle, s.focus].filter(Boolean).join(" · "),
         status: s.state === "done" ? "Done" : s.state === "skipped" ? "Skipped" : "",
         onPress: () => onOpen(s),
       })),
@@ -166,5 +176,63 @@ function TrainingFor({
     { day, today: today.data, week: week.data?.sessions, progress: progress.data },
     { onOpen, onHistory, onProgress },
   );
-  return <TrainingView {...props} />;
+  const training = <TrainingView {...props} />;
+  return programs.useStartsMine && programs.useKeyDateSet ? (
+    <AskForDate
+      programs={{ useStartsMine: programs.useStartsMine, useKeyDateSet: programs.useKeyDateSet }}
+    >
+      {training}
+    </AskForDate>
+  ) : (
+    training
+  );
+}
+
+/**
+ * A program that waits for a date of the member's (their competition) asks for it before their
+ * training is shown; "Not now" goes on to it. The host keeps the date and starts the program.
+ */
+function AskForDate({ programs, children }: { programs: StartHooks; children: React.ReactNode }) {
+  const mine = programs.useStartsMine();
+  const keep = programs.useKeyDateSet();
+  const [later, setLater] = useState(false);
+  const [date, setDate] = useState<string | null>(null);
+  const note: StartNote | undefined = mine.data
+    ? startNotes(mine.data).find((n) => n.ask)
+    : undefined;
+  const ask = note?.ask;
+  if (!note || !ask || later) return children;
+  return (
+    <Screen title={t("gym.app.titleTraining")}>
+      <View style={{ gap: 16 }}>
+        <Text>{note.words}</Text>
+        <DatePickerField
+          mode="date"
+          label={ask.label}
+          caption={ask.label}
+          title={ask.label}
+          value={date ?? ask.kept ?? ""}
+          onSave={(value) => setDate(value)}
+        />
+        {keep.error ? (
+          <Text tone="danger" accessibilityRole="alert">
+            {t("gym.programs.starts.notSaved")}
+          </Text>
+        ) : null}
+        <Button
+          label={t("gym.programs.starts.save")}
+          disabled={!date}
+          busy={keep.isPending}
+          onPress={() => {
+            if (date)
+              void keep
+                .mutateAsync({ name: ask.name, date })
+                .then(() => setLater(true))
+                .catch(() => undefined);
+          }}
+        />
+        <Button quiet label={t("gym.programs.starts.later")} onPress={() => setLater(true)} />
+      </View>
+    </Screen>
+  );
 }

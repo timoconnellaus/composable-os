@@ -15,10 +15,12 @@ import {
   editorKey,
   type Layout,
   MAX_SESSION_BLOCKS,
+  markedFromLibrary,
   removeBlocks,
   type Session,
   withAdded,
   withoutAdded,
+  withoutMark,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
 import { type RefObject, useEffect, useRef, useState } from "react";
@@ -144,7 +146,10 @@ export function useAddBox(host: AddBoxHost) {
                 ),
               ),
             ]
-          : found.blocks;
+          : // The library's blocks say so from here on; another program's keep no mark of it.
+            found.library
+            ? markedFromLibrary(found.blocks)
+            : withoutMark(found.blocks);
     // A library item with no blocks adds nothing, and records no add.
     if (!blocks.length) return;
     const put = addInto(session, at ?? count, blocks, host.noLoads);

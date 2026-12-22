@@ -1001,6 +1001,8 @@
     "packages/ui/src/components/conversation.tsx#MessageBubble": "drawn inside Conversation; agreed as an HTML mock-up (.kim/mockups/messages, the owner, 2026-12-22), not drawn in the library (stage 98, ADR 1320)",
     "packages/ui/src/components/message-writer.tsx#MessageWriter": "agreed as an HTML mock-up (.kim/mockups/messages, the owner, 2026-12-22), not drawn in the library (stage 98, ADR 1320)",
     "packages/ui/src/components/weekly-times.tsx#WeekdayButtons": "built from the shared parts and tried in the click-through (.kim/mockups/gym/classes-changes); the design library no longer draws new parts (2026-12-15)",
-    "packages/ui/src/components/weekly-times.tsx#WeeklyTimes": "built from the shared parts and tried in the click-through (.kim/mockups/gym/classes-changes); the design library no longer draws new parts (2026-12-15)"
+    "packages/ui/src/components/weekly-times.tsx#WeeklyTimes": "built from the shared parts and tried in the click-through (.kim/mockups/gym/classes-changes); the design library no longer draws new parts (2026-12-15)",
+    "packages/ui/src/components/sale-page.tsx#SalePage": "agreed as an HTML mock-up (.kim/mockups/gym/online-programs, the owner, 2026-12-22), not drawn in the library (stage 101, ADR 1360)",
+    "packages/ui/src/components/sale-page.tsx#SalePageStars": "agreed as an HTML mock-up (.kim/mockups/gym/online-programs, the owner, 2026-12-22), not drawn in the library (stage 101, ADR 1360)"
   }
 }
