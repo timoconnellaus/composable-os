@@ -200,8 +200,28 @@ designed already and none is deleted.
      of this date).
   9. **Known and left:** between `finishStocktake` reading the levels and the host's move, a
      movement at the place is not in "moved since" (the window is one tool call). Undo's three
-     writes are not one batch: if the last fails the place is already back and the person starts
-     a new stocktake.
+     writes are not one batch; what one that dies halfway leaves is decision 11's.
+  10. **A change names the number it was typed over** (the second review). `stock.opening` and
+      `stock.adjust` take `expected`, how many the caller last saw at the place: the host refuses
+      the change (`stock_changed`, with how many there are now) when that number has moved, now
+      and again as the batch commits (ADR 1387, note of this date). The Stock screen sends it
+      with every change, so a total typed over 10 after two were used is refused, not saved as
+      a wrong number.
+  11. **An undo that dies halfway does not hold the place.** Its own stocktake, made and not
+      finished, is shown nowhere, finished by nobody and counted in by nobody. The next undo of
+      that finish, or the next stocktake started at the place, sends it to Trash (the place's
+      stock was never moved by it); one made in the last minute is an undo still running and is
+      refused as that. An undo that died after the place went back is completed by the next
+      undo: the counts are carried over then. For that, `startStocktake` is a person's act (an
+      assistant's call waits for a person), as finishing is.
+  12. **Lists read the open stocktakes first.** `stocktakes` reads every one being counted and
+      the 200 newest finished; `places` reads the open ones on their own and the last 1000
+      finishes newest first. `stockList` answers for 200 places and says when there are more.
+  13. **Known and left from the second review:** the Stock screen offers "Change" to someone
+      with `stockkeeping:count` and no `stock:adjust`, and the host refuses the save
+      (`access.mine` answers for a pack's tools, not a host operation); stock at a place or of a
+      part marked not in use is not on the Stock screen; a count written between the finish's
+      read and its move is applied and missing from the finish's two numbers (the gap of 9).
 
 ## Status
 
@@ -215,4 +235,4 @@ designed already and none is deleted.
 
 - **Step 5** — not built — needs: step 4 — Counts kept on the phone with no signal
 
-- **Step 6** — built — PR #1033 — A fresh security review. Done 2026-12-22 by an agent that wrote none of it, reading steps 1 and 2. Nothing critical or high: who reads and who calls held on every path it traced. Fixed from it: a count's time is never before its stocktake started (a backdated count took the place's history as "moved since"); a count of a place locks the counters first (the total could leave the places' sum when a correction committed mid-batch; fixed by reading, not shown by a two-connection test); a finish is undone once (`unique` on `undoes`); nobody counts in the stocktake that puts a place back; a move that lost its place is refused, not booked at the default place. Left, and recorded above: a movement between the finish's read and its move. Not reviewed: step 3's screens and the tools `places` and `stockList`, added after
+- **Step 6** — built — PR #1033 — A fresh security review. Done 2026-12-22 by an agent that wrote none of it, reading steps 1 and 2. Nothing critical or high: who reads and who calls held on every path it traced. Fixed from it: a count's time is never before its stocktake started (a backdated count took the place's history as "moved since"); a count of a place locks the counters first (the total could leave the places' sum when a correction committed mid-batch; fixed by reading, not shown by a two-connection test); a finish is undone once (`unique` on `undoes`); nobody counts in the stocktake that puts a place back; a move that lost its place is refused, not booked at the default place. Left, and recorded above: a movement between the finish's read and its move. A second read, the same day, of what came after (the two screens, `places`, `stockList`, the fixes): nothing critical or high. Fixed from it: the Stock screen worked out a correction from the number it had on screen, so a change made meanwhile saved a wrong number (the host now holds a change to the number it was typed over, decision 10); an undo that died halfway held its place against every stocktake (decision 11); lists dropped open stocktakes behind a long history (decision 12); two undos at once, and a start during an undo, now get the pack's own refusals; the lock's comment says what is true. Left: decision 13. Tests: the pack's (40), the real host's (13), the host's stock tests, and the journey in the running app
