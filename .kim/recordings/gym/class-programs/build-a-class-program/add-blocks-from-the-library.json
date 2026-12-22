@@ -1,0 +1,55 @@
+{
+  "name": "Add blocks from the library",
+  "description": "Adds Core finisher with Add another, so the box stays open, then Shoulder warm-up with the plus, and takes that one out with Undo.",
+  "before": [
+    {
+      "click": "Barbell basics"
+    },
+    {
+      "click": "Edit Strong start"
+    }
+  ],
+  "steps": [
+    {
+      "click": "Add after A",
+      "pause": 1300
+    },
+    {
+      "type": "Core",
+      "into": "css:[data-palette] input",
+      "pause": 1200
+    },
+    {
+      "hover": "Add Core finisher, then another",
+      "pause": 1300
+    },
+    {
+      "click": "Add Core finisher, then another",
+      "pause": 2000
+    },
+    {
+      "type": "Shoulder",
+      "into": "css:[data-palette] input",
+      "pause": 1100
+    },
+    {
+      "click": "Add Shoulder warm-up",
+      "pause": 2400
+    },
+    {
+      "click": "Undo adding Shoulder warm-up",
+      "pause": 2300
+    }
+  ],
+  "video": {
+    "seconds": 20.6,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-17T22:47:43.642Z",
+    "flow": "209d8a204b72d1b91afba31acd2dae969bedca8d1a08fe05c812a6eef846bacd",
+    "files": {
+      "mockups/gym/class-programs/build-a-class-program.html": "c9c55b6418d1a990e5df8f60f4211e2ce58043b91edb8817235fc5efbb86eb85",
+      "mockups/gym/class-programs/build-a-class-program.js": "d2ce62ed82508fc7e9230ebaf45317f15796c8d0db722b24c5850bb4269e9bb1"
+    }
+  }
+}

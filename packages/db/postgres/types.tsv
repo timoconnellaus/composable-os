@@ -80,6 +80,19 @@ core_accounting_post	applied_at	TEXT	timestamptz	kysely-instant
 core_accounting_post	lookups	INTEGER	bigint	kysely-number	
 core_accounting_post	unknowns	INTEGER	bigint	kysely-number	
 core_accounting_post	pending_action_id	TEXT	text	kysely-text	
+core_accounting_readback	id	TEXT	text	kysely-text	
+core_accounting_readback	connection_id	TEXT	text	kysely-text	
+core_accounting_readback	post_id	TEXT	text	kysely-text	
+core_accounting_readback	invoice_id	TEXT	text	kysely-text	
+core_accounting_readback	books_ref	TEXT	text	kysely-text	
+core_accounting_readback	paid_on	TEXT	date	check-date	
+core_accounting_readback	amount	INTEGER	bigint	kysely-number	
+core_accounting_readback	state	TEXT	text	kysely-text	
+core_accounting_readback	payment_id	TEXT	text	kysely-text	
+core_accounting_readback	reason	TEXT	text	kysely-text	
+core_accounting_readback	decided_by	TEXT	text	kysely-text	
+core_accounting_readback	decided_at	TEXT	timestamptz	kysely-instant	
+core_accounting_readback	created_at	TEXT	timestamptz	kysely-instant	
 core_accounting_settings	id	INTEGER	bigint identity	declared-rowid	
 core_accounting_settings	connection_id	TEXT	text	kysely-text	
 core_accounting_settings	resource	TEXT	text	kysely-text	
@@ -94,6 +107,7 @@ core_accounting_settings	updated_at	TEXT	timestamptz	kysely-instant
 core_accounting_settings	daily_date	TEXT	date	check-date	
 core_accounting_settings	blocked	TEXT	text	kysely-text	
 core_accounting_settings	blocked_at	TEXT	timestamptz	kysely-instant	
+core_accounting_settings	readback_at	TEXT	timestamptz	kysely-instant	
 core_activity	id	TEXT	text	kysely-text	
 core_activity	type	TEXT	text	kysely-text	
 core_activity	subject	TEXT	text	kysely-text	
@@ -1546,6 +1560,9 @@ core_note_kind	created_by	TEXT	text	kysely-text
 core_note_kind	created_at	TEXT	timestamptz	name-instant	
 core_note_kind	updated_by	TEXT	text	kysely-text	
 core_note_kind	updated_at	TEXT	timestamptz	name-instant	
+core_note_share_seen	activity_id	TEXT	text	kysely-text	
+core_note_share_seen	customer_id	TEXT	text	kysely-text	
+core_note_share_seen	seen_at	TEXT	timestamptz	name-instant	
 core_notification_delivery	key	TEXT	text	kysely-text	
 core_notification_delivery	kind	TEXT	text	kysely-text	
 core_notification_delivery	channel	TEXT	text	kysely-text	
@@ -2320,6 +2337,9 @@ core_record_file	sha256	TEXT	text	kysely-text
 core_record_file	uploaded_by	TEXT	text	kysely-text	
 core_record_file	created_at	TEXT	timestamptz	name-instant	
 core_record_file	attached_at	TEXT	timestamptz	name-instant	
+core_record_file	object_type	TEXT	text	kysely-text	
+core_record_file	record_id	TEXT	text	kysely-text	
+core_record_file	field	TEXT	text	kysely-text	
 core_record_file_guard	rule	TEXT	text	kysely-text	
 core_record_file_guard	ok	INTEGER	boolean	judgment	a guard row's verdict, tested NEW.ok = 1 by its trigger (1233)
 core_record_handover	id	TEXT	text	kysely-text	
@@ -3075,3 +3095,10 @@ core_connection_event	type	-	text	judgment	migration 1790 (stage 73 step 2): no 
 core_connection_event	payload	-	jsonb	judgment	migration 1790 (stage 73 step 2): no SQLite column
 core_connection_event	received_at	-	timestamptz	judgment	migration 1790 (stage 73 step 2): no SQLite column
 core_connection_event	delivered_at	-	timestamptz	judgment	migration 1790 (stage 73 step 2): no SQLite column
+core_record_link	id	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	object	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	record_id	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	token_hash	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	created_at	-	timestamptz	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	created_by	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
+core_record_link	revoked_at	-	timestamptz	judgment	migration 1970 (ADR 1640): no SQLite column

@@ -58,7 +58,13 @@ meetings, and on the timeline of anything else it is linked to (a class, a deal)
   waits for `activity.log`'s `files` and is deleted the next day if no note takes it.
   `GET /api/files/<id>` streams what `file.serve` allows, with headers that stop a file running as
   a page. `file.delete` removes one; `file.storage.get` and `file.storage.setCap` give the total
-  and keep the limit. Every file operation is a person's, staff only, and not on MCP.
+  and keep the limit. Every file operation is a person's, staff only, and not on MCP, but one:
+  `file.read`, an agent's read of a picture a pack's file field allows (a review comment's), on a
+  test environment only.
+- A record file may also belong to a pack's record through a field of type `file` (ADR 0834,
+  amended 2026-12-16): a person's write sets it to their own waiting upload. It is served to
+  whoever may read the record now, a new value deletes the old file, and erasing the record or
+  dropping the field deletes it.
 - The composer blocks (`web-note-composer`, `native-note-composer`) and the admin's own timeline
   use the notes entry of `@composable-os/client`: the kinds and levels the host lists, and a draft
   that only says what is empty before the host checks the note in full.

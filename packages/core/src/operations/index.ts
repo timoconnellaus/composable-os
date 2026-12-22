@@ -47,6 +47,7 @@ import { demoOperations } from "./demo.ts";
 import { deviceOperations } from "./device.ts";
 import { deviceSessionOperations } from "./device-session.ts";
 import { discountOperations } from "./discount.ts";
+import { documentLinkOperations } from "./document-link.ts";
 import { duplicateOperations } from "./duplicate.ts";
 import { eraseRequestOperations } from "./erase-request.ts";
 import { erasureOperations } from "./erasure.ts";
@@ -72,6 +73,7 @@ import { locationOperations } from "./location.ts";
 import { meOperations } from "./me.ts";
 import { meAttentionOperations } from "./me-attention.ts";
 import { meCalendarFeedOperations } from "./me-calendar-feed.ts";
+import { meDocumentsOperations } from "./me-documents.ts";
 import { mePhoneOperations } from "./me-phone.ts";
 import { mePortalOperations } from "./me-portal.ts";
 import { mediaOperations } from "./media.ts";
@@ -235,6 +237,7 @@ export const coreOperations = [
   ...mePhoneOperations,
   ...contactOperations,
   ...meAttentionOperations,
+  ...meDocumentsOperations,
   ...mePortalOperations,
   ...personLinkOperations,
   ...noteOperations,
@@ -285,6 +288,7 @@ export const coreOperations = [
   ...invoiceOperations,
   ...invoiceOrderOperations,
   ...quoteOperations,
+  ...documentLinkOperations,
   ...accountingOperations,
   ...journeyOperations,
 ] as const;

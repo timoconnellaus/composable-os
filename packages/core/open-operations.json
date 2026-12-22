@@ -238,6 +238,29 @@
       }
     },
     {
+      "name": "invoice.checkout",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "write",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "write",
+        "perCaller": {
+          "by": "id"
+        },
+        "group": "invoice.checkout"
+      }
+    },
+    {
+      "name": "invoice.view",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read",
+        "addressCounts": "invalid"
+      }
+    },
+    {
       "name": "me.agreements.accept",
       "audiences": ["customer"],
       "risk": "write",
@@ -325,6 +348,18 @@
       "name": "me.deleteAccount",
       "audiences": ["customer"],
       "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "me.documents.get",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.documents.list",
+      "audiences": ["customer"],
+      "risk": "read",
       "hostInternal": true
     },
     {
@@ -593,6 +628,16 @@
       }
     },
     {
+      "name": "quote.view",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "read",
+        "addressCounts": "invalid"
+      }
+    },
+    {
       "name": "screen.current",
       "audiences": ["device"],
       "risk": "read",
@@ -628,6 +673,12 @@
       "name": "screen.select",
       "audiences": ["device"],
       "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "settings.timezone",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
       "hostInternal": true
     },
     {
@@ -692,6 +743,12 @@
     {
       "name": "subscription.offer.mine",
       "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "subscription.payments",
+      "audiences": ["staff", "customer"],
       "risk": "read",
       "hostInternal": true
     },
@@ -1011,6 +1068,30 @@
       "audiences": ["staff", "customer"],
       "risk": "read",
       "pack": "programs"
+    },
+    {
+      "name": "x.reviews.links",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "reviews"
+    },
+    {
+      "name": "x.reviews.list",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "reviews"
+    },
+    {
+      "name": "x.reviews.withdraw",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "reviews"
     },
     {
       "name": "x.shop.deliveryOptions",

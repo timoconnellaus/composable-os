@@ -65,6 +65,11 @@ bytes must not move.
   a recorded payment and reminders go through `callAsHost` with it.
 Step 7 amends this ADR with what it builds.
 
+**Amended 2026-12-22 (step 7, the sending part).** Built as decided, and written up in
+[ADR 1630](1630-quotes-and-invoices-by-email.md): the `invoice` attachment, the purpose `invoices`,
+`quote.send`'s email, `invoice.send` and the deposit invoice's email. A credit note's email, a
+receipt for a recorded payment and reminders are not built yet.
+
 ## Consequences
 - The gatekeeper's bundle and the host's download route carry the invoice and receipt renderers
   beside the agreement one (a few hundred lines more); the host's core still carries only the

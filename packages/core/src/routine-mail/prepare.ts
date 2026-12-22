@@ -8,6 +8,7 @@ import { z } from "zod";
 import { ADJUDICATOR_PRINCIPAL } from "../adjudicator/review.ts";
 import { ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
+import { inProductWords } from "../product.ts";
 import { extensionSettingValues } from "../records/windows.ts";
 import { HOST_KINDS_EXTENSION, hostRoutineKind } from "./host-kinds.ts";
 import { type ChannelReach, HOST_REACH } from "./reach.ts";
@@ -185,7 +186,7 @@ export async function prepareRoutineMail(
       extension: input.extensionId,
     });
   }
-  const manifest = jsonColumn(extension.manifest) as {
+  const manifest = inProductWords(jsonColumn(extension.manifest)) as {
     automations?: Record<string, unknown>;
     routineMail?: Record<string, RoutineMailKindManifest>;
   };

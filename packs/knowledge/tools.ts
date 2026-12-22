@@ -44,7 +44,7 @@ const run = (value: string): Inline[] => [{ type: "text", text: value }];
 /**
  * Notes as the platform's rich text (ADR 0440): `#`, `##` and `###` start a heading (a section of
  * the procedure, which search and citations link to), `-` or `*` a bullet, `1.` a numbered step,
- * and a blank line ends a paragraph. Everything else is plain words: no HTML, no marks.
+ * and a blank line, or a list, ends a paragraph. Everything else is plain words: no HTML, no marks.
  */
 export function notesToRichText(notes: string): { blocks: Block[] } {
   const blocks: Block[] = [];
@@ -67,7 +67,10 @@ export function notesToRichText(notes: string): { blocks: Block[] } {
     if (heading?.[1] && heading[2]) {
       flush();
       blocks.push({ type: "heading", level: heading[1].length + 1, content: run(heading[2]) });
-    } else if ((bullet?.[1] || step?.[1]) && !paragraph.length) {
+    } else if (bullet?.[1] || step?.[1]) {
+      // A list often follows its lead-in with no blank line ("Before you leave:"): the words so
+      // far are their own paragraph, then the list.
+      if (paragraph.length) flush();
       const style = bullet ? "bullet" : "ordered";
       const words = (bullet?.[1] ?? step?.[1]) as string;
       if (!list || list.style !== style) {

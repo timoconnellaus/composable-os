@@ -27,5 +27,6 @@ Through its hooks; the host decides what each caller may do.
 - [`record.list`](/reference/operations/record/#recordlist)
 - [`x.programs.sessionGet`](/packs/programs/tools/#sessionget)
 - [`x.programs.logUpdate`](/packs/programs/tools/#logupdate)
+- [`settings.timezone`](/reference/operations/settings/#settingstimezone)
 
 Source: [packs/programs/blocks/programs-history](https://github.com/timoconnellaus/composable-os/tree/main/packs/programs/blocks/programs-history).

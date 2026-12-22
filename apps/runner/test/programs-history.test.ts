@@ -27,6 +27,7 @@ import { createAdmin } from "./helpers.ts";
 import {
   as,
   CLASSTYPE,
+  classFromBefore,
   create,
   createCustomer,
   EXERCISE,
@@ -122,12 +123,11 @@ beforeAll(async () => {
   adaSessions = await sessionsOf(mine.assignmentId);
   // Ben's, on the same dates, and a class's: neither is in Ada's history.
   await assign(id, { personId: ben.personId, startDate: "2027-05-03" });
-  const classProgram = await create(admin, PROGRAM, {
+  // Dated by weekday: published before the host refused one in a class program (ADR 1340).
+  const classProgram = await classFromBefore(admin, {
     title: "Class block",
-    kind: "class",
     layout: twoWeeks(bank),
   });
-  await run("record.publish", { object: PROGRAM, id: classProgram }, staff(admin));
   const handstands = await create(admin, CLASSTYPE, { name: "Handstands", order: 1 });
   await assign(classProgram, { classTypeId: handstands, startDate: "2027-05-03" });
   // Ada logs on her first two sessions: both rows of the first, one row and level 3 of the second.

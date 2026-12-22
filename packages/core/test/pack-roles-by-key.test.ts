@@ -331,6 +331,25 @@ describe("a part never widens another part (review of #571, M1)", () => {
     ).toEqual([]);
   });
 
+  it("a today limit on changes alone is passed by a write, not by a read (issue #909)", () => {
+    const changes = { "b.class": { at: "startsAt", only: "changes" } };
+    expect(
+      rolePartProblems([
+        { id: "b", roles: { coach: coach({ today: changes }) } },
+        { id: "p", roles: { coach: coach() }, permissions: { read: ["b.class"] } },
+      ]),
+    ).toEqual([]);
+    expect(
+      rolePartProblems([
+        { id: "b", roles: { coach: coach({ today: changes }) } },
+        { id: "p", roles: { coach: coach() }, permissions: { write: ["b.class"] } },
+      ]).map((p) => [p.pack, p.path]),
+    ).toEqual([
+      ["p", "roles.coach"],
+      ["b", "roles.coach"],
+    ]);
+  });
+
   it("the release's packs pass, permissions included", () => {
     expect(rolePartProblems(manifests)).toEqual([]);
   });
@@ -341,7 +360,8 @@ describe("a part never widens another part (review of #571, M1)", () => {
       ...programs,
       permissions: {
         ...programs.permissions,
-        read: [...programs.permissions.read, "bookings.class"],
+        // Bookings limits a coach's changes to a class to today's: a write passes it.
+        write: [...programs.permissions.write, "bookings.class"],
       },
     };
     const { issues } = await checkManifest(db.query, "programs", widened, NOW, {

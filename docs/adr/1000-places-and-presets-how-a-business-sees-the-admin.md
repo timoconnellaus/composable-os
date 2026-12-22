@@ -174,3 +174,10 @@ go to Settings → Platform. Home becomes Today (ADR 0874's operations, which no
   checked by `cos deploy` (`checkBespokeProduct`) and pinned by hash beside its own extensions
   (`COS_PRODUCT_DEFINITION`). It is still code in a reviewed repository, never edited row by row.
   On a client's own account this is built (step 6); on the shared host it is step 7, not built.
+
+## Note, 2026-12-22 (ADR 1440)
+- **A product may leave out one of the host's own pages** (`menu.without`,
+  [ADR 1440](1440-a-product-leaves-out-a-host-page.md)): the menu puts it in no place and the
+  command palette does not offer it. The gym leaves out Suggested contacts, so the Members row of
+  the table above no longer holds it: a gym's People place holds Duplicates and Recent activity.
+  Proposed, waiting for the owner's yes.

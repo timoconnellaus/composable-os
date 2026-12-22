@@ -1,0 +1,65 @@
+{
+  "name": "Different days for each time",
+  "description": "Adds Strong mums on Mondays and Wednesdays at 6am but Fridays at 5pm: each time has its own days.",
+  "steps": [
+    {
+      "click": "Add a class to Strength"
+    },
+    {
+      "type": "Strong mums",
+      "into": "Name"
+    },
+    {
+      "click": "Wednesday",
+      "pause": 500
+    },
+    {
+      "click": "Add a time"
+    },
+    {
+      "click": "Friday",
+      "nth": 2,
+      "pause": 500
+    },
+    {
+      "click": "Monday",
+      "nth": 2,
+      "pause": 500
+    },
+    {
+      "click": "Wednesday",
+      "nth": 2,
+      "pause": 500
+    },
+    {
+      "type": "17:00",
+      "into": "Starts",
+      "nth": 2,
+      "pause": 1400
+    },
+    {
+      "click": "Add class",
+      "in": "Strong mums",
+      "pause": 1200
+    },
+    {
+      "click": "Calendar",
+      "pause": 1800
+    },
+    {
+      "scroll": "Strong mums 5:00 pm",
+      "pause": 1000
+    }
+  ],
+  "video": {
+    "seconds": 21.4,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-17T21:22:18.185Z",
+    "flow": "7e860b7e1eb2518f86b1508d5ba7d9959a263c283ce6998ad397abc32d99a686",
+    "files": {
+      "mockups/gym/classes-changes/set-up-a-class-click-through.html": "381062f668d93a96746e70d776a9c2199174a09e9d6fc98794163b01415a758c",
+      "mockups/gym/classes-changes/set-up-a-class-click-through.js": "2731b4a6837c7bdd21cd14c57f82732973d9490d3828875703e86d7b7b07f4d7"
+    }
+  }
+}

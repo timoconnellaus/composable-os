@@ -91,6 +91,17 @@ export type BookingsOperations = {
   "x.bookings.markAll": { kind: "mutation" } & Io<typeof markAll>;
   "x.bookings.move": { kind: "mutation" } & Io<typeof move>;
   "x.bookings.cancelClass": { kind: "mutation" } & Io<typeof cancelClass>;
+  // Staff: who coaches, and one class's coach changed (the host tells who it concerns).
+  "record.list": {
+    kind: "query";
+    input: { object: string; filter?: unknown; sort?: unknown; limit?: number };
+    output: { items: { id: string; values: Record<string, unknown> }[] };
+  };
+  "record.update": {
+    kind: "mutation";
+    input: { object: string; id: string; values: Record<string, unknown> };
+    output: { id: string; values: Record<string, unknown> };
+  };
   // The member's own check-in code and PIN (stage 51 step 3, ADR 0783): the platform's, in the
   // shapes packages/core gives them. me.code is a write (it makes the sign-in's code the first
   // time), so the client calls it as a mutation; useMyCode reads it as a query.
@@ -384,6 +395,8 @@ export const BOOKINGS_HOOKS_CALL = {
   useMarkAll: ["x.bookings.markAll"],
   useMove: ["x.bookings.move"],
   useCancelClass: ["x.bookings.cancelClass"],
+  useCoaches: ["record.list"],
+  useChangeClass: ["record.update"],
   useMyCode: ["me.code"],
   useSetPin: ["me.pin.set"],
 } as const;
@@ -518,6 +531,21 @@ function allBookingsHooks(
     /** A person on the staff: cancel a class and its bookings (an AI's call waits for one). */
     useCancelClass() {
       return useMutation(api.mutation("x.bookings.cancelClass"));
+    },
+    /** Staff: the coaches who take classes now. */
+    useCoaches() {
+      return useQuery(
+        api.query("record.list", {
+          object: "bookings.staffmember",
+          filter: { field: "active", op: "eq", value: true },
+          sort: { field: "name", direction: "asc" },
+          limit: 200,
+        }),
+      );
+    },
+    /** Staff: change one dated class (its coach), `{ object: "bookings.class", id, values }`. */
+    useChangeClass() {
+      return useMutation(api.mutation("record.update"));
     },
     /**
      * The signed-in member's check-in code (and a code for each child linked to them), read again

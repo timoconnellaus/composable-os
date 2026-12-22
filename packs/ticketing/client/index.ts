@@ -124,13 +124,19 @@ export function eventCurrency(event: EventOnSale): string | null {
   return event.ticketTypes.find((type) => type.currency)?.currency ?? null;
 }
 
+/** An amount typed with thousands in groups of three: 1,250 or 12,345,678.50. */
+const THOUSANDS = /^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/;
+
 /**
- * An amount a buyer typed (`120`, `120.50`) in the minor unit of `currency`, or null when it is
+ * An amount a buyer typed (`120`, `120.50`, `1,250`) in the minor unit of `currency`, or null when it is
  * not one. The host decides whether it may be charged (at least the set minimum, at most the
  * balance).
  */
 export function minorFromInput(text: string, currency: string | null = null): number | null {
-  const value = Number(text.trim().replace(",", "."));
+  const typed = text.trim();
+  // Commas in groups of three are thousands ("1,250" is 1250, never 1.25); one comma that is not
+  // such a group is a decimal comma ("12,50"). The forms pack reads a typed number the same way.
+  const value = Number(THOUSANDS.test(typed) ? typed.replaceAll(",", "") : typed.replace(",", "."));
   return Number.isFinite(value) && value > 0
     ? Math.round(value * 10 ** currencyDigits(currency))
     : null;

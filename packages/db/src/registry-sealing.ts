@@ -16,9 +16,9 @@
 // whoever can write the registry can seal (see ADR 0616, "Who can write the registry").
 // packages/core and the packs never name it (`registry-unreachable`), nor do the app's and the
 // runner's sources (`secrets-unreachable`). Nothing here logs a value or puts one in an error.
+import { base64url } from "./digest.ts";
 import { type ClientEnvironmentName, type ClientId, validateClientId } from "./registry.ts";
 import {
-  base64url,
   HOST_KEY_BYTES,
   hostKeyBytes,
   keyPairOf,
