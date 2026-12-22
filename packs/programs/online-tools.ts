@@ -293,12 +293,12 @@ export const onlineStartWaiting = defineTool({
         started.push({ assignmentId: out.assignmentId, personId, startDate: out.startDate });
       } catch (error) {
         // Not given (the program unpublished since, a person removed): they wait as they did,
-        // and the rest of the list goes on.
+        // and the rest of the list goes on. Nothing was given, so a later start is from its own day.
         await ctx.ops.call("record.update", {
           object: ASSIGNMENT,
           id: entry.id,
           from: "starting",
-          values: { state: "waiting", claimedOn: null },
+          values: { state: "waiting", claimedOn: null, startingFrom: null },
         });
         waiting += 1;
         notStarted.push({

@@ -287,9 +287,9 @@ describe("starting the people who waited, when two runs meet or one cannot be gi
     expect(out.started).toEqual([]);
     expect(out.waiting).toBe(1);
     expect(out.notStarted).toMatchObject([{ personId: "per_ada", programId: "rec_peak" }]);
-    expect(live(host).map((a) => [a.state, a.waitingOn, a.waitingName])).toEqual([
-      ["waiting", "own", "Competition"],
-    ]);
+    expect(
+      live(host).map((a) => [a.state, a.waitingOn, a.waitingName, a.startingFrom ?? null]),
+    ).toEqual([["waiting", "own", "Competition", null]]);
     expect(rows(host, "programs.session")).toEqual([]);
   });
 
