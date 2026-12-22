@@ -317,6 +317,13 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
       readFileSync(join(root, "packs/shop", file), "utf8"),
     ]),
   );
+  // And Stock (stage 105), which requires nothing, the same way, for its e2e spec.
+  const stockkeeping = Object.fromEntries(
+    ["index.ts", "tools.ts"].map((file) => [
+      file,
+      readFileSync(join(root, "packs/stockkeeping", file), "utf8"),
+    ]),
+  );
   // And Jobs (stage 39), which requires nothing, the same way, for its e2e specs (the customer's
   // approval and sign-off on the business's phone).
   const jobs = Object.fromEntries(
@@ -351,6 +358,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
     "knowledge",
     "shop",
     "jobs",
+    "stockkeeping",
   ];
   const chosenPacks = (process.env.COS_DEV_PACKS ?? "")
     .split(",")
@@ -391,6 +399,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
       { id: "forms", version: "0.1.0", optional: true, files: forms },
       { id: "knowledge", version: "0.1.0", optional: true, files: knowledge },
       { id: "shop", version: "0.1.0", optional: true, files: shop },
+      { id: "stockkeeping", version: "0.1.0", optional: true, files: stockkeeping },
       { id: "jobs", version: "0.1.0", optional: true, files: jobs },
     ].filter((extension) => asOrgExtension(extension.id)),
   });
