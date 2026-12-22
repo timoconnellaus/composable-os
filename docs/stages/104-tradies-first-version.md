@@ -343,8 +343,10 @@ Where the branch stands, for whoever builds next.
   1. The week's bar across a booking's days. The grouping is `dayBars`; the week grid
      (`blocks/ui-week`) has no bar, and the mock-up does not draw one, so it is drawn and agreed
      first.
-  2. Book for whole days in the Book sheet (mock-up 02, "Book two days for a bigger job"), over
-     `bookDays`. The sheet's view is generated from an older design with no days in it.
+  2. Look at the Book sheet in the app. It now offers crews and, as the time's last choice, whole
+     days (1 to 10 working days, 7 am to 3:30 pm until usual hours say otherwise), booked through
+     `bookDays`. It passes typecheck and the pack's tests but has not been opened in a browser.
+     Each crew's line does not yet say who is free on the days (mock-up 02 does).
   3. The "To arrange" screen over `visitsToArrange`, once step 4 says what was texted.
   4. A crew's page under Team, when step 8 builds Team's pages; crews are made in Jobs settings
      until then.
@@ -378,7 +380,7 @@ Written for each step when it is started, in its Status bullet's words and its t
 
 - **Step 6** — not built — needs: step 5, stage 39 step 6, stage 35 step 8 — The customer's link
 
-- **Step 7** — in progress — branch `timoconnellaus/tradies-build` — The schedule by crew. Built (ADR 1381): the crew and its members (`jobs.crewteam`, `jobs.crewmember`); `bookVisit` taking a crew; `bookDays` for whole days (one visit a day under one span, all or none); `visitsToArrange` (booked visits nobody is on, and open jobs at a site with no visit); the client's rows, columns and bars (`packs/jobs/client/crews.ts`); the week with a row a crew and the day with a column a crew (`blocks/jobs-schedule`), a whole day saying which day of its booking it is. Tests: `packs/jobs/test/crews.test.ts`, `apps/runner/test/jobs.test.ts`. Not built: one bar across a booking's days (needs a bar in the shared week grid, a screen for the owner to see); the "To arrange" screen over `visitsToArrange` (its drawn groups are by what was texted, so it waits for step 4); "Who is told" on Book and Move (waits for blanks a pack declares); crews following usual hours (step 8); dragging a visit
+- **Step 7** — in progress — branch `timoconnellaus/tradies-build` — The schedule by crew. Built (ADR 1381): the crew and its members (`jobs.crewteam`, `jobs.crewmember`); `bookVisit` taking a crew; `bookDays` for whole days (one visit a day under one span, all or none); `visitsToArrange` (booked visits nobody is on, and open jobs at a site with no visit); the client's rows, columns and bars (`packs/jobs/client/crews.ts`); the week with a row a crew and the day with a column a crew (`blocks/jobs-schedule`), a whole day saying which day of its booking it is; the Book sheet offering crews and whole days. Tests: `packs/jobs/test/crews.test.ts`, `apps/runner/test/jobs.test.ts`. Not built: one bar across a booking's days (needs a bar in the shared week grid, a screen for the owner to see); the "To arrange" screen over `visitsToArrange` (its drawn groups are by what was texted, so it waits for step 4); "Who is told" on Book and Move (waits for blanks a pack declares); crews following usual hours (step 8); dragging a visit
 
 - **Step 8** — not built — needs: the weekly hours editor on main — Usual hours
 
