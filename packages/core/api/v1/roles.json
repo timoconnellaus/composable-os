@@ -333,6 +333,7 @@
         "x.stockkeeping.places",
         "x.stockkeeping.startStocktake",
         "x.stockkeeping.stockAt",
+        "x.stockkeeping.stockList",
         "x.stockkeeping.stocktake",
         "x.stockkeeping.stocktakes",
         "x.stockkeeping.undoFinish"

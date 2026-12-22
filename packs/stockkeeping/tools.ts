@@ -484,6 +484,72 @@ export const myPlaces = defineTool({
   },
 });
 
+/** The most parts the stock list answers in one call. */
+export const STOCK_LIST_MAX = 1000;
+
+export const stockList = defineTool({
+  description:
+    "Every part in use with how many each stock place holds and the total, by name: the " +
+    "business's stock at a glance. With search, the parts whose name contains it. The numbers " +
+    "are the host's, from the stock ledger. Read-only.",
+  input: z.object({ search: z.string().trim().min(2).max(80).optional() }),
+  output: z.object({
+    places: z.array(z.object({ id: z.string(), name: z.string().nullable() })),
+    parts: z.array(
+      z.object({
+        partId: z.string(),
+        name: z.string().nullable(),
+        code: z.string().nullable(),
+        unit: z.string().nullable(),
+        total: z.number().describe("In all places"),
+        at: z
+          .array(z.object({ placeId: z.string(), onHand: z.number() }))
+          .describe("Each place that holds any, in the order of places"),
+      }),
+    ),
+    truncated: z.boolean().describe("There are more parts than one call answers: search"),
+  }),
+  risk: "read",
+  permission: COUNT,
+  async handler(input, ctx) {
+    const inUse: Filter = { field: "inUse", op: "neq", value: false };
+    const [everyPlace, found] = await Promise.all([
+      all(ctx, PLACE, inUse, 50),
+      all(
+        ctx,
+        PART,
+        input.search
+          ? { and: [inUse, { field: "name", op: "contains", value: input.search }] }
+          : inUse,
+        STOCK_LIST_MAX + 1,
+      ),
+    ]);
+    const sorted = everyPlace.map((p) => ({ id: p.id, name: text(p.values.name) })).sort(byName);
+    const levels = await Promise.all(sorted.map((place) => levelsAt(ctx, place.id)));
+    return {
+      places: sorted,
+      parts: found
+        .slice(0, STOCK_LIST_MAX)
+        .map((part) => {
+          const at = sorted.flatMap((place, i) => {
+            const onHand = levels[i]?.get(part.id) ?? 0;
+            return onHand ? [{ placeId: place.id, onHand }] : [];
+          });
+          return {
+            partId: part.id,
+            name: text(part.values.name),
+            code: text(part.values.code),
+            unit: text(part.values.unit),
+            total: at.reduce((sum, row) => sum + row.onHand, 0),
+            at,
+          };
+        })
+        .sort(byName),
+      truncated: found.length > STOCK_LIST_MAX,
+    };
+  },
+});
+
 export const places = defineTool({
   description:
     "The stock places in use (the warehouse, each van), by name: each with the stocktake of it " +

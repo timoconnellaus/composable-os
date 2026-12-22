@@ -27,6 +27,7 @@ import type {
   places,
   startStocktake,
   stockAt,
+  stockList,
   stocktake,
   stocktakes,
   undoFinish,
@@ -37,8 +38,32 @@ type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   output: z.output<T["output"]>;
 };
 
+/** What the host answers an opening stock or a correction with. */
+interface StockChanged {
+  object: string;
+  id: string;
+  movementId: string;
+  onHand: number;
+}
+
+/** The object whose stock the host keeps at each place. */
+export const PART_OBJECT = "stockkeeping.part";
+
 /** The operations this entry calls, as the generated client types them. */
 export type StockOperations = {
+  "x.stockkeeping.stockList": { kind: "query" } & Io<typeof stockList>;
+  // The host's own, a person's with stock:adjust: a part's first number at a place, and a
+  // correction of it afterwards.
+  "stock.opening": {
+    kind: "mutation";
+    input: { object: string; id: string; place: string; quantity: number };
+    output: StockChanged;
+  };
+  "stock.adjust": {
+    kind: "mutation";
+    input: { object: string; id: string; place: string; quantity: number; reason: string };
+    output: StockChanged;
+  };
   "x.stockkeeping.places": { kind: "query" } & Io<typeof places>;
   "x.stockkeeping.stockAt": { kind: "query" } & Io<typeof stockAt>;
   "x.stockkeeping.stocktakes": { kind: "query" } & Io<typeof stocktakes>;
@@ -57,6 +82,8 @@ type Name = keyof StockOperations & string;
 type In<N extends Name> = StockOperations[N]["input"];
 type Out<N extends Name> = StockOperations[N]["output"];
 
+export type StockList = Out<"x.stockkeeping.stockList">;
+export type StockListPart = StockList["parts"][number];
 export type StockPlace = Out<"x.stockkeeping.places">["places"][number];
 export type StocktakeRow = Out<"x.stockkeeping.stocktakes">["stocktakes"][number];
 export type StocktakeDetail = Out<"x.stockkeeping.stocktake">;
@@ -71,6 +98,29 @@ export type StockClient = PackClient<StockOperations>;
 
 const DAY = { weekday: "short", year: false } as const;
 const parts = (n: number) => `${n} ${n === 1 ? "part" : "parts"}`;
+
+/** A part's numbers by place: "Warehouse: 14 · Van 1: 3". Empty when no place holds any. */
+export function byPlaceWords(part: StockListPart, places: StockList["places"]): string {
+  const names = new Map(places.map((place) => [place.id, place.name ?? "Place"]));
+  return part.at.map((row) => `${names.get(row.placeId) ?? "Place"}: ${row.onHand}`).join(" · ");
+}
+
+/** A part's total: "19 in all places", or "None in stock". */
+export function totalWords(part: Pick<StockListPart, "total">): string {
+  return part.total ? `${part.total} in all places` : "None in stock";
+}
+
+/** What a place holds of a part, 0 when it holds none. */
+export function heldAt(part: StockListPart, placeId: string): number {
+  return part.at.find((row) => row.placeId === placeId)?.onHand ?? 0;
+}
+
+/** The host's reason for a refusal (`opening_exists`, `place_short`), when it gives one. */
+export function refusalReason(error: unknown): string | null {
+  const e = error as { details?: { reason?: unknown; details?: { reason?: unknown } } } | null;
+  const reason = e?.details?.reason ?? e?.details?.details?.reason;
+  return typeof reason === "string" ? reason : null;
+}
 
 /** A key for one count, made once where it is entered and sent again on a retry. */
 export function newCountId(): string {
@@ -204,6 +254,9 @@ export function refusalWords(error: unknown): string {
 // --- Hooks ---------------------------------------------------------------------------------------
 
 export const STOCK_HOOKS_CALL = {
+  useStockList: ["x.stockkeeping.stockList"],
+  useOpeningStock: ["stock.opening"],
+  useCorrectStock: ["stock.adjust"],
   usePlaces: ["x.stockkeeping.places"],
   useStockAt: ["x.stockkeeping.stockAt"],
   useStocktakes: ["x.stockkeeping.stocktakes"],
@@ -233,6 +286,18 @@ export function createStockHooks<C extends ClientHolding>(
 function allStockHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, api: StockClient) {
   const { useQuery, useMutation } = react;
   return {
+    /** Every part with each place's number and the total. */
+    useStockList(input: In<"x.stockkeeping.stockList"> = {}) {
+      return useQuery(api.query("x.stockkeeping.stockList", input));
+    },
+    /** A part's first number at a place (the host's; needs stock:adjust). */
+    useOpeningStock() {
+      return useMutation(api.mutation("stock.opening"));
+    },
+    /** A correction of a part's number at a place, with why (the host's; needs stock:adjust). */
+    useCorrectStock() {
+      return useMutation(api.mutation("stock.adjust"));
+    },
     /** The places in use, each with its open stocktake and when it was last counted. */
     usePlaces(enabled = true) {
       return useQuery({ ...api.query("x.stockkeeping.places", {}), enabled });

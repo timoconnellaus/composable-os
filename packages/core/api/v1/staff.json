@@ -152910,6 +152910,7 @@
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
+        "x.stockkeeping.stockList",
         "x.stockkeeping.stocktake",
         "x.stockkeeping.stocktakes"
       ],
@@ -153084,6 +153085,7 @@
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
+        "x.stockkeeping.stockList",
         "x.stockkeeping.stocktake",
         "x.stockkeeping.stocktakes"
       ],
@@ -153389,6 +153391,7 @@
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
+        "x.stockkeeping.stockList",
         "x.stockkeeping.stocktake",
         "x.stockkeeping.stocktakes"
       ],
@@ -153999,6 +154002,7 @@
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
+        "x.stockkeeping.stockList",
         "x.stockkeeping.stocktake",
         "x.stockkeeping.stocktakes"
       ],
@@ -154112,6 +154116,127 @@
           "place",
           "parts",
           "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "stockkeeping"
+    },
+    {
+      "name": "x.stockkeeping.stockList",
+      "description": "Every part in use with how many each stock place holds and the total, by name: the business's stock at a glance. With search, the parts whose name contains it. The numbers are the host's, from the stock ledger. Read-only. (Extension tool from Stock 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "partId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "total": {
+                  "type": "number",
+                  "description": "In all places"
+                },
+                "at": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "placeId": {
+                        "type": "string"
+                      },
+                      "onHand": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "placeId",
+                      "onHand"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Each place that holds any, in the order of places"
+                }
+              },
+              "required": [
+                "partId",
+                "name",
+                "code",
+                "unit",
+                "total",
+                "at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "There are more parts than one call answers: search"
+          }
+        },
+        "required": [
+          "places",
+          "parts",
+          "truncated"
         ],
         "additionalProperties": false
       },
@@ -154613,6 +154738,7 @@
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
+        "x.stockkeeping.stockList",
         "x.stockkeeping.stocktake",
         "x.stockkeeping.stocktakes"
       ],

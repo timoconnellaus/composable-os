@@ -215,6 +215,37 @@ describe("a place's stock", () => {
     expect(places[1]?.lastFinishedAt).not.toBeNull();
   });
 
+  it("lists every part with each place's number and the total", async () => {
+    const list = await host.runTool<{
+      places: { id: string }[];
+      parts: { partId: string; total: number; at: { placeId: string; onHand: number }[] }[];
+    }>("stockList", {});
+    expect(list.places.map((p) => p.id)).toEqual([VAN, WAREHOUSE]);
+    expect(list.parts.map((p) => [p.partId, p.total, p.at])).toEqual([
+      [
+        HOSE,
+        16,
+        [
+          { placeId: VAN, onHand: 6 },
+          { placeId: WAREHOUSE, onHand: 10 },
+        ],
+      ],
+      [
+        TAPE,
+        6,
+        [
+          { placeId: VAN, onHand: 2 },
+          { placeId: WAREHOUSE, onHand: 4 },
+        ],
+      ],
+      [TRAP, 0, []],
+    ]);
+    const found = await host.runTool<{ parts: { partId: string }[] }>("stockList", {
+      search: "PTFE",
+    });
+    expect(found.parts.map((p) => p.partId)).toEqual([TAPE]);
+  });
+
   it("finds a part the place holds none of by its name", async () => {
     const found = await host.runTool<{ parts: { partId: string; onHand: number }[] }>("stockAt", {
       placeId: VAN,

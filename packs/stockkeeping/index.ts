@@ -32,6 +32,7 @@ import {
   places,
   startStocktake,
   stockAt,
+  stockList,
   stocktake,
   stocktakes,
   undoFinish,
@@ -298,6 +299,14 @@ export default defineExtension({
   },
   // Staff screens in the product's admin (ADR 0660).
   screens: {
+    stock: {
+      label: "Stock",
+      block: "stockkeeping-stock",
+      export: "Stock",
+      width: "standard",
+      place: { key: "stock", order: 5 },
+      opens: ["stockList"],
+    },
     stocktakes: {
       label: "Stocktakes",
       block: "stockkeeping-stocktakes",
@@ -309,6 +318,7 @@ export default defineExtension({
   },
   tools: {
     places,
+    stockList,
     stockAt,
     stocktakes,
     stocktake,

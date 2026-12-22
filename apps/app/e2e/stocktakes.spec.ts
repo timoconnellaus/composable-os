@@ -1,4 +1,5 @@
-// Stock's Stocktakes screen (stage 105 step 3), one test for the journey: the office starts a
+// Stock's screens (stage 105 step 3), one test for the journey: the office records a part's
+// opening stock in a van on the Stock screen and corrects it, then starts a
 // stocktake of a van from the admin's navigation, counts its two parts (one short), finds a part
 // the van held none of, sees the differences, finishes, and the van's stock is what was counted;
 // then undoes the finish and the van is back to what was recorded. Every name here is invented.
@@ -32,7 +33,9 @@ async function op<T>(
 
 const PART = "stockkeeping.part";
 
-test("the office counts a van, finishes the stocktake and undoes it", async ({ page }) => {
+test("the office records stock in a van, counts it, finishes the stocktake and undoes it", async ({
+  page,
+}) => {
   test.setTimeout(180_000);
   const installed = await op<{ status?: number; code?: string }>(
     page.request,
@@ -53,12 +56,6 @@ test("the office counts a van, finishes the stocktake and undoes it", async ({ p
   const trapId = await create(PART, { name: trap });
   await op(page.request, "stock.opening", {
     object: PART,
-    id: hoseId,
-    place: placeId,
-    quantity: 6,
-  });
-  await op(page.request, "stock.opening", {
-    object: PART,
     id: tapeId,
     place: placeId,
     quantity: 2,
@@ -71,9 +68,29 @@ test("the office counts a van, finishes the stocktake and undoes it", async ({ p
       })
     ).places?.find((p) => p.place === placeId)?.onHand ?? 0;
 
+  // The hose's opening stock in the van, recorded on the Stock screen; then corrected, with why.
+  await openScreen(page, "stock", "Stock");
+  const sheet = page.locator('[data-slot="item-sheet"]');
+  const screen = page.locator("[data-screen]");
+  await page.getByRole("textbox", { name: "Find a part" }).fill(hose);
+  await page.getByRole("button", { name: `Open ${hose}` }).click();
+  await sheet.getByRole("button", { name: `Change ${van}` }).click();
+  await sheet.getByRole("textbox").fill("7");
+  await sheet.getByRole("button", { name: `Save 7 in ${van}` }).click();
+  await expect(screen.getByText(`${van}: 7`).filter({ visible: true })).toBeVisible();
+  expect(await held(hoseId)).toBe(7);
+  await sheet.getByRole("button", { name: `Change ${van}` }).click();
+  await sheet.getByRole("textbox", { name: `How many are in ${van}` }).fill("6");
+  await sheet.getByRole("button", { name: `Save 6 in ${van}` }).click();
+  await expect(sheet.getByText("Say why the number changed")).toBeVisible();
+  await sheet.getByRole("textbox", { name: "Why it changed" }).fill("Counted wrong the first time");
+  await sheet.getByRole("button", { name: `Save 6 in ${van}` }).click();
+  await expect(screen.getByText(`${van}: 6`).filter({ visible: true })).toBeVisible();
+  expect(await held(hoseId)).toBe(6);
+  await page.keyboard.press("Escape");
+
   await openScreen(page, "stock", "Stocktakes");
   await page.getByRole("button", { name: "New stocktake" }).first().click();
-  const sheet = page.locator('[data-slot="item-sheet"]');
   await sheet.getByText(van, { exact: true }).click();
   await sheet.getByRole("button", { name: `Start counting ${van}` }).click();
 

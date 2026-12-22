@@ -124,3 +124,41 @@ export const stocktake: Out<"x.stockkeeping.stocktake"> = {
   over: 0,
   undoUntil: null,
 };
+
+const allPlaces = [
+  { id: "rec_van1", name: "Van 1" },
+  { id: "rec_van2", name: "Van 2" },
+  { id: "rec_warehouse", name: "Warehouse" },
+];
+const part = (
+  partId: string,
+  name: string,
+  numbers: [number, number, number],
+  unit: string | null = null,
+): Out<"x.stockkeeping.stockList">["parts"][number] => {
+  const at = allPlaces.flatMap((place, i) =>
+    numbers[i] ? [{ placeId: place.id, onHand: numbers[i] as number }] : [],
+  );
+  return {
+    partId,
+    name,
+    code: null,
+    unit,
+    total: at.reduce((sum, row) => sum + row.onHand, 0),
+    at,
+  };
+};
+
+export const stockList: Out<"x.stockkeeping.stockList"> = {
+  places: allPlaces,
+  parts: [
+    part("basin", "Basin mixer, chrome", [1, 1, 4]),
+    part("cartridge", "Ceramic disc cartridge 35 mm", [3, 0, 14]),
+    part("tube15", "Copper tube 15 mm, 3 m", [4, 3, 24], "Lengths"),
+    part("hwu", "Electric hot water unit 250 L", [0, 0, 2]),
+    part("hose450", "Flexi hose 450 mm", [5, 1, 8]),
+    part("tape", "PTFE tape", [6, 9, 40], "Rolls"),
+    part("trap", "PVC trap 50 mm", [0, 0, 0]),
+  ],
+  truncated: false,
+};
