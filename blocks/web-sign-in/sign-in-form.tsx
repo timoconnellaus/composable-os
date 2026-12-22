@@ -3,7 +3,7 @@
 // template's src/host.ts serves them) and says what happened.
 import { type FormEvent, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 
 async function post(path: string, body: unknown): Promise<boolean> {
@@ -41,27 +41,25 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
   }
 
   return (
-    <form onSubmit={submit} className="grid max-w-sm gap-4">
-      <Field className="gap-2">
+    <Form onSubmit={submit} className="grid max-w-sm gap-4">
+      <Field need="required" missing="Add your email" className="gap-2">
         <FieldLabel htmlFor="sign-in-email">Email</FieldLabel>
         <Input
           id="sign-in-email"
           type="email"
           autoComplete="email"
-          required
           value={email}
           disabled={sent}
           onChange={(e) => setEmail(e.target.value)}
         />
       </Field>
       {sent ? (
-        <Field className="gap-2">
+        <Field need="required" missing="Enter the code we emailed you" className="gap-2">
           <FieldLabel htmlFor="sign-in-code">The code we emailed you</FieldLabel>
           <Input
             id="sign-in-code"
             inputMode="numeric"
             autoComplete="one-time-code"
-            required
             value={code}
             onChange={(e) => setCode(e.target.value)}
           />
@@ -71,6 +69,6 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
         {sent ? "Sign in" : "Email me a code"}
       </Button>
       {error ? <FieldError>{error}</FieldError> : null}
-    </form>
+    </Form>
   );
 }

@@ -115,8 +115,7 @@ const CONTEXT_KEYS = {
   widgetCache: "runtime",
   updater: "runtime",
   vectors: "runtime",
-  aiAdmin: "runtime",
-  // The raw AI binding (refused whole) beside settings and secrets (strings, which cannot act).
+  // Settings and secrets (strings, which cannot act).
   aiEnv: "runtime",
   events: "runtime",
   automationHost: "runtime",
@@ -166,8 +165,7 @@ const RUNTIMES = {
   judge: { label: "the judge (an AI model)", reads: ["isOn"] },
   updater: { label: "the updater", reads: ["listReleases", "manifest", "secretsSet"] },
   vectors: { label: "the search index", reads: ["query", "getVector"] },
-  aiAdmin: { label: "the AI settings", reads: ["status", "usage"] },
-  aiEnv: { label: "the AI binding", reads: [] },
+  aiEnv: { label: "the AI settings", reads: [] },
   events: { label: "the automation events queue", reads: [] },
   automationHost: { label: "automation runs", reads: [] },
   buildPreview: { label: "the builder's preview copy", reads: [] },

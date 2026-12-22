@@ -2,8 +2,6 @@
 // A small extension with one automation per trigger type and behaviour the engine tests need
 // (ADR 0130). It does not depend on Deals.
 
-import { introspectWorkflow } from "cloudflare:test";
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type AutomationQueueMessage,
@@ -11,6 +9,7 @@ import {
   invokeByName,
   memoryEventSink,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { dispatchAutomationMessages } from "../src/automations/dispatch.ts";
 import { automationHost } from "../src/automations/host.ts";
 import { rawSql } from "./database.ts";
@@ -163,26 +162,7 @@ export function dispatch(messages: AutomationQueueMessage[]) {
   return dispatchAutomationMessages(env, messages);
 }
 
-/** Runs every Workflow instance created inside `fn` to completion (sleeps disabled). */
-export async function runWorkflows<T>(
-  fn: () => Promise<T>,
-  options: {
-    status?: "complete" | "errored";
-    modify?: Parameters<Awaited<ReturnType<typeof introspectWorkflow>>["modifyAll"]>[0];
-  } = {},
-): Promise<T> {
-  await using introspector = await introspectWorkflow(env.AUTOMATION_WORKFLOW);
-  await introspector.modifyAll(async (m) => {
-    await m.disableSleeps();
-    await m.disableRetryDelays();
-    if (options.modify) await options.modify(m);
-  });
-  const result = await fn();
-  for (const instance of await introspector.get()) {
-    await instance.waitForStatus(options.status ?? "complete");
-  }
-  return result;
-}
+export { runWorkflows } from "./jobs.ts";
 
 export async function tasksOn(recordId: string): Promise<string[]> {
   const results = await rawSql.all<{ title: string }>(

@@ -43,18 +43,14 @@ const KEYS: [string, string, string, string] = [
   `s66e-${crypto.randomUUID()}-${crypto.randomUUID()}`,
 ];
 
-const GATEWAY_TOKEN = `s66e-gateway-token-${crypto.randomUUID()}`;
+const AWS_SECRET = `s66eAwsSecret${crypto.randomUUID().replace(/-/g, "")}`;
 
 const env = {
   AI_KEY_OPENAI: KEYS[0],
   AI_KEY_CUSTOM: KEYS[1],
   AI_KEY_GOOGLE: KEYS[2],
   TYPESAFE_API_KEY: KEYS[3],
-  AI_CUSTOMER_GATEWAY: JSON.stringify({
-    accountId: "0123456789abcdef0123456789abcdef",
-    gatewayId: "s66e-gateway",
-    token: GATEWAY_TOKEN,
-  }),
+  AWS_SECRET_ACCESS_KEY: AWS_SECRET,
   // Not credentials: never collected.
   AI_PROVIDERS: "openai,google",
   COS_PRODUCT_LABEL: "Composable OS",
@@ -63,14 +59,14 @@ const env = {
 describe("the provider-text redactor", () => {
   it("finds every credential of an env, the ones nested in its JSON values included", () => {
     const found = credentialsOf(env);
-    for (const key of [...KEYS, GATEWAY_TOKEN]) expect(found, key).toContain(key);
+    for (const key of [...KEYS, AWS_SECRET]) expect(found, key).toContain(key);
     expect(found).not.toContain("openai,google");
     expect(found).not.toContain("Composable OS");
   });
 
   it("never lets any form of any credential through", () => {
     const redact = redactorForEnv(env);
-    for (const key of [...KEYS, GATEWAY_TOKEN]) {
+    for (const key of [...KEYS, AWS_SECRET]) {
       for (const [form, text] of Object.entries(encodings(key))) {
         const out = redact(`The provider said: ${text} (status 401)`);
         expect(out, `${form} of ${key}`).not.toContain(text);
@@ -85,11 +81,11 @@ describe("the provider-text redactor", () => {
       `Authorization: Basic ${b64(`user:${KEYS[1]}`)}`,
       `https://api.example/v1?key=${encodeURIComponent(KEYS[2])}&alt=json`,
       `{"error":{"message":"bad key ${JSON.stringify(KEYS[1]).slice(1, -1).replace(/\//g, "\\/")}"}}`,
-      `cf-aig-authorization: ${GATEWAY_TOKEN}`,
+      `aws_secret_access_key = ${AWS_SECRET}`,
     ];
     for (const line of echoed) {
       const out = redact(line);
-      for (const key of [...KEYS, GATEWAY_TOKEN]) {
+      for (const key of [...KEYS, AWS_SECRET]) {
         for (const text of Object.values(encodings(key))) expect(out, line).not.toContain(text);
       }
     }
@@ -165,7 +161,7 @@ describe("the provider-text redactor", () => {
     expect(redact("Authorization: Basic dXNlcjpwYXNzd29yZA==")).toBe("Authorization: Basic …");
   });
 
-  it("collects *_KEY and *_PASSWORD names, never public ones, and only the gateway's token", () => {
+  it("collects *_KEY and *_PASSWORD names, never public ones, and not an id", () => {
     const secret = "s66e-Ab3dEf6hIj9kLm2n";
     const found = credentialsOf({
       SOME_SERVICE_KEY: `${secret}1`,
@@ -175,15 +171,12 @@ describe("the provider-text redactor", () => {
       COS_SUPPORT_PUBLIC_KEY: `${secret}5`,
       TURNSTILE_SITE_KEY: `${secret}6`,
       STREAM_SIGNING_KEY_ID: `${secret}7`,
-      AI_CUSTOMER_GATEWAY: JSON.stringify({
-        accountId: "a".repeat(32),
-        gatewayId: "production",
-        token: `${secret}8`,
-      }),
+      AWS_SECRET_ACCESS_KEY: `${secret}8`,
+      AWS_ACCESS_KEY_ID: "production",
     });
     expect(found.sort()).toEqual([1, 2, 3, 4, 8].map((n) => `${secret}${n}`).sort());
     const redact = redactorFor(found);
-    expect(redact("gateway production is down")).toBe("gateway production is down");
+    expect(redact("key production is out of date")).toBe("key production is out of date");
   });
 
   it("grows linearly on large adversarial text: twice the text, under three times the time", () => {

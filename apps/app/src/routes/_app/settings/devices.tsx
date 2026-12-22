@@ -15,7 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
   Select,
@@ -33,6 +33,7 @@ import { formatDateTime } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/devices")({
+  staticData: { pageWidth: "narrow" },
   component: DevicesPage,
 });
 
@@ -63,7 +64,6 @@ function DevicesPage() {
   return (
     <PageLayout
       title="Devices"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description="The business's own tablets, each enrolled by an admin for one use. A desk signing tablet holds no sign-in: a member signs on it in a session someone on the staff starts."
       actions={
@@ -318,8 +318,8 @@ function EnrolDialog({ deskUrl, onClose }: { deskUrl: string | null; onClose: ()
             </DialogFooter>
           </div>
         ) : (
-          <form onSubmit={submit} className="grid gap-3">
-            <Field className="grid gap-1">
+          <Form onSubmit={submit} className="grid gap-3">
+            <Field need="required" missing="Add a name" className="grid gap-1">
               <FieldLabel htmlFor="device-name">Name</FieldLabel>
               <Input
                 id="device-name"
@@ -334,11 +334,11 @@ function EnrolDialog({ deskUrl, onClose }: { deskUrl: string | null; onClose: ()
               <Button type="button" variant="outline" onClick={onClose}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={!name.trim() || enrol.isPending}>
+              <Button type="submit" disabled={enrol.isPending}>
                 Enrol
               </Button>
             </DialogFooter>
-          </form>
+          </Form>
         )}
       </DialogContent>
     </Dialog>

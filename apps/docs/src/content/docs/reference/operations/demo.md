@@ -43,7 +43,7 @@ Remove a demo dataset: every record it made (and nothing else), newest first, th
 
 ## demo.status
 
-The demo dataset this client can load (its product's demo, such as the demo gym; none for a product without one) and how far it has got: none, loading (steps done of the total) or loaded, with how many records it made, and any other product's demo still loaded here (to clear). Also whether this client may load one: never on a live client, and only with confirm on a client that already holds more than a handful of people, and whether a load's paid parts go through a pretend payment provider (connected by the demo when none is) or are skipped (a real one is connected). Read-only.
+The demo dataset this client can load (its product's demo, such as the demo gym; none for a product without one) and how far it has got: none, loading (steps done of the total) or loaded, with how many records it made, and any other product's demo still loaded here (to clear). Also whether this client may load one: never on a live client, and only with confirm on a client that already holds more than a handful of people, and whether a load's paid parts go through a pretend payment provider (connected by the demo when none is and the host has one) or are skipped (a real one is connected, or the host has no pretend one). Read-only.
 
 |  |  |
 | --- | --- |

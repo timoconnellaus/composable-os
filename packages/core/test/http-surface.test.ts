@@ -119,6 +119,18 @@ describe("the route", () => {
 });
 
 describe("the body", () => {
+  /**
+   * A POST to the fixture's operation with a streamed body. Node's `Request` takes a stream only
+   * with `duplex: "half"` (stage 68 step 2; workerd needed none), which workers-types do not name.
+   */
+  const post = (headers: Record<string, string>, body: ReadableStream<Uint8Array>) =>
+    new Request(`${ORIGIN}/api/v1/op/fixture.whoAmI`, {
+      method: "POST",
+      headers,
+      body,
+      duplex: "half",
+    } as RequestInit);
+
   /** A chunked body with no content-length, counting how much of it was pulled. */
   function endless(chunk: number, chunks: number) {
     let pulled = 0;
@@ -135,11 +147,7 @@ describe("the body", () => {
   it("is read as a stream and abandoned once it passes the limit", async () => {
     const stream = endless(64 * 1024, 1000); // 64 MB on offer
     const response = await surface.handle(
-      new Request(`${ORIGIN}/api/v1/op/fixture.whoAmI`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: stream.body,
-      }),
+      post({ "content-type": "application/json" }, stream.body),
     );
     expect(await said(response)).toEqual({
       status: 413,
@@ -152,11 +160,7 @@ describe("the body", () => {
   it("a declared length over the limit is refused before reading", async () => {
     const stream = endless(1024, 10);
     const response = await surface.handle(
-      new Request(`${ORIGIN}/api/v1/op/fixture.whoAmI`, {
-        method: "POST",
-        headers: { "content-type": "application/json", "content-length": "5000000" },
-        body: stream.body,
-      }),
+      post({ "content-type": "application/json", "content-length": "5000000" }, stream.body),
     );
     expect(response?.status).toBe(413);
   });
@@ -169,13 +173,7 @@ describe("the body", () => {
         controller.close();
       },
     });
-    const response = await surface.handle(
-      new Request(`${ORIGIN}/api/v1/op/fixture.whoAmI`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body,
-      }),
-    );
+    const response = await surface.handle(post({ "content-type": "application/json" }, body));
     expect(await said(response)).toEqual({ status: 200, body: { data: { kind: "public" } } });
   });
 });

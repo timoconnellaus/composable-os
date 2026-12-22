@@ -58,7 +58,6 @@ export {
 } from "./agreements/documents.ts";
 export { runAgreementRetention } from "./agreements/retention.ts";
 export { runAgreementsDue } from "./agreements/schedule.ts";
-export * from "./ai/admin.ts";
 export * from "./ai/cache-review.ts";
 export * from "./ai/embedding.ts";
 export * from "./ai/hybrid.ts";
@@ -66,7 +65,6 @@ export * from "./ai/redact.ts";
 export * from "./ai/summaries.ts";
 export * from "./ai/usage.ts";
 export * from "./ai/vectors.ts";
-export * from "./ai/workers-ai-rest.ts";
 export * from "./allowance/index.ts";
 export {
   assertSpenderDeletable,
@@ -89,6 +87,7 @@ export * from "./assistant/grants.ts";
 export * from "./assistant/history.ts";
 export * from "./assistant/loop.ts";
 export * from "./assistant/memory.ts";
+export * from "./assistant/message-store.ts";
 export * from "./assistant/orchestrator.ts";
 export * from "./assistant/producers.ts";
 export * from "./assistant/prompt.ts";
@@ -103,7 +102,6 @@ export * from "./automations/cron.ts";
 export * from "./automations/events.ts";
 export * from "./automations/integration-source.ts";
 export * from "./automations/moments.ts";
-export * from "./automations/outbox.ts";
 export * from "./automations/records.ts";
 export * from "./automations/registry.ts";
 export * from "./automations/sample.ts";
@@ -120,6 +118,7 @@ export * from "./build/monthly-limit.ts";
 export * from "./build/preview.ts";
 export * from "./build/reverse.ts";
 export * from "./build/tools.ts";
+export * from "./caller-address.ts";
 export * from "./capacity/claimants.ts";
 export * from "./capacity/holds.ts";
 export * from "./capacity/index.ts";
@@ -130,6 +129,7 @@ export {
   setDeployedTestEnvironment,
 } from "./carried-clock.ts";
 export * from "./client-scope.ts";
+export * from "./code-mode-lease.ts";
 // Consent to be contacted (stage 30 step 5, ADR 0675): the seam Journeys, the inbox and Reviews use.
 export * from "./contact/index.ts";
 export {
@@ -249,6 +249,7 @@ export * from "./list.ts";
 // Live updates (stage 83, ADR 1030): topics, tickets and who still stands.
 export * from "./live/index.ts";
 export * from "./log.ts";
+export * from "./mcp-oauth-store.ts";
 export * from "./models.ts";
 export * from "./notifications/channels.ts";
 export * from "./notifications/delivery.ts";
@@ -281,7 +282,6 @@ export * from "./operations/count.ts";
 export * from "./operations/customer.ts";
 export * from "./operations/dashboard.ts";
 export * from "./operations/duplicate.ts";
-export * from "./operations/enrichment.ts";
 export * from "./operations/export.ts";
 export * from "./operations/extension.ts";
 export * from "./operations/extension-authoring.ts";
@@ -444,7 +444,6 @@ export {
   MEDIA_MAX_BYTES,
   MEDIA_PREFIX,
   MEDIA_WIDTHS,
-  type MediaResizer,
   type MediaStore,
   mediaDimensions,
   servedWidth,
@@ -474,6 +473,12 @@ export * from "./recurring/bookkeeping.ts";
 export * from "./recurring/index.ts";
 export * from "./registry.ts";
 export * from "./relative.ts";
+export {
+  type OutsideService,
+  outsideServices,
+  type ResidencyInput,
+  STORED_IN,
+} from "./residency.ts";
 export * from "./retention.ts";
 export * from "./routine-mail/host-kinds.ts";
 export * from "./routine-mail/host-send.ts";

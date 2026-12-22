@@ -8,7 +8,8 @@ export interface Principal {
   roles: string[];
 }
 
-export type IdentityProviderKind = "better-auth" | "cloudflare-access";
+/** The one adapter: the host's own sign-in (stage 71 deleted the other). */
+export type IdentityProviderKind = "better-auth";
 
 /**
  * A deploy-time identity adapter (ADR 0008). It turns a request into a Principal, or null when the
@@ -20,7 +21,7 @@ export interface IdentityProvider {
   resolve(request: Request): Promise<Principal | null>;
   /**
    * Serves the provider's own HTTP routes (Better Auth's `/api/auth/*`). Returns null when the
-   * request is not one of them. Providers whose login happens elsewhere (Access) have none.
+   * request is not one of them. A provider whose login happens elsewhere has none.
    */
   handle?(request: Request): Promise<Response | null>;
   /** Where the UI sends the user to sign in, or null when sign-in happens before the app. */

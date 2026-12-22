@@ -16,10 +16,9 @@ export interface PrincipalLike {
 
 /**
  * Finds the `core_user` row for a Principal: by id (Better Auth users), then by email
- * (case-insensitive). Cloudflare Access users have no row until their first request; one is
- * created then (`usr_` id, role member, or admin when they are the first user). A pending staff
- * invite for the address (ADR 0455) is accepted then, and the row gets its role, pack role and
- * grants instead: under Access, Access decides who gets in and the invite what they hold.
+ * (case-insensitive). A principal with no row yet gets one on its first request (`usr_` id,
+ * role member, or admin when they are the first user). A pending staff invite for the address
+ * (ADR 0455) is accepted then, and the row gets its role, pack role and grants instead.
  */
 export async function resolveActingUser(db: CrmDb, principal: PrincipalLike): Promise<ActingUser> {
   const email = principal.email.trim().toLowerCase();

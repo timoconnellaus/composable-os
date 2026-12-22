@@ -1,9 +1,20 @@
-// Where record embeddings live (ADR 0154): Vectorize in a deployment, an in-memory store in tests
-// and local development (Vectorize has no local simulation). Vector ids are `<object>:<id>`, or a
-// hash when that would pass Vectorize's 64-byte id limit; metadata carries the object type (a
-// Vectorize metadata index, so queries can filter by object) and the record id.
+// Where record embeddings live (ADR 0154, stage 71 step 3): `core_vectors` in the client's own
+// schema, through pgvector (`pgvectorStore`, migration 1760), and an in-memory store in tests and
+// local development with the stand-in models. Vector ids are `<object>:<id>`, or a hash past 64
+// bytes, as they always were; each row carries its object and record id, so a query filters by
+// object in SQL.
+//
+// The table is in the client's schema, so a client's vectors are reached only through its own
+// handle (one schema per client, ADR 1310 decision 11), and erase, export and the box's backups
+// cover them with the rest of its rows.
 
+import type { CrmDb } from "@composable-os/db";
+import type { CompiledQuery } from "kysely";
+import { sql } from "kysely";
 import { sha256Hex } from "../digest.ts";
+
+/** The most matches one query returns. */
+export const MAX_VECTOR_MATCHES = 50;
 
 export interface VectorMetadata {
   object: string;
@@ -12,6 +23,7 @@ export interface VectorMetadata {
 
 export interface VectorMatch {
   vectorId: string;
+  /** Cosine similarity: higher is nearer, 1 the same direction. */
   score: number;
   object: string;
   id: string;
@@ -20,80 +32,110 @@ export interface VectorMatch {
 export interface VectorStore {
   upsert(vectors: { id: string; values: number[]; metadata: VectorMetadata }[]): Promise<void>;
   deleteByIds(ids: string[]): Promise<void>;
-  /** Nearest neighbours, best first. `objects` filters by object type. */
+  /** Nearest neighbours, best first, at most 50. `objects` filters by object type. */
   query(vector: number[], options: { topK: number; objects?: string[] }): Promise<VectorMatch[]>;
   /** A stored vector, for "similar records" without re-embedding. */
   getVector(id: string): Promise<number[] | null>;
-}
-
-/** The Vectorize binding, as far as we use it (structural, so tests need no real binding). */
-export interface VectorizeLike {
-  upsert(
-    vectors: { id: string; values: number[]; metadata?: Record<string, unknown> }[],
-  ): Promise<unknown>;
-  deleteByIds(ids: string[]): Promise<unknown>;
-  query(
-    vector: number[],
-    options?: { topK?: number; returnMetadata?: "none" | "indexed" | "all"; filter?: unknown },
-  ): Promise<{ matches: { id: string; score: number; metadata?: Record<string, unknown> }[] }>;
-  getByIds(
-    ids: string[],
-  ): Promise<{ id: string; values: number[] | Float32Array | Float64Array }[]>;
+  /**
+   * A store in the client's own database also gives its writes as statements, so a caller puts
+   * them in the same unit of work as its own (the embedding drain: a vector and its bookkeeping
+   * row are written, or deleted, together).
+   */
+  statements?: {
+    upsert(vectors: { id: string; values: number[]; metadata: VectorMetadata }[]): CompiledQuery[];
+    deleteByIds(ids: string[]): CompiledQuery[];
+  };
 }
 
 const encoder = new TextEncoder();
 
-/** The Vectorize id of a record: `<object>:<id>`, or `h:<sha-256 prefix>` past 64 bytes. */
+/** A record's vector id: `<object>:<id>`, or `h:<sha-256 prefix>` past 64 bytes. */
 export async function vectorId(object: string, id: string): Promise<string> {
   const plain = `${object}:${id}`;
   if (encoder.encode(plain).length <= 64) return plain;
   return `h:${(await sha256Hex(plain)).slice(0, 48)}`;
 }
 
-const UPSERT_BATCH = 1000; // Vectorize's per-call limit from Workers
-const DELETE_BATCH = 1000;
+/** pgvector's text form of a vector: `[0.1,0.2,…]`. Refuses a value that is not a finite number. */
+function vectorText(values: readonly number[]): string {
+  for (const v of values) {
+    if (typeof v !== "number" || !Number.isFinite(v)) {
+      throw new Error("A vector holds only finite numbers");
+    }
+  }
+  return `[${values.join(",")}]`;
+}
 
 /**
- * Vectorize. Queries ask for `indexed` metadata (the object type is a metadata index) with topK
- * at most 50 (Vectorize's limit when metadata is returned).
+ * `core_vectors` through pgvector, over the client's handle. A query filters by object in SQL
+ * and orders by cosine distance, so the planner chooses an exact scan of the object's rows or the
+ * HNSW index (the stage 71 spike); the score is the cosine similarity.
  */
-export function vectorizeStore(index: VectorizeLike): VectorStore {
+export function pgvectorStore(db: CrmDb): VectorStore {
+  const upsertStatements = (
+    vectors: { id: string; values: number[]; metadata: VectorMetadata }[],
+  ): CompiledQuery[] => {
+    if (!vectors.length) return [];
+    // One JSON parameter for the whole batch.
+    const rows = JSON.stringify(
+      vectors.map((v) => [v.id, v.metadata.object, v.metadata.id, vectorText(v.values)]),
+    );
+    return [
+      sql`INSERT INTO core_vectors (vector_id, object_type, record_id, embedding)
+        SELECT j.value ->> 0, j.value ->> 1, j.value ->> 2, CAST(j.value ->> 3 AS vector)
+        FROM jsonb_array_elements(CAST(${rows} AS jsonb)) AS j(value)
+        ON CONFLICT (vector_id) DO UPDATE SET object_type = excluded.object_type,
+          record_id = excluded.record_id, embedding = excluded.embedding`.compile(db.query),
+    ];
+  };
+  const deleteStatements = (ids: string[]): CompiledQuery[] =>
+    ids.length
+      ? [
+          sql`DELETE FROM core_vectors WHERE vector_id IN
+            (SELECT jsonb_array_elements_text(CAST(${JSON.stringify(ids)} AS jsonb)))`.compile(
+            db.query,
+          ),
+        ]
+      : [];
   return {
+    statements: { upsert: upsertStatements, deleteByIds: deleteStatements },
     async upsert(vectors) {
-      for (let i = 0; i < vectors.length; i += UPSERT_BATCH) {
-        await index.upsert(
-          vectors.slice(i, i + UPSERT_BATCH).map((v) => ({ ...v, metadata: { ...v.metadata } })),
-        );
-      }
+      const statements = upsertStatements(vectors);
+      if (statements.length) await db.batch(statements);
     },
     async deleteByIds(ids) {
-      for (let i = 0; i < ids.length; i += DELETE_BATCH) {
-        await index.deleteByIds(ids.slice(i, i + DELETE_BATCH));
-      }
+      const statements = deleteStatements(ids);
+      if (statements.length) await db.batch(statements);
     },
     async query(vector, { topK, objects }) {
-      const filter =
-        objects?.length === 1
-          ? { object: { $eq: objects[0] } }
-          : objects?.length
-            ? { object: { $in: objects } }
-            : undefined;
-      const result = await index.query(vector, {
-        topK: Math.min(topK, 50),
-        returnMetadata: "all",
-        ...(filter ? { filter } : {}),
-      });
-      return result.matches.flatMap((m) => {
-        const object = m.metadata?.object;
-        const id = m.metadata?.id;
-        return typeof object === "string" && typeof id === "string"
-          ? [{ vectorId: m.id, score: m.score, object, id }]
-          : [];
-      });
+      const limit = Math.max(0, Math.min(Math.floor(topK), MAX_VECTOR_MATCHES));
+      if (!limit) return [];
+      const target = vectorText(vector);
+      const filter = objects?.length
+        ? sql`WHERE object_type IN (SELECT jsonb_array_elements_text(CAST(${JSON.stringify(objects)} AS jsonb)))`
+        : sql``;
+      const { rows } = await sql<{
+        vector_id: string;
+        object_type: string;
+        record_id: string;
+        distance: number | string;
+      }>`SELECT vector_id, object_type, record_id,
+          embedding <=> CAST(${target} AS vector) AS distance
+        FROM core_vectors ${filter}
+        ORDER BY embedding <=> CAST(${target} AS vector), vector_id
+        LIMIT ${limit}`.execute(db.query);
+      return rows.map((row) => ({
+        vectorId: row.vector_id,
+        score: 1 - Number(row.distance),
+        object: row.object_type,
+        id: row.record_id,
+      }));
     },
     async getVector(id) {
-      const [found] = await index.getByIds([id]);
-      return found ? Array.from(found.values) : null;
+      const { rows } = await sql<{ embedding: string }>`SELECT CAST(embedding AS text) AS embedding
+        FROM core_vectors WHERE vector_id = ${id}`.execute(db.query);
+      const text = rows[0]?.embedding;
+      return text ? (JSON.parse(text) as number[]) : null;
     },
   };
 }
@@ -117,7 +159,7 @@ export interface MemoryVectorStore extends VectorStore {
   ids(): string[];
 }
 
-/** An exact, in-memory store: tests and local development only. */
+/** An exact, in-memory store: tests and local development with the stand-in models only. */
 export function memoryVectorStore(): MemoryVectorStore {
   const vectors = new Map<string, { values: number[]; metadata: VectorMetadata }>();
   return {
@@ -141,7 +183,7 @@ export function memoryVectorStore(): MemoryVectorStore {
           id: v.metadata.id,
         }))
         .sort((a, b) => b.score - a.score || a.vectorId.localeCompare(b.vectorId))
-        .slice(0, topK);
+        .slice(0, Math.min(topK, MAX_VECTOR_MATCHES));
     },
     async getVector(id) {
       return vectors.get(id)?.values ?? null;

@@ -209,7 +209,7 @@ export interface McpCaller {
   build?: BuilderCalls;
 }
 
-/** How the builder's MCP server records a change (BuilderAgent, `build.change`). */
+/** How the builder's MCP server records a change (the builder chat, `build.change`). */
 export interface BuilderCalls {
   change(
     operation: string,

@@ -72,7 +72,6 @@ import {
   Undo2Icon,
 } from "lucide-react";
 import {
-  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
@@ -1247,12 +1246,10 @@ export function ProgramPage({
     </DropdownMenu>
   );
 
-  const page = { "--page-max": "100%" } as CSSProperties;
   return (
     <TooltipProvider delayDuration={300}>
       <div
         ref={root}
-        style={page}
         // Full screen (stage 100): the program is all there is to look at while it is written.
         className={cn(
           "fixed inset-0 z-40 flex min-w-0 flex-col overflow-y-auto bg-background [overflow-anchor:none]",

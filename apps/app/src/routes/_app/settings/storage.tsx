@@ -29,7 +29,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Textarea } from "@composable-os/ui/components/textarea";
@@ -41,7 +41,10 @@ import { PageLayout, SaveBar } from "#/components/layout/page-layout";
 import { formatDate, formatDateTime } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
-export const Route = createFileRoute("/_app/settings/storage")({ component: StoragePage });
+export const Route = createFileRoute("/_app/settings/storage")({
+  staticData: { pageWidth: "narrow" },
+  component: StoragePage,
+});
 
 const TABLE_LABELS: Record<string, string> = {
   core_person: "People",
@@ -94,7 +97,6 @@ function StoragePage() {
   return (
     <PageLayout
       title="Storage"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description="How full the database is, and how long history is kept."
       footer={
@@ -456,21 +458,31 @@ function EraseRequestsCard() {
               them. Their account stays closed.
             </DialogDescription>
           </DialogHeader>
-          <FieldLabel htmlFor="erase-decline-reason">Reason</FieldLabel>
-          <Textarea
-            id="erase-decline-reason"
-            value={reason}
-            maxLength={2000}
-            onChange={(event) => setReason(event.target.value)}
-          />
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setDeclining(null)}>
-              Cancel
-            </Button>
-            <Button onClick={() => void onDecline()} disabled={!reason.trim() || decline.isPending}>
-              {decline.isPending ? "Declining…" : "Decline and email"}
-            </Button>
-          </DialogFooter>
+          <Form
+            className="grid gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void onDecline();
+            }}
+          >
+            <Field need="required" missing="Add the reason the data must be kept">
+              <FieldLabel htmlFor="erase-decline-reason">Reason</FieldLabel>
+              <Textarea
+                id="erase-decline-reason"
+                value={reason}
+                maxLength={2000}
+                onChange={(event) => setReason(event.target.value)}
+              />
+            </Field>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setDeclining(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={decline.isPending}>
+                {decline.isPending ? "Declining…" : "Decline and email"}
+              </Button>
+            </DialogFooter>
+          </Form>
         </DialogContent>
       </Dialog>
     </Card>

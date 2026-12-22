@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Field, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { useQueryClient } from "@tanstack/react-query";
@@ -24,6 +24,7 @@ import { callOp } from "#/lib/operations";
 import { errorMessage, invalidateOps, preloadOp, useOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/dashboards/")({
+  staticData: { pageWidth: "narrow" },
   // The list, read on hover (in the browser): the page opens with it (ADR 1250).
   loader: ({ context }) => preloadOp(context.queryClient, "dashboard.list", {}),
   component: DashboardsPage,
@@ -35,7 +36,6 @@ function DashboardsPage() {
   return (
     <PageLayout
       title="Dashboards"
-      width="lg"
       count={
         <PageCount value={list.data?.items.length} isPending={list.isPending} noun="dashboards" />
       }
@@ -118,13 +118,13 @@ function CreateDashboardDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-sm">
-        <form onSubmit={submit} className="grid gap-4">
+        <Form onSubmit={submit} className="grid gap-4">
           <DialogHeader>
             <DialogTitle>New dashboard</DialogTitle>
           </DialogHeader>
-          <Field className="grid gap-1.5">
+          <Field need="required" missing="Add a title" className="grid gap-1.5">
             <FieldLabel htmlFor="dashboard-title">Title</FieldLabel>
-            <Input id="dashboard-title" name="title" required maxLength={200} autoFocus />
+            <Input id="dashboard-title" name="title" maxLength={200} autoFocus />
           </Field>
           <FieldLabel className="flex items-center gap-2 font-normal">
             <Checkbox checked={shared} onCheckedChange={(c) => setShared(c === true)} />
@@ -135,7 +135,7 @@ function CreateDashboardDialog({ onClose }: { onClose: () => void }) {
               Create
             </Button>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

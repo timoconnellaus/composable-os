@@ -14,3 +14,9 @@ External side effects are the riskiest thing AI-written code can do. Cloudflare 
 ## Consequences
 - New integrations need code review and a release. Accepted for safety.
 - Risk: the interface is shaped around Gadgets and agents. The stage-6 interview checks the fit for CRM automations.
+
+## Amended 2026-12-15 (stage 73 step 9, ADR 1314)
+
+Integrations are still gatekeepers, but a gatekeeper is no longer a Worker on Cloudflare OS's
+interface: each is a module of the connections process on our own interface, and the vendored
+interface, kit and the gatekeepers no product used are deleted ([ADR 1314](1314-connections-on-aws-as-built.md)).

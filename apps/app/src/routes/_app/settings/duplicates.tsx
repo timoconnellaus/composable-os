@@ -9,7 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import { Field, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { useQueryClient } from "@tanstack/react-query";
@@ -23,6 +23,7 @@ import { callOp } from "#/lib/operations";
 import { errorMessage, invalidateOps, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/duplicates")({
+  staticData: { pageWidth: "narrow" },
   component: DuplicateSettingsPage,
 });
 
@@ -34,7 +35,6 @@ function DuplicateSettingsPage() {
   return (
     <PageLayout
       title="Duplicates"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description="The scan that looks for duplicates, and what counts as a match."
     >
@@ -147,8 +147,8 @@ function PhoneCard() {
         {limit === undefined ? (
           <Skeleton className="h-10" />
         ) : (
-          <form onSubmit={onSubmit} className="flex items-end gap-2" key={limit}>
-            <Field className="grid gap-2">
+          <Form onSubmit={onSubmit} className="flex items-end gap-2" key={limit}>
+            <Field need="required" missing="Add a number of people" className="grid gap-2">
               <FieldLabel htmlFor="phone-share-limit">People per number</FieldLabel>
               <Input
                 id="phone-share-limit"
@@ -156,7 +156,6 @@ function PhoneCard() {
                 type="number"
                 min={1}
                 max={50}
-                required
                 defaultValue={limit}
                 className="max-w-28"
               />
@@ -164,7 +163,7 @@ function PhoneCard() {
             <Button type="submit" variant="outline" disabled={update.isPending}>
               {update.isPending ? "Saving…" : "Save"}
             </Button>
-          </form>
+          </Form>
         )}
       </CardContent>
     </Card>

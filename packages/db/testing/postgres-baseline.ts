@@ -6,16 +6,11 @@
 // stage 67 step 5).
 import pg from "pg";
 import { assertSchemaName, EXTENSIONS_SCHEMA } from "../src/postgres.ts";
-import {
-  baselineFrom,
-  migrationStatements,
-  migrationsFrom,
-  type PostgresBaseline,
-  schemaVersionOf,
-} from "../src/postgres-files.ts";
+import { baselineFrom, migrationsFrom, type PostgresBaseline } from "../src/postgres-files.ts";
 import {
   baselineMigrationName,
   POSTGRES_MIGRATIONS_TABLE_SQL,
+  type PostgresMigration,
 } from "../src/postgres-migrations.ts";
 import { dropQueryReaderStatements, queryReaderStatements } from "../src/query-sql.ts";
 
@@ -56,20 +51,14 @@ export const baseline = (): PostgresBaseline => {
 /** Every statement of the baseline, in the order it applies. */
 export const baselineStatements = (): string[] => [...baseline().statements];
 
-/** The migrations after the baseline (`postgres/migrations/`), in the order they apply. */
-export const migrations = (): { name: string; queries: string[] }[] => migrationsFrom(byName);
-
-/** The schema version of a schema made from the baseline and every migration after it. */
-export const schemaVersion = (): number => schemaVersionOf(baseline(), migrations());
-
 /**
- * Every statement of the baseline and of the migrations after it, in the order they apply: the
- * schema the code expects (`types.tsv` describes its columns), without the `core_migrations` rows.
+ * The migrations after the baseline (`postgres/migrations/NNNN_name.sql`), in name order, as
+ * `migrateClientSchema` applies them: what a test's schema has on top of the baseline, as a
+ * client's schema has once the release's migrations are applied. The one reading of the files for
+ * every test schema (`buildSchema`, baseline.test.ts, the two-client fixtures); dev's schema reads
+ * them with the same `migrationsFrom` (scripts/dev-postgres.mjs).
  */
-export const schemaStatements = (): string[] => [
-  ...baseline().statements,
-  ...migrations().flatMap((m) => m.queries),
-];
+export const migrationFiles = (): PostgresMigration[] => migrationsFrom(byName);
 
 /**
  * How many of the baseline's statements one transaction of `buildSchema` applies. A transaction
@@ -82,8 +71,9 @@ export const STATEMENTS_PER_TRANSACTION = 40;
 
 /**
  * Makes `schema` (it must not exist) and builds the whole baseline in it: tables, seed rows,
- * search, views and triggers, then the migrations after it, `core_migrations` with the baseline
- * and each migration recorded, and `core_meta`'s schema version as the migration runner leaves it.
+ * search, views and triggers, `core_migrations` with the baseline recorded, then every migration
+ * after it (`migrationFiles`), each recorded, and `core_meta`'s schema version as the migration
+ * runner leaves it.
  *
  * For tests: a schema only its own test file uses, so the build needs neither the client's lock nor
  * one transaction (a failed build leaves a half-built schema, which the file's `dropSchema` drops).
@@ -117,8 +107,10 @@ export async function buildSchema(
       ...baselineStatements(),
       POSTGRES_MIGRATIONS_TABLE_SQL,
       `INSERT INTO core_migrations (name) VALUES ('${baselineMigrationName(baseline().version)}')`,
-      // And the files after it, recorded as the runner records them (`migrateClientSchema`).
-      ...migrationStatements(migrations()),
+      ...migrationFiles().flatMap((migration) => [
+        ...migration.queries,
+        `INSERT INTO core_migrations (name) VALUES ('${migration.name.replaceAll("'", "''")}')`,
+      ]),
     ];
     if (options.schemaVersion !== undefined) {
       all.push(

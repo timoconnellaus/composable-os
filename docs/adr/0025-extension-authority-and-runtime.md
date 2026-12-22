@@ -52,3 +52,12 @@ is the caller's or the data's doing (`invalid_input`, `not_found`, `conflict`, `
 would let any caller, the public included, quarantine a pack by asking for what is not there
 (`CALLER_ERRORS` in `apps/runner/src/executor/executor.ts`). A run that ends in one does not
 reset the counter either. Automation runs are unchanged.
+
+## Amended 2026-12-15 (stage 69 step 9, [ADR 1315](1315-pack-and-extension-code-in-lambda-as-built.md)): where the code runs
+The authority model is unchanged: the `extension:<id>` principal, the declared host modules, no
+static fast path for shipped packs, the gate, run history and quarantine. What enforces "no
+network" changed. Code no longer runs under Worker Loader with `globalOutbound: null`: it runs in
+the client's own Lambda function, in subnets with no route out and no name resolution, and its one
+path is the door of the host process that invoked it, with a token for that run alone. Every run
+is a new process, so no run sees what another left. Code Mode needs a per-user lease row in
+Postgres where it needed a `CodeModeGate` Durable Object.

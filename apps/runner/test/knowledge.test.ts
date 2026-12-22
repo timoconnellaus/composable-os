@@ -11,7 +11,7 @@
 // manage, never a member or the assistant; the assistant drafts, and its publish is a request; the
 // public reads a help page as published and never a procedure; the review date follows the last
 // publish; and the day's reminder is sent once.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type ExtensionHost,
@@ -22,6 +22,7 @@ import {
   refreshSchemaRegistry,
   runAckDue,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runDateRelative } from "../src/automations/schedule.ts";
 import { runWorkflows, setPreset } from "./automation-fixture.ts";

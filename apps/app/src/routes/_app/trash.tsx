@@ -35,7 +35,10 @@ import { updateCached } from "#/lib/optimistic";
 import { errorMessage, invalidateAfterWrite, useInfiniteOp } from "#/lib/query";
 import { useUserLabel } from "#/lib/users-adapter";
 
-export const Route = createFileRoute("/_app/trash")({ component: TrashPage });
+export const Route = createFileRoute("/_app/trash")({
+  staticData: { pageWidth: "narrow" },
+  component: TrashPage,
+});
 
 type TrashObject = NonNullable<CoreInput<"trash.list">["object"]>;
 
@@ -130,7 +133,6 @@ function TrashPage() {
   return (
     <PageLayout
       title="Trash"
-      width="lg"
       count={
         <PageCount
           value={trash.isSuccess ? items.length : undefined}

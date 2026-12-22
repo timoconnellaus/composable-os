@@ -43,7 +43,6 @@ import {
 } from "#/components/automations/record-automations";
 import { EmptyState } from "#/components/empty-state";
 import { ExtensionFieldsCards } from "#/components/fields/fields-card";
-import { useEnrichAction } from "#/components/integrations/enrich-action";
 import { useMergeAction } from "#/components/merge/merge-action";
 import { faviconUrl } from "#/components/organisations/config";
 import { OrganisationDetailsCard } from "#/components/organisations/organisation-details-card";
@@ -79,6 +78,7 @@ import { callOp, OperationCallError } from "#/lib/operations";
 import { errorMessage, opKey, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/organisations/$id")({
+  staticData: { pageWidth: "standard" },
   // A tab key (`people`), or a value from before named tabs, which opens the tab holding it.
   validateSearch: (search: Record<string, unknown>): { tab?: string } =>
     isRecordTabValue(search.tab) ? { tab: search.tab } : {},
@@ -351,7 +351,6 @@ function OrganisationRecord({
 function OrganisationActions({ id, name }: { id: string; name: string }) {
   const [deleting, setDeleting] = useState(false);
   const merge = useMergeAction("organisation", id);
-  const enrich = useEnrichAction("organisation", id);
   const remove = useOpMutation("organisation.delete");
   const restore = useOpMutation("organisation.restore", { invalidates: ["affiliation."] });
 
@@ -381,7 +380,6 @@ function OrganisationActions({ id, name }: { id: string; name: string }) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {enrich.item}
           {merge.item}
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
@@ -391,7 +389,6 @@ function OrganisationActions({ id, name }: { id: string; name: string }) {
         </DropdownMenuContent>
       </DropdownMenu>
       {merge.dialog}
-      {enrich.dialog}
       <AlertDialog open={deleting} onOpenChange={setDeleting}>
         <AlertDialogContent>
           <AlertDialogHeader>

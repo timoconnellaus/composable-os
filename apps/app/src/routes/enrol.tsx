@@ -1,10 +1,13 @@
 // Enrolling the business's tablet (stage 51 step 1, ADR 0780), on the desk origin only: an admin
 // enrolled a device in Settings, Devices and was given a code; typed here, this browser becomes
 // that device. The host sets its credential in a cookie this page never sees (HttpOnly).
+
 import { NetworkError } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
+import { pageWidthClass } from "@composable-os/ui/components/page-layout";
+import { cn } from "@composable-os/ui/lib/utils";
 import { createFileRoute } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { deskCall, deskRule } from "#/lib/desk-api";
@@ -43,7 +46,7 @@ function EnrolPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-md flex-col gap-6 p-6 sm:p-10">
+    <main className={cn(pageWidthClass("narrow"), "flex min-h-svh flex-col gap-6 p-4 sm:p-10")}>
       {enrolled ? (
         <section className="grid gap-3" aria-live="polite">
           <h1 className="text-2xl font-semibold">This device is enrolled as {enrolled}</h1>
@@ -53,7 +56,7 @@ function EnrolPage() {
           </a>
         </section>
       ) : (
-        <form onSubmit={submit} className="grid gap-4" aria-labelledby="enrol-heading">
+        <Form onSubmit={submit} className="grid gap-4" aria-labelledby="enrol-heading">
           <h1 id="enrol-heading" className="text-2xl font-semibold">
             Enrol this device
           </h1>
@@ -61,7 +64,7 @@ function EnrolPage() {
             Type the enrolment code an admin was given in Settings, Devices. It works once, for 10
             minutes.
           </p>
-          <Field className="grid gap-2">
+          <Field need="required" missing="Enter the enrolment code" className="grid gap-2">
             <FieldLabel htmlFor="enrol-code">Enrolment code</FieldLabel>
             <Input
               id="enrol-code"
@@ -77,10 +80,10 @@ function EnrolPage() {
             />
             {error && <FieldError id="enrol-code-error">{error}</FieldError>}
           </Field>
-          <Button type="submit" size="lg" disabled={busy || code.trim().length < 4}>
+          <Button type="submit" size="lg" disabled={busy}>
             {busy ? "Checking…" : "Enrol"}
           </Button>
-        </form>
+        </Form>
       )}
     </main>
   );

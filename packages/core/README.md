@@ -35,8 +35,8 @@ src/
                        (x.<ext>.<tool> operations), host.ts (the ExtensionHost port the runner
                        implements), shipped.ts (boot install of shipped extensions),
                        proposal.ts (per-file diff and host-computed impact of a proposal)
-  models.ts            model roles → Workers AI defaults (ADR 0009, minimal: summarise,
-                       extract, classify and build)
+  models.ts            model roles → the registry's defaults (ADR 0009; ai/roles.ts holds
+                       the catalogue, Amazon Bedrock's models since stage 71)
   operation.ts         defineOperation, HandlerContext, RecordChange
   pipeline.ts          invokeOperation (the pipeline)
   invoke.ts            coreRegistry, invoke(name, input, ctx), CoreInput/CoreOutput types
@@ -145,7 +145,7 @@ src/
    `pageSchema(itemSchema.partial().required({ id: true }))` with `selectFields(...)`. Filterable
    and sortable fields come from the field registry; add fields there, not in the handler.
 
-7. **Tests** (`test/<object>.test.ts`, runs in workerd against a real Postgres, in a schema of the test file's own built from the baseline):
+7. **Tests** (`test/<object>.test.ts`, runs in Node against a real Postgres, in a database of the test file's own copied from the baseline's template):
    call `invoke("organisation.create", input, context(user))` from `test/helpers.ts`, and check the
    result, the audit diffs (`auditChanges(id)`), timeline posts (`timeline("organisation", id)`),
    viewer refusal and conflicts. `test/registry.test.ts` already fails if a definition is

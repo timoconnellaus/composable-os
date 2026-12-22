@@ -17,12 +17,13 @@
 //
 // Exported as `@composable-os/db/postgres-fleet`, never from `@composable-os/db`.
 import { CompiledQuery } from "kysely";
-import type { PoolClient } from "pg";
+import type { Pool, PoolClient } from "pg";
 import pg from "pg";
 import type { CrmDb } from "./handle.ts";
 import {
   assertSchemaName,
   createPostgresCrmDb,
+  createPostgresPool,
   type PostgresConnection,
   prepareDatabase,
 } from "./postgres.ts";
@@ -131,6 +132,25 @@ export function useHyperdriveConnection(
   connection: PostgresConnection,
 ): void {
   connections.set(binding, connection);
+}
+
+/**
+ * The Node host's database (stage 68 step 7): one pool per process, in place of Hyperdrive, and
+ * the binding the code reads (`HYPERDRIVE`, the name stage 67 gave it) resolving to it, so every
+ * handle made over the binding takes its connections from the pool. `max` is the pool's size, a
+ * setting (stage 70 sets it for the box). `close` ends the pool's connections, at shutdown.
+ */
+export function pooledDatabase(
+  connectionString: string,
+  options: { max?: number } = {},
+): { binding: HyperdriveLike; pool: Pool; close: () => Promise<void> } {
+  const pool = createPostgresPool(connectionString, {
+    ...(options.max === undefined ? {} : { max: options.max }),
+    onError: (error) => console.warn(`a Postgres connection ended: ${error.message}`),
+  });
+  const binding: HyperdriveLike = Object.freeze({ connectionString });
+  connections.set(binding, pool);
+  return { binding, pool, close: () => pool.end() };
 }
 
 /**

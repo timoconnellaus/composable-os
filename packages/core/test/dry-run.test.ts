@@ -196,7 +196,8 @@ const usesReads = defineOperation({
   mcp: { expose: false },
   async handler(input, ctx) {
     if (input.binding) {
-      await (ctx.aiEnv?.AI as { run(): Promise<unknown> } | undefined)?.run();
+      // biome-ignore lint/suspicious/noExplicitAny: a runtime smuggled into the AI env, for the test.
+      await ((ctx.aiEnv as any)?.AI as { run(): Promise<unknown> } | undefined)?.run();
       return null;
     }
     // Awaiting a runtime must not call its `then`.

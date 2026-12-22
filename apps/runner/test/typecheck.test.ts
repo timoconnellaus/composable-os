@@ -1,7 +1,7 @@
 // The in-Worker type check of extension source (src/extensions/typecheck.ts), run in workerd:
 // directly (this test bundle imports the compiler), and as cos-runner runs it, in the checker's
-// Dynamic Worker (LOADER.get with a stable id, ADR 0043).
-import { env } from "cloudflare:workers";
+// Dynamic Worker (the Sandbox port's get with a stable id, ADR 0043).
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
 import { typecheck } from "../src/executor/build-cache.ts";
 import { MAX_TYPE_ISSUES, typecheckExtension } from "../src/extensions/typecheck.ts";
@@ -11,12 +11,12 @@ const deals = SHIPPED_EXTENSIONS.find((e) => e.id === "deals");
 if (!deals) throw new Error("the deals extension is not bundled");
 const files = deals.files;
 
-/** workerd's clock only moves across I/O, so a timer tick before and after brackets the call. */
+/** A timer tick before and after brackets the call (workerd's clock moved only across I/O). */
 async function timed<T>(run: () => T): Promise<[T, number]> {
-  await scheduler.wait(1);
+  await new Promise((resolve) => setTimeout(resolve, 1));
   const start = Date.now();
   const result = run();
-  await scheduler.wait(1);
+  await new Promise((resolve) => setTimeout(resolve, 1));
   return [result, Date.now() - start - 1];
 }
 
@@ -27,15 +27,15 @@ describe("the checker worker", () => {
       const result = await run();
       return [result, Date.now() - start];
     };
-    const [cold, coldMs] = await timedAsync(() => typecheck(env.LOADER, files));
+    const [cold, coldMs] = await timedAsync(() => typecheck(env.SANDBOX, files));
     expect(cold).toEqual([]);
     const warm: number[] = [];
     for (let i = 0; i < 3; i++) {
-      const [issues, ms] = await timedAsync(() => typecheck(env.LOADER, files));
+      const [issues, ms] = await timedAsync(() => typecheck(env.SANDBOX, files));
       expect(issues).toEqual([]);
       warm.push(ms);
     }
-    const bad = await typecheck(env.LOADER, { "index.ts": "const x: number = 'a';\n" });
+    const bad = await typecheck(env.SANDBOX, { "index.ts": "const x: number = 'a';\n" });
     expect(bad[0]?.message).toMatch(/TS2322/);
     console.log(
       `checker worker, deals: cold ${coldMs} ms (load the compiler + parse the declarations), warm ${warm.join(" / ")} ms`,

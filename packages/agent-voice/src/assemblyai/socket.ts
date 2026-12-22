@@ -1,5 +1,6 @@
-// Opening a provider's WebSocket from a Worker: `fetch` with an Upgrade header is the way to send
-// an Authorization header on a socket. The key never goes in a URL.
+// Opening a provider's WebSocket from the host's process (Node, stage 72 step 6): Node's WebSocket
+// takes request headers as an option, the way to send an Authorization header on a socket. The key
+// never goes in a URL.
 
 /** The part of a WebSocket the providers use, so tests can stand in for the far end. */
 export interface ProviderSocket {
@@ -15,13 +16,23 @@ export interface ProviderSocket {
 
 export type SocketOpener = (url: string, apiKey: string) => Promise<ProviderSocket>;
 
+/** Node's WebSocket constructor: the standard one, plus request headers (undici's option). */
+type HeaderedWebSocket = new (url: string, init: { headers: Record<string, string> }) => WebSocket;
+
 /** The default opener. `url` is `wss://…`; the error says only how the provider answered. */
-export const openProviderSocket: SocketOpener = async (url, apiKey) => {
-  const response = await fetch(url.replace(/^wss:/, "https:"), {
-    headers: { Upgrade: "websocket", Authorization: apiKey },
+export const openProviderSocket: SocketOpener = (url, apiKey) =>
+  new Promise((resolve, reject) => {
+    const Socket = globalThis.WebSocket as unknown as HeaderedWebSocket;
+    const socket = new Socket(url, { headers: { Authorization: apiKey } });
+    socket.binaryType = "arraybuffer";
+    const opened = () => {
+      socket.removeEventListener("error", failed);
+      resolve(socket as unknown as ProviderSocket);
+    };
+    const failed = () => {
+      socket.removeEventListener("open", opened);
+      reject(new Error("The speech provider refused the connection"));
+    };
+    socket.addEventListener("open", opened, { once: true });
+    socket.addEventListener("error", failed, { once: true });
   });
-  const socket = (response as Response & { webSocket?: WebSocket | null }).webSocket;
-  if (!socket) throw new Error(`The speech provider refused the connection (${response.status})`);
-  socket.accept();
-  return socket as unknown as ProviderSocket;
-};

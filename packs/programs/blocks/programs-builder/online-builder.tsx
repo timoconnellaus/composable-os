@@ -19,7 +19,7 @@ import {
   DialogTitle,
 } from "../ui-dialog/dialog.tsx";
 import { DropdownMenuItem, DropdownMenuSeparator } from "../ui-dropdown-menu/dropdown-menu.tsx";
-import { Field, FieldLabel, FieldNeed } from "../ui-field/field.tsx";
+import { Field, FieldLabel } from "../ui-field/field.tsx";
 import {
   Select,
   SelectContent,
@@ -134,9 +134,7 @@ export function OnlineSetup({
     set: (value: string) => void,
   ) => (
     <Field>
-      <FieldLabel>
-        {label} <FieldNeed need="optional" />
-      </FieldLabel>
+      <FieldLabel>{label}</FieldLabel>
       <Select value={value} onValueChange={set}>
         <SelectTrigger>
           <SelectValue />

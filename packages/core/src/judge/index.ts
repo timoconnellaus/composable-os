@@ -18,7 +18,7 @@ export * from "./types.ts";
 
 /** A hosted (SaaS) deployment: record-content placements stay off there (ADR 0232). */
 export const isHostedJudge = (env: JudgeEnv): boolean =>
-  Boolean(env.AI_PLATFORM_GATEWAY_ID?.trim());
+  env.JUDGE_HOSTED?.trim().toLowerCase() === "true";
 
 export interface JudgeForOptions {
   /**

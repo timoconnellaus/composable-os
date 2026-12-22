@@ -13,7 +13,7 @@ import { t } from "@composable-os/pack-programs/messages";
 import { ArrowLeftIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
-import { Field, FieldError, FieldLabel, FieldNeed } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { SalePage, SalePageStars } from "../ui-sale-page/sale-page.tsx";
 import {
@@ -213,12 +213,10 @@ function Editor({
         <div
           className={`min-w-0 flex-1 overflow-y-auto px-6 py-5 phone:px-4 ${side === "page" ? "phone:hidden" : ""}`}
         >
-          <div className="mx-auto flex max-w-xl flex-col gap-5">
+          <div className="flex max-w-xl flex-col gap-5">
             {problem ? <FieldError>{problem}</FieldError> : null}
-            <Field>
-              <FieldLabel htmlFor="sale-banner">
-                {t("gym.programs.sales.banner")} <FieldNeed need="optional" />
-              </FieldLabel>
+            <Field need="optional">
+              <FieldLabel htmlFor="sale-banner">{t("gym.programs.sales.banner")}</FieldLabel>
               <Select
                 value={words.cover ?? NONE}
                 onValueChange={(v) => set({ cover: v === NONE ? null : v })}
@@ -236,10 +234,8 @@ function Editor({
                 </SelectContent>
               </Select>
             </Field>
-            <Field>
-              <FieldLabel htmlFor="sale-summary">
-                {t("gym.programs.sales.summary")} <FieldNeed need="optional" />
-              </FieldLabel>
+            <Field need="optional">
+              <FieldLabel htmlFor="sale-summary">{t("gym.programs.sales.summary")}</FieldLabel>
               <Input
                 id="sale-summary"
                 maxLength={90}
@@ -247,10 +243,8 @@ function Editor({
                 onChange={(e) => set({ summary: e.target.value })}
               />
             </Field>
-            <Field>
-              <FieldLabel htmlFor="sale-who">
-                {t("gym.programs.sales.whoFor")} <FieldNeed need="optional" />
-              </FieldLabel>
+            <Field need="optional">
+              <FieldLabel htmlFor="sale-who">{t("gym.programs.sales.whoFor")}</FieldLabel>
               <Textarea
                 id="sale-who"
                 rows={2}
@@ -259,10 +253,8 @@ function Editor({
                 onChange={(e) => set({ whoFor: e.target.value })}
               />
             </Field>
-            <Field>
-              <FieldLabel htmlFor="sale-end">
-                {t("gym.programs.sales.byTheEnd")} <FieldNeed need="optional" />
-              </FieldLabel>
+            <Field need="optional">
+              <FieldLabel htmlFor="sale-end">{t("gym.programs.sales.byTheEnd")}</FieldLabel>
               <Textarea
                 id="sale-end"
                 rows={3}
@@ -272,9 +264,9 @@ function Editor({
               />
             </Field>
             <div className="grid grid-cols-[minmax(0,1fr)_12rem] gap-3 phone:grid-cols-1">
-              <Field>
+              <Field need="optional">
                 <FieldLabel htmlFor="sale-equipment">
-                  {t("gym.programs.sales.equipment")} <FieldNeed need="optional" />
+                  {t("gym.programs.sales.equipment")}
                 </FieldLabel>
                 <Input
                   id="sale-equipment"
@@ -283,10 +275,8 @@ function Editor({
                   onChange={(e) => set({ equipment: e.target.value })}
                 />
               </Field>
-              <Field>
-                <FieldLabel htmlFor="sale-minutes">
-                  {t("gym.programs.sales.minutes")} <FieldNeed need="optional" />
-                </FieldLabel>
+              <Field need="optional">
+                <FieldLabel htmlFor="sale-minutes">{t("gym.programs.sales.minutes")}</FieldLabel>
                 <Input
                   id="sale-minutes"
                   inputMode="numeric"
@@ -298,10 +288,8 @@ function Editor({
                 />
               </Field>
             </div>
-            <Field>
-              <FieldLabel htmlFor="sale-coach">
-                {t("gym.programs.sales.coach")} <FieldNeed need="optional" />
-              </FieldLabel>
+            <Field need="optional">
+              <FieldLabel htmlFor="sale-coach">{t("gym.programs.sales.coach")}</FieldLabel>
               <Input
                 id="sale-coach"
                 maxLength={120}
@@ -310,10 +298,8 @@ function Editor({
               />
             </Field>
             {words.coachName.trim() ? (
-              <Field>
-                <FieldLabel htmlFor="sale-about">
-                  {t("gym.programs.sales.coachAbout")} <FieldNeed need="optional" />
-                </FieldLabel>
+              <Field need="optional">
+                <FieldLabel htmlFor="sale-about">{t("gym.programs.sales.coachAbout")}</FieldLabel>
                 <Input
                   id="sale-about"
                   maxLength={120}
@@ -322,10 +308,8 @@ function Editor({
                 />
               </Field>
             ) : null}
-            <Field>
-              <FieldLabel htmlFor="sale-try">
-                {t("gym.programs.sales.try")} <FieldNeed need="optional" />
-              </FieldLabel>
+            <Field need="optional">
+              <FieldLabel htmlFor="sale-try">{t("gym.programs.sales.try")}</FieldLabel>
               <Select
                 value={words.preview ?? NONE}
                 onValueChange={(v) => set({ preview: v === NONE ? null : v })}

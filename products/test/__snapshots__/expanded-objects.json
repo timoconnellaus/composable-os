@@ -1054,6 +1054,9 @@
       ]
     ],
     "label": "Booking",
+    "live": [
+      "class"
+    ],
     "place": {
       "key": "bookings",
       "order": 32
@@ -1809,6 +1812,9 @@
       ]
     ],
     "label": "Appointment",
+    "live": [
+      "staffMember"
+    ],
     "occupies": {
       "after": {
         "field": "service.bufferAfter"
@@ -15836,6 +15842,9 @@
       ]
     ],
     "label": "Duty shift",
+    "live": [
+      "duty"
+    ],
     "place": {
       "key": "team",
       "order": 95

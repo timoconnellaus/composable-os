@@ -3,7 +3,7 @@
 // signs in to a new account linked to a new Person; with it off, or no plan on sale, the same
 // address gets the same answer and no code. Codes to such new addresses are also limited for the
 // whole host, and over that limit nothing is sent and the answer does not change.
-import { env } from "cloudflare:workers";
+
 import { createCustomerAuth, customerIdentity } from "@composable-os/auth";
 import {
   applyPlan,
@@ -13,6 +13,7 @@ import {
   planReconcile,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { manifestSchema } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { handleApi, handleCustomerAuth } from "../src/server/http/api.ts";

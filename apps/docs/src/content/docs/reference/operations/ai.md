@@ -69,58 +69,6 @@ No fields.
 | `estimates[].sampleSize` | number | yes |   |   |
 | `estimates[].updatedAt` | string | yes |   |   |
 
-## ai.connectGateway
-
-Hosted workspaces only (admins): connect the customer's own AI Gateway, so calls with their own provider keys go through it and they get its logs and spend. Takes the Cloudflare account id, the gateway id and, for an authenticated gateway, a token with AI Gateway Run. Stored as a secret on the workspace's Workers, never in the database. Platform AI never goes through it. Pass `disconnect` to remove it.
-
-|  |  |
-| --- | --- |
-| Permission | `settings:manage` |
-| Risk | `write` |
-| Audiences | `staff` |
-| Actors | `human` |
-| Also | not offered to MCP clients (`mcp.expose: false`) |
-
-### Input
-
-| Field | Type | Required | Limits | Description |
-| --- | --- | --- | --- | --- |
-| `disconnect` | boolean |   | default `false` |   |
-| `accountId` | string |   | pattern `^[a-f0-9]{32}$` |   |
-| `gatewayId` | string |   | pattern `^[a-z0-9][a-z0-9-_]{0,63}$` |   |
-| `token` | string |   | min length 8, max length 4096 |   |
-
-### Output
-
-| Field | Type | Required | Limits | Description |
-| --- | --- | --- | --- | --- |
-| `connected` | boolean | yes |   |   |
-| `gatewayId` | string or null | yes |   |   |
-
-## ai.deleteProviderKey
-
-Remove a provider's key (admins): deletes the Workers secret from cos-app and cos-runner, or forgets that the provider's key is held by AI Gateway (remove it there too).
-
-|  |  |
-| --- | --- |
-| Permission | `settings:manage` |
-| Risk | `write` |
-| Audiences | `staff` |
-| Actors | `human` |
-| Also | not offered to MCP clients (`mcp.expose: false`) |
-
-### Input
-
-| Field | Type | Required | Limits | Description |
-| --- | --- | --- | --- | --- |
-| `provider` | `"openai"`, `"google"`, `"openrouter"`, `"deepseek"`, `"anthropic"`, `"openai-compatible"`, `"custom"`, `"assemblyai"` | yes |   |   |
-
-### Output
-
-| Field | Type | Required | Limits | Description |
-| --- | --- | --- | --- | --- |
-| `provider` | string | yes |   |   |
-
 ## ai.recordCacheReview
 
 Record cache observations and compaction decisions from your assistant thread when no turn is finishing (an idle alarm, a compaction). Called by the thread itself.
@@ -216,38 +164,9 @@ Record cache observations and compaction decisions from your assistant thread wh
 | `estimate.source` | `"published"`, `"learned"`, `"fallback"` | yes |   |   |
 | `estimate.confidence` | number or null | yes |   |   |
 
-## ai.setProviderKey
-
-Store a provider's API key (admins): in AI Gateway (BYOK, the default when the deployment has a gateway) or as a Workers secret on cos-app and cos-runner, through the Cloudflare API. A custom provider's key is BYOK only, under `custom-<slug>`. The key goes straight to Cloudflare: it is never written to the database, the audit log or any response.
-
-|  |  |
-| --- | --- |
-| Permission | `settings:manage` |
-| Risk | `write` |
-| Audiences | `staff` |
-| Actors | `human` |
-| Also | not offered to MCP clients (`mcp.expose: false`) |
-
-### Input
-
-| Field | Type | Required | Limits | Description |
-| --- | --- | --- | --- | --- |
-| `provider` | `"openai"`, `"google"`, `"openrouter"`, `"deepseek"`, `"anthropic"`, `"openai-compatible"`, `"custom"`, `"assemblyai"` | yes |   |   |
-| `apiKey` | string | yes | min length 8, max length 4096 |   |
-| `mode` | `"secret"`, `"byok"` |   |   |   |
-| `customProvider` | string |   | pattern `^(custom-)?[a-z0-9][a-z0-9-]{0,62}$` |   |
-
-### Output
-
-| Field | Type | Required | Limits | Description |
-| --- | --- | --- | --- | --- |
-| `provider` | string | yes |   |   |
-| `stored` | `"secret"`, `"byok"` | yes |   |   |
-| `targets` | array of string | yes |   |   |
-
 ## ai.settings
 
-Settings → AI (admins): every model role with its provider, model, fallback, params, capabilities and where the setting comes from (shipped default, deploy config or admin override), which providers are ready (a key as a Workers secret or AI Gateway BYOK, never the key itself), and the semantic search index. Read-only.
+Settings → AI (admins): every model role with its provider, model, fallback, params, capabilities and where the setting comes from (shipped default, deploy config or admin override), where a Bedrock model is called (its profile and region), which providers are ready (Bedrock, or a key the operator set, never the key itself), and search by meaning. Read-only.
 
 |  |  |
 | --- | --- |
@@ -269,7 +188,7 @@ No fields.
 | `roles` | array of object | yes |   |   |
 | `roles[].role` | `"build"`, `"assistant.core"`, `"assistant.subagent"`, `"summarise"`, `"extract"`, `"classify"`, `"embed"`, `"vision"`, `"review"`, `"dictation.cleanup"`, `"transcribe"`, `"speak"` | yes |   |   |
 | `roles[].kind` | `"text"`, `"embedding"`, `"speech"` | yes |   |   |
-| `roles[].provider` | `"workers-ai"`, `"platform"`, `"openai"`, `"google"`, `"openrouter"`, `"deepseek"`, `"anthropic"`, `"openai-compatible"`, `"custom"`, `"assemblyai"` | yes |   |   |
+| `roles[].provider` | `"bedrock"`, `"openai"`, `"google"`, `"openrouter"`, `"deepseek"`, `"anthropic"`, `"openai-compatible"`, `"assemblyai"` | yes |   |   |
 | `roles[].model` | string | yes |   |   |
 | `roles[].label` | string | yes |   |   |
 | `roles[].capabilities` | object | yes |   |   |
@@ -290,7 +209,7 @@ No fields.
 | `roles[].params.temperature` | number | yes |   |   |
 | `roles[].params.thinking` | boolean or `"low"`, `"medium"`, `"high"` |   |   |   |
 | `roles[].fallback` | object or null | yes |   |   |
-| `roles[].fallback.provider` | `"workers-ai"`, `"platform"`, `"openai"`, `"google"`, `"openrouter"`, `"deepseek"`, `"anthropic"`, `"openai-compatible"`, `"custom"`, `"assemblyai"` | yes |   |   |
+| `roles[].fallback.provider` | `"bedrock"`, `"openai"`, `"google"`, `"openrouter"`, `"deepseek"`, `"anthropic"`, `"openai-compatible"`, `"assemblyai"` | yes |   |   |
 | `roles[].fallback.model` | string | yes |   |   |
 | `roles[].pricing` | object or null | yes |   |   |
 | `roles[].pricing.input` | number | yes |   |   |
@@ -315,18 +234,20 @@ No fields.
 | `roles[].requirements.minContextTokens` | number | yes |   |   |
 | `roles[].ready` | boolean | yes |   |   |
 | `roles[].notReadyReason` | string or null | yes |   |   |
+| `roles[].route` | object or null | yes |   |   |
+| `roles[].route.profile` | `"Australian"`, `"Sydney"`, `"US"` | yes |   |   |
+| `roles[].route.region` | string | yes |   |   |
 | `roles[].warnings` | array of string | yes |   |   |
 | `providers` | array of object | yes |   |   |
-| `providers[].id` | `"workers-ai"`, `"platform"`, `"openai"`, `"google"`, `"openrouter"`, `"deepseek"`, `"anthropic"`, `"openai-compatible"`, `"custom"`, `"assemblyai"` | yes |   |   |
+| `providers[].id` | `"bedrock"`, `"openai"`, `"google"`, `"openrouter"`, `"deepseek"`, `"anthropic"`, `"openai-compatible"`, `"assemblyai"` | yes |   |   |
 | `providers[].label` | string | yes |   |   |
 | `providers[].needsKey` | boolean | yes |   |   |
 | `providers[].ready` | boolean | yes |   |   |
-| `providers[].keySource` | `"secret"`, `"byok"`, `"binding"`, `"platform"` or null | yes |   |   |
+| `providers[].keySource` | `"role"`, `"secret"` or null | yes |   |   |
 | `providers[].reason` | string or null | yes |   |   |
 | `providers[].secretName` | string or null | yes |   |   |
-| `providers[].byokPossible` | boolean | yes |   |   |
 | `catalogue` | array of object | yes |   |   |
-| `catalogue[].provider` | `"workers-ai"`, `"platform"`, `"openai"`, `"google"`, `"openrouter"`, `"deepseek"`, `"anthropic"`, `"openai-compatible"`, `"custom"`, `"assemblyai"` | yes |   |   |
+| `catalogue[].provider` | `"bedrock"`, `"openai"`, `"google"`, `"openrouter"`, `"deepseek"`, `"anthropic"`, `"openai-compatible"`, `"assemblyai"` | yes |   |   |
 | `catalogue[].model` | string | yes |   |   |
 | `catalogue[].label` | string | yes |   |   |
 | `catalogue[].capabilities` | object | yes |   |   |
@@ -343,17 +264,6 @@ No fields.
 | `catalogue[].capabilities.voicesOut` | boolean |   |   |   |
 | `catalogue[].capabilities.supportsSpeed` | boolean |   |   |   |
 | `catalogue[].note` | string or null | yes |   |   |
-| `admin` | object | yes |   |   |
-| `admin.api` | boolean | yes |   |   |
-| `admin.gateway` | string or null | yes |   |   |
-| `admin.keyModes` | array of `"secret"`, `"byok"` | yes |   |   |
-| `admin.scripts` | array of string | yes |   |   |
-| `admin.missing` | array of string | yes |   |   |
-| `admin.hosted` | boolean |   |   |   |
-| `admin.customerGateway` | object or null |   |   |   |
-| `admin.customerGateway.accountId` | string | yes |   |   |
-| `admin.customerGateway.gatewayId` | string | yes |   |   |
-| `admin.customerGateway.authenticated` | boolean | yes |   |   |
 | `semanticSearch` | object | yes |   |   |
 | `semanticSearch.configured` | boolean | yes |   |   |
 | `semanticSearch.dimensions` | number or null | yes |   |   |
@@ -378,7 +288,7 @@ Settings → AI's Test button (admins): send one tiny request to a role's model 
 | --- | --- | --- | --- | --- |
 | `role` | `"build"`, `"assistant.core"`, `"assistant.subagent"`, `"summarise"`, `"extract"`, `"classify"`, `"embed"`, `"vision"`, `"review"`, `"dictation.cleanup"`, `"transcribe"`, `"speak"` | yes |   |   |
 | `target` | object |   |   |   |
-| `target.provider` | `"workers-ai"`, `"platform"`, `"openai"`, `"google"`, `"openrouter"`, `"deepseek"`, `"anthropic"`, `"openai-compatible"`, `"custom"`, `"assemblyai"` | yes |   |   |
+| `target.provider` | `"bedrock"`, `"openai"`, `"google"`, `"openrouter"`, `"deepseek"`, `"anthropic"`, `"openai-compatible"`, `"assemblyai"` | yes |   |   |
 | `target.model` | string | yes | min length 1, max length 200 |   |
 | `target.capabilities` | object |   |   |   |
 | `target.capabilities.chat` | boolean | yes |   |   |
@@ -435,7 +345,7 @@ Set the compaction rails (admins): never compact a chat smaller than this many t
 
 ## ai.updateRole
 
-Choose the provider, model, fallback and settings (max output tokens, temperature, thinking off, on or a level) for one model role (admins), or reset it to the deploy/shipped default. The model and the fallback must have every capability the role needs (tool use, JSON schema, context size, vision, embeddings): an unsuitable model is rejected. Keys are not set here (ai.setProviderKey).
+Choose the provider, model, fallback and settings (max output tokens, temperature, thinking off, on or a level) for one model role (admins), or reset it to the deploy/shipped default. The model and the fallback must have every capability the role needs (tool use, JSON schema, context size, vision, embeddings): an unsuitable model is rejected. Keys are not set here: the operator sets them as secrets.
 
 |  |  |
 | --- | --- |
@@ -451,7 +361,7 @@ Choose the provider, model, fallback and settings (max output tokens, temperatur
 | --- | --- | --- | --- | --- |
 | `role` | `"build"`, `"assistant.core"`, `"assistant.subagent"`, `"summarise"`, `"extract"`, `"classify"`, `"embed"`, `"vision"`, `"review"`, `"dictation.cleanup"`, `"transcribe"`, `"speak"` | yes |   |   |
 | `reset` | boolean |   | default `false` |   |
-| `provider` | `"workers-ai"`, `"platform"`, `"openai"`, `"google"`, `"openrouter"`, `"deepseek"`, `"anthropic"`, `"openai-compatible"`, `"custom"`, `"assemblyai"` |   |   |   |
+| `provider` | `"bedrock"`, `"openai"`, `"google"`, `"openrouter"`, `"deepseek"`, `"anthropic"`, `"openai-compatible"`, `"assemblyai"` |   |   |   |
 | `model` | string |   | min length 1, max length 200 |   |
 | `capabilities` | object |   |   |   |
 | `capabilities.chat` | boolean | yes |   |   |
@@ -471,7 +381,7 @@ Choose the provider, model, fallback and settings (max output tokens, temperatur
 | `params.temperature` | number |   | ≥ 0, ≤ 2 |   |
 | `params.thinking` | boolean or `"low"`, `"medium"`, `"high"` |   |   |   |
 | `fallback` | object or null |   |   |   |
-| `fallback.provider` | `"workers-ai"`, `"platform"`, `"openai"`, `"google"`, `"openrouter"`, `"deepseek"`, `"anthropic"`, `"openai-compatible"`, `"custom"`, `"assemblyai"` | yes |   |   |
+| `fallback.provider` | `"bedrock"`, `"openai"`, `"google"`, `"openrouter"`, `"deepseek"`, `"anthropic"`, `"openai-compatible"`, `"assemblyai"` | yes |   |   |
 | `fallback.model` | string | yes | min length 1, max length 200 |   |
 | `fallback.capabilities` | object |   |   |   |
 | `fallback.capabilities.chat` | boolean | yes |   |   |
@@ -498,7 +408,7 @@ Choose the provider, model, fallback and settings (max output tokens, temperatur
 
 ## ai.usage
 
-Usage and spend per model role over the last N days (admins), from AI Gateway's logs: requests, tokens, cost in USD, cache hits and errors. Cached for 10 minutes. Says why when AI Gateway or the Cloudflare API is not configured. Read-only.
+Usage and spend per model role over the last N days (admins), from the host's own count of every model call: requests, tokens and cost in USD at the model catalogue's prices, per role and per provider, and speech. Read-only.
 
 |  |  |
 | --- | --- |
@@ -518,8 +428,6 @@ Usage and spend per model role over the last N days (admins), from AI Gateway's 
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `available` | boolean | yes |   |   |
-| `reason` | string or null | yes |   |   |
 | `days` | number | yes |   |   |
 | `roles` | array of object | yes |   |   |
 | `roles[].role` | string | yes |   |   |
@@ -527,22 +435,19 @@ Usage and spend per model role over the last N days (admins), from AI Gateway's 
 | `roles[].tokensIn` | number | yes |   |   |
 | `roles[].tokensOut` | number | yes |   |   |
 | `roles[].cost` | number | yes |   |   |
-| `roles[].cached` | number | yes |   |   |
-| `roles[].errors` | number | yes |   |   |
-| `truncated` | boolean | yes |   |   |
-| `sampled` | number | yes |   |   |
-| `fetchedAt` | string | yes |   |   |
-| `source` | `"gateway"`, `"workspace"` |   |   |   |
-| `speech` | array of object |   |   |   |
-| `speech[].role` | string | yes |   |   |
-| `speech[].provider` | string | yes |   |   |
-| `speech[].requests` | number | yes |   |   |
-| `speech[].audioSeconds` | number | yes |   |   |
-| `speech[].characters` | number | yes |   |   |
-| `providers` | array of object |   |   |   |
+| `roles[].unpriced` | boolean | yes |   |   |
+| `providers` | array of object | yes |   |   |
 | `providers[].provider` | string | yes |   |   |
 | `providers[].label` | string | yes |   |   |
 | `providers[].billed` | boolean | yes |   |   |
 | `providers[].requests` | number | yes |   |   |
 | `providers[].tokensIn` | number | yes |   |   |
 | `providers[].tokensOut` | number | yes |   |   |
+| `providers[].cost` | number | yes |   |   |
+| `speech` | array of object | yes |   |   |
+| `speech[].role` | string | yes |   |   |
+| `speech[].provider` | string | yes |   |   |
+| `speech[].requests` | number | yes |   |   |
+| `speech[].audioSeconds` | number | yes |   |   |
+| `speech[].characters` | number | yes |   |   |
+| `fetchedAt` | string | yes |   |   |

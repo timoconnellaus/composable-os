@@ -2,8 +2,9 @@
 // cannot be changed and a changed file is refused (criterion 2); every check of the manifest; a
 // sealed version fixed against every operation and every SQL path the host has; the retention
 // rule and the sweep of unsealed uploads; and one client's versions out of another's reach
-// (criterion 7, as far as versions go). Against real Postgres and a real local R2 bucket.
-import { env } from "cloudflare:workers";
+// (criterion 7, as far as versions go). Against real Postgres and a bucket in memory (bucket.ts,
+// until stage 68 step 9).
+
 import { jsonRows, typed } from "@composable-os/db";
 import { databaseFailure } from "@composable-os/db/errors";
 import {
@@ -33,6 +34,7 @@ import {
   screenVersionFile,
   sweepScreenVersions,
 } from "../src/index.ts";
+import { localBucket } from "./bucket.ts";
 import { rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 import { otherClient, otherDb, otherRawSql } from "./other-client.ts";
@@ -50,7 +52,7 @@ async function uploadRows(versionId: string, n: number, size: number, offset = 0
     FROM ${jsonRows(db.query, hashes)}`.execute(db.query);
 }
 
-const bucket = (env as unknown as { MEDIA_TEST: R2Bucket }).MEDIA_TEST;
+const bucket = localBucket();
 const store: MediaStore = {
   put: async (key, bytes, type) => {
     await bucket.put(key, bytes, { httpMetadata: { contentType: type } });

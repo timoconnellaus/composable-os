@@ -13,6 +13,7 @@ import {
   forgetAfter,
   levelWords,
   missingFromDraft,
+  missingWords,
   type NoteAbout,
   type NoteDraft,
   type NoteKind,
@@ -23,7 +24,7 @@ import {
 } from "@composable-os/client";
 import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
-import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, FieldLegend, FieldSet, Form } from "../ui-field/field.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import {
   Select,
@@ -100,6 +101,12 @@ function Composer({
     event.preventDefault();
     setError(null);
     setSaid(null);
+    // Every required section is written by now (the form's check); what is left is a kind whose
+    // sections are all optional, with none of them written.
+    if (missing.length) {
+      setError("Write something in the note first.");
+      return;
+    }
     try {
       const written = await forgetAfter(write, noteInput(kind, draft, about));
       setDraft(blankDraft(kind));
@@ -111,7 +118,7 @@ function Composer({
   }
 
   return (
-    <form className={cn("grid gap-4", className)} onSubmit={submit} aria-label="Write a note">
+    <Form className={cn("grid gap-4", className)} onSubmit={submit} aria-label="Write a note">
       <Field className="gap-2">
         <FieldLabel htmlFor={`${id}-kind`}>Kind</FieldLabel>
         <Select
@@ -136,11 +143,14 @@ function Composer({
 
       {kind.sections.length ? (
         kind.sections.map((section) => (
-          <div key={section.key} className="grid gap-2">
-            <FieldLabel htmlFor={`${id}-${section.key}`}>
-              {section.label}
-              {section.required ? <span aria-hidden="true">*</span> : null}
-            </FieldLabel>
+          <Field
+            key={section.key}
+            className="grid gap-2"
+            // Each section's need is the note kind's own setting (screen standard E2).
+            need={section.required ? "required" : "optional"}
+            missing={missingWords(section.label)}
+          >
+            <FieldLabel htmlFor={`${id}-${section.key}`}>{section.label}</FieldLabel>
             {section.hint ? (
               <p id={`${id}-${section.key}-hint`} className="text-muted-foreground text-sm">
                 {section.hint}
@@ -149,7 +159,6 @@ function Composer({
             <Textarea
               id={`${id}-${section.key}`}
               className="min-h-20"
-              required={section.required}
               aria-describedby={section.hint ? `${id}-${section.key}-hint` : undefined}
               value={draft.sections[section.key] ?? ""}
               onChange={(e) =>
@@ -159,10 +168,10 @@ function Composer({
                 })
               }
             />
-          </div>
+          </Field>
         ))
       ) : (
-        <Field className="gap-2">
+        <Field need="required" missing="Write the note" className="gap-2">
           <FieldLabel htmlFor={`${id}-body`}>Note</FieldLabel>
           <Textarea
             id={`${id}-body`}
@@ -198,10 +207,10 @@ function Composer({
       {error ? <FieldError>{error}</FieldError> : null}
       {said ? <p role="status">{said}</p> : null}
       <div>
-        <Button type="submit" disabled={missing.length > 0 || write.isPending}>
+        <Button type="submit" disabled={write.isPending}>
           {write.isPending ? "Saving…" : "Save note"}
         </Button>
       </div>
-    </form>
+    </Form>
   );
 }

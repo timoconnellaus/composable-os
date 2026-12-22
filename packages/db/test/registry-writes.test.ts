@@ -2,7 +2,6 @@
 // client's environment fixed, issue #523 F4; the operations a re-run carries on), and the given
 // secrets held for a gatekeeper made per client later (the owner's payments decision).
 import { beforeEach, describe, expect, it } from "vitest";
-import { isFanOutQueue, isParkingQueue, isQueue } from "../src/client-entries.ts";
 import { buildClientEnvironment, withoutFleetOrigins } from "../src/client-environment-build.ts";
 import type { ClientId } from "../src/registry.ts";
 import {
@@ -302,19 +301,6 @@ describe("an imported client's own secrets (review of #526, S5)", () => {
     expect(String(error)).not.toContain(weak);
     await expect(writeImportedSecret(registry, publicKey, place, "short")).rejects.toThrow(/32/);
     await writeImportedSecret(registry, publicKey, place, "0123456789abcdef".repeat(4));
-  });
-});
-
-describe("a fleet's queues as deployed (stage 66 step 7)", () => {
-  it("are recognised under a product's prefix and staging's suffix, and never a DLQ as its queue", () => {
-    expect(isFanOutQueue("cos-app-fanout")).toBe(true);
-    expect(isFanOutQueue("crm-app-fanout")).toBe(true);
-    expect(isFanOutQueue("crm-runner-fanout-staging")).toBe(true);
-    expect(isFanOutQueue("crm-app-fanout-dlq")).toBe(false);
-    expect(isParkingQueue("crm-app-parking-staging")).toBe(true);
-    expect(isParkingQueue("crm-app-fanout")).toBe(false);
-    expect(isQueue("crm-automation-events-staging", "cos-automation-events")).toBe(true);
-    expect(isQueue("crm-routine-delivery", "cos-automation-events")).toBe(false);
   });
 });
 

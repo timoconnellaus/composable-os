@@ -11,7 +11,6 @@
 // refused, a guest refused); giving a pass by hand is a person's (the assistant is refused);
 // voiding one staff gave.
 
-import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -22,11 +21,15 @@ import {
   refreshSchemaRegistry,
 } from "@composable-os/core";
 import { flag } from "@composable-os/db";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { env } from "@composable-os/db/testing/env";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
+import { executionContext } from "./execution-context.ts";
 import { createAdmin, db, host, newCustomer, refusal, run, unique } from "./helpers.ts";
+import { waitDelivered } from "./jobs.ts";
 import { filesByName, packFiles } from "./pack-files.ts";
 
 const files: Record<string, Record<string, string>> = {
@@ -61,9 +64,7 @@ const shippedHost: ExtensionHost = {
 };
 
 const integrations = integrationRuntime(env);
-const runner = exports.default as unknown as {
-  gatekeeperFetch(vendor: string, request: Request): Promise<Response>;
-};
+const runner = new Runner(executionContext(), env as unknown as Env);
 const RETURN = "https://gym.test/account";
 const PLAN = "memberships.plan";
 const MEMBERSHIP = "memberships.membership";
@@ -217,7 +218,7 @@ describe("a membership, through the fake provider", () => {
     // On the provider's page, nothing is theirs yet.
     expect(await mine(member)).toEqual([]);
     await pay(started.url);
-    await vi.waitFor(
+    await waitDelivered(
       async () =>
         expect((await mine(member)).find((h) => h.kind === "membership")?.status).toBe("trialing"),
       { timeout: 20_000 },
@@ -296,7 +297,7 @@ describe("passes", () => {
       as(member),
     );
     await pay(checkout.url);
-    await vi.waitFor(
+    await waitDelivered(
       async () => expect((await mine(member)).find((h) => h.kind === "pass")?.live).toBe(true),
       { timeout: 20_000 },
     );
@@ -333,7 +334,7 @@ describe("passes", () => {
       as(member),
     );
     await pay(checkout.url);
-    await vi.waitFor(
+    await waitDelivered(
       async () => expect((await mine(member)).some((h) => h.kind === "pass")).toBe(true),
       { timeout: 20_000 },
     );

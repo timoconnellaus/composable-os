@@ -12,7 +12,6 @@
 //   X   Strength, in 4 days, cancelled by the gym with Eve's booking: counts for nothing.
 //   O   Strength, 60 days ago (outside the dates): Ann came, her first class.
 
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   extensionDashboardId,
@@ -23,6 +22,7 @@ import {
   runWaitlistDue,
 } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";

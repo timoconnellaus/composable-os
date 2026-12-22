@@ -42,7 +42,10 @@ import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import { browserTimeZone } from "#/lib/time-zones";
 import { useProductName } from "../../components/product-name.ts";
 
-export const Route = createFileRoute("/_app/setup")({ component: SetupPage });
+export const Route = createFileRoute("/_app/setup")({
+  staticData: { pageWidth: "narrow" },
+  component: SetupPage,
+});
 
 const STEPS = ["admin", "organisation", "ai", "policy", "connect", "sample"] as const;
 type Step = (typeof STEPS)[number];
@@ -89,7 +92,7 @@ function SetupPage() {
 
   if (!isAdmin) {
     return (
-      <PageLayout title="Setup" width="md">
+      <PageLayout title="Setup">
         <p className="text-sm text-muted-foreground">
           An admin sets it up. Ask one to finish setup.
         </p>
@@ -98,7 +101,7 @@ function SetupPage() {
   }
   if (status.isError) {
     return (
-      <PageLayout title={`Set up ${productName}`} width="md">
+      <PageLayout title={`Set up ${productName}`}>
         <ErrorState
           title="Setup could not be loaded"
           error={status.error}
@@ -109,7 +112,7 @@ function SetupPage() {
   }
   if (status.isPending || step === null) {
     return (
-      <PageLayout title={`Set up ${productName}`} width="md">
+      <PageLayout title={`Set up ${productName}`}>
         <Skeleton className="h-64 w-full" />
       </PageLayout>
     );
@@ -146,7 +149,6 @@ function SetupPage() {
   return (
     <PageLayout
       title={`Set up ${productName}`}
-      width="md"
       description={`Step ${index + 1} of ${STEPS.length}: ${STEP_TITLES[step]}`}
       actions={
         // Not while the product requires something not chosen yet (the gym's time zone).
@@ -226,24 +228,19 @@ function StepCard({
 }
 
 function AdminStep({ onNext }: { onNext: () => void }) {
-  const { principal, identityProvider } = Route.useRouteContext();
-  const access = identityProvider === "cloudflare-access";
+  const { principal } = Route.useRouteContext();
   return (
     <StepCard
-      title={access ? "Confirm your Cloudflare Access identity" : "You are the first admin"}
-      description={
-        access
-          ? "People sign in here with Cloudflare Access. The first person through Access is its admin; everyone after joins as a member."
-          : "You created the first account, so you are its admin. Only you can sign up until you invite others or allow sign-up."
-      }
+      title="You are the first admin"
+      description="You created the first account, so you are its admin. Only you can sign up until you invite others or allow sign-up."
       onNext={onNext}
-      nextLabel={access ? "That's me, continue" : "Continue"}
+      nextLabel="Continue"
     >
       <div className="rounded-lg border p-3 text-sm" data-testid="setup-identity">
         <div className="font-medium">{principal.name || principal.email}</div>
         <div className="text-muted-foreground">{principal.email}</div>
         <Badge variant="secondary" className="mt-2">
-          Admin · {access ? "Cloudflare Access" : "email and password"}
+          Admin · email and password
         </Badge>
       </div>
     </StepCard>
@@ -320,8 +317,8 @@ function OrganisationStep({
           placeholder="Acme Ltd"
         />
       </Field>
-      <Field className="grid gap-1.5">
-        <FieldLabel htmlFor="org-logo">Logo (optional)</FieldLabel>
+      <Field need="optional" className="grid gap-1.5">
+        <FieldLabel htmlFor="org-logo">Logo</FieldLabel>
         <div className="flex flex-wrap items-center gap-3">
           {shownLogo && (
             <img

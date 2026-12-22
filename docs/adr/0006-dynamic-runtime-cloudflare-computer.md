@@ -38,3 +38,10 @@ Execution no longer uses the `worker-javascript` backend.
 On the AWS target, extension code runs in a Lambda function with no network access, under the same
 rule: it reaches the world only through host modules. This record stands for Cloudflare. Not built
 (stage 69).
+
+## Amended 2026-12-15 (stage 69 step 9, [ADR 1315](1315-pack-and-extension-code-in-lambda-as-built.md))
+Neither `@cloudflare/computer` nor Worker Loader is used any more. Extension source is rows in the
+client's schema (stage 68 step 3), and code runs in the client's own Lambda function with no route
+out, a new process per run, reaching the world only through host modules over its host process's
+door with a token for that run alone ([ADR 1315](1315-pack-and-extension-code-in-lambda-as-built.md)).
+The rule this record set stands: code reaches the world only through host modules.

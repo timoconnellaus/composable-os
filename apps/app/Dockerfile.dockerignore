@@ -1,0 +1,8 @@
+# The host image's context (apps/app/Dockerfile, stage 70 step 2; Docker reads this file beside
+# that Dockerfile): only what it copies. Everything else, every .dev.vars and .env among it, never
+# reaches the builder.
+*
+!packages/db/postgres/
+!apps/app/node/main.mjs
+!apps/app/node/cos.mjs
+!apps/app/dist/

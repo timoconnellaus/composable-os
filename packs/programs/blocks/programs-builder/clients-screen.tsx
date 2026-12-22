@@ -27,7 +27,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../ui-dialog/dialog.tsx";
-import { Field, FieldError, FieldLabel, FieldNeed } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { Pressable } from "../ui-pressable/pressable.tsx";
@@ -541,6 +541,7 @@ function PersonFields({
         <legend className="flex w-full items-center justify-between text-sm font-semibold">
           {t("gym.programs.clients.personN", { n })}
           <Button
+            type="button"
             variant="ghost"
             size="icon-sm"
             aria-label={t("gym.programs.clients.removePerson", { n })}
@@ -551,10 +552,8 @@ function PersonFields({
         </legend>
       ) : null}
       <div className="grid grid-cols-2 gap-3 phone:grid-cols-1">
-        <Field>
-          <FieldLabel htmlFor={first}>
-            {t("gym.programs.clients.firstName")} <FieldNeed need="required" />
-          </FieldLabel>
+        <Field need="required" missing={t("gym.programs.clients.firstNameNeeded")}>
+          <FieldLabel htmlFor={first}>{t("gym.programs.clients.firstName")}</FieldLabel>
           <Input
             id={first}
             value={person.onFile ? person.onFile.name : person.givenName}
@@ -563,10 +562,8 @@ function PersonFields({
           />
         </Field>
         {person.onFile ? null : (
-          <Field>
-            <FieldLabel htmlFor={last}>
-              {t("gym.programs.clients.lastName")} <FieldNeed need="optional" />
-            </FieldLabel>
+          <Field need="optional">
+            <FieldLabel htmlFor={last}>{t("gym.programs.clients.lastName")}</FieldLabel>
             <Input
               id={last}
               value={person.familyName}
@@ -583,6 +580,7 @@ function PersonFields({
             {matches.map((p) => (
               <li key={p.id}>
                 <Button
+                  type="button"
                   className="w-full justify-start"
                   variant="ghost"
                   size="sm"
@@ -665,85 +663,99 @@ function AddClient({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent data-cos="part:programs.clients.add">
-        <DialogHeader>
-          <DialogTitle>{t("gym.programs.clients.add")}</DialogTitle>
-        </DialogHeader>
-        {people.map((p, i) => (
-          <PersonFields
-            key={p.key}
-            programs={programs}
-            person={p}
-            n={i + 1}
-            several={people.length > 1}
-            onChange={(next) => setPeople(people.map((x) => (x.key === p.key ? next : x)))}
-            onRemove={() => setPeople(people.filter((x) => x.key !== p.key))}
-          />
-        ))}
-        {people.length < 6 ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="self-start text-muted-foreground"
-            onClick={() => setPeople([...people, blank(Math.max(...people.map((p) => p.key)) + 1)])}
-          >
-            <PlusIcon aria-hidden />
-            {t("gym.programs.clients.addPerson")}
-          </Button>
-        ) : null}
-        {people.length > 1 ? (
-          <Field>
-            <FieldLabel htmlFor="client-group-name">
-              {t("gym.programs.clients.groupName")} <FieldNeed need="optional" />
-            </FieldLabel>
-            <Input
-              id="client-group-name"
-              value={name}
-              maxLength={80}
-              onChange={(e) => setName(e.target.value)}
+        <Form
+          className="grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{t("gym.programs.clients.add")}</DialogTitle>
+          </DialogHeader>
+          {people.map((p, i) => (
+            <PersonFields
+              key={p.key}
+              programs={programs}
+              person={p}
+              n={i + 1}
+              several={people.length > 1}
+              onChange={(next) => setPeople(people.map((x) => (x.key === p.key ? next : x)))}
+              onRemove={() => setPeople(people.filter((x) => x.key !== p.key))}
             />
+          ))}
+          {people.length < 6 ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="self-start text-muted-foreground"
+              onClick={() =>
+                setPeople([...people, blank(Math.max(...people.map((p) => p.key)) + 1)])
+              }
+            >
+              <PlusIcon aria-hidden />
+              {t("gym.programs.clients.addPerson")}
+            </Button>
+          ) : null}
+          {people.length > 1 ? (
+            <Field need="optional">
+              <FieldLabel htmlFor="client-group-name">
+                {t("gym.programs.clients.groupName")}
+              </FieldLabel>
+              <Input
+                id="client-group-name"
+                value={name}
+                maxLength={80}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </Field>
+          ) : null}
+          <Field need="optional">
+            <FieldLabel>{t("gym.programs.clients.trainingDays")}</FieldLabel>
+            <ToggleGroup
+              type="multiple"
+              variant="outline"
+              size="sm"
+              aria-label={t("gym.programs.clients.trainingDays")}
+              className="flex-wrap"
+              value={days.map(String)}
+              onValueChange={(v) => setDays(v.map(Number).sort((a, b) => a - b))}
+            >
+              {DAYS.map((d) => (
+                <ToggleGroupItem
+                  key={d}
+                  value={String(d)}
+                  className="px-2.5"
+                  aria-label={dayName(d)}
+                >
+                  {dayName(d, true)}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
           </Field>
-        ) : null}
-        <Field>
-          <FieldLabel>
-            {t("gym.programs.clients.trainingDays")} <FieldNeed need="optional" />
-          </FieldLabel>
-          <ToggleGroup
-            type="multiple"
-            variant="outline"
-            size="sm"
-            aria-label={t("gym.programs.clients.trainingDays")}
-            className="flex-wrap"
-            value={days.map(String)}
-            onValueChange={(v) => setDays(v.map(Number).sort((a, b) => a - b))}
-          >
-            {DAYS.map((d) => (
-              <ToggleGroupItem key={d} value={String(d)} className="px-2.5" aria-label={dayName(d)}>
-                {dayName(d, true)}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        </Field>
-        {problem ? <FieldError>{problem}</FieldError> : null}
-        {onFile ? (
-          <Alert data-cos="part:programs.clients.add.onFile">
-            <AlertDescription>
-              {t("gym.programs.clients.mayBeOnFile", { names: onFile.join(", ") })}
-            </AlertDescription>
-            <AlertAction>
-              <Button variant="outline" size="sm" onClick={() => void save(true)}>
-                {t("gym.programs.clients.addAnyway")}
-              </Button>
-            </AlertAction>
-          </Alert>
-        ) : null}
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t("gym.programs.cancel")}
-          </Button>
-          <Button disabled={!ready || add.isPending} onClick={() => void save()}>
-            {t("gym.programs.clients.add")}
-          </Button>
-        </DialogFooter>
+          {problem ? <FieldError>{problem}</FieldError> : null}
+          {onFile ? (
+            <Alert data-cos="part:programs.clients.add.onFile">
+              <AlertDescription>
+                {t("gym.programs.clients.mayBeOnFile", { names: onFile.join(", ") })}
+              </AlertDescription>
+              <AlertAction>
+                <Button type="button" variant="outline" size="sm" onClick={() => void save(true)}>
+                  {t("gym.programs.clients.addAnyway")}
+                </Button>
+              </AlertAction>
+            </Alert>
+          ) : null}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              {t("gym.programs.cancel")}
+            </Button>
+            <Button type="submit" disabled={add.isPending}>
+              {t("gym.programs.clients.add")}
+            </Button>
+          </DialogFooter>
+        </Form>
       </DialogContent>
     </Dialog>
   );

@@ -2,6 +2,7 @@
 // directly in workerd; src/server.ts calls it from the Worker's `scheduled` handler. It runs
 // trash.purge through the operations pipeline as an automation (SYSTEM_USER, origin `system`),
 // so every round is gated by the approval policy and floor, and audited.
+
 import {
   clearStaleGraceSeals,
   compactPendingActions,
@@ -9,6 +10,7 @@ import {
   errorForLog,
   expirePendingActions,
   finishOutsideRemoval,
+  jobsEventSink,
   measureStorage,
   notifyOverdueEraseRequests,
   parseFloor,
@@ -22,25 +24,27 @@ import {
   purgeRoutineMail,
   purgeRunHistory,
   purgeWrongGuesses,
-  queueEventSink,
   runAgreementRetention,
   runAuditPurge,
   runOrderNotices,
   runTrashPurge,
+  sweepOAuthStore,
   sweepScreenVersions,
 } from "@composable-os/core";
 import type { CrmDb } from "@composable-os/db";
+import type { Bucket } from "@composable-os/db/bucket";
+import { jobScopeOf } from "@composable-os/db/job-scopes";
 import { blobStoreFor, integrationRuntimeFor } from "./integrations.ts";
+import type { RunnerBinding } from "./runner.ts";
 
 export interface PurgeEnv {
   DB: CrmDb;
   APPROVAL_FLOOR?: string;
   /** cos-runner: expired outbound items are dropped on their gatekeepers. */
-  RUNNER?: Fetcher;
+  RUNNER?: RunnerBinding;
   /** Expired approvals wake the automation runs waiting on them (ADR 0130). */
-  AUTOMATION_EVENTS?: Queue;
   /** The files binding: screen version files the sweep finds no row for are deleted from it. */
-  BLOBS?: R2Bucket;
+  BLOBS?: Bucket;
 }
 
 export async function runScheduledPurge(env: PurgeEnv, clock?: () => Date) {
@@ -68,7 +72,7 @@ export async function runScheduledMaintenance(env: PurgeEnv, clock?: () => Date)
     db,
     now,
     integrationRuntimeFor(env),
-    env.AUTOMATION_EVENTS ? queueEventSink(env.AUTOMATION_EVENTS) : undefined,
+    jobsEventSink(jobScopeOf(env)),
   );
   if (expired) console.log(`approvals: ${expired} pending action(s) expired`);
 
@@ -118,8 +122,13 @@ export async function runScheduledMaintenance(env: PurgeEnv, clock?: () => Date)
     purgeIdempotencyKeys(db, clock?.() ?? new Date()),
   );
   if (idempotencyKeys?.deleted) console.log(`idempotency keys: ${idempotencyKeys.deleted} purged`);
+  // The MCP OAuth store's expired keys (core_oauth_kv, stage 68 step 4): read as absent already.
+  const oauth = await step("MCP OAuth store", () =>
+    sweepOAuthStore(db, (clock?.() ?? new Date()).getTime()),
+  );
+  if (oauth) console.log(`MCP OAuth store: ${oauth} expired key(s) swept`);
   // A note's uploads never attached to it within the day (stage 56 step 3, ADR 0834): deleted,
-  // their R2 objects queued for the 10-minute cron's drain.
+  // their files queued for the 10-minute cron's drain.
   const files = await step("unattached files", () =>
     purgeRecordFiles(db.query, clock?.() ?? new Date()),
   );
@@ -186,11 +195,11 @@ export async function runScheduledMaintenance(env: PurgeEnv, clock?: () => Date)
 }
 
 /**
- * The 10-minute cron's blob step (ADR 0320): deletes the R2 objects (synced email bodies) that
+ * The 10-minute cron's blob step (ADR 0320): deletes the files (synced email bodies) that
  * erases, the Trash purge and sync queued in core_blob_deletion, retrying what the post-commit
  * drain missed. Never throws.
  */
-export async function runBlobDeletionCron(env: { DB: CrmDb; BLOBS?: R2Bucket }) {
+export async function runBlobDeletionCron(env: { DB: CrmDb; BLOBS?: Bucket }) {
   const blobs = blobStoreFor(env);
   if (!blobs) return null;
   try {

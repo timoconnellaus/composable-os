@@ -777,6 +777,9 @@ export default defineExtension({
       titleDefault: { from: ["person"] },
       description: "One person's place in one class.",
       place: { key: "bookings", order: 32 },
+      // Live (stage 74, ADR 1030): a change to a class's bookings tells whoever reads that class's
+      // bookings (the front desk's day, a class's list) that it changed, never what.
+      live: ["class"],
       fields: {
         title: { type: "text", label: "Title" },
         class: { type: "relation", label: "Class", to: "bookings.class", required: true },
@@ -1275,6 +1278,8 @@ export default defineExtension({
         "One booked one-to-one session: a client, a coach, a service, a start and an end, and " +
         "the room it takes.",
       place: { key: "bookings", order: 33 },
+      // Live (stage 74): a change to a coach's appointments tells whoever reads that coach's day.
+      live: ["staffMember"],
       fields: {
         // Required when it is made (states.create.requires); not `required`, so erasing the client
         // keeps the appointment for pay and the business's books with the client cleared.
@@ -2073,6 +2078,7 @@ export default defineExtension({
       label: "Timetable",
       block: "bookings-staff-timetable",
       export: "StaffTimetable",
+      width: "wide",
       place: { key: "bookings", order: 5 },
       opens: ["day"],
     },
@@ -2080,6 +2086,7 @@ export default defineExtension({
       label: "Front desk",
       block: "bookings-desk",
       export: "FrontDesk",
+      width: "narrow",
       place: { key: "bookings", order: 10 },
       opens: ["findPeople", "bookFor"],
     },
@@ -2087,6 +2094,7 @@ export default defineExtension({
       label: "Class list",
       block: "bookings-class-list",
       export: "TodayClassList",
+      width: "wide",
       place: { key: "bookings", order: 20 },
       opens: ["roster", "markAttended"],
       record: { object: "bookings.class", as: "classId", tab: "bookings" },
@@ -2097,6 +2105,7 @@ export default defineExtension({
       label: "Today's classes",
       block: "bookings-today",
       export: "TodayClasses",
+      width: "standard",
       opens: ["day"],
     },
   },

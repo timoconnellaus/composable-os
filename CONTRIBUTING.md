@@ -21,17 +21,32 @@ Changes to it go upstream where possible, and local changes are recorded in `UPS
 
 ## Working on the code
 
-You need Node 24 (`.nvmrc`) and pnpm 10.
+You need Node 24 (`.nvmrc`), pnpm 10 and Docker.
 
 ```sh
 pnpm install
-pnpm dev                    # the app on http://localhost:5173, with the runner and a local Postgres
+docker compose up -d        # Postgres and a local S3 (pnpm dev starts them too if they are down)
+pnpm dev                    # the host on Node at http://localhost:5173: the app, the runner and the worker
 pnpm lint && pnpm typecheck && pnpm test
 ```
 
+`pnpm dev` runs the host as one Node process with the role `all` (stage 68, ADR 1311): Vite's dev
+server for the app, the runner in process, the schedules and the jobs, and the local sandbox for
+pack and extension code. It has no models or mail, no assistant or builder chat, no connections and
+no live screens until stages 71 to 74 bring them to Node: those say they are not configured.
+
 - Every user action is an **operation** in `packages/core` with zod schemas, a description, a
   permission and a risk class. UI, MCP and extension code call operations, never the database directly.
-- Tests run in workerd. Prefer integration tests against real bindings over mocks.
+- Tests run in Node against a real Postgres and the local S3 (stage 68, ADR 1311):
+  `packages/core`, `packages/db`, the app and the runner. A test file's environment is
+  `@composable-os/db/testing/env`, and their configs use `defineNodeTestConfig`
+  (`packages/config/vitest.ts`; the app's and the runner's `vitest.node.config.ts`). `pnpm lint`
+  refuses a `cloudflare:*` import there (`scripts/check-workers-runtime.mjs`). The files that
+  still need the Workers pool (they test what stages 69 to 74 and 97 replace) are each app's
+  `test/on-workers.ts`, each with its stage, and run on the Workers config until that stage moves
+  them; the gatekeepers' suites too. Prefer integration tests against real bindings over mocks.
+- Only the entries (`apps/app/node/main.mjs`, `node/dev.mjs`) read `process.env`; everything else
+  reads the `Env` the host builds from it (`scripts/check-module-env.mjs`, in `pnpm lint`).
 - Biome formats and lints (`pnpm format`). TypeScript is strict.
 - `pnpm lint` fails on a committed generated file that a change elsewhere made stale, and prints
   the file and its fix (`scripts/check-generated.mjs`): the expanded-objects snapshot
@@ -43,11 +58,14 @@ pnpm lint && pnpm typecheck && pnpm test
 - Never commit secrets, account IDs or `.dev.vars`.
 - **Postgres locally** (ADR 1101): the database is Postgres, here as everywhere. You need Docker.
   `pnpm dev` starts the shared local container if it is not running (`node scripts/postgres.mjs`:
-  `postgres:17` on port 54329; `--url` prints its connection string, `--stop` stops it, its data
-  kept; nothing stops it for you), and builds this checkout's own schema from the baseline when it
+  `pgvector/pgvector:pg17`, Postgres 17 with pgvector, on port 54329; `--url` prints its connection
+  string, `--stop` stops it, its data kept; nothing stops it for you. A container made from plain
+  `postgres:17` before stage 71 still works, with no search by meaning: remove it to get pgvector), and builds this checkout's own schema from the baseline when it
   is absent (`cos_dev_<folder>_<hash>`, so worktrees never meet; `node scripts/dev-postgres.mjs
-  --name` prints it, `--fresh` drops and rebuilds it, its data gone). The app and the runner reach
-  it through a local Hyperdrive binding that `vite dev` adds. The tests use the same container
+  --name` prints it, `--fresh` drops and rebuilds it, its data gone). The host reaches it through
+  its own pool, with this checkout's schema. `docker compose up -d` starts the same container as
+  the `postgres` service, beside `s3` (`node scripts/s3.mjs` starts that one alone: Versity
+  Gateway on port 9000, bucket `cos-blobs`). The tests use the same container
   (`COS_POSTGRES_URL` names another server): a run builds the baseline once in a template
   database of its own (`cos_t_<time>_<random>_tpl`), and each test file runs in a copy of it,
   dropped after the file (ADR 1190, `packages/db/testing/file-database.ts`); its role needs
@@ -98,9 +116,14 @@ pnpm --filter @composable-os/app exec playwright test deals --project=desktop
 - **The run starts its own dev server** (`e2e/dev-server.mjs`, on `E2E_PORT`, 5179 by default) and
   refuses to start if that port is taken, so two checkouts never share a database. Set
   `E2E_REUSE_SERVER=1` to run against your own `pnpm dev` instead. The shipped packs the specs use
-  are installed once in global setup. If workerd crashes under the run, the output says
-  `THE DEV SERVER BROKE`, and a failure at that moment is named as the dev server's, not the
-  product's.
+  are installed once in global setup. The dev server is the host on Node, as `pnpm dev` runs it
+  (`node/dev.mjs`, with local development's stand-ins: the fake integration and payment
+  providers, the Turnstile test keys); everything it printed is in `e2e/.dev-server/server.log`.
+- **A test that needs what a later stage brings back on the Node host** (stage 68 step 12) is
+  tagged with that stage and skipped with it named, never deleted:
+  `test("…", { tag: "@stage-73" }, async () => { test.skip(true, "stage 73 step 6: outbound mail"); … })`.
+  The stage that brings the part back removes the tag and the skip; the spec's Status line lists
+  the tests still skipped.
 - **Desktop runs every spec; the phone project runs only tests tagged `@phone`**:
   `test("…", { tag: "@phone" }, async ({ page }) => …)`, on each test (Biome's Playwright rule
   refuses the option on a `test.describe`). Tag a test when its layout really differs at phone width: the nav drawer, a sheet in place of
@@ -114,7 +137,7 @@ pnpm --filter @composable-os/app exec playwright test deals --project=desktop
   the option by its words.
 - **One e2e test per user journey, not one per screen.** A new stage adds an e2e test for each
   journey a person takes through it. Rules, edge cases and anything that waits on time (cron
-  ticks, delivery lags) belong in integration tests (vitest in workerd), which are fast.
+  ticks, delivery lags) belong in integration tests (vitest in Node), which are fast.
 
 ## How CI is laid out
 

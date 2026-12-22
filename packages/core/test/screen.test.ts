@@ -6,7 +6,6 @@
 // about no one person itself (`screen.select`, the remote), never a person's, never for another
 // screen. All names here are fixture names.
 
-import { env } from "cloudflare:test";
 import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -27,6 +26,7 @@ import {
   type OutsideInvocationContext,
   type RunToolInput,
 } from "../src/index.ts";
+import { localBucket } from "./bucket.ts";
 import { outside } from "./customer-fixtures.ts";
 import { rawSql } from "./database.ts";
 import { extId, manifest } from "./extension-helpers.ts";
@@ -640,7 +640,7 @@ describe("a screen's settings and its remote (stage 83 step 5)", () => {
 });
 
 describe("the pictures a screen's slides name (issue #851)", () => {
-  const bucket = (env as unknown as { MEDIA_TEST: R2Bucket }).MEDIA_TEST;
+  const bucket = localBucket();
   const store: MediaStore = {
     put: async (key, bytes, type) => {
       await bucket.put(key, bytes, { httpMetadata: { contentType: type } });

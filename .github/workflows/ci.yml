@@ -256,8 +256,7 @@ jobs:
   # The unit tests, split across runners by measured time (scripts/ci-unit-shards.mjs says which
   # packages each shard runs, and `pnpm lint` checks that every package's tests run exactly once).
   # Each shard is `turbo run test` over its packages, so tests still get their `^typecheck` first;
-  # nothing is cached between runs. The gatekeepers and the rest keep `--concurrency=2`, and the
-  # gatekeepers' shard then runs gatekeeper-microsoft's timing tests alone. The shards marked
+  # nothing is cached between runs. The gatekeepers and the rest keep `--concurrency=2`. The shards marked
   # `critical` there run on the fast lane, the others on the standard one.
   unit:
     name: Unit ${{ matrix.shard }}
@@ -279,6 +278,9 @@ jobs:
       # server mid-run (run 48075291265).
       - if: matrix.shard != 'gatekeepers'
         run: node scripts/postgres.mjs --throwaway
+      # The local S3 (stage 68 step 9): the blob store's and the operator's exports' tests use it.
+      - if: matrix.shard != 'gatekeepers'
+        run: node scripts/s3.mjs
       - run: node scripts/ci-unit-shards.mjs --run "$SHARD" --only "$ONLY"
         env:
           SHARD: ${{ matrix.shard }}
@@ -403,6 +405,7 @@ jobs:
         with:
           playwright: "@composable-os/app"
       - run: node scripts/postgres.mjs --throwaway
+      - run: node scripts/s3.mjs
       - run: pnpm --filter @composable-os/app test:e2e --shard=${{ matrix.shard }}/4
       # Every server function of a production build (`vite build`, run by `vite preview`), called
       # with no session: `*.public.ts` answers 200, every other one 401. The suite above runs the

@@ -27,7 +27,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../ui-dialog/dialog.tsx";
-import { Field, FieldError, FieldLabel, FieldNeed } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { Pressable } from "../ui-pressable/pressable.tsx";
@@ -292,9 +292,13 @@ export function OnlineScreen({ programs }: { programs: OnlineHooks }) {
                 />
               ) : null}
               {program.starts === "date" ? (
-                <Field className="grid gap-1.5">
+                <Field
+                  className="grid gap-1.5"
+                  need="required"
+                  missing={t("gym.programs.online.startDateNeeded")}
+                >
                   <FieldLabel htmlFor="online-start-date">
-                    {t("gym.programs.online.startDate")} <FieldNeed need="required" />
+                    {t("gym.programs.online.startDate")}
                   </FieldLabel>
                   <Input
                     id="online-start-date"
@@ -383,10 +387,8 @@ export function OnlineScreen({ programs }: { programs: OnlineHooks }) {
               ) : null}
             </section>
             <section className="flex flex-col gap-3">
-              <Field className="grid gap-1.5">
-                <FieldLabel htmlFor="online-next">
-                  {t("gym.programs.online.next")} <FieldNeed need="optional" />
-                </FieldLabel>
+              <Field need="optional" className="grid gap-1.5">
+                <FieldLabel htmlFor="online-next">{t("gym.programs.online.next")}</FieldLabel>
                 <Select
                   value={then?.id ?? NONE}
                   onValueChange={(v) =>
@@ -615,32 +617,35 @@ function NewOnline({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent data-cos="part:programs.online.new">
-        <DialogHeader>
-          <DialogTitle>{t("gym.programs.online.new")}</DialogTitle>
-        </DialogHeader>
-        <Field>
-          <FieldLabel htmlFor="online-new-name">
-            {t("gym.programs.online.newName")} <FieldNeed need="required" />
-          </FieldLabel>
-          <Input
-            id="online-new-name"
-            value={name}
-            maxLength={200}
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") void make();
-            }}
-          />
-        </Field>
-        {problem ? <FieldError>{problem}</FieldError> : null}
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t("gym.programs.cancel")}
-          </Button>
-          <Button disabled={!name.trim() || create.isPending} onClick={() => void make()}>
-            {t("gym.programs.online.new")}
-          </Button>
-        </DialogFooter>
+        <Form
+          className="grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void make();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{t("gym.programs.online.new")}</DialogTitle>
+          </DialogHeader>
+          <Field need="required" missing={t("gym.programs.online.newNameNeeded")}>
+            <FieldLabel htmlFor="online-new-name">{t("gym.programs.online.newName")}</FieldLabel>
+            <Input
+              id="online-new-name"
+              value={name}
+              maxLength={200}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </Field>
+          {problem ? <FieldError>{problem}</FieldError> : null}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              {t("gym.programs.cancel")}
+            </Button>
+            <Button type="submit" disabled={create.isPending}>
+              {t("gym.programs.online.new")}
+            </Button>
+          </DialogFooter>
+        </Form>
       </DialogContent>
     </Dialog>
   );

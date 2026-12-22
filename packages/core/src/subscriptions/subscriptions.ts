@@ -25,6 +25,7 @@ import {
   loadOrderTax,
   loadOrderTaxCodes,
   loadReturnOrigins,
+  noOrderCurrency,
 } from "../orders/settings.ts";
 import { subscriptionSetup } from "../orders/subscription-setup.ts";
 import { taxCodeOf } from "../orders/tax.ts";
@@ -88,6 +89,8 @@ export async function startSubscription(
 ): Promise<StartedSubscription> {
   // The same setup "a plan is on sale" reads (ADR 0459), so the two cannot drift.
   const setup = await subscriptionSetup(ctx.db);
+  // A business with no payment account takes no money online: that, before anything else.
+  if (!setup.target) await paymentsTarget(ctx.db);
   requireReturnUrl(input.returnUrl, setup.returnOrigins);
   const caller = ctx.principal;
   // A continuation offer is taken by its own person only, signed in as its address (ADR 0491):
@@ -137,7 +140,7 @@ export async function startSubscription(
   const holderPersonId = await holderFor(ctx, personId, input.holderPersonId);
   const { currency } = setup;
   if (!currency) {
-    throw new ConfigError("No currency is set for orders yet, so nothing can be sold");
+    throw noOrderCurrency();
   }
   const [plan] = await priceLines(
     ctx.db,

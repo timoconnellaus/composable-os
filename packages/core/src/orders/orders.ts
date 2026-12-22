@@ -29,7 +29,7 @@ import {
   workOutDeal,
 } from "../discounts/deal.ts";
 import { holdDealUse } from "../discounts/uses.ts";
-import { ConfigError, ConflictError, NotFoundError, ValidationError } from "../errors.ts";
+import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { creditNoteObject, invoiceObject } from "../fields/invoice.ts";
 import { type OrderState, orderObject } from "../fields/order.ts";
@@ -71,7 +71,12 @@ import {
   sellableProblems,
   viewRow,
 } from "./sellable.ts";
-import { loadOrderCurrency, loadOrderExpiryMinutes, toMinorUnits } from "./settings.ts";
+import {
+  loadOrderCurrency,
+  loadOrderExpiryMinutes,
+  noOrderCurrency,
+  toMinorUnits,
+} from "./settings.ts";
 
 export type OrderRow = Selectable<CoreOrderTable>;
 
@@ -585,7 +590,7 @@ export async function createOrder(ctx: HandlerContext, input: NewOrder): Promise
   }
   const currency = await loadOrderCurrency(ctx.db);
   if (!currency) {
-    throw new ConfigError("No currency is set for orders yet, so nothing can be sold");
+    throw noOrderCurrency();
   }
   // One seam for every path (ADR 0693): the lines (or, for order.startHeld, the lines the host
   // priced itself for a record made in this batch: the goods rules hold for them too), the deal,

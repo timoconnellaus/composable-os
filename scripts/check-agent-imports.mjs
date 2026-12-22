@@ -2,7 +2,8 @@
 // The import boundary of the assistant packages (ADR 0350, stage 17 acceptance 13).
 //
 // `packages/agent-*` are MIT licensed and reusable outside the CRM, so they may depend only on each
-// other, `zod`, `ai`, `agents` and React (as a peer). This check, run by `pnpm lint`, fails when:
+// other, `zod`, `ai` and React (as a peer); the Agents SDK (`agents`) is no longer one (stage 72
+// step 6 removed it). This check, run by `pnpm lint`, fails when:
 // - a package.json lists any other runtime or peer dependency (dev dependencies may hold test
 //   tooling, but never another @composable-os package except the shared config);
 // - a source file imports anything else (static, dynamic, `export … from` and `require`);
@@ -18,7 +19,6 @@ const ALLOWED = [
   /^@composable-os\/agent-[a-z0-9-]+(\/.*)?$/,
   /^zod(\/.*)?$/,
   /^ai(\/.*)?$/,
-  /^agents(\/.*)?$/,
   /^react(-dom)?(\/.*)?$/,
 ];
 /** Test files may also use test tooling the package declares as a dev dependency. */

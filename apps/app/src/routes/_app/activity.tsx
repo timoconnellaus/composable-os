@@ -19,6 +19,7 @@ import { useRecordCount } from "#/lib/count";
 import { preloadInfiniteOp, useInfiniteOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/activity")({
+  staticData: { pageWidth: "narrow" },
   validateSearch: (search: Record<string, unknown>): { filter?: Filter } => {
     const filter = parseFilter(search.filter);
     return filter ? { filter } : {};
@@ -65,7 +66,6 @@ function ActivityPage() {
   return (
     <PageLayout
       title="Activity"
-      width="md"
       count={
         <PageCount
           value={count.data?.count}

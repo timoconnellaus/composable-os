@@ -20,7 +20,6 @@ const sent: { to: string; code: string }[] = [];
 let mailProblem: string | null = null;
 
 const hostMail: HostMail = {
-  staffSignIn: "code",
   signInMailProblem: async () => mailProblem,
   sendSignInCode: async (message) => {
     sent.push(message);

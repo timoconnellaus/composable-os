@@ -1,13 +1,14 @@
 // Stage 5 AC6 and AC8 (backend): the three shipped Deals automations end to end through the real
 // engine (events → consumer → Workflow → executor), and test mode on a seeded deal reporting
 // exactly the tasks, notifications and approvals the real run then produces.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type AutomationTestReport,
   installShippedExtensions,
   seedRecordId,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { runAutomationCron, runDateRelative } from "../src/automations/schedule.ts";
 import { count, dispatch, runWorkflows, tasksOn, withEvents } from "./automation-fixture.ts";

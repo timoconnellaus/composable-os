@@ -1,11 +1,12 @@
-// Cards in the person's thread (ADR 0346), end to end in workerd through their AssistantAgent
-// Durable Object with the scripted model: a model's card streams and is stored with its fallback,
+// Cards in the person's thread (ADR 0346), end to end through their thread (rows, stage 72 step 3)
+// with the scripted model: a model's card streams and is stored with its fallback,
 // the model reads only that fallback, an invalid card shows the words, and a saved producer's card
 // lands in the thread with no model call at all.
-import { env } from "cloudflare:workers";
+
 import type { A2uiPart } from "@composable-os/agent-a2ui";
 import type { Principal } from "@composable-os/auth";
 import { resolveActingUser, type TranscriptItem } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { describe, expect, it } from "vitest";
 import { runOperation } from "../src/server/operations.ts";
 import { turn as assistantTurn, threadState as state } from "./assistant-helpers.ts";

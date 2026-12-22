@@ -72,7 +72,7 @@ describe("context assembly", () => {
       const turn = index + 1;
       const context = await assembleContext({
         prefix,
-        history: store.list(),
+        history: await store.list(),
         tail: t.tail,
         text: t.text,
         turn,
@@ -89,7 +89,7 @@ describe("context assembly", () => {
       for (const earlier of context.messages.slice(0, -1)) {
         if (earlier.role === "user") expect(String(earlier.content)).not.toContain(tailText);
       }
-      const [user] = store.append([context.userMessage]);
+      const [user] = await store.append([context.userMessage]);
       const result = await runTurn({
         models: [{ model, provider: "fake", modelId: "fake-model", params: {} }],
         system: context.system,
@@ -98,7 +98,7 @@ describe("context assembly", () => {
         emit: () => {},
       });
       expect(result.status).toBe("done");
-      store.append(messagesFromResponse(turn, "text", result.response));
+      await store.append(messagesFromResponse(turn, "text", result.response));
       expect(user?.seq).toBeGreaterThan(0);
       sent.push(context.messages.map((m) => stableStringify(m)));
     }
@@ -143,9 +143,9 @@ describe("context assembly", () => {
     ).toBe("Also remember: x\n\nPage: /\n\nNow: today");
   });
 
-  it("keeps reasoning only where tool calls need it, and never splits a turn", () => {
+  it("keeps reasoning only where tool calls need it, and never splits a turn", async () => {
     const store = new MemoryMessageStore();
-    store.append([
+    await store.append([
       { turn: 1, role: "user", via: "text", parts: [{ type: "text", text: "one" }] },
       {
         turn: 1,
@@ -180,12 +180,12 @@ describe("context assembly", () => {
       },
       { turn: 2, role: "user", via: "text", parts: [{ type: "text", text: "two".repeat(50) }] },
     ]);
-    const all = historyForModel(store.list());
+    const all = historyForModel(await store.list());
     expect(all).toHaveLength(5);
     expect(JSON.stringify(all[1])).toContain("thinking");
     expect(JSON.stringify(all[3])).not.toContain("more");
     // A budget too small for both turns keeps the newest whole turn.
-    const newest = historyForModel(store.list(), 100);
+    const newest = historyForModel(await store.list(), 100);
     expect(newest).toHaveLength(1);
     expect(newest[0]?.role).toBe("user");
   });

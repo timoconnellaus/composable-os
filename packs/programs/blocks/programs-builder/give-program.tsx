@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../ui-dialog/dialog.tsx";
-import { Field, FieldError, FieldLabel, FieldNeed } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import {
   Select,
@@ -74,64 +74,69 @@ export function GiveProgram({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent data-cos="part:programs.give">
-        <DialogHeader>
-          <DialogTitle>{t("gym.programs.assignProgram", { program: title })}</DialogTitle>
-        </DialogHeader>
-        <Field>
-          <FieldLabel>
-            {t("gym.programs.give.person")} <FieldNeed need="required" />
-          </FieldLabel>
-          <Input
-            placeholder={t("gym.programs.searchPeople")}
-            value={person ? person.name : search}
-            onChange={(e) => {
-              setPerson(null);
-              setSearch(e.target.value);
-            }}
-          />
-          {!person && search.trim() && people.data?.items.length ? (
-            <ul className="flex flex-col">
-              {people.data.items.slice(0, 6).map((p) => (
-                <li key={p.id}>
-                  <Button
-                    className="w-full justify-start"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setPerson({ id: p.id, name: p.name ?? p.email ?? p.id })}
-                  >
-                    {p.name ?? p.email ?? p.id}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </Field>
-        <Field>
-          <FieldLabel>
-            {t("gym.programs.starts")} <FieldNeed need="required" />
-          </FieldLabel>
-          <Select value={start} onValueChange={setStart}>
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {starts.map((d) => (
-                <SelectItem key={d.value} value={d.value}>
-                  {d.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        {problem ? <FieldError>{problem}</FieldError> : null}
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t("gym.programs.cancel")}
-          </Button>
-          <Button disabled={!person || !start || assign.isPending} onClick={() => void give()}>
-            {t("gym.programs.assign")}
-          </Button>
-        </DialogFooter>
+        <Form
+          className="grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void give();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{t("gym.programs.assignProgram", { program: title })}</DialogTitle>
+          </DialogHeader>
+          <Field need="required" missing={t("gym.programs.give.personNeeded")} empty={!person}>
+            <FieldLabel>{t("gym.programs.give.person")}</FieldLabel>
+            <Input
+              placeholder={t("gym.programs.searchPeople")}
+              value={person ? person.name : search}
+              onChange={(e) => {
+                setPerson(null);
+                setSearch(e.target.value);
+              }}
+            />
+            {!person && search.trim() && people.data?.items.length ? (
+              <ul className="flex flex-col">
+                {people.data.items.slice(0, 6).map((p) => (
+                  <li key={p.id}>
+                    <Button
+                      type="button"
+                      className="w-full justify-start"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setPerson({ id: p.id, name: p.name ?? p.email ?? p.id })}
+                    >
+                      {p.name ?? p.email ?? p.id}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </Field>
+          <Field>
+            <FieldLabel>{t("gym.programs.starts")}</FieldLabel>
+            <Select value={start} onValueChange={setStart}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {starts.map((d) => (
+                  <SelectItem key={d.value} value={d.value}>
+                    {d.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          {problem ? <FieldError>{problem}</FieldError> : null}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              {t("gym.programs.cancel")}
+            </Button>
+            <Button type="submit" disabled={!start || assign.isPending}>
+              {t("gym.programs.assign")}
+            </Button>
+          </DialogFooter>
+        </Form>
       </DialogContent>
     </Dialog>
   );

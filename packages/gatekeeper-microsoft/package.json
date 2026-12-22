@@ -1,33 +1,25 @@
 {
   "name": "@composable-os/gatekeeper-microsoft",
   "version": "0.0.0",
-  "license": "Apache-2.0",
+  "license": "FSL-1.1-ALv2",
   "private": true,
-  "description": "Gatekeeper Worker for Microsoft 365 (SharePoint and OneDrive, Outlook mail, Outlook Calendar). Vendored from cloudflare-os.",
+  "description": "Outlook calendars: Microsoft's sign-in and Microsoft Graph's calendar reads, run as a module of the connections process.",
   "type": "module",
-  "main": "./src/microsoft.ts",
+  "exports": {
+    "./types": "./src/types.d.ts",
+    "./calendar": "./src/calendar.ts",
+    "./configurator/calendar": "./src/configurator/calendar-configurator-ui.tsx"
+  },
   "scripts": {
-    "build": "node ../../scripts/gatekeeper-configurator-frames.mjs && wrangler deploy --dry-run --outdir dist",
-    "types": "node ../../scripts/gatekeeper-worker-types.mjs",
-    "typecheck": "node ../../scripts/gatekeeper-configurator-frames.mjs && node ../../scripts/gatekeeper-worker-types.mjs --check && tsgo --noEmit",
-    "test": "node ../../scripts/gatekeeper-configurator-frames.mjs && vitest run && vitest run -c vitest.worker.config.ts && vitest run -c vitest.smoke.config.ts",
-    "test:timing": "node ../../scripts/gatekeeper-configurator-frames.mjs && TIMING_TESTS=1 vitest run"
+    "typecheck": "tsgo --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
-    "@composable-os/gatekeeper-configurator-ui": "workspace:*",
-    "@composable-os/gatekeeper-interface": "workspace:*",
-    "@composable-os/gatekeeper-kit": "workspace:*",
-    "@composable-os/gatekeeper-observability": "workspace:*",
-    "capnweb": "0.12.0",
-    "capnweb-validate": "0.3.0"
+    "@composable-os/gatekeeper-configurator-ui": "workspace:*"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "1.5.1",
     "@composable-os/config": "workspace:*",
-    "@types/node": "24.19.2",
     "typescript": "6.0.3",
-    "vite": "7.3.6",
-    "vitest": "5.1.0",
-    "wrangler": "4.157.0"
+    "vitest": "5.1.0"
   }
 }

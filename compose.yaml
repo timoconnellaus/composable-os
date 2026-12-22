@@ -1,0 +1,49 @@
+# Local development's services (stage 68 step 7, ADR 1310 decision 25): `docker compose up -d`,
+# then `pnpm dev`, which runs the host on Node against them.
+#
+# - postgres: stage 67's local Postgres, the same container `node scripts/postgres.mjs` starts
+#   (cos-postgres, postgres:17 on 127.0.0.1:54329, database cos), so the two are one: whichever
+#   made it, the other finds it running. (If the script made it, compose reports the name taken
+#   for this service: start the rest with `docker compose up -d s3`.) The tests and CI keep
+#   using the script.
+# - s3: the S3 the host's files go to locally (stage 68 step 9), the same container
+#   `node scripts/s3.mjs` starts (cos-s3 on 127.0.0.1:9000): Versity Gateway over a directory, as
+#   MinIO's images are no longer published. `pnpm dev`'s setup makes the bucket, cos-blobs.
+name: composable-os
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: cos-postgres
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: cos
+    ports:
+      - "127.0.0.1:54329:5432"
+    healthcheck:
+      test: ["CMD", "psql", "-h", "127.0.0.1", "-U", "postgres", "-d", "cos", "-tAc", "SELECT 1"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  s3:
+    image: versity/versitygw:v1.12.0
+    container_name: cos-s3
+    command:
+      - --access
+      - cos-local
+      - --secret
+      - cos-local-secret
+      - --region
+      - us-east-1
+      - --port
+      - ":7070"
+      - posix
+      - /data
+    ports:
+      - "127.0.0.1:9000:7070"
+    volumes:
+      - cos-s3:/data
+
+volumes:
+  cos-s3:

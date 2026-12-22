@@ -4,7 +4,7 @@
 // check. Every other server function and `/api/*` route is refused before its handler runs, in
 // one place (`authorize`). This walks every server function and every server route the app has,
 // as a coach and as a `rostering.team` account, and as a member for contrast.
-import { env } from "cloudflare:workers";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { SOCKET_PATH } from "../src/server/assistant/http.ts";
 import {

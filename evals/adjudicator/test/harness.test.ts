@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ReviewModel } from "@composable-os/core/adjudicator-review";
+import { shippedModel } from "@composable-os/core/ai-roles";
 import { RecordingFile, withRun } from "@composable-os/evals-judge/lib/recorder.ts";
 import { ACME_POLICY } from "@composable-os/evals-judge/sets/adjudicator-policy.ts";
 import type { ChatCompletionRequest, ModelClient } from "@composable-os/evals-mcp/lib/model.ts";
@@ -129,7 +130,7 @@ describe("the runner", () => {
   it("parses its options; the default model is the shipped review role's", () => {
     const options = parseCli(["--threshold", "0.9", "--only", "log-call"], {});
     expect(options).toMatchObject({ threshold: 0.9, only: ["log-call"], jsonMode: true });
-    expect(options.model).toBe("@cf/openai/gpt-oss-120b");
+    expect(options.model).toBe(shippedModel("review"));
     expect(() => parseCli(["--threshold", "0.2"], {})).toThrow(/threshold/);
   });
 

@@ -10,7 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
   Select,
@@ -31,14 +31,16 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { fromMajorInput, toMajorInput } from "#/lib/money";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
-export const Route = createFileRoute("/_app/settings/orders")({ component: OrderSettingsPage });
+export const Route = createFileRoute("/_app/settings/orders")({
+  staticData: { pageWidth: "narrow" },
+  component: OrderSettingsPage,
+});
 
 function OrderSettingsPage() {
   const { isAdmin } = Route.useRouteContext();
   return (
     <PageLayout
       title="Orders"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description={
         <>
@@ -231,7 +233,7 @@ function OrderSettingsForm() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form
+        <Form
           onSubmit={onSubmit}
           className="grid gap-5"
           key={JSON.stringify(current)}
@@ -263,14 +265,13 @@ function OrderSettingsForm() {
                 : "Not set yet: nothing can be sold until it is."}
             </p>
           </Field>
-          <Field className="grid gap-2">
+          <Field need="required" missing="Add a number of minutes" className="grid gap-2">
             <FieldLabel htmlFor="order-expiry">Minutes an unpaid order lasts</FieldLabel>
             <Input
               id="order-expiry"
               name="expiryMinutes"
               type="number"
               min={1}
-              required
               defaultValue={current.expiryMinutes}
               className="max-w-28"
             />
@@ -278,13 +279,12 @@ function OrderSettingsForm() {
               An order nothing has been paid on expires after this, and what it held goes back.
             </p>
           </Field>
-          <Field className="grid gap-2">
+          <Field need="required" missing="Add the least part payment" className="grid gap-2">
             <FieldLabel htmlFor="order-min-part">Least part payment</FieldLabel>
             <Input
               id="order-min-part"
               name="minPartPayment"
               inputMode="decimal"
-              required
               defaultValue={toMajorInput(current.minPartPayment, pricedIn)}
               className="max-w-36"
             />
@@ -292,7 +292,7 @@ function OrderSettingsForm() {
               The least a buyer may pay towards a balance at a time, in the order currency.
             </p>
           </Field>
-          <Field className="grid gap-2">
+          <Field need="optional" className="grid gap-2">
             <FieldLabel htmlFor="order-origins">Sites a buyer may come back to</FieldLabel>
             <Textarea
               id="order-origins"
@@ -311,7 +311,7 @@ function OrderSettingsForm() {
               {update.isPending ? "Saving…" : "Save"}
             </Button>
           </div>
-        </form>
+        </Form>
       </CardContent>
     </Card>
   );

@@ -20,7 +20,7 @@ import {
 } from "@composable-os/client";
 import { type FormEvent, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 
 type Hooks = Pick<AccountHooks, "useMe" | "useChangeEmail" | "useConfirmEmail">;
@@ -115,7 +115,7 @@ export function ChangeSignInAddress({
 
   if (step.kind === "code") {
     return (
-      <form
+      <Form
         className="grid gap-3"
         aria-label="Enter the code"
         noValidate
@@ -127,7 +127,7 @@ export function ChangeSignInAddress({
         <p className="text-sm">
           {`We emailed a code to ${step.newEmail}. Enter it here within 15 minutes. Until you do, you still sign in with ${current}.`}
         </p>
-        <Field className="gap-1">
+        <Field need="required" missing="Enter the code" className="gap-1">
           <FieldLabel htmlFor="account-email-code">
             The code we emailed to the new address
           </FieldLabel>
@@ -140,7 +140,7 @@ export function ChangeSignInAddress({
           />
         </Field>
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={confirm.isPending || !code.trim()}>
+          <Button type="submit" disabled={confirm.isPending}>
             Change my sign-in address
           </Button>
           <Button
@@ -155,7 +155,7 @@ export function ChangeSignInAddress({
           </Button>
         </div>
         {problem ? <FieldError>{problem}</FieldError> : null}
-      </form>
+      </Form>
     );
   }
 
@@ -170,7 +170,7 @@ export function ChangeSignInAddress({
   }
 
   return (
-    <form
+    <Form
       className="grid gap-3"
       aria-label="Change sign-in address"
       noValidate
@@ -179,7 +179,7 @@ export function ChangeSignInAddress({
         void ask();
       }}
     >
-      <Field className="gap-1">
+      <Field need="required" missing="Add the new address" className="gap-1">
         <FieldLabel htmlFor="account-new-email">New sign-in address</FieldLabel>
         <Input
           id="account-new-email"
@@ -210,7 +210,7 @@ export function ChangeSignInAddress({
         </Button>
       </div>
       {problem ? <FieldError>{problem}</FieldError> : null}
-    </form>
+    </Form>
   );
 }
 
@@ -257,12 +257,12 @@ export function SignInAgain({
   }
 
   return (
-    <form className="grid gap-3" aria-label="Sign in again" noValidate onSubmit={submit}>
+    <Form className="grid gap-3" aria-label="Sign in again" noValidate onSubmit={submit}>
       <p className="text-sm" data-testid="sign-in-again">
         {SIGN_IN_AGAIN_WORDS}
       </p>
       {sent ? (
-        <Field className="gap-1">
+        <Field need="required" missing="Enter the code" className="gap-1">
           <FieldLabel htmlFor="account-sign-in-again-code">{`The code we emailed to ${email}`}</FieldLabel>
           <Input
             id="account-sign-in-again-code"
@@ -274,7 +274,7 @@ export function SignInAgain({
         </Field>
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={busy || (sent && !code.trim())}>
+        <Button type="submit" disabled={busy}>
           {sent ? "Sign in and carry on" : "Email me a code"}
         </Button>
         <Button type="button" variant="outline" onClick={onCancel}>
@@ -282,6 +282,6 @@ export function SignInAgain({
         </Button>
       </div>
       {problem ? <FieldError>{problem}</FieldError> : null}
-    </form>
+    </Form>
   );
 }

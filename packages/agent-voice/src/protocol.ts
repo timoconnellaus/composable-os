@@ -1,4 +1,5 @@
-// The frames agent-voice adds to the Agents SDK's voice protocol, on the same socket. Browser-safe.
+// The frames agent-voice adds to the voice protocol (the Agents SDK's, kept when the SDK was removed:
+// src/vendor, call.ts), on the same socket. Browser-safe.
 
 /** What a call is for: a conversation, or words typed into a box. */
 export type CallKind = "talk" | "dictation";

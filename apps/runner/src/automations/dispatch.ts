@@ -39,6 +39,7 @@ import { type CrmDb, jsonColumn } from "@composable-os/db";
 import type { AutomationJournalEntry, AutomationTriggerType } from "@composable-os/sdk";
 import { sql } from "kysely";
 import { deliverNotificationRoutes } from "../notifications/deliver.ts";
+import { automationWorkflow } from "./engine.ts";
 
 // Stage 6b: webhooks and sync events (polled from core_integration_event by the cron).
 registerTriggerSource(integrationTriggerSource);
@@ -82,7 +83,6 @@ export interface CandidateOrigin {
 
 export interface DispatchEnv {
   DB: CrmDb;
-  AUTOMATION_WORKFLOW: Workflow<AutomationRunParams>;
   AUTOMATION_RATE_LIMIT?: RateLimitBinding;
 }
 
@@ -358,7 +358,7 @@ async function createInstances(
   for (let i = 0; i < instances.length; i += WORKFLOW_BATCH_MAX) {
     const batch = instances.slice(i, i + WORKFLOW_BATCH_MAX);
     try {
-      await env.AUTOMATION_WORKFLOW.createBatch(batch);
+      await automationWorkflow(env as unknown as Env).createBatch(batch);
     } catch (error) {
       // createBatch reports existing ids rather than throwing; anything else is retried by
       // the caller (the queue redelivers, and the rows are still `queued`).
@@ -851,7 +851,7 @@ async function wakeReviewedRun(
     .executeTakeFirst();
   if (!row?.workflow_id) return;
   try {
-    const instance = await env.AUTOMATION_WORKFLOW.get(row.workflow_id);
+    const instance = await automationWorkflow(env as unknown as Env).get(row.workflow_id);
     await instance.sendEvent({ type: reviewEventType(actionId), payload: { decision } });
   } catch (error) {
     console.warn(`automation run ${runId}: could not deliver the decision on ${actionId}`, error);

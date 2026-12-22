@@ -3,7 +3,10 @@
 // its own deliveries the same way, so its route exercises the same check. `crypto.subtle.verify`
 // compares in constant time.
 
-import { hexEncode } from "@composable-os/gatekeeper-kit/connect-nonce";
+/** Lower-case hex of `bytes`. */
+function hexEncode(bytes: Uint8Array): string {
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
 /** How far a signed timestamp may be from now, in seconds (Stripe's recommendation). */
 export const TIMESTAMP_TOLERANCE_SECONDS = 5 * 60;
@@ -38,7 +41,7 @@ export async function verifySignatureHeader(
     return { ok: false, reason: "missing signature" };
   }
   let timestamp: string | undefined;
-  const signatures: Uint8Array[] = [];
+  const signatures: Uint8Array<ArrayBuffer>[] = [];
   for (const part of header.split(",")) {
     const eq = part.indexOf("=");
     if (eq < 0) continue;
@@ -82,7 +85,7 @@ export async function signatureHeader(
   return `t=${timestamp},v1=${hexEncode(mac)}`;
 }
 
-function parseSha256Hex(value: string): Uint8Array | undefined {
+function parseSha256Hex(value: string): Uint8Array<ArrayBuffer> | undefined {
   if (!/^[0-9a-fA-F]{64}$/.test(value)) return undefined;
   const bytes = new Uint8Array(32);
   for (let i = 0; i < 32; i++) bytes[i] = Number.parseInt(value.slice(i * 2, i * 2 + 2), 16);
@@ -99,7 +102,7 @@ function hmacKey(secret: string): Promise<CryptoKey> {
   );
 }
 
-function concat(prefix: string, body: Uint8Array): Uint8Array {
+function concat(prefix: string, body: Uint8Array): Uint8Array<ArrayBuffer> {
   const head = new TextEncoder().encode(prefix);
   const out = new Uint8Array(head.byteLength + body.byteLength);
   out.set(head, 0);

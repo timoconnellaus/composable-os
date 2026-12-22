@@ -10,7 +10,7 @@ import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
-import { Field, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldLabel, Form, WithoutFieldId } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
   Select,
@@ -31,6 +31,7 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/checklists")({
+  staticData: { pageWidth: "narrow" },
   component: ChecklistsPage,
 });
 
@@ -85,7 +86,6 @@ function ChecklistsPage() {
   return (
     <PageLayout
       title="Checklists"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description="Lists of steps staff tick off, such as a close-down clean or opening up. Give one set days to be done on its own, or pick it on a duty and each of its shifts gets it to tick off."
     >
@@ -241,19 +241,18 @@ function ChecklistEditor({ id, onDone }: { id: string | null; onDone: () => void
         <CardTitle>{id ? "Edit checklist" : "New checklist"}</CardTitle>
       </CardHeader>
       <CardContent>
-        <form className="grid gap-4" onSubmit={submit} data-testid="checklist-form">
-          <Field className="grid gap-1">
+        <Form className="grid gap-4" onSubmit={submit} data-testid="checklist-form">
+          <Field need="required" missing="Add a name" className="grid gap-1">
             <FieldLabel htmlFor="checklist-name">Name</FieldLabel>
             <Input
               id="checklist-name"
               data-testid="checklist-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              required
               maxLength={120}
             />
           </Field>
-          <Field className="grid gap-1">
+          <Field need="optional" className="grid gap-1">
             <FieldLabel htmlFor="checklist-purpose">What it is for</FieldLabel>
             <Textarea
               id="checklist-purpose"
@@ -287,26 +286,30 @@ function ChecklistEditor({ id, onDone }: { id: string | null; onDone: () => void
             </div>
             {onOwn ? (
               <>
-                <fieldset className="flex flex-wrap gap-3 text-sm">
-                  <legend className="sr-only">Days it is due</legend>
-                  {WEEKDAYS.map((w) => (
-                    <span key={w.day} className="flex items-center gap-1.5">
-                      <Checkbox
-                        aria-label={w.label}
-                        data-testid={`checklist-day-${w.day}`}
-                        checked={days.includes(w.day)}
-                        onCheckedChange={(on) =>
-                          setDays((list) =>
-                            on === true
-                              ? [...new Set([...list, w.day])].sort((a, b) => a - b)
-                              : list.filter((d) => d !== w.day),
-                          )
-                        }
-                      />
-                      <span aria-hidden>{w.short}</span>
-                    </span>
-                  ))}
-                </fieldset>
+                <Field need="required" missing="Choose at least one day" empty={!days.length}>
+                  <WithoutFieldId>
+                    <fieldset className="flex flex-wrap gap-3 text-sm">
+                      <legend className="sr-only">Days it is due</legend>
+                      {WEEKDAYS.map((w) => (
+                        <span key={w.day} className="flex items-center gap-1.5">
+                          <Checkbox
+                            aria-label={w.label}
+                            data-testid={`checklist-day-${w.day}`}
+                            checked={days.includes(w.day)}
+                            onCheckedChange={(on) =>
+                              setDays((list) =>
+                                on === true
+                                  ? [...new Set([...list, w.day])].sort((a, b) => a - b)
+                                  : list.filter((d) => d !== w.day),
+                              )
+                            }
+                          />
+                          <span aria-hidden>{w.short}</span>
+                        </span>
+                      ))}
+                    </fieldset>
+                  </WithoutFieldId>
+                </Field>
                 <Field className="grid gap-1">
                   <FieldLabel htmlFor="checklist-due-by">Due by (the business's time)</FieldLabel>
                   <Input
@@ -349,77 +352,83 @@ function ChecklistEditor({ id, onDone }: { id: string | null; onDone: () => void
           </fieldset>
           <fieldset className="grid gap-2">
             <legend className="mb-1 text-sm font-medium">Steps, in order</legend>
-            <ol className="grid gap-2" data-testid="checklist-steps">
-              {steps.map((step, index) => (
-                <li
-                  key={step.key}
-                  className="grid gap-2 rounded-md border p-2"
-                  data-testid="checklist-step"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="text-muted-foreground w-6 text-sm">{index + 1}.</span>
-                    <Input
-                      aria-label={`Step ${index + 1}`}
-                      data-testid="checklist-step-text"
-                      value={step.text}
-                      maxLength={300}
-                      onChange={(e) => update(step.key, { text: e.target.value })}
-                    />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-4 pl-8 text-sm">
-                    <span className="flex items-center gap-1.5">
-                      <Checkbox
-                        aria-label={`Step ${index + 1} is required`}
-                        checked={step.required}
-                        onCheckedChange={(on) => update(step.key, { required: on === true })}
-                      />
-                      <span aria-hidden>Required</span>
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <Checkbox
-                        aria-label={`Step ${index + 1} asks for a note`}
-                        data-testid="checklist-step-note"
-                        checked={step.note}
-                        onCheckedChange={(on) => update(step.key, { note: on === true })}
-                      />
-                      <span aria-hidden>Asks for a note</span>
-                    </span>
-                    <span className="ml-auto flex gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Move step ${index + 1} up`}
-                        disabled={index === 0}
-                        onClick={() => move(index, -1)}
-                      >
-                        <ArrowUpIcon className="size-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Move step ${index + 1} down`}
-                        disabled={index === steps.length - 1}
-                        onClick={() => move(index, 1)}
-                      >
-                        <ArrowDownIcon className="size-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Remove step ${index + 1}`}
-                        disabled={steps.length === 1}
-                        onClick={() => setSteps((list) => list.filter((s) => s.key !== step.key))}
-                      >
-                        <Trash2Icon className="size-4" />
-                      </Button>
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ol>
+            <Field need="required" missing="Add at least one step" empty={!filled.length}>
+              <WithoutFieldId>
+                <ol className="grid gap-2" data-testid="checklist-steps">
+                  {steps.map((step, index) => (
+                    <li
+                      key={step.key}
+                      className="grid gap-2 rounded-md border p-2"
+                      data-testid="checklist-step"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="text-muted-foreground w-6 text-sm">{index + 1}.</span>
+                        <Input
+                          aria-label={`Step ${index + 1}`}
+                          data-testid="checklist-step-text"
+                          value={step.text}
+                          maxLength={300}
+                          onChange={(e) => update(step.key, { text: e.target.value })}
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center gap-4 pl-8 text-sm">
+                        <span className="flex items-center gap-1.5">
+                          <Checkbox
+                            aria-label={`Step ${index + 1} is required`}
+                            checked={step.required}
+                            onCheckedChange={(on) => update(step.key, { required: on === true })}
+                          />
+                          <span aria-hidden>Required</span>
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                          <Checkbox
+                            aria-label={`Step ${index + 1} asks for a note`}
+                            data-testid="checklist-step-note"
+                            checked={step.note}
+                            onCheckedChange={(on) => update(step.key, { note: on === true })}
+                          />
+                          <span aria-hidden>Asks for a note</span>
+                        </span>
+                        <span className="ml-auto flex gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Move step ${index + 1} up`}
+                            disabled={index === 0}
+                            onClick={() => move(index, -1)}
+                          >
+                            <ArrowUpIcon className="size-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Move step ${index + 1} down`}
+                            disabled={index === steps.length - 1}
+                            onClick={() => move(index, 1)}
+                          >
+                            <ArrowDownIcon className="size-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Remove step ${index + 1}`}
+                            disabled={steps.length === 1}
+                            onClick={() =>
+                              setSteps((list) => list.filter((s) => s.key !== step.key))
+                            }
+                          >
+                            <Trash2Icon className="size-4" />
+                          </Button>
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </WithoutFieldId>
+            </Field>
             <Button
               type="button"
               variant="outline"
@@ -440,18 +449,14 @@ function ChecklistEditor({ id, onDone }: { id: string | null; onDone: () => void
             </p>
           ) : null}
           <div className="flex gap-2">
-            <Button
-              type="submit"
-              data-testid="checklist-save"
-              disabled={save.isPending || !name.trim() || !filled.length || (onOwn && !days.length)}
-            >
+            <Button type="submit" data-testid="checklist-save" disabled={save.isPending}>
               Save
             </Button>
             <Button type="button" variant="ghost" onClick={onDone}>
               Cancel
             </Button>
           </div>
-        </form>
+        </Form>
       </CardContent>
     </Card>
   );

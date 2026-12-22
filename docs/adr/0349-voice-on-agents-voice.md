@@ -148,3 +148,23 @@ So this is the one exception to "all AI calls through AI Gateway". The key is th
 
 AssemblyAI bills a stream for as long as its socket is open, heard or not, so a tab left open would
 keep costing. A call now ends after 5 minutes with nothing said, and after 60 minutes regardless.
+
+## Amendment 2026-12-15: off the Agents SDK (stage 72 step 6)
+
+The host left Durable Objects (ADR 1310, ADR 1313), and `withVoice` needs one, so the server side
+is now our own and the `agents` package is removed from the repo:
+
+- **Server**: `VoiceCalls` in `packages/agent-voice/src/call.ts` speaks the same wire protocol
+  (hello, start and end of call, status, transcripts, PCM16 audio, interrupt) and keeps what the
+  mixin did here: early audio buffered until speech-to-text is open, barge-in on a turn's first
+  word, the reply's sentences synthesised as they stream, played milliseconds stored as
+  `playout`, usage counted, and the call limits of 2026-11-07. It runs in the web process that
+  holds the call socket, one per person per process; the newest device to start a call there takes
+  over.
+- **Browser**: the SDK's `VoiceClient`, `types` and `errors` (MIT) are vendored in
+  `packages/agent-voice/src/vendor/` with the local changes listed in UPSTREAMS.md (no PartySocket
+  transport: the app always passes its own; diagnostics left out). The app's client code does not
+  change.
+- **AssemblyAI** is still opened with the key in the `Authorization` header, now with Node's
+  `WebSocket` (which takes headers) rather than a Workers `fetch` upgrade.
+

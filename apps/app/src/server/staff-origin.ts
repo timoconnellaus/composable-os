@@ -1,6 +1,5 @@
 // Where a staff cookie may be used from (stage 47, ADR 0660, amends ADR 0415). A staff session
-// rides on a cookie the browser sends by itself (Better Auth's, Cloudflare Access's, which also
-// arrives as the header Access adds, and hosted support's), so only the host's own pages may use
+// rides on a cookie the browser sends by itself (Better Auth's and hosted support's), so only the host's own pages may use
 // it. Every place that reads one applies this rule once it has resolved a staff session:
 // `authorize` (identity.ts: TanStack Start's pages, server functions and /api/* routes, the
 // assistant's socket and the native sign-in page), `staffSession` (http/api.ts: the HTTP surface,

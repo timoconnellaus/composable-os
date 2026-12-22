@@ -48,7 +48,6 @@ import { deviceOperations } from "./device.ts";
 import { deviceSessionOperations } from "./device-session.ts";
 import { discountOperations } from "./discount.ts";
 import { duplicateOperations } from "./duplicate.ts";
-import { enrichmentOperations } from "./enrichment.ts";
 import { eraseRequestOperations } from "./erase-request.ts";
 import { erasureOperations } from "./erasure.ts";
 import { exportOperations } from "./export.ts";
@@ -105,6 +104,7 @@ import { recordContactsOperations } from "./record-contacts.ts";
 import { recordImportOperations } from "./record-import.ts";
 import { recordVersionOperations } from "./record-versions.ts";
 import { recurringOperations } from "./recurring.ts";
+import { residencyOperations } from "./residency.ts";
 import { restrictedOperations } from "./restricted.ts";
 import { retentionOperations } from "./retention.ts";
 import { roomsOperations } from "./rooms.ts";
@@ -184,7 +184,6 @@ export const coreOperations = [
   ...retentionOperations,
   ...countOperations,
   ...integrationOperations,
-  ...enrichmentOperations,
   ...syncOperations,
   ...suggestionOperations,
   ...settingsOperations,
@@ -252,6 +251,7 @@ export const coreOperations = [
   ...capacityOperations,
   ...stockOperations,
   ...recurringOperations,
+  ...residencyOperations,
   ...staffingOperations,
   ...roomsOperations,
   ...staffingFeedOperations,

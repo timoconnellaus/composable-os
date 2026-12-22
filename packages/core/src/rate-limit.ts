@@ -1,15 +1,14 @@
-// Rate limits through the Workers Rate Limiting binding (ADR 0091,
-// https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/). A binding is
-// declared in wrangler.jsonc `ratelimits` with a fixed `limit` per `period` (10 or 60 seconds);
-// code only picks the key. Counts are per Cloudflare location and eventually consistent, so a
-// limit is approximate: right for stopping a runaway agent, not for exact quotas.
+// Rate limits (ADR 0091): a limit is a binding with a fixed `limit` per `period` (10 or 60
+// seconds); code only picks the key. They are declared once in rate-limits.ts and counted in the
+// host's process (stage 68 step 9), exact there; they stop floods and runaway agents, they are not
+// quotas.
 //
-// Bindings in cos-app (apps/app/wrangler.jsonc, docs/deploying.md):
+// Some of them (rate-limits.ts has all, with their numbers):
 // - MCP_RATE_LIMIT        every /mcp request, keyed per connected app
 // - MCP_WRITE_RATE_LIMIT  non-read operations over MCP, keyed per connected app
 // - CODE_MODE_RATE_LIMIT  Code Mode runs, keyed per user
 
-/** The binding's runtime shape (`RateLimit` in the generated Env types). */
+/** A limit as the code reads it from `Env`. */
 export interface RateLimitBinding {
   limit(options: { key: string }): Promise<{ success: boolean }>;
 }

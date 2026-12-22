@@ -1,5 +1,5 @@
-// The fake provider, for development and tests: a ledger Durable Object standing in for the
-// provider's books, a hosted page with Pay and Cancel buttons, and signed webhook deliveries to the
+// The fake provider, for development and tests: a ledger standing in for the provider's books
+// (kept in the client's schema by the connections process, through a snapshot of its keys: kv.ts), a hosted page with Pay and Cancel buttons, and signed webhook deliveries to the
 // gatekeeper's own `/in/fake` route. It is on only when PAYMENTS_FAKE_PROVIDER is "true".
 // Fake card readers (stage 50, ADR 0774) stand in for the provider's server-driven readers: a page
 // per reader with Tap card, Decline and Cancel, delivering signed events the same way.
@@ -7,8 +7,8 @@
 // It never asks for card details: its page has no card fields, and it stores nothing a customer
 // typed.
 
-import { DurableObject } from "cloudflare:workers";
-import { ActionApplyError } from "@composable-os/gatekeeper-kit/actions";
+import { ActionApplyError } from "./errors.js";
+import type { LedgerKv } from "./kv.js";
 import type { CheckoutInput, PaymentProvider, RefundInput, VerifiedWebhook } from "./provider.js";
 import { randomId, verifySignatureHeader } from "./signature.js";
 import { subscriptionEvent } from "./subscription-shape.js";
@@ -445,11 +445,20 @@ export function fakeInvoiceRead(sub: FakeSubscription, invoice: FakeInvoice): Pa
   };
 }
 
-/** The fake provider's books: one instance, `idFromName("fake")`. */
-export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
+/**
+ * The fake provider's books, over a snapshot of its keys (kv.ts): one per payments connection's
+ * fake resource. Its methods run one at a time (`ledgerOver`), as the Durable Object's did.
+ */
+export class FakePaymentsLedger {
+  readonly #kv: LedgerKv;
+
+  constructor(kv: LedgerKv) {
+    this.#kv = kv;
+  }
+
   /** Opens a checkout, or returns the one opened before under the same idempotency key. */
   async createCheckout(input: CheckoutInput): Promise<FakeCheckout> {
-    const kv = this.ctx.storage.kv;
+    const kv = this.#kv;
     const existingRef = kv.get<string>(IDEMPOTENCY + input.idempotencyKey);
     if (existingRef !== undefined) {
       const existing = kv.get<FakeCheckout>(CHECKOUT + existingRef);
@@ -481,7 +490,7 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
   }
 
   async getCheckout(ref: string): Promise<FakeCheckout | null> {
-    return this.ctx.storage.kv.get<FakeCheckout>(CHECKOUT + ref) ?? null;
+    return this.#kv.get<FakeCheckout>(CHECKOUT + ref) ?? null;
   }
 
   /**
@@ -494,7 +503,7 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
     amountOverride: number | null,
     billingCountry: string | null = null,
   ): Promise<FakePayResult> {
-    const kv = this.ctx.storage.kv;
+    const kv = this.#kv;
     const checkout = kv.get<FakeCheckout>(CHECKOUT + ref);
     if (!checkout) return { found: false };
     if (checkout.status === "paid") return { found: true, checkout, newlyPaid: false };
@@ -521,7 +530,7 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
    * returns the refund recorded before.
    */
   async refund(input: RefundInput): Promise<FakeRefundResult> {
-    const kv = this.ctx.storage.kv;
+    const kv = this.#kv;
     const priorRef = kv.get<string>(REFUND_BY_ID + input.refundId);
     if (priorRef !== undefined) {
       const prior = kv.get<FakeRefund>(REFUND + priorRef);
@@ -586,7 +595,7 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
 
   /** Everything the ledger holds, for tests (no route serves it). */
   async state(): Promise<FakeLedgerState> {
-    const kv = this.ctx.storage.kv;
+    const kv = this.#kv;
     return {
       checkouts: [...kv.list<FakeCheckout>({ prefix: CHECKOUT })].map(([, row]) => row),
       refunds: [...kv.list<FakeRefund>({ prefix: REFUND })].map(([, row]) => row),
@@ -611,7 +620,7 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
     if (!this.#subscriptions().some((s) => s.customerRef === input.customerRef)) {
       return { ok: false, reason: "no such customer" };
     }
-    this.ctx.storage.kv.put(CUSTOMER_EMAIL + input.customerRef, input.email);
+    this.#kv.put(CUSTOMER_EMAIL + input.customerRef, input.email);
     return { ok: true };
   }
 
@@ -624,7 +633,7 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
   async registerReader(
     input: PaymentsRegisterReaderInput,
   ): Promise<{ ok: true; reader: FakeReader } | { ok: false; reason: string }> {
-    const kv = this.ctx.storage.kv;
+    const kv = this.#kv;
     const priorRef = kv.get<string>(READER_BY_ID + input.readerId);
     const prior = priorRef === undefined ? undefined : kv.get<FakeReader>(READER + priorRef);
     if (prior) return { ok: true, reader: prior };
@@ -669,7 +678,7 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
   }
 
   async getReader(ref: string): Promise<FakeReader | null> {
-    return this.ctx.storage.kv.get<FakeReader>(READER + ref) ?? null;
+    return this.#kv.get<FakeReader>(READER + ref) ?? null;
   }
 
   /**
@@ -679,7 +688,7 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
   async removeReader(
     input: PaymentsRemoveReaderInput,
   ): Promise<{ ok: true } | { ok: false; reason: string }> {
-    const kv = this.ctx.storage.kv;
+    const kv = this.#kv;
     const reader = kv.get<FakeReader>(READER + input.readerRef);
     if (!reader) return { ok: true };
     if (reader.readerId !== input.readerId) {
@@ -701,7 +710,7 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
     | { ok: true; checkout: FakeCheckout; status: "presented" | "paid" }
     | { ok: false; reason: string }
   > {
-    const kv = this.ctx.storage.kv;
+    const kv = this.#kv;
     const existingRef = kv.get<string>(IDEMPOTENCY + input.idempotencyKey);
     let checkout =
       existingRef === undefined ? undefined : kv.get<FakeCheckout>(CHECKOUT + existingRef);
@@ -762,7 +771,7 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
     readerRef: string,
     outcome: FakeReaderOutcome,
   ): Promise<{ found: false } | { found: true; delivery: FakeWebhookBody | null }> {
-    const kv = this.ctx.storage.kv;
+    const kv = this.#kv;
     const reader = kv.get<FakeReader>(READER + readerRef);
     if (!reader) return { found: false };
     const checkout = reader.action
@@ -810,7 +819,7 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
   }
 
   #readers(): FakeReader[] {
-    return [...this.ctx.storage.kv.list<FakeReader>({ prefix: READER })].map(([, row]) => row);
+    return [...this.#kv.list<FakeReader>({ prefix: READER })].map(([, row]) => row);
   }
 
   // --- Subscriptions (stage 32a, ADR 0485) ----------------------------------------------------
@@ -819,7 +828,7 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
   async createSubscriptionCheckout(
     input: PaymentsSubscriptionCheckoutInput,
   ): Promise<FakeCheckout> {
-    const kv = this.ctx.storage.kv;
+    const kv = this.#kv;
     const existingRef = kv.get<string>(IDEMPOTENCY + input.idempotencyKey);
     if (existingRef !== undefined) {
       const existing = kv.get<FakeCheckout>(CHECKOUT + existingRef);
@@ -856,7 +865,7 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
   }
 
   async getSubscription(ref: string): Promise<FakeSubscription | null> {
-    return this.ctx.storage.kv.get<FakeSubscription>(SUBSCRIPTION + ref) ?? null;
+    return this.#kv.get<FakeSubscription>(SUBSCRIPTION + ref) ?? null;
   }
 
   /** Sets a subscription to end at its period's end (or now), or undoes that. */
@@ -1182,7 +1191,7 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
       subscription: { ...plan, ref: sub.ref },
       ...(billingCountry ? { billingCountry } : {}),
     };
-    this.ctx.storage.kv.put(CHECKOUT + checkout.ref, paid);
+    this.#kv.put(CHECKOUT + checkout.ref, paid);
     return {
       found: true,
       checkout: paid,
@@ -1232,7 +1241,7 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
     sub: FakeSubscription,
     invoice?: FakeInvoice,
   ): FakeWebhookBody {
-    const kv = this.ctx.storage.kv;
+    const kv = this.#kv;
     const n = (kv.get<number>(EVENT_COUNTER) ?? 0) + 1;
     kv.put(EVENT_COUNTER, n);
     return {
@@ -1248,20 +1257,18 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
   }
 
   #subscriptions(): FakeSubscription[] {
-    return [...this.ctx.storage.kv.list<FakeSubscription>({ prefix: SUBSCRIPTION })].map(
-      ([, row]) => row,
-    );
+    return [...this.#kv.list<FakeSubscription>({ prefix: SUBSCRIPTION })].map(([, row]) => row);
   }
 
   #putSubscription(sub: FakeSubscription): void {
-    this.ctx.storage.kv.put(SUBSCRIPTION + sub.ref, sub);
+    this.#kv.put(SUBSCRIPTION + sub.ref, sub);
   }
 
   // --- Payouts (stage 52 step 4, ADR 0793) ----------------------------------------------------
 
   /** Every payment and refund the ledger holds, as a payout would settle it. */
   #movements(): FakeMovement[] {
-    const kv = this.ctx.storage.kv;
+    const kv = this.#kv;
     const out: FakeMovement[] = [];
     for (const [, c] of kv.list<FakeCheckout>({ prefix: CHECKOUT })) {
       if (c.status !== "paid" || c.subscription || !c.paymentRef) continue;
@@ -1308,7 +1315,7 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
    * yet, once each. Null when there is nothing to pay out.
    */
   async makePayout(options: FakePayoutOptions = {}): Promise<FakePayout | null> {
-    const kv = this.ctx.storage.kv;
+    const kv = this.#kv;
     const open = options.none
       ? []
       : this.#movements().filter(
@@ -1393,7 +1400,7 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
    * `payout_reversal` line naming it, as Stripe's `payout_failure` balance transaction does.
    */
   async failPayout(ref: string): Promise<FakePayout | null> {
-    const kv = this.ctx.storage.kv;
+    const kv = this.#kv;
     const payout = kv.get<FakePayout>(PAYOUT + ref);
     if (!payout) return null;
     if (payout.status === "failed") return payout;
@@ -1406,13 +1413,13 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
   /** How payout reads are answered from now on. */
   async configurePayoutReads(change: Partial<FakePayoutReads>): Promise<FakePayoutReads> {
     const next = { ...this.#payoutReads(), ...change };
-    this.ctx.storage.kv.put(PAYOUT_READS, next);
+    this.#kv.put(PAYOUT_READS, next);
     return next;
   }
 
   /** Every payout, and how many pages of payouts or lines were read. */
   async payoutState(): Promise<{ payouts: FakePayout[]; reads: number }> {
-    const kv = this.ctx.storage.kv;
+    const kv = this.#kv;
     return {
       payouts: [...kv.list<FakePayout>({ prefix: PAYOUT })].map(([, p]) => p),
       reads: kv.get<number>(PAYOUT_READ_COUNT) ?? 0,
@@ -1422,7 +1429,7 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
   #payoutReads(): FakePayoutReads {
     return {
       ...DEFAULT_PAYOUT_READS,
-      ...(this.ctx.storage.kv.get<FakePayoutReads>(PAYOUT_READS) ?? {}),
+      ...(this.#kv.get<FakePayoutReads>(PAYOUT_READS) ?? {}),
     };
   }
 
@@ -1432,7 +1439,7 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
    * workerd logging an unhandled rejection on every hop.
    */
   #read(): FakePayoutReads | { unavailable: true; reason: string } | { failed: string } {
-    const kv = this.ctx.storage.kv;
+    const kv = this.#kv;
     kv.put(PAYOUT_READ_COUNT, (kv.get<number>(PAYOUT_READ_COUNT) ?? 0) + 1);
     const mode = this.#payoutReads();
     if (mode.reads === "error") return { failed: "The fake provider could not be read (a 5xx)." };
@@ -1455,9 +1462,7 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
     if (mode.auto && !input.after) {
       const today = new Date().toISOString().slice(0, 10);
       const before = this.#movements().filter(
-        (m) =>
-          m.at.slice(0, 10) < today &&
-          this.ctx.storage.kv.get<string>(PAID_OUT + m.ref) === undefined,
+        (m) => m.at.slice(0, 10) < today && this.#kv.get<string>(PAID_OUT + m.ref) === undefined,
       );
       const currencies = [...new Set(before.map((m) => m.currency.toUpperCase()))];
       for (const currency of currencies) {
@@ -1468,7 +1473,7 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
       }
     }
     // Newest first, as Stripe lists them; the cursor is the last payout of the page before.
-    const all = [...this.ctx.storage.kv.list<FakePayout>({ prefix: PAYOUT })]
+    const all = [...this.#kv.list<FakePayout>({ prefix: PAYOUT })]
       .map(([, p]) => p)
       .filter((p) => p.arrivalDate >= input.since)
       .sort((a, b) => b.arrivalDate.localeCompare(a.arrivalDate) || b.ref.localeCompare(a.ref));
@@ -1491,7 +1496,7 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
   ): Promise<PaymentsPayoutLinePage | { failed: string }> {
     const mode = this.#read();
     if ("unavailable" in mode || "failed" in mode) return mode;
-    const payout = this.ctx.storage.kv.get<FakePayout>(PAYOUT + input.payoutRef);
+    const payout = this.#kv.get<FakePayout>(PAYOUT + input.payoutRef);
     if (!payout) return { failed: "The fake provider has no payout with that reference." };
     if (!payout.itemised) return { failed: "A payout made by hand has no lines to list." };
     const from = cursorAt(payout.lines, input.after);
@@ -1510,14 +1515,14 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
 
   /** The ledger's clock: never goes back, and moves on at every change, so reads are ordered. */
   #tick(): string {
-    const kv = this.ctx.storage.kv;
+    const kv = this.#kv;
     const at = Math.max(Date.now(), (kv.get<number>(CLOCK) ?? 0) + 1);
     kv.put(CLOCK, at);
     return new Date(at).toISOString();
   }
 
   #last(): string {
-    return new Date(this.ctx.storage.kv.get<number>(CLOCK) ?? Date.now()).toISOString();
+    return new Date(this.#kv.get<number>(CLOCK) ?? Date.now()).toISOString();
   }
 
   /** Keeps the newest `max` rows under `prefix`, by `createdAt`. */
@@ -1526,7 +1531,7 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
     max: number,
     alsoForget: (row: Row) => void,
   ): void {
-    const kv = this.ctx.storage.kv;
+    const kv = this.#kv;
     const rows = [...kv.list<Row>({ prefix })];
     if (rows.length <= max) return;
     rows.sort(([, a], [, b]) => a.createdAt.localeCompare(b.createdAt));
@@ -1537,9 +1542,10 @@ export class FakePaymentsLedger extends DurableObject<Cloudflare.Env> {
   }
 }
 
-export function fakeLedger(env: Cloudflare.Env): DurableObjectStub<FakePaymentsLedger> {
-  return env.FAKE_PAYMENTS.get(env.FAKE_PAYMENTS.idFromName("fake"));
-}
+/** The ledger's methods, as a caller reaches them (each one at a time, `ledgerOver`). */
+export type FakeLedger = {
+  [K in keyof FakePaymentsLedger]: FakePaymentsLedger[K];
+};
 
 /** What the fake provider posts to `/in/fake`. */
 export type FakeWebhookBody =
@@ -1596,13 +1602,13 @@ export type FakeWebhookBody =
     };
 
 export type FakeProviderOptions = {
-  ledger: DurableObjectStub<FakePaymentsLedger>;
+  ledger: FakeLedger;
   /** The public base, for the hosted page URL. */
   baseUrl: string;
   webhookSecret: string;
   /** Posts a signed delivery to the gatekeeper's own `/in/fake` route, in process. */
   deliver(body: FakeWebhookBody): Promise<void>;
-  /** Runs work after the current call returns (a Durable Object's `ctx.waitUntil`). */
+  /** Keeps work going after the current call returns (a delivery the provider sends later). */
   defer(work: Promise<unknown>): void;
 };
 

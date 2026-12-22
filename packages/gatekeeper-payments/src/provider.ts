@@ -1,8 +1,7 @@
 // The provider-neutral interface every payment provider implements, and the configuration that
-// says which providers this deployment offers. The host never sees a provider's keys: they live in
-// this Worker's secrets only.
+// says which providers this deployment offers. The host never sees a provider's keys: the
+// connections process holds them, sealed in the client's schema (stage 73 step 4).
 
-import { stripTrailingSlashes } from "@composable-os/gatekeeper-interface/gatekeeper";
 import type {
   PaymentsCancelSubscriptionInput,
   PaymentsChangeSubscriptionInput,
@@ -128,106 +127,119 @@ export interface PaymentProvider {
   ): Promise<VerifiedWebhook>;
 }
 
-type Env = Cloudflare.Env;
+/**
+ * The settings the payments gatekeeper reads (the connections process's environment for the
+ * client, and the connection's sealed keys over it): every value a string, or absent.
+ */
+export type PaymentsSettings = {
+  /** The public base the routes are served under: `<origin>/gatekeeper/payments`. */
+  BASE_URL?: string | undefined;
+  /** The Stripe API base; empty means https://api.stripe.com. Overridden by tests. */
+  STRIPE_API_BASE?: string | undefined;
+  /** A Stripe connected account id (acct_…), sent as Stripe-Account; empty for the key's own. */
+  STRIPE_ACCOUNT?: string | undefined;
+  /** The Stripe secret API key. Without it the Stripe payment account is refused. */
+  STRIPE_SECRET_KEY?: string | undefined;
+  /** The signing secret (`whsec_…`) of the Stripe webhook endpoint posting to `/in/stripe`. */
+  STRIPE_WEBHOOK_SECRET?: string | undefined;
+  /** "true" turns on the fake provider (development, tests and staging only, ADR 0485). */
+  PAYMENTS_FAKE_PROVIDER?: string | undefined;
+  /** The fake provider's own signing secret; unset, the public default, on localhost only. */
+  PAYMENTS_FAKE_WEBHOOK_SECRET?: string | undefined;
+};
 
-/** The fake provider's signing secret when FAKE_WEBHOOK_SECRET is empty. Not a secret. */
+/** The fake provider's signing secret when PAYMENTS_FAKE_WEBHOOK_SECRET is empty. Not a secret. */
 export const DEFAULT_FAKE_WEBHOOK_SECRET = "fake-payments-dev-secret";
 
-/** Reads a var as a plain string: `wrangler types` types each var as its committed literal. */
+/** Reads a setting as a plain string. */
 function stringVar(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+/** `value` without trailing slashes. */
+export function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) --end;
+  return end === value.length ? value : value.slice(0, end);
+}
+
 /** The public base the routes are served under, without a trailing slash. */
-export function baseUrl(env: Env): string {
+export function baseUrl(settings: PaymentsSettings): string {
   return stripTrailingSlashes(
-    stringVar(env.BASE_URL) || "http://localhost:5173/gatekeeper/payments",
+    stringVar(settings.BASE_URL) || "http://localhost:5173/gatekeeper/payments",
   );
 }
 
-export function stripeApiBase(env: Env): string {
-  return stripTrailingSlashes(stringVar(env.STRIPE_API_BASE) || "https://api.stripe.com");
+export function stripeApiBase(settings: PaymentsSettings): string {
+  return stripTrailingSlashes(stringVar(settings.STRIPE_API_BASE) || "https://api.stripe.com");
 }
 
-export function stripeAccount(env: Env): string {
-  return stringVar(env.STRIPE_ACCOUNT);
+export function stripeAccount(settings: PaymentsSettings): string {
+  return stringVar(settings.STRIPE_ACCOUNT);
 }
 
-export function stripeSecretKey(env: Env): string {
-  return stringVar(env.STRIPE_SECRET_KEY);
+export function stripeSecretKey(settings: PaymentsSettings): string {
+  return stringVar(settings.STRIPE_SECRET_KEY);
 }
 
-export function stripeWebhookSecret(env: Env): string {
-  return stringVar(env.STRIPE_WEBHOOK_SECRET);
+export function stripeWebhookSecret(settings: PaymentsSettings): string {
+  return stringVar(settings.STRIPE_WEBHOOK_SECRET);
 }
 
 /**
  * Whether the fake provider is on: asked for (PAYMENTS_FAKE_PROVIDER=true), and either given its
- * own signing secret (FAKE_WEBHOOK_SECRET) or served on this machine only (a localhost base, as
- * the CRM's dev server and e2e run it). The default secret is public, so with it anyone who can
- * reach the webhook could report a fake payment or a paid subscription period; a deployment
+ * own signing secret (PAYMENTS_FAKE_WEBHOOK_SECRET) or served on this machine only (a localhost
+ * base, as the dev server and e2e run it). The default secret is public, so with it anyone who
+ * can reach the webhook could report a fake payment or a paid subscription period; a deployment
  * reachable from elsewhere (a staging host) must set a secret of its own (ADR 0485).
  */
-export function fakeEnabled(env: FakeEnv): boolean {
-  return stringVar(env.PAYMENTS_FAKE_PROVIDER) === "true" && fakeSecretOrLocal(env);
+export function fakeEnabled(settings: PaymentsSettings): boolean {
+  return stringVar(settings.PAYMENTS_FAKE_PROVIDER) === "true" && fakeSecretOrLocal(settings);
 }
 
-/** The environment the fake's switch reads. */
-export type FakeEnv = Pick<Env, "PAYMENTS_FAKE_PROVIDER"> & {
-  FAKE_WEBHOOK_SECRET?: string | undefined;
-  BASE_URL?: string | undefined;
-};
-
-function fakeSecretOrLocal(env: FakeEnv): boolean {
-  if (stringVar(env.FAKE_WEBHOOK_SECRET) !== "") return true;
-  const base = stringVar(env.BASE_URL) || "http://localhost:5173/gatekeeper/payments";
+function fakeSecretOrLocal(settings: PaymentsSettings): boolean {
+  if (stringVar(settings.PAYMENTS_FAKE_WEBHOOK_SECRET) !== "") return true;
   try {
-    const { protocol, hostname } = new URL(base);
+    const { protocol, hostname } = new URL(baseUrl(settings));
     return protocol === "http:" && (hostname === "localhost" || hostname === "127.0.0.1");
   } catch {
     return false;
   }
 }
 
-export function fakeWebhookSecret(env: Env): string {
-  return stringVar(env.FAKE_WEBHOOK_SECRET) || DEFAULT_FAKE_WEBHOOK_SECRET;
+export function fakeWebhookSecret(settings: PaymentsSettings): string {
+  return stringVar(settings.PAYMENTS_FAKE_WEBHOOK_SECRET) || DEFAULT_FAKE_WEBHOOK_SECRET;
 }
-
-/** The environment the availability check reads, so a test can pass a hand-made one. */
-export type AvailabilityEnv = FakeEnv & {
-  STRIPE_SECRET_KEY?: string | undefined;
-};
 
 /** Why `provider` cannot be used in this deployment, or undefined when it can. */
 export function unavailableReason(
-  env: AvailabilityEnv,
+  settings: PaymentsSettings,
   provider: PaymentsProviderName,
 ): string | undefined {
   if (provider === "fake") {
-    if (stringVar(env.PAYMENTS_FAKE_PROVIDER) !== "true") {
+    if (stringVar(settings.PAYMENTS_FAKE_PROVIDER) !== "true") {
       return (
         "The fake payment provider is off in this deployment. It is for development and tests " +
         "only, and is turned on with PAYMENTS_FAKE_PROVIDER=true."
       );
     }
-    return fakeSecretOrLocal(env)
+    return fakeSecretOrLocal(settings)
       ? undefined
-      : "The fake payment provider needs its own signing secret here: the FAKE_WEBHOOK_SECRET " +
-          "secret of cos-gatekeeper-payments, which cos deploy generates for an environment " +
-          "marked live: false. Without one it runs only on localhost.";
+      : "The fake payment provider needs its own signing secret here: the connections " +
+          "process's PAYMENTS_FAKE_WEBHOOK_SECRET. Without one it runs only on localhost.";
   }
-  return stringVar(env.STRIPE_SECRET_KEY)
+  return stringVar(settings.STRIPE_SECRET_KEY)
     ? undefined
-    : "Stripe is not set up in this deployment: an administrator must set the STRIPE_SECRET_KEY " +
-        "secret on cos-gatekeeper-payments.";
+    : "Stripe is not set up for this business: an administrator sets its secret key on the " +
+        "payments connection (Settings, Integrations), which keeps it sealed.";
 }
 
 /** Throws the reason `provider` cannot be used, if any. */
 export function assertProviderAvailable(
-  env: AvailabilityEnv,
+  settings: PaymentsSettings,
   provider: PaymentsProviderName,
 ): void {
-  const reason = unavailableReason(env, provider);
+  const reason = unavailableReason(settings, provider);
   if (reason !== undefined) throw new Error(reason);
 }
 

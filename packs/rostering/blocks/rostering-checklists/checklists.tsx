@@ -22,7 +22,7 @@ import {
 import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import {
   Select,
@@ -186,21 +186,20 @@ export function ChecklistRuns({
                     ) : null}
                     {r.state !== "open" ? (
                       writing === r.id ? (
-                        <form className="grid gap-1" onSubmit={(e) => submit(e, r.id)}>
-                          <FieldLabel className="grid gap-1" htmlFor={`${id}-c-${r.id}`}>
-                            <span className="text-xs">Correction</span>
+                        <Form className="grid gap-1" onSubmit={(e) => submit(e, r.id)}>
+                          <Field need="required" missing="Add the correction" className="gap-1">
+                            <FieldLabel className="text-xs">Correction</FieldLabel>
                             <Input
-                              id={`${id}-c-${r.id}`}
                               value={text}
                               maxLength={1000}
                               autoComplete="off"
                               onChange={(e) => setText(e.target.value)}
                             />
-                          </FieldLabel>
+                          </Field>
                           <div className="flex gap-2">
                             <Button
                               type="submit"
-                              disabled={correct.isPending || !text.trim()}
+                              disabled={correct.isPending}
                               aria-busy={correct.isPending}
                             >
                               Add correction
@@ -216,7 +215,7 @@ export function ChecklistRuns({
                               Cancel
                             </Button>
                           </div>
-                        </form>
+                        </Form>
                       ) : (
                         <Button
                           type="button"

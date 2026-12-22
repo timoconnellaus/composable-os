@@ -62,13 +62,3 @@ test("a missing asset fails", async () => {
   const { "/assets/app.css": _css, ...rest } = routes;
   await withServer(rest, async (url) => assert.equal(await smoke(url, () => {}), 1));
 });
-
-test("Cloudflare Access in front of the sign-in page is not a failure", async () => {
-  const access = {
-    status: 302,
-    headers: { location: "https://team.cloudflareaccess.com/cdn-cgi/access/login" },
-  };
-  await withServer({ ...routes, "/sign-in": access }, async (url) =>
-    assert.equal(await smoke(url, () => {}), 0),
-  );
-});

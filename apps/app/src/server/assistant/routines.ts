@@ -1,5 +1,5 @@
 // Delivering a routine's message into the person's thread (ADR 0343). The runner's Workflow ran the
-// gates and queued ids; here the message is made and posted through the object, so it looks like
+// gates and queued ids; here the message is made and posted in the thread, so it looks like
 // any other assistant message. It holds the thing itself: a saved card, or a short written message
 // from a skill or model turn, then the buttons, then the why panel's facts as a notice part.
 //
@@ -28,7 +28,7 @@ import {
   routinesQuery,
   routineWhy,
 } from "@composable-os/core";
-import { announceLive, type LiveEnv } from "../live/index.ts";
+import { type JobKind, ROUTINE_DELIVERY_RULES } from "@composable-os/core/queue";
 import type { OperationsEnv } from "../operations.ts";
 import { assistantThreadsFor, extensionHostFor } from "../operations.ts";
 
@@ -37,7 +37,7 @@ export interface RoutineHost {
   user: ActingUser;
   threadId: string;
   /** Has this run already posted? A redelivered message must not post twice. */
-  delivered(runId: string): boolean;
+  delivered(runId: string): Promise<boolean>;
   /** Posts the message once any running turn has finished. */
   post(parts: MessagePart[]): Promise<{ seq: number }>;
   /** A short model turn with read-only tools. What it wrote, and any cards it made. */
@@ -113,7 +113,7 @@ export async function deliverRoutineMessage(
   delivery: RoutineDelivery,
 ): Promise<RoutineDelivered> {
   const { runId } = delivery;
-  if (runId && host.delivered(runId)) return { outcome: "delivered", seq: 0 };
+  if (runId && (await host.delivered(runId))) return { outcome: "delivered", seq: 0 };
   const db = host.env.DB;
   const row = (await routinesQuery(db.query)
     .where("r.id", "=", delivery.routineId)
@@ -183,29 +183,26 @@ export async function deliverRoutineMessage(
 }
 
 /**
- * The cos-routine-delivery consumer: each message into its owner's thread, and live topics from
- * cos-runner to the client's live room (ADR 1031).
+ * The `routine-delivery` job kind (stage 68 step 8): each job into its owner's thread, run by the
+ * worker process (stage 72 step 3), which posts it as the thread's lock allows.
  */
-export async function handleRoutineDeliveries(
-  batch: MessageBatch<RoutineDeliveryMessage>,
-  env: OperationsEnv,
-): Promise<void> {
-  const threads = assistantThreadsFor(env);
-  for (const item of batch.messages) {
-    // A commit cos-runner made outside a tool's run, for the live room (ADR 1031).
-    if (item.body.kind === "live") {
-      await announceLive(env as LiveEnv, Array.isArray(item.body.topics) ? item.body.topics : []);
-      item.ack();
-      continue;
-    }
-    const { userId, routineId, runId } = item.body;
-    try {
-      if (!threads) throw new Error("The assistant is not available on this deployment");
-      await threads.deliverRoutine(userId, { routineId, runId });
-      item.ack();
-    } catch (error) {
-      console.error("routine delivery failed, retrying", errorForLog(error));
-      item.retry({ delaySeconds: 30 });
-    }
-  }
+export function routineDeliveryKind(env: OperationsEnv): JobKind<RoutineDeliveryMessage> {
+  return {
+    ...ROUTINE_DELIVERY_RULES,
+    async handle(batch) {
+      const threads = assistantThreadsFor(env);
+      for (const job of batch.jobs) {
+        const { userId, routineId, runId } = job.payload;
+        try {
+          if (!threads) throw new Error("The assistant is not available on this deployment");
+          if (!userId || !routineId || !runId) throw new Error("Not a routine's delivery");
+          await threads.deliverRoutine(userId, { routineId, runId });
+          job.ack();
+        } catch (error) {
+          console.error("routine delivery failed, retrying", errorForLog(error));
+          job.retry({ error });
+        }
+      }
+    },
+  };
 }

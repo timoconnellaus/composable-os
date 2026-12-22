@@ -6,7 +6,7 @@
 //
 // Staff with a pack role (a coach at the door, ADR 0436) sign in too, apart from customers (ADR
 // 0451): by an emailed code, or in the system browser when the deployment signs staff in with
-// Google or Cloudflare Access. Their session has its own slot in the secure store, and their calls
+// Google. Their session has its own slot in the secure store, and their calls
 // go only to the host's address, through a role client (`./client/roles/<pack>.<role>.ts`).
 //
 // No framework and no native module in here: App.tsx passes in the secure store and the secure
@@ -123,7 +123,7 @@ export interface StaffOptions {
   /** The app's secure random source (expo-crypto). */
   random: SecureRandom;
   /**
-   * For browser-based sign-in (Google, Cloudflare Access): the app's redirect,
+   * For browser-based sign-in (Google): the app's redirect,
    * `<scheme>://staff-sign-in`, which the host lists (cos deploy sets NATIVE_REDIRECT_URIS from
    * product.ts), and a way to open the system browser and get the URL it came back to
    * (expo-web-browser's `openAuthSessionAsync(url, redirectUri)`), or null when cancelled.
@@ -224,8 +224,8 @@ export type StaffSession = ReturnType<typeof staffSession>;
 
 /**
  * Where the app asks for a picture of the host's media library (stage 28, issue #181): the host's
- * public media route beside the HTTP surface, `<hostUrl>/api/v1/media/<id>?w=<width>`, which
- * Cloudflare Access lets through with the rest of /api/v1. The host serves a picture that
+ * public media route beside the HTTP surface, `<hostUrl>/api/v1/media/<id>?w=<width>`. The host
+ * serves a picture that
  * published content shows; anything else is not found. Pass it as a native block's `mediaUrl`.
  */
 export function mediaUrlFor(options: Pick<HostOptions, "hostUrl">) {

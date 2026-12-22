@@ -1,9 +1,10 @@
 // Test helpers for /mcp: a real OAuth 2.1 flow (dynamic client registration, consent through a
 // Better Auth session, PKCE code exchange) against createAppHandler in workerd, and the MCP
 // TypeScript client talking to /mcp through it.
-import { env } from "cloudflare:workers";
+
 import { createIdentityProvider } from "@composable-os/auth";
 import { memoryRateLimit } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { createAppHandler, type McpEnv } from "../src/server/mcp/handler.ts";
 import { runOperation } from "../src/server/operations.ts";

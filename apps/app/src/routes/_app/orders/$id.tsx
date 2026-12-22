@@ -23,7 +23,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import {
@@ -46,7 +46,10 @@ import { formatDateTime, formatDueDay } from "#/lib/format";
 import { formatMoney } from "#/lib/money";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
-export const Route = createFileRoute("/_app/orders/$id")({ component: OrderPage });
+export const Route = createFileRoute("/_app/orders/$id")({
+  staticData: { pageWidth: "standard" },
+  component: OrderPage,
+});
 
 const KIND_LABELS: Record<string, string> = {
   full: "Whole price",
@@ -84,7 +87,7 @@ function OrderPage() {
 
   if (order.isPending) {
     return (
-      <PageLayout title={`Order ${id}`} width="lg" back={{ to: "/orders", label: "Orders" }}>
+      <PageLayout title={`Order ${id}`} back={{ to: "/orders", label: "Orders" }}>
         <div className="grid gap-3" aria-busy="true">
           <Skeleton className="h-32" />
           <Skeleton className="h-48" />
@@ -94,7 +97,7 @@ function OrderPage() {
   }
   if (order.isError) {
     return (
-      <PageLayout title={`Order ${id}`} width="lg" back={{ to: "/orders", label: "Orders" }}>
+      <PageLayout title={`Order ${id}`} back={{ to: "/orders", label: "Orders" }}>
         <ErrorState
           title="Could not load this order"
           error={order.error}
@@ -114,7 +117,6 @@ function OrderPage() {
     <PageLayout
       title={`Order ${o.id}`}
       titleAddon={<OrderStateBadge state={o.state} testId="order-state" />}
-      width="lg"
       back={{ to: "/orders", label: "Orders" }}
       actions={
         <OrderActions
@@ -353,14 +355,13 @@ function ExtendDialog({
             The buyer pays the rest from their order link by the end of this day (UTC).
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={onSubmit} className="grid gap-4">
-          <Field className="grid gap-2">
+        <Form onSubmit={onSubmit} className="grid gap-4">
+          <Field need="required" missing="Add the date the balance is due" className="grid gap-2">
             <FieldLabel htmlFor="balance-due">Balance due</FieldLabel>
             <Input
               id="balance-due"
               name="due"
               type="date"
-              required
               defaultValue={order.balanceDueAt?.slice(0, 10)}
             />
           </Field>
@@ -373,7 +374,7 @@ function ExtendDialog({
               {extend.isPending ? "Saving…" : "Save"}
             </Button>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

@@ -17,7 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Field, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -36,6 +36,7 @@ import { formatDateTime, formatRelative } from "#/lib/format";
 import { errorMessage, preloadOp, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/suggested-contacts")({
+  staticData: { pageWidth: "narrow" },
   // Both lists, read on hover (in the browser): the page opens with them (ADR 1250).
   loader: async ({ context }) => {
     await Promise.all([
@@ -68,7 +69,6 @@ function SuggestedContactsPage() {
           noun="suggestions"
         />
       }
-      width="lg"
       description="People you email who aren't in your people yet, and job changes spotted in email. Nothing is added until you say so."
     >
       <section className="grid min-w-0 gap-3" aria-labelledby="senders">
@@ -409,11 +409,14 @@ function ApplyJobChangeDialog({
             you.
           </DialogDescription>
         </DialogHeader>
-        <form className="grid gap-3" onSubmit={submit}>
-          <Field className="grid gap-1.5">
-            <FieldLabel htmlFor={`${base}-org`}>
-              New organisation{needsOrg ? "" : " (optional, to override the suggestion)"}
-            </FieldLabel>
+        <Form className="grid gap-3" onSubmit={submit}>
+          <Field
+            need={needsOrg ? "required" : "optional"}
+            missing="Choose an organisation"
+            empty={!organisation}
+            className="grid gap-1.5"
+          >
+            <FieldLabel htmlFor={`${base}-org`}>New organisation</FieldLabel>
             <OrganisationPicker
               id={`${base}-org`}
               value={organisation}
@@ -423,8 +426,8 @@ function ApplyJobChangeDialog({
               <p className="text-xs text-muted-foreground">Suggested: {hint}</p>
             )}
           </Field>
-          <Field className="grid gap-1.5">
-            <FieldLabel htmlFor={`${base}-title`}>Job title (optional)</FieldLabel>
+          <Field need="optional" className="grid gap-1.5">
+            <FieldLabel htmlFor={`${base}-title`}>Job title</FieldLabel>
             <Input
               id={`${base}-title`}
               value={title}
@@ -433,11 +436,11 @@ function ApplyJobChangeDialog({
             />
           </Field>
           <DialogFooter>
-            <Button type="submit" disabled={apply.isPending || (needsOrg && !organisation)}>
+            <Button type="submit" disabled={apply.isPending}>
               {apply.isPending ? "Applying…" : "Apply"}
             </Button>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

@@ -1,12 +1,13 @@
 // Enforces the core naming convention: every table the baseline creates is `core_*`, and every
 // view is `core_*` or a `rec_*` read view (ADR 0015 amendment). Read from a schema built from the
 // whole Postgres baseline.
-import { env } from "cloudflare:workers";
+
 import { CompiledQuery } from "kysely";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { CrmDb } from "../src/handle.ts";
 import { CORE_TABLE_PREFIX, RECORD_VIEW_PREFIX } from "../src/index.ts";
 import { createPostgresCrmDb } from "../src/postgres.ts";
+import { env } from "../testing/env.ts";
 import { testPool, uniqueSchema } from "../testing/postgres.ts";
 import { baselineStatements, buildSchema, dropBuiltSchema } from "../testing/postgres-baseline.ts";
 

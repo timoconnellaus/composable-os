@@ -187,29 +187,6 @@ export function gatewaySettingsOf(gateway: AiGateway): Record<string, unknown> {
   return out;
 }
 
-/** A container application, as the Containers API answers (only what the engine reads). */
-export interface ContainerApplication {
-  id: string;
-  name: string;
-  max_instances?: number;
-  configuration: { image: string; instance_type?: string };
-  durable_objects?: { namespace_id: string };
-}
-
-/** What creating a container application sends. */
-export interface ContainerApplicationRequest {
-  name: string;
-  configuration: { image: string; instance_type: string };
-  durable_objects: { namespace_id: string };
-  /**
-   * How its containers are placed: by the Durable Object that runs each. The API requires it on a
-   * new application ("expected \"durable_object\"", fleet staging check 48434224569, 2026-12-10),
-   * and then refuses `instances` and `max_instances` ("not supported for durable_object
-   * scheduling", check 48451961791): how many run is the Durable Objects' business.
-   */
-  scheduling_policy: "durable_object";
-}
-
 /** A Postgres origin as Hyperdrive takes it. The password is sent, and never read back. */
 export interface HyperdriveOrigin {
   scheme: "postgres" | "postgresql";
@@ -998,61 +975,6 @@ export class CloudflareClient {
         `${this.scripts(accountId)}/${name}/settings`,
       )
     ).result.bindings;
-  }
-
-  // ---- Containers (stage 87 step 4, ADR 1092) -------------------------------------------------
-
-  /**
-   * The account's container applications named `name` (`GET /containers/applications`, as
-   * wrangler's deploy lists them). Each is tied to the Durable Object namespace whose class runs it.
-   */
-  async listContainerApplications(accountId: string, name?: string) {
-    const query = name ? `?name=${encodeURIComponent(name)}` : "";
-    return (
-      await this.request<ContainerApplication[]>(
-        "GET",
-        `/accounts/${accountId}/containers/applications${query}`,
-      )
-    ).result;
-  }
-
-  /** Creates a container application (wrangler's deploy makes the same request). */
-  async createContainerApplication(accountId: string, application: ContainerApplicationRequest) {
-    return (
-      await this.request<ContainerApplication>(
-        "POST",
-        `/accounts/${accountId}/containers/applications`,
-        application,
-      )
-    ).result;
-  }
-
-  /** Changes an application's settings; a new image reaches its containers by a rollout. */
-  async modifyContainerApplication(
-    accountId: string,
-    id: string,
-    changes: Pick<ContainerApplicationRequest, "configuration">,
-  ) {
-    await this.request("PATCH", `/accounts/${accountId}/containers/applications/${id}`, changes);
-  }
-
-  /** Rolls an application's containers onto `configuration` (its image), all of them at once. */
-  async rollOutContainerApplication(
-    accountId: string,
-    id: string,
-    configuration: ContainerApplicationRequest["configuration"],
-  ) {
-    await this.request("POST", `/accounts/${accountId}/containers/applications/${id}/rollouts`, {
-      description: "Composable OS release",
-      strategy: "rolling",
-      kind: "full_auto",
-      step_percentage: 100,
-      target_configuration: configuration,
-    });
-  }
-
-  async deleteContainerApplication(accountId: string, id: string) {
-    await unless404(this.request("DELETE", `/accounts/${accountId}/containers/applications/${id}`));
   }
 
   // ---- Workflows ------------------------------------------------------------------------------

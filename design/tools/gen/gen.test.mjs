@@ -3857,17 +3857,16 @@ describe("the frames check's frames", () => {
       },
       frames: [{ id: "267616", screen: "programs-weeks", state: "main" }],
     });
-    expect(framesToCheck([], screen("fluid"))[0].pageMax).toBe("100%");
+    expect(framesToCheck([], screen("wide"))[0].pageMax).toBe("100%");
+    expect(framesToCheck([], screen("narrow"))[0].pageMax).toBe("48rem");
     expect(framesToCheck([], screen())[0].pageMax).toBeUndefined();
-    expect(() => framesToCheck([], screen("wide"))).toThrow(/pageWidth "wide"/);
-    // The same value PageLayout gives its fluid width, and the builder screen sets.
+    // A width from before the three (ADR 1316) is refused by name.
+    expect(() => framesToCheck([], screen("fluid"))).toThrow(/pageWidth "fluid"/);
+    // The same values PageLayout gives its widths.
     const read = (path) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
-    expect(read("packages/ui/src/components/page-layout.tsx")).toContain(
-      `fluid: "${PAGE_MAX.fluid}"`,
-    );
-    expect(read("packs/programs/blocks/programs-builder/program-editor.tsx")).toContain(
-      `"--page-max": "${PAGE_MAX.fluid}"`,
-    );
+    const part = read("packages/ui/src/components/page-layout.tsx");
+    for (const [width, max] of Object.entries(PAGE_MAX))
+      expect(part).toContain(`${width}: "${max}"`);
   }, 60_000);
 });
 

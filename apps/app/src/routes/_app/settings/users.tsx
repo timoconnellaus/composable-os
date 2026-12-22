@@ -35,7 +35,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import {
@@ -60,7 +60,10 @@ import { OperationCallError } from "#/lib/operations";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import { ALL_USERS_INPUT } from "#/lib/users-adapter";
 
-export const Route = createFileRoute("/_app/settings/users")({ component: UsersPage });
+export const Route = createFileRoute("/_app/settings/users")({
+  staticData: { pageWidth: "standard" },
+  component: UsersPage,
+});
 
 type Role = "admin" | "member" | "viewer";
 
@@ -88,7 +91,6 @@ function UsersPage() {
   return (
     <PageLayout
       title="Users and roles"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description="Everyone who can sign in. Admins invite people and set what each account may do."
     >
@@ -203,13 +205,11 @@ function InviteCard() {
               ),
       });
       toast.success(
-        result.signIn === "access"
-          ? `${result.email} is invited. Add them to the Cloudflare Access policy to let them in.`
-          : result.invitationEmail === "sent"
-            ? `${result.email} is invited and has an email saying how to sign in.`
-            : result.invitationEmail === "pending"
-              ? `${result.email} is invited. The invite email waits in Approvals; they can sign in with “Email me a code” now.`
-              : `${result.email} is invited. No email went out: tell them to sign in with “Email me a code”.`,
+        result.invitationEmail === "sent"
+          ? `${result.email} is invited and has an email saying how to sign in.`
+          : result.invitationEmail === "pending"
+            ? `${result.email} is invited. The invite email waits in Approvals; they can sign in with “Email me a code” now.`
+            : `${result.email} is invited. No email went out: tell them to sign in with “Email me a code”.`,
       );
       setEmail("");
       setPermissions([]);
@@ -229,15 +229,14 @@ function InviteCard() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form className="grid gap-4" onSubmit={submit} aria-label="Invite someone">
-          <Field className="grid gap-1.5">
+        <Form className="grid gap-4" onSubmit={submit} aria-label="Invite someone">
+          <Field need="required" missing="Add an email" className="grid gap-1.5">
             <FieldLabel htmlFor="invite-email">Email</FieldLabel>
             <Input
               id="invite-email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              required
             />
           </Field>
           <div className="flex flex-wrap gap-4">
@@ -295,7 +294,7 @@ function InviteCard() {
           <Button type="submit" className="justify-self-start" disabled={invite.isPending}>
             {invite.isPending ? "Inviting…" : "Send invite"}
           </Button>
-        </form>
+        </Form>
       </CardContent>
     </Card>
   );

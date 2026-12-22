@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Field, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
   Select,
@@ -35,6 +35,7 @@ import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import { type ObjectInfo, useSchemaObjects } from "#/lib/schema";
 
 export const Route = createFileRoute("/_app/settings/notification-routes")({
+  staticData: { pageWidth: "narrow" },
   component: NotificationRoutesPage,
 });
 
@@ -58,7 +59,6 @@ function NotificationRoutesPage() {
   return (
     <PageLayout
       title="Slack channel routes"
-      width="md"
       back={{ to: "/settings/notifications", label: "Notifications" }}
       description={
         <>
@@ -284,7 +284,11 @@ function RouteDialog({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!valid) return;
+    // Every field is filled by now (the form's check); what is left is the channel's shape.
+    if (!valid) {
+      toast.error("A Slack channel is a name such as #sales, with no spaces");
+      return;
+    }
     const base = { label: label.trim(), object, event, channel: channel.trim(), enabled: true };
     if (route) base.enabled = route.enabled;
     if (event === "updated" && (condition === "won" || condition === "lost") && stageField) {
@@ -299,14 +303,14 @@ function RouteDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
-        <form onSubmit={(e) => void submit(e)} className="grid gap-4">
+        <Form onSubmit={(e) => void submit(e)} className="grid gap-4">
           <DialogHeader>
             <DialogTitle>{route ? "Edit route" : "Add a channel route"}</DialogTitle>
             <DialogDescription>
               Each matching change posts the label, the record's title and a link.
             </DialogDescription>
           </DialogHeader>
-          <Field className="grid gap-1.5">
+          <Field need="required" missing="Add a label" className="grid gap-1.5">
             <FieldLabel htmlFor="route-label">Label</FieldLabel>
             <Input
               id="route-label"
@@ -317,7 +321,7 @@ function RouteDialog({
             />
           </Field>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field className="grid gap-1.5">
+            <Field need="required" missing="Choose what it watches" className="grid gap-1.5">
               <FieldLabel htmlFor="route-object">When a</FieldLabel>
               <Select
                 value={object}
@@ -373,7 +377,7 @@ function RouteDialog({
               </Field>
               {condition === "value" && (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field className="grid gap-1.5">
+                  <Field need="required" missing="Choose a field" className="grid gap-1.5">
                     <FieldLabel htmlFor="route-field">Field</FieldLabel>
                     <Select value={field} onValueChange={setField}>
                       <SelectTrigger id="route-field" className="w-full">
@@ -388,7 +392,11 @@ function RouteDialog({
                       </SelectContent>
                     </Select>
                   </Field>
-                  <Field className="grid gap-1.5">
+                  <Field
+                    need="required"
+                    missing="Add the value it becomes"
+                    className="grid gap-1.5"
+                  >
                     <FieldLabel htmlFor="route-value">Becomes</FieldLabel>
                     <Input
                       id="route-value"
@@ -400,7 +408,7 @@ function RouteDialog({
               )}
             </div>
           )}
-          <Field className="grid gap-1.5">
+          <Field need="required" missing="Add a Slack channel" className="grid gap-1.5">
             <FieldLabel htmlFor="route-channel">Slack channel</FieldLabel>
             <Input
               id="route-channel"
@@ -414,11 +422,11 @@ function RouteDialog({
             <Button type="button" variant="ghost" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={!valid || saving}>
+            <Button type="submit" disabled={saving}>
               {saving ? "Saving…" : "Save route"}
             </Button>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

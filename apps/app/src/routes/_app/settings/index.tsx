@@ -41,6 +41,7 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { placeIcon, readMyPlaces, useMyPlaces } from "#/lib/places";
 
 export const Route = createFileRoute("/_app/settings/")({
+  staticData: { pageWidth: "narrow" },
   // Your business is the menu's places (`places.mine`, cached; ADR 1250): read before the page
   // opens, in the browser, so it opens whole.
   loader: async ({ context }) => {
@@ -280,7 +281,7 @@ function YourBusiness() {
 function SettingsPage() {
   const { isAdmin } = Route.useRouteContext();
   return (
-    <PageLayout title="Settings" width="md">
+    <PageLayout title="Settings">
       <div className="grid gap-8">
         <section aria-label="Your business" className="grid gap-3">
           <div className="grid gap-0.5">

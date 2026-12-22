@@ -1,6 +1,10 @@
-// The text gatekeeper's resource, action kinds and pending pool (ADR 0672). Apart from worker.ts,
-// whose module exports only the Worker's entrypoints and classes.
-import type { ActionKind } from "@composable-os/gatekeeper-interface/gatekeeper";
+// The text gatekeeper's resource, action kinds and pending pool (ADR 0672).
+
+/** An action kind as the approval queue shows it: its tag and a person's label. */
+export interface ActionKind {
+  tag: string;
+  label: string;
+}
 
 /** The one resource: the business's sender number (a deploy setting, TEXT_SENDER_NUMBER). */
 export const SENDER_URL = "text://sender";

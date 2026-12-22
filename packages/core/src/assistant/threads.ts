@@ -1,6 +1,6 @@
-// The assistant threads as operations see them (ADR 0340): each person's thread lives in their
-// own AssistantAgent Durable Object, so `thread.*` operations and erase reach it through this
-// port. cos-app implements it with the Durable Object namespace; inside the object, a local one.
+// The assistant threads as operations see them (ADR 0340): each person's thread is rows in the
+// client's schema with one writer at a time (stage 72 step 3), so `thread.*` operations and erase
+// reach it through this port. cos-app implements it with its thread (src/server/assistant/thread.ts).
 import type { A2uiPart } from "@composable-os/agent-a2ui";
 import type { RoutineCheckView, ThreadSearchHit } from "./events.ts";
 import type { ConversationScrub } from "./scrub.ts";

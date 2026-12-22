@@ -2,8 +2,10 @@
 // Stage 7b: test mode for a proposed (not yet installed) automation (ADR 0133 amendment). The
 // extension is written and proposed (committed, an extension.apply pending action), never
 // installed; automation.test with `proposal` runs its automation at the proposed commit.
-import { env } from "cloudflare:workers";
+
 import type { ActingUser, AutomationTestReport } from "@composable-os/core";
+import type { Sandbox } from "@composable-os/db/sandbox";
+import { env } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { automationHost } from "../src/automations/host.ts";
 import { toolWorkerId } from "../src/executor/worker-code.ts";
@@ -114,19 +116,19 @@ describe("automation.test on a proposed automation", () => {
     }).toEqual(before);
   });
 
-  it("runs by commit through LOADER.get with the stable tool worker id", async () => {
+  it("runs by commit through the Sandbox port's get with the stable tool worker id", async () => {
     const gets: string[] = [];
     let loads = 0;
     const loader = {
-      get: (id: string, code: Parameters<WorkerLoader["get"]>[1]) => {
+      get: (id: string, code: Parameters<Sandbox["get"]>[1]) => {
         gets.push(id);
-        return env.LOADER.get(id, code);
+        return (env.SANDBOX as unknown as Sandbox).get(id, code);
       },
-      load: (code: Parameters<WorkerLoader["load"]>[0]) => {
+      load: (code: Parameters<Sandbox["load"]>[0]) => {
         loads += 1;
-        return env.LOADER.load(code);
+        return (env.SANDBOX as unknown as Sandbox).load(code);
       },
-    } as WorkerLoader;
+    } as Sandbox;
     const report = await automationHost(env, { loader }).testAutomation({
       draft: { extensionId, commit, key: "welcome" },
       record: { object: "person", id: personId },

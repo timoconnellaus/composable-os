@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   appBuild,
@@ -108,33 +106,6 @@ describe("a client product's name maps", () => {
     for (const name of [...Object.values(maps.workers), ...Object.values(maps.resources)]) {
       expect(name).toMatch(/^[a-z0-9-]+$/);
     }
-  });
-
-  it("hold for the manifest a real release is built with (the golden manifest)", () => {
-    const golden = JSON.parse(
-      readFileSync(
-        join(import.meta.dirname, "../../../scripts/release/test/testdata/golden-manifest.json"),
-        "utf8",
-      ),
-    ) as { workers: { name: string }[]; resources: { name: string; type: string }[] };
-    const app = golden.workers.find((w) => w.name.endsWith("-app"))?.name ?? "";
-    const prefix = app.slice(0, -"app".length);
-    const release: HostDefinition = {
-      ...demo,
-      names: {
-        app,
-        runner: `${prefix}runner`,
-        gatekeeperPrefix: `${prefix}gatekeeper-`,
-        database: prefix.slice(0, -1),
-        resourcePrefix: prefix,
-      },
-    };
-    expect(golden.resources.some((r) => r.type === "durable_object")).toBe(true);
-    const maps = clientNameMaps(release, clientNames(gym, "staging"), golden);
-    const names = [...Object.values(maps.workers), ...Object.values(maps.resources)];
-    expect(names.length).toBeGreaterThan(5);
-    for (const name of names) expect(name).toMatch(/^[a-z0-9-]+$/);
-    for (const name of names) expect(name.startsWith("gym-staging")).toBe(true);
   });
 });
 

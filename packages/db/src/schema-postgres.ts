@@ -65,6 +65,7 @@ export type JsonValue =
   | null
   | JsonValue[]
   | { [key: string]: JsonValue };
+
 /**
  * What a jsonb column is written with: an object, or JSON text. An array is sent as
  * `JSON.stringify(…)`, because `pg` sends a JavaScript array as a Postgres array.
@@ -639,6 +640,8 @@ export interface CoreAiUsageTable {
   requests: ColumnType<number, number | undefined, number>;
   tokens_in: ColumnType<number, number | undefined, number>;
   tokens_out: ColumnType<number, number | undefined, number>;
+  /** Migration 1761 (stage 71): the model that answered; '' on rows from before. */
+  model: ColumnType<string, string | undefined, string>;
 }
 
 export interface CoreAllowanceTable {
@@ -844,13 +847,108 @@ export interface CoreAutomationCountersTable {
   writes: ColumnType<number, number | undefined, number>;
 }
 
-export interface CoreAutomationOutboxTable {
+export interface CoreJobsTable {
   id: string;
-  messages: ColumnType<JsonValue, JsonInput, JsonInput>;
+  kind: string;
+  key: ColumnType<string | null, string | null | undefined, string | null>;
+  payload: ColumnType<JsonValue, JsonInput, JsonInput>;
+  due_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   attempts: ColumnType<number, number | undefined, number>;
-  next_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  claim: ColumnType<string | null, string | null | undefined, string | null>;
+  claim_expires_at: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+  state: ColumnType<string, string | undefined, string>;
   last_error: ColumnType<string | null, string | null | undefined, string | null>;
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  finished_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
+export interface CoreScheduleFiringsTable {
+  schedule: string;
+  minute: ColumnType<Instant, Instant | Date, Instant | Date>;
+  fired_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreWorkflowInstancesTable {
+  id: string;
+  workflow: string;
+  params: ColumnType<JsonValue, JsonInput, JsonInput>;
+  status: ColumnType<string, string | undefined, string>;
+  output: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  error: ColumnType<string | null, string | null | undefined, string | null>;
+  lease: ColumnType<string | null, string | null | undefined, string | null>;
+  lease_expires_at: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+  pending: ColumnType<boolean, boolean | undefined, boolean>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  finished_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
+export interface CoreWorkflowStepsTable {
+  instance_id: string;
+  name: string;
+  state: string;
+  result: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  error: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  attempts: ColumnType<number, number | undefined, number>;
+  wake_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreConnectionStateTable {
+  connection_id: string;
+  part: string;
+  key: string;
+  value: ColumnType<JsonValue, JsonInput, JsonInput>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreConnectionSecretTable {
+  connection_id: string;
+  name: string;
+  sealed: string;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreConnectionActionTable {
+  connection_id: string;
+  resource_key: string;
+  action: number;
+  status: string;
+  body: ColumnType<JsonValue, JsonInput, JsonInput>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreConnectionEventTable {
+  connection_id: string;
+  event_id: string;
+  resource_key: string;
+  vendor: string;
+  type: string;
+  payload: ColumnType<JsonValue, JsonInput, JsonInput>;
+  received_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  delivered_at: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+}
+
+export interface CoreWorkflowEventsTable {
+  id: string;
+  instance_id: string;
+  type: string;
+  payload: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  received_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  taken_by: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface CoreAutomationRunRecordsTable {
@@ -1127,6 +1225,123 @@ export interface CoreClientGuardTable {
   object_type: string;
   record_id: string;
   clashes: number;
+}
+
+export interface CoreAssistantMessageTable {
+  user_id: string;
+  seq: ColumnType<number, number, number>;
+  turn: ColumnType<number, number, number>;
+  role: string;
+  via: string;
+  parts: ColumnType<JsonValue, JsonInput, JsonInput>;
+  playout: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  search_text: ColumnType<string | null, string | null | undefined, string | null>;
+  words: ColumnType<string, never, never>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  deleted_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
+export interface CoreAgentJobWorkTable {
+  job_id: string;
+  phase: string;
+  spec: ColumnType<JsonValue, JsonInput, JsonInput>;
+  usage: ColumnType<JsonValue, JsonInput, JsonInput>;
+  grant_usage: ColumnType<JsonValue, JsonInput, JsonInput>;
+  filled: ColumnType<number, number | undefined, number>;
+  lease: ColumnType<string | null, string | null | undefined, string | null>;
+  lease_expires_at: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+  awaited_until: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreAgentJobMessageTable {
+  job_id: string;
+  seq: ColumnType<number, number, number>;
+  message: ColumnType<JsonValue, JsonInput, JsonInput>;
+}
+
+export interface CoreAssistantTurnTable {
+  user_id: string;
+  turn: ColumnType<number, number, number>;
+  status: string;
+  error: ColumnType<string | null, string | null | undefined, string | null>;
+  model: ColumnType<string | null, string | null | undefined, string | null>;
+  prefix_hash: ColumnType<string | null, string | null | undefined, string | null>;
+  started_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  finished_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
+export interface CoreAssistantMetaTable {
+  user_id: string;
+  key: string;
+  value: string;
+}
+
+export interface CoreAssistantTurnEventTable {
+  user_id: string;
+  turn: ColumnType<number, number, number>;
+  seq: ColumnType<number, number, number>;
+  event: ColumnType<JsonValue, JsonInput, JsonInput>;
+}
+
+export interface CoreBuildMessageTable {
+  seq: ColumnType<number, number, number>;
+  turn: ColumnType<number, number, number>;
+  role: string;
+  via: string;
+  parts: ColumnType<JsonValue, JsonInput, JsonInput>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  deleted_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
+export interface CoreBuildTurnTable {
+  turn: ColumnType<number, number, number>;
+  status: string;
+  error: ColumnType<string | null, string | null | undefined, string | null>;
+  by_user: string;
+  by_name: string;
+  pointed: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
+  checklist: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
+  started_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  finished_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
+export interface CoreBuildNoticeTable {
+  month: string;
+  said_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+export interface CoreCodeModeLeaseTable {
+  user_id: string;
+  token: string;
+  expires_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
+/**
+ * Migration 1760 (stage 71 step 3): a record's embedding for search by meaning (core's
+ * pgvectorStore). `embedding` is pgvector's `vector(512)`, read and written
+ * as its text form (`[0.1,0.2,…]`). Made only where the server has pgvector.
+ */
+export interface CoreVectorsTable {
+  vector_id: string;
+  object_type: string;
+  record_id: string;
+  embedding: string;
+}
+
+export interface CoreOAuthKvTable {
+  key: string;
+  value: string;
+  metadata: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  expires_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
 }
 
 export interface CoreConnectedAppTable {
@@ -1676,6 +1891,10 @@ export interface CoreExtensionRunsTable {
   error: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
   logs: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
   operations: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
+  /** Migration 1765 (stage 69): the sandbox's numbers for the run. */
+  sandbox_cold: ColumnType<boolean | null, boolean | null | undefined, boolean | null>;
+  sandbox_init_ms: ColumnType<number | null, number | null | undefined, number | null>;
+  sandbox_memory_mb: ColumnType<number | null, number | null | undefined, number | null>;
 }
 
 export interface CoreExtensionSettingsTable {
@@ -1692,6 +1911,61 @@ export interface CoreExtensionVersionsTable {
   manifest: ColumnType<JsonValue, JsonInput, JsonInput>;
   installed_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   installed_by: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
+/** An extension in the workspace (migration 1750, stage 68 step 3): its head and flags. */
+export interface CoreExtensionSourceTable {
+  extension_id: string;
+  head: string | null;
+  changed: ColumnType<boolean, boolean | undefined, boolean>;
+  ejected_at: ColumnType<Instant | null, string | Date | null | undefined, string | Date | null>;
+  shipped_hash: string | null;
+  shipped_commit: string | null;
+  revision: Generated<number>;
+}
+
+/** A file's text by its content hash (migration 1750). */
+export interface CoreExtensionBlobTable {
+  hash: string;
+  text: string;
+}
+
+/** A version of an extension's source (migration 1750). */
+export interface CoreExtensionVersionTable {
+  extension_id: string;
+  version_id: string;
+  parent: string | null;
+  seq: number;
+  message: string;
+  author_name: string;
+  author_email: string;
+  at: ColumnType<Instant, string | Date, string | Date>;
+  /** Path to content hash. */
+  files: ColumnType<Record<string, string>, string, string>;
+  source_hash: string;
+}
+
+/** The working copy of an extension, a row per file (migration 1750). */
+export interface CoreExtensionWorkingTable {
+  extension_id: string;
+  path: string;
+  text: string;
+}
+
+/** A build by build key, the newest 200 kept (migration 1750). */
+export interface CoreExtensionBuildTable {
+  key: string;
+  build: ColumnType<unknown, string, string>;
+  stored_at: ColumnType<Instant, string | Date | undefined, string | Date>;
+}
+
+/** A proposal's AI summary by (extension, version, base) (migration 1750). */
+export interface CoreExtensionSummaryTable {
+  extension_id: string;
+  version_id: string;
+  base: string;
+  text: string;
+  model: string;
 }
 
 export interface CoreExtensionsTable {
@@ -4496,7 +4770,15 @@ export interface PostgresCoreDatabase {
   core_audit_redactions: CoreAuditRedactionsTable;
   core_automation_binding: CoreAutomationBindingTable;
   core_automation_counters: CoreAutomationCountersTable;
-  core_automation_outbox: CoreAutomationOutboxTable;
+  core_jobs: CoreJobsTable;
+  core_schedule_firings: CoreScheduleFiringsTable;
+  core_workflow_instances: CoreWorkflowInstancesTable;
+  core_workflow_steps: CoreWorkflowStepsTable;
+  core_workflow_events: CoreWorkflowEventsTable;
+  core_connection_state: CoreConnectionStateTable;
+  core_connection_secret: CoreConnectionSecretTable;
+  core_connection_action: CoreConnectionActionTable;
+  core_connection_event: CoreConnectionEventTable;
   core_automation_run_records: CoreAutomationRunRecordsTable;
   core_automation_runs: CoreAutomationRunsTable;
   core_automations: CoreAutomationsTable;
@@ -4517,6 +4799,18 @@ export interface PostgresCoreDatabase {
   core_checklist_tick: CoreChecklistTickTable;
   core_client_guard: CoreClientGuardTable;
   core_connected_app: CoreConnectedAppTable;
+  core_code_mode_lease: CoreCodeModeLeaseTable;
+  core_assistant_message: CoreAssistantMessageTable;
+  core_agent_job_work: CoreAgentJobWorkTable;
+  core_agent_job_message: CoreAgentJobMessageTable;
+  core_assistant_turn: CoreAssistantTurnTable;
+  core_assistant_meta: CoreAssistantMetaTable;
+  core_assistant_turn_event: CoreAssistantTurnEventTable;
+  core_build_message: CoreBuildMessageTable;
+  core_build_turn: CoreBuildTurnTable;
+  core_build_notice: CoreBuildNoticeTable;
+  core_oauth_kv: CoreOAuthKvTable;
+  core_vectors: CoreVectorsTable;
   core_contact_choice: CoreContactChoiceTable;
   core_contact_stop_token: CoreContactStopTokenTable;
   core_contact_suppression: CoreContactSuppressionTable;
@@ -4554,6 +4848,12 @@ export interface PostgresCoreDatabase {
   core_extension_settings: CoreExtensionSettingsTable;
   core_extension_versions: CoreExtensionVersionsTable;
   core_extensions: CoreExtensionsTable;
+  core_extension_source: CoreExtensionSourceTable;
+  core_extension_blob: CoreExtensionBlobTable;
+  core_extension_version: CoreExtensionVersionTable;
+  core_extension_working: CoreExtensionWorkingTable;
+  core_extension_build: CoreExtensionBuildTable;
+  core_extension_summary: CoreExtensionSummaryTable;
   core_field_options: CoreFieldOptionsTable;
   core_finance_counted: CoreFinanceCountedTable;
   core_finance_entry: CoreFinanceEntryTable;

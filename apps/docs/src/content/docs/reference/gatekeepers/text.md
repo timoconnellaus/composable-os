@@ -1,16 +1,16 @@
 ---
 title: "text"
-description: "Gatekeeper Worker for text messages: sends the host's routine texts and checking codes through the business's own text provider account, and delivers verified receipts and STOP, START and HELP replies to the host."
+description: "Text messages through the business's own text provider account: the provider interface, the fake provider, the webhook route and the words' rules, run as a module of the connections process."
 editUrl: false
 ---
 
-Gatekeeper Worker for text messages: sends the host's routine texts and checking codes through the business's own text provider account, and delivers verified receipts and STOP, START and HELP replies to the host.
+Text messages through the business's own text provider account: the provider interface, the fake provider, the webhook route and the words' rules, run as a module of the connections process.
 
 |  |  |
 | --- | --- |
 | Package | `@composable-os/gatekeeper-text` |
 | Host module | none: a library or contract other gatekeepers use |
-| Deployed as a Worker | yes |
+| Deployed as a Worker | no |
 | Source | [packages/gatekeeper-text](https://github.com/timoconnellaus/composable-os/tree/main/packages/gatekeeper-text) |
 
 ## The contract

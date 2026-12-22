@@ -13,8 +13,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
+import { pageWidthClass } from "@composable-os/ui/components/page-layout";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import {
   Table,
@@ -114,7 +115,7 @@ function GuestOrderPage() {
 
   return (
     <div className="flex min-h-svh justify-center px-4 py-8 sm:items-center sm:p-6">
-      <div className="w-full max-w-lg">
+      <div className={pageWidthClass("narrow")}>
         {!token || (result && !result.ok && result.error.code === "not_found") ? (
           <Shell title="Your order">
             <Alert data-testid="guest-invalid">
@@ -305,9 +306,9 @@ function PayForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-3">
+    <Form onSubmit={onSubmit} className="grid gap-3">
       {part && (
-        <Field className="grid gap-2">
+        <Field need="required" missing="Add an amount to pay" className="grid gap-2">
           <FieldLabel htmlFor="guest-amount">Amount to pay ({order.currency})</FieldLabel>
           <Input
             id="guest-amount"
@@ -315,7 +316,6 @@ function PayForm({
             inputMode="decimal"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            required
           />
         </Field>
       )}
@@ -326,6 +326,6 @@ function PayForm({
       <p className="text-xs text-muted-foreground">
         You pay on the payment provider's own page, then come back here.
       </p>
-    </form>
+    </Form>
   );
 }

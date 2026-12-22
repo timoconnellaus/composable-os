@@ -5,7 +5,7 @@
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
-import { Field, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
   Select,
@@ -25,6 +25,7 @@ import { formatDateTime } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/agreements/")({
+  staticData: { pageWidth: "narrow" },
   component: AgreementsPage,
 });
 
@@ -37,7 +38,6 @@ function AgreementsPage() {
   return (
     <PageLayout
       title="Agreements"
-      width="md"
       back={{ to: "/settings", label: "Settings" }}
       description="The documents people agree to, written by the business. A document is needed nowhere until a person publishes it and attaches it to a place."
     >
@@ -127,14 +127,13 @@ function NewDocument() {
         <CardTitle>New document</CardTitle>
       </CardHeader>
       <CardContent>
-        <form className="flex flex-wrap items-end gap-3" onSubmit={submit}>
-          <Field className="grid min-w-60 flex-1 gap-1">
+        <Form className="flex flex-wrap items-end gap-3" onSubmit={submit}>
+          <Field need="required" missing="Add a title" className="grid min-w-60 flex-1 gap-1">
             <FieldLabel htmlFor="agreement-title">Title</FieldLabel>
             <Input
               id="agreement-title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              required
               maxLength={200}
             />
           </Field>
@@ -153,10 +152,10 @@ function NewDocument() {
               </SelectContent>
             </Select>
           </Field>
-          <Button type="submit" disabled={create.isPending || !title.trim()}>
+          <Button type="submit" disabled={create.isPending}>
             Create draft
           </Button>
-        </form>
+        </Form>
       </CardContent>
     </Card>
   );

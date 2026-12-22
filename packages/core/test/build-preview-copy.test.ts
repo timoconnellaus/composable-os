@@ -143,6 +143,16 @@ describe("the preview (criteria 1 and 5)", () => {
     expect(log).toEqual(["fill"]);
   });
 
+  it("opened twice at once, fills the copy once (stage 68 step 12)", {
+    timeout: COPY_TIMEOUT,
+  }, async () => {
+    // Rebuilds of one copy run one at a time in a process (the port's key): the second open waits
+    // for the first fill and finds the copy filled.
+    const keyed = withPreview(owner, { buildPreview: { ...port, key: "the-client" } });
+    await Promise.all([invoke("build.preview", {}, keyed), invoke("build.preview", {}, keyed)]);
+    expect(log).toEqual(["fill"]);
+  });
+
   it("is not offered where there is no copy", { timeout: COPY_TIMEOUT }, async () => {
     await expect(invoke("build.preview", {}, context(owner))).rejects.toThrow(/not available/);
   });

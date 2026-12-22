@@ -22,7 +22,7 @@ import type { CoursesHooks } from "@composable-os/pack-courses/client";
 import { COURSE, formatPrice, mediaPath, minutes } from "@composable-os/pack-courses/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
-import { Field, FieldError, FieldLabel, FieldNeed } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { SalePage, SalePageStars } from "../ui-sale-page/sale-page.tsx";
@@ -238,7 +238,7 @@ export function CoursePage({
             Included with a membership
           </p>
         ) : (
-          <form
+          <Form
             className="grid gap-2"
             onSubmit={(e) => {
               e.preventDefault();
@@ -252,12 +252,11 @@ export function CoursePage({
               {formatPrice(course.price, course.currency)}
             </span>
             {signedIn ? null : (
-              <Field>
+              <Field need="required" missing="Add your email">
                 <FieldLabel htmlFor="buyer-email">Your email</FieldLabel>
                 <Input
                   id="buyer-email"
                   type="email"
-                  required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                 />
@@ -273,7 +272,7 @@ export function CoursePage({
               </p>
             ) : null}
             {problem ? <FieldError>{problem}</FieldError> : null}
-          </form>
+          </Form>
         )
       }
     >
@@ -316,15 +315,11 @@ function MyReview({
   }
   if (!mine.data?.mayWrite) return null;
   return (
-    <form
+    <Form
       className="flex max-w-lg flex-col gap-3"
       data-cos="part:courses.review.write"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!stars) {
-          setProblem("Choose how many stars");
-          return;
-        }
         setProblem(null);
         write
           .mutateAsync({ courseId, stars, ...(words.trim() ? { words: words.trim() } : {}) })
@@ -334,23 +329,24 @@ function MyReview({
       }}
     >
       <h2 className="text-lg font-semibold">Write a review</h2>
-      <ToggleGroup
-        type="single"
-        variant="outline"
-        aria-label="Stars"
-        value={stars ? String(stars) : ""}
-        onValueChange={(v) => setStars(Number(v) || 0)}
-      >
-        {[1, 2, 3, 4, 5].map((n) => (
-          <ToggleGroupItem key={n} value={String(n)} aria-label={label(n)}>
-            {n}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-      <Field>
-        <FieldLabel htmlFor="review-words">
-          Your review <FieldNeed need="optional" />
-        </FieldLabel>
+      <Field need="required" missing="Choose how many stars" empty={!stars}>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          aria-label="Stars"
+          className="w-fit"
+          value={stars ? String(stars) : ""}
+          onValueChange={(v) => setStars(Number(v) || 0)}
+        >
+          {[1, 2, 3, 4, 5].map((n) => (
+            <ToggleGroupItem key={n} value={String(n)} aria-label={label(n)}>
+              {n}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </Field>
+      <Field need="optional">
+        <FieldLabel htmlFor="review-words">Your review</FieldLabel>
         <Textarea
           id="review-words"
           rows={3}
@@ -365,6 +361,6 @@ function MyReview({
           Send review
         </Button>
       </div>
-    </form>
+    </Form>
   );
 }

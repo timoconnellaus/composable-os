@@ -16,6 +16,7 @@ import { formatDateTime } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/support-access")({
+  staticData: { pageWidth: "narrow" },
   component: SupportAccessPage,
 });
 
@@ -26,7 +27,6 @@ function SupportAccessPage() {
   return (
     <PageLayout
       title="Support access"
-      width="lg"
       back={{ to: "/settings", label: "Settings" }}
       description="Requests from our support team to look at your workspace. Support never signs in as you: an approved request gets its own support user with the role shown, until it expires. Everything support does is in the audit log."
     >

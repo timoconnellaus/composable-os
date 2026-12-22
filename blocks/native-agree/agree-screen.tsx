@@ -131,7 +131,8 @@ export function Agree({
             {problem ? <Text style={styles.error}>{problem}</Text> : null}
             {answer.yes && q.noteOnYes ? (
               <Field
-                label="Tell us more (optional)"
+                label="Tell us more"
+                need="optional"
                 value={answer.note}
                 multiline
                 maxLength={NOTE_MAX}

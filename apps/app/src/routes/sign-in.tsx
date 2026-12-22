@@ -6,7 +6,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { type FormEvent, lazy, Suspense, useEffect, useState } from "react";
@@ -90,8 +90,8 @@ function CodeSignIn({ callbackURL, hydrated }: { callbackURL: string; hydrated: 
 
   if (!asked) {
     return (
-      <form className="grid gap-3" onSubmit={ask} aria-label="Sign in with a code">
-        <Field className="grid gap-1.5">
+      <Form className="grid gap-3" onSubmit={ask} aria-label="Sign in with a code">
+        <Field need="required" missing="Add your email" className="grid gap-1.5">
           <FieldLabel htmlFor="code-email">Email</FieldLabel>
           <Input
             id="code-email"
@@ -100,23 +100,22 @@ function CodeSignIn({ callbackURL, hydrated }: { callbackURL: string; hydrated: 
             autoComplete="email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            required
           />
         </Field>
         {error && <FieldError>{error}</FieldError>}
         <Button type="submit" variant="outline" disabled={!hydrated || pending}>
           {pending ? "Sending…" : "Email me a code"}
         </Button>
-      </form>
+      </Form>
     );
   }
   return (
-    <form className="grid gap-3" onSubmit={verify} aria-label="Enter your code">
+    <Form className="grid gap-3" onSubmit={verify} aria-label="Enter your code">
       <p className="text-sm text-muted-foreground">
         If {email} can sign in here, a six-digit code is on its way. It works once, for five
         minutes.
       </p>
-      <Field className="grid gap-1.5">
+      <Field need="required" missing="Enter the code from the email" className="grid gap-1.5">
         <FieldLabel htmlFor="code">Code</FieldLabel>
         <Input
           id="code"
@@ -124,7 +123,6 @@ function CodeSignIn({ callbackURL, hydrated }: { callbackURL: string; hydrated: 
           inputMode="numeric"
           autoComplete="one-time-code"
           pattern="[0-9]{6}"
-          required
         />
       </Field>
       {error && <FieldError>{error}</FieldError>}
@@ -134,7 +132,7 @@ function CodeSignIn({ callbackURL, hydrated }: { callbackURL: string; hydrated: 
       <Button type="button" variant="ghost" onClick={() => setAsked(false)}>
         Use another address
       </Button>
-    </form>
+    </Form>
   );
 }
 
@@ -204,25 +202,27 @@ function SignInPage() {
                 ? methods.firstAdminByLink
                   ? "Create the first account with the address the setup link was made for. It is the admin."
                   : "This deployment has no users yet. The first account is its admin."
-                : methods.kind === "better-auth"
-                  ? "Use your email and password."
-                  : "This deployment signs you in with Cloudflare Access."}
+                : "Use your email and password."}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid grid-cols-[minmax(0,1fr)] gap-4">
           {methods.email && !withCode && !waitingForLink && (
-            <form className="grid gap-3" method="post" onSubmit={onSubmit}>
+            <Form className="grid gap-3" method="post" onSubmit={onSubmit}>
               {methods.firstAccount && (
-                <Field className="grid gap-1.5">
+                <Field need="required" missing="Add your name" className="grid gap-1.5">
                   <FieldLabel htmlFor="name">Name</FieldLabel>
-                  <Input id="name" name="name" autoComplete="name" required />
+                  <Input id="name" name="name" autoComplete="name" />
                 </Field>
               )}
-              <Field className="grid gap-1.5">
+              <Field need="required" missing="Add your email" className="grid gap-1.5">
                 <FieldLabel htmlFor="email">Email</FieldLabel>
-                <Input id="email" name="email" type="email" autoComplete="email" required />
+                <Input id="email" name="email" type="email" autoComplete="email" />
               </Field>
-              <Field className="grid gap-1.5">
+              <Field
+                need="required"
+                missing={methods.firstAccount ? "Add a password" : "Enter your password"}
+                className="grid gap-1.5"
+              >
                 <FieldLabel htmlFor="password">Password</FieldLabel>
                 <Input
                   id="password"
@@ -230,7 +230,6 @@ function SignInPage() {
                   type="password"
                   autoComplete={methods.firstAccount ? "new-password" : "current-password"}
                   minLength={methods.firstAccount ? 8 : undefined}
-                  required
                 />
               </Field>
               {error && <FieldError>{error}</FieldError>}
@@ -243,7 +242,7 @@ function SignInPage() {
                     ? "Signing in…"
                     : "Sign in"}
               </Button>
-            </form>
+            </Form>
           )}
           {codeOffered &&
             (withCode ? (

@@ -32,7 +32,7 @@ import { type FormEvent, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
@@ -227,26 +227,27 @@ export function Plans({
       <section className="grid max-w-sm gap-3" aria-label="Memberships" data-no-trial={reason}>
         <p role="status">{noTrialWords(reason)}</p>
         {reason === "sign_in" && signIn ? (
-          <form className="grid gap-2" onSubmit={(e) => void onCode(e, planId)}>
+          <Form className="grid gap-2" onSubmit={(e) => void onCode(e, planId)}>
             {codeSent ? (
               <>
                 <p className="text-sm">{`If ${email} can sign in here, we have emailed it a code.`}</p>
-                <FieldLabel htmlFor="member-code">The code we emailed you</FieldLabel>
-                <Input
-                  id="member-code"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  required
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                />
+                <Field need="required" missing="Enter the code we emailed you" className="gap-2">
+                  <FieldLabel htmlFor="member-code">The code we emailed you</FieldLabel>
+                  <Input
+                    id="member-code"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                  />
+                </Field>
               </>
             ) : null}
             <Button type="submit" disabled={busy || subscribe.isPending}>
               {codeSent ? "Confirm and start my free trial" : "Email me a code for the free trial"}
             </Button>
             {problem ? <FieldError>{problem}</FieldError> : null}
-          </form>
+          </Form>
         ) : null}
         <Button variant="outline" onClick={() => window.location.assign(started.url)}>
           Continue and pay from today
@@ -269,7 +270,7 @@ export function Plans({
             </CardHeader>
             <CardContent>
               {plan.description ? <p>{plan.description}</p> : null}
-              <form
+              <Form
                 className="grid max-w-sm gap-2"
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -281,14 +282,15 @@ export function Plans({
                     {trial ? (
                       <p>{`Sign in for your ${trial}-day free trial, or join now and pay from today.`}</p>
                     ) : null}
-                    <FieldLabel htmlFor={`member-email-${plan.id}`}>Your email</FieldLabel>
-                    <Input
-                      id={`member-email-${plan.id}`}
-                      type="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                    />
+                    <Field need="required" missing="Add your email" className="gap-2">
+                      <FieldLabel htmlFor={`member-email-${plan.id}`}>Your email</FieldLabel>
+                      <Input
+                        id={`member-email-${plan.id}`}
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                      />
+                    </Field>
                   </>
                 )}
                 <Button type="submit" disabled={subscribe.isPending}>
@@ -300,7 +302,7 @@ export function Plans({
                     free trial per person.
                   </p>
                 ) : null}
-              </form>
+              </Form>
             </CardContent>
           </Card>
         );

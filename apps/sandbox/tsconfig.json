@@ -1,0 +1,11 @@
+{
+  "extends": "@composable-os/config/tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
+    "types": ["node"],
+    // The local sandbox runs src/function in a child process straight from its source, with
+    // Node's type stripping, so only syntax that strips is allowed.
+    "erasableSyntaxOnly": true
+  },
+  "include": ["src", "test"]
+}

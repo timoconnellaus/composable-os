@@ -15,7 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Field, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldLabel, Form, WithoutFieldId } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Switch } from "@composable-os/ui/components/switch";
@@ -31,7 +31,10 @@ import { CHANNEL_LABELS, type ConversationChannel } from "#/components/inbox/lab
 import { PageLayout } from "#/components/layout/page-layout";
 import { errorMessage, useInfiniteOp, useOpMutation } from "#/lib/query";
 
-export const Route = createFileRoute("/_app/inbox/saved-replies")({ component: SavedRepliesPage });
+export const Route = createFileRoute("/_app/inbox/saved-replies")({
+  staticData: { pageWidth: "narrow" },
+  component: SavedRepliesPage,
+});
 
 type SavedReply = CoreOutput<"savedReply.list">["items"][number];
 type Scope = "all" | "shared" | "mine";
@@ -54,7 +57,7 @@ function SavedRepliesPage() {
   // Saved replies are for those who work the inbox: a viewer reads it and has none.
   if (!works) {
     return (
-      <PageLayout title="Saved replies" width="md" back={{ to: "/inbox", label: "Inbox" }}>
+      <PageLayout title="Saved replies" back={{ to: "/inbox", label: "Inbox" }}>
         <NoInboxAccess what="saved replies" />
       </PageLayout>
     );
@@ -63,7 +66,6 @@ function SavedRepliesPage() {
   return (
     <PageLayout
       title="Saved replies"
-      width="md"
       back={{ to: "/inbox", label: "Inbox" }}
       description={
         isAdmin
@@ -261,24 +263,23 @@ function SavedReplyDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-lg">
-        <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4">
+        <Form onSubmit={(e) => void onSubmit(e)} className="grid gap-4">
           <DialogHeader>
             <DialogTitle>{reply ? "Edit saved reply" : "New saved reply"}</DialogTitle>
             <DialogDescription>
               Plain words, with slots the inbox fills in for each conversation.
             </DialogDescription>
           </DialogHeader>
-          <Field className="grid gap-2">
+          <Field need="required" missing="Add a title" className="grid gap-2">
             <FieldLabel htmlFor="reply-title">Title</FieldLabel>
             <Input
               id="reply-title"
               value={title}
               maxLength={120}
               onChange={(e) => setTitle(e.target.value)}
-              required
             />
           </Field>
-          <Field className="grid gap-2">
+          <Field need="required" missing="Add the words of the reply" className="grid gap-2">
             <FieldLabel htmlFor="reply-body">Words</FieldLabel>
             <Textarea
               id="reply-body"
@@ -287,7 +288,6 @@ function SavedReplyDialog({
               rows={8}
               maxLength={10_000}
               onChange={(e) => setBody(e.target.value)}
-              required
             />
             <div className="flex flex-wrap items-center gap-1">
               <span className="text-xs text-muted-foreground">Insert:</span>
@@ -304,25 +304,33 @@ function SavedReplyDialog({
               ))}
             </div>
           </Field>
-          <fieldset className="grid gap-2">
-            <legend className="mb-1 text-sm font-medium">Fits</legend>
-            <div className="flex gap-4">
-              {CHANNELS.map((c) => (
-                <div key={c} className="flex items-center gap-2">
-                  <Checkbox
-                    id={`fits-${c}`}
-                    checked={channels.includes(c)}
-                    onCheckedChange={(on) =>
-                      setChannels((list) =>
-                        on === true ? [...new Set([...list, c])] : list.filter((x) => x !== c),
-                      )
-                    }
-                  />
-                  <FieldLabel htmlFor={`fits-${c}`}>{CHANNEL_LABELS[c]}</FieldLabel>
+          <Field
+            need="required"
+            missing="Choose where the reply fits"
+            empty={channels.length === 0}
+          >
+            <WithoutFieldId>
+              <fieldset className="grid gap-2">
+                <legend className="mb-1 text-sm font-medium">Fits</legend>
+                <div className="flex gap-4">
+                  {CHANNELS.map((c) => (
+                    <div key={c} className="flex items-center gap-2">
+                      <Checkbox
+                        id={`fits-${c}`}
+                        checked={channels.includes(c)}
+                        onCheckedChange={(on) =>
+                          setChannels((list) =>
+                            on === true ? [...new Set([...list, c])] : list.filter((x) => x !== c),
+                          )
+                        }
+                      />
+                      <FieldLabel htmlFor={`fits-${c}`}>{CHANNEL_LABELS[c]}</FieldLabel>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </fieldset>
+              </fieldset>
+            </WithoutFieldId>
+          </Field>
           {!reply && mayShare && (
             <div className="flex items-center gap-2">
               <Checkbox
@@ -337,14 +345,11 @@ function SavedReplyDialog({
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              disabled={busy || !title.trim() || !body.trim() || channels.length === 0}
-            >
+            <Button type="submit" disabled={busy}>
               {reply ? "Save changes" : "Save reply"}
             </Button>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

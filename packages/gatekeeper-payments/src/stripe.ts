@@ -5,7 +5,7 @@
 // Nothing here logs: request bodies carry order details and emails, responses carry customer data,
 // and the headers carry the secret key.
 
-import { ActionApplyError, ActionOutcomeUnknownError } from "@composable-os/gatekeeper-kit/actions";
+import { ActionApplyError, ActionOutcomeUnknownError } from "./errors.js";
 import type {
   CheckoutInput,
   PaymentProvider,

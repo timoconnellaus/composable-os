@@ -1,7 +1,7 @@
 // Whether a host serves many clients (`COS_REGISTRY = "postgres"`), and the registry's handle: a
 // schema in the deployment's one Postgres database. Apart from client-environment.ts (which
-// re-exports it) so the registry's readers outside the directory (front.ts, workspace-transfer.ts,
-// read by `cos` in Node too) do not load the client's environment.
+// re-exports it) so the registry's readers outside the directory (front.ts, read by `cos` in Node
+// too) do not load the client's environment.
 import type { HostBindings } from "./client-environment-build.ts";
 import type { CrmDb } from "./handle.ts";
 import { hyperdriveConnection, REGISTRY_SCHEMA, registryDb } from "./postgres-fleet.ts";

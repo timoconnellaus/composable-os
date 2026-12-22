@@ -1,0 +1,10 @@
+{
+  "apps/app/src/components/not-found.tsx centred width": 1,
+  "apps/app/src/components/screens/fixed-role-shell.tsx centred width": 1,
+  "apps/app/src/routes/_app/automations/$id.tsx centred width": 1,
+  "apps/app/src/routes/_app/organisations/$id.tsx centred width": 1,
+  "apps/app/src/routes/_app/people/$id.tsx centred width": 1,
+  "apps/app/src/routes/_app/x/$object/$id.tsx centred width": 2,
+  "apps/app/src/routes/blocks.tsx centred width": 1,
+  "apps/app/src/routes/connect.handoff.tsx centred width": 1
+}

@@ -8,7 +8,7 @@ import { classTime, todayIn, viewerTimeZone } from "@composable-os/pack-bookings
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import {
@@ -118,7 +118,7 @@ export function Desk({
           </li>
         ))}
       </ul>
-      <form
+      <Form
         className="grid gap-3"
         aria-label="Book someone in"
         onSubmit={async (event) => {
@@ -126,9 +126,9 @@ export function Desk({
           await submit();
         }}
       >
-        <Field className="gap-3">
+        <Field need="required" missing="Choose a class" className="gap-3">
           <FieldLabel htmlFor="desk-class">Class</FieldLabel>
-          <Select value={classId} onValueChange={setClassId} required>
+          <Select value={classId} onValueChange={setClassId}>
             <SelectTrigger id="desk-class">
               <SelectValue placeholder="Choose a class" />
             </SelectTrigger>
@@ -172,19 +172,26 @@ export function Desk({
         ) : null}
         {personId ? null : (
           <>
-            <FieldLabel htmlFor="desk-given">Given name (a walk-in)</FieldLabel>
-            <Input
-              id="desk-given"
-              value={givenName}
-              onChange={(event) => setGivenName(event.target.value)}
-              required
-            />
-            <FieldLabel htmlFor="desk-family">Family name</FieldLabel>
-            <Input
-              id="desk-family"
-              value={familyName}
-              onChange={(event) => setFamilyName(event.target.value)}
-            />
+            <Field
+              need="required"
+              missing="Add a first name, or choose someone on file"
+              className="gap-2"
+            >
+              <FieldLabel htmlFor="desk-given">First name (a walk-in)</FieldLabel>
+              <Input
+                id="desk-given"
+                value={givenName}
+                onChange={(event) => setGivenName(event.target.value)}
+              />
+            </Field>
+            <Field need="optional" className="gap-2">
+              <FieldLabel htmlFor="desk-family">Last name</FieldLabel>
+              <Input
+                id="desk-family"
+                value={familyName}
+                onChange={(event) => setFamilyName(event.target.value)}
+              />
+            </Field>
           </>
         )}
         <Field orientation="horizontal" className="min-h-11">
@@ -197,7 +204,7 @@ export function Desk({
             Paid at the desk (spends no membership or pass)
           </FieldLabel>
         </Field>
-        <Button type="submit" disabled={bookFor.isPending || !classId}>
+        <Button type="submit" disabled={bookFor.isPending}>
           {personId ? "Book them in" : "Book walk-in"}
         </Button>
         {message ? <p role="status">{message}</p> : null}
@@ -218,7 +225,7 @@ export function Desk({
             </Button>
           </section>
         ) : null}
-      </form>
+      </Form>
     </section>
   );
 }

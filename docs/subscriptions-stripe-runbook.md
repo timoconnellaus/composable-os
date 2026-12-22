@@ -69,8 +69,7 @@ can set or read. Open each and set it; screenshot each.
    subscription from the host. Nothing to screenshot; write down who was told.
 
 ## 3. The pinned API version
-Start a subscription (part 4, step 1) and watch the gatekeeper's log
-(`wrangler tail cos-gatekeeper-payments`).
+Start a subscription (part 4, step 1) and watch the connections process's log on the host.
 
 **Check 6:** the checkout opens. Every subscription call sends
 `Stripe-Version: 2026-11-18.endive` (`STRIPE_BILLING_VERSION`). If Stripe refuses it (an

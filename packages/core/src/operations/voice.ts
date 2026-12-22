@@ -1,6 +1,6 @@
 // voice.* and dictation.cleanup (ADR 0349): the person's voice settings, a preview of a voice, and
-// the tidying pass over dictated text. Speech itself runs in their AssistantAgent object; these
-// are what the setup screen, Settings → Voice and the chat box call.
+// the tidying pass over dictated text. Speech itself runs with their thread (off between stage
+// 72 step 3 and step 6); these are what the setup screen, Settings → Voice and the chat box call.
 //
 // Voice, speed and how much to read out are per person. How someone talks is per device: the first
 // setup sets a default every device starts with, and a later change sticks to the device it was

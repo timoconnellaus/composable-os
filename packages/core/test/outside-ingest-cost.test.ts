@@ -11,7 +11,7 @@ import {
   directSession,
   FakeBookingSystem,
   fakeBookingSystemState,
-} from "@composable-os/gatekeeper-booking-system";
+} from "@composable-os/booking-system";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { ActingUser } from "../src/index.ts";
 import { planMembers, planTimetable, readMembers, readTimetable } from "../src/outside/ingest.ts";

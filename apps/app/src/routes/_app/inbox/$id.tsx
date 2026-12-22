@@ -19,7 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { FieldLabel, Field as FieldPart } from "@composable-os/ui/components/field";
+import { FieldLabel, Field as FieldPart, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
   Select,
@@ -57,7 +57,10 @@ import { errorMessage, invalidateOps, useOp, useOpMutation } from "#/lib/query";
 import { recordHref } from "#/lib/schema";
 import { ALL_USERS_INPUT } from "#/lib/users-adapter";
 
-export const Route = createFileRoute("/_app/inbox/$id")({ component: ConversationPage });
+export const Route = createFileRoute("/_app/inbox/$id")({
+  staticData: { pageWidth: "standard" },
+  component: ConversationPage,
+});
 
 type Message = CoreOutput<"conversation.get">["messages"][number];
 const NOBODY = "nobody";
@@ -86,14 +89,14 @@ function ConversationPage() {
 
   if (!reads) {
     return (
-      <PageLayout title="Conversation" width="xl" back={{ to: "/inbox", label: "Inbox" }}>
+      <PageLayout title="Conversation" back={{ to: "/inbox", label: "Inbox" }}>
         <NoInboxAccess />
       </PageLayout>
     );
   }
   if (read.isPending) {
     return (
-      <PageLayout title="Conversation" width="xl" back={{ to: "/inbox", label: "Inbox" }}>
+      <PageLayout title="Conversation" back={{ to: "/inbox", label: "Inbox" }}>
         <div className="grid gap-3" aria-busy="true">
           <Skeleton className="h-24" />
           <Skeleton className="h-24" />
@@ -104,7 +107,7 @@ function ConversationPage() {
   if (read.isError) {
     const notFound = read.error instanceof OperationCallError && read.error.code === "not_found";
     return (
-      <PageLayout title="Conversation" width="xl" back={{ to: "/inbox", label: "Inbox" }}>
+      <PageLayout title="Conversation" back={{ to: "/inbox", label: "Inbox" }}>
         {notFound ? (
           <EmptyState
             icon={InboxIcon}
@@ -138,7 +141,6 @@ function ConversationPage() {
           {conversation.subject ?? "(no subject)"}
         </span>
       }
-      width="xl"
       back={{ to: "/inbox", label: "Inbox" }}
     >
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -709,7 +711,7 @@ function MakePersonDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4">
+        <Form onSubmit={(e) => void onSubmit(e)} className="grid gap-4">
           <DialogHeader>
             <DialogTitle>Make a person</DialogTitle>
             <DialogDescription>
@@ -717,20 +719,20 @@ function MakePersonDialog({
               timeline.
             </DialogDescription>
           </DialogHeader>
-          <FieldPart className="grid gap-2">
-            <FieldLabel htmlFor="make-given">Given name</FieldLabel>
+          <FieldPart need="required" missing="Add a first name" className="grid gap-2">
+            <FieldLabel htmlFor="make-given">First name</FieldLabel>
             <Input id="make-given" value={given} onChange={(e) => setGiven(e.target.value)} />
           </FieldPart>
-          <FieldPart className="grid gap-2">
-            <FieldLabel htmlFor="make-family">Family name</FieldLabel>
+          <FieldPart need="optional" className="grid gap-2">
+            <FieldLabel htmlFor="make-family">Last name</FieldLabel>
             <Input id="make-family" value={family} onChange={(e) => setFamily(e.target.value)} />
           </FieldPart>
           <DialogFooter>
-            <Button type="submit" disabled={busy || !given.trim()}>
+            <Button type="submit" disabled={busy}>
               Make and link
             </Button>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

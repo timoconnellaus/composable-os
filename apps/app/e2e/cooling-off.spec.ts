@@ -56,6 +56,52 @@ async function op<T>(
   return (ok ? body.data : body.error) as T;
 }
 
+/** The refunds waiting in Approvals: their action ids. */
+async function waitingRefunds(request: APIRequestContext): Promise<string[]> {
+  const sets = await op<{ items: { id: string }[] }>(request, "approval.list", {
+    status: "awaiting_review",
+    limit: 100,
+  });
+  const ids: string[] = [];
+  for (const set of sets.items) {
+    const detail = await op<{
+      actions: { id: string; operation: string; status: string; input: unknown }[];
+    }>(request, "approval.get", { changeSetId: set.id });
+    for (const action of detail.actions) {
+      // A gatekeeper's action waits as integration.outbound, titled by what it does.
+      const title = (action.input as { title?: unknown } | null)?.title;
+      if (
+        action.status === "pending" &&
+        action.operation === "integration.outbound" &&
+        typeof title === "string" &&
+        title.startsWith("Refund ")
+      ) {
+        ids.push(action.id);
+      }
+    }
+  }
+  return ids;
+}
+
+/**
+ * Rejects the refunds a test's cooling off left waiting in Approvals, once they are there, so
+ * nothing is left waiting for the other specs: a refund left pending holds back the next one on
+ * the same gatekeeper (issue #473).
+ */
+async function rejectNewRefunds(request: APIRequestContext, before: Set<string>): Promise<void> {
+  let refunds: string[] = [];
+  await expect
+    .poll(
+      async () => {
+        refunds = (await waitingRefunds(request)).filter((a) => !before.has(a));
+        return refunds.length;
+      },
+      { timeout: 60_000 },
+    )
+    .toBeGreaterThan(0);
+  await op(request, "approval.reject", { actionIds: refunds });
+}
+
 const block = (name: string, component: string, props: Record<string, unknown> = {}) =>
   `/blocks?block=${name}&component=${component}&props=${encodeURIComponent(JSON.stringify(props))}`;
 
@@ -212,6 +258,7 @@ test("a new member ends their membership in the cooling-off period and sees a fu
   test.setTimeout(300_000);
   const origin = new URL(baseURL ?? "").origin;
   await setUp(page, baseURL ?? "");
+  const refundsBefore = new Set(await waitingRefunds(page.request));
   const title = unique("Cool three a week ");
   await op(page.request, "record.create", {
     object: "memberships.plan",
@@ -274,6 +321,8 @@ test("a new member ends their membership in the cooling-off period and sees a fu
     await expect(page.getByTestId("subscription-cooling-off")).toContainText(
       "Ended in its cooling-off period",
     );
+    // The refund waits in Approvals.
+    await rejectNewRefunds(page.request, refundsBefore);
   } finally {
     await tearDown(page);
   }
@@ -287,6 +336,7 @@ test("a member who cooled off once is refused the second time, and told why", as
   test.setTimeout(300_000);
   const origin = new URL(baseURL ?? "").origin;
   await setUp(page, baseURL ?? "");
+  const refundsBefore = new Set(await waitingRefunds(page.request));
   const first = unique("Cool first ");
   const second = unique("Cool second ");
   for (const title of [first, second]) {
@@ -341,6 +391,8 @@ test("a member who cooled off once is refused the second time, and told why", as
     );
     expect(refused).toMatchObject({ code: "conflict", details: { reason: "used" } });
     await member.close();
+    // The first cooling off's refund waits in Approvals.
+    await rejectNewRefunds(page.request, refundsBefore);
   } finally {
     await tearDown(page);
   }

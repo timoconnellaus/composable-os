@@ -1,0 +1,5 @@
+{
+  "name": "@composable-os/fixture-gatekeeper",
+  "private": true,
+  "description": "A fixture Worker for the release manifest's tests; not a workspace package."
+}

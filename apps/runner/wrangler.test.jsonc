@@ -1,0 +1,57 @@
+// cos-runner's Workers test config (stage 68 step 11, ADR 1310): the runner runs in the Node host's
+// process (apps/app/src/node/host.ts) and is never deployed as a Worker. What is left here is what
+// the products and two-client suites, still on the Workers pool, need: Worker Loader, and the vars
+// `wrangler types` reads into `Env` (worker-configuration.d.ts) until stage 97 step 4 writes `Env`
+// by hand. The bucket is S3 and the rate limits are counted in the process (stage 68 step 9):
+// host-env.d.ts types them, and the suites' setup files bind them.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cos-runner",
+  // The Workers test pool's entry, which exports the classes of the bindings below.
+  "main": "test/worker.ts",
+  // sucrase is a module of its own, loaded on first use (src/sucrase.ts). Its import is kept as
+  // written, so it must be made from a file at src/'s top. Wrangler then names the Text modules
+  // by path (generated/checker.txt) rather than by hash, and keeps their imports as written too:
+  // they are made in src/generated-text.ts, at src/'s top, for the same reason.
+  "find_additional_modules": true,
+  "rules": [{ "type": "ESModule", "globs": ["*generated/sucrase.js"] }],
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // Worker Loader as the Sandbox port (SANDBOX), for the Workers test pool only: the runner's
+  // products and two-client suites still run packs in workerd, where the sandbox function's local
+  // child processes cannot run, until stage 97 step 4 moves them to Node. Stage 69 step 6 deleted it
+  // everywhere else; the host's sandbox is @composable-os/sandbox.
+  "worker_loaders": [{ "binding": "SANDBOX" }],
+  // No Durable Objects and no gatekeeper bindings: the integration host and the fake gatekeeper
+  // went in stage 73 step 9 (connections are the connections process's, which this pool does not
+  // run), and with them the `allow_irrevocable_stub_storage` flag they needed (ADR 0110).
+  "vars": {
+    // "true" in .dev.vars only (local development, `pnpm dev` adds it): a test environment, where
+    // demo data may be loaded with its carried clock (ADR 1060). Never in a deployment.
+    "COS_TEST_ENVIRONMENT": "",
+    // Extension code calls operations here (codemode:ops), so the runner applies the same
+    // approval floor as cos-app. Keep the two in step. See docs/deploying.md.
+    "APPROVAL_FLOOR": "",
+    // The packs this deployment installs ("*": every pack in the release; "": none) and the
+    // sha256 of the org's own extensions in BLOBS, both set by `cos deploy` (stage 24, ADR 0422).
+    "COS_PACKS": "*",
+    "COS_ORG_EXTENSIONS": "",
+    // Development only (stage 87 step 4, ADR 1092): where a local checks server listens
+    // (`pnpm --filter @composable-os/checks dev`, http://localhost:8788). A deployment reaches the
+    // checks function through CHECKS, which the Node host binds (stage 69 step 8).
+    "COS_CHECKS_URL": "",
+    // codemode:ai and proposal summaries use the model role registry (ADR 0150), like cos-app:
+    // keep these in step with apps/app/wrangler.test.jsonc. The models are on Amazon Bedrock (stage 71).
+    "AI_BEDROCK": "",
+    "AI_MODEL_ROLES": "",
+    "AI_PROVIDERS": "",
+    // The judge (Jev, ADR 0230), as on cos-app: keep these in step with apps/app/wrangler.test.jsonc.
+    "JUDGE_HOSTED": "",
+    "JUDGE_PLACEMENTS": "",
+    // The CRM's public origin (https://crm.example.com), where connect popups are handed back.
+    // cos-app passes the request's origin; this is the fallback.
+    "APP_ORIGIN": "",
+    // "true" offers the fake provider (development and e2e only; never in production).
+    "INTEGRATIONS_FAKE_PROVIDER": "false"
+  }
+}

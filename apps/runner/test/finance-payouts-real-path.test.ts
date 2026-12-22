@@ -5,7 +5,7 @@
 // and the provider confirms it by webhook. The fake then pays out everything with its defaults
 // (`makePayout()`), the host's sync reads it through the real payments gatekeeper, and every line
 // matches its order by the references the host stored at checkout: nothing here is typed by hand.
-import { env, exports } from "cloudflare:workers";
+
 import {
   type ActingUser,
   applyPlan,
@@ -14,18 +14,21 @@ import {
   refreshSchemaRegistry,
   runPayoutsDue,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { manifestSchema, toManifest } from "@composable-os/sdk";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import boxOfficeExtension from "../../../packages/core/test/fixtures/boxoffice/index.ts";
 import planExtension from "../../../packages/core/test/fixtures/onlineplan/index.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner from "../src/runner.ts";
 import { rawSql } from "./database.ts";
+import { executionContext } from "./execution-context.ts";
+import { fakePayments } from "./fake-payments.ts";
 import { createAdmin, db, unique } from "./helpers.ts";
+import { waitDelivered } from "./jobs.ts";
 
 const integrations = integrationRuntime(env);
-const runner = exports.default as unknown as {
-  gatekeeperFetch(vendor: string, request: Request): Promise<Response>;
-};
+const runner = new Runner(executionContext(), env as unknown as Env);
 const RETURN = "https://shop.test/thanks";
 const BOX = unique("pbx").slice(0, 20);
 const PLANS = unique("ppl").slice(0, 20);
@@ -104,7 +107,7 @@ beforeAll(async () => {
     { id: connection.connection.id, url: "payments://merchant/fake" },
     staff(admin),
   );
-  await env.TEST_PAYMENTS.configurePayoutReads({ auto: false, pageSize: 100, reads: "ok" });
+  await fakePayments().configurePayoutReads({ auto: false, pageSize: 100, reads: "ok" });
 });
 
 describe("a payout of what the fake provider was really paid", () => {
@@ -129,7 +132,7 @@ describe("a payout of what the fake provider was really paid", () => {
         "SELECT payment_ref FROM core_order_payment WHERE order_id = ? AND outcome = 'applied'",
         id,
       );
-    await vi.waitFor(async () => expect(await paidOf(order.id)).not.toBeNull(), {
+    await waitDelivered(async () => expect(await paidOf(order.id)).not.toBeNull(), {
       timeout: 15_000,
     });
 
@@ -149,7 +152,7 @@ describe("a payout of what the fake provider was really paid", () => {
         "SELECT id FROM core_order WHERE subscription_id = ?",
         started.subscriptionId,
       );
-    await vi.waitFor(
+    await waitDelivered(
       async () => expect(await paidOf((await periodOrder())?.id ?? "")).not.toBeNull(),
       {
         timeout: 15_000,
@@ -168,7 +171,7 @@ describe("a payout of what the fake provider was really paid", () => {
       { actionIds: [asked.refunds[0]?.pendingActionId] },
       staff(admin),
     );
-    await vi.waitFor(
+    await waitDelivered(
       async () =>
         expect(
           await rawSql.first(
@@ -180,7 +183,7 @@ describe("a payout of what the fake provider was really paid", () => {
     );
 
     // The provider pays out everything it was paid, with its defaults.
-    const payout = await env.TEST_PAYMENTS.makePayout({ currency: "AUD" });
+    const payout = await fakePayments().makePayout({ currency: "AUD" });
     expect(payout).not.toBeNull();
     const result = await runPayoutsDue(db, { integrations, clock: () => new Date() });
     expect(result).toMatchObject({ state: "ok" });

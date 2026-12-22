@@ -253,16 +253,17 @@ const catalogueItemSchema = z.object({
   devOnly: z.boolean(),
   enabled: z.boolean(),
   mode: z.enum(["off", "optional", "on"]).nullable(),
-  /** False when this deployment has no `GATEKEEPER_<NAME>` binding for it. */
+  /** False when this host does not offer it (the connections process's `availableVendors`). */
   available: z.boolean(),
 });
 
 export const integrationCatalogue = defineOperation({
   name: "integration.catalogue",
   description:
-    "The gatekeepers this CRM ships (Google, Microsoft, Slack, MCP, email, ZoomInfo, web " +
-    "search, inbound webhooks, …): what each does, whether an admin enabled it for this " +
-    "deployment, whether it is deployed, and whether it syncs mail or calendars. Read-only.",
+    "The gatekeepers this CRM ships (Google Calendar, Outlook calendar, inbound and outbound " +
+    "email, inbound webhooks, payments, text messages): what each does, whether an admin " +
+    "enabled it for this deployment, whether this host offers it, and whether it syncs " +
+    "calendars. Read-only.",
   input: z.object({}),
   output: z.object({ items: z.array(catalogueItemSchema) }),
   permission: "records:read",
@@ -323,7 +324,7 @@ export const integrationSetVendor = defineOperation({
     const entry = catalogueEntry(input.vendor);
     if (!entry) throw new NotFoundError("gatekeeper", input.vendor);
     if (input.mode && !entry.singleton) {
-      throw new ValidationError("Only auto-provisioned singletons (web search) have a mode");
+      throw new ValidationError("Only auto-provisioned singletons have a mode");
     }
     const mode = entry.singleton ? (input.mode ?? (input.enabled ? "on" : "off")) : null;
     const enabled = entry.singleton ? mode !== "off" : input.enabled;
@@ -935,7 +936,7 @@ export const connectionSyncNow = defineOperation({
 export const integrationCall = defineOperation({
   name: "integration.call",
   description:
-    "Call a method on a connected gatekeeper's session, e.g. Gmail `searchMessages('from:ada')` " +
+    "Call a method on a connected gatekeeper's session, e.g. a calendar's `listEvents({...})` " +
     "or email sending `send({...})`. Find connections and resources with connection.list and " +
     "the session's TypeScript API with integration.types. Reads are recorded as observations. " +
     "Side effects (sending, posting) are NOT applied at once: each becomes an outbound action " +
@@ -945,7 +946,7 @@ export const integrationCall = defineOperation({
     'Code Mode tool with `import { connect } from "codemode:<gatekeeper>"`.',
   input: z.object({
     connectionId,
-    resource: z.string().min(1).max(200).describe("Resource key or binding name, e.g. GMAIL"),
+    resource: z.string().min(1).max(200).describe("Resource key or binding name, e.g. CALENDAR"),
     method: z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,60}$/),
     args: z.array(z.unknown()).max(10).default([]),
   }),

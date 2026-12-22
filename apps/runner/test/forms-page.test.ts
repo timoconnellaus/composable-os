@@ -8,7 +8,7 @@
 // what the host said (no Turnstile secret on this runner: not taking answers); a personal link's
 // page is sent with no referrer and loads no script from anywhere else, opening it (three GETs)
 // uses nothing, its send uses it once, and a second send is the one refusal.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -22,6 +22,7 @@ import {
   refreshSchemaRegistry,
   TURNSTILE_VERIFY_URL,
 } from "@composable-os/core";
+import { env } from "@composable-os/db/testing/env";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { formPage, formPageClient } from "../../../packs/forms/client/page.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";

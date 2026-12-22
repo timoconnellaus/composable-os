@@ -1,27 +1,27 @@
-// Post-commit events (ADR 0130). After an operation's batch commits, the pipeline turns its record
-// changes into queue messages: one EventSink.send per operation, the changes chunked (at most
+// Automation events (ADR 0130; jobs since stage 68 step 8). The pipeline turns an operation's record
+// changes into event messages, enqueued as jobs in the change's own batch, the changes chunked (at most
 // EVENT_CHANGES_PER_MESSAGE per message and QUEUE_MESSAGE_MAX_BYTES per message), message ids
 // `<auditId>:<chunk>` so a redelivery is recognisable, and every message tagged with its origin
 // (cascade depth, chain, bulk). Reads, refusals, failures and test-mode calls emit nothing.
+
+import type { CrmDb } from "@composable-os/db";
 import type { RecordEventType } from "@composable-os/sdk";
 import { capValue } from "../approvals/caps.ts";
 import { diffRecords, type FieldDiff } from "../diff.ts";
+import { liveNoticeStatements } from "../live/notice.ts";
 import type { RecordChange } from "../operation.ts";
 import type { Actor, Origin, OutsideActor } from "../principals.ts";
+import { AUTOMATION_EVENT_RULES, enqueueStatements } from "../queue/jobs.ts";
 import {
   type ApprovalDecidedMessage,
   type AutomationQueueMessage,
   EVENT_CHANGES_PER_MESSAGE,
   type EventOrigin,
   type EventSink,
-  QUEUE_BATCH_MESSAGES,
   QUEUE_MESSAGE_MAX_BYTES,
   type RecordEventChange,
   type RecordEventMessage,
 } from "./types.ts";
-
-/** Total bytes of one sendBatch call (the Queues limit is 256 KB). */
-export const QUEUE_BATCH_MAX_BYTES = 250_000;
 
 const ACTIONS: Partial<Record<RecordChange["action"], RecordEventType>> = {
   create: "created",
@@ -177,57 +177,38 @@ export function approvalDecidedMessages(
   }));
 }
 
-/** The producer side of a Queue, as far as the sink needs it. */
-export interface QueueProducer {
-  sendBatch(
-    messages: Iterable<{ body: unknown; contentType?: "json"; delaySeconds?: number }>,
-    options?: { delaySeconds?: number },
-  ): Promise<unknown>;
-}
+/** The job kind an automation event is enqueued as (the queue's AUTOMATION_EVENT_RULES). */
+export const AUTOMATION_EVENT_KIND = AUTOMATION_EVENT_RULES.name;
 
 /**
- * An EventSink over a Queue producer: sendBatch calls of at most QUEUE_BATCH_MESSAGES messages
- * and QUEUE_BATCH_MAX_BYTES each.
+ * The client's queue as an EventSink: one `automation-event` job per message in the caller's
+ * batch, and the notice that wakes the worker for `scope` (the client's, `jobScopeOf`) on commit;
+ * and a commit's live topics as notices for `scope` (stage 74), in the same batch.
  */
-export function queueEventSink(queue: QueueProducer): EventSink {
+export function jobsEventSink(scope: string): EventSink {
   return {
-    async send(messages, options = {}) {
-      let batch: AutomationQueueMessage[] = [];
-      let bytes = 0;
-      const flush = async () => {
-        if (!batch.length) return;
-        await queue.sendBatch(
-          batch.map((body) => ({ body, contentType: "json" as const })),
-          options.delaySeconds ? { delaySeconds: options.delaySeconds } : {},
-        );
-        batch = [];
-        bytes = 0;
-      };
-      for (const message of messages) {
-        const size = JSON.stringify(message).length;
-        if (
-          batch.length >= QUEUE_BATCH_MESSAGES ||
-          (batch.length && bytes + size > QUEUE_BATCH_MAX_BYTES)
-        ) {
-          await flush();
-        }
-        batch.push(message);
-        bytes += size;
-      }
-      await flush();
+    announce: (topics) => liveNoticeStatements(scope, topics),
+    statements(db, messages, now) {
+      return enqueueStatements(
+        db,
+        messages.map((message) => ({ kind: AUTOMATION_EVENT_KIND, payload: message })),
+        { clientId: scope, now: new Date(now) },
+      );
     },
   };
 }
 
-/** An in-memory sink for tests and scripts: keeps every message and counts send calls. */
+/** A sink for tests: enqueues nothing, and keeps every message once its batch committed. */
 export function memoryEventSink(): EventSink & {
   messages: AutomationQueueMessage[];
   sends: number;
+  committed(messages: readonly AutomationQueueMessage[]): void;
 } {
   const sink = {
     messages: [] as AutomationQueueMessage[],
     sends: 0,
-    async send(messages: AutomationQueueMessage[]) {
+    statements: () => [],
+    committed(messages: readonly AutomationQueueMessage[]) {
       sink.sends += 1;
       sink.messages.push(...messages);
     },
@@ -235,15 +216,22 @@ export function memoryEventSink(): EventSink & {
   return sink;
 }
 
-/** Sends without failing the caller: the change is committed; a lost event is logged. */
+/**
+ * Enqueues events decided outside a change's batch (an approval's decision, an expiry) in a batch
+ * of their own. Never fails the caller: what decided them is committed; a lost event is logged.
+ */
 export async function emitEvents(
+  db: CrmDb,
   sink: EventSink | undefined,
   messages: AutomationQueueMessage[],
+  now: string = new Date().toISOString(),
 ): Promise<void> {
   if (!sink || !messages.length) return;
   try {
-    await sink.send(messages);
+    const statements = sink.statements(db, messages, now);
+    if (statements.length) await db.batch(statements);
+    sink.committed?.(messages);
   } catch (error) {
-    console.error("automation events: send failed", messages[0]?.id, error);
+    console.error("automation events: enqueue failed", messages[0]?.id, error);
   }
 }

@@ -1,14 +1,16 @@
-// Compaction of the live thread (ADR 0341, spec W2) in workerd: the AssistantAgent Durable Object
-// with the scripted model, real Postgres and the real idle alarm. The planner's maths has its own unit
-// tests in agent-core; these cover what the object does with it.
-import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
-import { env } from "cloudflare:workers";
+// Compaction of the live thread (ADR 0341, spec W2): the person's thread (rows, stage 72 step 3)
+// with the scripted model, real Postgres and the idle wake-up on the queue. The planner's maths has
+// its own unit tests in agent-core; these cover what the thread does with it.
 import { replayCacheReport } from "@composable-os/agent-core";
 import type { Principal } from "@composable-os/auth";
 import { fakeStandIn, invokeByName, resolveActingUser } from "@composable-os/core";
+import { runDue } from "@composable-os/core/queue";
 import { flag, jsonColumn } from "@composable-os/db";
+import { env } from "@composable-os/db/testing/env";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type AssistantHttpEnv, threadStub } from "../src/server/assistant/http.ts";
+import type { AssistantHttpEnv } from "../src/server/assistant/http.ts";
+import { ASSISTANT_IDLE } from "../src/server/assistant/job-kind.ts";
+import { assistantIdleKind, assistantThread } from "../src/server/assistant/thread.ts";
 import { runScheduledMaintenance } from "../src/server/purge.ts";
 import { turn as assistantTurn, threadState } from "./assistant-helpers.ts";
 import { rawSql } from "./database.ts";
@@ -56,8 +58,7 @@ async function rails(
   await invokeByName("ai.updateCacheRails", next, human(m));
 }
 
-const stubFor = (m: Member) =>
-  threadStub(appEnv.ASSISTANT as NonNullable<AssistantHttpEnv["ASSISTANT"]>, m.user.id);
+const threadOf = (m: Member) => assistantThread(appEnv, m.user.id);
 
 const turn = (m: Member, text: string) => assistantTurn(m.principal, { text });
 
@@ -75,7 +76,7 @@ async function oldThenRecent(m: Member) {
   await chat(m, 10, 100, 3);
 }
 
-const status = async (m: Member) => (await stubFor(m)).compactionStatus(m.user.id);
+const status = (m: Member) => threadOf(m).compactionStatus();
 
 /** Waits for the compaction a turn's end started, if any. */
 async function compacted(m: Member) {
@@ -109,40 +110,50 @@ async function decisions() {
   return results;
 }
 
-/** The idle alarm's row, if any. */
+/** The idle wake-up's row, if any. */
 async function alarms(m: Member) {
-  return runInDurableObject(await stubFor(m), async (_agent, s) => {
-    const sql = s.storage.sql;
-    const table = sql
-      // d1-names: the Durable Object's own SQLite storage, not the database.
-      .exec("SELECT 1 FROM sqlite_master WHERE name = 'cf_agents_jobs'")
-      .toArray().length;
-    if (!table) return [];
-    return sql
-      .exec<{ id: string; fn: string; time: number }>("SELECT id, fn, time FROM cf_agents_jobs")
-      .toArray();
-  });
+  const rows = await rawSql.all<{ id: string; kind: string; due_at: string }>(
+    "SELECT id, kind, due_at FROM core_jobs WHERE kind = ? AND key = ? AND state = 'waiting'",
+    ASSISTANT_IDLE.name,
+    m.user.id,
+  );
+  return rows.map((r) => ({ id: r.id, kind: r.kind, time: new Date(r.due_at).getTime() }));
 }
 
-/** Time passes: the last request was `seconds` ago, and the alarm is due. */
+/** Changes the thread's stored compaction state. */
+async function editState(m: Member, edit: (value: Record<string, unknown>) => void) {
+  const row = await rawSql.first<{ value: string }>(
+    "SELECT value FROM core_assistant_meta WHERE user_id = ? AND key = 'compaction_state'",
+    m.user.id,
+  );
+  const value = JSON.parse(row?.value ?? "{}") as Record<string, unknown>;
+  edit(value);
+  await rawSql.run(
+    "UPDATE core_assistant_meta SET value = ? WHERE user_id = ? AND key = 'compaction_state'",
+    JSON.stringify(value),
+    m.user.id,
+  );
+}
+
+/** Time passes: the last request was `seconds` ago, and the wake-up is due and runs. */
 async function idleFor(m: Member, seconds: number) {
-  const stub = await stubFor(m);
-  await runInDurableObject(stub, async (_agent, s) => {
-    const sql = s.storage.sql;
-    const row = sql
-      .exec<{ value: string }>("SELECT value FROM thread_meta WHERE key = 'compaction_state'")
-      .one();
-    const value = JSON.parse(row.value) as { last: { at: number }; lastTurnAt: number };
-    value.last.at -= seconds * 1000;
-    value.lastTurnAt -= seconds * 1000;
-    sql.exec(
-      "UPDATE thread_meta SET value = ? WHERE key = 'compaction_state'",
-      JSON.stringify(value),
-    );
-    sql.exec("UPDATE cf_agents_jobs SET time = ?", Date.now() - 1000);
-    await s.storage.setAlarm(Date.now() - 1000);
+  await editState(m, (value) => {
+    const state = value as { last: { at: number }; lastTurnAt: number };
+    state.last.at -= seconds * 1000;
+    state.lastTurnAt -= seconds * 1000;
   });
-  return runDurableObjectAlarm(stub);
+  await rawSql.run(
+    "UPDATE core_jobs SET due_at = ? WHERE kind = ? AND key = ? AND state = 'waiting'",
+    new Date(Date.now() - 1000).toISOString(),
+    ASSISTANT_IDLE.name,
+    m.user.id,
+  );
+  const result = await runDue({
+    db,
+    kinds: [assistantIdleKind(appEnv) as never],
+    budget: { batches: 1 },
+  });
+  return result.acked > 0;
 }
 
 afterEach(async () => {
@@ -198,12 +209,12 @@ describe("compaction in the live thread", () => {
     expect(sent).toContain("Topic marker12x. lorem");
 
     // Everything stays searchable and shown.
-    const hits = await (await stubFor(m)).search(m.user.id, "marker0x");
+    const hits = await threadOf(m).search("marker0x");
     expect(hits).toHaveLength(1);
     expect((await state(m)).items[0]).toMatchObject({ kind: "user" });
 
     // The prefix changed once, at the compaction.
-    const hashes = (await (await stubFor(m)).prefixHashes(m.user.id)).map((h) => h.prefixHash);
+    const hashes = (await threadOf(m).prefixHashes()).map((h) => h.prefixHash);
     expect(new Set(hashes).size).toBeGreaterThan(1);
     expect(hashes[0]).toBe(hashes[10]);
     await settled(m);
@@ -267,7 +278,7 @@ describe("compaction in the live thread", () => {
     // One alarm, 30 s before the published 10 minutes run out.
     const armed = await alarms(m);
     expect(armed).toHaveLength(1);
-    expect(JSON.stringify(armed[0])).toContain("onIdleAlarm");
+    expect(armed[0]?.kind).toBe("assistant-idle");
     const expected = Date.now() + 570_000;
     expect(armed[0]?.time).toBeGreaterThan(expected - 30_000);
     expect(armed[0]?.time).toBeLessThan(expected + 1_000);
@@ -405,17 +416,8 @@ describe("compaction in the live thread", () => {
     await chat(m, 6, 200);
     await settled(m);
     // Rules out a long horizon: fix it at two turns.
-    const stub = await stubFor(m);
-    await runInDurableObject(stub, async (_agent, s) => {
-      const row = s.storage.sql
-        .exec<{ value: string }>("SELECT value FROM thread_meta WHERE key = 'compaction_state'")
-        .one();
-      const value = JSON.parse(row.value) as { open: { target: number }[] };
-      for (const open of value.open) open.target = 1;
-      s.storage.sql.exec(
-        "UPDATE thread_meta SET value = ? WHERE key = 'compaction_state'",
-        JSON.stringify(value),
-      );
+    await editState(m, (value) => {
+      for (const open of (value as { open: { target: number }[] }).open) open.target = 1;
     });
     await chat(m, 1, 200, 6);
     await settled(m);
@@ -474,13 +476,13 @@ describe("compaction in the live thread", () => {
     const { note, since } = await compacted(m);
     expect(note).toContain("marker0x");
 
-    const stub = await stubFor(m);
-    await stub.scrub({ terms: ["marker0x"], names: [] });
+    const thread = threadOf(m);
+    await thread.scrub({ terms: ["marker0x"], names: [] });
     expect((await status(m)).note).toContain("[erased]");
     expect((await status(m)).note).not.toContain("marker0x");
 
     const first = (await state(m)).firstSeq ?? 1;
-    await stub.deleteMessage(m.user.id, first);
+    await thread.deleteMessage(first);
     expect(await status(m)).toMatchObject({ note: null, since });
   });
 

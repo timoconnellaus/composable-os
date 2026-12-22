@@ -1,49 +1,25 @@
-// What a first deploy needs from the real wrangler configs, which no test account has ever proved
-// (docs/first-deploy.md): Durable Object migrations a new account can apply, and no local stand-in
-// switched on in anything that ships.
-import { readFileSync } from "node:fs";
+// What the release's Workers are. The app and the runner are not released Workers since stage 68
+// (ADR 1310): they run on Node and stage 70 deploys them on AWS. Nor the checks since stage 69
+// step 8: they are a Lambda function built from the checks image. Nor the gatekeepers since
+// stage 73 step 9: the ones in use run in the connections process on Node, the rest were deleted
+// (decision 29). No package has a released Worker; stage 97 step 4 deletes this tooling.
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { type DeployablePackage, readDeployablePackages } from "../manifest-lib.ts";
+import { readDeployablePackages } from "../manifest-lib.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const packages = readDeployablePackages(ROOT);
-const worker = (dir: string) => packages.find((p) => p.dir === dir) as DeployablePackage;
-const app = worker("apps/app");
-const runner = worker("apps/runner");
 
-describe.each([
-  ["cos-app", app, "apps/app/src/server.ts"],
-  ["cos-runner", runner, "apps/runner/src/index.ts"],
-])("%s Durable Object migrations", (_name, pkg, entry) => {
-  const migrations: Record<string, string[] | undefined>[] = pkg.config.migrations;
-
-  it("only create classes, so they apply to an account that never had the old ones", () => {
-    for (const migration of migrations) {
-      expect(Object.keys(migration).sort()).toEqual(["new_sqlite_classes", "tag"]);
-    }
+describe("the release's Workers", () => {
+  it("are neither the app, the runner nor the checks", () => {
+    const dirs = packages.map((p) => p.dir);
+    expect(dirs).not.toContain("apps/app");
+    expect(dirs).not.toContain("apps/runner");
+    expect(dirs).not.toContain("apps/checks");
   });
 
-  it("create only classes the Worker exports, and every class it binds", () => {
-    const source = readFileSync(join(ROOT, entry), "utf8");
-    const created = migrations.flatMap((m) => m.new_sqlite_classes ?? []);
-    for (const name of created) expect(source).toMatch(new RegExp(`\\b${name}\\b`));
-    for (const binding of pkg.config.durable_objects.bindings) {
-      expect(created).toContain(binding.class_name);
-    }
-  });
-});
-
-describe("production config", () => {
-  it("keeps local stand-ins off and sign-up to the first user", () => {
-    expect(app.config.vars.AUTH_ALLOW_SIGNUP).toBe("false");
-    expect(app.config.vars.AI_FAKE_MODEL).toBe("");
-    expect(app.config.vars.AI_FAKE_VOICE ?? "").toBe("");
-    expect(runner.config.vars.INTEGRATIONS_FAKE_PROVIDER).toBe("false");
-  });
-
-  it("does not bind cos-runner to itself, a target that does not exist on a first deploy", () => {
-    expect(runner.config.services ?? []).toEqual([]);
+  it("are none: no package has a released Worker", () => {
+    expect(packages.map((p) => p.dir)).toEqual([]);
   });
 });
