@@ -29,3 +29,21 @@ Asked for by the owner on 2026-12-22:
 - Neither old app was run. The look comes from a demo video and the two theme files.
 - Whether a customer theme from host settings reaches the phone app was not checked in code.
 - The January goal was not found written down; the plan leans on the launch readiness note.
+
+## Step 1 so far (2026-12-22, 8:45 PM)
+
+- Drawn: `.kim/mockups/gym/members-app-two-themes/the-members-app.html`, one click-through with two
+  phones side by side: the Gym product theme, and a gym's own theme. In git the second phone is a
+  made-up sample brand; a local file beside it that is kept out of git (`brand.local.js`) switches it
+  to the first gym's theme on the owner's machines.
+- It is hand-written HTML over the shared theme tokens, not drawn by the code from the blocks. The
+  line under the phones names the block each screen comes from and whether it would change.
+- Recordings: "Session with rest timer", "Demo video in a session", "Hold timer to session done",
+  "Booking in two themes". Wording checked and written down with `kim words`.
+- Found: the phone session block shows no exercise video. The member's session already carries each
+  exercise's video link, and the website's session shows it as a link that opens a new tab.
+- The owner said shared screens: yes. The first gym has its Apple developer account.
+- The owner wants to think the online side through first: these mock-ups are for him only.
+
+Next: his review; then the same look for my bookings, my membership and account; then the
+generated mock-ups from the blocks once the look is agreed.

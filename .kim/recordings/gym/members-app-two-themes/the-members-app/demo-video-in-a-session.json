@@ -23,14 +23,14 @@
     }
   ],
   "video": {
-    "seconds": 15.7,
+    "seconds": 14.8,
     "w": 1920,
     "h": 1080,
-    "recordedAt": "2026-12-22T09:35:24.662Z",
+    "recordedAt": "2026-12-22T09:40:16.064Z",
     "flow": "5eae5f865c8afe5a9b6c6d589cb4e8e9f8daa0ee0cbbd4f2722d883eee8fd386",
     "files": {
       "mockups/gym/members-app-two-themes/brand.local.js": "39fa4fdb0d9e9afcb452bf687c1d2ce15e4f8a4cfa50146c5f221c6a882e12f1",
-      "mockups/gym/members-app-two-themes/the-members-app.html": "305b0a104d7777375d53a1e74082d0c1d5d5de40cd8d843ac61a8148c60398ee",
+      "mockups/gym/members-app-two-themes/the-members-app.html": "8abd1d88df4566f90bc6fe28471d8ed597ea7bf00e899cb08e20660bfe2dd2ba",
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729"
     }

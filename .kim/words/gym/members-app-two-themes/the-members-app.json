@@ -1,0 +1,9 @@
+{
+  "checks": [
+    {
+      "hash": "8abd1d88df4566f90bc6fe28471d8ed597ea7bf00e899cb08e20660bfe2dd2ba",
+      "at": "2026-12-22T09:39:37.204Z",
+      "note": "Checked every state with ux-writing and CONTEXT.md. Tiles now say what they count (sessions this week, weeks in a row, sessions in all); 'Was 8 s' became 'Up from 8 s'; 'Full, join the waitlist' became 'Full'; buttons name their object (Start session, Log set 2, Book class, Cancel booking, Skip rest)."
+    }
+  ]
+}
