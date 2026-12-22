@@ -57,6 +57,17 @@ Hand-drawn on the shared styles (`.kim/mockups/shared/css`), in each product's t
    meanings, and in a gym a plan is a membership plan.
 8. **General goes.** Its address forwards to the details page.
 
+## Working defaults, 2026-12-22
+
+The owner has not answered. So that the other pieces can go on, the project's coordinator chose
+these as working defaults. They are not the owner's agreement, and he can change any of them.
+
+- Account sits last, and the details page is the first card of Your business (open item 1, the
+  recommended placement).
+- Phone, email and website stay on the page as new fields (open item 2).
+- "Plan" is called "Your subscription" (open item 3).
+- Plan is assumed to stay a screen an owner can open (open item 4).
+
 ## Open, for the owner
 
 1. **Where Account sits.** Recommended: last, with the details page under Your business
