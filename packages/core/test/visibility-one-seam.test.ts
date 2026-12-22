@@ -339,7 +339,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "retention.ts": [1, WHY.org],
   // Routine mail (ADR 0590): the host reads the record it is about, its order, its person and
   // the orders an address paid itself, for a shipped pack's automation run with no caller.
-  "routine-mail/index.ts": [4, WHY.org],
+  "routine-mail/recipients.ts": [3, WHY.org],
+  "routine-mail/records.ts": [1, WHY.org],
   // Texts (stage 30 step 3, ADR 0673): the host reads the recipient's phones to find their
   // textable mobile, for a routine message it is preparing (no caller reads them back).
   "routine-mail/texts.ts": [1, WHY.org],
