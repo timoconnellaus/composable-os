@@ -109,12 +109,14 @@ decides what "Consequences" left open.
 
 ## Amendment, 2026-12-22: review of the build
 
-- **A person is started once.** The entry that waited is ended from the state it was read in, so
-  of two runs that meet (a date kept, the automation that follows it, the Online screen opening)
-  one starts the person. Giving the same program, person, start and version again answers with
-  the one already given, and of two made at the same moment the later one is cancelled before it
-  has a session. Someone who cannot be given the program (it was unpublished since, the person
-  removed) waits again and is named (`notStarted`), never left on nothing.
+- **A person is started once, and never lost.** The entry that waited is taken from the state
+  it was read in (`waiting` to `starting`, with the gym's day), so of two runs that meet (a date
+  kept, the automation that follows it, the Online screen opening) one starts the person. It ends
+  only once they have the program. Someone who cannot be given it (unpublished since, the person
+  removed) goes back to waiting and is named (`notStarted`). A run that stops part-way leaves the
+  entry `starting`, which every list counts as waiting; from the next day it is taken again.
+  Giving the same program, person, start and version again answers with the one already given,
+  and of two made at the same moment the later one is cancelled before it has a session.
 - **A member keeps only a date one of their programs waits for,** or changes one already kept
   for them. The names a coach picks a start rule's date from are "Competition" and the ones the
   programs' rules name, never the names on people's dates.

@@ -273,6 +273,34 @@ describe("starting the people who waited, when two runs meet or one cannot be gi
     expect(rows(host, "programs.session")).toEqual([]);
   });
 
+  it("a run that stopped part-way leaves the person waiting, and they are started the next day, once", async () => {
+    const host = hostWith();
+    at("2026-12-07");
+    await waitingFor(host);
+    // As a run leaves it when it stops after taking the entry: taken today, nothing given.
+    const entry = rows(host, "programs.assignment")[0] as { id: string };
+    host.records
+      .get("programs.assignment")
+      ?.set(entry.id, { ...entry, state: "starting", claimedOn: "2026-12-07" });
+    const listed = await run<{ programs: { waiting: number; people: number }[] }>(
+      host,
+      "onlineList",
+      { programId: "rec_peak" },
+    );
+    expect(listed.programs[0]).toMatchObject({ waiting: 1, people: 1 });
+    // Today it is that run's: left alone, still counted as waiting.
+    expect(
+      await run<{ started: unknown[]; waiting: number }>(host, "onlineStartWaiting", {}),
+    ).toMatchObject({ started: [], waiting: 1 });
+    expect(live(host).map((a) => a.state)).toEqual(["starting"]);
+
+    at("2026-12-08");
+    const next = await run<{ started: unknown[] }>(host, "onlineStartWaiting", {});
+    expect(next.started).toHaveLength(1);
+    expect(live(host).map((a) => [a.state, a.startDate])).toEqual([["active", "2027-01-18"]]);
+    expect(rows(host, "programs.session")).toHaveLength(4);
+  });
+
   it("onlineList offers the dates the programs' rules name, never a name on a person's date", async () => {
     const host = hostWith();
     at("2026-12-07");
@@ -293,9 +321,19 @@ describe("starting the people who waited, when two runs meet or one cannot be gi
         "settings.timezone": () => ({ timezone: "Australia/Sydney", chosen: true }),
         "my.list": (input) => {
           const tests = ((input.filter as { and?: unknown[] } | undefined)?.and ??
-            (input.filter ? [input.filter] : [])) as { field: string; value: unknown }[];
+            (input.filter ? [input.filter] : [])) as {
+            field: string;
+            op: string;
+            value: unknown;
+          }[];
           const items = rows(host, String(input.object))
-            .filter((r) => tests.every((c) => (r as Record<string, unknown>)[c.field] === c.value))
+            .filter((r) =>
+              tests.every((c) =>
+                c.op === "in"
+                  ? (c.value as unknown[]).includes((r as Record<string, unknown>)[c.field])
+                  : (r as Record<string, unknown>)[c.field] === c.value,
+              ),
+            )
             .map((r) => ({ object: String(input.object), id: String(r.id), values: r }));
           return { items, nextCursor: null };
         },

@@ -523,7 +523,7 @@ export const assign = defineTool({
             and: [
               { field: "program", op: "eq", value: input.programId },
               { field: "person", op: "eq", value: input.personId as string },
-              { field: "state", op: "eq", value: "waiting" },
+              { field: "state", op: "in", value: ["waiting", "starting"] },
             ],
           },
           limit: 1,

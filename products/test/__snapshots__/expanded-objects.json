@@ -12243,6 +12243,10 @@
             "value": "waiting"
           },
           {
+            "label": "Starting",
+            "value": "starting"
+          },
+          {
             "label": "Active",
             "value": "active"
           },
@@ -12285,6 +12289,13 @@
         ],
         "readOnly": true,
         "type": "select"
+      },
+      "claimedOn": {
+        "description": "The gym's day a run took this entry to start it; tried again from the next.",
+        "internal": true,
+        "label": "Being started on",
+        "readOnly": true,
+        "type": "date"
       },
       "waitingName": {
         "description": "The date's name (Competition), or the other program's title.",
@@ -12378,6 +12389,20 @@
           "by": [
             "staff"
           ],
+          "from": "waiting",
+          "to": "starting"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "from": "starting",
+          "to": "waiting"
+        },
+        {
+          "by": [
+            "staff"
+          ],
           "final": true,
           "from": "active",
           "to": "ended"
@@ -12390,6 +12415,7 @@
           "from": [
             "generating",
             "waiting",
+            "starting",
             "active"
           ],
           "to": "cancelled"

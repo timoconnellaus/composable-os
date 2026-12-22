@@ -125,7 +125,7 @@ export const onlineList = defineTool({
         ASSIGNMENT,
         and(
           { field: "program", op: "eq", value: record.id },
-          { field: "state", op: "in", value: ["generating", "active", "waiting"] },
+          { field: "state", op: "in", value: ["generating", "active", "waiting", "starting"] },
         ) as Filter,
         { field: "startDate", direction: "asc" },
         2_000,
@@ -134,7 +134,7 @@ export const onlineList = defineTool({
       let later = 0;
       const waitingPeople: { personId: string; name: string | null }[] = [];
       for (const a of theirs.items) {
-        if (text(a.values.state) === "waiting") {
+        if (text(a.values.state) === "waiting" || text(a.values.state) === "starting") {
           const personId = text(a.values.person) ?? "";
           waitingPeople.push({
             personId,
@@ -216,7 +216,7 @@ export const onlineStartWaiting = defineTool({
       ctx,
       ASSIGNMENT,
       and(
-        { field: "state", op: "eq", value: "waiting" },
+        { field: "state", op: "in", value: ["waiting", "starting"] },
         input.personId ? { field: "person", op: "eq", value: input.personId } : null,
         input.programId ? { field: "program", op: "eq", value: input.programId } : null,
       ) as Filter,
@@ -231,6 +231,25 @@ export const onlineStartWaiting = defineTool({
       const programId = text(entry.values.program);
       const personId = text(entry.values.person);
       if (!programId || !personId) continue;
+      if (text(entry.values.state) === "starting") {
+        // Taken by a run today: that run's, or one that stopped part-way. They go on waiting,
+        // and from the next day it is taken again (giving the program twice gives it once).
+        if ((text(entry.values.claimedOn) ?? today) >= today) {
+          waiting += 1;
+          continue;
+        }
+        try {
+          await ctx.ops.call("record.update", {
+            object: ASSIGNMENT,
+            id: entry.id,
+            from: "starting",
+            values: { state: "waiting", claimedOn: null },
+          });
+        } catch (error) {
+          if (!(error instanceof OpsCallError) || error.code !== "conflict") throw error;
+          continue;
+        }
+      }
       if (!programs.has(programId)) {
         programs.set(
           programId,
@@ -249,15 +268,16 @@ export const onlineStartWaiting = defineTool({
         waiting += 1;
         continue;
       }
-      // The entry that waited ends, from the state it was read in: of two runs that both read it
-      // waiting (a date kept, the automation that follows it, the Online screen opening), one
-      // ends it and the other leaves this person to that run.
+      // Taken from the state it was read in: of two runs that both read it waiting (a date kept,
+      // the automation that follows it, the Online screen opening), one takes it and the other
+      // leaves this person to that run. It is not ended until they have the program, so a run
+      // that stops part-way leaves them listed as waiting.
       try {
         await ctx.ops.call("record.update", {
           object: ASSIGNMENT,
           id: entry.id,
           from: "waiting",
-          values: { state: "cancelled" },
+          values: { state: "starting", claimedOn: today },
         });
       } catch (error) {
         if (!(error instanceof OpsCallError) || error.code !== "conflict") throw error;
@@ -269,28 +289,13 @@ export const onlineStartWaiting = defineTool({
         const out = await assign.handler({ programId, personId, startDate: today }, ctx);
         started.push({ assignmentId: out.assignmentId, personId, startDate: out.startDate });
       } catch (error) {
-        // Not given (the program unpublished since, a person removed): they wait again as they
-        // did, never on nothing, and the rest of the list goes on.
-        const again = await ctx.ops.call<RecordShape>("record.create", {
-          object: ASSIGNMENT,
-          values: {
-            title: entry.values.title,
-            program: programId,
-            programVersion: entry.values.programVersion,
-            kind: entry.values.kind,
-            person: personId,
-            startDate: entry.values.startDate,
-            numbered: true,
-            startLevel: entry.values.startLevel ?? null,
-            waitingOn: entry.values.waitingOn ?? null,
-            waitingName: entry.values.waitingName ?? null,
-          },
-        });
+        // Not given (the program unpublished since, a person removed): they wait as they did,
+        // and the rest of the list goes on.
         await ctx.ops.call("record.update", {
           object: ASSIGNMENT,
-          id: again.id,
-          from: "generating",
-          values: { state: "waiting" },
+          id: entry.id,
+          from: "starting",
+          values: { state: "waiting", claimedOn: null },
         });
         waiting += 1;
         notStarted.push({
@@ -298,7 +303,15 @@ export const onlineStartWaiting = defineTool({
           programId,
           reason: error instanceof Error ? error.message : "Not started",
         });
+        continue;
       }
+      // They have it: the entry that waited ends.
+      await ctx.ops.call("record.update", {
+        object: ASSIGNMENT,
+        id: entry.id,
+        from: "starting",
+        values: { state: "cancelled" },
+      });
     }
     return { started, waiting, notStarted };
   },
@@ -350,7 +363,7 @@ export const keyDateSet = defineTool({
     if (customer && !kept.items[0]) {
       const waits = await list(ctx, ASSIGNMENT, {
         filter: and(
-          { field: "state", op: "eq", value: "waiting" },
+          { field: "state", op: "in", value: ["waiting", "starting"] },
           { field: "waitingOn", op: "eq", value: "own" },
           { field: "waitingName", op: "eq", value: input.name },
         ) as Filter,
@@ -417,7 +430,7 @@ export const startsMine = defineTool({
     const mine = await list(ctx, ASSIGNMENT, {
       filter: and(
         { field: "numbered", op: "eq", value: true },
-        { field: "state", op: "in", value: ["waiting", "active"] },
+        { field: "state", op: "in", value: ["waiting", "starting", "active"] },
       ) as Filter,
       sort: { field: "startDate", direction: "asc" },
       limit: 50,
@@ -428,7 +441,7 @@ export const startsMine = defineTool({
     const later = [];
     for (const a of mine.items) {
       const title = text(a.values.title) ?? "Program";
-      if (text(a.values.state) === "waiting") {
+      if (text(a.values.state) !== "active") {
         const on = (["own", "finish", "gym"] as const).find((v) => v === a.values.waitingOn);
         const name = text(a.values.waitingName);
         waiting.push({

@@ -590,6 +590,9 @@ export default defineExtension({
             { value: "generating", label: "Making sessions" },
             // An online program that starts from a date the person does not have yet.
             { value: "waiting", label: "Waiting for a date" },
+            // Its date is known and it is being started: still theirs to wait on until the
+            // program is given (a run that stops part-way leaves them here, never on nothing).
+            { value: "starting", label: "Starting" },
             { value: "active", label: "Active" },
             { value: "ended", label: "Ended" },
             { value: "cancelled", label: "Cancelled" },
@@ -607,6 +610,14 @@ export default defineExtension({
             { value: "finish", label: "Another program finished" },
             { value: "gym", label: "The day they joined" },
           ],
+        },
+        claimedOn: {
+          type: "date",
+          label: "Being started on",
+          readOnly: true,
+          internal: true,
+          description:
+            "The gym's day a run took this entry to start it; tried again from the next.",
         },
         waitingName: {
           type: "text",
@@ -635,9 +646,11 @@ export default defineExtension({
         moves: [
           { from: "generating", to: "active", by: ["staff"] },
           { from: "generating", to: "waiting", by: ["staff"] },
+          { from: "waiting", to: "starting", by: ["staff"] },
+          { from: "starting", to: "waiting", by: ["staff"] },
           { from: "active", to: "ended", by: ["staff"], final: true },
           {
-            from: ["generating", "waiting", "active"],
+            from: ["generating", "waiting", "starting", "active"],
             to: "cancelled",
             by: ["staff"],
             final: true,

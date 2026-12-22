@@ -275,10 +275,11 @@ A published version of a program given to a person or to a class type from a sta
 | `sameSession` | `boolean` | Same session every day |   | read-only |   |
 | `numbered` | `boolean` | Done in order |   | read-only |   |
 | `startLevel` | `select` | Starting level |   | one of `pick`, `test`, `first`; read-only |   |
-| `state` | `select` | State |   | one of `generating`, `waiting`, `active`, `ended`, `cancelled` |   |
+| `state` | `select` | State |   | one of `generating`, `waiting`, `starting`, `active`, `ended`, `cancelled` |   |
 | `assignedBy` | `user` | Assigned by |   |   |   |
 | `assignedByName` | `text` | Assigned by |   |   |   |
 | `waitingOn` | `select` | Waiting for |   | one of `own`, `finish`, `gym`; read-only |   |
+| `claimedOn` | `date` | Being started on |   | read-only | The gym's day a run took this entry to start it; tried again from the next. |
 | `waitingName` | `text` | Waiting for (name) |   | read-only | The date's name (Competition), or the other program's title. |
 | `coach` | `user` | Coach |   | a person's to change | Who looks after this client on it. With the coach role, they see and log this person's training while it is active, and no one else's. A person chooses it: anyone else's change waits for a person. |
 
@@ -325,6 +326,20 @@ A published version of a program given to a person or to a class type from a sta
         ]
       },
       {
+        "from": "waiting",
+        "to": "starting",
+        "by": [
+          "staff"
+        ]
+      },
+      {
+        "from": "starting",
+        "to": "waiting",
+        "by": [
+          "staff"
+        ]
+      },
+      {
         "from": "active",
         "to": "ended",
         "by": [
@@ -336,6 +351,7 @@ A published version of a program given to a person or to a class type from a sta
         "from": [
           "generating",
           "waiting",
+          "starting",
           "active"
         ],
         "to": "cancelled",
