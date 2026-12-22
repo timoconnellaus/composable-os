@@ -123884,6 +123884,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
         "x.equipment.inspection",
         "x.equipment.inspectionRuns",
         "x.equipment.item",
@@ -123964,6 +123965,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
         "x.equipment.inspection",
         "x.equipment.inspectionRuns",
         "x.equipment.item",
@@ -124021,6 +124023,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
         "x.equipment.inspection",
         "x.equipment.inspectionRuns",
         "x.equipment.item",
@@ -124078,6 +124081,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
         "x.equipment.inspection",
         "x.equipment.inspectionRuns",
         "x.equipment.item",
@@ -124085,6 +124089,103 @@
         "x.equipment.myMaintenance",
         "x.equipment.register"
       ],
+      "pack": "equipment"
+    },
+    {
+      "name": "x.equipment.costs",
+      "description": "What maintenance has cost, per item, for finished maintenance due from `from` to `to` (dates, both included; without them, everything): each item with its purchase cost, how many were done and their total cost, the most costly first. Narrow it to one item or one supplier. Costs are recorded, never paid. Read-only; every staff member's (decision 8). (Extension tool from Equipment 0.3.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "supplierId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "itemId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tag": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "purchaseCost": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "maintenanceDone": {
+                  "type": "number"
+                },
+                "maintenanceCost": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "itemId",
+                "name",
+                "tag",
+                "purchaseCost",
+                "maintenanceDone",
+                "maintenanceCost"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "total": {
+            "type": "number",
+            "description": "The maintenance cost of the items listed"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "truncated"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "equipment"
     },
     {
@@ -124161,6 +124262,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
         "x.equipment.inspection",
         "x.equipment.inspectionRuns",
         "x.equipment.item",
@@ -124244,6 +124346,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
         "x.equipment.inspection",
         "x.equipment.inspectionRuns",
         "x.equipment.item",
@@ -124328,6 +124431,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
         "x.equipment.inspection",
         "x.equipment.inspectionRuns",
         "x.equipment.item",
@@ -124381,6 +124485,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
         "x.equipment.inspection",
         "x.equipment.inspectionRuns",
         "x.equipment.item",
@@ -125049,6 +125154,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
         "x.equipment.inspection",
         "x.equipment.inspectionRuns",
         "x.equipment.item",
@@ -125340,6 +125446,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
         "x.equipment.inspection",
         "x.equipment.inspectionRuns",
         "x.equipment.item",
@@ -125451,6 +125558,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
         "x.equipment.inspection",
         "x.equipment.inspectionRuns",
         "x.equipment.item",
@@ -125506,6 +125614,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
         "x.equipment.inspection",
         "x.equipment.inspectionRuns",
         "x.equipment.item",
@@ -125562,6 +125671,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
         "x.equipment.inspection",
         "x.equipment.inspectionRuns",
         "x.equipment.item",
@@ -125621,6 +125731,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
         "x.equipment.inspection",
         "x.equipment.inspectionRuns",
         "x.equipment.item",
@@ -125685,6 +125796,7 @@
         "additionalProperties": {}
       },
       "invalidates": [
+        "x.equipment.costs",
         "x.equipment.inspection",
         "x.equipment.inspectionRuns",
         "x.equipment.item",
@@ -125696,7 +125808,7 @@
     },
     {
       "name": "x.equipment.triage",
-      "description": "Triage a fault: acknowledge it (seen, being dealt with), or close it as fixed, not a fault or a duplicate, with why (what fixed it, or which report it repeats). A manager's (equipment:manage); the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. A closed fault stays closed. It does not put the item back in service: that is putBack. (Extension tool from Equipment 0.3.0.)",
+      "description": "Triage a fault: acknowledge it (seen, being dealt with), or close it as fixed, not a fault or a duplicate, with why (what fixed it, or which report it repeats); closing as fixed may name the repair that fixed it (maintenanceId). A manager's (equipment:manage); the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. A closed fault stays closed. It does not put the item back in service: that is putBack. (Extension tool from Equipment 0.3.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -125724,6 +125836,12 @@
             "minLength": 3,
             "maxLength": 1000,
             "description": "Why it is closed. Needed to close one; optional to acknowledge"
+          },
+          "maintenanceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "With fixed: the repair (a maintenance on the same item) that fixed it"
           }
         },
         "required": [
@@ -125756,6 +125874,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.equipment.costs",
         "x.equipment.inspection",
         "x.equipment.inspectionRuns",
         "x.equipment.item",

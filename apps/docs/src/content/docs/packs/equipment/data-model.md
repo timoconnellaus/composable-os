@@ -178,12 +178,14 @@ A report that something is wrong with an item: what is wrong and how bad. Report
 | `reporter` | `relation` | Reported by member |   | to `person`; read-only | The signed-in member who reported it, set by the host. |
 | `reportKey` | `text` | Report key |   | read-only | Set by the report: the same report again, or a retry, finds this fault while it is open. |
 | `state` | `select` | State |   | one of `reported`, `acknowledged`, `fixed`, `not_a_fault`, `duplicate`; default `"reported"` |   |
+| `maintenance` | `relation` | Repair |   | to `equipment.maintenance`; read-only | The maintenance that fixed it, named when it is closed as fixed. |
 | `closedWhy` | `text` | Closed because |   |   | Why it was closed: what fixed it, or why it is not a fault. |
 
 ### Relations
 
 - `item` → `equipment.item`
 - `reporter` → `person`
+- `maintenance` → `equipment.maintenance`
 
 ### Behaviour declarations
 

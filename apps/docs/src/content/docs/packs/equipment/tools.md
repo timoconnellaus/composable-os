@@ -253,7 +253,7 @@ Retire an item for good (worn out, replaced, sold, lost), with why: it leaves th
 
 ### triage
 
-Triage a fault: acknowledge it (seen, being dealt with), or close it as fixed, not a fault or a duplicate, with why (what fixed it, or which report it repeats). A manager's (equipment:manage); the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. A closed fault stays closed. It does not put the item back in service: that is putBack.
+Triage a fault: acknowledge it (seen, being dealt with), or close it as fixed, not a fault or a duplicate, with why (what fixed it, or which report it repeats); closing as fixed may name the repair that fixed it (maintenanceId). A manager's (equipment:manage); the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. A closed fault stays closed. It does not put the item back in service: that is putBack.
 
 |  |  |
 | --- | --- |
@@ -269,6 +269,7 @@ Triage a fault: acknowledge it (seen, being dealt with), or close it as fixed, n
 | `faultId` | string | yes | min length 1, max length 64 |   |
 | `action` | `"acknowledge"`, `"fixed"`, `"not_a_fault"`, `"duplicate"` | yes |   |   |
 | `why` | string |   | min length 3, max length 1000 | Why it is closed. Needed to close one; optional to acknowledge |
+| `maintenanceId` | string |   | min length 1, max length 64 | With fixed: the repair (a maintenance on the same item) that fixed it |
 
 #### Output
 
@@ -687,6 +688,39 @@ Add a correction beside a closed inspection checklist (done, missed or cancelled
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
 | `run` | string | yes |   |   |
+
+### costs
+
+What maintenance has cost, per item, for finished maintenance due from `from` to `to` (dates, both included; without them, everything): each item with its purchase cost, how many were done and their total cost, the most costly first. Narrow it to one item or one supplier. Costs are recorded, never paid. Read-only; every staff member's (decision 8).
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `equipment:report` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `from` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `to` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `itemId` | string |   | min length 1, max length 64 |   |
+| `supplierId` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].itemId` | string | yes |   |   |
+| `items[].name` | string or null | yes |   |   |
+| `items[].tag` | string or null | yes |   |   |
+| `items[].purchaseCost` | number or null | yes |   |   |
+| `items[].maintenanceDone` | number | yes |   |   |
+| `items[].maintenanceCost` | number | yes |   |   |
+| `total` | number | yes |   | The maintenance cost of the items listed |
+| `truncated` | boolean | yes |   |   |
 
 ## Automations
 
