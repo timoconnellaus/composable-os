@@ -146,6 +146,23 @@ describe("the day's classes from a loaded timetable (decision 17)", () => {
     expect(runtime.code).toBe("unknown_operation");
   });
 
+  it("refuse a day that fits the pattern but is no date, saying which field", async () => {
+    for (const date of ["2026-02-31", "2026-13-01", "2026-00-10"]) {
+      const refused = await refusal(classes(date));
+      expect(refused.code, date).toBe("invalid_input");
+      expect(refused.details, date).toMatchObject({ field: "date" });
+    }
+    expect((await refusal(classes("25/11/2026"))).code).toBe("invalid_input");
+  });
+
+  it("are no operation to a shipped pack that is switched off", async () => {
+    await install("offpack", "shipped");
+    await rawSql.run("UPDATE core_extensions SET status = 'disabled' WHERE id = 'offpack'");
+    expect((await refusal(classes("2026-11-25", fromTool("offpack")))).code).toBe(
+      "unknown_operation",
+    );
+  });
+
   it("are none while the connection is off", async () => {
     await rawSql.run("UPDATE core_outside_settings SET enabled = FALSE");
     try {

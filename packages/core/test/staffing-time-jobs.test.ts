@@ -495,7 +495,15 @@ describe("a job's time (forRecord)", () => {
       against: { object: CREW, id: place },
     });
     expect(read.items).toHaveLength(4);
-    expect(JSON.stringify(read)).not.toMatch(/note|approved_by|approver|why/i);
+    // No note, approver or reason, as a field or as the words given: judged by key, since a
+    // random id can spell one (`rec_…KWHY4S` matched /why/i on CI, #919).
+    const keys: string[] = [];
+    JSON.stringify(read, (key, value) => {
+      keys.push(key);
+      return value;
+    });
+    expect(keys.filter((k) => /note|approved_?by|approver|why/i.test(k))).toEqual([]);
+    expect(JSON.stringify(read)).not.toContain("Not this job");
 
     // The visit moved to another job takes its time with it; in the Trash it counts to nothing.
     const j2 = await job("Second");
