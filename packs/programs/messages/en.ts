@@ -956,6 +956,7 @@ export const WORDS: Record<string, string> = {
   "gym.programs.plan.later": "Later",
   "gym.programs.plan.today": "Today",
   "gym.programs.plan.noClasses": "No classes yet",
+  "gym.programs.plan.noStream": "No stream",
   "gym.programs.plan.nextProgram": "Next program",
   "gym.programs.plan.addProgram": "Add program",
   "gym.programs.plan.nextNamed": "Next program for {name} from {date}",

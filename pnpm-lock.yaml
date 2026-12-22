@@ -2247,6 +2247,9 @@ importers:
       '@composable-os/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@composable-os/pack-bookings':
+        specifier: workspace:*
+        version: link:../bookings
       '@composable-os/pack-signage':
         specifier: workspace:*
         version: link:../signage

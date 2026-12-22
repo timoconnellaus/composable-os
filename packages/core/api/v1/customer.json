@@ -9494,6 +9494,35 @@
               "classType": {
                 "type": ["string", "null"]
               },
+              "stream": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": ["string", "null"]
+                      },
+                      "colour": {
+                        "description": "The stream's colour, by its key (teal, orange)",
+                        "type": ["string", "null"]
+                      },
+                      "icon": {
+                        "description": "The stream's icon, by its key (dumbbell, flame)",
+                        "type": ["string", "null"]
+                      }
+                    },
+                    "required": ["id", "name", "colour", "icon"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The stream the class's class type is in; null when it is in none"
+              },
               "startsAt": {
                 "description": "When it starts (ISO 8601, UTC)",
                 "type": ["string", "null"]
@@ -9621,6 +9650,7 @@
               "id",
               "title",
               "classType",
+              "stream",
               "startsAt",
               "endsAt",
               "timeZone",
@@ -9811,7 +9841,7 @@
     },
     {
       "name": "x.bookings.mine",
-      "description": "The signed-in member's own bookings, soonest class first: each with its state (booked, waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the membership or pass it spent from, and its class (name, start and end in its own time zone, coach, room, whether it still runs), when it was booked and, while cancelling is in time, until when (cancelBy; later a cancel is late). With personId, a child's the gym linked to them instead (see family). Only their own and their children's bookings exist here. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "The signed-in member's own bookings, soonest class first: each with its state (booked, waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the membership or pass it spent from, and its class (name, start and end in its own time zone, coach, room, the stream it is in, whether it still runs), when it was booked and, while cancelling is in time, until when (cancelBy; later a cancel is late). With personId, a child's the gym linked to them instead (see family). Only their own and their children's bookings exist here. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -9904,6 +9934,35 @@
                 },
                 "room": {
                   "type": ["string", "null"]
+                },
+                "stream": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": ["string", "null"]
+                        },
+                        "colour": {
+                          "description": "The stream's colour, by its key (teal, orange)",
+                          "type": ["string", "null"]
+                        },
+                        "icon": {
+                          "description": "The stream's icon, by its key (dumbbell, flame)",
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["id", "name", "colour", "icon"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The stream the class's class type is in; null when it is in none"
                 }
               },
               "required": [
@@ -9922,7 +9981,8 @@
                 "timeZone",
                 "classState",
                 "staffMember",
-                "room"
+                "room",
+                "stream"
               ],
               "additionalProperties": false
             }
@@ -10003,6 +10063,35 @@
                 },
                 "classType": {
                   "type": ["string", "null"]
+                },
+                "stream": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": ["string", "null"]
+                        },
+                        "colour": {
+                          "description": "The stream's colour, by its key (teal, orange)",
+                          "type": ["string", "null"]
+                        },
+                        "icon": {
+                          "description": "The stream's icon, by its key (dumbbell, flame)",
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["id", "name", "colour", "icon"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The stream the class's class type is in; null when it is in none"
                 },
                 "startsAt": {
                   "description": "When it starts (ISO 8601, UTC)",
@@ -10131,6 +10220,7 @@
                 "id",
                 "title",
                 "classType",
+                "stream",
                 "startsAt",
                 "endsAt",
                 "timeZone",

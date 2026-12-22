@@ -59,7 +59,7 @@ export function bookingsProps(
     itemRows: rest.map((b, i) => ({
       id: b.id,
       title: `${classTime(b)} · ${b.title ?? "Class"}`,
-      lengthAndCoach: lengthAndCoach(b, b.staffMember),
+      lengthAndCoach: lengthAndCoach(b, b.staffMember, b.stream?.name),
       status: statusOf(b),
       divider: i > 0,
       onPress: () => open(b),

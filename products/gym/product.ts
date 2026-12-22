@@ -307,6 +307,7 @@ export const gym = defineProduct({
       classes: {
         packs: ["bookings"],
         lists: [
+          "bookings.stream",
           "bookings.classtype",
           "bookings.room",
           "bookings.staffmember",

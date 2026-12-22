@@ -65,6 +65,7 @@ import { adopt, archetypes, defineExtension } from "@composable-os/sdk";
 import { bookingsAutomations } from "./automations.ts";
 import { bookingsDashboards } from "./dashboards.ts";
 import { bookingsRoutineMail } from "./routine-mail.ts";
+import { STREAM_COLOUR_OPTIONS, STREAM_ICON_OPTIONS } from "./streams.ts";
 import {
   book,
   bookAppointment,
@@ -75,8 +76,12 @@ import {
   cancelAppointmentByUs,
   cancelClass,
   cancelFor,
+  classAdd,
   classGet,
   classList,
+  classMove,
+  classTimes,
+  closeGym,
   day,
   excuseAppointment,
   family,
@@ -89,11 +94,13 @@ import {
   mine,
   move,
   moveAppointment,
+  openGym,
   reassignAppointment,
   returnUse,
   roster,
   screenClasses,
   staffMemberDay,
+  streams,
   timetable,
   undoAttended,
 } from "./tools.ts";
@@ -327,12 +334,22 @@ export default defineExtension({
         "booking rules when they differ from the organisation's.",
       navigation: "settings",
       place: { key: "bookings" },
-      // Every signed-in member reads a class type's name and order (a class program assigned to
-      // it, a member's timetable); its rules are read through the class by the host.
-      signedIn: { read: ["name", "order"] },
+      // Anyone reads the name, order and stream of a class type they can book (stage 102, ADR
+      // 1350; the owner, 2026-12-22): the public timetable shows the stream a class is in. One
+      // booked by staff only is not theirs to read; a member staff booked in reads it through
+      // their booking. Its rules are read through the class by the host.
+      public: { read: ["name", "order", "stream"], when: { field: "staffOnly", is: false } },
+      customerVia: {
+        from: "bookings.booking",
+        field: "classType",
+        read: ["name", "order", "stream"],
+      },
       fields: {
         name: { type: "text", label: "Name", required: true },
         order: { type: "number", label: "Order" },
+        // The stream it is in (stage 102, ADR 1350): one at most. A stream deleted leaves its
+        // classes on, in no stream.
+        stream: { type: "relation", label: "Stream", to: "bookings.stream" },
         colour: {
           type: "text",
           label: "Colour",
@@ -415,6 +432,31 @@ export default defineExtension({
           personApproves: true,
         },
       },
+    },
+    // A stream (stage 102, ADR 1350): a group of classes ("Strength", "Mobility") with the colour
+    // and icon its classes show in. Staff set classes up inside one; members see its name with a
+    // class. Optional: a class in no stream shows plain.
+    stream: {
+      label: "Stream",
+      plural: "Streams",
+      icon: "layers",
+      titleField: "name",
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
+      byHand: { label: "New stream", fields: ["name", "colour", "icon"] },
+      description:
+        "A group of classes (Strength, Mobility, Gymnastics): its name, and the colour and icon " +
+        "its classes show in on the timetable. A class type is in one stream at most.",
+      navigation: "settings",
+      place: { key: "bookings" },
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        colour: { type: "select", label: "Colour", options: STREAM_COLOUR_OPTIONS },
+        icon: { type: "select", label: "Icon", options: STREAM_ICON_OPTIONS },
+        order: { type: "number", label: "Order", min: 0, step: 1, internal: true },
+      },
+      unique: [{ fields: ["name"] }],
+      // Anyone reads a stream's name and look: it is shown with a class on the timetable.
+      public: { read: ["name", "colour", "icon"] },
     },
     room: {
       label: "Room",
@@ -2052,6 +2094,12 @@ export default defineExtension({
   tools: {
     timetable,
     classGet,
+    streams,
+    classAdd,
+    classMove,
+    classTimes,
+    closeGym,
+    openGym,
     book,
     buy,
     cancel,

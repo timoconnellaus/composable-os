@@ -8,7 +8,7 @@ editUrl: false
 
 ## recurring.change
 
-Change a series of a recurring schedule (a timetable line) when the change moves or cancels future records that have places taken: record.update refuses that change and says how many (rule recurring_confirm, count). Pass the same values and confirm with that count; the records nobody edited move to the new time, and dates no longer in the series are cancelled. With from (a local date), the change applies to records from that date on; earlier ones keep the series as it was. Refused again if the count has changed. Returns the series.
+Change a series of a recurring schedule (a timetable line) when the change moves or cancels future records that have places taken: record.update refuses that change and says how many (rule recurring_confirm, count). Pass the same values and confirm with that count; the records nobody edited move to the new time, and dates no longer in the series are cancelled. With from (a local date), the change applies to records from that date on; earlier ones keep the series as it was. Refused again if the count has changed. A weekday swapped for another moves each week's record to the new day, with its bookings. With preview, nothing is changed: it is refused (rule recurring_preview) with the count, the followers (bookings) and the records it would move or cancel, an empty list when none have places taken; confirm is then not needed. Without confirm, a change that moves or cancels nothing with places taken is made, and any other is refused with the count. Returns the series.
 
 |  |  |
 | --- | --- |
@@ -23,7 +23,8 @@ Change a series of a recurring schedule (a timetable line) when the change moves
 | `object` | string | yes | min length 1, max length 81 |   |
 | `id` | string | yes | min length 1, max length 64 |   |
 | `values` | map of any | yes |   |   |
-| `confirm` | integer | yes | ≥ 1, ≤ 9007199254740991 | How many records with places taken the change moves or cancels. |
+| `confirm` | integer |   | ≥ 1, ≤ 9007199254740991 | How many records with places taken the change moves or cancels. |
+| `preview` | boolean |   |   | Only say what the change would do (refused, rule recurring_preview). |
 | `from` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The local date (YYYY-MM-DD) the change applies from; default today. |
 
 ### Output
@@ -143,3 +144,32 @@ Platform use only: make one series' records that are due, up to its horizon, as 
 | --- | --- | --- | --- | --- |
 | `made` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `more` | boolean | yes |   |   |
+
+## recurring.split
+
+Give some of a weekly series' weekdays a series of their own, from a date: the series loses the weekdays named and a new series is made from values (as record.create takes them, with as many weekdays as leave: its own time, length or day). Each week's record on a leaving day becomes the new series' record of that week, with its bookings, at the new series' time; one that cannot (its new day is closed or has passed) is cancelled or removed as a dropped day's is. Records before from keep the series as it was. With preview nothing is changed: refused (rule recurring_preview) with the count, the followers and the records with places taken it would move or cancel. Without confirm, a split that moves or cancels nothing with places taken is made; any other is refused with the count (rule recurring_confirm): call again with confirm set to it. The new series' first date is on or after from. Returns the series and the one made.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `destructive` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 |   |
+| `id` | string | yes | min length 1, max length 64 |   |
+| `weekdays` | array of string | yes | at least 1, at most 7 | The weekdays that leave |
+| `values` | map of any | yes |   | The new series, as record.create takes it |
+| `confirm` | integer |   | ≥ 1, ≤ 9007199254740991 | How many records with places taken the split moves or cancels. |
+| `preview` | boolean |   |   | Only say what the split would do (refused, rule recurring_preview). |
+| `from` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The local date (YYYY-MM-DD) the split applies from; default today. |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `made` | string | yes |   |   |

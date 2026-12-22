@@ -78,8 +78,16 @@ the sidebar with its settings link, then the places across the business. The own
   today's page with its checklists, tasks, approvals ("Waiting for you") and the desk.
 - **Classes**: Timetable (the Bookings pack's staff week, `bookings/timetable`; a class opens a
   small card with its coach and bookings, and "Open class" its class list in a panel beside the
-  week; Book someone in), Bookings, Appointments, Weekly classes ("New weekly class" takes
-  a row for each time, each with its own days), Equipment (the register and faults); Class settings.
+  week; Book someone in; for staff, never a coach, a Calendar and Classes switch: Classes lists
+  each stream with the classes in it, a class is added inside its stream in a panel beside the
+  page, and a class in a stream has its colour on the week; a class's panel changes its times,
+  location and capacity from a date and ends it; their week is on an hour scale, where a class is
+  dragged to another day or time or made longer, this week or every week, the gym is closed for
+  a day or more and opened again, one location is shown alone, and a phone has a strip of the
+  week's days over one day's hours; a change that touches booked classes says how many bookings
+  move or are cancelled first), Bookings, Appointments, Weekly
+  classes ("New weekly class" takes a row for each time, each with its own days), Equipment (the
+  register and faults); Class settings.
 - **Programs**: Programs (the Programs pack's builder, `programs/builder`: the list, and a
   program opens in it to be edited where it stands; there is no generic list of programs), the
   Plan (`programs/plan`, stage 100: the classes' programs along the weeks, with "Next program" where
@@ -135,7 +143,7 @@ domain, read from a connected mailbox). It is in no place and the command palett
 it. The CRM stays: people, organisations (the shop's suppliers), the inbox, notes, tasks,
 duplicates and recent activity.
 
-Settings by slice: Classes (class types, rooms, coaches, closures, services), Members (plans, pass
+Settings by slice: Classes (streams, class types, rooms, coaches, closures, services), Members (plans, pass
 types), Online (courses), Events (ticket types), Shop (delivery), Team (duties, sections), Website
 (categories, help topics). Rostering's own Team settings screen (the trades' page) is left out:
 a gym sets Rostering on Settings, under Team.
@@ -178,6 +186,11 @@ The reasons are written elsewhere; read them, do not copy them here.
   its series, and a class type runs a queue of programs from a start week. Amended 2026-12-22
   (issue #909): a member reads the weekly class of a class they booked and its session number,
   nothing else of it (ADR 0402 amended), so their class shows its own session, not the week's.
+- [ADR 1350](../../docs/adr/1350-streams-group-classes.md): a stream groups classes ("Strength",
+  "Mobility") and gives them a colour and icon; a class type is in one at most; members see the
+  stream's name with a class; a class is added inside its stream, a weekly class for each time;
+  its times are changed from a date, a class is moved alone or every week, and the gym is closed,
+  each asking first with the bookings it moves or cancels, and each a person's act.
 - [ADR 1300](../../docs/adr/1300-the-class-program-builder.md): the class program builder: the
   gym's phases (Base, Build, Peak, Deload, Test), kinds of block, the set table, a coach's note no
   member sees, saved warm-ups.
@@ -193,6 +206,17 @@ meetings on timelines.
 
 `product.ts` names what the mockups drew that has nothing behind it yet, and leaves it to stage 80:
 **Overdue** in Payments, **Mine** and **Unassigned** in Inbox, and Reports' own pages.
+
+Of the class set-up click-through (`.kim/mockups/gym/classes-changes`), stage 102 built streams, a
+class added inside its stream, the panel beside the page with a class's times changed from a
+date, the week on an hour scale with dragging and stretching, closing the gym, the location
+filter, the phone's week strip, an empty half hour pressed to add a class there, Undo after a
+class is moved (alone or every week) or its change saved, the stream on a member's bookings
+and the Plan's classes under their streams. One day's time changed on a class that is on several
+days keeps that day's bookings (`recurring.split`). Not built: on the plan, bars pulled and slid
+and a week pressed to open the calendar; dragging on a phone; the filter by coach; locations
+added in place; Undo after adding. Its list is in
+[stage 102's spec](../../docs/stages/102-classes-set-up-in-streams.md).
 
 A gym set up before 2026-12-22 that never chose a time zone counts in UTC until an admin opens the
 app, which then shows "Your gym" and asks for it; a gym with no name is asked the same way. A bespoke copy (`cos product copy gym`) does
