@@ -149,6 +149,17 @@ export function historyEnd(picked: string | null, zone: string | null, now = new
   return picked ?? dateIn(now, zone);
 }
 
+/**
+ * The day Checklist history shows opened: the one opened, while the list on screen still has it.
+ * Once the list moves to other days it is none, so no day stays open with no row to close it from.
+ */
+export function shownDay(
+  open: string | null,
+  days: readonly HistoryDay[] | undefined,
+): HistoryDay | null {
+  return (open && days?.find((d) => d.run === open)) || null;
+}
+
 // --- Refusals -----------------------------------------------------------------------------------
 
 /** The rules a refusal of the day's checklists names, each with its own designed state. */
