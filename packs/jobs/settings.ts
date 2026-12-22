@@ -260,7 +260,7 @@ export const SETTINGS = {
   callOutFee: money("Call-out fee", "Charged on a job priced by call-out, then by the hour."),
   callOutIncludesMinutes: {
     type: "number",
-    label: "Minutes of labour the call-out includes",
+    label: "Minutes the call-out includes for each tradie",
     default: 30,
     min: 0,
     max: 240,

@@ -360,7 +360,7 @@ Reversible choices, made by the builder. A product choice that is the owner's is
 - **Urgent changes the order of a list and nothing else**: no price, no text and no alert follows
   from it.
 
-## Pick-up note (2026-12-22, 8 pm)
+## Pick-up note (2026-12-22, late evening)
 
 Where the branch stands, for whoever builds next.
 
@@ -370,21 +370,29 @@ Where the branch stands, for whoever builds next.
   on the three together.
 - **Steps 1, 2, 3, 5, 7 and 10 are each part built**; their Status bullets say what is built and
   what is not.
-- **One sum that two steps have not joined.** A call-out covers the first minutes of labour
-  (step 2, `chargeableMinutes`), and labour lines drafted from time (step 10, `draftLabour`)
-  charge every minute. Before they are joined the owner says which minutes a call-out covers
-  when two people are on the job at different rates: each person's first half hour on site (the
-  builder's pick: it is what "the first half hour" means to a customer), or half an hour of the
-  job's total.
+- **The review of Jobs is in** (pull request 1000: seven faults fixed, each with a test).
+- **The call-out and time on a job are joined** (the owner's answer, 2026-12-22): a call-out
+  covers each person's first minutes on site, by the business's number. `draftLabour` leaves
+  them out at each person's own rate, and the call-out line says "Includes the first half hour
+  for each tradie" (ADR 1383, amended).
+- **The CRM is the shared CRM pack**, not on `main` yet. When it is, the Tradies product sets up
+  its boards, words and templates as the gym does; nothing here builds a second one. The owner's
+  defaults: a card for each quote; service reminders only to people who said yes; no marketing
+  question on the page where a customer accepts a quote; no review request yet. The marketing
+  question is a Yes and a No button, neither chosen, from the shared part the gym's enquiry form
+  uses; never a tick box.
 - **For the owner to see as a mock-up:** one bar across the days of a job booked for whole days,
   on the week by crew. Nothing draws it yet; the week says "All day · day 2 of 5" on each day.
 - **Next on this Mac, in order:**
   1. When pull request 964 is on `main` (the panel beside a page and the weekly hours editor),
      take `main` in. Then the new job form with Price and Urgent on it, and typing a work order
      in (step 3), in that panel with the shared name part; then step 8.
-  2. Look at the week by crew and the Book sheet in the app. Both pass typecheck and tests; only
-     the day and the work orders list have been looked at, as pictures.
-  3. The Book sheet says who is free on each crew's line (mock-up 02).
+  2. Looked at, as pictures from a preview: the week by crew and the Book sheet both draw as
+     built (the crews' rows; each crew's people and whether it is free). Two faults seen on the
+     Book sheet, not fixed: the Window's value is cut short at this width, and with no crew
+     chosen "Who is told" is empty and the button says "Book visit and tell" with no names
+     (both wait on "Who is told").
+  3. Built: the Book sheet says on each crew's line whether it is free for the time asked.
   4. The "To arrange" screen over `visitsToArrange`, once step 4 says what was texted.
 - **Still waiting on a shared piece:** step 1's page (a product's words), "Who is told" (blanks a
   pack declares), Today for one person (Today by declaration).

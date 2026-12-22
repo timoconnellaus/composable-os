@@ -33,11 +33,13 @@ import {
   CALL_OUT_ITEM,
   callOutOf,
   callOutWords,
+  coveredMinutes,
   depositAmount,
   depositAs,
   depositFromSettings,
   FIXED_PRICE_ITEM,
   jobSums,
+  labourWords,
   lineKey,
   minor,
   overDepositLimit,
@@ -1927,7 +1929,10 @@ export const draftLabour = defineTool({
     "for each person, in hours at their rate (the rate named here for them, else their usual " +
     "rate, else the job's default rate; with none of these the line has no price until the " +
     "office voids it and drafts again with a rate). notCharged drafts the time at a price of " +
-    "zero, so it is accounted for and not billed. Each entry goes on one line only. Approve " +
+    "zero, so it is accounted for and not billed. On a job priced by call-out, each person's " +
+    "first minutes on the job are what the call-out fee includes (the business's own number): " +
+    "they are left out of the hours charged, and coveredMinutes says how many. Each entry goes " +
+    "on one line only. Approve " +
     "a line with approveLine; voiding it frees its time. For a person who sees prices, never " +
     "an assistant. Pass requestId to make it safe to send again.",
   input: z.object({
@@ -1950,7 +1955,11 @@ export const draftLabour = defineTool({
         staff: z.string(),
         name: z.string(),
         minutes: z.number().int(),
-        hours: z.number(),
+        coveredMinutes: z
+          .number()
+          .int()
+          .describe("Minutes the call-out includes for this person, not charged"),
+        hours: z.number().describe("The hours charged: the time less what the call-out covers"),
         rateId: z.string().nullable(),
         rate: z.string().nullable(),
         priced: z.boolean(),
@@ -2028,9 +2037,34 @@ export const draftLabour = defineTool({
       }
     }
 
+    // A call-out covers each person's first minutes on the job (the owner, 2026-12-22): what
+    // their earlier labour lines already left out counts against it. A business that charges no
+    // call-out fee includes nothing.
+    let included = 0;
+    const before = new Map<string, number>();
+    if (pricingOf(job.values.pricing) === "callout" && !input.notCharged) {
+      const callOut = callOutOf(await settingsOf(ctx), job.values.outOfHours === true);
+      included = callOut.fee > 0 ? callOut.includesMinutes : 0;
+      if (included > 0) {
+        const labour = await listAll(ctx, LINE, {
+          and: [
+            { field: "job", op: "eq", value: job.id },
+            { field: "kind", op: "eq", value: "labour" },
+          ],
+        });
+        for (const line of labour) {
+          const worker = text(line.values.worker);
+          if (!worker || line.values.state === "void") continue;
+          before.set(worker, (before.get(worker) ?? 0) + (num(line.values.coveredMinutes) ?? 0));
+        }
+      }
+    }
+
     const out = [];
     for (const [staff, entries] of byPerson) {
       const minutes = entries.reduce((sum, e) => sum + (e.minutes ?? 0), 0);
+      const covered = coveredMinutes(minutes, included, before.get(staff) ?? 0);
+      const charged = minutes - covered;
       const rate = rates.get(rateOf(staff) ?? "") ?? null;
       const perHour = input.notCharged ? 0 : num(rate?.values.perHour);
       const rateName = text(rate?.values.name);
@@ -2040,16 +2074,13 @@ export const draftLabour = defineTool({
         {
           job: job.id,
           kind: "labour",
-          description: input.notCharged
-            ? "Labour, not charged"
-            : rateName
-              ? `Labour (${rateName})`
-              : "Labour",
-          quantity: hoursOf(minutes),
+          description: input.notCharged ? "Labour, not charged" : labourWords(rateName, covered),
+          quantity: hoursOf(charged),
           unit: "hours",
           ...(perHour === null ? {} : { unitPrice: perHour }),
           worker: staff,
           minutes,
+          ...(covered > 0 ? { coveredMinutes: covered } : {}),
           ...(rate ? { rate: rate.id } : {}),
           recordedBy: caller.userId,
           recordedByName: caller.name,
@@ -2090,7 +2121,8 @@ export const draftLabour = defineTool({
         staff,
         name: entries[0]?.name ?? "",
         minutes,
-        hours: hoursOf(minutes),
+        coveredMinutes: covered,
+        hours: hoursOf(charged),
         rateId: rate?.id ?? null,
         rate: rateName,
         priced: perHour !== null,

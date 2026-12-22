@@ -35,7 +35,7 @@ Settings are typed, edited in Settings → Extensions. They are about the place 
 | `stagedPayments` | `boolean` | A bigger job can be paid in stages | `false` | a person's to change | The stages are set on the job's quote. Off: one invoice when the work is done. |
 | `variationsWait` | `boolean` | Work that is not on the quote waits until the customer accepts it | `true` | a person's to change | Off: the work goes ahead and the job is marked for the office. |
 | `callOutFee` | `number` | Call-out fee | `0` | min 0; max 100000; a person's to change | Charged on a job priced by call-out, then by the hour. |
-| `callOutIncludesMinutes` | `number` | Minutes of labour the call-out includes | `30` | min 0; max 240; a person's to change |   |
+| `callOutIncludesMinutes` | `number` | Minutes the call-out includes for each tradie | `30` | min 0; max 240; a person's to change |   |
 | `afterHours` | `boolean` | Out-of-hours prices | `false` | a person's to change | On: a job done out of hours takes the out-of-hours call-out and hourly rate. |
 | `afterHoursCallOutFee` | `number` | Out-of-hours call-out fee | `0` | min 0; max 100000; a person's to change | Charged in place of the call-out. |
 | `outOfHours` | `select` | Out of hours is | `"17wh"` | one of 17, 17w, 17wh, 18, 18w, 18wh; a person's to change | Before 7 am counts as out of hours in each. |

@@ -1060,7 +1060,7 @@ The time recorded against a job and its visits: each entry's person, day, minute
 
 ### draftLabour
 
-Drafts labour lines from a job's approved time that is not yet on a line: one draft line for each person, in hours at their rate (the rate named here for them, else their usual rate, else the job's default rate; with none of these the line has no price until the office voids it and drafts again with a rate). notCharged drafts the time at a price of zero, so it is accounted for and not billed. Each entry goes on one line only. Approve a line with approveLine; voiding it frees its time. For a person who sees prices, never an assistant. Pass requestId to make it safe to send again.
+Drafts labour lines from a job's approved time that is not yet on a line: one draft line for each person, in hours at their rate (the rate named here for them, else their usual rate, else the job's default rate; with none of these the line has no price until the office voids it and drafts again with a rate). notCharged drafts the time at a price of zero, so it is accounted for and not billed. On a job priced by call-out, each person's first minutes on the job are what the call-out fee includes (the business's own number): they are left out of the hours charged, and coveredMinutes says how many. Each entry goes on one line only. Approve a line with approveLine; voiding it frees its time. For a person who sees prices, never an assistant. Pass requestId to make it safe to send again.
 
 |  |  |
 | --- | --- |
@@ -1090,7 +1090,8 @@ Drafts labour lines from a job's approved time that is not yet on a line: one dr
 | `lines[].staff` | string | yes |   |   |
 | `lines[].name` | string | yes |   |   |
 | `lines[].minutes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
-| `lines[].hours` | number | yes |   |   |
+| `lines[].coveredMinutes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Minutes the call-out includes for this person, not charged |
+| `lines[].hours` | number | yes |   | The hours charged: the time less what the call-out covers |
 | `lines[].rateId` | string or null | yes |   |   |
 | `lines[].rate` | string or null | yes |   |   |
 | `lines[].priced` | boolean | yes |   |   |

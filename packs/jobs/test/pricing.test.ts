@@ -97,11 +97,13 @@ describe("the sums (pricing.ts)", () => {
   it("words a call-out line with what it includes", () => {
     const line = (includesMinutes: number, outOfHours = false) =>
       callOutWords({ fee: 1, includesMinutes, outOfHours });
-    expect(line(30)).toBe("Call-out, with the first half hour of labour");
-    expect(line(60)).toBe("Call-out, with the first hour of labour");
-    expect(line(15)).toBe("Call-out, with the first 15 minutes of labour");
+    expect(line(30)).toBe("Call-out. Includes the first half hour for each tradie");
+    expect(line(60)).toBe("Call-out. Includes the first hour for each tradie");
+    expect(line(15)).toBe("Call-out. Includes the first 15 minutes for each tradie");
     expect(line(0)).toBe("Call-out");
-    expect(line(30, true)).toBe("Out-of-hours call-out, with the first half hour of labour");
+    expect(line(30, true)).toBe(
+      "Out-of-hours call-out. Includes the first half hour for each tradie",
+    );
   });
 
   it("charges by the hour only the minutes the call-out does not include", () => {
@@ -275,7 +277,7 @@ describe("the ways to price a job (stage 104 step 2)", () => {
     expect(row(host, LINE, out.lineId)).toMatchObject({
       job: "job_1",
       kind: "labour",
-      description: "Call-out, with the first hour of labour",
+      description: "Call-out. Includes the first hour for each tradie",
       quantity: 1,
       unitPrice: 120,
       itemCode: CALL_OUT_ITEM,
@@ -291,7 +293,7 @@ describe("the ways to price a job (stage 104 step 2)", () => {
     const lateOut = await late.runTool<{ lineId: string }>("priceJob", { jobId: "job_1" });
     expect(lateOut).toMatchObject({ amount: 22000, outOfHours: true });
     expect(row(late, LINE, lateOut.lineId).description).toBe(
-      "Out-of-hours call-out, with the first hour of labour",
+      "Out-of-hours call-out. Includes the first hour for each tradie",
     );
   });
 

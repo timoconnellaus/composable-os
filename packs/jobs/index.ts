@@ -887,6 +887,16 @@ export default defineExtension({
           description:
             "On a labour line made from recorded time: the approved minutes it stands for.",
         },
+        coveredMinutes: {
+          type: "number",
+          label: "Minutes the call-out covers",
+          readOnly: true,
+          min: 0,
+          max: 6_000_000,
+          description:
+            "On a labour line made from recorded time, on a job priced by call-out: the minutes " +
+            "of it the call-out fee includes for this person, left out of the hours charged.",
+        },
         rate: {
           type: "relation",
           label: "Rate",

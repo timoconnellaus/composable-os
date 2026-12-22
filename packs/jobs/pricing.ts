@@ -85,30 +85,62 @@ export function callOutOf(settings: Settings, outOfHours = false): CallOut {
   };
 }
 
-/** The line a call-out is written as: what the customer reads. */
-export function callOutWords(callOut: CallOut): string {
-  const name = callOut.outOfHours ? "Out-of-hours call-out" : "Call-out";
-  if (callOut.includesMinutes <= 0) return name;
-  const m = callOut.includesMinutes;
-  const length =
-    m % 60 === 0
-      ? m === 60
-        ? "hour"
-        : `${m / 60} hours`
-      : m === 30
-        ? "half hour"
-        : `${m} minutes`;
-  return `${name}, with the first ${length} of labour`;
+/** A number of minutes as a customer reads it after "the first": "half hour", "hour", "45 minutes". */
+export function firstWords(minutes: number): string {
+  if (minutes % 60 === 0) return minutes === 60 ? "hour" : `${minutes / 60} hours`;
+  return minutes === 30 ? "half hour" : `${minutes} minutes`;
 }
 
 /**
- * The minutes of labour charged by the hour on a job priced by call-out: the minutes worked on the
- * job, less those its call-out includes. A job has one call-out, so `worked` is the job's total.
+ * The line a call-out is written as: what the customer reads on the invoice. It says what the fee
+ * includes, from the business's own number, so nobody is surprised: each person's first minutes
+ * on site (the owner, 2026-12-22), not a share of the job's total.
  */
-export function chargeableMinutes(worked: number, includedMinutes: number): number {
+export function callOutWords(callOut: CallOut): string {
+  const name = callOut.outOfHours ? "Out-of-hours call-out" : "Call-out";
+  if (callOut.includesMinutes <= 0) return name;
+  return `${name}. Includes the first ${firstWords(callOut.includesMinutes)} for each tradie`;
+}
+
+/**
+ * The minutes of one person's time a call-out covers: their first `includedMinutes` on the job,
+ * less what earlier labour lines of theirs already left out. Never more than they worked.
+ */
+export function coveredMinutes(
+  worked: number,
+  includedMinutes: number,
+  alreadyCovered = 0,
+): number {
   const w = Number.isFinite(worked) ? Math.max(0, worked) : 0;
-  const i = Number.isFinite(includedMinutes) ? Math.max(0, includedMinutes) : 0;
-  return Math.max(0, w - i);
+  const left = Math.max(
+    0,
+    (Number.isFinite(includedMinutes) ? includedMinutes : 0) - alreadyCovered,
+  );
+  return Math.min(w, left);
+}
+
+/**
+ * The minutes of one person's labour charged by the hour on a job priced by call-out: the minutes
+ * they worked, less those the call-out covers for them.
+ */
+export function chargeableMinutes(
+  worked: number,
+  includedMinutes: number,
+  alreadyCovered = 0,
+): number {
+  const w = Number.isFinite(worked) ? Math.max(0, worked) : 0;
+  return w - coveredMinutes(w, includedMinutes, alreadyCovered);
+}
+
+/**
+ * A labour line's words: "Labour (Standard)", and where the call-out covers some of the person's
+ * time, "Labour (Standard), after the first half hour the call-out includes".
+ */
+export function labourWords(rateName: string | null, covered: number): string {
+  const base = rateName ? `Labour (${rateName})` : "Labour";
+  return covered > 0
+    ? `${base}, after the first ${firstWords(covered)} the call-out includes`
+    : base;
 }
 
 /** Labour by the hour in minor units: minutes at a rate per hour. */
