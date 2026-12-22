@@ -37,7 +37,7 @@ import { watchLow } from "./low.ts";
 /** The most lines one record's move moves (a count's lines): its JSON stays well under the limits. */
 export const STOCK_MOVES_MAX_LINES = 500;
 
-/** Statements one move writes, whatever the number of lines. */
+/** Statements one move writes, whatever the number of lines (a count of a place: one more). */
 export const STOCK_MOVES_STATEMENTS = 3;
 
 /** One line of a move: the record whose values moved stock, and what they say. */
@@ -49,6 +49,8 @@ export interface StockMoveLine {
   quantity: number;
   unitCost: number | null;
   note: string | null;
+  /** The place it is at: a place record's id. Left out, the one default place. */
+  place?: string;
 }
 
 /** A relation's stored value as an id (a relation may be read as `{ id }`). */
@@ -79,6 +81,7 @@ function lineOf(
   moves: StockMovesDefinition,
   source: string,
   values: Record<string, unknown>,
+  place: string = STOCK_PLACE,
 ): StockMoveLine {
   const record = idOf(values[moves.on]);
   if (!record) {
@@ -114,7 +117,43 @@ function lineOf(
     quantity,
     unitCost: typeof cost === "number" ? cost : null,
     note: typeof note === "string" && note.trim() ? note.slice(0, 500) : null,
+    place,
   };
+}
+
+/**
+ * The place a move is at: the place the record whose state moves names (`moves.place`), or the
+ * one default place for stock kept in one. A record that should name one and does not is refused.
+ */
+function placeOfMove(
+  holder: ObjectDefinition,
+  moves: StockMovesDefinition,
+  id: string,
+  values: Record<string, unknown>,
+): string {
+  if (!moves.place) {
+    // A thing kept in several places is never moved at the one default place: a declaration that
+    // lost its place (a field renamed under it) is refused, not booked where nothing guards it.
+    const target = getObject(moves.object);
+    if (target?.stock?.places) {
+      refuse(holder, moves.on, `${holder.label} does not say which place its stock moves at`, {
+        record: id,
+      });
+    }
+    return STOCK_PLACE;
+  }
+  const place = idOf(values[moves.place]);
+  if (!place) {
+    refuse(
+      holder,
+      moves.place,
+      `${holder.label} needs ${labelOf(holder, moves.place)} to move stock`,
+      {
+        record: id,
+      },
+    );
+  }
+  return place;
 }
 
 /**
@@ -137,6 +176,7 @@ export function stockMoveStatements(input: {
       m: newId("stockMovement"),
       s: line.source,
       r: line.record,
+      p: line.place ?? STOCK_PLACE,
       q: line.quantity,
       c: line.unitCost,
       n: line.note,
@@ -151,6 +191,39 @@ export function stockMoveStatements(input: {
   // A bound time an INSERT … SELECT writes: text on Postgres unless named.
   const time = "CAST(? AS timestamptz)";
   const counters = stockCounterInsertMany(db, object, json, now);
+  if (
+    input.move === "set" &&
+    input.lines.some((line) => (line.place ?? STOCK_PLACE) !== STOCK_PLACE)
+  ) {
+    // A count of a place (stage 105): each line's difference from what that place holds as the
+    // batch commits. The total moves by the differences' sum; the ledger rows move the places'
+    // levels (migration 1960's trigger), which is why the total is moved first.
+    //
+    // The counters' rows are locked by a statement of their own first. Every writer that moves a
+    // named place's level (an opening, a correction, another count of a place) updates the
+    // counter before its ledger row, so it takes that lock first; the writers that do not (a
+    // count with no place, a sale) move only the default place, which a count of a place never
+    // reads. So a correction at the place that commits while this batch waits is seen by both
+    // statements below; were the total's update the one that
+    // waited, its sub-select would read the levels of before the wait and the ledger rows those
+    // of after, and the total would leave the places' sum for good (the review of stage 105).
+    const level = `coalesce((SELECT l.on_hand FROM core_stock_level l WHERE l.object_type = ? AND l.record_id = ${at("r")} AND l.place = ${at("p")}), 0)`;
+    return [
+      counters,
+      CompiledQuery.raw(
+        `UPDATE core_capacity SET updated_at = ? WHERE object_type = ? AND record_id IN (${records})`,
+        [now, object, json],
+      ),
+      CompiledQuery.raw(
+        `UPDATE core_capacity SET places = coalesce(places, 0) + (SELECT sum(${at("q")} - ${level}) FROM ${lines("j")} WHERE ${at("r")} = core_capacity.record_id), updated_at = ? WHERE object_type = ? AND record_id IN (${records})`,
+        [object, json, now, object, json],
+      ),
+      CompiledQuery.raw(
+        `INSERT INTO core_stock_movement (id, object_type, record_id, place, quantity, kind, source_type, source_id, by_user, at, note, unit_cost) SELECT ${at("m")}, CAST(? AS text), ${at("r")}, ${at("p")}, ${at("q")} - ${level}, CAST(? AS text), CAST(? AS text), ${at("s")}, CAST(? AS text), ${time}, ${at("n")}, NULL FROM ${lines("j")} WHERE ${at("q")} - ${level} <> 0`,
+        [object, object, input.kind, input.source, input.by, now, json, object],
+      ),
+    ];
+  }
   if (input.move === "set") {
     return [
       counters,
@@ -173,8 +246,8 @@ export function stockMoveStatements(input: {
       [sign, json, now, object, json],
     ),
     CompiledQuery.raw(
-      `INSERT INTO core_stock_movement (id, object_type, record_id, place, quantity, kind, source_type, source_id, by_user, at, note, unit_cost) SELECT ${at("m")}, CAST(? AS text), ${at("r")}, CAST(? AS text), CAST(? AS bigint) * ${at("q")}, CAST(? AS text), CAST(? AS text), ${at("s")}, CAST(? AS text), ${time}, ${at("n")}, ${at("c")} FROM ${lines("j")}`,
-      [object, STOCK_PLACE, sign, input.kind, input.source, input.by, now, json],
+      `INSERT INTO core_stock_movement (id, object_type, record_id, place, quantity, kind, source_type, source_id, by_user, at, note, unit_cost) SELECT ${at("m")}, CAST(? AS text), ${at("r")}, ${at("p")}, CAST(? AS bigint) * ${at("q")}, CAST(? AS text), CAST(? AS text), ${at("s")}, CAST(? AS text), ${time}, ${at("n")}, ${at("c")} FROM ${lines("j")}`,
+      [object, sign, input.kind, input.source, input.by, now, json],
     ),
   ];
 }
@@ -190,7 +263,7 @@ function queueMove(
   if (moves.move === "set") {
     const seen = new Set<string>();
     for (const line of lines) {
-      if (seen.has(line.record)) {
+      if (seen.has(`${line.record} ${line.place ?? STOCK_PLACE}`)) {
         refuse(
           object,
           moves.on,
@@ -198,7 +271,7 @@ function queueMove(
           { record: line.record },
         );
       }
-      seen.add(line.record);
+      seen.add(`${line.record} ${line.place ?? STOCK_PLACE}`);
     }
   }
   ctx.write(
@@ -241,7 +314,9 @@ export async function stockMovesOnMove(
 ): Promise<void> {
   const own = object.stockMoves;
   if (own && !own.through && own.when === entered) {
-    queueMove(ctx, object, own, [lineOf(object, own, id, after)]);
+    queueMove(ctx, object, own, [
+      lineOf(object, own, id, after, placeOfMove(object, own, id, after)),
+    ]);
   }
   for (const lineObject of linesMovedBy(object.name, entered)) {
     const moves = lineObject.stockMoves as StockMovesDefinition;
@@ -284,7 +359,15 @@ export async function stockMovesOnMove(
       ctx,
       lineObject,
       moves,
-      rows.map((row) => lineOf(lineObject, moves, String(row.id), values(row))),
+      rows.map((row) =>
+        lineOf(
+          lineObject,
+          moves,
+          String(row.id),
+          values(row),
+          placeOfMove(object, moves, id, after),
+        ),
+      ),
     );
     // The lines moved are the lines there are at the commit (the review of #422): a line added,
     // edited, sent to Trash or restored after the read fails this batch (`moved_meanwhile`, a
@@ -301,7 +384,9 @@ export async function stockMovesOnMove(
 
 /** The fields of a stockMoves declaration that fed a movement. */
 function movedFields(moves: StockMovesDefinition): string[] {
-  return [moves.on, moves.quantity, moves.unitCost, moves.note, moves.through].filter(
+  // The place too, where it is this record's own (with `through` it is the other record's).
+  const place = moves.through ? undefined : moves.place;
+  return [moves.on, moves.quantity, moves.unitCost, moves.note, moves.through, place].filter(
     (f): f is string => f !== undefined,
   );
 }

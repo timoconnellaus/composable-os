@@ -630,6 +630,36 @@
         ]
       },
       {
+        "label": "Stock",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "packs/stockkeeping"
+          },
+          {
+            "slug": "packs/stockkeeping/data-model"
+          },
+          {
+            "slug": "packs/stockkeeping/tools"
+          },
+          {
+            "slug": "packs/stockkeeping/permissions"
+          },
+          {
+            "slug": "packs/stockkeeping/screens"
+          },
+          {
+            "slug": "packs/stockkeeping/messages"
+          },
+          {
+            "slug": "packs/stockkeeping/settings"
+          },
+          {
+            "slug": "packs/stockkeeping/decisions"
+          }
+        ]
+      },
+      {
         "label": "Ticketing",
         "collapsed": true,
         "items": [

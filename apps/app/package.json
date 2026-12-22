@@ -38,6 +38,7 @@
     "@composable-os/pack-rostering": "workspace:*",
     "@composable-os/pack-shop": "workspace:*",
     "@composable-os/pack-signage": "workspace:*",
+    "@composable-os/pack-stockkeeping": "workspace:*",
     "@composable-os/pack-ticketing": "workspace:*",
     "@composable-os/pdf": "workspace:*",
     "@composable-os/product": "workspace:*",
