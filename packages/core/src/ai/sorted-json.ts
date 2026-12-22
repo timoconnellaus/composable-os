@@ -11,3 +11,7 @@ export function sortedJson(value: unknown): string | undefined {
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${sortedJson(v)}`).join(",")}}`;
 }
+
+/** Are two values the same by content? Null and undefined are the same thing here. */
+export const sameJson = (a: unknown, b: unknown): boolean =>
+  sortedJson(a ?? null) === sortedJson(b ?? null);

@@ -1,13 +1,13 @@
 ---
 title: "Equipment"
-description: "A register of what a business owns and looks after, with tags, suppliers, costs and warranties; faults reported by staff and signed-in members; items taken out of service by any staff member and put back by a manager; members see what is out of order."
+description: "A register of what a business owns and looks after, with tags, suppliers, costs and warranties; services and inspections on fixed dates, each with its record; faults reported by staff and signed-in members; items taken out of service by any staff member and put back by a manager; members see what is out of order."
 sidebar:
   label: "Overview"
   order: 0
 editUrl: false
 ---
 
-A register of what a business owns and looks after, with tags, suppliers, costs and warranties; faults reported by staff and signed-in members; items taken out of service by any staff member and put back by a manager; members see what is out of order.
+A register of what a business owns and looks after, with tags, suppliers, costs and warranties; services and inspections on fixed dates, each with its record; faults reported by staff and signed-in members; items taken out of service by any staff member and put back by a manager; members see what is out of order.
 
 
 ## What it is for
@@ -36,9 +36,43 @@ It requires no other pack.
   reported it: a member of staff, or a signed-in member (set by the host). Its title reads
   "<item> fault" unless one is given.
 - **States of a fault**: reported, acknowledged, then fixed, not a fault or a duplicate (final),
-  each close with why.
+  each close with why. One closed as fixed may name the repair that fixed it.
+- **Service plan** (`equipment.plan`): a series that makes one item's maintenance on fixed dates:
+  every so many weeks on chosen weekdays, every so many months on a day of the month, or every so
+  many years on a date. It names how many days each one stays open (7 unless changed) and may name
+  who does it, the supplier and a checklist. Active, then ended.
+- **Maintenance** (`equipment.maintenance`): one dated piece of work on one item: a service, an
+  inspection, a safety test or a repair, made by a plan or by hand. It has a start and a due-by
+  time, who does it, the supplier, and once finished how it went (passed, passed with faults,
+  failed), its cost, the supplier's reference and notes.
+- **States of a maintenance**: due, then done, missed or cancelled (each final).
+- **Inspection**: a maintenance that carries a checklist. Its inspection record is the checklist's
+  run, ticked by whoever does it and kept unchanged once done.
 
 ## How the pieces fit
+
+- **Dates are fixed on the calendar.** A plan counts from its first date, never from when the last
+  maintenance was done, so a late one does not move the next
+  ([recurring](/reference/behaviours/#recurring)). "Every month on the 31st" lands on the last day
+  of a shorter month. The host makes each maintenance once, a year ahead, and leaves one changed
+  by hand alone. Ending the plan cancels what is still ahead.
+- **Finishing is a tool's.** A maintenance is finished by its person with `finishMaintenance`, or
+  by a manager for anyone with `finishMaintenanceFor`, saying how it went. A manager closes one
+  that did not happen with `closeMaintenance` (missed or cancelled, with why). No record write or
+  board drag does either. One without a checklist stays due past its due-by time, shows as
+  overdue and may be finished late.
+- **An inspection is finished only once its checklist is done**
+  ([checklists](/reference/behaviours/#checklists)). The checklist is one the business writes in
+  Settings, Checklists. Its person ticks it from the start until 2 hours after the due-by time
+  (`inspection`, `tick`, `inspectionDone`). The person and the equipment managers read how it
+  went; another staff member is answered "not found", and the assistant never reads or ticks one.
+  A run not done in time is missed, the managers are told, and the host moves the maintenance to
+  missed; a manager makes a new one.
+- **Maintenance costs** are recorded on each maintenance and read by every staff member; `costs`
+  totals them per item for a period, rounded once. Nothing is paid or sent to the books.
+- **Notices.** A maintenance still due a day after its due-by time tells its person and the
+  admins. A warranty ending in 30 days tells the admins; a renewal due in 30 days tells the
+  item's keeper, or the admins when it has none.
 
 - **A location is written one way.** Where an item is is a pick-or-add list: choosing shows the
   locations the business has, and a new one is added on the spot (by an admin, from the field's
@@ -74,7 +108,9 @@ It requires no other pack.
   reporting a fault and taking an item out of service. An admin grants it to a coach or a cleaner
   on a pack role, who then reaches those and nothing else of the pack. `equipment:manage` is
   restricted: admins, and whoever an admin grants it to, put items back in service, retire them
-  and triage faults.
+  and triage faults, add service plans, finish or close anyone's maintenance and read how
+  inspections went. `equipment:work` is for whoever services or checks the equipment: the
+  maintenance assigned to them and their inspections' checklists. An admin grants it.
 - **What an AI may do.** The assistant and MCP clients read the register and items, and report a
   fault with `reportFaultOnly`. A report with a take-out, a take-out, retiring, triage and
   corrections they ask for wait for a person to approve, whatever the approval preset. Putting an
@@ -118,6 +154,11 @@ Faults, suggest the place `equipment`. Where they sit is the client's preset's (
    warranty and open faults, out-of-service items and safety risks first, narrowed by state,
    category, location or a search; `item` shows one item with its faults
    newest first.
+9. **Plan a service.** A manager adds a service plan to an item ("every 3 months from 1 March,
+   by the supplier"); its maintenance appears on the item's Maintenance tab a year ahead.
+10. **Do the work.** Whoever it is assigned to reads `myMaintenance`, does it and calls
+    `finishMaintenance` with how it went and what it cost. For an inspection they tick its
+    checklist and mark it done first.
 
 ## What is built
 
@@ -137,10 +178,18 @@ copied: the Gym product's setup runs `fieldOptions.carry` once (each place one l
 trimmed and its case not counted; an item that already has a location keeps it). `place` is
 removed in a later version.
 
-Not in the code yet: service plans, maintenance, inspections and their checklists; the item's
-keeper triaging its faults; the notices of staff reports, overdue maintenance and warranties, the
-Task per maintenance, the dashboard and views; the blocks and screens (Report a problem, Out of
-order, the My reports section).
+Version 0.3.0 (2026-12-22) adds service plans, maintenance and inspections: the two objects, the
+`equipment:work` permission, the item's Maintenance tab, the tools `myMaintenance`, `maintenance`,
+`finishMaintenance`, `finishMaintenanceFor`, `closeMaintenance`, `inspection`, `tick`,
+`inspectionDone`, `inspectionRuns`, `inspectionCorrect` and `costs`, the repair named on a fixed
+fault, six saved views (maintenance due, maintenance history, open faults, out of service,
+warranties, service plans) and the notices of overdue maintenance, warranties ending and renewals
+due.
+
+Not in the code yet: the item's keeper triaging its faults; the notice of a staff report, the Task
+per maintenance and the dashboard; an item's page showing its last inspection and next maintenance;
+the blocks and screens (Report a problem, Out of order, My maintenance, Inspection, the My reports
+section).
 
 
 ## Reference

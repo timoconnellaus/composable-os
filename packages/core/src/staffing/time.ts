@@ -90,9 +90,8 @@ function stageOf(object: ObjectDefinition): { column: string; table: string; typ
 /** Unix seconds of an ISO instant. */
 export const secondsOf = (iso: string) => Math.floor(Date.parse(iso) / 1000);
 
-/** A local date `days` days from `date` (YYYY-MM-DD). */
-export const addDays = (date: string, days: number) =>
-  new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+/** A local date `days` days from `date` (YYYY-MM-DD): the one sum core does it with. */
+export { addDaysToDate as addDays } from "../automations/cron.ts";
 
 /** An instant in unix seconds as ISO. */
 export const isoOf = (seconds: number) => new Date(seconds * 1000).toISOString();

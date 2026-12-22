@@ -64,6 +64,7 @@ import {
   locatedManifestSchema,
 } from "./located.ts";
 import { measureIssues, measuresManifestSchema } from "./measures.ts";
+import { TERM_KEYS, unknownTermsIn } from "./messages.ts";
 import { checkRoleMine, mineManifestSchema } from "./mine.ts";
 import { checkObjectOccupies, occupiesManifestSchema } from "./occupies.ts";
 import { checkObjectParties, partiesManifestSchema } from "./parties.ts";
@@ -4070,6 +4071,17 @@ function validateWhole(
   const usesOps = perms.read.length > 0 || perms.write.length > 0 || perms.operations.length > 0;
   if (usesOps && !perms.modules.includes("ops")) {
     contract("permissions.modules", 'Object or operation permissions need the "ops" module');
+  }
+
+  // A word that depends on the kind of business is a term of the product's glossary (stage 78
+  // step 10, ADR 1400): a label may refer to one, and only to one the platform names.
+  for (const { path, names } of unknownTermsIn(m)) {
+    for (const name of names) {
+      contract(
+        path,
+        `"{term:${name}}" names no term of the glossary (the terms are ${TERM_KEYS.join(", ")}, each also in its plural)`,
+      );
+    }
   }
 
   return { manifest: m, issues };

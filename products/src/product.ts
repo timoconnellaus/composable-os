@@ -7,6 +7,7 @@
 //
 // A product names what packs offer; it declares nothing. The check (check.ts) holds it to what
 // the release's packs really declare.
+import type { Glossary } from "@composable-os/sdk/messages";
 import type { CorePageId } from "./core-pages.ts";
 import type { PlatformPageId } from "./platform-pages.ts";
 import type { SetupEntry } from "./setup.ts";
@@ -127,6 +128,14 @@ export interface Menu {
    */
   leaves?: string[];
   /**
+   * The host's own pages this kind of business does not have (ADR 1440): core page ids
+   * (`suggestedContacts`). The menu puts one in no place, by suggestion either, and the command
+   * palette does not offer it. Nothing else changes: the page, its operations and their
+   * permissions are the host's as before, so a business that adds to the product loses no data.
+   * A page named here is held by no place. Left out: none.
+   */
+  without?: CorePageId[];
+  /**
    * The order and labels of a record page's tabs, by object (`person`, `<pack>.<object>`): each a
    * tab key core or packs name (stage 79 step 9). A page the menu orders lists every key core and
    * the product's packs add to it; a key another pack brings follows, labelled by its words.
@@ -192,10 +201,14 @@ export interface Product {
   retired?: string[];
   menu: Menu;
   /**
-   * The product's own words for what packs name neutrally (stage 78 step 10, ADR 0980), by key.
-   * None yet: the menu's labels are the words a business reads today.
+   * The product's own words for the platform's terms (stage 78 step 10, stage 86 Part H, ADR
+   * 1400), by term key, each for one and for other: `customer: { one: "member", other:
+   * "members" }`. Packs name these things neutrally (`{term:customer}`); every label and message
+   * that refers to a term reads in these words for every business of the product. A term left
+   * out keeps the platform's word. The menu's labels are the product's own words already and are
+   * written out. Left out: the platform's words throughout.
    */
-  words?: Readonly<Record<string, string>>;
+  glossary?: Glossary;
   /**
    * The set-up records and settings a business starts with, in order (stage 91 Part B, ADR 1160):
    * written in `products/<id>/setup.ts`. Each entry makes a record of a listed pack's object (or

@@ -7,6 +7,7 @@
 // The rules are the same functions as the writes': a clash is a claim that overlaps (half-open
 // ranges), away is a one-off range or a regular rule (`regularOverlaps`), qualified is a row for the
 // kind, or no row at all for the kind's object when not strict (ADR 0622).
+
 import { sql } from "kysely";
 import { ValidationError } from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
@@ -14,6 +15,7 @@ import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
+import { instantSeconds } from "../time/local.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
 import { regularOverlaps } from "./index.ts";
 
@@ -24,10 +26,6 @@ type AnyDb = import("kysely").Kysely<any>;
 export const SET_ROWS_MAX = 20_000;
 
 const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
-const secondsOf = (value: unknown): number | null => {
-  const ms = typeof value === "string" ? Date.parse(value) : Number.NaN;
-  return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
-};
 
 function tooLarge(): ValidationError {
   return new ValidationError(
@@ -173,8 +171,8 @@ export function awayIn(
 ): boolean {
   for (const row of rows ?? []) {
     if (row.kind !== "regular") {
-      const from = secondsOf(row.starts_at);
-      const until = secondsOf(row.ends_at);
+      const from = instantSeconds(row.starts_at);
+      const until = instantSeconds(row.ends_at);
       if (from !== null && until !== null && from < ends && until > starts) return true;
       continue;
     }

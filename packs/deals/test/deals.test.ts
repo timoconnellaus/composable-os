@@ -153,4 +153,27 @@ describe("deals extension (test host)", () => {
       ExtensionToolError,
     );
   });
+
+  it("refuses a since that is not a real date before it reaches the database", async () => {
+    const queries: unknown[] = [];
+    const host = createTestHost(extension, {
+      operations: {
+        "query.sql": (input) => {
+          queries.push(input.params);
+          return { rows: [] };
+        },
+      },
+    });
+    for (const since of ["2026-01-01zzz", "2026-02-30", "2026-13-01"]) {
+      await expect(
+        host.runTool("stageMetrics", { pipelineId: "rec_p", since }),
+      ).rejects.toMatchObject({ code: "invalid_input" });
+    }
+    expect(queries).toEqual([]);
+    await host.runTool("stageMetrics", { pipelineId: "rec_p", since: "2026-01-01" });
+    expect(queries).toEqual([
+      ["rec_p", "2026-01-01", "2026-01-01"],
+      ["rec_p", "2026-01-01", "2026-01-01"],
+    ]);
+  });
 });

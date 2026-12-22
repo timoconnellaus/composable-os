@@ -471,6 +471,17 @@ describe("checkIn (test host)", () => {
   it("normalises a typed code", () => {
     expect(normaliseCode(" 0123-4567 89ab ")).toBe("0123456789AB");
   });
+
+  it("reads a typed O as 0 and a typed I or L as 1: a code holds none of those letters", async () => {
+    expect(normaliseCode("oO-iI-lL")).toBe("001111");
+    const h = host([ticket()]);
+    // The ticket's code, typed by hand with the letters a person mistakes its digits for.
+    const typed = "o123-4567-89ab-cdef-ghjk-mnpq-rs".replace("1", "l");
+    const out = await h.runTool<{ result: string; accepted: boolean }>("checkIn", { code: typed });
+    expect(out).toMatchObject({ result: "accepted", accepted: true });
+    const again = await h.runTool<{ result: string }>("checkIn", { code: typed.replace("l", "I") });
+    expect(again.result).toBe("already_used");
+  });
 });
 
 describe("undoCheckIn (test host)", () => {

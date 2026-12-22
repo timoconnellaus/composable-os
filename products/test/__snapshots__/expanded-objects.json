@@ -796,6 +796,16 @@
         "waived": "paidOtherwise"
       }
     },
+    "calendarEntry": {
+      "ends": "class.endsAt",
+      "live": [
+        "booked",
+        "attended"
+      ],
+      "place": "class.room.name",
+      "starts": "class.startsAt",
+      "title": "classType.name"
+    },
     "claims": {
       "confirmed": [
         "booked",
@@ -3506,7 +3516,16 @@
       "key": "courses"
     },
     "plural": "Progress",
-    "titleField": "lessonKey"
+    "titleField": "lessonKey",
+    "unique": [
+      {
+        "fields": [
+          "holder",
+          "course",
+          "lessonKey"
+        ]
+      }
+    ]
   },
   "deals.pipeline": {
     "byHand": {
@@ -4489,6 +4508,13 @@
         "track": "timeline",
         "type": "select"
       },
+      "maintenance": {
+        "description": "The maintenance that fixed it, named when it is closed as fixed.",
+        "label": "Repair",
+        "readOnly": true,
+        "to": "equipment.maintenance",
+        "type": "relation"
+      },
       "closedWhy": {
         "description": "Why it was closed: what fixed it, or why it is not a fault.",
         "label": "Closed because",
@@ -4608,6 +4634,510 @@
         ]
       }
     ]
+  },
+  "equipment.plan": {
+    "byHand": {
+      "fields": [
+        "item",
+        "title",
+        "kind",
+        "unit",
+        "every",
+        "firstDate",
+        "time",
+        "assignee"
+      ],
+      "help": "Makes this item's maintenance ahead on fixed dates, a year ahead.",
+      "label": "New service plan"
+    },
+    "description": "A series that makes one item's maintenance on fixed dates: every so many weeks on chosen weekdays, every so many months on a day, or every so many years on a date, counted from its first date and never from when the last was done. It may name who does it, the supplier and a checklist; each maintenance it makes carries them.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "required": true,
+        "type": "text"
+      },
+      "item": {
+        "label": "Item",
+        "required": true,
+        "to": "equipment.item",
+        "type": "relation"
+      },
+      "kind": {
+        "default": "service",
+        "label": "Kind",
+        "options": [
+          {
+            "label": "Service",
+            "value": "service"
+          },
+          {
+            "label": "Inspection",
+            "value": "inspection"
+          },
+          {
+            "label": "Safety test",
+            "value": "safety_test"
+          }
+        ],
+        "type": "select"
+      },
+      "unit": {
+        "default": "month",
+        "label": "Repeats every",
+        "options": [
+          {
+            "label": "Weeks",
+            "value": "week"
+          },
+          {
+            "label": "Months",
+            "value": "month"
+          },
+          {
+            "label": "Years",
+            "value": "year"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "every": {
+        "default": 1,
+        "description": "Every this many weeks, months or years. Empty: every one.",
+        "label": "How many",
+        "max": 100,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "weekdays": {
+        "description": "For a plan in weeks: the days of the week.",
+        "label": "Weekdays",
+        "options": [
+          {
+            "label": "Monday",
+            "value": "mon"
+          },
+          {
+            "label": "Tuesday",
+            "value": "tue"
+          },
+          {
+            "label": "Wednesday",
+            "value": "wed"
+          },
+          {
+            "label": "Thursday",
+            "value": "thu"
+          },
+          {
+            "label": "Friday",
+            "value": "fri"
+          },
+          {
+            "label": "Saturday",
+            "value": "sat"
+          },
+          {
+            "label": "Sunday",
+            "value": "sun"
+          }
+        ],
+        "type": "multiSelect"
+      },
+      "day": {
+        "description": "For months and years. Empty: the first date's day. In a shorter month, its last day.",
+        "label": "Day of the month",
+        "max": 31,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "month": {
+        "description": "For years: 1 to 12. Empty: the first date's month.",
+        "label": "Month",
+        "max": 12,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "time": {
+        "default": "09:00",
+        "format": "timeOfDay",
+        "label": "Starts at (local time)",
+        "required": true,
+        "type": "text"
+      },
+      "firstDate": {
+        "label": "First date",
+        "required": true,
+        "type": "date"
+      },
+      "lastDate": {
+        "description": "Empty: ongoing.",
+        "label": "Last date",
+        "type": "date"
+      },
+      "timezone": {
+        "label": "Time zone",
+        "type": "timezone"
+      },
+      "windowDays": {
+        "default": 7,
+        "description": "How long each maintenance stays open, from its start to its due-by time.",
+        "label": "Days to do it in",
+        "max": 90,
+        "min": 1,
+        "required": true,
+        "step": 1,
+        "type": "number"
+      },
+      "assignee": {
+        "description": "Empty: each maintenance is made with nobody on it, for a manager to assign.",
+        "label": "Who does it",
+        "type": "user"
+      },
+      "supplier": {
+        "description": "The outside company that does it, if one does.",
+        "label": "Supplier",
+        "to": "organisation",
+        "type": "relation"
+      },
+      "checklist": {
+        "description": "Ticked off on each maintenance it makes by whoever does it: its inspection record. Empty: none.",
+        "label": "Checklist",
+        "personApproves": true,
+        "type": "checklist"
+      },
+      "status": {
+        "default": "active",
+        "label": "Status",
+        "options": [
+          {
+            "color": "green",
+            "label": "Active",
+            "value": "active"
+          },
+          {
+            "color": "gray",
+            "label": "Ended",
+            "value": "ended"
+          }
+        ],
+        "track": "timeline",
+        "type": "select"
+      }
+    },
+    "icon": "calendar-sync",
+    "indexes": [
+      [
+        "status"
+      ],
+      [
+        "item"
+      ]
+    ],
+    "label": "Service plan",
+    "place": {
+      "key": "equipment",
+      "order": 72
+    },
+    "plural": "Service plans",
+    "recurring": {
+      "cancel": "cancelled",
+      "copy": {
+        "assignee": "assignee",
+        "checklist": "checklist",
+        "item": "item",
+        "kind": "kind",
+        "supplier": "supplier",
+        "title": "title"
+      },
+      "ended": {
+        "field": "status",
+        "in": [
+          "ended"
+        ]
+      },
+      "generates": "maintenance",
+      "horizonDays": 366,
+      "into": {
+        "changed": "changed",
+        "ends": "dueBy",
+        "starts": "startsAt",
+        "zone": "zone"
+      },
+      "link": "plan",
+      "rule": {
+        "day": "day",
+        "every": "every",
+        "from": "firstDate",
+        "lengthDays": "windowDays",
+        "month": "month",
+        "time": "time",
+        "unit": "unit",
+        "until": "lastDate",
+        "weekdays": "weekdays",
+        "zone": "timezone"
+      }
+    },
+    "states": {
+      "field": "status",
+      "initial": "active",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "final": true,
+          "from": "active",
+          "to": "ended"
+        }
+      ]
+    },
+    "titleField": "title"
+  },
+  "equipment.maintenance": {
+    "byHand": {
+      "fields": [
+        "item",
+        "title",
+        "kind",
+        "startsAt",
+        "dueBy",
+        "assignee"
+      ],
+      "label": "New maintenance"
+    },
+    "checklists": {
+      "closes": "dueBy",
+      "live": [
+        "due"
+      ],
+      "onMissed": "missed",
+      "opens": "startsAt",
+      "oversees": "equipment:manage",
+      "requiredFor": [
+        "done"
+      ],
+      "template": "checklist",
+      "who": "assignee"
+    },
+    "description": "One dated piece of work on one item: a service, an inspection, a safety test or a repair, made by a service plan or by hand. Due, then done (with how it went), missed or cancelled. An inspection carries a checklist and is finished only once it is done.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "required": true,
+        "type": "text"
+      },
+      "item": {
+        "label": "Item",
+        "required": true,
+        "to": "equipment.item",
+        "type": "relation"
+      },
+      "plan": {
+        "description": "The plan that made it. Empty for one made by hand.",
+        "label": "Service plan",
+        "readOnly": true,
+        "to": "equipment.plan",
+        "type": "relation"
+      },
+      "kind": {
+        "default": "service",
+        "label": "Kind",
+        "options": [
+          {
+            "label": "Service",
+            "value": "service"
+          },
+          {
+            "label": "Inspection",
+            "value": "inspection"
+          },
+          {
+            "label": "Safety test",
+            "value": "safety_test"
+          },
+          {
+            "label": "Repair",
+            "value": "repair"
+          }
+        ],
+        "type": "select"
+      },
+      "startsAt": {
+        "label": "Starts",
+        "required": true,
+        "type": "datetime"
+      },
+      "dueBy": {
+        "label": "Due by",
+        "required": true,
+        "type": "datetime"
+      },
+      "zone": {
+        "label": "Time zone",
+        "required": true,
+        "type": "timezone"
+      },
+      "assignee": {
+        "description": "Empty: nobody yet.",
+        "label": "Who does it",
+        "type": "user"
+      },
+      "supplier": {
+        "label": "Supplier",
+        "to": "organisation",
+        "type": "relation"
+      },
+      "checklist": {
+        "description": "Ticked off by whoever does it: the inspection record. Empty: none.",
+        "label": "Checklist",
+        "personApproves": true,
+        "type": "checklist"
+      },
+      "outcome": {
+        "label": "How it went",
+        "options": [
+          {
+            "color": "green",
+            "label": "Passed",
+            "value": "passed"
+          },
+          {
+            "color": "orange",
+            "label": "Passed with faults",
+            "value": "passed_with_faults"
+          },
+          {
+            "color": "red",
+            "label": "Failed",
+            "value": "failed"
+          }
+        ],
+        "type": "select"
+      },
+      "cost": {
+        "description": "What it cost, in the base currency. Seen by every staff member.",
+        "label": "Cost",
+        "min": 0,
+        "type": "currency"
+      },
+      "reference": {
+        "description": "The supplier's invoice or job number.",
+        "label": "Supplier's reference",
+        "type": "text"
+      },
+      "notes": {
+        "label": "Notes",
+        "type": "longText"
+      },
+      "state": {
+        "default": "due",
+        "label": "State",
+        "options": [
+          {
+            "color": "blue",
+            "label": "Due",
+            "value": "due"
+          },
+          {
+            "color": "green",
+            "label": "Done",
+            "value": "done"
+          },
+          {
+            "color": "red",
+            "label": "Missed",
+            "value": "missed"
+          },
+          {
+            "color": "gray",
+            "label": "Cancelled",
+            "value": "cancelled"
+          }
+        ],
+        "track": "timeline",
+        "type": "select"
+      },
+      "changed": {
+        "description": "Moved, or its state changed, by hand: its plan no longer changes it.",
+        "label": "Changed from its plan",
+        "readOnly": true,
+        "type": "boolean"
+      }
+    },
+    "icon": "calendar-clock",
+    "indexes": [
+      [
+        "item",
+        "startsAt"
+      ],
+      [
+        "assignee",
+        "state"
+      ],
+      [
+        "state",
+        "dueBy"
+      ],
+      [
+        "plan"
+      ]
+    ],
+    "label": "Maintenance",
+    "owner": "assignee",
+    "place": {
+      "key": "equipment",
+      "order": 73
+    },
+    "plural": "Maintenance",
+    "states": {
+      "field": "state",
+      "initial": "due",
+      "moves": [
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "due",
+          "requires": [
+            "outcome"
+          ],
+          "to": "done",
+          "tools": [
+            "finishMaintenance",
+            "finishMaintenanceFor"
+          ]
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "due",
+          "to": "missed",
+          "tools": [
+            "closeMaintenance"
+          ]
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "due",
+          "to": "cancelled",
+          "tools": [
+            "closeMaintenance"
+          ]
+        }
+      ]
+    },
+    "titleField": "title"
   },
   "feedback.comment": {
     "description": "What a reviewer said is wrong with one element of a screen, with the element's names, the screen's address, width, theme and platform, who made it, recent errors and a picture. Open, seen, working on it, fixed or done; replies thread under it.",
@@ -15430,6 +15960,364 @@
       }
     ]
   },
+  "reviews.ask": {
+    "description": "An invitation to one Person to review the business, with the moment it was made for. Made by the ask tool or an automation, never by hand.",
+    "fields": {
+      "person": {
+        "label": "Person",
+        "lockedIn": [
+          "pending",
+          "sent",
+          "answered",
+          "expired",
+          "cancelled"
+        ],
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "moment": {
+        "label": "Moment",
+        "options": [
+          {
+            "label": "Asked by staff",
+            "value": "by_hand"
+          },
+          {
+            "label": "After a number of classes",
+            "value": "classes"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "about": {
+        "description": "What the review is about: a class type or a service.",
+        "label": "About",
+        "readOnly": true,
+        "type": "text"
+      },
+      "askedBy": {
+        "label": "Asked by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "askedAt": {
+        "label": "Asked",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "sentAt": {
+        "label": "Sent",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "answeredAt": {
+        "label": "Answered",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Not sent yet",
+            "value": "pending"
+          },
+          {
+            "label": "Sent",
+            "value": "sent"
+          },
+          {
+            "label": "Answered",
+            "value": "answered"
+          },
+          {
+            "label": "Expired",
+            "value": "expired"
+          },
+          {
+            "label": "Cancelled",
+            "value": "cancelled"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "send",
+    "indexes": [
+      [
+        "person"
+      ],
+      [
+        "state"
+      ],
+      [
+        "askedAt"
+      ]
+    ],
+    "label": "Review ask",
+    "plural": "Review asks",
+    "states": {
+      "field": "state",
+      "initial": "pending",
+      "moves": [
+        {
+          "by": [
+            "host"
+          ],
+          "from": "pending",
+          "to": "sent"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": [
+            "pending",
+            "sent"
+          ],
+          "to": "answered"
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": [
+            "pending",
+            "sent"
+          ],
+          "to": "expired"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "final": true,
+          "from": [
+            "pending",
+            "sent"
+          ],
+          "to": "cancelled"
+        }
+      ]
+    },
+    "titleDefault": {
+      "from": [
+        "person"
+      ]
+    },
+    "titleField": "about",
+    "unique": [
+      {
+        "fields": [
+          "person"
+        ],
+        "states": [
+          "pending",
+          "sent"
+        ]
+      }
+    ]
+  },
+  "reviews.review": {
+    "customer": {
+      "field": "person",
+      "read": [
+        "rating",
+        "words",
+        "shownName",
+        "about",
+        "date",
+        "consentWording",
+        "consentAt",
+        "contactMe",
+        "privateFeedback",
+        "state"
+      ],
+      "write": [
+        "rating",
+        "words",
+        "shownName",
+        "contactMe",
+        "privateFeedback",
+        "state"
+      ]
+    },
+    "description": "A Person's rating and words about the business. Shown only when its author agreed and a person approved it, as written.",
+    "fields": {
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "ask": {
+        "label": "Ask",
+        "readOnly": true,
+        "to": "reviews.ask",
+        "type": "relation"
+      },
+      "rating": {
+        "label": "Rating",
+        "max": 5,
+        "min": 1,
+        "required": true,
+        "step": 1,
+        "type": "number"
+      },
+      "words": {
+        "label": "Words",
+        "type": "longText"
+      },
+      "shownName": {
+        "description": "The name the author chose to show with their review.",
+        "label": "Name shown",
+        "type": "text"
+      },
+      "about": {
+        "description": "What the review is about, from the ask.",
+        "label": "About",
+        "readOnly": true,
+        "type": "text"
+      },
+      "date": {
+        "label": "Shown since",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "consentWording": {
+        "description": "The words shown beside the tick when they answered.",
+        "label": "What they agreed to",
+        "readOnly": true,
+        "type": "longText"
+      },
+      "consentAt": {
+        "label": "Agreed",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "contactMe": {
+        "label": "May be contacted",
+        "type": "boolean"
+      },
+      "privateFeedback": {
+        "label": "Private feedback",
+        "restricted": "reviews:feedback",
+        "type": "longText"
+      },
+      "withdrawnReason": {
+        "description": "Set when staff record a withdrawal the author asked for.",
+        "label": "Why it was withdrawn",
+        "readOnly": true,
+        "type": "text"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Not to be shown",
+            "value": "private"
+          },
+          {
+            "label": "May be shown",
+            "value": "consented"
+          },
+          {
+            "label": "Withdrawn",
+            "value": "withdrawn"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "star",
+    "indexes": [
+      [
+        "person"
+      ],
+      [
+        "state"
+      ],
+      [
+        "about"
+      ]
+    ],
+    "label": "Review",
+    "place": {
+      "key": "website",
+      "order": 60
+    },
+    "plural": "Reviews",
+    "public": {
+      "read": [
+        "rating",
+        "words",
+        "shownName",
+        "about",
+        "date",
+        "publishedAt"
+      ],
+      "when": {
+        "field": "state",
+        "in": [
+          "consented"
+        ]
+      }
+    },
+    "publishable": {
+      "content": [
+        "rating",
+        "words",
+        "shownName",
+        "about",
+        "date"
+      ],
+      "date": "date",
+      "publishIn": [
+        "consented"
+      ]
+    },
+    "states": {
+      "field": "state",
+      "initial": "private",
+      "moves": [
+        {
+          "by": [
+            "customer"
+          ],
+          "from": "private",
+          "to": "consented"
+        },
+        {
+          "by": [
+            "customer"
+          ],
+          "from": "consented",
+          "to": "private"
+        },
+        {
+          "by": [
+            "customer"
+          ],
+          "final": true,
+          "from": [
+            "private",
+            "consented"
+          ],
+          "to": "withdrawn"
+        }
+      ]
+    },
+    "titleDefault": {
+      "from": [
+        "person"
+      ]
+    },
+    "titleField": "shownName"
+  },
   "rostering.duty": {
     "byHand": {
       "fields": [
@@ -17070,6 +17958,16 @@
           "event": "event"
         }
       }
+    },
+    "calendarEntry": {
+      "ends": "event.endsAt",
+      "live": [
+        "valid",
+        "used"
+      ],
+      "place": "event.venue",
+      "starts": "event.startsAt",
+      "title": "event.name"
     },
     "customer": {
       "field": "holder",

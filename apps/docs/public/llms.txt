@@ -62,7 +62,7 @@
 - [Deals: operations and tools](https://docs.composableos.dev/packs/deals/tools/)
 - [Equipment: data model](https://docs.composableos.dev/packs/equipment/data-model/)
 - [Equipment: decisions](https://docs.composableos.dev/packs/equipment/decisions/)
-- [Equipment](https://docs.composableos.dev/packs/equipment/): A register of what a business owns and looks after, with tags, suppliers, costs and warranties; faults reported by staff and signed-in members; items taken out of service by any staff member and put back by a manager; members see what is out of order.
+- [Equipment](https://docs.composableos.dev/packs/equipment/): A register of what a business owns and looks after, with tags, suppliers, costs and warranties; services and inspections on fixed dates, each with its record; faults reported by staff and signed-in members; items taken out of service by any staff member and put back by a manager; members see what is out of order.
 - [Equipment: messages](https://docs.composableos.dev/packs/equipment/messages/)
 - [Equipment: permissions and roles](https://docs.composableos.dev/packs/equipment/permissions/)
 - [Equipment: screens](https://docs.composableos.dev/packs/equipment/screens/)
@@ -149,6 +149,14 @@
 - [Programs: screens](https://docs.composableos.dev/packs/programs/screens/)
 - [Programs: settings](https://docs.composableos.dev/packs/programs/settings/)
 - [Programs: operations and tools](https://docs.composableos.dev/packs/programs/tools/)
+- [Reviews: data model](https://docs.composableos.dev/packs/reviews/data-model/)
+- [Reviews: decisions](https://docs.composableos.dev/packs/reviews/decisions/)
+- [Reviews](https://docs.composableos.dev/packs/reviews/): Asks people for a review at the right moment, shows only the reviews their authors agreed to show and a person approved, as written, and keeps what an unhappy customer says privately to the people the business chose. Answering an ask is not built yet.
+- [Reviews: messages](https://docs.composableos.dev/packs/reviews/messages/)
+- [Reviews: permissions and roles](https://docs.composableos.dev/packs/reviews/permissions/)
+- [Reviews: screens](https://docs.composableos.dev/packs/reviews/screens/)
+- [Reviews: settings](https://docs.composableos.dev/packs/reviews/settings/)
+- [Reviews: operations and tools](https://docs.composableos.dev/packs/reviews/tools/)
 - [Rostering: data model](https://docs.composableos.dev/packs/rostering/data-model/)
 - [Rostering: decisions](https://docs.composableos.dev/packs/rostering/decisions/)
 - [Rostering](https://docs.composableos.dev/packs/rostering/): Who works when. Duties that are not classes, their weekly patterns and dated shifts, and the roster of every shift, with offers, takes, time off, checklists, recorded time, leave and pay-period totals.

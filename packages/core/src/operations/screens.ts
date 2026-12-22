@@ -27,6 +27,7 @@ import { toolOperation } from "../extensions/tools.ts";
 import { type AnyOperation, defineOperation } from "../operation.ts";
 import { loadStaffRights, personMayCall, type StaffRights } from "../pack-roles.ts";
 import type { Role } from "../principals.ts";
+import { inProductWords } from "../product.ts";
 import { agreementDeskFind, agreementDeskStart } from "./agreement-desk.ts";
 import { recordCreate, recordUpdate } from "./record.ts";
 
@@ -176,9 +177,11 @@ export function myScreens(
     if (!fingerprint) continue;
     const theirs: MyScreen[] = [];
     try {
-      const manifest = jsonColumn(row.manifest) as ExtensionManifest;
-      // Another manifest under this pack's id contributes nothing.
-      if (screenGateFingerprint(manifest) !== fingerprint) continue;
+      const stored = jsonColumn(row.manifest) as ExtensionManifest;
+      // Another manifest under this pack's id contributes nothing. The fingerprint is of what is
+      // stored; what is read out after is in the product's words (ADR 1400).
+      if (screenGateFingerprint(stored) !== fingerprint) continue;
+      const manifest = inProductWords(stored);
       for (const [key, screen] of Object.entries(manifest.screens ?? {})) {
         if (!mayOpenScreen(manifest, screen, user, rights)) continue;
         if (!(screen.uses ?? []).every((pack) => installed.has(pack))) continue;

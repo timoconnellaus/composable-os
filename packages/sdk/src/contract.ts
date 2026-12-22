@@ -116,6 +116,13 @@ interface FieldBase {
    */
   lockedIn?: readonly string[];
   /**
+   * Words only some staff may read (stage 54, ADR 0811): on a `text` or `longText` field of an
+   * object whose customer reads and writes it, one of this extension's restricted permissions
+   * (`"reviews:feedback"`). The host keeps the value apart from the record, in no view, search or
+   * export; staff read it only from a `humanOnly` tool naming that permission.
+   */
+  restricted?: string;
+  /**
    * Its records move through its values, so a board groups by it (ADR 1051): a lead's status, a
    * person's lifecycle stage. A select, or a relation to one record. A state or stage field needs
    * none; a category is not one.

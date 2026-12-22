@@ -38,7 +38,11 @@ src/
   models.ts            model roles → the registry's defaults (ADR 0009; ai/roles.ts holds
                        the catalogue, Amazon Bedrock's models since stage 71)
   operation.ts         defineOperation, HandlerContext, RecordChange
-  pipeline.ts          invokeOperation (the pipeline)
+  pipeline.ts          invokeOperation (the pipeline): the staff path, start to commit
+  pipeline/            the pipeline's parts: context.ts (what an adapter supplies for a call),
+                       audit.ts (audit rows, redaction, read counts), batch.ts (what both paths
+                       add to a write's batch), dry-run.ts (dry-run contexts, the simulated
+                       write), outside.ts (calls by customers, the public and devices)
   invoke.ts            coreRegistry, invoke(name, input, ctx), CoreInput/CoreOutput types
   gate.ts              presets, floor (APPROVAL_FLOOR), evaluateGate
   filter.ts list.ts    filter JSON → SQL; listInputSchema, runListQuery, selectFields
