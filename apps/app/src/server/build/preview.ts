@@ -18,6 +18,7 @@ import { hostOnlyCookies } from "@composable-os/auth";
 import { type PreviewTicket, previewTicketKey, verifyPreviewTicket } from "@composable-os/core";
 import type { CrmDb } from "@composable-os/db";
 import { isDraftScope } from "@composable-os/db/client-draft";
+import { ownPath } from "../../lib/own-path.ts";
 import { readCookie } from "../support.ts";
 
 /** Where a frame signs in with its ticket. */
@@ -84,8 +85,7 @@ function page(title: string, text: string, status: number): Response {
 
 /** A path on this hostname to go to after signing in: same-origin and absolute, else `/`. */
 function landing(to: string | null): string {
-  if (!to?.startsWith("/") || to.startsWith("//") || to.startsWith("/\\")) return "/";
-  return to;
+  return ownPath(to);
 }
 
 /**

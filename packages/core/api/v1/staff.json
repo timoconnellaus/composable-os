@@ -82705,7 +82705,7 @@
     },
     {
       "name": "places.mine",
-      "description": "The signed-in person's menu in the admin: the places their role sees, in the business's order and words, each with its tabs (a pack screen, a list or a core page, with its route), how they group into the business's slices (the links across the top: each slice's places, its settings link and its packs; the landing place; the places across every slice), and Settings → Your business grouped by the same places. Only what is installed and the person may open is listed. Empty for anyone but a person. Read-only.",
+      "description": "The signed-in person's menu in the admin: the places their role sees, in the business's order and words, each with its tabs (a pack screen, a list or a core page, with its route), how they group into the business's slices (the links across the top: each slice's places, its settings link and its packs; the landing place; the places across every slice), Settings → Your business grouped by the same places, and for an admin the pages of Settings → Platform the product shows. Only what is installed and the person may open is listed. Empty for anyone but a person. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -82940,6 +82940,43 @@
               ],
               "additionalProperties": false
             }
+          },
+          "platform": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "icon": {
+                  "type": "string"
+                },
+                "route": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "description",
+                "icon",
+                "route"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "platformLeftOut": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -82949,7 +82986,9 @@
           "landing",
           "slices",
           "across",
-          "settings"
+          "settings",
+          "platform",
+          "platformLeftOut"
         ],
         "additionalProperties": false
       },
@@ -129672,7 +129711,7 @@
     },
     {
       "name": "x.jobs.visitsToArrange",
-      "description": "What the office still has to book. toMove: booked visits in the next 60 days with nobody on them (their crew was taken off, or is away), soonest first. toArrange: open jobs at a site with no visit booked, on the way, on site or done, oldest first; missed says the last visit was missed, accepted that the customer has accepted the work. At most 200 of each (truncated says when there were more). Read-only. (Extension tool from Jobs 0.1.0.)",
+      "description": "What the office still has to book. toMove: booked visits in the next 60 days with nobody on them (their crew was taken off, or is away), soonest first. toArrange: open jobs at a site with no visit booked, on the way, on site or done, oldest first; missed says the last visit was missed, accepted that the customer has accepted the work. At most 199 of each (truncated says when there were more). Read-only. (Extension tool from Jobs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"

@@ -575,6 +575,26 @@ describe("visits and their crew (AC 2, 3, 4)", () => {
     expect(Number((await live())[0]?.n)).toBe(2);
   });
 
+  it("what is still to book: a job with no visit, and a booked visit nobody is on", async () => {
+    type ToArrange = {
+      toMove: { visitId: string }[];
+      toArrange: { jobId: string; missed: boolean }[];
+    };
+    const list = () => run<ToArrange>("x.jobs.visitsToArrange", {}, staff(member));
+    const job = await newJob("Nothing booked yet");
+    expect((await list()).toArrange.map((j) => j.jobId)).toContain(job.jobId);
+    // Booked with nobody on it: the job leaves the first list and its visit is in the second.
+    const visit = await newVisit(job.jobId, 33, 1);
+    let now = await list();
+    expect(now.toArrange.map((j) => j.jobId)).not.toContain(job.jobId);
+    expect(now.toMove.map((v) => v.visitId)).toContain(visit.visitId);
+    await run("x.jobs.assignCrew", { visitId: visit.visitId, staffId: crewA.id }, staff(member));
+    now = await list();
+    expect(now.toMove.map((v) => v.visitId)).not.toContain(visit.visitId);
+    // A crew account does not schedule.
+    expect((await refusal(run("x.jobs.visitsToArrange", {}, staff(crewD)))).code).toBe("forbidden");
+  });
+
   it("two people putting one person on two overlapping visits at once: exactly one succeeds", async () => {
     const one = await newVisit((await newJob("Race one")).jobId, 5, 1);
     const two = await newVisit((await newJob("Race two")).jobId, 5, 2);
