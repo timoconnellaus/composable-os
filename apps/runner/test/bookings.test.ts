@@ -1172,4 +1172,54 @@ describe("streams", () => {
     // Not a member's.
     expect(await refusal(move(input, as(who)))).toMatchObject({ code: expect.any(String) });
   });
+
+  it("the gym is closed for a day: asked first when someone is booked, the class cancelled, the day says so, and it opens again", async () => {
+    const close = (input: Record<string, unknown>, ctx: InvocationContext = staff()) =>
+      run<Record<string, unknown>>("x.bookings.closeGym", input, ctx);
+    const today = new Date().toISOString().slice(0, 10);
+    // A week ahead, in UTC so the test reads its date plainly.
+    const starts = Date.now() + 7 * DAY;
+    const date = new Date(starts).toISOString().slice(0, 10);
+    const klass = await create(CLASS, {
+      classType,
+      startsAt: new Date(starts).toISOString(),
+      endsAt: new Date(starts + HOUR).toISOString(),
+      timezone: "UTC",
+      places: 10,
+    });
+    const who = await member("Holiday");
+    await pass(who, 5);
+    const booked = await book(who, klass);
+    expect(booked.result).toBe("booked");
+    const input = { from: date, until: date, today, reason: "Floor resurfaced" };
+    const asked = await close(input);
+    expect(asked).toMatchObject({ result: "confirm" });
+    expect((asked.cancelled as { bookings: number }).bookings).toBeGreaterThanOrEqual(1);
+    // Nothing changed yet.
+    expect((await get(CLASS, klass)).values.state).toBe("scheduled");
+    const closed = await close({ ...input, confirm: asked.classes });
+    expect(closed).toMatchObject({ result: "closed" });
+    expect((await get(CLASS, klass)).values.state).toBe("cancelled");
+    expect((await get(BOOKING, booked.bookingId as string)).values.state).toBe("cancelled_by_us");
+    const day = () =>
+      run<{ closed: { id: string; reason: string | null } | null }>(
+        "x.bookings.day",
+        { date, timeZone: "UTC" },
+        staff(),
+      );
+    expect((await day()).closed).toMatchObject({ id: closed.id, reason: "Floor resurfaced" });
+    // Days the wrong way round are refused before anything is asked of the host.
+    expect(await close({ ...input, until: today, from: date })).toEqual({
+      result: "refused",
+      reason: "dates",
+    });
+    // Not a member's.
+    expect(await refusal(close(input, as(who)))).toMatchObject({ code: expect.any(String) });
+    expect(await run("x.bookings.openGym", { closureId: closed.id }, staff())).toEqual({
+      result: "opened",
+    });
+    expect((await day()).closed).toBeNull();
+    // What it cancelled stays cancelled.
+    expect((await get(CLASS, klass)).values.state).toBe("cancelled");
+  });
 });
