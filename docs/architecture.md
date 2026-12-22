@@ -598,7 +598,8 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
 - **Contract**: `defineExtension({ id, version, contractVersion, permissions, objects, fields,
   views, tools, automations })` in `packages/sdk`, with every field type and a typed formula
   language compiled to Postgres (`@composable-os/sdk/formula`). See `packages/sdk/README.md`.
-- **Reconciler** (`packages/core/src/extensions/reconciler.ts`): manifest → ordered DDL over
+- **Reconciler** (`packages/core/src/extensions/reconciler.ts`, its parts by subject in
+  `extensions/reconcile/`): manifest → ordered DDL over
   `x_<ext>_<object>` tables and 1:1 side tables `x_<ext>_<target>`, plus regenerated `rec_*` views,
   dry-run by `extension.check` and applied atomically by `extension.install`.
 - **Registry**: extension objects and fields join the field registry (refreshed per invocation), so

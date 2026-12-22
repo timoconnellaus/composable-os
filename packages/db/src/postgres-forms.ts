@@ -23,6 +23,19 @@ export function jsonColumn<T = any>(value: unknown): T {
   return (typeof value === "string" ? JSON.parse(value) : value) as T;
 }
 
+/**
+ * `jsonColumn`, or `fallback` where the column is null (or was never read) or its text is not
+ * JSON. A stored JSON `null` comes back as null, not the fallback.
+ */
+export function jsonColumnOr<T>(value: unknown, fallback: T): T {
+  if (value === null || value === undefined) return fallback;
+  try {
+    return jsonColumn<T>(value);
+  } catch {
+    return fallback;
+  }
+}
+
 /** A JSON column's value where the column can hold a bare string or number (`core_settings.value`). */
 export function jsonColumnOf<T = unknown>(_db: CrmDb | AnyKysely, value: unknown): T {
   return value as T;

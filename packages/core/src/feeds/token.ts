@@ -9,7 +9,9 @@
 // base64url (43 characters), shown once to the person who makes it, stored only as its SHA-256,
 // so nothing the host keeps (the database, the audit log, a tool run, a notice) can give it back.
 
-import { base64url, sha256Hex } from "../digest.ts";
+import { base64url, sameInConstantTime, sha256Hex } from "../digest.ts";
+
+export { sameInConstantTime };
 
 /** A token as written in the address: 32 bytes, base64url, no padding. */
 export const FEED_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
@@ -38,14 +40,6 @@ export function newFeedToken(): string {
 /** SHA-256 of the token, lowercase hex: all the host keeps of it. */
 export function feedTokenHash(token: string): Promise<string> {
   return sha256Hex(token);
-}
-
-/** Two strings of the same length compared in time that does not depend on where they differ. */
-export function sameInConstantTime(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
 }
 
 /**

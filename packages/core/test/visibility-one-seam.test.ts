@@ -328,7 +328,7 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "stock/moves.ts": [7, WHY.write],
   // Whether an object gaining or losing `stock` has any record or counter (ADR 0680, the review
   // of #370): one row at most, read by the reconcile that would change it.
-  "extensions/reconciler.ts": [1, WHY.write],
+  "extensions/reconcile/data.ts": [1, WHY.write],
   // Stage 44 step 3 (ADR 0644): honouring a late payment reads the order's lines for their points.
   "orders/late.ts": [3, WHY.host],
   // ADR 0560: a record an order moves, read as the host (its values, a twin of it for its Person, who a buyer may point at, members' unpaid holds, unsettled guest holds, a Person in the Trash; ADR 0694: whether a payment taken another way moves one).

@@ -927,16 +927,19 @@ export const draft = defineTool({
       filter: { field: "publishState", op: "eq", value: "published" },
       limit: 50,
     });
+    // The brief's own number ("in 3 parts") stands unless the model reads another: a model that
+    // cannot tell answers nothing, and that is not a reason to forget what the brief says.
     let sectionsWanted = 3;
+    const said = /\b(\d{1,2})\s+(?:parts|sections|modules)\b/i.exec(input.brief);
+    if (said) sectionsWanted = Math.min(12, Math.max(1, Number(said[1])));
     try {
       const read = await ctx.ai.extract(input.brief, {
         sections: "How many parts or sections the course has, a whole number from 1 to 12",
       });
-      const n = Number(read.sections);
+      const n = read.sections == null || read.sections === "" ? Number.NaN : Number(read.sections);
       if (Number.isInteger(n) && n >= 1 && n <= 12) sectionsWanted = n;
     } catch {
-      const m = /\b(\d{1,2})\s+(?:parts|sections|modules)\b/i.exec(input.brief);
-      if (m) sectionsWanted = Math.min(12, Math.max(1, Number(m[1])));
+      // No AI in this deployment: the brief's own number, or three.
     }
     const brief = wordsOf(input.brief);
     const score = (r: RecordShape) =>

@@ -17,6 +17,7 @@ import { documentBytes } from "@composable-os/sdk";
 import { CompiledQuery, sql } from "kysely";
 import { clearPublishedTextWrite, publishedTextWrites } from "../content/published-text.ts";
 import { type FieldDiff, valuesEqual } from "../diff.ts";
+import { sha256Hex } from "../digest.ts";
 import { ConflictError, ValidationError } from "../errors.ts";
 import type { ObjectDefinition, PublishableDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -66,11 +67,7 @@ export async function draftFingerprint(
   record: RecordValues,
 ): Promise<string> {
   const content = object.publishable.content.map((f) => [f, record.values[f] ?? null]);
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(JSON.stringify(content)),
-  );
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return sha256Hex(JSON.stringify(content));
 }
 
 /**
