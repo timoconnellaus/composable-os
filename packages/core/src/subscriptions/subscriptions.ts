@@ -32,9 +32,9 @@ import { taxCodeOf } from "../orders/tax.ts";
 import { holdsPermission, placedAs } from "../principals.ts";
 import { callerOf } from "../records/transitions.ts";
 import { coolingOffDaysNow, coolOffOpen } from "./cooling-off.ts";
-import { noticeWeeksNow } from "./notice.ts";
 import { refuseWithoutBoth } from "./erase.ts";
 import { loadSubscriptionRow, type SubscriptionRow } from "./events.ts";
+import { noticeWeeksNow } from "./notice.ts";
 import { holdOfferStatements, prepareOfferTake } from "./offers.ts";
 import {
   decideTrial,

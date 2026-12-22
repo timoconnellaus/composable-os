@@ -645,7 +645,9 @@ export function checkObjectSellable(
     const notice = sellable.recurring.notice;
     if (notice) {
       const settings = m.settings ?? {};
-      const setting = Object.hasOwn(settings, notice.setting) ? settings[notice.setting] : undefined;
+      const setting = Object.hasOwn(settings, notice.setting)
+        ? settings[notice.setting]
+        : undefined;
       const at = `${path}.recurring.notice.setting`;
       if (setting?.type !== "number") {
         contract(at, `"${notice.setting}" must be a number setting of ${m.id}`);

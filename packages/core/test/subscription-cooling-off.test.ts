@@ -26,14 +26,14 @@ import {
   coolingOffWindow,
   memoryEventSink,
   newId,
+  nextPeriod,
+  noticeEnd,
   type PaymentsEvent,
   type ProviderInvoice,
   type ProviderSubscription,
   recordPaymentEvent,
   runCoolOffSweep,
   runRefundsDue,
-  nextPeriod,
-  noticeEnd,
 } from "../src/index.ts";
 
 import { meterDatabase, rawSql } from "./database.ts";
