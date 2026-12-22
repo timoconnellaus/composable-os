@@ -1827,6 +1827,16 @@ are one tab, as packs naming the same role key add parts to one role (ADR 0990).
 and labels the keys; with none, a tab is labelled by its key's words (`RECORD_TAB_KEYS`).
 _Avoid_: tab id, tab name (the label is the preset's or the client's word)
 
+**Today part**
+A pack screen shown inside Today's page (ADR 1410): today's classes above the day's numbers,
+today's checklists at the end. A screen suggests it (`onToday: { lead, order }` on its
+declaration; never a record screen), as it suggests a place; a product's menu that mentions the
+screen decides instead. The host adds the suggested screens a person may open to the tab holding
+Today's page (`places.mine`), the leading ones first, and the app draws that tab's parts and names
+no pack.
+_Avoid_: Today screen (every screen opened today), widget, section (Today's own sections are the
+numbers, tasks and what waits)
+
 **Today item**
 One number on the owner's Today (stage 60, ADR 0870): a key, a label, a value for the business's
 local day, a comparison, whether it needs attention, and what a tap opens. A **host item**

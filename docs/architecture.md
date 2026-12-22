@@ -777,7 +777,10 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   `screens.mine`'s check, a list by `record.list` on its object, a core page by the operation its
   page reads with (`CORE_PAGE_GATES`; People also by `person.find`, for a role that finds people
   by name), and a pack role is given no list (its small shell has no record pages, stage 79 step
-  12); a dropped tab leaves no trace and an empty place is dropped. What the preset does not mention goes where it suggests (the preset's place of that
+  12); a dropped tab leaves no trace and an empty place is dropped. Today's page is built the
+  same way (ADR 1410): a screen its pack suggests as a part of Today (`onToday`) joins the tab
+  holding Today's page, the leading ones first, unless the preset mentions the screen; the page
+  draws that tab's parts and names no pack. What the preset does not mention goes where it suggests (the preset's place of that
   key or the one it absorbs it into, else a place of that key after the preset's); core's pages
   suggest neutral keys too, so with no preset the menu is one place per suggested key (Today,
   Inbox, People, Organisations first; Payments, Reports, Settings last). It also returns
@@ -4164,7 +4167,7 @@ for its contract files, its roles file (which lists each pack's parts with `need
 
 **Screens in the admin** (stage 47, [ADR 0660](adr/0660-pack-screens-in-the-admin.md)): a shipped
 pack declares its staff screens (`screens` in its manifest: label, web block and export, the
-`place` it suggests, the tools in `opens` that gate it, and `record` for a tab on a record page);
+`place` it suggests, `onToday` when it is a part of Today's page (ADR 1410), the tools in `opens` that gate it, and `record` for a tab on a record page);
 a runtime extension declaring any is refused. `apps/app/screens-plugin.ts` reads every pack's declaration at build
 time and emits `virtual:cos-screens`, one lazy chunk per screen (a missing block or export fails
 the build; the server's build holds none), so the admin's source names no pack. The core read
