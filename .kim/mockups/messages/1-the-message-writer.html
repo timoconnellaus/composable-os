@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en" data-brand="Gym" class="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Messages 1. The message writer, click-through</title>
+<meta name="kim-frame" content="1280x800">
+<link rel="stylesheet" href="../shared/css/a4536ab9586388bb.css">
+<link rel="stylesheet" href="../shared/css/a58bb3260c40fd39.css">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="message-writer.css">
+<link rel="stylesheet" href="pages.css">
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="base.js"></script>
+<script src="message-writer.js"></script>
+<script src="gym.js"></script>
+<script>
+// The message writer by itself, in the gym's Inbox: every conversation by text on the left, the
+// one that is open on the right. Also a saved message being written, with a test sent to yourself.
+const S = App.S;
+const ORDER = ["aroha", "kirra", "leila", "jessica", "ben", "hannah", "grace"];
+function reset(o = {}) {
+  Object.assign(S, { screen: "inbox", chats: GYM.chats(), open: "aroha", inChat: false, only: "All", me: GYM.me, now: "9:02 am", toast: null, tested: false, savedAt: 0, savedName: "", ...o });
+  S.chats.sample = { person: { name: "Aroha Ngata" }, msgs: [], draft: "", details: GYM.details({ name: "Aroha Ngata" }), saved: [] };
+}
+const last = (c) => [...c.msgs].reverse().find((m) => !m.note);
+function row(key) {
+  const c = S.chats[key];
+  const m = last(c);
+  const words = m ? (m.kind === "hand" ? "You: " : "") + m.text.replace(/^Ironbark Strength: /, "").replace(/ Reply STOP to stop$/, "") : "No texts yet";
+  return `<button type="button" class="mi-row" aria-current="${S.open === key}" data-do="openChat" data-arg="${key}" data-name="${P.esc(c.person.name)}">${P.avatar(MW.initials(c.person.name))}<span class="mi-two"><span class="mi-name">${P.esc(c.person.name)}</span><span class="mi-last">${P.esc(words)}</span></span><span class="mi-when">${m ? P.esc(m.day === "Today" ? m.time : m.day) : ""}${c.unread ? '<i class="mi-dot" aria-label="Needs a reply"></i>' : ""}</span></button>`;
+}
+function inbox() {
+  const keys = ORDER.filter((k) => S.only === "All" || S.chats[k].unread);
+  const waiting = ORDER.filter((k) => S.chats[k].unread).length;
+  return `<div class="mi-wrap">${P.header({ title: "Inbox", count: waiting || null, actions: P.btn("Saved messages", { icon: "bookmark", do: "toSaved" }) })}<div class="mi-split" data-in="${S.inChat}"><div class="mi-list" data-name="conversations"><div class="mi-filter">${P.toggle("All", { on: S.only === "All", do: "only", arg: "All" })}${P.toggle("Needs a reply", { on: S.only !== "All", do: "only", arg: "Needs a reply", n: waiting })}</div>${keys.map(row).join("")}</div><div class="mi-chat">${MW.chat(S.open, { back: "toRows" })}</div></div></div>`;
+}
+function savedPage() {
+  const list = GYM.saved();
+  const c = S.chats.sample;
+  const k = MW.count(MW.asSent(c));
+  return `<div class="mi-wrap">${P.header({ title: "Saved messages", count: list.length, back: "Inbox", backDo: "toInbox", actions: P.btn("New saved message", { variant: "default", do: "pickSaved", arg: "-1" }) })}<div class="c-page"><div class="c-split"><div class="c-section"><div class="c-list">${list.map((s, i) => `<div class="c-row mi-saved-row" aria-current="${S.savedAt === i}" data-do="pickSaved" data-arg="${i}" data-name="${P.esc(s.name)}"><span class="c-two"><span class="c-name">${P.esc(s.name)}</span><span>${P.esc(s.text)}</span></span></div>`).join("")}</div></div><div class="c-section">${P.field("Name", P.input({ bind: "savedName", id: "saved-name" }), { id: "saved-name" })}<div role="group" class="c-stack"><label class="c-small c-strong" for="saved-text">Message</label><div class="mw-alone">${MW.writer("sample", { id: "saved-text", send: "", label: "Message", placeholder: "Write the message" })}</div></div>${c.draft.trim() ? `<h2 class="c-h2" style="margin-top:0.5rem">As Aroha gets it</h2><div class="mi-sample">${MW.thread(c, { draft: true })}</div><div class="c-bar">${P.btn(S.tested ? "Test sent to you" : "Send a test to me", { size: "sm", icon: "smartphone", do: "test", disabled: S.tested, name: "send a test" })}<span class="c-grow"></span>${P.btn("Save", { variant: "default", size: "sm", do: "saveSaved" })}</div>` : ""}</div></div></div></div>`;
+}
+App.view = () => GYM.shell(S.screen === "saved" ? "Inbox" : "Inbox", S.screen === "saved" ? savedPage() : inbox()) + (S.toast ? P.toast(S.toast) : "");
+Object.assign(App.actions, {
+  place(where) { if (where === "inbox") S.screen = "inbox"; },
+  openChat(key) { S.open = key; S.inChat = true; S.chats[key].seen = true; MW.focus = window.innerWidth > 767 ? key : null; },
+  toRows() { S.inChat = false; },
+  only(v) { S.only = v; },
+  sent(key) { S.chats[key].unread = false; },
+  toSaved() { S.screen = "saved"; App.actions.pickSaved("0"); },
+  toInbox() { S.screen = "inbox"; },
+  pickSaved(i) { const s = GYM.saved()[+i]; S.savedAt = +i; S.savedName = s?.name ?? ""; S.chats.sample.draft = s?.text ?? ""; S.tested = false; },
+  test() { S.tested = true; S.toast = { title: "Test sent to 0491 570 100", desc: "It reads as Aroha would get it." }; },
+  saveSaved() { S.toast = { title: "Saved" }; },
+});
+App.title = "Messages 1. The message writer";
+App.jumps = [
+  { id: "chat", label: "A chat with history", start: () => reset() },
+  { id: "first", label: "A first text", start: () => reset({ open: "hannah", inChat: true }) },
+  { id: "stopped", label: "Asked for no texts", start: () => reset({ open: "grace", inChat: true }) },
+  { id: "saved", label: "A saved message", start: () => { reset(); App.actions.toSaved(); } },
+];
+App.start();
+</script>
+</body>
+</html>

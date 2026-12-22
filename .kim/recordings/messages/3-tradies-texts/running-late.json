@@ -1,0 +1,39 @@
+{
+  "name": "Running late",
+  "description": "On the technician's phone the text to the customer is written ready under the texts she has already had; it goes with one press and her answer comes back.",
+  "size": "phone",
+  "before": [
+    {
+      "click": "css:[data-jump='late']"
+    }
+  ],
+  "steps": [
+    {
+      "wait": 5000
+    },
+    {
+      "click": "css:[data-name='send']",
+      "pause": 6500
+    }
+  ],
+  "video": {
+    "seconds": 15.6,
+    "w": 500,
+    "h": 1080,
+    "recordedAt": "2026-12-22T01:10:32.333Z",
+    "flow": "49859960b8870f397c73b18dfa409bad37c723c89fd384013e8627b88211bf46",
+    "files": {
+      "mockups/messages/3-tradies-texts.html": "d7a90146aa90fedfe5059940e0d43708cbe80618342b12d3963862dce0647308",
+      "mockups/messages/base.css": "87634929423f969b1463cce4ebb4f5f91907a9339ed21673ae19e55fa54469d8",
+      "mockups/messages/base.js": "fa022a85d58e96895408770b8a18a9dddb54bed651b03e877d83888e89387347",
+      "mockups/messages/kit.js": "7a84cd78fbf00818160866090e0c24ae9ecd659eb9ee13e326c0bbbabbbabc7d",
+      "mockups/messages/message-writer.css": "79937777b3a0b82e0e667695a6693a1c8d99f6db1bdd0a5f40a9d25e8665516d",
+      "mockups/messages/message-writer.js": "e9c5950569e4b4a0c3ab08b8d49ed44aa391076394c4402820a0c50783a6f336",
+      "mockups/messages/pages.css": "b585c0fba3dc4a954b96a587372b384200a7bdd2a0d7fecf60706368c475c768",
+      "mockups/messages/trade.js": "70ec8a462dc30ca0475a90c65645075b70029e38476b097bd2edd9f5af3b0dd1",
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729"
+    }
+  }
+}

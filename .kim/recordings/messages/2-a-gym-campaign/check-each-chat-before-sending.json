@@ -1,0 +1,50 @@
+{
+  "name": "Check each chat before sending",
+  "description": "The check lists who is mid-conversation with the gym. Dana opens Leila's chat, sees she is already booked that morning, leaves her out, sends to six, and opens the first reply.",
+  "before": [
+    {
+      "click": "css:[data-jump='check']"
+    }
+  ],
+  "steps": [
+    {
+      "wait": 4000
+    },
+    {
+      "click": "css:[data-name='Leila Haddad']",
+      "pause": 4500
+    },
+    {
+      "click": "css:[data-name='leave out']",
+      "pause": 2500
+    },
+    {
+      "click": "css:[data-name='send']",
+      "pause": 4000
+    },
+    {
+      "click": "css:[data-name='Hannah Weiss']",
+      "pause": 4500
+    }
+  ],
+  "video": {
+    "seconds": 25.7,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-22T01:07:34.173Z",
+    "flow": "d4654d0f5b6b3f643b3f9c5af8e48c1b6789dce8c2d4f60d55c4f33fa667445d",
+    "files": {
+      "mockups/messages/2-a-gym-campaign.html": "288621962c02b47a68cecaa763347c19d08df871fabf5171180a724e6a0e39af",
+      "mockups/messages/base.css": "87634929423f969b1463cce4ebb4f5f91907a9339ed21673ae19e55fa54469d8",
+      "mockups/messages/base.js": "fa022a85d58e96895408770b8a18a9dddb54bed651b03e877d83888e89387347",
+      "mockups/messages/gym.js": "6f2f6d7659d7a15cc0e996b023ea52ec1f31826506fd9b0060209ea929f57eea",
+      "mockups/messages/kit.js": "7a84cd78fbf00818160866090e0c24ae9ecd659eb9ee13e326c0bbbabbbabc7d",
+      "mockups/messages/message-writer.css": "79937777b3a0b82e0e667695a6693a1c8d99f6db1bdd0a5f40a9d25e8665516d",
+      "mockups/messages/message-writer.js": "e9c5950569e4b4a0c3ab08b8d49ed44aa391076394c4402820a0c50783a6f336",
+      "mockups/messages/pages.css": "b585c0fba3dc4a954b96a587372b384200a7bdd2a0d7fecf60706368c475c768",
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729"
+    }
+  }
+}

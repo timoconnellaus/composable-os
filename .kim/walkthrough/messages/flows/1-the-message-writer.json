@@ -1,0 +1,71 @@
+[
+  {
+    "name": "A chat with history",
+    "description": "Aroha's whole conversation is above the box: automatic texts, a campaign, her replies and Dana's own. Dana answers her with an emoji and it lands at the end.",
+    "steps": [
+      { "wait": 3500 },
+      { "click": "css:[data-name='Kirra Thompson']", "pause": 3000 },
+      { "click": "css:[data-name='Aroha Ngata']", "pause": 2000 },
+      { "type": "Of course! What's her name? I'll book you both in", "into": "css:#mw-aroha", "pause": 1500 },
+      { "click": "css:[data-name='emoji']", "pause": 1800 },
+      { "click": "css:.mw-emoji button[aria-label='💪']", "pause": 2000 },
+      { "click": "css:[data-name='send']", "pause": 4000 }
+    ]
+  },
+  {
+    "name": "A first text",
+    "description": "Hannah has no texts yet. Dana starts from a saved message, sees it with Hannah's details filled in, and sends it.",
+    "steps": [
+      { "wait": 2000 },
+      { "click": "css:[data-name='Hannah Weiss']", "pause": 2500 },
+      { "click": "css:[data-name='saved messages']", "pause": 2500 },
+      { "click": "css:.mw-saved .c-opt:nth-child(1)", "pause": 4000 },
+      { "click": "css:[data-name='send']", "pause": 4000 }
+    ]
+  },
+  {
+    "name": "What an emoji costs",
+    "description": "A long text fits in one until an emoji is added; the count says it is now two texts and offers to take the emoji out.",
+    "steps": [
+      { "wait": 1500 },
+      { "type": "Of course! What's her name? I'll book you both into the beginners block. It runs Mondays at 6 pm for four weeks", "into": "css:#mw-aroha", "pause": 3000 },
+      { "click": "css:[data-name='emoji']", "pause": 1500 },
+      { "click": "css:.mw-emoji button[aria-label='🎉']", "pause": 4500 },
+      { "click": "Take it out", "pause": 3500 }
+    ]
+  },
+  {
+    "name": "Add a detail",
+    "description": "Dana puts Kirra's next class into a text from the list of details, and sees it filled in before sending.",
+    "before": [{ "click": "css:[data-name='Kirra Thompson']" }],
+    "steps": [
+      { "wait": 1500 },
+      { "type": "Twice a week is $38 a week, Kirra. Want to try one more class first? There's ", "into": "css:#mw-kirra", "pause": 1500 },
+      { "click": "css:[data-name='add a detail']", "pause": 2500 },
+      { "click": "css:.mw-list .c-opt:nth-of-type(2)", "pause": 4000 },
+      { "click": "css:[data-name='send']", "pause": 3500 }
+    ]
+  },
+  {
+    "name": "A saved message and a test",
+    "description": "A saved message is written once with details in it, shown as Aroha would get it, and tested on Dana's own phone.",
+    "before": [{ "click": "css:[data-jump='saved']" }],
+    "steps": [
+      { "wait": 3000 },
+      { "click": "css:[data-name='Trial follow-up']", "pause": 3500 },
+      { "click": "css:[data-name='send a test']", "pause": 4000 }
+    ]
+  },
+  {
+    "name": "A chat on the phone",
+    "description": "The same Inbox and chat at phone width: open Aroha, answer her, and go back to the list.",
+    "size": "phone",
+    "steps": [
+      { "wait": 2500 },
+      { "click": "css:[data-name='Aroha Ngata']", "pause": 3500 },
+      { "type": "Of course! What's her name?", "into": "css:#mw-aroha", "pause": 1500 },
+      { "click": "css:[data-name='send']", "pause": 3000 },
+      { "click": "css:.mw-back", "pause": 3000 }
+    ]
+  }
+]
