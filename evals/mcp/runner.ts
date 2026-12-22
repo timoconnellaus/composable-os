@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // The stage 2 MCP eval (docs/stages/02-mcp.md, criterion 11): drives an MCP client model against a
 // locally running deployment over MCP through the 20 tasks in tasks.ts and writes a pass/fail
-// report to reports/. The model is reached over an OpenAI-compatible chat-completions endpoint,
-// Workers AI by default. Runs with Node's built-in TypeScript type stripping (Node >= 24):
+// report to reports/. The model is Amazon Bedrock's by default (the host's model roles), or any
+// OpenAI-compatible chat-completions endpoint. Runs with Node's built-in TypeScript type stripping
+// (Node >= 24):
 //
-//   CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_API_TOKEN=… node evals/mcp/runner.ts --base-url http://localhost:5173
-//   node evals/mcp/runner.ts --only create-person,merge --model @cf/openai/gpt-oss-120b --max-turns 20
+//   AWS_ACCESS_KEY_ID=… AWS_SECRET_ACCESS_KEY=… node evals/mcp/runner.ts --base-url http://localhost:5173
+//   node evals/mcp/runner.ts --only create-person,merge --model amazon.nova-pro-v1:0 --max-turns 20
 //
 // See README.md for setting up the deployment.
 import { dirname, join } from "node:path";
@@ -22,7 +23,7 @@ import {
 import { loadEvalEnvFile } from "./lib/env-file.ts";
 import { type HarnessDeps, runTask, todayUtc } from "./lib/harness.ts";
 import { openMcpSession } from "./lib/mcp.ts";
-import { chatCompletionsModel, isFatalModelError, type ModelParams } from "./lib/model.ts";
+import { isFatalModelError, type ModelParams, modelClient } from "./lib/model.ts";
 import { authorize, type EvalUser, signIn } from "./lib/oauth.ts";
 import { type Report, summaryLine, type TaskResult, writeReport } from "./lib/report.ts";
 import { tasks } from "./tasks.ts";
@@ -99,7 +100,7 @@ async function main(): Promise<number> {
         await authorize(options.baseUrl, cookie, clientName),
         clientName,
       ),
-    model: chatCompletionsModel(provider),
+    model: modelClient(provider),
     modelId: options.model,
     params: options.params,
     maxTurns: options.maxTurns,

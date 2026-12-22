@@ -4,8 +4,10 @@
 // as its bookkeeping row (criterion 8). The pgvector cases need a server with pgvector (the
 // `pgvector/pgvector:pg17` image, scripts/postgres.mjs); on one without it, migration 1760 makes
 // no table and they are skipped, saying so.
-import { CompiledQuery } from "kysely";
-import { beforeEach, describe, expect, it } from "vitest";
+import { createPostgresCrmDb, createPostgresPool } from "@composable-os/db/postgres";
+import { env } from "@composable-os/db/testing/env";
+import { CompiledQuery, sql } from "kysely";
+import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import {
   type ActingUser,
   drainAllEmbeddings,
@@ -21,6 +23,7 @@ import {
 } from "../src/index.ts";
 import { rawSql, secondDatabase } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
+import { schema } from "./postgres/schema.ts";
 
 /** Whether this server has pgvector, so migration 1760 made core_vectors (asked once). */
 let pgvector: Promise<boolean> | undefined;
@@ -153,6 +156,81 @@ describe("pgvector", () => {
     },
     true,
   );
+
+  // Issue #923: on the HNSW index, pgvector 0.8 reads ef_search (40) candidates and then filters
+  // them unless its iterative scan is on. Half the rows are one object and all of them nearer
+  // than the other half, so the planner takes the index, and a filter to the other object found
+  // none of its rows among the 40.
+  //
+  // pgvector 1.0 (the pgvector/pgvector:pg17 image CI runs) turns the iterative scan on by
+  // default, and there the search fills its page with the store's setting removed. So this test's
+  // own sessions start with the server's default turned off, as on 0.8 (the box's): the page is
+  // then filled only by the setting the store's query asks for, and the test says so first, by
+  // reading the same page without it and finding it short.
+  it("fills a filtered query from the index when the nearest rows are another object's", async () => {
+    await rawSql.run("DELETE FROM core_vectors");
+    const url = new URL(env.HYPERDRIVE.connectionString);
+    url.searchParams.set("options", "-c hnsw.iterative_scan=off");
+    const offPool = createPostgresPool(url.href, { max: 2 });
+    onTestFinished(() => offPool.end());
+    const off = createPostgresCrmDb({ connection: offPool, schema });
+    expect((await offPool.query("SHOW hnsw.iterative_scan")).rows).toEqual([
+      { "hnsw.iterative_scan": "off" },
+    ]);
+    const store = pgvectorStore(off);
+    let seed = 923;
+    const random = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648 - 0.5;
+    };
+    const rows = 2000;
+    const vectors = Array.from({ length: rows }, () =>
+      Array.from({ length: VECTOR_DIMENSIONS }, () => Math.round(random() * 1e4) / 1e4),
+    );
+    const target = vectors[0] ?? [];
+    const cos = (v: number[]) => {
+      let dot = 0;
+      let a = 0;
+      let b = 0;
+      v.forEach((x, i) => {
+        const y = target[i] ?? 0;
+        dot += x * y;
+        a += x * x;
+        b += y * y;
+      });
+      return dot / Math.sqrt(a * b);
+    };
+    const nearest = vectors
+      .map((v, i) => ({ i, score: cos(v) }))
+      .sort((x, y) => y.score - x.score)
+      .map(({ i }) => i);
+    const near = new Set(nearest.slice(0, rows / 2));
+    const entries = vectors.map((v, i) =>
+      entry(`v${i}`, near.has(i) ? "person" : "organisation", v),
+    );
+    for (let at = 0; at < entries.length; at += 200) {
+      await store.upsert(entries.slice(at, at + 200));
+    }
+    await rawSql.run("ANALYZE core_vectors");
+    const plan = await rawSql.all<{ "QUERY PLAN": string }>(
+      "EXPLAIN SELECT vector_id FROM core_vectors WHERE object_type IN ('organisation') ORDER BY embedding <=> (SELECT embedding FROM core_vectors WHERE vector_id = 'person:v0'), vector_id LIMIT 10",
+    );
+    expect(plan.map((line) => line["QUERY PLAN"]).join("\n")).toContain("core_vectors_embedding");
+
+    // The store's search as it was before the fix, with no setting of its own: a short page here.
+    const unset = await sql<{ vector_id: string }>`SELECT vector_id FROM core_vectors
+        WHERE object_type IN ('organisation')
+        ORDER BY embedding <=> CAST(${`[${target.join(",")}]`} AS vector), vector_id
+        LIMIT 10`.execute(off.query);
+    expect(unset.rows.length).toBeLessThan(10);
+
+    const found = await store.query(target, { topK: 10, objects: ["organisation"] });
+    expect(found).toHaveLength(10);
+    expect(found.every((m) => m.object === "organisation")).toBe(true);
+    const scores = found.map((m) => m.score);
+    expect(scores).toEqual([...scores].sort((x, y) => y - x));
+    await rawSql.run("DELETE FROM core_vectors");
+  });
 
   it("keeps two clients' vectors in their own schemas: a query for one never returns the other's", async () => {
     const other = secondDatabase("other-client");

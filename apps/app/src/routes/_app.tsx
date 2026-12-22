@@ -213,7 +213,9 @@ function AssistantButton() {
       size="sm"
       className="relative"
       onClick={() => assistant.toggle()}
-      aria-label={unread ? `Ask AI, ${unread} unread` : "Ask AI"}
+      // The name holds the words shown, the shortcut too, so a person who says what they see is
+      // understood (WCAG 2.5.3).
+      aria-label={unread ? `Ask AI ⌘J, ${unread} unread` : "Ask AI ⌘J"}
       aria-expanded={assistant.open}
       aria-controls={assistant.open ? PANEL_ID : undefined}
       aria-keyshortcuts="Meta+J Control+J"

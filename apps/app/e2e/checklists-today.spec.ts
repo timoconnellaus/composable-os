@@ -120,4 +120,10 @@ test("the owner sets a checklist's days, a member ticks today's off, and the own
   const row = page.locator("[data-history-run]").filter({ hasText: name });
   await expect(row).toHaveAttribute("data-state", "done");
   await expect(row).toContainText(`by ${who}`);
+  // Its button says what it does now: Open, then Close once the day is open below.
+  await row.getByRole("button", { name: `Open ${name} on` }).click();
+  await expect(row.getByRole("button", { name: `Close ${name} on` })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
 });

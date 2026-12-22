@@ -693,12 +693,15 @@ class SchemaUnits {
     this.#lock = options.testing?.withoutLock ? [] : [{ sql: LOCK, parameters: [this.#schema] }];
   }
 
-  /** A read: one statement in a READ ONLY transaction with the path set. */
-  async read(statement: Statement): Promise<QueryResult> {
+  /**
+   * A read: one statement in a READ ONLY transaction with the path set, after any
+   * transaction-local settings the read asks for (`readWithSettings`).
+   */
+  async read(statement: Statement, settings: readonly Statement[] = []): Promise<QueryResult> {
     const [result] = await runUnit(
       this.#connection,
       this.#schema,
-      [this.#settings],
+      [this.#settings, ...settings],
       [statement],
       READ_START,
     );
@@ -906,6 +909,27 @@ export function createPostgresCrmDb(options: PostgresCrmDbOptions): CrmDb {
       },
       size: () => units.size(),
       readOnly: () => twin,
+      // A read, so the read-only twin runs it too: the unit is READ ONLY either way.
+      async readWithSettings<R>(
+        settings: Readonly<Record<string, string>>,
+        compiled: CompiledQuery,
+      ): Promise<R[]> {
+        const names = Object.keys(settings);
+        const calls = names.map((_, i) => `set_config($${2 * i + 1}, $${2 * i + 2}, true)`);
+        const prologue: Statement[] = names.length
+          ? [
+              {
+                sql: `SELECT ${calls.join(", ")}`,
+                parameters: names.flatMap((name) => [name, settings[name] ?? ""]),
+              },
+            ]
+          : [];
+        const result = await units.read(
+          { sql: placeholdersOf(compiled.sql), parameters: compiled.parameters },
+          prologue,
+        );
+        return (result.rows ?? []) as R[];
+      },
     };
     places.set(query, place).set(handle, place);
     return reaches(handle, identity);
