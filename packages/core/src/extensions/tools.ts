@@ -30,7 +30,7 @@ function schemaFrom(json: Record<string, unknown>, fallback: z.ZodType): z.ZodTy
 
 const cache = new Map<string, AnyOperation>();
 
-/** The audit summary's own keys (pipeline.ts): a tool's `redactResult` never hides them. */
+/** The audit summary's own keys (pipeline/audit.ts): a tool's `redactResult` never hides them. */
 const AUDIT_SUMMARY_KEYS: readonly string[] = ["id", "count", "records"];
 
 /** The operation for one tool of an installed manifest. */
