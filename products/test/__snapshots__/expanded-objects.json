@@ -12297,6 +12297,13 @@
         "readOnly": true,
         "type": "date"
       },
+      "startingFrom": {
+        "description": "The gym's day it was first taken to be started: a later try gives the program from the same day, so it is the same program given, not a second.",
+        "internal": true,
+        "label": "Started from",
+        "readOnly": true,
+        "type": "date"
+      },
       "waitingName": {
         "description": "The date's name (Competition), or the other program's title.",
         "label": "Waiting for (name)",

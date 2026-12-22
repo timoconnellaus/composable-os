@@ -280,6 +280,7 @@ A published version of a program given to a person or to a class type from a sta
 | `assignedByName` | `text` | Assigned by |   |   |   |
 | `waitingOn` | `select` | Waiting for |   | one of `own`, `finish`, `gym`; read-only |   |
 | `claimedOn` | `date` | Being started on |   | read-only | The gym's day a run took this entry to start it; tried again from the next. |
+| `startingFrom` | `date` | Started from |   | read-only | The gym's day it was first taken to be started: a later try gives the program from the same day, so it is the same program given, not a second. |
 | `waitingName` | `text` | Waiting for (name) |   | read-only | The date's name (Competition), or the other program's title. |
 | `coach` | `user` | Coach |   | a person's to change | Who looks after this client on it. With the coach role, they see and log this person's training while it is active, and no one else's. A person chooses it: anyone else's change waits for a person. |
 

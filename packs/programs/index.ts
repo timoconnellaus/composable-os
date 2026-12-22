@@ -619,6 +619,15 @@ export default defineExtension({
           description:
             "The gym's day a run took this entry to start it; tried again from the next.",
         },
+        startingFrom: {
+          type: "date",
+          label: "Started from",
+          readOnly: true,
+          internal: true,
+          description:
+            "The gym's day it was first taken to be started: a later try gives the program from " +
+            "the same day, so it is the same program given, not a second.",
+        },
         waitingName: {
           type: "text",
           label: "Waiting for (name)",

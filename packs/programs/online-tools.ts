@@ -233,7 +233,7 @@ export const onlineStartWaiting = defineTool({
       if (!programId || !personId) continue;
       if (text(entry.values.state) === "starting") {
         // Taken by a run today: that run's, or one that stopped part-way. They go on waiting,
-        // and from the next day it is taken again (giving the program twice gives it once).
+        // and from the next day it is taken again, from the day it was first taken.
         if ((text(entry.values.claimedOn) ?? today) >= today) {
           waiting += 1;
           continue;
@@ -268,6 +268,9 @@ export const onlineStartWaiting = defineTool({
         waiting += 1;
         continue;
       }
+      // The day it was first taken: a try after a run that stopped gives the program from the
+      // same day, so what that run gave is found (x.programs.assign answers with it), not doubled.
+      const from = text(entry.values.startingFrom) ?? today;
       // Taken from the state it was read in: of two runs that both read it waiting (a date kept,
       // the automation that follows it, the Online screen opening), one takes it and the other
       // leaves this person to that run. It is not ended until they have the program, so a run
@@ -277,7 +280,7 @@ export const onlineStartWaiting = defineTool({
           object: ASSIGNMENT,
           id: entry.id,
           from: "waiting",
-          values: { state: "starting", claimedOn: today },
+          values: { state: "starting", claimedOn: today, startingFrom: from },
         });
       } catch (error) {
         if (!(error instanceof OpsCallError) || error.code !== "conflict") throw error;
@@ -286,7 +289,7 @@ export const onlineStartWaiting = defineTool({
       // Then they are given the program as anyone is. The pack's own tool, called as code: a tool
       // does not call its pack's tools as operations.
       try {
-        const out = await assign.handler({ programId, personId, startDate: today }, ctx);
+        const out = await assign.handler({ programId, personId, startDate: from }, ctx);
         started.push({ assignmentId: out.assignmentId, personId, startDate: out.startDate });
       } catch (error) {
         // Not given (the program unpublished since, a person removed): they wait as they did,

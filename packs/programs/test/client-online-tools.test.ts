@@ -301,6 +301,42 @@ describe("starting the people who waited, when two runs meet or one cannot be gi
     expect(rows(host, "programs.session")).toHaveLength(4);
   });
 
+  it("a run that stopped after giving the program: the next day's try finds it, and gives no second", async () => {
+    const host = hostWith();
+    // The program starts the day they get it, once a date of theirs is known.
+    const peak = host.records.get("programs.program")?.get("rec_peak") as { id: string };
+    host.records.get("programs.program")?.set("rec_peak", {
+      ...peak,
+      startRule: { n: 0, unit: "days", side: "after", from: "own", own: "Competition" },
+    });
+    at("2026-12-07");
+    await waitingFor(host);
+    host.records.set(
+      "programs.keydate",
+      new Map([
+        ["rec_kd", { id: "rec_kd", person: "per_ada", name: "Competition", date: "2026-12-01" }],
+      ]),
+    );
+    const first = await run<{ started: { assignmentId: string }[] }>(
+      host,
+      "onlineStartWaiting",
+      {},
+    );
+    expect(first.started).toHaveLength(1);
+    const sessions = rows(host, "programs.session").length;
+    // As the run leaves it when it stops before ending the entry that waited.
+    const entry = rows(host, "programs.assignment").find((a) => a.state === "cancelled") as {
+      id: string;
+    };
+    host.records.get("programs.assignment")?.set(entry.id, { ...entry, state: "starting" });
+
+    at("2026-12-08");
+    const next = await run<{ started: { assignmentId: string }[] }>(host, "onlineStartWaiting", {});
+    expect(next.started.map((s) => s.assignmentId)).toEqual([first.started[0]?.assignmentId]);
+    expect(live(host).map((a) => a.state)).toEqual(["active"]);
+    expect(rows(host, "programs.session")).toHaveLength(sessions);
+  });
+
   it("onlineList offers the dates the programs' rules name, never a name on a person's date", async () => {
     const host = hostWith();
     at("2026-12-07");
