@@ -10,6 +10,7 @@ import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
 import { assertNotInUse } from "../records/document-rules.ts";
 import { assertMayChangeGatedStages } from "../records/host-facts.ts";
+import { queueStillInState } from "../records/still-in-state.ts";
 import { assertTrashLeavesState } from "../records/trash-states.ts";
 import { guardStatement } from "../recurring/bookkeeping.ts";
 import { claimedOn, seriesChanged } from "../recurring/index.ts";
@@ -60,6 +61,8 @@ export async function assertFollowerRestorable(
     .where("record_id", "=", parentId)
     .executeTakeFirst();
   ctx.write(guardStatement("unmoved", parent.name, parentId, Number(history?.n ?? 0)));
+  // And a move of the parent that committed between its read above and that count.
+  if (row) queueStillInState(ctx, parent, parentId, parentState);
 }
 
 /** Moves a record to Trash as the host (a series' record no longer in its rule, ADR 0500). */

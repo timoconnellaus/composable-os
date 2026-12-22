@@ -57,7 +57,7 @@
     "skin": "web",
     "width": 1248,
     "height": 723,
-    "fingerprint": "08458d58669262cd"
+    "fingerprint": "5720d3806f20be4e"
   },
   "bookings-staff-timetable": {
     "skin": "web",
@@ -543,7 +543,7 @@
     "skin": "web",
     "width": 1248,
     "height": 723,
-    "fingerprint": "2e0ee8e13e6d9a42"
+    "fingerprint": "be93a332cf0ea107"
   },
   "programs-session": {
     "skin": "web",
@@ -711,25 +711,25 @@
     "skin": "web",
     "width": 1024,
     "height": 925,
-    "fingerprint": "836a774c84fabeca"
+    "fingerprint": "700a02615e90da2c"
   },
   "signage-slides": {
     "skin": "web",
     "width": 1024,
     "height": 656,
-    "fingerprint": "b8f43b457b302a8b"
+    "fingerprint": "26a725d3a4b608f5"
   },
   "signage-tv": {
     "skin": "web",
     "width": 1280,
     "height": 730,
-    "fingerprint": "7cab6ea6ab907ed9"
+    "fingerprint": "4556569c69cf7136"
   },
   "signage-views": {
     "skin": "web",
     "width": 1264,
     "height": 1073,
-    "fingerprint": "ab9c10d6c10c10a3"
+    "fingerprint": "a4a60b3cde816c08"
   },
   "stockkeeping-native-my-stock": {
     "skin": "native",
@@ -1221,7 +1221,7 @@
     "skin": "web",
     "width": 1248,
     "height": 723,
-    "fingerprint": "ea64fdf144d2ef2c"
+    "fingerprint": "4c21242785b52253"
   },
   "ui-week": {
     "skin": "web",

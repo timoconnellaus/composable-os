@@ -118,7 +118,7 @@ GROUP BY co.id, co.name ORDER BY came DESC, coach LIMIT 20`,
       type: "line",
       title: "Late cancels and no-shows by month",
       description: "Per month of the class.",
-      sql: `SELECT to_char(c.starts_at, 'YYYY-MM') AS month,
+      sql: `SELECT to_char(timezone(:zone, c.starts_at), 'YYYY-MM') AS month,
   sum(CASE WHEN b.state = 'late_cancelled' THEN 1 ELSE 0 END) AS late_cancels,
   sum(CASE WHEN b.state = 'no_show' THEN 1 ELSE 0 END) AS no_shows
 FROM rec_x_bookings_booking b JOIN rec_x_bookings_class c ON c.id = b.class

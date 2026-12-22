@@ -395,7 +395,8 @@ A published version of a program given to a person or to a class type from a sta
       "sameSession",
       "inTurn",
       "waitingOn",
-      "waitingName"
+      "waitingName",
+      "assignedByName"
     ],
     "write": []
   },

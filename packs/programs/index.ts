@@ -709,6 +709,8 @@ export default defineExtension({
           "inTurn",
           "waitingOn",
           "waitingName",
+          // Who gave them the program: `today` names them on a day with nothing planned.
+          "assignedByName",
         ],
         write: [],
       },

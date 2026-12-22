@@ -53,6 +53,8 @@ export const leadsDashboard: DashboardDeclaration = {
       type: "kpi",
       title: "Converted this month",
       description: "Leads converted into deals since the start of this month.",
+      // `convertedAt` is a date, the business's own calendar day (not an instant), and `:today`
+      // is the business's day: compared as dates, never through `timezone(:zone, …)`.
       sql: `SELECT count(*) AS value,
   to_char(date_trunc('month', CAST(:today AS date)), 'YYYY-MM-DD') AS month_start
 FROM rec_x_leads_lead l
@@ -137,10 +139,10 @@ WHERE l.status = 'converted' AND l.converted_at >= date_trunc('month', CAST(:tod
       id: "per-week",
       type: "line",
       title: "Leads created per week",
-      sql: `SELECT to_char(date_trunc('week', l.created_at), 'YYYY-MM-DD') AS week, count(*) AS leads
+      sql: `SELECT to_char(date_trunc('week', timezone(:zone, l.created_at)), 'YYYY-MM-DD') AS week, count(*) AS leads
 FROM rec_x_leads_lead l
 WHERE l.created_at >= :created_from AND l.created_at < :created_to AND (:owner IS NULL OR l.owner = :owner)
-GROUP BY date_trunc('week', l.created_at) ORDER BY week`,
+GROUP BY date_trunc('week', timezone(:zone, l.created_at)) ORDER BY week`,
       mapping: { x: "week", y: "leads" },
       layout: { w: 6, h: 3 },
     },
