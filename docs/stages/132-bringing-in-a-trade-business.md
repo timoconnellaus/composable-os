@@ -265,7 +265,7 @@ Plan, not agreed (2026-12-23). Each build step changes its own line here (CONTRI
 in parallel).
 
 - **Step 1** — not built — needs: this plan agreed
-- **Step 2** — built — PR #PRNUM — The folder's reader and checker
+- **Step 2** — built — PR #1055 — The folder's reader and checker
   (`packages/create-composable-os/src/jobs-import/`: `format.ts` reads and checks the six files,
   `disk.ts` reads them off the disk), the made-up folder and a test for every refusal
   (`test/jobs-import.test.ts`). No command yet, no host call, no ADR, no migration. Beyond the
