@@ -99,6 +99,7 @@ The reasons are written elsewhere; read them, do not copy them here.
 - [ADR 1160](../../docs/adr/1160-a-product-holds-its-whole-composition.md): a product holds its whole composition.
 - [`docs/domains/trades.md`](../../docs/domains/trades.md): the trades write-up, agreed 2026-12-03.
 - [ADR 1380](../../docs/adr/1380-a-trades-settings-and-price-list-in-jobs.md): a trade's settings and price list in Jobs.
+- [ADR 1382](../../docs/adr/1382-how-a-job-is-priced-and-urgent.md): how a job is priced (call-out then by the hour, fixed price, quote first), and urgent.
 - [Stage 104](../../docs/stages/104-tradies-first-version.md): the first version, its 18 steps and what each reuses.
 
 ## Known gaps

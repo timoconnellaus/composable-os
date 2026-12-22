@@ -330,6 +330,22 @@ Reversible choices, made by the builder. A product choice that is the owner's is
   has a pick and a switch and no typed amount. A typed amount is a change to the shared part, for
   the owner's review of the screen.
 
+- **A job's way to price decides how it is charged** (ADR 1382). Call-out then by the hour is
+  time and materials; a fixed price and a quote are fixed price. The way is not changed once the
+  customer has accepted the job.
+- **A call-out is a labour line, and a fixed price an estimate line**, each written once for a job
+  by `priceJob`. A business with no call-out fee set gets no line. A fixed price given for one
+  job does not change the price list.
+- **Saying how a job is priced is for anyone who manages jobs; writing and reading the price is
+  for those who see prices.** An office member without prices picks "Fixed price" and someone who
+  sees prices writes the line. If the office should always write it, `priceJob` moves to
+  everyone who manages jobs, and they then see that one price.
+- **Out of hours is ticked on the job.** It is not worked out from the booked time, because a job
+  is priced before it is booked and Jobs keeps no list of public holidays.
+- **The call-out's included minutes cover the job once**, not each visit.
+- **Urgent changes the order of a list and nothing else**: no price, no text and no alert follows
+  from it.
+
 ## Acceptance criteria
 
 Written for each step when it is started, in its Status bullet's words and its tests.
@@ -338,7 +354,7 @@ Written for each step when it is started, in its Status bullet's words and its t
 
 - **Step 1** — in progress — branch `timoconnellaus/tradies-build` — The trade's settings. Built: the settings (`packs/jobs/settings.ts`), the price list's fields on a visit type (`pricing`, `doneBy`), the fixed price record (`jobs.price`) and its tab on a type of work, the trades and their starter lists as data (`packs/jobs/trades.ts`), the client's reads (`packs/jobs/client/settings.ts`, the settings, rates and fixed price hooks). Tests: `packs/jobs/test/trades.test.ts`. Not built: the Jobs settings page, which waits for a product's words
 
-- **Step 2** — not built — needs: step 1 — Ways to price, and urgent
+- **Step 2** — in progress — branch `cloud/j1-job-pricing` — Ways to price, and urgent. Built (ADR 1382): the job's `pricing`, `workType`, `outOfHours` and `urgent`; `enquire` taking them; `setPricing`, `priceJob` and `jobPrice`; the sums (`packs/jobs/pricing.ts`); urgent first in the work orders list's groups and on the crew's day (`myVisits`). Tests: `packs/jobs/test/pricing.test.ts`. Not built: the screens that show it (the new job form's Price and Urgent, a row's price words, Urgent on the schedule and the phone), and urgent first on the general board and tables, which sort by one field
 
 - **Step 3** — not built — needs: step 2, the side panel and the name part on main — Work orders
 

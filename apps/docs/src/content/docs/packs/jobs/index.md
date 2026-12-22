@@ -62,6 +62,16 @@ roster as everyone's shifts.
 - **Type of work**: a visit type, read as a row of the price list: its usual length, how it is
   priced (**call-out, then by the hour**, a **fixed price** or **quote first**) and who does it
   where it takes a licence. It holds no price, because a crew account reads visit types.
+- **How a job is priced**: a job says its type of work and how it is priced, which starts as the
+  type's own way and the office changes on one job (`setPricing`) until the customer accepts. The
+  way decides how the job is charged: call-out then by the hour is time and materials, a fixed
+  price and a quote are fixed price. `priceJob` writes the starting price as one draft line: the
+  business's call-out fee as a labour line that says what it includes (the out-of-hours fee for a
+  job **out of hours**), or the type of work's fixed price as an estimate line. A quoted job gets
+  no line, since its quote carries the price. `jobPrice` says what the job comes to so far. Every
+  sum is in the pack (`packs/jobs/pricing.ts`); no screen does one (ADR 1382).
+- **Urgent**: a switch on a job. An urgent job is first in its group in the lists of jobs, and its
+  visits say so on the crew's day.
 - **Fixed price** (`jobs.price`): the price of a type of work charged at a fixed price, one for
   each visit type. A crew account does not read it.
 - **Trade**: what the business does (plumbing and gas, electrical, painting and the rest), chosen

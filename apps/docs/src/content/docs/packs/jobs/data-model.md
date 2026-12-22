@@ -123,6 +123,10 @@ A piece of work for a customer, or an internal project, moving through the stage
 | `stage` | `relation` | Stage |   | to `jobs.stage` | Defaults to the pipeline's first stage. What a stage requires applies on entering it. |
 | `status` | `select` | Status |   | one of `open`, `won`, `lost`; read-only | Open, won or lost: the type of the job's stage. |
 | `billing` | `select` | Charged | yes | one of `fixed`, `time_and_materials`; default `"fixed"` | Fixed price: the accepted estimate plus approved variations, with time and materials as cost only. Time and materials: the labour and materials used. |
+| `pricing` | `select` | Priced by |   | one of `callout`, `fixed`, `quote`; read-only | The call-out fee then the hourly rate, the type of work's fixed price, or a quote first. Starts as the type of work's own way; the office changes it on one job with setPricing. |
+| `workType` | `relation` | Type of work |   | to `jobs.visittype`; read-only | What the job is, from the price list: it gives the way the job is priced and, at a fixed price, the price. Set by enquire and setPricing. |
+| `outOfHours` | `boolean` | Out of hours |   | read-only | The work is done out of hours: its call-out is the out-of-hours one where the business has out-of-hours prices. Set by enquire and setPricing. |
+| `urgent` | `boolean` | Urgent |   | default `false` | First in its group in every list of jobs, and marked for the crew. The office sets it when the job is taken or at any time after. |
 | `defaultRate` | `relation` | Default rate |   | to `jobs.rate` | The charge-out rate its labour is priced at unless changed. |
 | `owner` | `user` | Owner |   |   |   |
 | `description` | `longText` | Description |   |   |   |
@@ -144,6 +148,7 @@ A piece of work for a customer, or an internal project, moving through the stage
 - `site` → `jobs.site`
 - `pipeline` → `jobs.pipeline`
 - `stage` → `jobs.stage`
+- `workType` → `jobs.visittype`
 - `defaultRate` → `jobs.rate`
 
 ### Behaviour declarations
