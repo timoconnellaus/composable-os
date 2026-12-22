@@ -30,7 +30,11 @@ const SITES = [
   site("s3", "7 Quarry Street"),
   site("s4", "9 Orchard Way"),
 ];
-const ORGS = [org("o1", "Riverbend Realty"), org("o2", "Ashgrove Property"), org("o3", "A supplier")];
+const ORGS = [
+  org("o1", "Riverbend Realty"),
+  org("o2", "Ashgrove Property"),
+  org("o3", "A supplier"),
+];
 const JOBS = [
   job("j1", "s1", "o1"),
   job("j2", "s1", "o1", "won"),
@@ -67,14 +71,14 @@ describe("a property's work orders", () => {
   });
 
   it("takes the agency of the most recently changed work order", () => {
-    const [moved] = propertiesOf([SITES[0]], [job("new", "s1", "o2"), job("old", "s1", "o1")]);
-    expect(moved.agency).toBe("o2");
+    const moved = propertiesOf(SITES.slice(0, 1), [job("new", "s1", "o2"), job("old", "s1", "o1")]);
+    expect(moved[0]?.agency).toBe("o2");
   });
 
   it("writes the address on one line and leaves it empty when the site has none", () => {
     const listed = propertiesOf(SITES, []);
-    expect(listed[0].address).toBe("3/41 Harbour Road, Northside");
-    expect(listed[2].address).toBe("");
+    expect(listed[0]?.address).toBe("3/41 Harbour Road, Northside");
+    expect(listed[2]?.address).toBe("");
   });
 });
 

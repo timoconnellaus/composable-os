@@ -259,9 +259,12 @@ describe("hooks", () => {
       "useFixedPrices",
       "useJobStages",
       "useJobSummary",
+      "useJobsAtSites",
       "useOpenJobs",
       "useOrders",
+      "useOrganisations",
       "useRates",
+      "useSites",
       "useVisitTypes",
       "useVisits",
     ]);
