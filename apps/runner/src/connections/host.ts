@@ -749,6 +749,11 @@ export class ConnectionHost {
       resourceTitle: record.title,
       builtInHostMail: isBuiltInHostMail(this.#env, meta),
       apply: (facetKey, action, stoppable) => this.applyOutbound(facetKey, action, stoppable),
+      appliedRef: async (facetKey, action) => {
+        const bound = await this.#record(facetKey);
+        const gatekeeper = this.#parts.gatekeeper(bound.vendor);
+        return (await gatekeeper.appliedRef?.(this.#resourceContext(bound), action)) ?? null;
+      },
       reject: async (facetKey, action) => {
         await this.rejectOutbound(facetKey, action);
       },

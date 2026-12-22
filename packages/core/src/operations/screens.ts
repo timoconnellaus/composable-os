@@ -44,6 +44,13 @@ const screenOut = z.object({
    * when a screen named a section of its own; read `place`.
    */
   nav: z.object({ group: z.string(), order: z.number().int() }).nullable(),
+  /**
+   * The screen is suggested as a part of Today's page (ADR 1410): above the day's numbers
+   * (`lead`) or after what waits for the person, and its position among the packs' parts there.
+   * Null: it is no part of Today unless the product's menu puts it there (`places.mine` says
+   * which parts Today has for this person).
+   */
+  onToday: z.object({ lead: z.boolean(), order: z.number().int() }).nullable(),
   /** The screen's page in the admin: `/s/<pack>/<key>`. */
   route: z.string(),
   /** A record screen: the object whose record page shows it as a tab, and the prop it is given. */
@@ -108,7 +115,8 @@ export const screensMine = defineOperation({
   name: "screens.mine",
   description:
     "The staff screens of the installed packs the signed-in person may open in the admin: each " +
-    "one's pack, key, label, the place it is suggested for, its route, the object whose " +
+    "one's pack, key, label, the place it is suggested for, whether it is suggested as a part " +
+    "of Today's page, its route, the object whose " +
     "record page shows it as a tab, and the object whose records it is the page of. A screen is " +
     "listed only when the person could call every tool that gates it. Empty for anyone but a person. Read-only.",
   input: z.object({}),
@@ -154,6 +162,7 @@ export function myScreens(
       key,
       label: screen.label,
       ...placed(screen.place),
+      onToday: null,
       route: screenRoute(CORE_SCREEN_PACK, key),
       record: null,
       writes: [],
@@ -175,6 +184,9 @@ export function myScreens(
           key,
           label: screen.label,
           ...placed(screen.place),
+          onToday: screen.onToday
+            ? { lead: screen.onToday.lead === true, order: screen.onToday.order ?? 100 }
+            : null,
           route: screenRoute(row.id, key),
           record: screen.record ? { object: screen.record.object, as: screen.record.as } : null,
           writes: [...(screen.writes ?? [])],

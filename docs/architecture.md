@@ -781,7 +781,10 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   `screens.mine`'s check, a list by `record.list` on its object, a core page by the operation its
   page reads with (`CORE_PAGE_GATES`; People also by `person.find`, for a role that finds people
   by name), and a pack role is given no list (its small shell has no record pages, stage 79 step
-  12); a dropped tab leaves no trace and an empty place is dropped. What the preset does not mention goes where it suggests (the preset's place of that
+  12); a dropped tab leaves no trace and an empty place is dropped. Today's page is built the
+  same way (ADR 1410): a screen its pack suggests as a part of Today (`onToday`) joins the tab
+  holding Today's page, the leading ones first, unless the preset mentions the screen; the page
+  draws that tab's parts and names no pack. What the preset does not mention goes where it suggests (the preset's place of that
   key or the one it absorbs it into, else a place of that key after the preset's); core's pages
   suggest neutral keys too, so with no preset the menu is one place per suggested key (Today,
   Inbox, People, Organisations first; Payments, Reports, Settings last). It also returns
@@ -1093,9 +1096,12 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   73 step 8, in place of the vendored Workers). The vendored inbound `gatekeeper-email` is a module
   too (step 6), on SES receiving.
   The **accounting contract** (stage 61, ADR 0880) and its fake books went with
-  `gatekeeper-accounting` in stage 73 step 9 (decision 29): core's accounting sync (its settings,
-  mapping and outbox, ADRs 0881 and 0882) stays, dormant, since no gatekeeper implements
-  `accounting` and so no books can be chosen. The **booking-system contract** (stage 65, ADR 0920)
+  `gatekeeper-accounting` in stage 73 step 9 (decision 29) and came back for the trades product
+  (ADR 1660): `packages/gatekeeper-accounting` is a library (the contract's types, input checks,
+  `applyWrite`, the fake books, the conformance suite) and the connections process serves it
+  (`modules/accounting.ts`, `accountingGatekeeper`). The fake books (`accounting-fake`) are the
+  only system, offered with the fake provider, so a released host still has no books to choose.
+  The **booking-system contract** (stage 65, ADR 0920)
   stays as `packages/booking-system`, a library and no longer a gatekeeper: the session's types and
   input checks, the **file source** (`file-source.ts`), which serves the contract from files a
   business exported (people with their memberships and passes; optionally the timetable) with
@@ -4079,8 +4085,12 @@ never sends one from before the start date, and runs the daily pass from 02:00 i
 organisation's zone after the sends; at most 25 sends and 25 look-ups a run. References are unique
 per set of books; a change of books skips the old books' unsent entries. A person's details travel
 only in an entry's `detail`, which an erase can clear on a sent entry. A person approves each day (`accounting.approveDay`) until
-fourteen are approved, and retries or skips an entry (`accounting.post.retry`, `.skip`). Summaries,
-documents and the screens are later steps.
+fourteen are approved, and retries or skips an entry (`accounting.post.retry`, `.skip`). Step 6's
+documents are built from the document event log before each run's sends (`accounting/documents.ts`,
+ADR 1660): an invoice issued queues its customer's contact and the invoice under it, and a
+payment, a reversal, a credit note and its refund their own entries after their document, each
+event counted once (`core_accounting_item`). Summaries, matching a contact the books already
+hold, paid in the books and the screens are later steps.
 
 Two reasons this is the centre of the design. Extension tools cannot run several writes as one
 transaction, so anything that must be atomic (take the last place and create the order) has to be
@@ -4161,7 +4171,7 @@ for its contract files, its roles file (which lists each pack's parts with `need
 
 **Screens in the admin** (stage 47, [ADR 0660](adr/0660-pack-screens-in-the-admin.md)): a shipped
 pack declares its staff screens (`screens` in its manifest: label, web block and export, the
-`place` it suggests, the tools in `opens` that gate it, and `record` for a tab on a record page);
+`place` it suggests, `onToday` when it is a part of Today's page (ADR 1410), the tools in `opens` that gate it, and `record` for a tab on a record page);
 a runtime extension declaring any is refused. `apps/app/screens-plugin.ts` reads every pack's declaration at build
 time and emits `virtual:cos-screens`, one lazy chunk per screen (a missing block or export fails
 the build; the server's build holds none), so the admin's source names no pack. The core read
