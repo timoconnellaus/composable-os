@@ -83,6 +83,18 @@ Read these before writing. They are the source of truth; this skill only gives t
    "<boolean key>" }`) on an object customers must not read, and `paths` for values a list,
    filter or dashboard needs as columns. See Programs: `packs/programs/layout.ts`. What people
    record (one row per set) stays records.
+   A rule about the document's content that its schema cannot say (it depends on another field of
+   the record, or holds only when the record is published) is a **`rules`** entry on the field,
+   checked by the host (ADR 1340), never a check in a tool or a screen alone: `{ key, at: "<a def of
+   the schema>", absent: "<key>" | notEmpty: "<list key>", when?: { field: "<select>", in: [...] },
+   on: "write" | "publish", message }`. Programs' `LAYOUT_RULES`: a class program's set has no
+   `load` (on write, when `kind` is class), and a block's `items` are not empty (at publish). A
+   `ref` the record it names must not be deleted while a live working copy names it declares
+   `refuseDelete: true` (a live record's current published version holds it too, and so does a
+   version the records `publishable.pinnedBy` names still run: Programs' assignments, by
+   `program`, `programVersion` and a live `state`); the object it names may declare `replacedBy: "<a relation to itself>"`,
+   which your code sets before the delete, so a restored version that names the deleted record
+   names its replacement (Programs' phase).
 
    **Take an archetype when the object has a familiar shape** (ADR 1140, stage 89). An archetype
    is an SDK function returning the parts of an object of one shape, already right: its fields,
@@ -207,7 +219,9 @@ Read these before writing. They are the source of truth; this skill only gives t
    `narrow` when one field's choices depend on another and `set` for what says how it was made.
    Never the state, a field the host or a move fills, or a code. An object made only by the host
    or a tool declares none and has no New button. When a tool must make it (it spends, holds or
-   checks who is free), back the form with it: `tool: { name, input, made }` (ADR 1052). A list
+   checks who is free), back the form with it: `tool: { name, input, made }` (ADR 1052). A record on
+   chosen weekdays at a time asks them as rows, one per time, with `times: { weekdays, time,
+   length }`, and each row makes a record. A list
    shows only the view types its object declares (ADR 1051): `calendar: { date, end? }` for a
    record that is about a time (a class, an event, a shift), `board: true` on a select its records
    move through (a status, a stage; never a category), an `image` field for a gallery. A state or
@@ -574,6 +588,12 @@ extension declares it; it never implements it. Each behaviour the platform has i
   not buying: a customer buys only what they may read as their own or as the public. Only a pack
   or the org's own extension may declare it. See Ticketing: `objects.event.customerVia`,
   `objects.tickettype.customerVia`, and the `myTickets` tool.
+- **`readWith`** on a field you add to another extension's object (`fields`): customers read it
+  with that object's own `signedIn` or `customerVia`, on exactly the records it opens (ADR 0402,
+  amended 2026-12-22), `readWith: ["signedIn"]`. Never on your own objects' fields (list those in
+  your declarations), and never the public's. The other object's `signedIn` may open records'
+  identity alone (`read: []`) for your field to join. A reviewed change: only a pack or the org's
+  own extension may declare it. See Programs: `fields["bookings.series"].sessionNumber`.
 - **A `timezone` field** (ADR 0460) for a record whose days belong to a place (an event in
   another country): an IANA name (`Asia/Bangkok`), refused when it is not one; left empty on a
   new record it is the deployment's zone. Keep instants in `datetime` fields (UTC) and the zone

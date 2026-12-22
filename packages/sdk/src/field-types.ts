@@ -43,6 +43,10 @@ export const FIELD_TYPES = [
   // by its name in the admin. Left empty on a new record, the host fills in the business's
   // country when one is set (ADR 0023, amended 2026-12-01).
   "country",
+  // A record file (ADR 0834, amended 2026-12-16): the id (`fil_…`) of a photo or PDF a person
+  // uploaded (POST /api/files), which the host attaches to the record when the value is written.
+  // Its readers are exactly the record's; it goes with the record.
+  "file",
 ] as const;
 export type FieldTypeName = (typeof FIELD_TYPES)[number];
 
@@ -82,6 +86,7 @@ export function formulaTypeOf(
     case "richText":
     case "image":
     case "video":
+    case "file":
       return null;
   }
 }
@@ -117,6 +122,7 @@ export const LOSSLESS_TYPE_CHANGES: Readonly<Record<FieldTypeName, readonly Fiel
   video: [],
   checklist: [],
   country: ["text", "longText"],
+  file: [],
 };
 
 export function isLosslessChange(from: FieldTypeName, to: FieldTypeName): boolean {

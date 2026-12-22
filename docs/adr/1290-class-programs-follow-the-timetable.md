@@ -61,3 +61,14 @@ That ties the program to the timetable, and the two don't match how a gym works:
   weeks. It now reads the session each series runs, rather than dated sessions.
 - Bookings does not depend on Programs: the series field is Programs' own and is absent when
   Programs is not installed.
+
+## Amended 2026-12-22 (issue #909)
+
+Decision 5 holds for a member too. A member reads, of a class they booked, the weekly class that
+made it, and of that weekly class its session number alone (ADR 0402 amended 2026-12-22; the
+owner rejected copying the number onto each class). `classToday` for a member answers the session
+of each class they booked that day, or of the class (`classId`) or weekly class (`seriesId`) named;
+no booked class, no session (before: every session of the week). Staff and the screen answer as
+before, and may name a class by `classId` too. Programs reads `bookings.class` for this; Bookings'
+coach limit on a class is on changes alone (`only: "changes"`), so the shared coach role's check
+(ADR 0990) now refuses another part's writes of it, not its reads.

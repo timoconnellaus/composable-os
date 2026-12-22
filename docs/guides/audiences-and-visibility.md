@@ -33,7 +33,10 @@ Every read of a record takes its source from one place, `packages/core/src/visib
 ([ADR 0410](../adr/0410-the-seams-first-door-as-built.md)). Staff get the plain view. A customer
 gets only their own rows and only the columns the object lists. The public get only what an
 object declares public. Objects say so with declarations such as `customer`, `public`,
-`customerVia` and `access`, listed with the [behaviours](/reference/behaviours/).
+`customerVia` and `access`, listed with the [behaviours](/reference/behaviours/). A field one pack
+adds to another pack's object is read by customers only when it says `readWith`: the other object's
+`signedIn` or `customerVia`, on exactly the records that declaration opens (Programs' session
+number on Bookings' weekly class).
 
 ## A customer's call
 

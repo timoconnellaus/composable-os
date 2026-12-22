@@ -200,7 +200,9 @@ gatekeepers.
   update that would break a runtime extension; history in `core_update_runs`; an update needs the admin's confirmation that the database
   provider's backup was taken, and a rollback after migrations that it was restored.
 - **Setup wizard** ([ADR 0167](adr/0167-first-run-setup-wizard.md)): `/setup` on the first admin
-  visit; `setup.*` and `sample.*` operations.
+  visit; `setup.*` and `sample.*` operations. A product's `setupRequires` (the Gym's `["timezone"]`,
+  ADR 0167 amended 2026-12-22) is what must be chosen before it closes: `setup.status` names what
+  is not yet (`needs`), `setup.finish` is refused until then and the wizard offers no Skip.
 - **Demo data** (`packages/demo-data`, the framework; `products/<id>/demo/`, a product's dataset;
   `packages/core/src/operations/demo.ts`): a dataset is a product's demo, listed in the build's
   catalogue's `demos` (stage 92 Part A), keyed by the product's id (the demo gym, `gym`; stage 91 Part G), a list of
@@ -1690,7 +1692,8 @@ packages/
                        deployment contract's reader and its JSON Schema (stage 70)
   create-composable-os/ `cos` (published as @composable-os/cli): the client-repo commands (create, init,
                        deploy, upgrade, add, diff) and the installer: cos install, upgrade / rollback / status,
-                       and cos ext check / test in a checkout
+                       and cos ext check / test in a checkout; cos review (stage 105), the review
+                       comments as an MCP client acting as an agent, and its Claude Code hooks
   gatekeeper-configurator-ui/ the configurator authoring API (vendored from cloudflare-os, see
                        UPSTREAMS.md)
   gatekeeper-<name>/   gatekeepers' provider code, each a module of the connections process
@@ -2682,7 +2685,13 @@ of the same extension that declares a customer) points to through `field`, whate
 (a ticket's event after it ended): `WHERE id IN (SELECT <field> FROM rec_<from> WHERE <customer> =
 :me)`. Beside `public` or `signedIn` the customer reads both, a column only one lists empty on the
 other's records. `my.list` and `my.get` read it. Buying reads `buyableSource`, the scope without
-it: reading is not buying. The seam also adds `currency` (the deployment's) beside a sellable
+it: reading is not buying. **`readWith`** (ADR 0402 amended 2026-12-22, issue #909): a field one
+extension adds to another's object (`fields`) names that object's `signedIn` or `customerVia` it
+is read with, and the registry (`buildRegistry`, `packages/core/src/extensions/schema.ts`) adds it
+to that declaration's `read`, so it is read on exactly the records the declaration opens. A
+`signedIn` may have an empty `read`, a record's identity alone, for such fields to join (Bookings'
+weekly class, which Programs' session number joins). A runtime extension cannot declare it
+(`outside_audience`). The seam also adds `currency` (the deployment's) beside a sellable
 object's records, and `me.get` returns the account's verified sign-in address (`signInEmail`).
 
 **For a dependant** ([ADR 0540](adr/0540-the-family-link.md), `packages/core/src/visibility/guardians.ts`,
@@ -2718,6 +2727,11 @@ may be granted (`FIXED_ROLE_CORE_GRANTS`, ADR 0600 amended).
 **Time zones** ([ADR 0460](adr/0460-time-zones-on-records.md)). A `timezone` field type (an IANA
 name the runtime knows; the deployment's zone when left empty on create), and date-relative
 triggers that count days in a record's own zone (`zoneField`), scanned hourly by cos-runner's cron.
+The organisation's own zone (`org_timezone`, UTC when none was chosen) is read alone by
+`settings.timezone` (`{ timezone, chosen }`), open to every staff account, a pack role's included,
+and to customers ([ADR 0402](adr/0402-staff-and-customers.md), amended 2026-12-22): the business's
+day for whoever asks (the Programs pack's tools count "today" in it for staff, coaches, members and
+the wall screens). `settings.get` stays staff only.
 A `country` field type and the checked `region` and `postcode` formats of a text field
 ([ADR 0023, note of 2026-12-01](adr/0023-extension-contract.md)): codes and formats are checked in
 the host (`packages/core/src/fields/places.ts`), the business's country fills an empty country on
@@ -2732,6 +2746,18 @@ a fault is refused with its path, a size limit is checked first, refs must name 
 Declared paths are read-only columns of the `rec_*` view. `private` object nodes are removed at the
 seam from what customers and the public read, and `holders` nodes (or keys) from what they read
 without access to the record (stage 42, ADR 0477).
+A field's `rules` ([ADR 1340](adr/1340-rules-on-a-documents-content-and-refs-that-refuse-a-delete.md),
+`packages/sdk/src/document-rules.ts`, `packages/core/src/records/document-rules.ts`) are checks of
+its content the host runs itself: each over every value of one of the schema's definitions, a key
+that must be absent or a list that must not be empty, on every create and update that writes the
+document or the field its `when` names, or only at `record.publish` and `record.schedulePublish`
+(which check every rule). A refusal is `invalid_input` with `reason: "document_rule"`, the rule and
+the path. A `ref` with `refuseDelete` keeps the record it names out of the Trash while a live
+working copy names it, or a published version still in use does: a live record's current version,
+or one a live record its object's `publishable.pinnedBy` declares still runs (ADR 1340 amended
+2026-12-22; Programs' assignments). `record.delete` names the records, by a text search of the
+documents and versions then confirmed against the schema; an object's `replacedBy` relation names what takes a deleted
+record's place, and `record.restoreVersion` writes it where a version names the deleted record.
 
 **Rich text and slugs** ([ADR 0440](adr/0440-rich-text-is-data.md),
 [ADR 0442](adr/0442-what-the-public-reads-of-content.md), `packages/sdk/src/rich-text.ts`,
@@ -3036,7 +3062,13 @@ phone) streams what `file.serve` allows: a person who may read the note now, thr
 the one not-found; with `nosniff`, a sandboxing CSP, `private, no-store`, pictures inline and PDFs
 as downloads. The client-app binding mounts neither. Every file operation is staff only, a person's
 and not on MCP. A row's delete queues its R2 key (trigger); the Trash purge and erase delete a
-note's files in their own batch, as nothing in the migration names `core_activity`.
+note's files in their own batch, as nothing in the migration names `core_activity`. A file may
+instead belong to a pack's record through a field of type `file` (migration 1910, ADR 0834
+amended 2026-12-16; `records/record-files.ts`): the write that sets the field attaches the
+caller's own waiting upload in its batch and deletes the old one; `file.serve` reads the record
+through the seam; erase and the reconciler's drops delete the files. `file.read` gives an agent
+(`assistant`, `mcp`) a picture of a field declaring `agentReads`, on a test environment only,
+audited (Feedback's comment picture, `cos review show`).
 
 **Locations** ([ADR 0910](adr/0910-locations-a-base-record-inside-the-one-organisation.md),
 `packages/core/src/fields/location.ts`, `packages/core/src/operations/location.ts`; stage 64). A

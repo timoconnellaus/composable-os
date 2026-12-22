@@ -38,6 +38,7 @@
 import type {
   DocumentNode,
   DocumentObjectNode,
+  DocumentRuleSpec,
   DocumentSchema,
   DocumentUnionNode,
 } from "@composable-os/sdk";
@@ -486,7 +487,9 @@ const BLOCK: DocumentObjectNode = {
         "How the load or reps change across the rounds, shown to everyone: Pyramid loading: " +
         "Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps",
     },
-    items: { type: "array", min: 1, max: 12, unique: "label", of: { type: "use", def: "item" } },
+    // A block may stand empty while it is being written (stage 100): one added by its name alone
+    // gets its exercises next.
+    items: { type: "array", max: 12, unique: "label", of: { type: "use", def: "item" } },
     notes: NOTES,
   },
 };
@@ -594,7 +597,8 @@ export const LAYOUT_SCHEMA: DocumentSchema = {
         of: {
           type: "object",
           fields: {
-            phase: { type: "ref", to: "programs.phase" },
+            // A phase a working copy names is not deleted (ADR 1340): `phaseDelete` replaces it.
+            phase: { type: "ref", to: "programs.phase", refuseDelete: true },
             from: { type: "number", min: 1, max: MAX_WEEKS, integer: true },
             to: { type: "number", min: 1, max: MAX_WEEKS, integer: true },
           },
@@ -604,6 +608,37 @@ export const LAYOUT_SCHEMA: DocumentSchema = {
     },
   },
 };
+
+/**
+ * What the host itself refuses in a program's layout (ADR 1340), for every caller: a class
+ * program's weekday and load on every write (what `classProblems` says, issue #907), and an empty
+ * block at publish (what `emptyBlocks` finds; a block may stand empty while it is written).
+ */
+export const LAYOUT_RULES: readonly DocumentRuleSpec[] = [
+  {
+    key: "classNoWeekday",
+    at: "session",
+    absent: "day",
+    when: { field: "kind", in: ["class"] },
+    on: "write",
+    message: "A class program's sessions are numbered 1, 2, 3, with no weekday",
+  },
+  {
+    key: "classNoLoad",
+    at: "set",
+    absent: "load",
+    when: { field: "kind", in: ["class"] },
+    on: "write",
+    message: "A class program carries no weights: use % of best or RPE",
+  },
+  {
+    key: "noEmptyBlock",
+    at: "block",
+    notEmpty: "items",
+    on: "publish",
+    message: "A block holds at least one exercise before it is published",
+  },
+];
 
 /** A saved warm-up's content (`programs.warmup.content`): its words and exercises. */
 export const WARMUP_SCHEMA: DocumentSchema = {
@@ -618,6 +653,20 @@ export const WARMUP_SCHEMA: DocumentSchema = {
         optional: true,
         of: { type: "use", def: "prescription" },
       },
+    },
+  },
+};
+
+/**
+ * A library item's content (`programs.libraryitem.content`, stage 100): `{ blocks }`, one block or
+ * a whole session's, written as a program's are.
+ */
+export const LIBRARY_SCHEMA: DocumentSchema = {
+  defs: DEFS,
+  root: {
+    type: "object",
+    fields: {
+      blocks: { type: "array", max: 10, unique: "label", of: { type: "use", def: "block" } },
     },
   },
 };
@@ -880,6 +929,42 @@ export function weekProblems(layout: Layout): LayoutProblem[] {
       });
   });
   return problems;
+}
+
+/** A block that holds no exercise, by where it is (weeks and sessions counted from 1). */
+export interface EmptyBlock {
+  week: number;
+  session: number;
+  sessionName: string | null;
+  block: number;
+  label: string;
+  name: string | null;
+}
+
+/**
+ * The blocks of a program that hold no exercise (stage 100): a block may be empty while it is
+ * being written (the Add box starts one by its name), and a program with one is not published,
+ * so members and the wall never draw an empty block.
+ */
+export function emptyBlocks(layout: Layout): EmptyBlock[] {
+  return layout.weeks.flatMap((week, w) =>
+    week.sessions.flatMap((session, s) =>
+      session.blocks.flatMap((block, b) =>
+        block.items.length === 0
+          ? [
+              {
+                week: w + 1,
+                session: s + 1,
+                sessionName: session.name?.trim() || null,
+                block: b + 1,
+                label: block.label,
+                name: block.name?.trim() || null,
+              },
+            ]
+          : [],
+      ),
+    ),
+  );
 }
 
 /**

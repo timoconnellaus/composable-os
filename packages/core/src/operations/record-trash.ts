@@ -8,6 +8,7 @@ import { fieldStorage, objectTableOf } from "../extensions/schema.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
+import { assertNotInUse } from "../records/document-rules.ts";
 import { assertMayChangeGatedStages } from "../records/host-facts.ts";
 import { assertTrashLeavesState } from "../records/trash-states.ts";
 import { guardStatement } from "../recurring/bookkeeping.ts";
@@ -176,6 +177,8 @@ export async function trashRecord(ctx: HandlerContext, object: ObjectDefinition,
   await checklistRecordWritten(ctx, object, id, before.values, null, undefined);
   await assertChecklistHolderMove(ctx, object, id, "put in the Trash", undefined);
   await assertHolderTrashable(ctx, object, id);
+  // Not while a live record's document names it by a ref that refuses the delete (ADR 1340).
+  await assertNotInUse(ctx, object, id);
   // A state only tools or the host leave is left by the Trash only by those hands (ADR 0863),
   // after the rules above so each keeps its own words; so is a record another holds (an item its
   // open faults hold), and the Trash is tied to the state it was judged in.

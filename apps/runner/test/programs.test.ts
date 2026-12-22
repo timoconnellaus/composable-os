@@ -27,6 +27,7 @@ import {
 import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Layout } from "../../../packs/programs/layout.ts";
+import { dateInZone } from "../../../packs/programs/timetable.ts";
 import { listedPacks } from "../src/extensions/shipped-list.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, db, host, newCustomer, run, unique } from "./helpers.ts";
@@ -207,6 +208,23 @@ async function program(title: string, kind: "class" | "client", value = layout()
   return create(PROGRAM, { title, kind, guidance: "Coaches only", layout: value });
 }
 
+/**
+ * A class program published before the host refused a weekday and kilograms in one (ADR 1340):
+ * its sessions dated by weekday and its loads, as a version from before ADR 1290 reads. Made as a
+ * client program and turned into a class one in the database, in its working copy and version.
+ */
+async function classFromBefore(title: string, value = layout()): Promise<string> {
+  const id = await program(title, "client", value);
+  await publish(id);
+  await rawSql.run("UPDATE x_programs_program SET kind = 'class' WHERE id = ?", id);
+  await rawSql.run(
+    `UPDATE core_publish_version SET content = jsonb_set(content, '{kind}', '"class"') WHERE object_type = ? AND record_id = ?`,
+    PROGRAM,
+    id,
+  );
+  return id;
+}
+
 const publish = (id: string, note?: string) =>
   run<{ version: number }>(
     "record.publish",
@@ -276,7 +294,7 @@ describe("the pack in a product (criterion 1)", () => {
 
 describe("one layout (criterion 2)", () => {
   it("a class program with levels and a client program with typed sets are the same object and schema", async () => {
-    const forClass = await program("Handstand class", "class");
+    const forClass = await classFromBefore("Handstand class");
     const forClient = await program("Ada's block", "client");
     const both = await run<{
       items: { id: string; values: { kind: string; weekCount: number } }[];
@@ -503,8 +521,7 @@ describe("versions and assign (criteria 3 and 4)", () => {
   });
 
   it("assigning to a class type dates its sessions, which every signed-in member reads and the public do not", async () => {
-    const id = await program("Handstands, term 1", "class");
-    await publish(id);
+    const id = await classFromBefore("Handstands, term 1");
     const out = await run<{ assignmentId: string; sessions: number }>(
       "x.programs.assign",
       { programId: id, classTypeId: handstands, startDate: "2027-03-01" },
@@ -602,8 +619,7 @@ describe("logging (criterion 5)", () => {
       { programId: id, personId: b.personId, startDate: "2027-05-03" },
       staff(coach),
     );
-    const cls = await program("Logging class", "class");
-    await publish(cls);
+    const cls = await classFromBefore("Logging class");
     await run(
       "x.programs.assign",
       { programId: cls, classTypeId: handstands, startDate: "2027-05-03" },
@@ -1286,13 +1302,10 @@ describe("a class program on a wall screen (stage 83 step 5)", () => {
         },
       ],
     };
-    const id = await create(PROGRAM, {
-      title: "Strength block",
-      kind: "class",
-      guidance: "Coaches only",
-      layout: { weeks: [{ sessions: [session] }] },
-    });
-    await publish(id);
+    // Dated by weekday, as the screen's class programs were written before ADR 1290.
+    const id = await classFromBefore("Strength block", {
+      weeks: [{ sessions: [session] }],
+    } as unknown as Layout);
     await run(
       "x.programs.assign",
       { programId: id, classTypeId: strength, startDate: "2027-06-07" },
@@ -1395,5 +1408,26 @@ describe("a class program on a wall screen (stage 83 step 5)", () => {
       ],
       note: "Heavier as the reps drop",
     });
+
+    // Asked with no date, the screen, staff and a member each read the gym's day: the
+    // organisation's zone (settings.timezone, ADR 0402 amended 2026-12-22), never UTC's. The
+    // zone is one where it is another day than UTC's now.
+    const hour = new Date().getUTCHours();
+    const zone = hour >= 10 ? "Pacific/Kiritimati" : "Pacific/Pago_Pago";
+    await run("settings.update", { timezone: zone }, staff(admin));
+    const gymDay = dateInZone(new Date(), zone);
+    expect(gymDay).not.toBe(new Date().toISOString().slice(0, 10));
+    const onScreen = (await read({ classTypeId: strength })) as unknown as { date: string };
+    expect(onScreen.date).toBe(gymDay);
+    const forStaff = await run<{ date: string }>(
+      "x.programs.classToday",
+      { classTypeId: strength },
+      staff(admin),
+    );
+    expect(forStaff.date).toBe(gymDay);
+    const member = await createCustomer("zone");
+    const forMember = await run<{ date: string }>("x.programs.today", {}, as(member));
+    expect(forMember.date).toBe(gymDay);
+    await run("settings.update", { timezone: "UTC" }, staff(admin));
   }, 120_000);
 });

@@ -282,6 +282,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "operations/person.ts": [7, WHY.write],
   // Stage 35 step 6: the deposit invoice's number and total, after an acceptance by the link.
   "operations/quote.ts": [1, WHY.documents],
+  // A record coming back from the Trash (ADR 1340): its own document, read to write a deleted
+  // record's replacement into it, after the restore's own checks of the caller.
+  "operations/record-references.ts": [1, WHY.write],
   // Stage 79 step 12: a coach's basics read a note's link to its one Person, a part of the note
   // read through the seam's note scope (`visibleTable(ctx, "activity")`).
   "operations/person-basics.ts": [1, WHY.part],
@@ -326,6 +329,10 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "operations/access-mine.ts": [2, WHY.role],
   "orders/orders.ts": [2, WHY.host],
   "people-codes/identify.ts": [3, WHY.codes],
+  // What holds a record out of the Trash (ADR 1340): the documents and published versions that
+  // name it, whoever the caller is (what they cannot see still holds it); ids and where, and a
+  // title only through the seam. And a replacement followed from a deleted record.
+  "records/document-rules.ts": [6, WHY.write],
   "records/erase-log.ts": [1, WHY.write],
   // Erase (and, ADR 0590, the marks of the erased person's orders).
   "records/erase-stores.ts": [2, WHY.write],

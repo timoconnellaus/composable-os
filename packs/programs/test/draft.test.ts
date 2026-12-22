@@ -5,7 +5,7 @@ import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
 import { draftLayout, pickExercises, readBrief } from "../draft.ts";
 import programs from "../index.ts";
-import { LAYOUT_SCHEMA, type Layout } from "../layout.ts";
+import { classProblems, LAYOUT_SCHEMA, type Layout } from "../layout.ts";
 import { BANK } from "./program.ts";
 
 const bank = BANK.map((e) => ({ ...e }));
@@ -51,5 +51,28 @@ describe("the draft tool on the test host", () => {
     };
     expect(program.publishedVersion).toBeUndefined();
     expect(h.calls.map((c) => c.operation)).not.toContain("record.publish");
+  });
+});
+
+describe("a class program drafted (issue #907)", () => {
+  it("has numbered sessions with no weekday, which a class program may not hold", async () => {
+    const h = createTestHost(programs, {
+      validate: { knownObjects: ["bookings.classtype"] },
+      records: { "programs.exercise": bank.map((e) => ({ ...e })) },
+      ai: { extract: async () => ({ weeks: 4, sessionsPerWeek: 3, focus: "planche" }) },
+    });
+    const out = await h.runTool<{ programId: string }>("draft", {
+      brief: "Planche for the class",
+      kind: "class",
+    });
+    const program = h.records.get("programs.program")?.get(out.programId) as unknown as {
+      layout: Layout;
+    };
+    expect(program.layout.weeks[0]?.sessions.map((s) => s.day)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(classProblems(program.layout)).toEqual([]);
   });
 });

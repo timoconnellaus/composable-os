@@ -128,7 +128,8 @@ export function recordErrorMessage(error: unknown, info: ObjectInfo): string {
     return "That didn't reach the server. Check your connection, then try again.";
   }
   const prefix = `${info.name}.`;
-  let out = error.message;
+  // Several made at once (record.createMany) share their answers: which one is of no use.
+  let out = error.message.replace(/^Record \d+: /, "");
   for (const field of [...info.fields].sort((a, b) => b.name.length - a.name.length)) {
     out = out.replaceAll(`${prefix}${field.name}`, field.label);
   }
