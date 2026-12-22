@@ -8,6 +8,7 @@
 // - `{ field, record }`: the user in a `user` field of a record (an extension `user` field, or a
 //   core user-id field such as `ownerId` / `assigneeId`), read from the object's rec_* view
 //   through the field registry; a provisional record in a simulation is read from the overlay;
+//   a deactivated account read this way (or as an admin) is skipped, and the notes say so;
 // - `{ managerOf, record }`: that user's manager. Core users have no manager field (stage 5), so
 //   this always resolves to the admins, with a note saying so (the Deals README documents it).
 // Recipients are deduplicated; with a `dedupeKey`, a repeat for the same (user, key) is ignored
@@ -206,7 +207,7 @@ export async function resolveRecipients(
   const people = unique.length
     ? await db
         .selectFrom("core_user")
-        .select("id")
+        .select(["id", "deactivated_at"])
         .where("id", "in", jsonList(unique))
         .where("kind", "=", "human")
         .execute()
@@ -215,7 +216,14 @@ export async function resolveRecipients(
   const explicit = new Set(
     to.flatMap((r) => ("userId" in r ? [(r as { userId: string }).userId] : [])),
   );
+  // An account that has been deactivated cannot sign in to read a notice. One the sender named
+  // by id is still written; one read from a record or a role is skipped and the notes say so,
+  // so the sender can tell someone else instead of counting it as told.
+  const left = new Set(
+    people.filter((p) => p.deactivated_at && !explicit.has(p.id)).map((p) => p.id),
+  );
   for (const id of unique) {
+    if (left.has(id)) notes.push(`User ${id} is deactivated: skipped`);
     if (known.has(id)) continue;
     if (explicit.has(id)) {
       throw new ValidationError(`No user with id ${id}`, { field: "to", userId: id });
@@ -223,7 +231,7 @@ export async function resolveRecipients(
     notes.push(`User ${id} no longer exists: skipped`);
   }
   if (!to.length) notes.push("No recipients");
-  return { userIds: unique.filter((id) => known.has(id)), notes };
+  return { userIds: unique.filter((id) => known.has(id) && !left.has(id)), notes };
 }
 
 /**
