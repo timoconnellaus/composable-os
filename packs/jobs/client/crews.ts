@@ -4,7 +4,7 @@
 // the rows, so nothing here writes. A job booked for whole days is one visit a day, sharing a
 // span, and is drawn as one bar across the days that follow each other.
 
-import { dateIn } from "@composable-os/client";
+import { addDays, dateIn, momentAt } from "@composable-os/client";
 import type { DayVisit, ListedRecord, Run, ScheduleShift, Visit } from "./index.ts";
 
 export const CREW_TEAM_OBJECT = "jobs.crewteam";
@@ -254,6 +254,28 @@ export function crewChoices(
       line: "",
       accounts: [p.account],
     });
+  }
+  return out;
+}
+
+/** One working day of a booking for whole days. */
+export interface WorkingDay {
+  date: string;
+  starts: string;
+  ends: string;
+}
+
+/**
+ * The working days a booking for whole days covers: `count` days from `date` on, Saturdays and
+ * Sundays skipped, each from 7 am to 3:30 pm in the zone. The hours are a stand-in until a crew's
+ * usual hours say them (stage 104 step 8); the host still refuses anyone booked elsewhere.
+ */
+export function workingDaysFrom(date: string, count: number, zone: string): WorkingDay[] {
+  const out: WorkingDay[] = [];
+  for (let day = date; out.length < count && out.length < 31; day = addDays(day, 1)) {
+    const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
+    if (weekday === 0 || weekday === 6) continue;
+    out.push({ date: day, starts: momentAt(day, 7, 0, zone), ends: momentAt(day, 15, 30, zone) });
   }
   return out;
 }

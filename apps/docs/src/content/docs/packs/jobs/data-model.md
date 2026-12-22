@@ -996,8 +996,7 @@ What another business sent when it ordered a job (an agency, a strata manager, a
 | --- | --- |
 | Plural | Work orders |
 | Title field | `title` |
-| Listed in | the menu, in its suggested place |
-| Suggested place | `jobs` |
+| Listed in | no menu: reached by links and search |
 | Behaviours | [`unique`](/reference/behaviours/#unique) |
 
 ### Fields

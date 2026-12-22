@@ -161,6 +161,30 @@ describe("the Book sheet's request id", () => {
     }
   });
 
+  it("is one bookDays takes, for one day or the most days, with a crew chosen", async () => {
+    for (const count of [1, 31]) {
+      const host = createTestHost(extension, {
+        records: {
+          [JOB]: [{ id: job, title: "Repaint", billing: "fixed" }],
+          "jobs.visittype": [{ id: "vt_1", name: "Painting", defaultMinutes: 120 }],
+        },
+      });
+      const days = Array.from({ length: count }, (_, i) => ({
+        starts: new Date(Date.UTC(2031, 5, 2 + i, 21)).toISOString(),
+        ends: new Date(Date.UTC(2031, 5, 3 + i, 5)).toISOString(),
+      }));
+      const requestId = bookingRequestId(days[0]?.starts ?? "", person, count);
+      expect(requestId).not.toBe(bookingRequestId(days[0]?.starts ?? "", person));
+      const out = await host.runTool<{ visits: unknown[] }>("bookDays", {
+        jobId: job,
+        visitTypeId: "vt_1",
+        days,
+        requestId,
+      });
+      expect(out.visits).toHaveLength(count);
+    }
+  });
+
   it("is the same for the same time and crew, and another for another", () => {
     const one = bookingRequestId(starts, crew);
     expect(bookingRequestId(starts, crew)).toBe(one);

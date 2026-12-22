@@ -7,8 +7,11 @@
 // be in two places at once, and the sheet shows that refusal. Its undo cancels the visit. Who is
 // told, and the words they get, wait for texts and mail on a job (stage 36 step 4; stage 39 step
 // 7): until then nobody is listed.
+//
+// Whole days (stage 104 step 7): the time's last choice is the day itself, and the length is then
+// a number of days. x.jobs.bookDays books one visit a day, all or none; its undo cancels each.
 
-import { formatClockRange, formatDay, formatMinutes } from "@composable-os/client";
+import { formatClockRange, formatDay, formatMinutes, plural } from "@composable-os/client";
 import {
   bookingRequestId,
   bookingWindows,
@@ -17,6 +20,7 @@ import {
   type JobsHooks,
   visitLengths,
   visitTypeOf,
+  workingDaysFrom,
 } from "@composable-os/pack-jobs/client";
 import type { RosteringHooks } from "@composable-os/pack-rostering/client";
 import { useState } from "react";
@@ -25,7 +29,22 @@ import { BookVisitView } from "./book-view.tsx";
 
 type Jobs = Pick<JobsHooks, "useVisitTypes" | "useJobSummary" | "useBookVisit" | "useCancelVisit"> &
   // With the crews, a crew is chosen and its usual people go (stage 104 step 7).
-  Partial<Pick<JobsHooks, "useCrews" | "useCrewMembers">>;
+  Partial<Pick<JobsHooks, "useCrews" | "useCrewMembers" | "useBookDays">>;
+
+/** The time picker's choice for whole days. */
+const WHOLE_DAYS = "days";
+/** How many days one booking can be made for here. */
+const DAY_COUNTS = [1, 2, 3, 4, 5, 10];
+
+/** "Thu 10 and Fri 11 Dec" for two days, "Thu 10 to Wed 16 Dec" for more, one day as it is. */
+export function daysWords(dates: string[]): string {
+  const day = (date: string) => formatDay(date, { weekday: "short", year: false });
+  const first = dates[0];
+  const last = dates[dates.length - 1];
+  if (!first || !last) return "";
+  if (dates.length === 1) return `${day(first)}, all day`;
+  return `${day(first)} ${dates.length === 2 ? "and" : "to"} ${day(last)}`;
+}
 type Rostering = Pick<RosteringHooks, "usePeople">;
 
 /** What was booked, for the page's note with its undo. */
@@ -73,6 +92,8 @@ export function BookVisit({
   const teams = jobs.useCrews?.();
   const members = jobs.useCrewMembers?.();
   const book = jobs.useBookVisit();
+  const bookDays = jobs.useBookDays?.();
+  const [dayCount, setDayCount] = useState(1);
   const cancel = jobs.useCancelVisit();
   const [typeId, setTypeId] = useState<string | null>(null);
   const [windowKey, setWindowKey] = useState<string | null>(null);
@@ -84,7 +105,9 @@ export function BookVisit({
   const kinds = (types.data?.items ?? []).map(visitTypeOf);
   const type = kinds.find((k) => k.id === typeId) ?? kinds[0] ?? null;
   const windows = bookingWindows(date, zone);
+  const whole = windowKey === WHOLE_DAYS && bookDays !== undefined;
   const slot = windows.find((w) => w.key === windowKey) ?? windows[0] ?? null;
+  const days = workingDaysFrom(date, dayCount, zone);
   const length = minutes ?? type?.minutes ?? 60;
   const staff = people.data?.people ?? [];
   const choices = crewChoices(crewsOf(teams?.data?.items ?? [], members?.data?.items ?? []), staff);
@@ -94,7 +117,43 @@ export function BookVisit({
     .filter(Boolean)
     .join(" · ");
 
+  const crewOf = () => ({
+    // A crew's usual people go, its lead leading; a person on no crew goes alone and leads.
+    ...(chosen?.crewId ? { crewTeamId: chosen.crewId } : {}),
+    crew:
+      chosen && !chosen.crewId ? chosen.accounts.map((staffId) => ({ staffId, lead: true })) : [],
+  });
+  const submitDays = async () => {
+    const first = days[0];
+    const last = days[days.length - 1];
+    if (!type || !bookDays || !first || !last) return;
+    setRefusal(null);
+    try {
+      const answer = await bookDays.mutateAsync({
+        jobId,
+        visitTypeId: type.id,
+        days: days.map(({ starts, ends }) => ({ starts, ends })),
+        zone,
+        ...crewOf(),
+        requestId: bookingRequestId(first.starts, lead, days.length),
+      });
+      onOpenChange(false);
+      onBooked?.({
+        visitId: answer.visits[0]?.visitId ?? "",
+        startsAt: first.starts,
+        endsAt: last.ends,
+        zone,
+        crew: staff.filter((p) => chosen?.accounts.includes(p.account)).map((p) => p.name),
+        undo: async () => {
+          for (const visit of answer.visits) await cancel.mutateAsync({ visitId: visit.visitId });
+        },
+      });
+    } catch (error) {
+      setRefusal(refusalOf(error));
+    }
+  };
   const submit = async () => {
+    if (whole) return submitDays();
     if (!type || !slot) return;
     setRefusal(null);
     const startsAt = slot.startsAt;
@@ -106,12 +165,7 @@ export function BookVisit({
         starts: startsAt,
         ends: endsAt,
         zone,
-        // A crew's usual people go, its lead leading; a person on no crew goes alone and leads.
-        ...(chosen?.crewId ? { crewTeamId: chosen.crewId } : {}),
-        crew:
-          chosen && !chosen.crewId
-            ? chosen.accounts.map((staffId) => ({ staffId, lead: true }))
-            : [],
+        ...crewOf(),
         requestId: bookingRequestId(startsAt, lead),
       });
       onOpenChange(false);
@@ -145,8 +199,8 @@ export function BookVisit({
         itemSheetOnOpenChange={onOpenChange}
         bookPress={{
           onClick: submit,
-          disabled: !type || !slot || book.isPending,
-          "aria-busy": book.isPending,
+          disabled: !type || !slot || book.isPending || bookDays?.isPending === true,
+          "aria-busy": book.isPending || bookDays?.isPending === true,
         }}
         cancelPress={{ onClick: () => onOpenChange(false) }}
         workSelect={{
@@ -161,26 +215,52 @@ export function BookVisit({
             {k.name}
           </SelectItem>
         ))}
-        windowSelect={{ value: slot?.key ?? "", onValueChange: setWindowKey }}
-        windowOptions={windows.map((w) => (
-          <SelectItem key={w.key} value={w.key}>
-            {`${formatDay(date, { weekday: "short", year: false })}, ${formatClockRange(w.startsAt, w.endsAt, zone)}`}
-          </SelectItem>
-        ))}
-        lengthSelect={{ value: String(length), onValueChange: (m) => setMinutes(Number(m)) }}
-        lengthOptions={visitLengths(type?.minutes ?? null).map((m) => (
-          <SelectItem key={m} value={String(m)}>
-            {formatMinutes(m)}
-          </SelectItem>
-        ))}
+        windowSelect={{
+          value: whole ? WHOLE_DAYS : (slot?.key ?? ""),
+          onValueChange: setWindowKey,
+        }}
+        windowOptions={[
+          ...windows.map((w) => (
+            <SelectItem key={w.key} value={w.key}>
+              {`${formatDay(date, { weekday: "short", year: false })}, ${formatClockRange(w.startsAt, w.endsAt, zone)}`}
+            </SelectItem>
+          )),
+          ...(bookDays
+            ? [
+                <SelectItem key={WHOLE_DAYS} value={WHOLE_DAYS}>
+                  {daysWords(days.map((d) => d.date))}
+                </SelectItem>,
+              ]
+            : []),
+        ]}
+        lengthSelect={
+          whole
+            ? { value: String(dayCount), onValueChange: (n) => setDayCount(Number(n)) }
+            : { value: String(length), onValueChange: (m) => setMinutes(Number(m)) }
+        }
+        lengthOptions={
+          whole
+            ? DAY_COUNTS.map((n) => (
+                <SelectItem key={n} value={String(n)}>
+                  {plural(n, "day")}
+                </SelectItem>
+              ))
+            : visitLengths(type?.minutes ?? null).map((m) => (
+                <SelectItem key={m} value={String(m)}>
+                  {formatMinutes(m)}
+                </SelectItem>
+              ))
+        }
         // The chosen choice's words, drawn until a select has its value.
         typeOfWork={type?.name ?? ""}
         window={
-          slot
-            ? `${formatDay(date, { weekday: "short", year: false })}, ${formatClockRange(slot.startsAt, slot.endsAt, zone)}`
-            : ""
+          whole
+            ? daysWords(days.map((d) => d.date))
+            : slot
+              ? `${formatDay(date, { weekday: "short", year: false })}, ${formatClockRange(slot.startsAt, slot.endsAt, zone)}`
+              : ""
         }
-        length={formatMinutes(length)}
+        length={whole ? plural(dayCount, "day") : formatMinutes(length)}
         // Who is told, and the refused and booked states' data, wait for texts and mail on a job
         // (the refused state is not drawn: its refusal is said in the description).
         how=""
