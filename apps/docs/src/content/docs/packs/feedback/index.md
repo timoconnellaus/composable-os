@@ -94,6 +94,6 @@ Generated from the code:
 - [Settings](/packs/feedback/settings/)
 - [Decisions](/packs/feedback/decisions/)
 
-The specification is stage 98's, [105-review-on-the-real-screen.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/105-review-on-the-real-screen.md).
+The specification is stage 105's, [105-review-on-the-real-screen.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/105-review-on-the-real-screen.md).
 
 This page is [feedback/docs/overview.md](https://github.com/timoconnellaus/composable-os/blob/main/packs/feedback/docs/overview.md), written by hand beside the code.

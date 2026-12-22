@@ -241,7 +241,7 @@ const TYPES = {
 };
 
 /**
- * The screens designed with no frame in a FigCraft file (design/mockups.json, stage 98 on): each
+ * The screens designed with no frame in a FigCraft file (design/mockups.json, stage 105 on): each
  * entry's folder under .kim/mockups, its name, title, view, fixture state, size and shell. With
  * names given, only the entries whose name or folder is one of them.
  */

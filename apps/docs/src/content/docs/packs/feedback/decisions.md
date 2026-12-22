@@ -20,4 +20,4 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 1331](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1331-every-element-names-what-it-shows.md) | Every element names what it shows |
 | [ADR 1332](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1332-tools-for-test-environments-and-reads-the-host-waits-on.md) | Tools for test environments only, and reads the host waits on |
 
-The specification is stage 98's, [105-review-on-the-real-screen.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/105-review-on-the-real-screen.md).
+The specification is stage 105's, [105-review-on-the-real-screen.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/105-review-on-the-real-screen.md).

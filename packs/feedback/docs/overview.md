@@ -1,7 +1,7 @@
 ---
 title: Feedback
 summary: Review comments on the running app, pinned to what is wrong on a screen, with the element's names, the screen's details, recent errors and a picture; replies, questions that wait for the reviewer, and states from open to done. On local development and staging only.
-stage: 98
+stage: 105
 spec: docs/stages/105-review-on-the-real-screen.md
 adrs: [0402, 0425, 0437, 0512, 0513, 0625, 0834, 1331, 1332]
 ---
