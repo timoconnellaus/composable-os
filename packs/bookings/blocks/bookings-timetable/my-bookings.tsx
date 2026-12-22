@@ -1,5 +1,6 @@
 // The member's bookings on the gym's site (stage 96 step 8): what they have booked or wait for, from
-// x.bookings.mine, drawn by MyBookingsView. Today's under "Today", the rest under "Coming up".
+// x.bookings.mine, drawn by MyBookingsView. Today's under "Today", the rest under "Coming up", each
+// with the stream its class is in (stage 102).
 // Each row's action asks its question in the view's dialog: Cancel booking, in time or late as the
 // host answers it first (27290 late, 27610 in time), and Leave the waitlist. Not designed yet (stage 96 step 8's Status): the
 // screen with nothing booked, the host's answer after a press, why the gym cancelled a class, and
@@ -60,7 +61,7 @@ export function myBookingsProps(
         : formatClock(b.startsAt, b.timeZone),
       b.title ?? "Class",
     ].join(" · "),
-    lengthAndCoach: lengthAndCoach(b, b.staffMember),
+    lengthAndCoach: lengthAndCoach(b, b.staffMember, b.stream?.name),
     status: statusOf(b),
     label: b.state === "waiting" ? "Leave the waitlist" : "Cancel booking",
     rowActionPress: {

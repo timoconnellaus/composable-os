@@ -196,6 +196,7 @@ export {
   type StreamColour,
   type StreamIcon,
   streamHex,
+  streamInk,
 } from "../streams.ts";
 
 /** A class's start and end in its own zone ("Tue 3 Mar, 6:00 am–7:00 am"), for display. */

@@ -5,10 +5,19 @@ import { at, dayAfter, TIME_ZONE, TODAY } from "../../src/fake.ts";
 type Out<K extends keyof BookingsOperations> = BookingsOperations[K]["output"];
 type StaffClass = Out<"x.bookings.day">["classes"][number];
 
+/** The stream a sample class is in, by its name; the others are in none. */
+const STRENGTH = { id: "str_strength", name: "Strength", colour: "purple", icon: "dumbbell" };
+const MOBILITY = { id: "str_mobility", name: "Mobility", colour: "teal", icon: "flower" };
+const STREAM_OF: Record<string, StaffClass["stream"]> = {
+  "Strength Foundations": STRENGTH,
+  "Lunchtime Yoga": MOBILITY,
+  "Mobility Flow": MOBILITY,
+};
+
 function staffClass(c: Partial<StaffClass> & Pick<StaffClass, "id" | "title">): StaffClass {
   return {
     classType: { id: `ct_${c.id}`, name: c.title },
-    stream: null,
+    stream: STREAM_OF[c.title ?? ""] ?? null,
     startsAt: at("09:00"),
     endsAt: at("10:00"),
     timeZone: TIME_ZONE,
@@ -152,7 +161,7 @@ function memberClass(
     id: c.id,
     title: c.title,
     classType: c.title,
-    stream: null,
+    stream: STREAM_OF[c.title ?? ""] ?? null,
     startsAt,
     endsAt: at(c.to, date),
     timeZone: TIME_ZONE,
@@ -280,6 +289,7 @@ function myBooking(id: string, klass: MemberClass): MyBooking {
     classState: "scheduled",
     staffMember: klass.staffMember?.name ?? null,
     room: klass.room?.name ?? null,
+    stream: klass.stream,
   };
 }
 

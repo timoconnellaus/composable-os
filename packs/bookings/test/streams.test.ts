@@ -5,10 +5,18 @@
 import { createTestHost, ExtensionToolError } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
 import bookings from "../index.ts";
-import { clockLine, daysLine, STREAM_COLOURS, STREAM_ICONS, streamHex } from "../streams.ts";
+import {
+  clockLine,
+  daysLine,
+  STREAM_COLOURS,
+  STREAM_ICONS,
+  streamHex,
+  streamInk,
+} from "../streams.ts";
 
 const STAFF = { kind: "staff", userId: "usr_owner", name: "Owner" } as const;
 const PUBLIC = { kind: "public" } as const;
+const MEMBER = { kind: "customer", customerId: "cus_1", personId: "per_me" } as const;
 
 const CLASS = {
   id: "cls_1",
@@ -107,6 +115,9 @@ describe("streams (test host)", () => {
 
   it("offers colours with no red, and names days and times as a person reads them", () => {
     expect(STREAM_COLOURS.map((c) => c.value)).not.toContain("red");
+    // An icon or a tick on a light colour is near black, on the rest white.
+    expect(streamInk("yellow")).toBe("#18181b");
+    expect(streamInk("teal")).toBe("#ffffff");
     expect(new Set(STREAM_ICONS.map((i) => i.value)).size).toBe(STREAM_ICONS.length);
     expect(streamHex("teal")).toBe("#0f766e");
     expect(streamHex(null)).toBe(streamHex("grey"));
@@ -142,6 +153,59 @@ describe("streams (test host)", () => {
       ["cls_2", null],
     ]);
     expect(h.calls.some((c) => c.operation.startsWith("record."))).toBe(false);
+  });
+
+  it("mine gives a member each booking's stream through the public's reads", async () => {
+    const h = createTestHost(bookings, {
+      records: RECORDS,
+      operations: {
+        "public.list": (input) => {
+          const filter = input.filter as { field?: string; value?: unknown } | undefined;
+          const ids = filter?.field === "id" && Array.isArray(filter.value) ? filter.value : null;
+          const items = ((RECORDS as Record<string, Row[]>)[String(input.object)] ?? [])
+            .filter((row) => !ids || ids.includes(row.id))
+            .map(({ id, ...values }) => ({ id, values }));
+          return { items, nextCursor: null };
+        },
+        "me.family": () => ({
+          self: { personId: "per_me", name: "Me" },
+          dependants: [],
+          guardians: [],
+        }),
+        "my.list": (input) =>
+          input.object === "bookings.booking"
+            ? {
+                items: [
+                  { id: "bkg_1", values: { class: "cls_1", state: "waiting", person: "per_me" } },
+                  { id: "bkg_2", values: { class: "cls_2", state: "waiting", person: "per_me" } },
+                ],
+              }
+            : {
+                items: [
+                  { id: "cls_1", values: { ...CLASS, startsAt: "2099-01-01T00:00:00.000Z" } },
+                  {
+                    id: "cls_2",
+                    values: {
+                      ...CLASS,
+                      classType: "ct_open",
+                      startsAt: "2099-01-02T00:00:00.000Z",
+                    },
+                  },
+                ],
+              },
+        "waitlist.position": () => ({ position: 1, waiting: 2 }),
+      },
+    });
+    const out = await h.runTool<{ bookings: { id: string; stream: unknown }[] }>(
+      "mine",
+      {},
+      { caller: MEMBER },
+    );
+    expect(out.bookings.map((b) => [b.id, b.stream])).toEqual([
+      ["bkg_1", { id: "str_mob", name: "Mobility", colour: "teal", icon: "flower" }],
+      ["bkg_2", null],
+    ]);
+    expect(h.calls.some((c) => c.operation === "record.list")).toBe(false);
   });
 
   it("streams lists each stream in its order with its classes and their times, then the rest", async () => {

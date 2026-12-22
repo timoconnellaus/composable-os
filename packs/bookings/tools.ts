@@ -975,7 +975,7 @@ export const mine = defineTool({
     "The signed-in member's own bookings, soonest class first: each with its state (booked, " +
     "waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the " +
     "membership or pass it spent from, and its class (name, start and end in its own time " +
-    "zone, coach, room, whether it still runs), when it was booked and, while cancelling is in " +
+    "zone, coach, room, the stream it is in, whether it still runs), when it was booked and, while cancelling is in " +
     "time, until when (cancelBy; later a cancel is late). With personId, a child's the gym linked to " +
     "them instead (see family). Only their own and their children's bookings exist here. " +
     "Read-only.",
@@ -1023,6 +1023,7 @@ export const mine = defineTool({
         classState: z.string().nullable().describe("scheduled, cancelled or done"),
         staffMember: z.string().nullable(),
         room: z.string().nullable(),
+        stream: streamOf,
       }),
     ),
   }),
@@ -1051,6 +1052,14 @@ export const mine = defineTool({
     );
     const waitingIds = page.items.filter((b) => b.values.state === "waiting").map((b) => b.id);
     const bookedIds = page.items.filter((b) => b.values.state === "booked").map((b) => b.id);
+    // The stream each class is in, as the timetable shows it (ADR 1350).
+    const types = await byIds(
+      ctx,
+      "public.list",
+      CLASS_TYPE,
+      [...classes.values()].map((c) => text(c.classType)),
+    );
+    const streams = await streamsOf(ctx, "public.list", types);
     const [staffMembers, rooms, waitingAt, inTimeUntil] = await Promise.all([
       byIds(
         ctx,
@@ -1094,6 +1103,7 @@ export const mine = defineTool({
           classState: text(klass.state),
           staffMember: staffMemberId ? text(staffMembers.get(staffMemberId)?.name) : null,
           room: roomId ? text(rooms.get(roomId)?.name) : null,
+          stream: streams.get(text(klass.classType) ?? "") ?? null,
         };
       })
       .filter((b) => !input.upcoming || (b.startsAt !== null && Date.parse(b.startsAt) > now))

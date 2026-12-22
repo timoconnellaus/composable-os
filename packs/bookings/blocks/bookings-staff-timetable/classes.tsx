@@ -11,11 +11,13 @@ import {
   STREAM_COLOURS,
   STREAM_ICONS,
   streamHex,
+  streamInk,
 } from "@composable-os/pack-bookings/client";
 import {
   ActivityIcon,
   BicepsFlexedIcon,
   BikeIcon,
+  CheckIcon,
   DumbbellIcon,
   FlameIcon,
   Flower2Icon,
@@ -122,10 +124,10 @@ export function StreamMark({
       aria-hidden="true"
       data-slot="stream-mark"
       className={cn(
-        "flex size-6 shrink-0 items-center justify-center rounded-md text-white [&>svg]:size-3.5",
+        "flex size-6 shrink-0 items-center justify-center rounded-md [&>svg]:size-3.5",
         className,
       )}
-      style={{ backgroundColor: streamHex(colour) }}
+      style={{ backgroundColor: streamHex(colour), color: streamInk(colour) }}
     >
       <Icon />
     </span>
@@ -284,9 +286,12 @@ function StreamPanel({
               value={c.value}
               aria-label={c.label}
               title={c.label}
-              className="size-8 min-w-0 rounded-full p-0 outline-offset-2 outline-foreground data-[state=on]:outline-2 max-md:size-11"
-              style={{ backgroundColor: c.hex }}
-            />
+              // The chosen one has a tick and a ring: never told by its colour alone.
+              className="size-8 min-w-0 rounded-full p-0 ring-offset-2 ring-offset-background data-[state=on]:ring-2 data-[state=on]:ring-foreground max-md:size-11"
+              style={{ backgroundColor: c.hex, color: streamInk(c.value) }}
+            >
+              {colour === c.value ? <CheckIcon aria-hidden className="size-4" /> : null}
+            </ToggleGroupItem>
           ))}
         </ToggleGroup>
       </Labelled>

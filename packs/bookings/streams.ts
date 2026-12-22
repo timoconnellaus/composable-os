@@ -53,6 +53,13 @@ export const STREAM_ICON_OPTIONS = options(STREAM_ICONS);
 export const streamHex = (colour: string | null | undefined): string =>
   STREAM_COLOURS.find((c) => c.value === colour)?.hex ?? "#52525b";
 
+/** The light colours: white on them is too faint to read. */
+const LIGHT: readonly string[] = ["sky", "lime", "yellow", "orange"];
+
+/** What is drawn on a colour (an icon, a tick): near black on a light one, white on the rest. */
+export const streamInk = (colour: string | null | undefined): string =>
+  LIGHT.includes(colour ?? "") ? "#18181b" : "#ffffff";
+
 const DAYS = [
   ["mon", "Mon"],
   ["tue", "Tue"],
