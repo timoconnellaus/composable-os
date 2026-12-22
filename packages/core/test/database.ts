@@ -8,7 +8,7 @@
 // (./second-database.ts), a second schema beside the file's own.
 
 import { CORE_SCHEMA_VERSION, type CrmDb, databaseOf, numberPlaceholders } from "@composable-os/db";
-import { createPostgresCrmDb } from "@composable-os/db/postgres";
+import { createPostgresCrmDb, createPostgresPool } from "@composable-os/db/postgres";
 import { copySchema, dropSchemaCopy } from "@composable-os/db/postgres-draft";
 import { env } from "@composable-os/db/testing/env";
 import { buildSchema, createEmptySchema } from "@composable-os/db/testing/postgres-baseline";
@@ -61,6 +61,25 @@ export const rawSql: RawSql = rawSqlOver(db);
 /** A handle over the file's schema that counts statements and round trips (../database-meter.ts). */
 export function meterDatabase(): DatabaseMeter {
   return meterPostgres(pool, (connection) => createPostgresCrmDb({ connection, schema }));
+}
+
+/**
+ * A handle over the file's schema whose sessions start with `settings` as their defaults (the
+ * connection's `options`), on a pool of its own: how a test meets a server whose defaults are not
+ * this one's. `close()` ends its connections.
+ */
+export function databaseWithSettings(settings: Record<string, string>): {
+  db: CrmDb;
+  close(): Promise<void>;
+} {
+  const url = new URL(env.HYPERDRIVE.connectionString);
+  const options = Object.entries(settings).map(([name, value]) => `-c ${name}=${value}`);
+  url.searchParams.set("options", options.join(" "));
+  const own = createPostgresPool(url.toString(), { max: 2 });
+  return {
+    db: createPostgresCrmDb({ connection: own, schema }),
+    close: () => own.end(),
+  };
 }
 
 const SUFFIX: Record<SecondDatabaseName, string> = {

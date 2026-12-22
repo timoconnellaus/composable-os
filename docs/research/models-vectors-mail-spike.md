@@ -279,7 +279,10 @@ are the record. Step 1 copies their numbers into the tables above.
   profile, but the probe found Nova Lite on demand in Sydney; its entry should say so, which keeps
   the light roles' fallback and the vision fallback in Sydney. Ergo's entry still says it is not
   probed.
-- **pgvector 0.8.0 on the box.** A filtered query that takes the HNSW index can return a short
-  page, since iterative scans are off by default there. Either `pgvectorStore` sets
-  `hnsw.iterative_scan` for its query (`relaxed_order`, inside the query's transaction), or the
-  box's image moves to a pgvector whose default is on.
+- **pgvector 0.8.0 on the box.** Closed (issue #923, 2026-12-22): `pgvectorStore` sets
+  `hnsw.iterative_scan = relaxed_order` in its query's own transaction and sorts the rows again, so
+  a filtered page is full whatever the server's default. It also passes the objects as an array
+  the planner reads. The filter it had (a JSON list's rows) hid how many rows it kept, so the
+  planner took the HNSW index even for a client of 2,000 rows with 20 matching, and with iterative
+  scans off that search returned nothing; with the array it takes the exact path there, as the
+  table above measured.
