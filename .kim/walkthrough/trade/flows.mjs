@@ -14,6 +14,9 @@ const arrangeRows = [
   ["Karen Whitfield", "textfail"],
 ];
 
+// What a deposit can be on one quote. The per cents are the ones Jobs settings offers.
+const DEPOSITS = [["No deposit"], ["5%", "$231.00"], ["10%", "usual · $462.00"], ["20%", "$924.00"], ["30%", "$1,386.00"], ["50%", "$2,310.00"], ["An amount"]];
+
 export const flows = [
   {
     file: "01-a-work-order-arrives",
@@ -73,9 +76,52 @@ export const flows = [
         id: "quote",
         name: "A quote to send",
         src: "agency-invoice/invoices-to-send",
-        uses: ["customer-jobs/customer-jobs"],
-        dom: [d.quoteToSend],
-        links: [["Send quote to Dimitri Kostas", "quotesent"], ["Customer jobs", "customer", 1]],
+        uses: ["customer-jobs/customer-jobs", "jobs-settings/jobs-settings"],
+        dom: [d.quoteToSend, [d.quoteDeposit, { value: "10%", amount: "$462.00", hint: "The usual deposit, from Jobs settings." }]],
+        links: [["10%", "deposit"], ["Send quote to Dimitri Kostas", "quotesent"], ["Customer jobs", "customer", 1]],
+      },
+      {
+        id: "deposit",
+        name: "The deposit on this quote: the choices",
+        src: "agency-invoice/invoices-to-send",
+        uses: ["customer-jobs/customer-jobs", "jobs-settings/jobs-settings"],
+        dom: [d.quoteToSend, [d.quoteDeposit, { value: "10%", amount: "$462.00", hint: "The usual deposit, from Jobs settings.", open: DEPOSITS }]],
+        links: [["30%", "deposit30"], ["An amount", "depositamount"], ["No deposit", "depositnone"], ["Send quote to Dimitri Kostas", "quotesent"]],
+      },
+      {
+        id: "deposit30",
+        name: "A deposit over the state's limit: a warning, and it still sends",
+        src: "agency-invoice/invoices-to-send",
+        uses: ["customer-jobs/customer-jobs", "jobs-settings/jobs-settings"],
+        dom: [
+          d.quoteToSend,
+          [
+            d.quoteDeposit,
+            {
+              value: "30%",
+              amount: "$1,386.00",
+              warn: ["Over the 10% limit for home building work in NSW", "The limit applies if this job is home building work. The quote can still be sent."],
+              row: ["Deposit when you accept, 30%", "$1,386.00", "$3,234.00"],
+            },
+          ],
+        ],
+        links: [["30%", "deposit"], ["Send quote to Dimitri Kostas", "quotesent"]],
+      },
+      {
+        id: "depositamount",
+        name: "A deposit as a dollar amount",
+        src: "agency-invoice/invoices-to-send",
+        uses: ["customer-jobs/customer-jobs", "jobs-settings/jobs-settings"],
+        dom: [d.quoteToSend, [d.quoteDeposit, { value: "$400.00", tail: "when the quote is accepted.", row: ["Deposit when you accept", "$400.00", "$4,220.00"] }]],
+        links: [["$400.00", "deposit"], ["Send quote to Dimitri Kostas", "quotesent"]],
+      },
+      {
+        id: "depositnone",
+        name: "No deposit on this quote",
+        src: "agency-invoice/invoices-to-send",
+        uses: ["customer-jobs/customer-jobs", "jobs-settings/jobs-settings"],
+        dom: [d.quoteToSend, [d.quoteDeposit, { value: "no deposit", lead: "Ask for", tail: "on this quote.", row: ["Pay when the work is done", "$4,620.00", "$4,158.00"] }]],
+        links: [["no deposit", "deposit"], ["Send quote to Dimitri Kostas", "quotesent"]],
       },
       {
         id: "quotesent",
@@ -127,9 +173,9 @@ export const flows = [
       },
       {
         name: "Send a quote",
-        description: "A written quote with a 10% deposit goes to the customer by text and email, and the job waits under Quote sent.",
+        description: "A written quote for a heat pump: the deposit starts at the usual 10%, is changed to 30% for this quote with a warning about the NSW limit, and the quote goes by text and email.",
         start: "customer",
-        steps: [{ wait: 2000 }, { go: "Replace the hot water unit with a heat pump", pause: 6000 }, { press: "PageDown", pause: 5000 }, { go: "Send quote to Dimitri Kostas", pause: 4500 }],
+        steps: [{ wait: 2000 }, { go: "Replace the hot water unit with a heat pump", pause: 5000 }, { go: "10%", pause: 4000 }, { go: "30%", pause: 6000 }, { press: "PageDown", pause: 5000 }, { go: "Send quote to Dimitri Kostas", pause: 4500 }],
       },
       {
         name: "A variation on a quoted job",

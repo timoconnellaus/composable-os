@@ -565,6 +565,75 @@ export function quotedInvoice() {
   terms.textContent = "Due 29 December 2026, 14 days from the invoice date. Pay by card from the link in the email, or by bank transfer to Marsh Plumbing & Gas, BSB 062 000, account 1234 5678, quoting INV\u20111049.";
 }
 
+// The deposit on one quote (the owner, 2026-12-22): it starts from the business's usual deposit
+// in Jobs settings and can be changed here to another per cent, a dollar amount, or none. Over a
+// state's limit for home building work it warns and still sends, because the limit depends on the job.
+//   spec: { value, amount, balance, hint, warn, open: [choices], row: the words on the quote's deposit line }
+export function quoteDeposit(spec) {
+  const settings = H.other("jobs-settings/jobs-settings");
+  const like = H.up(H.el("A visit's window is", settings), (x) => x.className.includes("py-1"));
+  for (const label of [...document.querySelectorAll("dt")].filter((e) => H.norm(e.textContent) === "Deposit")) {
+    const was = label.nextElementSibling;
+    const row = like.cloneNode(true);
+    H.put("A visit's window is", spec.lead ?? "Ask for a deposit of", row);
+    H.el("long.", row).textContent = spec.tail ?? `when the quote is accepted, ${spec.amount}.`;
+    const trigger = row.querySelector("[role=combobox]") ?? row.querySelector("button");
+    for (const v of row.querySelectorAll("[data-slot=select-value]")) v.textContent = spec.value;
+    trigger.style.width = "auto";
+    trigger.dataset.name = "deposit on this quote";
+    const box = document.createElement("dd");
+    box.className = "flex flex-col gap-1 self-stretch";
+    box.append(row);
+    const note = (words, strong) => {
+      const p = document.createElement("p");
+      p.className = strong ? "text-sm text-foreground" : "text-sm text-muted-foreground";
+      p.textContent = words;
+      box.append(p);
+    };
+    if (spec.hint) note(spec.hint);
+    if (spec.warn) {
+      const w = document.createElement("div");
+      w.setAttribute("role", "status");
+      w.dataset.name = "deposit over the limit";
+      w.className = "flex flex-col gap-0.5 rounded-md border border-border bg-muted px-3 py-2 text-sm self-stretch";
+      w.innerHTML = `<span class="font-medium text-foreground"></span><span class="text-muted-foreground"></span>`;
+      w.children[0].textContent = spec.warn[0];
+      w.children[1].textContent = spec.warn[1];
+      box.append(w);
+    }
+    if (spec.open) {
+      const wrap = trigger.parentElement;
+      const holder = document.createElement("span");
+      holder.style.cssText = "position:relative;display:inline-flex";
+      trigger.before(holder);
+      holder.append(trigger);
+      const menu = document.createElement("div");
+      menu.setAttribute("role", "listbox");
+      menu.dataset.name = "deposit choices";
+      menu.className = "absolute z-50 flex flex-col rounded-md border border-border bg-popover text-popover-foreground p-1 shadow-md text-sm";
+      menu.style.cssText = "top:calc(100% + 4px);left:0;min-width:15rem";
+      for (const [words, side] of spec.open) {
+        const o = document.createElement("button");
+        o.type = "button";
+        o.setAttribute("role", "option");
+        o.className = `flex items-center justify-between gap-6 rounded-sm px-2 py-1.5 text-left hover:bg-accent ${words === spec.value ? "bg-accent" : ""}`;
+        o.innerHTML = `<span></span><span class="text-xs text-muted-foreground"></span>`;
+        o.children[0].textContent = words;
+        o.children[1].textContent = side ?? "";
+        menu.append(o);
+      }
+      holder.append(menu);
+      void wrap;
+    }
+    was.replaceWith(box);
+  }
+  if (spec.row) {
+    for (const e of H.all("Deposit when you accept, 10%")) e.textContent = spec.row[0];
+    H.puts([["$462.00", spec.row[1]], ["$4,158.00", spec.row[2]]]);
+    if (!spec.row[1]) for (const e of H.all(spec.row[0])) H.up(e, (x) => x.querySelector(".text-right")).remove();
+  }
+}
+
 // ---- Every form ----
 
 // The rule the owner asked for on 22 December, the same on every form (it matches the gym CRM

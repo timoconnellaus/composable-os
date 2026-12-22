@@ -463,6 +463,9 @@ flow 13).
 - The quote is drawn as an invoice is: the list on the left, the document on the right, who it goes to above it.
 - Lines, GST, the total, then "Deposit when you accept, 10%" and "Balance when the work is done". "Valid until" 30 days on.
 - It goes by text and email with a link to accept. The customer's page for accepting and paying the deposit is **Missing** (a customer's own view is stage 39 step 6).
+- **The deposit on one quote.** **Drawn 22 Dec**, asked for by the owner. Above the quote: "Ask for a deposit of [10%] when the quote is accepted, $462.00", starting from the usual deposit in Jobs settings. The choices are no deposit, 5%, 10%, 20%, 30%, 50% (each with its dollar figure for this quote) and an amount in dollars. The quote's own deposit and balance lines follow the choice. Four screens: the choices open, 30%, $400.00, and no deposit.
+- **Over a state's limit it warns and still sends.** At 30% the screen says "Over the 10% limit for home building work in NSW. The limit applies if this job is home building work. The quote can still be sent." It does not block, because whether the limit applies depends on the job. The limits are research (NSW 10%; Queensland 10%, or 5% on bigger contracts, and 20% at $3,300 or under; WA 6.5% from $7,500 to $500,000); warning and not blocking is the owner's direction. Which state's limit is shown comes from the business's address.
+- Not drawn: typing the dollar amount (the screen shows it already entered), and a deposit as stages. **Missing**
 - **Set**: the deposit per cent is a setting (10%). Home building law caps a deposit (10% in NSW; other states differ), so the setting says the cap for the business's state. The cap figures are research; showing them on the setting is my judgement.
 - Not drawn: writing the quote (choosing lines from the price list), a quote with options to pick from, a quote with stages. **Missing**
 
