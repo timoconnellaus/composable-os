@@ -227,3 +227,20 @@ version and a person's running version each refuse the delete, and history does 
   the same instant can both pass (Consequences, above). A guard in the delete's batch needs a new
   kind of `core_write_guard` (a migration) and its words; left for an issue. A scheduled publish
   whose snapshot names a phase deleted before it goes live is not mapped either.
+
+## Amended 2026-12-23: back from the Trash, after the second review
+
+- **Only what refuses a delete holds a restore.** `record.restore` checks, of a record's
+  documents, only the refs that declare `refuseDelete`: one to a record that holds no delete (an
+  exercise put in the Trash while the program was there) no longer keeps the record in the
+  Trash, as a relation does not.
+- **A current published version naming a record in the Trash refuses the restore.** A program in
+  the Trash holds nothing, so its phase can be deleted meanwhile. Its current published version is
+  never rewritten, and a live record's current version holds what it names (amended 2026-12-22),
+  so the restore does not bring that version back live naming a phase in the Trash: it is refused
+  with reason `published_names_trashed`, naming the records (`inTrash`), until they are restored
+  first. Publishing again by itself was the other way: rejected, since it would change what
+  members see without anyone choosing it. A record purged from the Trash cannot come back, so a
+  version naming one does not hold the restore and is read as published, as before.
+- **Not changed.** A version that a class or person still runs, of a program in the Trash, does
+  not hold its phase's delete: the guard reads the versions of live programs only.

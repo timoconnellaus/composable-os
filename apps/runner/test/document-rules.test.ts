@@ -597,6 +597,67 @@ describe("deleting a phase (issue #908)", () => {
     expect(refused.message).toBe(`layout.phases.0.phase: no live programs.phase with id ${test}`);
   });
 
+  it("a program back from the Trash is held back only by what refuses a delete, not an exercise deleted meanwhile", async () => {
+    // The second review: the restore checked every ref, so an exercise put in the Trash while the
+    // program was there kept it there too. A relation does not hold a restore; nor does this ref.
+    const base = await phase("Base");
+    const build = await phase("Build");
+    const lunge = await create(admin, EXERCISE, { name: "Walking lunge", measure: "reps" });
+    const layout = JSON.parse(
+      JSON.stringify(inPhase(base)).replaceAll(JSON.stringify(bank.pike), JSON.stringify(lunge)),
+    ) as Layout;
+    const id = await create(admin, PROGRAM, { title: "Lunges term", kind: "class", layout });
+    await run("record.delete", { object: PROGRAM, id }, staff(admin));
+    await run("record.delete", { object: EXERCISE, id: lunge }, staff(admin));
+    await screenDelete(base, build);
+    await run("record.restore", { object: PROGRAM, id }, staff(admin));
+    expect(await phaseOf(id)).toBe(build);
+    const back = await run<{ values: { layout: Layout } }>(
+      "record.get",
+      { object: PROGRAM, id },
+      staff(admin),
+    );
+    expect(JSON.stringify(back.values.layout)).toContain(JSON.stringify(lunge));
+  });
+
+  it("a program back from the Trash whose current published version names a phase in the Trash waits for the phase", async () => {
+    // The second review: a program in the Trash holds nothing, so its phase could be deleted; the
+    // restore mended the working copy, and the current version, never rewritten, named a phase in
+    // the Trash. It is refused, naming the phase, until the phase is back first (ADR 1340).
+    const base = await phase("Base");
+    const build = await phase("Build");
+    const { values } = await run<{ values: { name: string } }>(
+      "record.get",
+      { object: PHASE, id: base },
+      staff(admin),
+    );
+    const id = await program("Published term", base);
+    await run("record.publish", { object: PROGRAM, id }, staff(admin));
+    await run("record.delete", { object: PROGRAM, id }, staff(admin));
+    await screenDelete(base, build);
+    const refused = await refusal(run("record.restore", { object: PROGRAM, id }, staff(admin)));
+    expect(refused.code).toBe("invalid_input");
+    expect(refused.message).toBe(
+      `Its published version uses ${values.name}, which is in the Trash: restore it first`,
+    );
+    expect(refused.details).toMatchObject({
+      reason: "published_names_trashed",
+      inTrash: [{ object: PHASE, id: base, title: values.name }],
+    });
+    // Nothing was written: the program is still in the Trash, naming the phase it named.
+    const row = await rawSql.first<{ deleted: boolean; layout: unknown }>(
+      "SELECT deleted_at IS NOT NULL AS deleted, layout FROM x_programs_program WHERE id = ?",
+      id,
+    );
+    expect(row?.deleted).toBe(true);
+    expect(JSON.stringify(row?.layout)).toContain(JSON.stringify(base));
+    // The phase back first, the program comes back naming it, as its version does.
+    await run("record.restore", { object: PHASE, id: base }, staff(admin));
+    await run("record.restore", { object: PROGRAM, id }, staff(admin));
+    expect(await phaseOf(id)).toBe(base);
+    expect(await phaseInVersion(id, 1)).toBe(base);
+  });
+
   it("is not given a replacement by anyone but the pack's own tool", async () => {
     const base = await phase("Base");
     const build = await phase("Build");
