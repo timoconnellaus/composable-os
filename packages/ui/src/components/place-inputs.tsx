@@ -39,12 +39,15 @@ function TimeZonePicker({
   allowEmpty = false,
   emptyLabel,
   zones,
+  invalid = false,
   disabled,
 }: {
   id?: string | undefined;
   label?: string;
   value: string | null;
   onValueChange: (zone: string | null) => void;
+  /** Something is wrong with it that the form says in its own line (a required zone left empty). */
+  invalid?: boolean;
   /** The business's own zone: listed first, and what an empty field means. */
   businessZone?: string | null | undefined;
   /** The field may be left empty, meaning the business's zone unless `emptyLabel` says else. */
@@ -79,7 +82,7 @@ function TimeZonePicker({
         placeholder={allowEmpty ? same : "Pick a time zone"}
         allowEmpty={allowEmpty}
         emptyLabel={same}
-        invalid={unknown}
+        invalid={unknown || invalid}
         disabled={disabled}
       />
       {unknown ? (

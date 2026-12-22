@@ -283,6 +283,21 @@ export function countryName(code: string): string {
   }
 }
 
+/**
+ * A currency's name in English as a sentence writes it (`Australian dollar`, `New Zealand
+ * dollar`), or its code where the browser has no name.
+ */
+export function currencyName(code: string): string {
+  try {
+    const name = new Intl.DisplayNames(["en"], { type: "currency" }).of(code) ?? code;
+    const words = name.split(" ");
+    const last = words.pop() ?? "";
+    return words.length ? [...words, last.toLowerCase()].join(" ") : name;
+  } catch {
+    return code;
+  }
+}
+
 /** A zone's place as a person says it: `Australia/Lord_Howe` → `Lord Howe`. */
 export function zoneCity(zone: string): string {
   return (zone.split("/").at(-1) ?? zone).replaceAll("_", " ");
@@ -308,4 +323,67 @@ export function browserTimeZones(fallback: readonly string[] = []): string[] {
   } catch {
     return [...fallback];
   }
+}
+
+/** Each currency's countries (ISO 4217 to ISO 3166-1 alpha-2): fixed data, the same for every client. */
+const COUNTRIES_BY_CURRENCY: Readonly<Record<string, string>> = {
+  AUD: "AU CC CX HM KI NF NR TV",
+  BRL: "BR",
+  CAD: "CA",
+  CHF: "CH LI",
+  CNY: "CN",
+  DKK: "DK FO GL",
+  EUR: "AD AT AX BE BL CY DE EE ES FI FR GF GP GR HR IE IT LT LU LV MC ME MF MQ MT NL PM PT RE SI SK SM TF VA XK YT",
+  GBP: "GB GG IM JE",
+  HKD: "HK",
+  INR: "IN",
+  JPY: "JP",
+  MXN: "MX",
+  NOK: "NO SJ",
+  NZD: "NZ CK NU PN TK",
+  SEK: "SE",
+  SGD: "SG",
+  USD: "US AS EC GU IO MH FM MP PW PR SV TC UM VG VI",
+  ZAR: "ZA",
+  AED: "AE",
+  ARS: "AR",
+  CLP: "CL",
+  COP: "CO",
+  CZK: "CZ",
+  EGP: "EG",
+  FJD: "FJ",
+  HUF: "HU",
+  IDR: "ID",
+  ILS: "IL",
+  ISK: "IS",
+  KES: "KE",
+  KRW: "KR",
+  MYR: "MY",
+  NGN: "NG",
+  PEN: "PE",
+  PGK: "PG",
+  PHP: "PH",
+  PKR: "PK",
+  PLN: "PL",
+  RON: "RO",
+  SAR: "SA",
+  THB: "TH",
+  TRY: "TR",
+  TWD: "TW",
+  VND: "VN",
+};
+
+const CURRENCY_OF: ReadonlyMap<string, string> = new Map(
+  Object.entries(COUNTRIES_BY_CURRENCY).flatMap(([currency, countries]) =>
+    countries.split(" ").map((country) => [country, currency] as const),
+  ),
+);
+
+/**
+ * The currency (ISO 4217) a country's businesses usually take money in, or null where this list
+ * has none: a form then leaves the currency as it was.
+ */
+export function currencyOfCountry(country: string | null | undefined): string | null {
+  if (!country) return null;
+  return CURRENCY_OF.get(country) ?? null;
 }

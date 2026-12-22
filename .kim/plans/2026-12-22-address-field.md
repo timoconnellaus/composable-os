@@ -67,7 +67,7 @@ Free-text "where" fields that are not street addresses and were left alone: a pe
 
 ## What is built (see ADR 1690)
 
-- `packages/core/src/addresses/lookup.ts`, `operations/address.ts`, migration 1960, the app's
+- `packages/core/src/addresses/lookup.ts`, `operations/address.ts`, migration 2010, the app's
   adapter `apps/app/src/server/addresses.ts`.
 - `packages/ui/src/components/address-field.tsx`, in the blocks' base layer as `ui-address-field`
   (with `ui-place-inputs` and `ui-places`).
@@ -88,7 +88,7 @@ Left, in order:
 2. Merge `origin/main` into this branch (a merge commit, never a rebase). If generated files
    conflict, regenerate them: `node blocks/web-base.mjs`, the API contract, the open operations
    list, the products snapshot, `pnpm --filter @composable-os/docs generate`. Check the migration
-   number 1960 and ADR 1690 are still free on `main`.
+   number 2010 and ADR 1690 are still free on `main`.
 3. CI green on PR 1031, then squash-merge (no `--admin`). No release, deploy or live key.
 4. Not run locally: Playwright (`apps/app/e2e/organisations.spec.ts` was changed to the new
    labels). The nightly run is its first real run.

@@ -894,7 +894,7 @@ export interface CoreConnectionActionTable {
   updated_at: string;
 }
 
-/** Migration 1960 (ADR 1690): address lookups made in a day, for everyone and for outside callers. */
+/** Migration 2010 (ADR 1690): address lookups made in a day, for everyone and for outside callers. */
 export interface CoreAddressLookupDayTable {
   /** YYYY-MM-DD. */
   day: string;

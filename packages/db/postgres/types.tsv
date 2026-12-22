@@ -3099,9 +3099,9 @@ core_connection_event	type	-	text	judgment	migration 1790 (stage 73 step 2): no 
 core_connection_event	payload	-	jsonb	judgment	migration 1790 (stage 73 step 2): no SQLite column
 core_connection_event	received_at	-	timestamptz	judgment	migration 1790 (stage 73 step 2): no SQLite column
 core_connection_event	delivered_at	-	timestamptz	judgment	migration 1790 (stage 73 step 2): no SQLite column
-core_address_lookup_day	day	-	text	judgment	migration 1960 (ADR 1690): no SQLite column; a calendar day as YYYY-MM-DD
-core_address_lookup_day	who	-	text	judgment	migration 1960 (ADR 1690): no SQLite column
-core_address_lookup_day	lookups	-	bigint	judgment	migration 1960 (ADR 1690): no SQLite column
+core_address_lookup_day	day	-	text	judgment	migration 2010 (ADR 1690): no SQLite column; a calendar day as YYYY-MM-DD
+core_address_lookup_day	who	-	text	judgment	migration 2010 (ADR 1690): no SQLite column
+core_address_lookup_day	lookups	-	bigint	judgment	migration 2010 (ADR 1690): no SQLite column
 core_text_message	seq	-	bigint identity	judgment	migration 1890 (stage 98 step 1): no SQLite column
 core_text_message	id	-	text	judgment	migration 1890 (stage 98 step 1): no SQLite column
 core_text_message	person_id	-	text	judgment	migration 1890 (stage 98 step 1): no SQLite column

@@ -64,7 +64,7 @@ No phone screen asks for an address.
     - Half the day's limit for callers from outside the org, so a public page cannot use up what
       staff need. The admins are told once on the day that half is reached.
     - `ADDRESS_LOOKUP_DAILY_LIMIT` a day per business (300 unless set; 0 turns it off), counted in
-      the business's own database (`core_address_lookup_day`, migration 1960), so it holds across
+      the business's own database (`core_address_lookup_day`, migration 2010), so it holds across
       restarts and processes. The admins are told once on the day it is reached. The default sits
       under the 322 a day the runbook sets at Google, so one business cannot use the host's whole
       quota. The count is per business, not per host: a host of many clients sets it to its

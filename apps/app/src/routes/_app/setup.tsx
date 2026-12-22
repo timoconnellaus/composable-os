@@ -2,6 +2,9 @@
 // until they finish or skip it. Every step saves as it goes (setup.save), so it can be left and
 // resumed; each real change goes through its own operation (settings.update, policy.update,
 // sample.install / sample.remove).
+//
+// A product with a setup screen of its own (the gym's "Your gym") shows that one screen instead
+// (components/setup/own-setup.tsx), in a frame without the menu (routes/_app.tsx).
 
 import {
   COMMON_CURRENCIES,
@@ -38,6 +41,7 @@ import { toast } from "sonner";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { AiSetupSummaryView } from "#/components/setup/ai-summary";
+import { OwnSetup } from "#/components/setup/own-setup";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import { browserTimeZone } from "#/lib/time-zones";
 import { useProductName } from "../../components/product-name.ts";
@@ -117,6 +121,10 @@ function SetupPage() {
       </PageLayout>
     );
   }
+
+  // The product's own screen, in place of the steps.
+  const { screen } = status.data;
+  if (screen) return <OwnSetup setup={{ ...status.data, screen }} />;
 
   const index = STEPS.indexOf(step);
   async function go(next: Step | "done", data?: Record<string, unknown>) {
