@@ -176,12 +176,9 @@ export async function textBlanks(
   if (!declared) return [];
   const customerField = definition.customer?.field;
   if (!(await belongsTo(reader.db, get, about, record, declared, customerField, personId))) {
-    throw new ConflictError(
-      "This record is not this person's, so a text about it cannot go to them",
-      {
-        refusal: { code: "missing_detail", detail: "the record is not this person's" },
-      },
-    );
+    throw new ConflictError("This text was not sent: what it is about is not this person's", {
+      refusal: { code: "missing_detail", detail: "what the text is about is not this person's" },
+    });
   }
   const group = declared.label ?? definition.label;
   const blanks: TextBlank[] = [];
@@ -227,7 +224,7 @@ export function fillTextBlanks(
       miss(key, blank.problem ?? "it is empty");
       return whole;
     }
-    if (declared.has(key)) miss(key, "this text is not about a record that has it");
+    if (declared.has(key)) miss(key, "this text has nothing to take it from");
     return whole;
   });
   return { words: filled, missing };

@@ -335,8 +335,7 @@ describe("a blank with nothing to fill it", () => {
       details: {
         refusal: {
           code: "missing_detail",
-          detail:
-            "nothing to put in {day of the visit}: this text is not about a record that has it",
+          detail: "nothing to put in {day of the visit}: this text has nothing to take it from",
         },
       },
     });
@@ -394,7 +393,7 @@ describe("filling", () => {
     expect(filled.words).toBe("Monday and Monday, {gone} and {gone}, {other}");
     expect(filled.missing).toEqual([
       { key: "gone", why: "it is empty" },
-      { key: "other", why: "this text is not about a record that has it" },
+      { key: "other", why: "this text has nothing to take it from" },
     ]);
   });
 });
