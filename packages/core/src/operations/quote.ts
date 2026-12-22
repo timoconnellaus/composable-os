@@ -35,6 +35,7 @@ import {
   sendQuote,
   withdrawQuote,
 } from "../invoices/quotes.ts";
+import { emailDocument, emailOutcome, markInvoiceSent } from "../invoices/send.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 
 const quoteId = z.string().min(1).max(64).describe("The quote's id (qt_…)");
@@ -105,9 +106,11 @@ export const quoteSend = defineOperation({
     "withdraws that one in the same step, and is refused if it was accepted meanwhile. Refused " +
     "without lines, without whom it is for, past its valid-until, and while the business has no " +
     "quote terms published (Settings, Agreements: the customer accepts them with the quote). " +
-    "An AI assistant can ask; a person approves. Returns the quote.",
+    "Once it is sent, the host emails it to the bill-to's email with its PDF attached and the " +
+    "link; `email` in the answer says whether that email went, waits for a person, or did not " +
+    "go and why. An AI assistant can ask; a person approves. Returns the quote.",
   input: z.object({ id: quoteId, version: pinnedVersion }),
-  output: quoteOutput,
+  output: quoteOutput.extend({ email: emailOutcome.optional() }),
   permission: "invoices:send",
   risk: "outbound",
   actors: ["human", "assistant", "mcp"],
@@ -123,8 +126,18 @@ export const quoteSend = defineOperation({
     const doc = await loadDocument(ctx.db, "quote", input.id, ctx);
     checkVersion(doc, input.version);
     // The token is for step 7's email, in this call only: never in the answer or the audit.
-    await sendQuote(ctx, doc, await linesOf(ctx.db, "quote", doc.id));
-    return quoteAfter(ctx, doc.id);
+    const sent = await sendQuote(ctx, doc, await linesOf(ctx.db, "quote", doc.id));
+    // Step 7 (ADR 1630): once the batch has committed, the email with the PDF and the link.
+    return ctx.afterCommit(async () => {
+      const email = await emailDocument(
+        { db: ctx.db, integrations: ctx.integrations },
+        "quote",
+        doc.id,
+        { token: sent.token, key: `quote-send:${doc.id}` },
+      );
+      const after = await loadDocument(ctx.db, "quote", doc.id, ctx);
+      return { ...presentQuote(after, await linesOf(ctx.db, "quote", doc.id)), email };
+    });
   },
 });
 
@@ -289,7 +302,7 @@ export const quoteAccept = defineOperation({
     "version of the business's quote terms you read, the name you type, and a signature when the " +
     "terms are agreed to by drawing. Recorded for good as the customer's acceptance of the terms, " +
     "with the quote as it was shown; a copy is emailed. A quote that asks for a deposit has its " +
-    "deposit invoice issued at once. A quote past its valid-until cannot be accepted.",
+    "deposit invoice issued at once and emailed with its PDF. A quote past its valid-until cannot be accepted.",
   input: z
     .object({
       quoteId,
@@ -337,6 +350,23 @@ export const quoteAccept = defineOperation({
             .where("id", "=", accepted.depositInvoiceId)
             .executeTakeFirst()
         : undefined;
+      // Step 7 (ADR 1630): the deposit invoice's email, the host's own, once the batch is in.
+      if (invoice) {
+        const email = await emailDocument(
+          { db: ctx.db, integrations: ctx.integrations },
+          "invoice",
+          invoice.id,
+          { key: `invoice-send:${invoice.id}:deposit` },
+        );
+        if (email.status !== "not_sent") {
+          await markInvoiceSent(
+            ctx.db,
+            { id: invoice.id, total: invoice.total, currency: quote.currency },
+            ctx.now,
+            null,
+          ).catch(() => undefined);
+        }
+      }
       return {
         quoteId: quote.id,
         number: quote.number,

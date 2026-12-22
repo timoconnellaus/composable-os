@@ -55,6 +55,9 @@ Publishing, assigning, the exercise bank and a person's history live elsewhere.
      make a copy for this program. "Save to library" promotes a program's own progression.
 7. **The exercise card (52)** is a summary (4 × 8, 5 · 4 · 3 · 2, 0:20, 8–12, max, each side,
    tempo) that opens to edit.
+   - *Changed by the owner, 2026-12-16:* a card is always open on its set table, and a library
+     progression always shows its levels. A summary hid how to edit a card, so nothing in a
+     session folds any more; the summary remains in the reorder view and the warm-up.
    - **A class program carries no weights:** what a person lifts is set when they do the session.
    - % of best and RPE are optional, per set (5@70% · 3@78%).
 8. **Editing an open card (53).**
