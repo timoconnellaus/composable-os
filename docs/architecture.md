@@ -3266,7 +3266,16 @@ ADR 1290): a class program's sessions are numbered with no weekday, each weekly 
 (`bookings.series`) runs one, and a class type runs a queue of programs, each from a start week. The
 class program builder is redesigned (stage 93 step 21, ADR 1300): the gym's phases as labels on a
 strip of weeks with looped repeats, cards that open, block kinds, a reorder view, the whole program
-as a grid, saving as you go with Publish, one undo, and the same on a phone.
+as a grid, saving as you go with Publish, one undo, and the same on a phone. A client's and an
+online program open that same builder, which reads what differs from its edge
+([ADR 1360](adr/1360-one-program-builder-clients-and-online-programs.md), stage 101): a client
+record (`programs.client`) with training days, a save that reaches the sessions not yet done, the
+next program lined up; and an online program's start rule, applied in `x.programs.assign`, with a
+person whose date is not known yet waiting until they keep it (two automations start whoever
+waited and give the program that follows). An online program is sold as a course written from it:
+the course carries the sales page's words and the members' reviews (`courses.review`, its writer's
+record, read by the public as a person published it, ADR 0810), and one shared page
+(`ui-sale-page`) draws a course's and a program's.
 
 **Bookings** (`packs/bookings`, stage 31a, step 3 the spine, steps 4 and 5 spending and the
 waitlist; [ADRs 0504](adr/0504-the-bookings-pack.md) and [0520](adr/0520-a-waitlist-on-a-claimant.md)):

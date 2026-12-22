@@ -468,6 +468,14 @@ const BLOCK: DocumentObjectNode = {
       optional: true,
       description: "What the block is, beside its letter: Strength, Skill, Core circuit",
     },
+    library: {
+      type: "text",
+      max: 40,
+      optional: true,
+      description:
+        "Set by the builder on a block added from the library or saved to it: a mark of how " +
+        "it was written then, so a block changed since says so. Never written by hand",
+    },
     rounds: { type: "number", min: 1, max: 50, integer: true, optional: true },
     roundsText: {
       type: "text",
@@ -813,6 +821,8 @@ export interface Block {
   format?: BlockFormat;
   /** What the block is, beside its letter: Strength. */
   name?: string;
+  /** On a block that came from the library: how it was written then (`writtenMark`). */
+  library?: string;
   rounds?: number;
   roundsText?: string;
   loading?: string;

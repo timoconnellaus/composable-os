@@ -24,6 +24,8 @@ import type {
   myCourses,
   plans,
   progress,
+  reviews,
+  reviewWrite,
   startSession,
   stats,
 } from "../tools.ts";
@@ -51,6 +53,8 @@ type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   output: z.output<T["output"]>;
 };
 
+/** A course as its page reads it (`x.courses.course`). */
+export type CoursePageData = Out<"x.courses.course">;
 export const COURSE = "courses.course";
 export const PLAN = "courses.plan";
 
@@ -221,6 +225,8 @@ export type CoursesOperations = {
   "x.courses.enrol": { kind: "mutation" } & Io<typeof enrol>;
   "x.courses.endEnrolment": { kind: "mutation" } & Io<typeof endEnrolment>;
   "x.courses.stats": { kind: "query" } & Io<typeof stats>;
+  "x.courses.reviews": { kind: "query" } & Io<typeof reviews>;
+  "x.courses.reviewWrite": { kind: "mutation" } & Io<typeof reviewWrite>;
   "media.play": {
     kind: "query";
     input: {
@@ -483,6 +489,9 @@ export const COURSES_HOOKS_CALL = {
   useEnrol: ["x.courses.enrol"],
   useEndEnrolment: ["x.courses.endEnrolment"],
   useStats: ["x.courses.stats"],
+  // A member's own review of a course they hold (stage 101).
+  useMyReview: ["x.courses.reviews"],
+  useWriteReview: ["x.courses.reviewWrite"],
   // The course subscription (stage 32a). Every billing action is the web's: a native block may
   // read the subscription only (the block lint's noPurchase).
   usePlans: ["x.courses.plans"],
@@ -532,6 +541,17 @@ function allCoursesHooks(
         ? api.query("x.courses.course", { slug })
         : none("course");
       return useQuery({ ...options, enabled: slug !== null });
+    },
+    /** Whether the signed-in customer may review a course, and their own review of it. */
+    useMyReview(courseId: string | null): QueryResult<Out<"x.courses.reviews">> {
+      const options: QueryOptions<Out<"x.courses.reviews">> = courseId
+        ? api.query("x.courses.reviews", { courseId })
+        : none("review");
+      return useQuery({ ...options, enabled: courseId !== null });
+    },
+    /** Write the signed-in customer's review: stars and a few words. */
+    useWriteReview() {
+      return useMutation(api.mutation("x.courses.reviewWrite"));
     },
     /** Start an order for a course or a bundle; then `checkout` it (web only). */
     useBuy() {

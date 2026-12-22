@@ -16,6 +16,8 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | `builder` | Programs | [programs-builder](/reference/blocks/programs-builder/) (`ProgramWorkspace`) | `programs`, 5 |  writes `programs.program` |   |
 | `plan` | Plan | [programs-builder](/reference/blocks/programs-builder/) (`ClassPlan`) | `programs`, 6 | [classQueue](/packs/programs/tools/#classqueue), [classNext](/packs/programs/tools/#classnext), [classUnqueue](/packs/programs/tools/#classunqueue) |   |
 | `library` | Library | [programs-builder](/reference/blocks/programs-builder/) (`LibraryScreen`) | `programs`, 7 |  writes `programs.libraryitem` |   |
+| `clients` | Clients | [programs-builder](/reference/blocks/programs-builder/) (`ClientsScreen`) | `programs`, 8 | [clients](/packs/programs/tools/#clients), [clientProgram](/packs/programs/tools/#clientprogram), [clientRefresh](/packs/programs/tools/#clientrefresh), [clientUndo](/packs/programs/tools/#clientundo), [clientDid](/packs/programs/tools/#clientdid) writes `programs.client` |   |
+| `online` | Online | [programs-builder](/reference/blocks/programs-builder/) (`OnlineScreen`) | `programs`, 9 | [onlineList](/packs/programs/tools/#onlinelist), [onlineStartWaiting](/packs/programs/tools/#onlinestartwaiting), [keyDateSet](/packs/programs/tools/#keydateset) writes `programs.program` |   |
 | `client` | Programs | [programs-coach-client](/reference/blocks/programs-coach-client/) (`CoachClient`) |   | [logAdd](/packs/programs/tools/#logadd), [logRemove](/packs/programs/tools/#logremove), [sessionComplete](/packs/programs/tools/#sessioncomplete) | `person`, tab `training` |
 
 ## Blocks

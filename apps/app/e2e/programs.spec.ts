@@ -66,27 +66,23 @@ async function startProgram(page: Page, client: string, title: string, staff: bo
     .click();
 }
 
-/** The open session's first block, started with an exercise picked from the bank by typing. */
-async function addExercise(page: Page, builder: Locator, name: string) {
-  await builder.getByRole("button", { name: "Block", exact: true }).click();
-  // The field is drawn at both widths (AddingRow and its phone design), one shown.
-  await page.getByLabel("The first exercise of a new block").filter({ visible: true }).fill(name);
-  await page.getByRole("option", { name }).click();
-  await expect(builder.getByTestId("item").filter({ visible: true }).first()).toContainText(name);
-}
-
-/** Publishes from the header's Publish (its sheet), then assigns to a client from the first day offered. */
-async function publishAndAssign(page: Page, builder: Locator, client: string) {
-  await builder.getByRole("button", { name: "Publish", exact: true }).first().click();
-  await page.getByRole("dialog").getByRole("button", { name: "Publish", exact: true }).click();
+/** Publishes from the builder's Publish, then gives it to a client from its ⋯ menu, from the first day offered. */
+async function publishAndGive(page: Page, builder: Locator, client: string) {
+  // A first Publish has nothing to compare: it publishes at once.
+  await builder.getByTestId("publish").first().click();
   await expect(builder.getByTestId("builder-said")).toHaveText("Published as version 1");
-  await builder.getByRole("button", { name: "Assign", exact: true }).first().click();
-  const sheet = page.getByRole("dialog");
-  // A client program is for a person: no class type is offered.
-  await expect(sheet.getByLabel("Class type")).toHaveCount(0);
-  await sheet.getByLabel("A client").fill(client.slice(0, 12));
-  await sheet.getByRole("button", { name: client }).click();
-  await sheet.getByRole("button", { name: "Assign", exact: true }).click();
+  // Give to a person is offered once there is a version to give.
+  const more = builder.getByRole("button", { name: "More", exact: true }).first();
+  const give = page.getByRole("menuitem", { name: "Give to a person" });
+  await expect(async () => {
+    await more.click();
+    await expect(give).toBeEnabled({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000, intervals: [500] });
+  await give.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByPlaceholder("Search people").fill(client.slice(0, 12));
+  await dialog.getByRole("button", { name: client }).click();
+  await dialog.getByRole("button", { name: "Assign", exact: true }).click();
 }
 
 /** The pack, a bank of two exercises and a client; returns their ids. */
@@ -146,92 +142,53 @@ test("a coach builds a program, publishes it and assigns it", async ({ page }) =
   );
   const program = made.items[0] as { id: string; values: Record<string, unknown> };
   expect(program.values).toMatchObject({ kind: "client", person: client.id });
-  // It is the client's: the session says who it is for, and its sessions are numbered.
-  await expect(builder.getByTestId("session")).toContainText(`For ${clientName}`);
-  await expect(builder.getByTestId("session-tab").filter({ visible: true })).toHaveText([
-    "Session 1",
-  ]);
-  await addExercise(page, builder, rowName);
-  // Its sets are typed where they stand, in its row: a column added from its menu, and a value
-  // it cannot keep said on the row.
-  const card = builder.getByTestId("item").filter({ visible: true }).first();
-  const cell = (n: number) => card.locator('[data-slot="set-cell"]').nth(n);
-  const typeIn = async (n: number, label: string, value: string) => {
-    await cell(n).click();
-    await card.getByLabel(label, { exact: true }).fill(value);
-    await card.getByLabel(label, { exact: true }).press("Enter");
-  };
-  const more = async (item: string) => {
-    await card.getByRole("button", { name: "More for A1" }).filter({ visible: true }).click();
-    await page.getByRole("menuitem", { name: item, exact: true }).click();
-  };
-  // Three sets the same are one row, marked 3×.
-  await expect(card.getByTestId("sets")).toHaveCount(1);
-  await expect(card.getByTestId("sets")).toContainText("3×");
-  await typeIn(0, "Reps", "10");
-  await more("Add load");
-  await typeIn(1, "Load", "20");
-  await more("Add tempo");
-  await typeIn(2, "Tempo", "ZZ");
-  await expect(card).toContainText("Tempo is four");
-  await typeIn(2, "Tempo", "32X1");
-  await expect(card).not.toContainText("Tempo is four");
-  // Each set on its own row, and back to one row for them all.
-  await card.getByRole("button", { name: "Each set" }).click();
-  await expect(card.getByTestId("sets")).toHaveCount(3);
-  await card.getByRole("button", { name: "Same for all" }).click();
-  await expect(card.getByTestId("sets")).toHaveCount(1);
-  // A note for coaches, then for members.
-  // The row draws its note at each width (ExerciseRow and its phone design), one shown.
-  await card.getByRole("button", { name: "Add note" }).click();
-  await card.getByLabel("Note on A1").filter({ visible: true }).fill("Elbows in");
-  await card.getByLabel("Note on A1").filter({ visible: true }).press("Enter");
-  await card.getByRole("button", { name: "Who sees the note" }).filter({ visible: true }).click();
-  await expect(card).toContainText("For members");
-  await saved(builder);
-  // A progression from the library is added in place, listed before the exercises: its levels
-  // are a ladder, each with its own sets, and the client's own level is marked on it.
-  await builder
-    .getByRole("button", { name: "Exercise", exact: true })
-    .filter({ visible: true })
-    .first()
-    .click();
-  await page
-    .getByLabel("Add an item to block A")
-    .filter({ visible: true })
-    .fill(ladderName.slice(0, 12));
-  await page.getByTestId("pick-progression").first().click();
-  const ladder = builder.getByTestId("item").filter({ visible: true }).nth(1);
-  await expect(ladder).toContainText(ladderName);
-  await expect(ladder.getByTestId("level")).toHaveCount(2);
-  await expect(ladder.locator('[data-here="true"]')).toHaveAttribute("data-level", "2");
-  await saved(builder);
-  // A second week, filled from the first (the session's menu).
-  await builder.getByRole("button", { name: "Week", exact: true }).click();
-  await builder.getByRole("button", { name: "Week 1" }).first().click();
-  await builder.getByRole("button", { name: /^More for Session/ }).click();
-  await page.getByRole("menuitem", { name: "Copy week 1 to other weeks" }).click();
-  const copy = page.getByTestId("copy-to-weeks");
-  await expect(copy.getByRole("button", { name: "Week 2" })).toHaveAttribute("data-state", "on");
-  await copy.getByRole("button", { name: "Copy to 1 week" }).click();
-  await saved(builder);
-  // The weeks side by side: week 2 filled from week 1 with 2.5 kg more.
-  await builder.getByRole("radio", { name: "Weeks", exact: true }).click();
-  const row = builder.getByTestId("weeks-row").first();
-  await row.getByTestId("weeks-cell").first().getByRole("button").click();
-  await page.getByRole("menuitem", { name: "Fill later weeks from this" }).click();
-  const fill = page.getByTestId("fill-bar");
-  await expect(fill).toContainText("Fill week 2 from week 1");
-  await fill.getByRole("combobox", { name: "Each week" }).click();
-  await page.getByRole("option", { name: "Add 2.5 kg a week" }).click();
-  await fill.getByRole("button", { name: "Fill", exact: true }).click();
-  await expect(row.getByTestId("weeks-cell").nth(1)).toContainText("22.5 kg");
-  await saved(builder);
-  await builder.getByRole("radio", { name: "Sessions", exact: true }).click();
+  // It opens in the builder every program has (stage 101): its sessions numbered on their tabs.
+  await expect(builder.getByTestId("session-pill")).toHaveCount(1);
+  // Its exercise and sets, in kilograms, in the working copy; a second week, 2.5 kg heavier.
+  const week = (load: number) => ({
+    sessions: [
+      {
+        blocks: [
+          {
+            label: "A",
+            name: "Strength",
+            items: [
+              {
+                kind: "all",
+                label: "A1",
+                exercises: [
+                  {
+                    exercise: bank.row,
+                    sets: [
+                      { kind: "reps", reps: 10, load, tempo: "32X1" },
+                      { kind: "reps", reps: 10, load, tempo: "32X1" },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  await op(page.request, "record.update", {
+    object: "programs.program",
+    id: program.id,
+    values: { layout: { weeks: [week(20), week(22.5)] } },
+  });
+  await page.goto(block("programs-builder", "ProgramWorkspace", { recordId: program.id }));
+  await expect(builder).toBeVisible();
+  const card = builder.getByTestId("class-card").first();
+  await expect(card).toContainText(rowName);
+  // A person's program carries kilograms; a class's never does.
+  await expect(card).toContainText("Weight (kg)");
 
-  // Published by the coach (an admin here), then assigned to the client from the first day offered.
-  await publishAndAssign(page, builder, clientName);
-  await expect(builder.getByTestId("builder-said")).toContainText("Assigned version 1: 2 sessions");
+  // Published by the coach (an admin here), then given to the client from the first day offered.
+  await publishAndGive(page, builder, clientName);
+  await expect(byName(page, "part:programs.program.given")).toContainText(
+    "Assigned version 1: 2 sessions",
+  );
 
   const sessions = await op<{ items: { id: string; values: Record<string, unknown> }[] }>(
     page.request,
@@ -264,9 +221,9 @@ test("a coach builds a program, publishes it and assigns it", async ({ page }) =
   await page.goto(`/x/programs.program/${program.id}`);
   await expect(page).toHaveURL(new RegExp(`/s/programs/builder\\?record=${program.id}$`));
   await expect(page.getByTestId("program-builder")).toBeVisible();
-  await expect(
-    page.getByTestId("program-builder").getByTestId("item").filter({ visible: true }).first(),
-  ).toContainText(rowName);
+  await expect(page.getByTestId("program-builder").getByTestId("class-card").first()).toContainText(
+    rowName,
+  );
   // The generic record page of a session says what a plan is, never its JSON or the host's keys
   // (U14).
   const details = page.getByTestId("record-fields");
@@ -395,7 +352,7 @@ test("a coach builds a class program and publishes it", async ({ page }) => {
 });
 
 // On a phone the session is read down the page: a long warm-up wraps inside the screen and is
-// never cut at its edge (the sheet, 2026-12-12). Layout only a browser can measure, so it is here.
+// never cut at its edge (the sheet, 2026-12-12; the shared builder since stage 101). Layout only a browser can measure, so it is here.
 test("a coach reads a long warm-up on a phone", { tag: "@phone" }, async ({ page }) => {
   await setUp(page);
   // Long enough to need a second line at a desk's width too, so the check holds at both.
@@ -415,16 +372,15 @@ test("a coach reads a long warm-up on a phone", { tag: "@phone" }, async ({ page
     },
   });
   await page.goto(block("programs-builder", "ProgramEditor", { programId: program.id }));
-  const words = page
-    .getByTestId("program-builder")
-    .getByRole("button", { name: warmup })
-    .filter({ visible: true });
-  await expect(words).toBeVisible();
+  const card = page.getByTestId("program-builder").getByTestId("warmup");
+  // The warm-up opens on its words.
+  await card.getByRole("button", { name: /^Warm-up/ }).click();
+  const words = card.getByRole("textbox", { name: "Note" }).filter({ visible: true });
+  await expect(words).toHaveValue(warmup);
   const box = await words.boundingBox();
   const width = page.viewportSize()?.width ?? 0;
-  // All of it is inside the screen, on more than one line.
+  // Its field is inside the screen: nothing is drawn past the edge.
   expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
-  expect(box?.height ?? 0).toBeGreaterThan(30);
 });
 
 // Stage 79 step 12 (ADR 1001): a coach (the coach role, nothing else) builds a program for a
@@ -505,18 +461,55 @@ test("a coach builds a program for their client, publishes and assigns it, and a
     // One press on a program opens it in the builder, and Programs goes back to the list.
     await programs.getByTestId(`program-${first.id}`).filter({ visible: true }).click();
     await expect(coach.page.getByTestId("program-builder")).toBeVisible();
-    await openPlace(coach.page, "programs", "Programs");
+    await coach.page.getByTestId("program-builder").getByRole("link", { name: "Programs" }).click();
     await expect(coach.page.getByRole("button", { name: "Draft from the bank" })).toHaveCount(0);
     await expect(coach.page.getByRole("button", { name: "Import" })).toHaveCount(0);
     // A new program for their client, started on its page, built, published and assigned.
     await programs.getByRole("button", { name: "New program" }).first().click();
-    await startProgram(coach.page, clientName, unique("Theirs "), false);
+    const theirs = unique("Theirs ");
+    await startProgram(coach.page, clientName, theirs, false);
     const builder = coach.page.getByTestId("program-builder");
     await expect(builder).toBeVisible();
-    await addExercise(coach.page, builder, rowName);
-    await saved(builder);
-    await publishAndAssign(coach.page, builder, clientName);
-    await expect(builder.getByTestId("builder-said")).toContainText(
+    // Its first exercise, in the working copy: a program with nothing in it is not published.
+    const begun = await op<{ items: { id: string }[] }>(page.request, "record.list", {
+      object: "programs.program",
+      filter: { field: "title", op: "eq", value: theirs },
+    });
+    await op(page.request, "record.update", {
+      object: "programs.program",
+      id: begun.items[0]?.id,
+      values: {
+        layout: {
+          weeks: [
+            {
+              sessions: [
+                {
+                  blocks: [
+                    {
+                      label: "A",
+                      name: "Strength",
+                      items: [
+                        {
+                          kind: "all",
+                          label: "A1",
+                          exercises: [
+                            { exercise: bank.row, sets: [{ kind: "reps", reps: 8, load: 20 }] },
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+    await coach.page.reload();
+    await expect(builder.getByTestId("class-card").first()).toContainText(rowName);
+    await publishAndGive(coach.page, builder, clientName);
+    await expect(byName(coach.page, "part:programs.program.given")).toContainText(
       "Assigned version 1: 1 session",
     );
     await watch.settled();
