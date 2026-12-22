@@ -98,6 +98,7 @@ import {
 } from "../records/slug.ts";
 import type { StageCache } from "../records/stages.ts";
 import { resolveStateRequest } from "../records/states.ts";
+import { queueStillInState } from "../records/still-in-state.ts";
 import { type Mover, type TransitionOutcome, transitionTimeline } from "../records/transitions.ts";
 import { assertTrashLeavesState, guardedStateTools } from "../records/trash-states.ts";
 import { assertUnique, foldUniqueValues } from "../records/unique.ts";
@@ -1852,6 +1853,8 @@ async function assertFollowerRestorable(
     .where("record_id", "=", parentId)
     .executeTakeFirst();
   ctx.write(guardStatement("unmoved", parent.name, parentId, Number(history?.n ?? 0)));
+  // And a move of the parent that committed between its read above and that count.
+  if (row) queueStillInState(ctx, parent, parentId, parentState);
 }
 
 /**
@@ -1891,6 +1894,8 @@ async function assertStillIn(
     .where("record_id", "=", id)
     .executeTakeFirst();
   ctx.write(guardStatement("unmoved", object.name, id, Number(row?.n ?? 0)));
+  // And a move that committed between the read of `stored` and that count.
+  queueStillInState(ctx, object, id, current);
 }
 
 /**
@@ -1972,6 +1977,8 @@ async function assertUnlocked(
     .where("record_id", "=", id)
     .executeTakeFirst();
   ctx.write(guardStatement("unmoved", object.name, id, Number(row?.n ?? 0)));
+  // And a move that committed between the read of `stored` and that count.
+  queueStillInState(ctx, object, id, stored[object.states.field]);
 }
 
 /**
