@@ -195,6 +195,7 @@ export const WORDS: Record<string, string> = {
   "gym.programs.starts.datePassed": "Your {name} was {date}. Add the next one to start {title}",
   "gym.programs.starts.dateLabel": "{name} date",
   "gym.programs.starts.save": "Save date",
+  "gym.programs.starts.dateNeeded": "Choose the date",
   "gym.programs.starts.later": "Not now",
   "gym.programs.starts.afterFinish": "{title} starts after you finish {name}",
   "gym.programs.starts.onDay": "{title} starts {date}",

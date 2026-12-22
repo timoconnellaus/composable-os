@@ -3,7 +3,15 @@
 // one of them their date so they start. The screen is the pack's own web block, mounted where it
 // sits (`/blocks`, development only).
 import { type APIRequestContext, expect, test } from "@playwright/test";
-import { unique } from "./helpers.ts";
+import { open, unique } from "./helpers.ts";
+import {
+  addFakeResource,
+  connectFake,
+  connectionId,
+  fakeAddress,
+  openIntegrations,
+  sentMail,
+} from "./integration-helpers.ts";
 import { byName } from "./names.ts";
 
 async function op<T>(request: APIRequestContext, name: string, input: unknown): Promise<T> {
@@ -110,4 +118,135 @@ test("a coach sets when people start an online program and starts someone who wa
     },
   });
   expect(theirs.items.map((a) => a.values.startDate)).toEqual([addDays(competition, -7)]);
+});
+
+test("a member keeps the date their online program waits for, and it starts from it", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(240_000);
+  const origin = new URL(baseURL ?? "").origin;
+  const today = new Date().toISOString().slice(0, 10);
+  const title = unique("Peak for the day ");
+  const session = { blocks: [] };
+  const program = await op<{ id: string }>(page.request, "record.create", {
+    object: "programs.program",
+    values: {
+      title,
+      kind: "course",
+      sessionsPerWeek: 2,
+      startLevel: "first",
+      starts: "rule",
+      startRule: { n: 1, unit: "weeks", side: "before", from: "own", own: "Competition" },
+      layout: { weeks: [{ sessions: [session, session] }] },
+    },
+  });
+  await op(page.request, "record.publish", { object: "programs.program", id: program.id });
+  const email = `${unique("member")}@members.test`.toLowerCase();
+  const person = await op<{ id: string }>(page.request, "person.create", {
+    givenName: unique("Member "),
+    emails: [{ email }],
+  });
+  const held = await op<{ waiting?: string | null }>(page.request, "x.programs.assign", {
+    programId: program.id,
+    personId: person.id,
+    startDate: today,
+  });
+  expect(held.waiting).toBe("own");
+
+  // The org's outbox sends members their codes.
+  const outbox = fakeAddress("codes");
+  await openIntegrations(page);
+  const connection = await connectFake(page, outbox, "org");
+  await addFakeResource(page, connection, "Outbox", outbox);
+  await op(page.request, "customer.settings.update", {
+    signup: "open",
+    emailConnectionId: await connectionId(connection),
+  });
+  try {
+    await open(page, "/settings/users");
+    const signInMail = page.getByTestId("sign-in-mail");
+    if ((await signInMail.getAttribute("data-ready")) !== "true") {
+      await signInMail.getByRole("switch").click();
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Send without review" })
+        .click();
+    }
+    await expect(signInMail).toHaveAttribute("data-ready", "true");
+
+    // The member, in a browser of their own, signs in with a code.
+    const member = await browser.newContext({
+      baseURL,
+      storageState: { cookies: [], origins: [] },
+    });
+    const asked = await member.request.post("/api/customer-auth/email-otp/send-verification-otp", {
+      data: { email, type: "sign-in" },
+      headers: { origin },
+      timeout: 60_000,
+    });
+    expect(asked.status(), await asked.text()).toBe(200);
+    let code: string | undefined;
+    await expect
+      .poll(
+        async () => {
+          const mail = (await sentMail(page.request, outbox)).filter((m) => m.to.includes(email));
+          code = /\b(\d{6})\b/.exec(mail.at(-1)?.text ?? "")?.[1];
+          return code;
+        },
+        { timeout: 30_000 },
+      )
+      .toMatch(/^\d{6}$/);
+    const signedIn = await member.request.post("/api/customer-auth/sign-in/email-otp", {
+      data: { email, otp: code },
+      headers: { origin },
+      timeout: 60_000,
+    });
+    expect(signedIn.status(), await signedIn.text()).toBe(200);
+
+    // Their training: the program asks for the date it counts back from.
+    const theirs = await member.newPage();
+    await theirs.goto(block("programs-today", "Today"));
+    const starts = byName(theirs, "part:programs.starts");
+    await expect(starts).toContainText(`Add your competition date to start ${title}`, {
+      timeout: 30_000,
+    });
+    // Saved with no date, the field says what it needs.
+    await starts.getByRole("button", { name: "Save date" }).click();
+    await expect(starts.getByText("Choose the date")).toBeVisible();
+    const competition = addDays(today, 60);
+    await starts.getByLabel("Competition date").fill(competition);
+    await starts.getByRole("button", { name: "Save date" }).click();
+
+    // The date is theirs, and the program starts a week before it, with no one at the gym.
+    await expect
+      .poll(
+        async () =>
+          (
+            await op<{ items: Row[] }>(page.request, "record.list", {
+              object: "programs.assignment",
+              filter: {
+                and: [
+                  { field: "program", op: "eq", value: program.id },
+                  { field: "state", op: "eq", value: "active" },
+                ],
+              },
+            })
+          ).items.map((a) => a.values.startDate),
+        { timeout: 90_000 },
+      )
+      .toEqual([addDays(competition, -7)]);
+    await theirs.reload();
+    await expect(starts).toContainText(`${title} starts`);
+    await expect(starts.getByRole("button", { name: "Save date" })).toHaveCount(0);
+    await member.close();
+  } finally {
+    await op(page.request, "outbound.setAutoApprove", { tag: "fake.signin", enabled: false }).catch(
+      () => undefined,
+    );
+    await op(page.request, "customer.settings.update", { signup: "invite_only" }).catch(
+      () => undefined,
+    );
+  }
 });

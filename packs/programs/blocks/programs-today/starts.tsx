@@ -6,7 +6,7 @@ import { type StartNote, startNotes } from "@composable-os/pack-programs/client"
 import { t } from "@composable-os/pack-programs/messages";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 
 type Hooks = Pick<ProgramsHooks, "useStartsMine" | "useKeyDateSet">;
@@ -36,11 +36,10 @@ function Note({ programs, note, today }: { programs: Hooks; note: StartNote; tod
   if (!ask) return <p className="text-sm">{note.words}</p>;
   const field = `starts-date-${note.assignmentId}`;
   return (
-    <form
+    <Form
       className="grid gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!date) return;
         setProblem(null);
         keep
           .mutateAsync({ name: ask.name, date })
@@ -50,7 +49,7 @@ function Note({ programs, note, today }: { programs: Hooks; note: StartNote; tod
       }}
     >
       <p className="text-sm font-medium">{note.words}</p>
-      <Field className="max-w-xs">
+      <Field className="max-w-xs" need="required" missing={t("gym.programs.starts.dateNeeded")}>
         <FieldLabel htmlFor={field}>{ask.label}</FieldLabel>
         <Input
           id={field}
@@ -62,10 +61,10 @@ function Note({ programs, note, today }: { programs: Hooks; note: StartNote; tod
         {problem ? <FieldError>{problem}</FieldError> : null}
       </Field>
       <div>
-        <Button type="submit" disabled={!date || keep.isPending}>
+        <Button type="submit" disabled={keep.isPending}>
           {t("gym.programs.starts.save")}
         </Button>
       </div>
-    </form>
+    </Form>
   );
 }
