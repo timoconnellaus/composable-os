@@ -453,7 +453,12 @@ describe("the day a tally counts on", () => {
 
   it("a bulk import of past attendance spreads over its sessions' days, in one statement", async () => {
     const p = await person();
-    const days = [3, 3, 10, 40].map((ago) => new Date(Date.now() - ago * DAY).toISOString());
+    // Two sessions on one day at different moments (a minute apart, whichever way stays on that
+    // day), and two on days of their own.
+    const now = Date.now();
+    const at = (ago: number, extra = 0) => new Date(now - ago * DAY + extra).toISOString();
+    const minute = dayOf(at(3, 60_000)) === dayOf(at(3)) ? 60_000 : -60_000;
+    const days = [at(3), at(3, minute), at(10), at(40)];
     const sessions = await Promise.all(days.map((d) => session(d)));
     const { counted, tallyStatements } = counting();
     await invokeByName(
