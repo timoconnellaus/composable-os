@@ -131663,6 +131663,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -131741,6 +131742,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -131833,6 +131835,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -131964,6 +131967,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -132043,6 +132047,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -132131,6 +132136,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -132346,6 +132352,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -132547,6 +132554,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -132604,6 +132612,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -132664,6 +132673,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -132709,6 +132719,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -132720,6 +132731,112 @@
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.crewDays",
+      "description": "Who of each crew does not work each day asked about, by their usual hours, before anything is booked: the people `bookVisit` and `bookDays` would leave off a visit that starts then. Someone with no hours set works every day. Reads only. (Extension tool from Jobs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "crewTeamIds": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "starts": {
+            "minItems": 1,
+            "maxItems": 31,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "allOf": [
+                {
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                {
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                }
+              ]
+            },
+            "description": "When each day's visit would start"
+          },
+          "zone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "An IANA time zone; the deployment's if left out"
+          }
+        },
+        "required": [
+          "crewTeamIds",
+          "starts"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "crews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "crewTeamId": {
+                  "type": "string"
+                },
+                "days": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "starts": {
+                        "type": "string"
+                      },
+                      "notWorking": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Staff accounts not working that day"
+                      },
+                      "nobody": {
+                        "type": "boolean",
+                        "description": "Nobody on the crew works that day"
+                      }
+                    },
+                    "required": [
+                      "starts",
+                      "notWorking",
+                      "nobody"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "crewTeamId",
+                "days"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "crews"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "jobs"
     },
     {
@@ -132788,6 +132905,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -132946,6 +133064,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -133144,6 +133263,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -133367,6 +133487,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -133541,6 +133662,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -134509,6 +134631,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -134566,6 +134689,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -134623,6 +134747,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -134680,6 +134805,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -134800,6 +134926,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -135418,6 +135545,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -135533,6 +135661,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -135828,6 +135957,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -135880,6 +136010,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -135979,6 +136110,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -136037,6 +136169,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -136091,6 +136224,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -136528,6 +136662,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -136600,6 +136735,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
@@ -136661,6 +136797,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",

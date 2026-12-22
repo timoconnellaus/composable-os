@@ -375,6 +375,19 @@ describe("a crew follows its people's usual hours (stage 104 step 8, ADR 1389)",
         },
         staff(rosterer),
       );
+    // Before anything is booked, the host says who of the crew does not work each day.
+    const asked = await run<{
+      crews: { crewTeamId: string; days: { notWorking: string[]; nobody: boolean }[] }[];
+    }>(
+      "x.jobs.crewDays",
+      {
+        crewTeamIds: [van],
+        starts: [instantAt(wednesday, "08:00", zone), instantAt(thursday, "08:00", zone)],
+      },
+      staff(rosterer),
+    );
+    expect(asked.crews[0]?.days.map((day) => day.notWorking)).toEqual([[], [liam.id]]);
+    expect(asked.crews[0]?.days.some((day) => day.nobody)).toBe(false);
     // Wednesday, inside both people's 7 am to 3:30 pm: both are on it.
     const both = await book(wednesday);
     expect(both.crew.map((p) => p.staff).sort()).toEqual([dale.id, liam.id].sort());

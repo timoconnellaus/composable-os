@@ -252,6 +252,35 @@ Books a job for whole days (a painter on one site for a week): one visit for eac
 | `visits[].crew[].warnings[].message` | string | yes |   |   |
 | `visits[].notWorking` | array of string | yes |   | The crew's people who do not work that day |
 
+### crewDays
+
+Who of each crew does not work each day asked about, by their usual hours, before anything is booked: the people `bookVisit` and `bookDays` would leave off a visit that starts then. Someone with no hours set works every day. Reads only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `jobs:schedule` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `crewTeamIds` | array of string | yes | at least 1, at most 20 |   |
+| `starts` | array of string (date-time) | yes | at least 1, at most 31 | When each day's visit would start |
+| `zone` | string |   | max length 64 | An IANA time zone; the deployment's if left out |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `crews` | array of object | yes |   |   |
+| `crews[].crewTeamId` | string | yes |   |   |
+| `crews[].days` | array of object | yes |   |   |
+| `crews[].days[].starts` | string | yes |   |   |
+| `crews[].days[].notWorking` | array of string | yes |   | Staff accounts not working that day |
+| `crews[].days[].nobody` | boolean | yes |   | Nobody on the crew works that day |
+
 ### moveVisit
 
 Moves a visit to another time. Its whole crew moves with it in the same write; if anyone would then be in two places at once, nothing moves and the refusal names them. Answers each crew member's warnings. The end keeps the visit's length unless given. An assistant's move waits for a person.

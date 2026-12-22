@@ -27,6 +27,7 @@ import type {
   bookDays,
   bookVisit,
   cancelVisit,
+  crewDays,
   jobSummary,
   markDone,
   markOnSite,
@@ -85,6 +86,7 @@ export type JobsOperations = {
   "x.jobs.jobSummary": { kind: "query" } & Io<typeof jobSummary>;
   "x.jobs.bookVisit": { kind: "mutation" } & Io<typeof bookVisit>;
   "x.jobs.bookDays": { kind: "mutation" } & Io<typeof bookDays>;
+  "x.jobs.crewDays": { kind: "query" } & Io<typeof crewDays>;
   "x.jobs.visitsToArrange": { kind: "query" } & Io<typeof visitsToArrange>;
   "x.jobs.moveVisit": { kind: "mutation" } & Io<typeof moveVisit>;
   "x.jobs.cancelVisit": { kind: "mutation" } & Io<typeof cancelVisit>;
@@ -107,6 +109,7 @@ export type BookVisitInput = In<"x.jobs.bookVisit">;
 export type BookVisitAnswer = Out<"x.jobs.bookVisit">;
 export type BookDaysInput = In<"x.jobs.bookDays">;
 export type BookDaysAnswer = Out<"x.jobs.bookDays">;
+export type CrewDaysAnswer = Out<"x.jobs.crewDays">;
 export type VisitsToArrange = Out<"x.jobs.visitsToArrange">;
 export type MoveVisitInput = In<"x.jobs.moveVisit">;
 export type MoveVisitAnswer = Out<"x.jobs.moveVisit">;
@@ -576,6 +579,7 @@ export const JOBS_HOOKS_CALL = {
   useJobSummary: ["x.jobs.jobSummary"],
   useBookVisit: ["x.jobs.bookVisit"],
   useBookDays: ["x.jobs.bookDays"],
+  useCrewDays: ["x.jobs.crewDays"],
   useVisitsToArrange: ["x.jobs.visitsToArrange"],
   useOrders: ["record.list"],
   useCrews: ["record.list"],
@@ -667,6 +671,16 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
     /** Who is usually on each crew. */
     useCrewMembers() {
       return useQuery(api.query("record.list", { object: CREW_MEMBER_OBJECT, limit: 200 }));
+    },
+    /**
+     * Who of each crew does not work each day a visit would start, by their usual hours, before
+     * it is booked. Asked only with crews and days to ask about.
+     */
+    useCrewDays(crewTeamIds: string[], starts: string[], zone: string, enabled = true) {
+      return useQuery({
+        ...api.query("x.jobs.crewDays", { crewTeamIds, starts, zone }),
+        enabled: enabled && crewTeamIds.length > 0 && starts.length > 0,
+      });
     },
     /** Move a visit and its crew to another time. */
     useMoveVisit() {

@@ -21,6 +21,7 @@ import {
   crewsOf,
   type JobsHooks,
   leftOffWords,
+  notWorkingWords,
   visitLengths,
   visitTypeOf,
   workingDaysFrom,
@@ -32,7 +33,7 @@ import { BookVisitView } from "./book-view.tsx";
 
 type Jobs = Pick<JobsHooks, "useVisitTypes" | "useJobSummary" | "useBookVisit" | "useCancelVisit"> &
   // With the crews, a crew is chosen and its usual people go (stage 104 step 7).
-  Partial<Pick<JobsHooks, "useCrews" | "useCrewMembers" | "useBookDays">>;
+  Partial<Pick<JobsHooks, "useCrews" | "useCrewMembers" | "useBookDays" | "useCrewDays">>;
 
 /** The time picker's choice for whole days. */
 const WHOLE_DAYS = "days";
@@ -132,18 +133,32 @@ export function BookVisit({
   const lastDay = days[days.length - 1]?.date ?? date;
   // The roster over the time asked for: what each crew is already on.
   const roster = rostering.useWeek?.({ from: date, to: whole ? lastDay : date }, open);
+  const windows = bookingWindows(date, zone);
+  const slot = windows.find((w) => w.key === windowKey) ?? windows[0] ?? null;
+  // Who of each crew does not work the days asked for: the host says, before anything is booked.
+  const asked = whole ? days.map((d) => d.starts) : slot ? [slot.startsAt] : [];
+  const working = jobs.useCrewDays?.(
+    (teams?.data?.items ?? []).map((team) => team.id),
+    asked,
+    zone,
+    open,
+  );
   if (!open) return null;
 
   const kinds = (types.data?.items ?? []).map(visitTypeOf);
   const type = kinds.find((k) => k.id === typeId) ?? kinds[0] ?? null;
-  const windows = bookingWindows(date, zone);
-  const slot = windows.find((w) => w.key === windowKey) ?? windows[0] ?? null;
   const length = minutes ?? type?.minutes ?? 60;
   const windowEnd = slot ? new Date(Date.parse(slot.startsAt) + length * 60_000).toISOString() : "";
   const staff = people.data?.people ?? [];
   const choices = crewChoices(crewsOf(teams?.data?.items ?? [], members?.data?.items ?? []), staff);
   const chosen = choices.find((c) => c.value === lead) ?? null;
   const shifts = roster?.data?.shifts;
+  const offOf = (crewId: string | null) =>
+    notWorkingWords(
+      working?.data?.crews.find((crew) => crew.crewTeamId === crewId)?.days ?? [],
+      staff,
+      zone,
+    );
   const lineOf = (accounts: string[]) =>
     shifts
       ? loadWords(
@@ -342,7 +357,9 @@ export function BookVisit({
             id: choice.value,
             title: choice.title,
             // A crew's people, and whether they are free; the host still decides on booking.
-            line: [choice.line, lineOf(choice.accounts)].filter(Boolean).join(" · "),
+            line: [choice.line, lineOf(choice.accounts), offOf(choice.crewId)]
+              .filter(Boolean)
+              .join(" · "),
             value: choice.value,
             kind: on ? "chosen" : "open",
             optionCardPress: {

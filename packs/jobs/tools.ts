@@ -677,32 +677,38 @@ function worksOn(entries: readonly HoursEntry[], date: string, zone: string): bo
  * put on whatever their hours: that is the office's own choice. A crew with nobody working that
  * day, and nobody named, is refused (`crew_not_working`).
  */
+/** The time zone and the hours a booking's days are read against: who works which of them. */
+async function hoursOver(ctx: ExtensionContext, starts: readonly string[], given?: string) {
+  const zone = given ?? (await ctx.ops.call<{ zone: string }>("staffing.me", {})).zone;
+  const hours = new Map<string, HoursEntry[]>();
+  const dates = starts.map((at) => localDateOf(at, zone)).sort();
+  try {
+    const found = await ctx.ops.call<{ items: HoursEntry[] }>("staffing.hours.list", {
+      from: dateAfter(dates[0] as string, -1),
+      to: dateAfter(dates[dates.length - 1] as string, 1),
+    });
+    for (const entry of found.items) {
+      // Hours for some kinds of work only are an appointment book's, not when someone works.
+      if (entry.onlyFor.length) continue;
+      hours.set(entry.account, [...(hours.get(entry.account) ?? []), entry]);
+    }
+  } catch (error) {
+    // Only someone who rosters reads other people's hours.
+    if (!(error instanceof OpsCallError && error.code === "forbidden")) throw error;
+  }
+  return { zone, hours };
+}
+
 async function crewPlan(
   ctx: ExtensionContext,
   input: { crew: z.infer<typeof crewIn>[]; crewTeamId?: string; zone?: string },
   starts: readonly string[],
 ) {
   const usual = input.crewTeamId ? await membersOf(ctx, input.crewTeamId) : [];
-  let zone = input.zone ?? "UTC";
-  const hours = new Map<string, HoursEntry[]>();
-  if (usual.length && starts.length) {
-    if (!input.zone) zone = (await ctx.ops.call<{ zone: string }>("staffing.me", {})).zone;
-    const dates = starts.map((at) => localDateOf(at, zone)).sort();
-    try {
-      const found = await ctx.ops.call<{ items: HoursEntry[] }>("staffing.hours.list", {
-        from: dateAfter(dates[0] as string, -1),
-        to: dateAfter(dates[dates.length - 1] as string, 1),
-      });
-      for (const entry of found.items) {
-        // Hours for some kinds of work only are an appointment book's, not when someone works.
-        if (entry.onlyFor.length) continue;
-        hours.set(entry.account, [...(hours.get(entry.account) ?? []), entry]);
-      }
-    } catch (error) {
-      // Only someone who rosters reads other people's hours.
-      if (!(error instanceof OpsCallError && error.code === "forbidden")) throw error;
-    }
-  }
+  const { zone, hours } =
+    usual.length && starts.length
+      ? await hoursOver(ctx, starts, input.zone)
+      : { zone: input.zone ?? "UTC", hours: new Map<string, HoursEntry[]>() };
   return (at: string) => {
     const date = localDateOf(at, zone);
     const notWorking: string[] = [];
@@ -812,6 +818,60 @@ async function bookOne(
   }
   return { visitId: visit.id, existing, crew: places };
 }
+
+export const crewDays = defineTool({
+  description:
+    "Who of each crew does not work each day asked about, by their usual hours, before anything " +
+    "is booked: the people `bookVisit` and `bookDays` would leave off a visit that starts then. " +
+    "Someone with no hours set works every day. Reads only.",
+  input: z.object({
+    crewTeamIds: z.array(id).min(1).max(20),
+    starts: z.array(instant).min(1).max(31).describe("When each day's visit would start"),
+    zone: z.string().max(64).optional().describe("An IANA time zone; the deployment's if left out"),
+  }),
+  output: z.object({
+    crews: z.array(
+      z.object({
+        crewTeamId: z.string(),
+        days: z.array(
+          z.object({
+            starts: z.string(),
+            notWorking: z.array(z.string()).describe("Staff accounts not working that day"),
+            nobody: z.boolean().describe("Nobody on the crew works that day"),
+          }),
+        ),
+      }),
+    ),
+  }),
+  risk: "read",
+  permission: SCHEDULE,
+  async handler(input, ctx) {
+    staffOf(ctx);
+    const { zone, hours } = await hoursOver(ctx, input.starts, input.zone);
+    const crews = [];
+    for (const crewTeamId of input.crewTeamIds) {
+      const usual = await membersOf(ctx, crewTeamId);
+      crews.push({
+        crewTeamId,
+        days: input.starts.map((starts) => {
+          const date = localDateOf(starts, zone);
+          const notWorking = usual
+            .filter((member) => {
+              const theirs = hours.get(member.staffId);
+              return theirs !== undefined && !worksOn(theirs, date, zone);
+            })
+            .map((member) => member.staffId);
+          return {
+            starts,
+            notWorking,
+            nobody: usual.length > 0 && notWorking.length === usual.length,
+          };
+        }),
+      });
+    }
+    return { crews };
+  },
+});
 
 export const bookVisit = defineTool({
   description:

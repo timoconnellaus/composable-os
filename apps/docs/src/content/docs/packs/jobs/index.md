@@ -98,6 +98,8 @@ roster as everyone's shifts.
   (`staffing.hours.list`): someone with usual hours and none that day is left off, and the answer
   names them (`notWorking`). Someone with no hours set works every day; a person named by hand goes
   whatever their hours; a crew nobody works that day is refused (`crew_not_working`).
+  `crewDays` answers the same before anything is booked: who of each crew does not work each day
+  asked about, which the Book sheet shows on the crew's line.
 - **A crew moves with its visit.** Each crew place takes its visit's start, end, time zone and type
   from the host, in the visit's own write ([staffed](/reference/behaviours/#staffed)): moving a
   visit, by any path, moves its whole crew, and a move that would put anyone in two places at once

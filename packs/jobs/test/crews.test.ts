@@ -13,6 +13,7 @@ import {
   crewsOfWeek,
   dayBars,
   leftOffWords,
+  notWorkingWords,
   workingDaysFrom,
 } from "../client/crews.ts";
 import type { DayVisit, Run, Visit } from "../client/index.ts";
@@ -123,6 +124,38 @@ describe("crews (stage 104 step 7)", () => {
     const named = await book("2031-06-11T21:00:00.000Z", [{ staffId: "usr_liam" }]);
     expect(named.crew.map((p) => p.staff).sort()).toEqual(["usr_dale", "usr_liam"]);
     expect(named.notWorking).toEqual([]);
+  });
+
+  it("before booking, the host says who of a crew does not work each day, and books nothing", async () => {
+    const host = hostWith([weekly("usr_liam", ["mon", "tue", "wed", "fri"])]);
+    // 7 am on Wednesday 4, Thursday 5 and Saturday 7 June 2031 in Sydney.
+    const starts = ["2031-06-03T21:00:00.000Z", "2031-06-04T21:00:00.000Z"];
+    type Out = {
+      crews: { crewTeamId: string; days: { notWorking: string[]; nobody: boolean }[] }[];
+    };
+    const out = await host.runTool<Out>("crewDays", { crewTeamIds: ["crew_2"], starts });
+    expect(out.crews).toEqual([
+      {
+        crewTeamId: "crew_2",
+        days: [
+          { starts: starts[0], notWorking: [], nobody: false },
+          { starts: starts[1], notWorking: ["usr_liam"], nobody: false },
+        ],
+      },
+    ]);
+    expect(rows(host, VISIT)).toHaveLength(0);
+    // Both on Mondays only: on Thursday nobody works, which booking would refuse.
+    const none = await hostWith([
+      weekly("usr_liam", ["mon"]),
+      weekly("usr_dale", ["mon"]),
+    ]).runTool<Out>("crewDays", { crewTeamIds: ["crew_2"], starts: [starts[1]] });
+    expect(none.crews[0]?.days[0]).toMatchObject({ nobody: true });
+    // Someone who may not read hours is told nothing: the host decides when they book.
+    const unread = await hostWith("forbidden").runTool<Out>("crewDays", {
+      crewTeamIds: ["crew_2"],
+      starts,
+    });
+    expect(unread.crews[0]?.days.every((day) => !day.notWorking.length && !day.nobody)).toBe(true);
   });
 
   it("a day of his own puts him on, a crew nobody works is refused, and unread hours leave everyone on", async () => {
@@ -251,6 +284,28 @@ describe("who a booking left off, in words (stage 104 step 8)", () => {
   // 7 am in Sydney on Thursday 5 and Thursday 12 June 2031.
   const thu5 = "2031-06-04T21:00:00.000Z";
   const thu12 = "2031-06-11T21:00:00.000Z";
+  it("a crew's line says who does not work the days asked for, before booking", () => {
+    const people = [
+      { account: "usr_dale", name: "Dale Nguyen" },
+      { account: "usr_liam", name: "Liam Kelly" },
+    ];
+    const day = (starts: string, notWorking: string[], nobody = false) => ({
+      starts,
+      notWorking,
+      nobody,
+    });
+    expect(notWorkingWords([], people, ZONE)).toBe("");
+    expect(notWorkingWords([day(thu5, [])], people, ZONE)).toBe("");
+    expect(notWorkingWords([day(thu5, ["usr_liam"])], people, ZONE)).toBe(
+      "Liam Kelly does not work that day",
+    );
+    expect(notWorkingWords([day(thu5, ["usr_liam"]), day(thu12, ["usr_liam"])], people, ZONE)).toBe(
+      "Liam Kelly does not work Thu 5 Jun or Thu 12 Jun",
+    );
+    expect(notWorkingWords([day(thu5, ["usr_dale", "usr_liam"], true)], people, ZONE)).toBe(
+      "Nobody on this crew works that day",
+    );
+  });
   it("one visit says that day; several days name each person's days; nobody says nothing", () => {
     expect(leftOffWords([], 1, ZONE)).toBe("");
     expect(leftOffWords([{ name: "Dale Nguyen", starts: [] }], 5, ZONE)).toBe("");

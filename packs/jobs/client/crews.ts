@@ -331,6 +331,37 @@ const either = (items: readonly string[]) =>
     ? (items[0] ?? "")
     : `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`;
 
+/** One day a crew is asked about before booking (`x.jobs.crewDays`). */
+export interface CrewDay {
+  starts: string;
+  notWorking: string[];
+  nobody: boolean;
+}
+
+/**
+ * What a crew's line says, before booking, about who does not work the days asked for (stage 104
+ * step 8): "Liam Kelly does not work that day", for several days "Liam Kelly does not work Thu 5
+ * Jun", and "Nobody on this crew works that day" when booking it would be refused. Everyone
+ * works: "".
+ */
+export function notWorkingWords(
+  days: readonly CrewDay[],
+  people: readonly { account: string; name: string }[],
+  zone: string,
+): string {
+  const day = (at: string) => formatDay(dateIn(at, zone), { weekday: "short", year: false });
+  const one = days.length < 2;
+  const empty = days.filter((d) => d.nobody).map((d) => d.starts);
+  if (empty.length) return `Nobody on this crew works ${one ? "that day" : either(empty.map(day))}`;
+  return people
+    .flatMap((person) => {
+      const off = days.filter((d) => d.notWorking.includes(person.account)).map((d) => d.starts);
+      if (!off.length) return [];
+      return [`${person.name} does not work ${one ? "that day" : either(off.map(day))}`];
+    })
+    .join(". ");
+}
+
 /**
  * Who a booking left off, in words, for the note after it: a crew follows its people's usual
  * hours, so someone who does not work a day is not on that day's visit (stage 104 step 8). One
