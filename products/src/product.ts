@@ -151,6 +151,40 @@ export const SETUP_REQUIREMENTS = ["timezone"] as const;
 /** One of the setup requirements: `timezone`. */
 export type SetupRequirement = (typeof SETUP_REQUIREMENTS)[number];
 
+/**
+ * One line of the "Get started" list a product's setup screen leaves on Today (the owner,
+ * 2026-12-22): something a new business usually does next, never required.
+ */
+export interface GetStartedItem {
+  /** One camelCase word, the item's own in this product: `class`. */
+  key: string;
+  /** What to do, in the business's words: "Add a class". */
+  label: string;
+  /** Where that is done, as the menu says it: "Classes". */
+  in: string;
+  /**
+   * What it opens: the list of one kind of record of a listed pack (`<pack>.<object>`), or the
+   * import of people or organisations from a file.
+   */
+  opens: { list: string } | { import: "person" | "organisation" };
+}
+
+/**
+ * A product's own setup screen (the owner, 2026-12-22): one screen in place of the setup wizard's
+ * steps, asking the business's name, time zone, country and currency (the organisation's general
+ * settings, nothing of its own), then Today with a "Get started" list that can be dismissed.
+ */
+export interface SetupScreen {
+  /** The screen's heading: "Your gym". */
+  title: string;
+  /** The label of the business's name: "Gym name". */
+  nameLabel: string;
+  /** What the name's field says when it is left empty: "Enter the gym's name". */
+  nameMissing: string;
+  /** Today's "Get started" list, in order. Empty: none. */
+  getStarted: readonly GetStartedItem[];
+}
+
 export interface Product {
   /** `gym`, `crm`: what a client names (its `COS_PRODUCT`, stage 81 step 3). */
   id: string;
@@ -168,6 +202,11 @@ export interface Product {
    * offers no Skip meanwhile. Left out: nothing.
    */
   setupRequires?: readonly SetupRequirement[];
+  /**
+   * Its own setup screen, shown in place of the setup wizard's steps (the gym's "Your gym"). Left
+   * out: the wizard.
+   */
+  setupScreen?: SetupScreen;
   /**
    * The packs it runs, each with what it requires. For each, every screen and list that suggests a
    * place, every set-up list and the pack's settings must be held by the menu or named in

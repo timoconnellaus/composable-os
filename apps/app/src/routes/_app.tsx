@@ -43,6 +43,7 @@ import { CreateOrganisationDialog } from "../components/organisations/create-org
 import { CreatePersonDialog } from "../components/people/create-person-dialog.tsx";
 import { usePagePoint } from "../components/places/page-point.ts";
 import { PlaceTabs, usePlaceTabsShown } from "../components/places/place-tabs.tsx";
+import { useProductName } from "../components/product-name.ts";
 import { ReviewButton, ReviewProvider } from "../components/review/review-mode.tsx";
 import { FixedRoleLayout } from "../components/screens/fixed-role-shell.tsx";
 import { readMyScreens } from "../components/screens/screens.tsx";
@@ -101,6 +102,7 @@ export const Route = createFileRoute("/_app")({
       navPermissions,
       signOutUrl,
       setupOpen,
+      setupScreen,
       identityProvider,
       support,
     } = await readSession(context.queryClient);
@@ -135,6 +137,8 @@ export const Route = createFileRoute("/_app")({
       identityProvider,
       support,
       isAdmin: user.role === "admin",
+      // The product has a setup screen of its own, which an admin sees without the menu.
+      setupScreen: setupScreen && user.role === "admin",
     };
   },
   // The shell's reads, started before it renders: the menu, the screens and the objects every
@@ -153,9 +157,44 @@ export const Route = createFileRoute("/_app")({
 });
 
 function AppLayout() {
-  const { packRole } = Route.useRouteContext();
+  const { packRole, setupScreen } = Route.useRouteContext();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   if (packRole) return <FixedRoleLayout />;
+  if (setupScreen && pathname === "/setup") return <SetupLayout />;
   return <FullLayout />;
+}
+
+/**
+ * The frame of a product's own setup screen (the gym's "Your gym"): the top bar with the
+ * business's name and the account menu, and the screen. No menu: there is nowhere to go yet.
+ */
+function SetupLayout() {
+  const { principal, signOutUrl } = Route.useRouteContext();
+  const productName = useProductName();
+  const settings = useOp("settings.get", {}, { staleTime: 60_000 });
+  // Marks the page interactive, as the other shells do (the e2e specs wait for it).
+  useEffect(() => {
+    document.documentElement.dataset.hydrated = "true";
+  }, []);
+  return (
+    <div className="flex h-dvh flex-col overflow-y-auto bg-background text-foreground">
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-topbar-border bg-topbar px-4 text-topbar-foreground [&_[data-variant=ghost]]:hover:bg-topbar-muted [&_[data-variant=ghost]]:hover:text-topbar-foreground">
+        <span className="truncate text-base font-semibold tracking-tight">
+          {settings.data?.orgName ?? productName}
+        </span>
+        <span className="flex-1" />
+        <UserMenu
+          principal={principal}
+          signOutUrl={signOutUrl}
+          confirmEmail={false}
+          preferences={false}
+        />
+      </header>
+      <main id="main" className="flex flex-1 justify-center px-4 py-12 max-sm:py-6">
+        <Outlet />
+      </main>
+    </div>
+  );
 }
 
 function FullLayout() {

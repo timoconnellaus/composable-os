@@ -6,6 +6,42 @@ sidebar:
 editUrl: false
 ---
 
+## setup.dismissGetStarted
+
+Take the Get started list off Today for good (setup.status `getStarted`). Nothing it listed is done or undone. Human admins only.
+
+|  |  |
+| --- | --- |
+| Permission | `settings:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | bookkeeping, never queued for review; not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `status` | `"pending"`, `"in_progress"`, `"completed"`, `"skipped"` | yes |   |   |
+| `step` | `"admin"`, `"organisation"`, `"ai"`, `"policy"`, `"connect"`, `"sample"` | yes |   |   |
+| `data` | map of any | yes |   |   |
+| `open` | boolean | yes |   |   |
+| `sampleRecords` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Records 'Install sample data' created that still exist |
+| `needs` | array of `"timezone"` | yes |   | What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty |
+| `screen` | object or null | yes |   | The product's own setup screen, one screen in place of the wizard's steps: its heading, the label of the business's name and what that field says when empty. Null: the wizard |
+| `screen.title` | string | yes |   |   |
+| `screen.nameLabel` | string | yes |   |   |
+| `screen.nameMissing` | string | yes |   |   |
+| `getStarted` | array of object | yes |   | Today's Get started list for an admin after a first setup on the product's own screen, until dismissed: what to do, where the menu has it, and the page it opens. Else empty |
+| `getStarted[].key` | string | yes |   |   |
+| `getStarted[].label` | string | yes |   |   |
+| `getStarted[].in` | string | yes |   |   |
+| `getStarted[].route` | string | yes |   |   |
+
 ## setup.finish
 
 Close the setup wizard: completed (every step done) or skipped (the admin chose to set up later; Settings → General can reopen it). Refused while the product requires something not chosen yet (setup.status `needs`: the time zone). Human admins only.
@@ -34,6 +70,15 @@ Close the setup wizard: completed (every step done) or skipped (the admin chose 
 | `open` | boolean | yes |   |   |
 | `sampleRecords` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Records 'Install sample data' created that still exist |
 | `needs` | array of `"timezone"` | yes |   | What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty |
+| `screen` | object or null | yes |   | The product's own setup screen, one screen in place of the wizard's steps: its heading, the label of the business's name and what that field says when empty. Null: the wizard |
+| `screen.title` | string | yes |   |   |
+| `screen.nameLabel` | string | yes |   |   |
+| `screen.nameMissing` | string | yes |   |   |
+| `getStarted` | array of object | yes |   | Today's Get started list for an admin after a first setup on the product's own screen, until dismissed: what to do, where the menu has it, and the page it opens. Else empty |
+| `getStarted[].key` | string | yes |   |   |
+| `getStarted[].label` | string | yes |   |   |
+| `getStarted[].in` | string | yes |   |   |
+| `getStarted[].route` | string | yes |   |   |
 
 ## setup.restart
 
@@ -61,6 +106,15 @@ No fields.
 | `open` | boolean | yes |   |   |
 | `sampleRecords` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Records 'Install sample data' created that still exist |
 | `needs` | array of `"timezone"` | yes |   | What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty |
+| `screen` | object or null | yes |   | The product's own setup screen, one screen in place of the wizard's steps: its heading, the label of the business's name and what that field says when empty. Null: the wizard |
+| `screen.title` | string | yes |   |   |
+| `screen.nameLabel` | string | yes |   |   |
+| `screen.nameMissing` | string | yes |   |   |
+| `getStarted` | array of object | yes |   | Today's Get started list for an admin after a first setup on the product's own screen, until dismissed: what to do, where the menu has it, and the page it opens. Else empty |
+| `getStarted[].key` | string | yes |   |   |
+| `getStarted[].label` | string | yes |   |   |
+| `getStarted[].in` | string | yes |   |   |
+| `getStarted[].route` | string | yes |   |   |
 
 ## setup.save
 
@@ -91,10 +145,19 @@ Record the wizard's progress: the step reached and non-secret answers so far, so
 | `open` | boolean | yes |   |   |
 | `sampleRecords` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Records 'Install sample data' created that still exist |
 | `needs` | array of `"timezone"` | yes |   | What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty |
+| `screen` | object or null | yes |   | The product's own setup screen, one screen in place of the wizard's steps: its heading, the label of the business's name and what that field says when empty. Null: the wizard |
+| `screen.title` | string | yes |   |   |
+| `screen.nameLabel` | string | yes |   |   |
+| `screen.nameMissing` | string | yes |   |   |
+| `getStarted` | array of object | yes |   | Today's Get started list for an admin after a first setup on the product's own screen, until dismissed: what to do, where the menu has it, and the page it opens. Else empty |
+| `getStarted[].key` | string | yes |   |   |
+| `getStarted[].label` | string | yes |   |   |
+| `getStarted[].in` | string | yes |   |   |
+| `getStarted[].route` | string | yes |   |   |
 
 ## setup.status
 
-The first-run setup wizard's progress: pending, in progress (with the step reached), completed or skipped, and how many sample records are installed. Read-only.
+The first-run setup wizard's progress: pending, in progress (with the step reached), completed or skipped, and how many sample records are installed; the product's own setup screen when it has one, and Today's Get started list while it is open. Read-only.
 
 |  |  |
 | --- | --- |
@@ -117,3 +180,12 @@ No fields.
 | `open` | boolean | yes |   |   |
 | `sampleRecords` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Records 'Install sample data' created that still exist |
 | `needs` | array of `"timezone"` | yes |   | What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty |
+| `screen` | object or null | yes |   | The product's own setup screen, one screen in place of the wizard's steps: its heading, the label of the business's name and what that field says when empty. Null: the wizard |
+| `screen.title` | string | yes |   |   |
+| `screen.nameLabel` | string | yes |   |   |
+| `screen.nameMissing` | string | yes |   |   |
+| `getStarted` | array of object | yes |   | Today's Get started list for an admin after a first setup on the product's own screen, until dismissed: what to do, where the menu has it, and the page it opens. Else empty |
+| `getStarted[].key` | string | yes |   |   |
+| `getStarted[].label` | string | yes |   |   |
+| `getStarted[].in` | string | yes |   |   |
+| `getStarted[].route` | string | yes |   |   |

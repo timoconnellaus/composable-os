@@ -163,9 +163,17 @@ The reasons are written elsewhere; read them, do not copy them here.
 `product.ts` names what the mockups drew that has nothing behind it yet, and leaves it to stage 80:
 **Overdue** in Payments, **Mine** and **Unassigned** in Inbox, and Reports' own pages.
 
-A gym set up before 2026-12-22 that never chose a time zone counts in UTC until an admin sets one
-in Settings → General: nothing asks for it yet (the app asks only while setup is open). A bespoke
-copy (`cos product copy gym`) does not carry `setupRequires` yet.
+A gym set up before 2026-12-22 that never chose a time zone counts in UTC until an admin opens the
+app, which then shows "Your gym" and asks for it. A bespoke copy (`cos product copy gym`) does
+not carry `setupRequires` or `setupScreen` yet.
+
+There is no single **Gym details** page yet (name, logo, time zone, currency, country, site
+address; the owner, 2026-12-22). Until there is, "Your gym" is where an admin changes the name,
+time zone, country and currency (Settings → General → Your gym → Change); the logo is set nowhere
+in a gym's app.
+
+A "Get started" item is not ticked off when it is done: the list stays until an admin dismisses
+it. A richer setup is issue #930.
 
 ## Where things live
 
@@ -176,10 +184,20 @@ copy (`cos product copy gym`) does not carry `setupRequires` yet.
   Location (Equipment 0.2.0, `fieldOptions.carry`) once. An equipment item's **Location** is a
   pick-or-add list (the owner, 2026-12-11): never call it a place, which is a menu section.
 - `setupRequires: ["timezone"]` in `product.ts` (the owner, 2026-12-22): the gym's time zone is
-  chosen before setup closes. The setup wizard offers the device's zone on its Organisation step
-  and has no Skip until a zone is chosen; the host refuses `setup.finish` until then. Everything
-  that counts "today" for a gym (Programs for staff, coaches, members and the wall screens) reads
-  that one zone (`settings.timezone`).
+  chosen before setup closes; the host refuses `setup.finish` until then. Everything that counts
+  "today" for a gym (Programs for staff, coaches, members and the wall screens) reads that one
+  zone (`settings.timezone`).
+- `setupScreen` in `product.ts` (the owner, 2026-12-22; mock-ups in `.kim/mockups/gym/setup/`):
+  a gym's setup is one screen, **Your gym**, in place of the wizard's steps. It asks the gym's
+  name (required), time zone (required, filled in from the device, no Skip), country (optional,
+  the zone's) and currency (required, the country's), and saves them as the organisation's
+  general settings (`settings.update`): one source of truth, nothing kept by setup. The admin then
+  lands on Today with **Get started**: Add a class (Weekly classes), Add a membership plan,
+  Import members. All optional, since some gyms run no classes; Dismiss takes the list off for
+  good. There is no "first class" step. The screen is
+  `apps/app/src/components/setup/own-setup.tsx`; the list is
+  `apps/app/src/components/today/get-started.tsx`; the rules are the host's (ADR 0167, amended
+  2026-12-22).
 - `products/gym/demo/`: the demo gym (its class program and client programs in `training.ts`).
 - `products/gym/scenarios/`: scenario tests.
 - `products/released.json`: the release's packs per product; a pack a product drops is retired here.

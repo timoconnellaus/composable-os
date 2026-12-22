@@ -100981,6 +100981,140 @@
       ]
     },
     {
+      "name": "setup.dismissGetStarted",
+      "description": "Take the Get started list off Today for good (setup.status `getStarted`). Nothing it listed is done or undone. Human admins only.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "in_progress",
+              "completed",
+              "skipped"
+            ]
+          },
+          "step": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "organisation",
+              "ai",
+              "policy",
+              "connect",
+              "sample"
+            ]
+          },
+          "data": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "open": {
+            "type": "boolean"
+          },
+          "sampleRecords": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Records 'Install sample data' created that still exist"
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "timezone"
+              ]
+            },
+            "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty"
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "nameLabel": {
+                    "type": "string"
+                  },
+                  "nameMissing": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title",
+                  "nameLabel",
+                  "nameMissing"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The product's own setup screen, one screen in place of the wizard's steps: its heading, the label of the business's name and what that field says when empty. Null: the wizard"
+          },
+          "getStarted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "in": {
+                  "type": "string"
+                },
+                "route": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "in",
+                "route"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Today's Get started list for an admin after a first setup on the product's own screen, until dismissed: what to do, where the menu has it, and the page it opens. Else empty"
+          }
+        },
+        "required": [
+          "status",
+          "step",
+          "data",
+          "open",
+          "sampleRecords",
+          "needs",
+          "screen",
+          "getStarted"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "setup.status"
+      ]
+    },
+    {
       "name": "setup.finish",
       "description": "Close the setup wizard: completed (every step done) or skipped (the admin chose to set up later; Settings → General can reopen it). Refused while the product requires something not chosen yet (setup.status `needs`: the time zone). Human admins only.",
       "risk": "write",
@@ -101051,6 +101185,62 @@
               ]
             },
             "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty"
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "nameLabel": {
+                    "type": "string"
+                  },
+                  "nameMissing": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title",
+                  "nameLabel",
+                  "nameMissing"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The product's own setup screen, one screen in place of the wizard's steps: its heading, the label of the business's name and what that field says when empty. Null: the wizard"
+          },
+          "getStarted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "in": {
+                  "type": "string"
+                },
+                "route": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "in",
+                "route"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Today's Get started list for an admin after a first setup on the product's own screen, until dismissed: what to do, where the menu has it, and the page it opens. Else empty"
           }
         },
         "required": [
@@ -101059,7 +101249,9 @@
           "data",
           "open",
           "sampleRecords",
-          "needs"
+          "needs",
+          "screen",
+          "getStarted"
         ],
         "additionalProperties": false
       },
@@ -101127,6 +101319,62 @@
               ]
             },
             "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty"
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "nameLabel": {
+                    "type": "string"
+                  },
+                  "nameMissing": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title",
+                  "nameLabel",
+                  "nameMissing"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The product's own setup screen, one screen in place of the wizard's steps: its heading, the label of the business's name and what that field says when empty. Null: the wizard"
+          },
+          "getStarted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "in": {
+                  "type": "string"
+                },
+                "route": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "in",
+                "route"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Today's Get started list for an admin after a first setup on the product's own screen, until dismissed: what to do, where the menu has it, and the page it opens. Else empty"
           }
         },
         "required": [
@@ -101135,7 +101383,9 @@
           "data",
           "open",
           "sampleRecords",
-          "needs"
+          "needs",
+          "screen",
+          "getStarted"
         ],
         "additionalProperties": false
       },
@@ -101225,6 +101475,62 @@
               ]
             },
             "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty"
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "nameLabel": {
+                    "type": "string"
+                  },
+                  "nameMissing": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title",
+                  "nameLabel",
+                  "nameMissing"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The product's own setup screen, one screen in place of the wizard's steps: its heading, the label of the business's name and what that field says when empty. Null: the wizard"
+          },
+          "getStarted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "in": {
+                  "type": "string"
+                },
+                "route": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "in",
+                "route"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Today's Get started list for an admin after a first setup on the product's own screen, until dismissed: what to do, where the menu has it, and the page it opens. Else empty"
           }
         },
         "required": [
@@ -101233,7 +101539,9 @@
           "data",
           "open",
           "sampleRecords",
-          "needs"
+          "needs",
+          "screen",
+          "getStarted"
         ],
         "additionalProperties": false
       },
@@ -101243,7 +101551,7 @@
     },
     {
       "name": "setup.status",
-      "description": "The first-run setup wizard's progress: pending, in progress (with the step reached), completed or skipped, and how many sample records are installed. Read-only.",
+      "description": "The first-run setup wizard's progress: pending, in progress (with the step reached), completed or skipped, and how many sample records are installed; the product's own setup screen when it has one, and Today's Get started list while it is open. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -101301,6 +101609,62 @@
               ]
             },
             "description": "What the product requires the owner to choose before setup closes and is not chosen yet (timezone: the organisation's time zone); setup.finish is refused until it is empty"
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "nameLabel": {
+                    "type": "string"
+                  },
+                  "nameMissing": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title",
+                  "nameLabel",
+                  "nameMissing"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The product's own setup screen, one screen in place of the wizard's steps: its heading, the label of the business's name and what that field says when empty. Null: the wizard"
+          },
+          "getStarted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "in": {
+                  "type": "string"
+                },
+                "route": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "in",
+                "route"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Today's Get started list for an admin after a first setup on the product's own screen, until dismissed: what to do, where the menu has it, and the page it opens. Else empty"
           }
         },
         "required": [
@@ -101309,7 +101673,9 @@
           "data",
           "open",
           "sampleRecords",
-          "needs"
+          "needs",
+          "screen",
+          "getStarted"
         ],
         "additionalProperties": false
       },

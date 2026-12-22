@@ -1242,6 +1242,20 @@ The first-run steps an admin sees after install (`/setup`): account, organisatio
 connect or import, sample data. Skippable and resumable. **Sample data** is removed in one click. See
 ADR 0167.
 
+**Setup screen**
+A product's one screen in place of the setup wizard's steps (`setupScreen` in its `product.ts`; the
+Gym's "Your gym"): the business's name, time zone, country and currency, which are the
+organisation's general settings and nothing else. The time zone is required. See ADR 0167, amended
+2026-12-22.
+_Avoid_: wizard (the six steps), onboarding
+
+**Get started**
+The short list Today shows an admin after a first setup on a setup screen: what a new business
+usually does next ("Add a class"), each line opening where that is done. Nothing on it is
+required, and Dismiss takes it off for good. The product lists the items; the host leaves out one
+whose pack is not installed.
+_Avoid_: checklist (a Daily checks or Rostering checklist), to-do, tasks
+
 **Demo data**
 A business's worth of fictional records (the demo gym: members, a timetable with weeks of
 attendance, programs, a shop, a roster, and, with no payments connected, memberships and orders

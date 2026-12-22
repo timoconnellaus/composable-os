@@ -51,6 +51,7 @@ export {
 } from "./kit.ts";
 export {
   defineProduct,
+  type GetStartedItem,
   isProductTheme,
   itemRef,
   type Menu,
@@ -66,6 +67,7 @@ export {
   placeForSuggestion,
   SETUP_REQUIREMENTS,
   type SetupRequirement,
+  type SetupScreen,
   sliceOfPlace,
   tabItems,
 } from "./product.ts";
