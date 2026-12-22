@@ -464,7 +464,7 @@ export class FakePaymentsLedger {
       const existing = kv.get<FakeCheckout>(CHECKOUT + existingRef);
       if (existing) return existing;
     }
-    const now = Date.now();
+    const now = Date.parse(this.#tick());
     const ref = randomId("fcs_");
     const checkout: FakeCheckout = {
       ref,
@@ -581,7 +581,7 @@ export class FakePaymentsLedger {
       currency: input.currency,
       orderId: input.orderId,
       refundId: input.refundId,
-      createdAt: new Date().toISOString(),
+      createdAt: this.#tick(),
       // A credit note splits the refund between tax and net in proportion, as Stripe's does.
       ...(invoiceTax
         ? { tax: Math.round((invoiceTax.amount * input.amount) / invoiceTax.paid) }
@@ -736,7 +736,7 @@ export class FakePaymentsLedger {
       return { ok: false, reason: "the reader is busy with another payment" };
     }
     if (!checkout) {
-      const now = Date.now();
+      const now = Date.parse(this.#tick());
       checkout = {
         ref: randomId("fpi_"),
         orderId: input.orderId,
@@ -1307,6 +1307,8 @@ export class FakePaymentsLedger {
         at: r.createdAt,
       });
     }
+    // Checkouts and refunds are stamped by the ledger's clock, so no two share a time and the
+    // order is the order they were made in; the reference only breaks a tie between invoices.
     return out.sort((a, b) => a.at.localeCompare(b.at) || a.ref.localeCompare(b.ref));
   }
 
