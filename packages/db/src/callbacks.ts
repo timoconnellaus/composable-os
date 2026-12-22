@@ -102,7 +102,7 @@ async function stateKey(secret: string | undefined, usage: "sign" | "verify"): P
   }
   return crypto.subtle.importKey(
     "raw",
-    new TextEncoder().encode(secret),
+    new Uint8Array(new TextEncoder().encode(secret)),
     { name: "HMAC", hash: "SHA-256" },
     false,
     [usage],
@@ -110,9 +110,12 @@ async function stateKey(secret: string | undefined, usage: "sign" | "verify"): P
 }
 
 /** What the MAC covers: the form's version, the vendor, the client and the inner state. */
-function stateMessage(vendor: string, client: string, inner: string): Uint8Array {
+function stateMessage(vendor: string, client: string, inner: string): Uint8Array<ArrayBuffer> {
   // No part but the last can hold a line break, so no two triples give one message.
-  return new TextEncoder().encode(`cos/callback-state/v1\n${vendor}\n${client}\n${inner}`);
+  // Copied into a buffer of its own: `encode`'s type differs between the runtimes' libraries.
+  return new Uint8Array(
+    new TextEncoder().encode(`cos/callback-state/v1\n${vendor}\n${client}\n${inner}`),
+  );
 }
 
 function base64url(bytes: Uint8Array): string {
@@ -121,7 +124,7 @@ function base64url(bytes: Uint8Array): string {
   return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-function fromBase64url(text: string): Uint8Array {
+function fromBase64url(text: string): Uint8Array<ArrayBuffer> {
   const raw = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
@@ -168,7 +171,7 @@ export async function callbackStateIsFrom(
   } catch {
     return false;
   }
-  let mac: Uint8Array;
+  let mac: Uint8Array<ArrayBuffer>;
   try {
     mac = fromBase64url(named.mac);
   } catch {
