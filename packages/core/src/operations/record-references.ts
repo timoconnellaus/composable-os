@@ -132,10 +132,11 @@ async function assertDocumentRefs(
   field: FieldDefinition,
   value: unknown,
   references?: ReferenceCache,
+  only?: (ref: ReturnType<typeof documentRefs>[number]) => boolean,
 ) {
   const schema = field.options?.document?.schema as DocumentSchema | undefined;
   if (!schema) return;
-  const refs = documentRefs(schema, value);
+  const refs = documentRefs(schema, value).filter((r) => !only || only(r));
   const byObject = new Map<string, typeof refs>();
   for (const ref of refs) byObject.set(ref.to, [...(byObject.get(ref.to) ?? []), ref]);
   for (const [to, list] of byObject) {
@@ -201,7 +202,11 @@ async function assertMediaKinds(
  * A record back from the Trash may name, by a ref that refuses its record's delete (ADR 1340), a
  * record put in the Trash meanwhile (its phase, while the program was in the Trash): the ref is
  * written as the deleted record's replacement, as a restored version's is, and with none the
- * restore is refused naming the path, as a write would be (the builder's review, finding 3).
+ * restore is refused naming the path, as a write would be (the builder's review, finding 3). Only
+ * those refs are checked: one to a record that holds no delete (an exercise deleted meanwhile)
+ * does not keep the record in the Trash, as on a restore a relation does not (the second review).
+ * Its current published version is never rewritten, so one that names such a record in the Trash
+ * refuses the restore until that record is back (`assertCurrentVersionRestorable`).
  * Returns the writes that put the replacements in.
  */
 export async function restoredDocumentRefs(
@@ -213,6 +218,7 @@ export async function restoredDocumentRefs(
   if (!fields.length) return [];
   const table = objectTableOf(object.name);
   if (!table) return [];
+  await assertCurrentVersionRestorable(ctx, object, id, fields);
   const writes: CompiledQuery[] = [];
   for (const field of fields) {
     const storage = fieldStorage(object.name, field.name);
@@ -225,7 +231,7 @@ export async function restoredDocumentRefs(
     if (value === null || !documentRefs(schema, value).some((r) => r.refuseDelete)) continue;
     const { values, replaced } = await replacedRefs(ctx, object, { [field.name]: value });
     const restored = values[field.name];
-    await assertDocumentRefs(ctx, field, restored);
+    await assertDocumentRefs(ctx, field, restored, undefined, (r) => Boolean(r.refuseDelete));
     if (replaced.length) {
       writes.push(
         CompiledQuery.raw(`UPDATE ${table} SET ${storage.column} = ? WHERE id = ?`, [
@@ -236,4 +242,61 @@ export async function restoredDocumentRefs(
     }
   }
   return writes;
+}
+
+/**
+ * A live record's current published version holds what it names by a `refuseDelete` ref (ADR 1340,
+ * amended 2026-12-22), and is never rewritten. A record back from the Trash would make its current
+ * version live again: one that names a record in the Trash meanwhile (a phase deleted while the
+ * program was in the Trash) refuses the restore, naming that record, until it is back first. A
+ * record purged from the Trash cannot come back, so a version naming one is read as published.
+ */
+async function assertCurrentVersionRestorable(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  id: string,
+  fields: readonly FieldDefinition[],
+) {
+  const published = fields.filter((f) => object.publishable?.content.includes(f.name));
+  if (!published.length) return;
+  const row = await sql<{ content: unknown }>`
+    SELECT content FROM core_publish_version
+    WHERE object_type = ${object.name} AND record_id = ${id} AND current
+  `.execute(ctx.db);
+  const content = jsonColumn<Record<string, unknown> | null>(row.rows[0]?.content ?? null);
+  if (!content) return;
+  const named = new Map<string, Set<string>>();
+  for (const field of published) {
+    const schema = field.options?.document?.schema as unknown as DocumentSchema;
+    for (const ref of documentRefs(schema, content[field.name] ?? null)) {
+      if (ref.refuseDelete) named.set(ref.to, new Set([...(named.get(ref.to) ?? []), ref.id]));
+    }
+  }
+  const trashed: { object: string; id: string; title: string | null }[] = [];
+  for (const [to, ids] of named) {
+    const target = getObject(to);
+    const table = target && objectTableOf(target.name);
+    if (!target || !table) continue;
+    const titleColumn = target.titleField
+      ? fieldStorage(target.name, target.titleField)?.column
+      : undefined;
+    const rows = await sql<{ id: string; title: unknown }>`
+      SELECT id, ${titleColumn ? sql.ref(titleColumn) : sql`NULL`} AS title FROM ${sql.table(table)}
+      WHERE id IN (${sql.join([...ids])}) AND deleted_at IS NOT NULL
+    `.execute(ctx.db);
+    for (const r of rows.rows) {
+      trashed.push({
+        object: to,
+        id: String(r.id),
+        title: r.title == null ? null : String(r.title),
+      });
+    }
+  }
+  if (!trashed.length) return;
+  const names = trashed.map((r) => r.title ?? r.id).join(", ");
+  const one = trashed.length === 1;
+  throw new ValidationError(
+    `Its published version uses ${names}, which ${one ? "is" : "are"} in the Trash: restore ${one ? "it" : "them"} first`,
+    { reason: "published_names_trashed", inTrash: trashed },
+  );
 }

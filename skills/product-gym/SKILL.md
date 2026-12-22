@@ -95,7 +95,12 @@ the sidebar with its settings link, then the places across the business. The own
   repeats, block kinds, no weights, saving as you go with Publish. Mockups:
   `.kim/mockups/class-builder-*.html`.
 - **Members**: Members (everyone, memberships to sort, memberships, passes) and Inbox; Member
-  settings.
+  settings. The Inbox has three tabs: Conversations, **Texts** (everyone the gym has texts with;
+  a person opens their whole text history as a chat, with the shared message writer under it) and
+  **Saved messages** (the texts the gym keeps to use again). Texts are read and sent by admins
+  and members; a coach may read the texts of the people they look after and sends none (the
+  owner, 2026-12-22; no coach screen shows them yet) (stage 98, ADR 1320; mock-ups
+  `.kim/mockups/messages/`).
 - **Events**: events and their tickets; Event settings.
 - **Shop**: what to send, items, stock, suppliers.
 - **Online**: Courses (courses, bundles, students).

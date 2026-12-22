@@ -2461,6 +2461,10 @@ core_saved_reply	updated_by	TEXT	text	kysely-text
 core_saved_reply	created_at	TEXT	timestamptz	kysely-instant	
 core_saved_reply	updated_at	TEXT	timestamptz	kysely-instant	
 core_saved_reply	version	INTEGER	bigint	kysely-number	
+core_saved_reply	starter_key	-	text	judgment	migration 1891 (stage 98 step 4): no SQLite column
+core_saved_reply	starter_title	-	text	judgment	migration 1891 (stage 98 step 4): no SQLite column
+core_saved_reply	starter_body	-	text	judgment	migration 1891 (stage 98 step 4): no SQLite column
+core_saved_reply	ready_when	-	text	judgment	migration 1891 (stage 98 step 4): no SQLite column
 core_schedule_firings	schedule	-	text	judgment	migration 1755 (stage 68 step 5): no SQLite column
 core_schedule_firings	minute	-	timestamptz	judgment	migration 1755 (stage 68 step 5): no SQLite column
 core_schedule_firings	fired_at	-	timestamptz	judgment	migration 1755 (stage 68 step 5): no SQLite column
@@ -3095,6 +3099,29 @@ core_connection_event	type	-	text	judgment	migration 1790 (stage 73 step 2): no 
 core_connection_event	payload	-	jsonb	judgment	migration 1790 (stage 73 step 2): no SQLite column
 core_connection_event	received_at	-	timestamptz	judgment	migration 1790 (stage 73 step 2): no SQLite column
 core_connection_event	delivered_at	-	timestamptz	judgment	migration 1790 (stage 73 step 2): no SQLite column
+core_text_message	seq	-	bigint identity	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_text_message	id	-	text	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_text_message	person_id	-	text	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_text_message	direction	-	text	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_text_message	body	-	text	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_text_message	source	-	text	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_text_message	source_ref	-	text	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_text_message	source_label	-	text	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_text_message	author_user_id	-	text	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_text_message	status	-	text	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_text_message	error	-	text	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_text_message	keyword	-	text	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_text_message	segments	-	bigint	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_text_message	cost_minor	-	bigint	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_text_message	number_hash	-	text	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_text_message	from_number	-	text	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_text_message	external_key	-	text	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_text_message	provider_ref	-	text	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_text_message	send_after	-	timestamptz	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_text_message	occurred_at	-	timestamptz	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_text_message	delivered_at	-	timestamptz	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_text_message	created_at	-	timestamptz	judgment	migration 1890 (stage 98 step 1): no SQLite column
+core_text_message	updated_at	-	timestamptz	judgment	migration 1890 (stage 98 step 1): no SQLite column
 core_record_link	id	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
 core_record_link	object	-	text	judgment	migration 1970 (ADR 1640): no SQLite column
 core_record_link	record_id	-	text	judgment	migration 1970 (ADR 1640): no SQLite column

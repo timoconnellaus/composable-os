@@ -98,6 +98,16 @@ come from it:
 `pnpm lint` refuses `required` on a control and a need written by hand ("(optional)",
 "(required)", an asterisk in a label).
 
+## Texts
+
+A text is drawn only by `conversation` (`Conversation`, with `MessageBubble`, `ConversationHead`
+and `Chat`) and written only in `message-writer` (`MessageWriter`: emoji, details, saved messages,
+the count, and the line that replaces the box when the person cannot be texted), stage 98,
+ADR 1320. Both draw what they are given: the caller counts with the typed client's `measureText`
+and the host decides every send. A screen places the `web-conversation` block (`PersonTexts`,
+`TextsInbox`, `SavedTexts`, `TextCheck`), which joins them to the host. They were agreed as HTML
+mock-ups and have no part in the design library (`design/parts-checks.json`, `codeOnly`).
+
 ## Page widths
 
 A page is wide, standard or narrow by its kind ([`docs/screen-standards.md`](../../docs/screen-standards.md),

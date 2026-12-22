@@ -123,6 +123,13 @@ const WHY = {
    */
   inbox: "inbox: a conversation's own messages and its Person's name, after its own rule",
   /**
+   * A person's texts (stage 98, ADR 1320), staff only: that the Person a text is to or from is
+   * live, and their name, read under `texts:read` or `texts:send` (admins and members, who read
+   * every Person); for a pack role, only after the looks-after limit passed in the handler. The
+   * minute's step and the matching of a reply to who holds its number have no caller.
+   */
+  texts: "texts: the Person a text is to or from, under texts:read or texts:send, or no caller",
+  /**
    * Check-in codes (stage 51 step 3, ADR 0783): whether a Person a code, card or PIN names is
    * live, and their names to compare with the name typed, answered to host code only; a member's
    * own and their dependants' given names for their own app; that a Person staff named exists.
@@ -281,6 +288,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "operations/erasure.ts": [2, WHY.write],
   "operations/import.ts": [8, WHY.write],
   "operations/inbox.ts": [2, WHY.inbox],
+  "operations/text.ts": [4, WHY.texts],
+  "texts/history.ts": [3, WHY.texts],
+  "texts/send.ts": [2, WHY.texts],
   "inbox/index.ts": [2, WHY.inbox],
   // Stage 36 step 2 (ADR 0741): the host matches an inbound email's sender to the one Person who
   // holds the address, and finds the conversation a reply names. It answers no reader.
@@ -300,8 +310,10 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Stage 35 step 6: the deposit invoice's number and total, after an acceptance by the link.
   "operations/quote.ts": [1, WHY.documents],
   // A record coming back from the Trash (ADR 1340): its own document, read to write a deleted
-  // record's replacement into it, after the restore's own checks of the caller.
-  "operations/record-references.ts": [1, WHY.write],
+  // record's replacement into it, and which of what its current published version names is in
+  // the Trash (whoever may read it: a record in the Trash refuses the restore all the same), after
+  // the restore's own checks of the caller.
+  "operations/record-references.ts": [2, WHY.write],
   // Stage 79 step 12: a coach's basics read a note's link to its one Person, a part of the note
   // read through the seam's note scope (`visibleTable(ctx, "activity")`).
   "operations/person-basics.ts": [1, WHY.part],
