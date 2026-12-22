@@ -116,12 +116,17 @@ interface Detail {
   finishedByName: string | null;
 }
 
-const start = (placeId: string, caller: typeof SAM | typeof KIM = SAM, requestId?: string) =>
-  host.runTool<{ stocktakeId: string }>(
+/** Starts a stocktake, as if ten minutes ago, so a count can be dated a little before now. */
+async function start(placeId: string, caller: typeof SAM | typeof KIM = SAM, requestId?: string) {
+  const made = await host.runTool<{ stocktakeId: string }>(
     "startStocktake",
     { placeId, ...(requestId ? { requestId } : {}) },
     { caller },
   );
+  const take = host.records.get(STOCKTAKE)?.get(made.stocktakeId);
+  if (take) take.startedAt = new Date(Date.now() - 600_000).toISOString();
+  return made;
+}
 let counts = 0;
 const count = (
   stocktakeId: string,
@@ -192,6 +197,22 @@ describe("a place's stock", () => {
       [HOSE, 6],
       [TAPE, 2],
     ]);
+  });
+
+  it("lists the places in use, with the stocktake open at each and the last one finished", async () => {
+    host.records.get(PLACE)?.set("rec_old", { id: "rec_old", name: "Old shed", inUse: false });
+    const { stocktakeId } = await start(VAN);
+    const first = await start(WAREHOUSE);
+    await count(first.stocktakeId, HOSE, 10);
+    await host.runTool("finishStocktake", { stocktakeId: first.stocktakeId });
+    const { places } = await host.runTool<{
+      places: { id: string; stocktakeId: string | null; lastFinishedAt: string | null }[];
+    }>("places", {});
+    expect(places).toMatchObject([
+      { id: VAN, name: "Van 2", stocktakeId, lastFinishedAt: null },
+      { id: WAREHOUSE, name: "Warehouse", stocktakeId: null },
+    ]);
+    expect(places[1]?.lastFinishedAt).not.toBeNull();
   });
 
   it("finds a part the place holds none of by its name", async () => {
@@ -285,6 +306,14 @@ describe("counting", () => {
     expect(line).toMatchObject({ counted: 6, recorded: 6, moved: -1, final: 5, difference: 0 });
   });
 
+  it("never takes a count as older than its stocktake", async () => {
+    const { stocktakeId } = await start(VAN);
+    // The opening stock is a movement of years ago: a count dated before it must not read it
+    // as "moved since".
+    const { line } = await count(stocktakeId, HOSE, 5, { countedAt: "2000-01-01T00:00:00.000Z" });
+    expect(line).toMatchObject({ counted: 5, recorded: 6, moved: 0, final: 5 });
+  });
+
   it("refuses whole units below nothing, and a part that does not exist", async () => {
     const { stocktakeId } = await start(VAN);
     await expect(count(stocktakeId, HOSE, -1)).rejects.toThrow();
@@ -301,7 +330,17 @@ describe("a stocktake's differences", () => {
     await count(stocktakeId, HOSE, 5);
     await count(stocktakeId, TRAP, 1);
     const detail = await read(stocktakeId);
-    expect(detail).toMatchObject({ state: "counting", short: 1, over: 1, undoUntil: null });
+    expect(detail).toMatchObject({
+      state: "counting",
+      short: 1,
+      over: 1,
+      undoUntil: null,
+      partsCounted: 2,
+      partsLeft: 1,
+      differences: null,
+    });
+    const list = await host.runTool<{ stocktakes: Record<string, unknown>[] }>("stocktakes", {});
+    expect(list.stocktakes).toMatchObject([{ id: stocktakeId, partsCounted: 2, partsLeft: 1 }]);
     expect(detail.notCounted).toMatchObject([{ partId: TAPE, onHand: 2 }]);
   });
 
@@ -326,7 +365,15 @@ describe("finishing", () => {
     await count(stocktakeId, TRAP, 1);
     const done = await host.runTool<Detail>("finishStocktake", { stocktakeId });
     apply(stocktakeId);
-    expect(done).toMatchObject({ state: "finished", finishedByName: "Admin", short: 1, over: 1 });
+    expect(done).toMatchObject({
+      state: "finished",
+      finishedByName: "Admin",
+      short: 1,
+      over: 1,
+      partsCounted: 2,
+      partsLeft: null,
+      differences: 2,
+    });
     expect(done.undoUntil).not.toBeNull();
     expect([level(VAN, HOSE), level(VAN, TRAP), level(VAN, TAPE)]).toEqual([5, 1, 2]);
     expect([level(WAREHOUSE, HOSE), level(WAREHOUSE, TAPE)]).toEqual([10, 4]);

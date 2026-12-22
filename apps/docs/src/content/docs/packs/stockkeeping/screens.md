@@ -10,8 +10,16 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 
 ## Staff screens
 
-This pack declares no staff screens.
+| Screen | Label | Block | Suggested place | Opens | On a record |
+| --- | --- | --- | --- | --- | --- |
+| `stocktakes` | Stocktakes | [stockkeeping-stocktakes](/reference/blocks/stockkeeping-stocktakes/) (`Stocktakes`) | `stock`, 30 | [stocktakes](/packs/stockkeeping/tools/#stocktakes), [startStocktake](/packs/stockkeeping/tools/#startstocktake) |   |
 
 ## Blocks
 
-This pack has no blocks.
+Each drawn with dummy data.
+
+### stockkeeping-stocktakes
+
+Web. Stocktakes (stage 105 step 3): the stocktakes not finished and those finished, "New stocktake" choosing the place, and one stocktake opened beside the page to count it, see its differences and finish it. [The block](/reference/blocks/stockkeeping-stocktakes/).
+
+<img class="cos-screen" src="/screens/stockkeeping-stocktakes.png" alt="stockkeeping-stocktakes, drawn with dummy data" width="960" height="383" loading="lazy" decoding="async" />

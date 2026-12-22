@@ -12,7 +12,7 @@ A tool with no permission of its own is held by admins and members as any tool i
 
 | Permission | Tools | Restricted | Grantable | Roles holding it | What a grant gives |
 | --- | --- | --- | --- | --- | --- |
-| `stockkeeping:count` | [stockAt](/packs/stockkeeping/tools/#stockat), [stocktakes](/packs/stockkeeping/tools/#stocktakes), [stocktake](/packs/stockkeeping/tools/#stocktake), [startStocktake](/packs/stockkeeping/tools/#startstocktake), [count](/packs/stockkeeping/tools/#count), [finishStocktake](/packs/stockkeeping/tools/#finishstocktake), [undoFinish](/packs/stockkeeping/tools/#undofinish) |   |   | `stockkeeping.stockroom` |   |
+| `stockkeeping:count` | [places](/packs/stockkeeping/tools/#places), [stockAt](/packs/stockkeeping/tools/#stockat), [stocktakes](/packs/stockkeeping/tools/#stocktakes), [stocktake](/packs/stockkeeping/tools/#stocktake), [startStocktake](/packs/stockkeeping/tools/#startstocktake), [count](/packs/stockkeeping/tools/#count), [finishStocktake](/packs/stockkeeping/tools/#finishstocktake), [undoFinish](/packs/stockkeeping/tools/#undofinish) |   |   | `stockkeeping.stockroom` |   |
 
 ## Roles
 

@@ -14771,6 +14771,10 @@
     },
     "icon": "warehouse",
     "label": "Stock place",
+    "place": {
+      "key": "stock",
+      "order": 40
+    },
     "plural": "Stock places",
     "titleField": "name"
   },
@@ -14803,7 +14807,10 @@
       ]
     ],
     "label": "Place holder",
-    "navigation": "none",
+    "place": {
+      "key": "stock",
+      "order": 41
+    },
     "plural": "Place holders",
     "titleField": "name",
     "unique": [
@@ -14853,6 +14860,10 @@
       ]
     ],
     "label": "Part",
+    "place": {
+      "key": "stock",
+      "order": 10
+    },
     "plural": "Parts",
     "stock": {
       "places": "stockkeeping.place"
@@ -14916,6 +14927,19 @@
         "label": "Finished",
         "readOnly": true,
         "type": "datetime"
+      },
+      "partsCounted": {
+        "label": "Parts counted",
+        "min": 0,
+        "readOnly": true,
+        "type": "number"
+      },
+      "differences": {
+        "description": "Parts counted above or below what was recorded, kept when it finished.",
+        "label": "Differences",
+        "min": 0,
+        "readOnly": true,
+        "type": "number"
       },
       "undoes": {
         "description": "Set on the stocktake that put a place back after a finish was undone.",
@@ -14990,6 +15014,11 @@
       {
         "fields": [
           "requestKey"
+        ]
+      },
+      {
+        "fields": [
+          "undoes"
         ]
       }
     ]

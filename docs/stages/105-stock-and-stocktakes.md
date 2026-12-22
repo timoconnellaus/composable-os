@@ -209,10 +209,10 @@ designed already and none is deleted.
 
 - **Step 2** — built — branch `timoconnellaus/stock-pack` — The pack's data and tools. Built: `packs/stockkeeping` (places, holders, parts, stocktakes, counts; the `stockroom` role; `stockkeeping:count`); tools `stockAt`, `stocktakes`, `stocktake`, `startStocktake`, `count`, `finishStocktake`, `undoFinish`, `myPlaces`, `myStockAt`, `myStocktake`, `countMine`; the host read `stock.levels`. Tests: `packs/stockkeeping/test/stockkeeping.test.ts`, `apps/runner/test/stockkeeping.test.ts` (the real host: acceptance criteria 1 to 8 and 10). Not built: transfers, receipts and the rest of "Not in this stage"
 
-- **Step 3** — not built — needs: step 2 — The office's screens
+- **Step 3** — part built — branch `timoconnellaus/stock-pack` — The office's screens. Built: Stocktakes (`stockkeeping-stocktakes`): the stocktakes not finished and finished, "New stocktake" choosing the place, and one stocktake beside the page to count it part by part, find a part the place holds none of, see the differences, finish it and undo the finish; the pack's client (`packs/stockkeeping/client`); a `places` tool; parts, places and holders in a Stock place of the menu as ordinary lists. Seen as a picture (the list); not yet run in the app. Not built: Stock (parts by place), Stock settings with opening stock at a place, the list beside its item at desk width as drawn
 
 - **Step 4** — not built — needs: step 2 — The phone's screens
 
 - **Step 5** — not built — needs: step 4 — Counts kept on the phone with no signal
 
-- **Step 6** — not built — needs: step 2 — A fresh security review
+- **Step 6** — built — branch `timoconnellaus/stock-pack` — A fresh security review. Done 2026-12-22 by an agent that wrote none of it, reading steps 1 and 2. Nothing critical or high: who reads and who calls held on every path it traced. Fixed from it: a count's time is never before its stocktake started (a backdated count took the place's history as "moved since"); a count of a place locks the counters first (the total could leave the places' sum when a correction committed mid-batch; fixed by reading, not shown by a two-connection test); a finish is undone once (`unique` on `undoes`); nobody counts in the stocktake that puts a place back; a move that lost its place is refused, not booked at the default place. Left, and recorded above: a movement between the finish's read and its move. Not reviewed: step 3's screen and the `places` tool, added after

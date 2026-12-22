@@ -10,6 +10,31 @@ Each tool is called as `x.stockkeeping.<tool>`. Its description is the one a mod
 
 ## Tools
 
+### places
+
+The stock places in use (the warehouse, each van), by name: each with the stocktake of it that is not finished, if there is one, and when its last stocktake finished. For choosing the place to count. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `stockkeeping:count` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `places` | array of object | yes |   |   |
+| `places[].id` | string | yes |   |   |
+| `places[].name` | string or null | yes |   |   |
+| `places[].kind` | string or null | yes |   |   |
+| `places[].stocktakeId` | string or null | yes |   | The stocktake of it being counted |
+| `places[].lastFinishedAt` | string or null | yes |   | When its last stocktake finished |
+
 ### stockAt
 
 What one stock place (the warehouse, a van) holds: each part it holds any of, with how many, 200 a page. With search, the parts whose name contains it, held there or not. The numbers are the host's, from the stock ledger. Read-only.
@@ -78,6 +103,9 @@ The stocktakes, newest first: each with its place, whether it is being counted o
 | `stocktakes[].finishedAt` | string or null | yes |   |   |
 | `stocktakes[].undone` | boolean | yes |   | Its finish was undone: the place was put back |
 | `stocktakes[].continues` | string or null | yes |   | The undone stocktake whose counts this carries on |
+| `stocktakes[].partsCounted` | number | yes |   | Parts with a count |
+| `stocktakes[].partsLeft` | number or null | yes |   | While it is counted: parts the place holds that nobody has counted. Else null |
+| `stocktakes[].differences` | number or null | yes |   | Once finished: parts counted above or below what was recorded. Else null |
 
 ### stocktake
 
@@ -112,6 +140,9 @@ One stocktake: its place and state, every part counted (counted, what the place 
 | `finishedAt` | string or null | yes |   |   |
 | `undone` | boolean | yes |   | Its finish was undone: the place was put back |
 | `continues` | string or null | yes |   | The undone stocktake whose counts this carries on |
+| `partsCounted` | number | yes |   | Parts with a count |
+| `partsLeft` | number or null | yes |   | While it is counted: parts the place holds that nobody has counted. Else null |
+| `differences` | number or null | yes |   | Once finished: parts counted above or below what was recorded. Else null |
 | `lines` | array of object | yes |   |   |
 | `lines[].id` | string | yes |   |   |
 | `lines[].partId` | string | yes |   |   |
@@ -235,6 +266,9 @@ Finishes a stocktake: the place's stock becomes what was counted, one ledger row
 | `finishedAt` | string or null | yes |   |   |
 | `undone` | boolean | yes |   | Its finish was undone: the place was put back |
 | `continues` | string or null | yes |   | The undone stocktake whose counts this carries on |
+| `partsCounted` | number | yes |   | Parts with a count |
+| `partsLeft` | number or null | yes |   | While it is counted: parts the place holds that nobody has counted. Else null |
+| `differences` | number or null | yes |   | Once finished: parts counted above or below what was recorded. Else null |
 | `lines` | array of object | yes |   |   |
 | `lines[].id` | string | yes |   |   |
 | `lines[].partId` | string | yes |   |   |
@@ -377,6 +411,9 @@ The stocktake being counted at a place you hold (your van), with what is counted
 | `stocktake.finishedAt` | string or null | yes |   |   |
 | `stocktake.undone` | boolean | yes |   | Its finish was undone: the place was put back |
 | `stocktake.continues` | string or null | yes |   | The undone stocktake whose counts this carries on |
+| `stocktake.partsCounted` | number | yes |   | Parts with a count |
+| `stocktake.partsLeft` | number or null | yes |   | While it is counted: parts the place holds that nobody has counted. Else null |
+| `stocktake.differences` | number or null | yes |   | Once finished: parts counted above or below what was recorded. Else null |
 | `stocktake.lines` | array of object | yes |   |   |
 | `stocktake.lines[].id` | string | yes |   |   |
 | `stocktake.lines[].partId` | string | yes |   |   |

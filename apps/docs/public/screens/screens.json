@@ -695,6 +695,12 @@
     "height": 1073,
     "fingerprint": "3ad63460a30659fc"
   },
+  "stockkeeping-stocktakes": {
+    "skin": "web",
+    "width": 960,
+    "height": 383,
+    "fingerprint": "fc4eb8bc14cc913c"
+  },
   "ticketing-checkout": {
     "skin": "web",
     "width": 560,

@@ -37,7 +37,7 @@ import { watchLow } from "./low.ts";
 /** The most lines one record's move moves (a count's lines): its JSON stays well under the limits. */
 export const STOCK_MOVES_MAX_LINES = 500;
 
-/** Statements one move writes, whatever the number of lines. */
+/** Statements one move writes, whatever the number of lines (a count of a place: one more). */
 export const STOCK_MOVES_STATEMENTS = 3;
 
 /** One line of a move: the record whose values moved stock, and what they say. */
@@ -131,7 +131,17 @@ function placeOfMove(
   id: string,
   values: Record<string, unknown>,
 ): string {
-  if (!moves.place) return STOCK_PLACE;
+  if (!moves.place) {
+    // A thing kept in several places is never moved at the one default place: a declaration that
+    // lost its place (a field renamed under it) is refused, not booked where nothing guards it.
+    const target = getObject(moves.object);
+    if (target?.stock?.places) {
+      refuse(holder, moves.on, `${holder.label} does not say which place its stock moves at`, {
+        record: id,
+      });
+    }
+    return STOCK_PLACE;
+  }
   const place = idOf(values[moves.place]);
   if (!place) {
     refuse(
@@ -188,9 +198,19 @@ export function stockMoveStatements(input: {
     // A count of a place (stage 105): each line's difference from what that place holds as the
     // batch commits. The total moves by the differences' sum; the ledger rows move the places'
     // levels (migration 1960's trigger), which is why the total is moved first.
+    //
+    // The counters' rows are locked by a statement of their own first. Every writer of stock
+    // takes that lock before it moves a level, so a correction at the place that commits while
+    // this batch waits is seen by both statements below; were the total's update the one that
+    // waited, its sub-select would read the levels of before the wait and the ledger rows those
+    // of after, and the total would leave the places' sum for good (the review of stage 105).
     const level = `coalesce((SELECT l.on_hand FROM core_stock_level l WHERE l.object_type = ? AND l.record_id = ${at("r")} AND l.place = ${at("p")}), 0)`;
     return [
       counters,
+      CompiledQuery.raw(
+        `UPDATE core_capacity SET updated_at = ? WHERE object_type = ? AND record_id IN (${records})`,
+        [now, object, json],
+      ),
       CompiledQuery.raw(
         `UPDATE core_capacity SET places = coalesce(places, 0) + (SELECT sum(${at("q")} - ${level}) FROM ${lines("j")} WHERE ${at("r")} = core_capacity.record_id), updated_at = ? WHERE object_type = ? AND record_id IN (${records})`,
         [object, json, now, object, json],

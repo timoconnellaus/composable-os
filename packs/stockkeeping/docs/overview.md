@@ -45,6 +45,8 @@ It requires no other pack, and nothing in it knows a trade. Its id is `stockkeep
 - **One stocktake for a place at a time.** The host refuses a second stocktake of a place while one
   is being counted ([unique](/reference/behaviours/#unique)), and `startStocktake` names who
   started the first and when.
+- **A count is never older than its stocktake.** A time before the stocktake started counts as
+  when it started.
 - **A count is kept once.** Every count carries a key made where it was entered and the time it was
   counted. The same key again changes nothing. Of two counts of one part, the later by its own time
   is kept, whichever arrived first. A phone's clock that is ahead counts as now.
@@ -82,11 +84,13 @@ It requires no other pack, and nothing in it knows a trade. Its id is `stockkeep
 
 ## What is built
 
-The five objects, the Stockroom role and eleven tools: `stockAt`, `stocktakes`, `stocktake`,
+The five objects, the Stockroom role and twelve tools: `places`, `stockAt`, `stocktakes`, `stocktake`,
 `startStocktake`, `count`, `finishStocktake`, `undoFinish`, `myPlaces`, `myStockAt`, `myStocktake`
 and `countMine`. A stocktake counts up to 500 parts. Tests run the tools against the SDK's test
 host (`packs/stockkeeping/test/`) and against the real host with Postgres
 (`apps/runner/test/stockkeeping.test.ts`).
 
-Screens for the office and the phone, and counts kept on a phone with no signal, are later steps
-of the same stage.
+One screen for the office, **Stocktakes**: the stocktakes not finished and finished, "New
+stocktake" choosing the place, and one stocktake opened beside the page to count each part, see
+the differences, finish it and undo the finish. Parts, stock places and place holders are lists in
+the Stock place of the menu.

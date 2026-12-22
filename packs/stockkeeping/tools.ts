@@ -212,6 +212,15 @@ const takeOut = z.object({
   finishedAt: z.string().nullable(),
   undone: z.boolean().describe("Its finish was undone: the place was put back"),
   continues: z.string().nullable().describe("The undone stocktake whose counts this carries on"),
+  partsCounted: z.number().describe("Parts with a count"),
+  partsLeft: z
+    .number()
+    .nullable()
+    .describe("While it is counted: parts the place holds that nobody has counted. Else null"),
+  differences: z
+    .number()
+    .nullable()
+    .describe("Once finished: parts counted above or below what was recorded. Else null"),
 });
 type TakeOut = z.infer<typeof takeOut>;
 
@@ -225,8 +234,14 @@ const takeDetail = takeOut.extend({
   undoUntil: z.string().nullable().describe("Until when the finish can be undone; null: it cannot"),
 });
 
-function takeOf(record: HostRecord, placeName: string | null, undone: boolean): TakeOut {
+function takeOf(
+  record: HostRecord,
+  placeName: string | null,
+  undone: boolean,
+  progress?: { counted: number; left: number },
+): TakeOut {
   const v = record.values;
+  const finished = v.state === "finished";
   return {
     id: record.id,
     place: { id: idOf(v.place) ?? "", name: placeName },
@@ -239,6 +254,9 @@ function takeOf(record: HostRecord, placeName: string | null, undone: boolean): 
     finishedAt: text(v.finishedAt),
     undone,
     continues: idOf(v.continues),
+    partsCounted: finished ? num(v.partsCounted) : (progress?.counted ?? 0),
+    partsLeft: finished ? null : (progress?.left ?? 0),
+    differences: finished ? num(v.differences) : null,
   };
 }
 
@@ -299,6 +317,7 @@ async function openAt(ctx: ExtensionContext, place: string) {
       and: [
         { field: "place", op: "eq", value: place },
         { field: "state", op: "eq", value: "counting" },
+        { field: "undoes", op: "is_null" },
       ],
     },
     limit: 1,
@@ -465,6 +484,52 @@ export const myPlaces = defineTool({
   },
 });
 
+export const places = defineTool({
+  description:
+    "The stock places in use (the warehouse, each van), by name: each with the stocktake of it " +
+    "that is not finished, if there is one, and when its last stocktake finished. For choosing " +
+    "the place to count. Read-only.",
+  input: z.object({}),
+  output: z.object({
+    places: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string().nullable(),
+        kind: z.string().nullable(),
+        stocktakeId: z.string().nullable().describe("The stocktake of it being counted"),
+        lastFinishedAt: z.string().nullable().describe("When its last stocktake finished"),
+      }),
+    ),
+  }),
+  risk: "read",
+  permission: COUNT,
+  async handler(_input, ctx) {
+    const [every, takes] = await Promise.all([
+      all(ctx, PLACE, { field: "inUse", op: "neq", value: false }, 500),
+      all(ctx, STOCKTAKE, { field: "undoes", op: "is_null" }, 1000),
+    ]);
+    const open = new Map<string, string>();
+    const last = new Map<string, string>();
+    for (const take of takes) {
+      const place = idOf(take.values.place) ?? "";
+      const finishedAt = text(take.values.finishedAt);
+      if (take.values.state !== "finished") open.set(place, take.id);
+      else if (finishedAt && finishedAt > (last.get(place) ?? "")) last.set(place, finishedAt);
+    }
+    return {
+      places: every
+        .map((p) => ({
+          id: p.id,
+          name: text(p.values.name),
+          kind: text(p.values.kind),
+          stocktakeId: open.get(p.id) ?? null,
+          lastFinishedAt: last.get(p.id) ?? null,
+        }))
+        .sort(byName),
+    };
+  },
+});
+
 // ---------------------------------------------------------------------------------------------
 // Stocktakes
 
@@ -500,10 +565,29 @@ export const stocktakes = defineTool({
       });
       for (const u of undos) undone.add(idOf(u.values.undoes) ?? "");
     }
+    // A stocktake being counted says how far it is: one for a place at most, so a few reads.
+    const progress = new Map<string, { counted: number; left: number }>();
+    for (const take of takes) {
+      if (take.values.state === "finished") continue;
+      const [lines, held] = await Promise.all([
+        linesOf(ctx, take.id),
+        levelsAt(ctx, idOf(take.values.place) ?? ""),
+      ]);
+      const counted = new Set(lines.flatMap((l) => idOf(l.values.part) ?? []));
+      progress.set(take.id, {
+        counted: counted.size,
+        left: [...held.keys()].filter((part) => !counted.has(part)).length,
+      });
+    }
     return {
       stocktakes: takes
         .map((t) =>
-          takeOf(t, text(places.get(idOf(t.values.place) ?? "")?.values.name), undone.has(t.id)),
+          takeOf(
+            t,
+            text(places.get(idOf(t.values.place) ?? "")?.values.name),
+            undone.has(t.id),
+            progress.get(t.id),
+          ),
         )
         .sort((a, b) => (b.startedAt ?? "").localeCompare(a.startedAt ?? "")),
     };
@@ -533,7 +617,10 @@ async function readStocktake(ctx: ExtensionContext, take: HostRecord) {
   const finishedAt = text(take.values.finishedAt);
   const until = finishedAt ? new Date(Date.parse(finishedAt) + UNDO_MINUTES * 60_000) : null;
   return {
-    ...takeOf(take, text(place.values.name), undo !== null),
+    ...takeOf(take, text(place.values.name), undo !== null, {
+      counted: out.length,
+      left: missing.length,
+    }),
     lines: out,
     notCounted: missing
       .flatMap((part) => {
@@ -699,14 +786,19 @@ async function enterCount(
   input: z.infer<typeof countInput>,
 ) {
   const staff = staffOf(ctx);
-  if (take.values.state !== "counting") {
+  // (A stocktake that puts a place back after an undo is the tool's own: nobody counts in it.)
+  if (take.values.state !== "counting" || take.values.undoes) {
     throw refuse("stocktake_finished", "This stocktake is finished: the count was not kept");
   }
   const place = idOf(take.values.place) ?? "";
   const part = await get(ctx, PART, input.partId);
-  // A phone's clock ahead of the host's counts as now, so no count beats every later one.
+  // A phone's clock ahead of the host's counts as now, so no count beats every later one; and
+  // one behind counts as when the stocktake started, so "moved since" never reaches back past it
+  // (a count dated years ago would take the place's whole history for movements since).
   const now = Date.now();
-  const at = new Date(Math.min(input.countedAt ? Date.parse(input.countedAt) : now, now));
+  const started = Date.parse(text(take.values.startedAt) ?? "") || now;
+  const asked = input.countedAt ? Date.parse(input.countedAt) : now;
+  const at = new Date(Math.min(Math.max(asked, Math.min(started, now)), now));
   const find = async () =>
     (
       await ctx.ops.call<Page>("record.list", {
@@ -817,7 +909,11 @@ export const countMine = defineTool({
 // Finishing, and undoing a finish
 
 /** Moves a stocktake to finished, by the caller: the host sets the place in that batch. */
-function finish(ctx: ExtensionContext, stocktakeId: string) {
+function finish(
+  ctx: ExtensionContext,
+  stocktakeId: string,
+  lines: { counted: number; recorded: number }[],
+) {
   const staff = staffOf(ctx);
   return ctx.ops.call<HostRecord>("record.update", {
     object: STOCKTAKE,
@@ -828,6 +924,8 @@ function finish(ctx: ExtensionContext, stocktakeId: string) {
       finishedBy: staff.userId,
       finishedByName: staff.name,
       finishedAt: new Date().toISOString(),
+      partsCounted: lines.length,
+      differences: lines.filter((line) => line.counted !== line.recorded).length,
     },
   });
 }
@@ -860,7 +958,14 @@ export const finishStocktake = defineTool({
       if (moved === num(line.values.moved) && final === num(line.values.final)) continue;
       await ctx.ops.call("record.update", { object: LINE, id: line.id, values: { moved, final } });
     }
-    return readStocktake(ctx, await finish(ctx, take.id));
+    return readStocktake(
+      ctx,
+      await finish(
+        ctx,
+        take.id,
+        lines.map((l) => ({ counted: num(l.values.counted), recorded: num(l.values.recorded) })),
+      ),
+    );
   },
 });
 
@@ -937,7 +1042,11 @@ export const undoFinish = defineTool({
         })),
       });
     }
-    await finish(ctx, undo.id);
+    await finish(
+      ctx,
+      undo.id,
+      back.map((b) => ({ counted: b.to, recorded: b.now })),
+    );
     // The counts carry on in a stocktake of their own: a finished one is never counted again.
     const next = await makeStocktake(ctx, place, { continues: take.id });
     const after = new Map(back.map((b) => [b.part, b.to]));

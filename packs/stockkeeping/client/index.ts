@@ -1,0 +1,300 @@
+// The Stock pack's headless entry (stage 105; ADR 0418): functions and hooks over the typed
+// client, no markup. A client app imports it as `@composable-os/pack-stockkeeping/client` and hands
+// it its client; the blocks (web and native) render what it returns. Web and native share this
+// logic, not their screens (ADR 0403).
+//
+// It holds no rules: what a place holds, which stocktake is open, which count is kept, what a
+// finish sets and whether it can be undone are the host's and the pack's tools'. A block shows
+// their answers and their refusals, and words them with the functions here.
+import {
+  type ClientHolding,
+  formatClock,
+  formatDay,
+  formatDayTime,
+  type PackClient,
+  packHooks,
+  type UseMutation,
+  type UseQuery,
+} from "@composable-os/client";
+import type { z } from "@composable-os/sdk";
+import type {
+  count,
+  countMine,
+  finishStocktake,
+  myPlaces,
+  myStockAt,
+  myStocktake,
+  places,
+  startStocktake,
+  stockAt,
+  stocktake,
+  stocktakes,
+  undoFinish,
+} from "../tools.ts";
+
+type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
+  input: z.input<T["input"]>;
+  output: z.output<T["output"]>;
+};
+
+/** The operations this entry calls, as the generated client types them. */
+export type StockOperations = {
+  "x.stockkeeping.places": { kind: "query" } & Io<typeof places>;
+  "x.stockkeeping.stockAt": { kind: "query" } & Io<typeof stockAt>;
+  "x.stockkeeping.stocktakes": { kind: "query" } & Io<typeof stocktakes>;
+  "x.stockkeeping.stocktake": { kind: "query" } & Io<typeof stocktake>;
+  "x.stockkeeping.startStocktake": { kind: "mutation" } & Io<typeof startStocktake>;
+  "x.stockkeeping.count": { kind: "mutation" } & Io<typeof count>;
+  "x.stockkeeping.finishStocktake": { kind: "mutation" } & Io<typeof finishStocktake>;
+  "x.stockkeeping.undoFinish": { kind: "mutation" } & Io<typeof undoFinish>;
+  "x.stockkeeping.myPlaces": { kind: "query" } & Io<typeof myPlaces>;
+  "x.stockkeeping.myStockAt": { kind: "query" } & Io<typeof myStockAt>;
+  "x.stockkeeping.myStocktake": { kind: "query" } & Io<typeof myStocktake>;
+  "x.stockkeeping.countMine": { kind: "mutation" } & Io<typeof countMine>;
+};
+
+type Name = keyof StockOperations & string;
+type In<N extends Name> = StockOperations[N]["input"];
+type Out<N extends Name> = StockOperations[N]["output"];
+
+export type StockPlace = Out<"x.stockkeeping.places">["places"][number];
+export type StocktakeRow = Out<"x.stockkeeping.stocktakes">["stocktakes"][number];
+export type StocktakeDetail = Out<"x.stockkeeping.stocktake">;
+export type CountLine = StocktakeDetail["lines"][number];
+export type PartRow = StocktakeDetail["notCounted"][number];
+export type CountInput = In<"x.stockkeeping.count">;
+
+/** The client of every operation this entry calls (ADR 0453). */
+export type StockClient = PackClient<StockOperations>;
+
+// --- Plain functions (display only) --------------------------------------------------------------
+
+const DAY = { weekday: "short", year: false } as const;
+const parts = (n: number) => `${n} ${n === 1 ? "part" : "parts"}`;
+
+/** A key for one count, made once where it is entered and sent again on a retry. */
+export function newCountId(): string {
+  const random =
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+  return `count-${random}`;
+}
+
+/** A stocktake's heading: "Van 1 stocktake". */
+export function stocktakeTitle(take: Pick<StocktakeRow, "place">): string {
+  return `${take.place.name ?? "Place"} stocktake`;
+}
+
+/** Who started it and when: "Started Fri 4 Dec, 3:40 pm by Pat Marsh". */
+export function startedWords(take: StocktakeRow, zone?: string | null): string {
+  const when = formatDayTime(take.startedAt, { ...DAY, zone });
+  return `Started ${when}${take.startedByName ? ` by ${take.startedByName}` : ""}`;
+}
+
+/** Who finished it and when: "Finished Fri 4 Dec, 3:52 pm by Pat Marsh". */
+export function finishedWords(take: StocktakeRow, zone?: string | null): string {
+  const when = formatDayTime(take.finishedAt, { ...DAY, zone });
+  return `Finished ${when}${take.finishedByName ? ` by ${take.finishedByName}` : ""}`;
+}
+
+/** A list row's line: when it started, or the day it was counted, and by whom. */
+export function rowLine(take: StocktakeRow, zone?: string | null): string {
+  if (take.state === "counting") {
+    const day = formatDay(take.startedAt, { ...DAY, zone });
+    return `Started ${day}${take.startedByName ? ` by ${take.startedByName}` : ""}`;
+  }
+  const day = formatDay(take.finishedAt, { ...DAY, zone });
+  return `Counted ${day}${take.finishedByName ? ` by ${take.finishedByName}` : ""}`;
+}
+
+/** How far a stocktake being counted is: "11 of 16 parts counted". */
+export function progressWords(take: Pick<StocktakeRow, "partsCounted" | "partsLeft">): string {
+  const total = take.partsCounted + (take.partsLeft ?? 0);
+  return `${take.partsCounted} of ${parts(total)} counted`;
+}
+
+/** What is left: "5 parts left to count", or nothing when every part is counted. */
+export function leftWords(take: Pick<StocktakeRow, "partsLeft">): string {
+  return take.partsLeft ? `${parts(take.partsLeft)} left to count` : "";
+}
+
+/** A finished stocktake's result: "3 differences", "No differences", or that it was undone. */
+export function resultWords(take: StocktakeRow): string {
+  if (take.undone) return "Finish undone";
+  if (!take.differences) return "No differences";
+  return `${take.differences} ${take.differences === 1 ? "difference" : "differences"}`;
+}
+
+/** A count's difference: "1 short", "2 over", or "As recorded". */
+export function differenceWords(line: Pick<CountLine, "difference">): string {
+  if (line.difference < 0) return `${-line.difference} short`;
+  if (line.difference > 0) return `${line.difference} over`;
+  return "As recorded";
+}
+
+/** "Recorded 6, counted 5". */
+export function recordedCountedWords(line: Pick<CountLine, "recorded" | "counted">): string {
+  return `Recorded ${line.recorded}, counted ${line.counted}`;
+}
+
+/**
+ * A part that moved after it was counted, said before the stocktake is finished: "1 Cistern inlet
+ * valve was used after it was counted. Its count is now 1." Empty when nothing moved.
+ */
+export function movedWords(line: Pick<CountLine, "moved" | "name" | "final">): string {
+  if (!line.moved) return "";
+  const name = line.name ?? "part";
+  const what =
+    line.moved < 0
+      ? `${-line.moved} ${name} ${line.moved === -1 ? "was" : "were"} used`
+      : `${line.moved} ${name} ${line.moved === 1 ? "was" : "were"} added`;
+  return `${what} after it was counted. Its count is now ${line.final}.`;
+}
+
+/** The lines counted below what was recorded, and those counted above, by name. */
+export function shortAndOver(detail: Pick<StocktakeDetail, "lines">): {
+  short: CountLine[];
+  over: CountLine[];
+  same: number;
+} {
+  return {
+    short: detail.lines.filter((line) => line.difference < 0),
+    over: detail.lines.filter((line) => line.difference > 0),
+    same: detail.lines.filter((line) => line.difference === 0).length,
+  };
+}
+
+/** "The other 14 parts are as recorded." Empty when none are. */
+export function sameWords(same: number, differing: number): string {
+  if (!same) return "";
+  if (!differing)
+    return same === 1 ? "The part is as recorded." : `All ${same} parts are as recorded.`;
+  return same === 1 ? "The other part is as recorded." : `The other ${same} parts are as recorded.`;
+}
+
+/** "3 parts were not counted. They stay as recorded." Empty when every part was counted. */
+export function notCountedWords(left: number): string {
+  if (!left) return "";
+  return left === 1
+    ? "1 part was not counted. It stays as recorded."
+    : `${left} parts were not counted. They stay as recorded.`;
+}
+
+/** A place in the "New stocktake" choice: when it was last counted, or that one is open. */
+export function placeLine(place: StockPlace, zone?: string | null): string {
+  if (place.stocktakeId) return "Stocktake not finished";
+  if (!place.lastFinishedAt) return "Never counted";
+  return `Last stocktake ${formatDay(place.lastFinishedAt, { ...DAY, zone })}`;
+}
+
+/** The clock time a finish can be undone until: "3:58 pm". */
+export function undoUntilWords(detail: Pick<StocktakeDetail, "undoUntil">, zone?: string | null) {
+  return detail.undoUntil ? formatClock(detail.undoUntil, zone) : "";
+}
+
+/** The words of a refusal: the host's or the tool's own, else a plain line. */
+export function refusalWords(error: unknown): string {
+  const e = error as { message?: unknown; details?: { message?: unknown } } | null;
+  const inner = e?.details?.message;
+  if (typeof inner === "string" && inner) return inner;
+  return typeof e?.message === "string" && e.message ? e.message : "That did not work. Try again.";
+}
+
+// --- Hooks ---------------------------------------------------------------------------------------
+
+export const STOCK_HOOKS_CALL = {
+  usePlaces: ["x.stockkeeping.places"],
+  useStockAt: ["x.stockkeeping.stockAt"],
+  useStocktakes: ["x.stockkeeping.stocktakes"],
+  useStocktake: ["x.stockkeeping.stocktake"],
+  useStartStocktake: ["x.stockkeeping.startStocktake"],
+  useCount: ["x.stockkeeping.count"],
+  useFinishStocktake: ["x.stockkeeping.finishStocktake"],
+  useUndoFinish: ["x.stockkeeping.undoFinish"],
+  useMyPlaces: ["x.stockkeeping.myPlaces"],
+  useMyStockAt: ["x.stockkeeping.myStockAt"],
+  useMyStocktake: ["x.stockkeeping.myStocktake"],
+  useCountMine: ["x.stockkeeping.countMine"],
+} as const;
+
+/**
+ * Hooks for a React or React Native app:
+ * `const stock = createStockHooks({ useQuery, useMutation }, api)`. `api` is the client the
+ * screen's user holds; the hooks it cannot back are not there.
+ */
+export function createStockHooks<C extends ClientHolding>(
+  react: { useQuery: UseQuery; useMutation: UseMutation },
+  client: C,
+) {
+  return packHooks(client, STOCK_HOOKS_CALL, (api: StockClient) => allStockHooks(react, api));
+}
+
+function allStockHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, api: StockClient) {
+  const { useQuery, useMutation } = react;
+  return {
+    /** The places in use, each with its open stocktake and when it was last counted. */
+    usePlaces(enabled = true) {
+      return useQuery({ ...api.query("x.stockkeeping.places", {}), enabled });
+    },
+    /** What one place holds; with `search`, parts by name, held there or not. */
+    useStockAt(input: In<"x.stockkeeping.stockAt"> | null) {
+      return useQuery({
+        ...api.query("x.stockkeeping.stockAt", input ?? { placeId: "" }),
+        enabled: input !== null,
+      });
+    },
+    /** The stocktakes, newest first. */
+    useStocktakes(input: In<"x.stockkeeping.stocktakes"> = {}) {
+      return useQuery(api.query("x.stockkeeping.stocktakes", input));
+    },
+    /** One stocktake: its counts, what is not counted and what differs. */
+    useStocktake(stocktakeId: string | null) {
+      return useQuery({
+        ...api.query("x.stockkeeping.stocktake", { stocktakeId: stocktakeId ?? "" }),
+        enabled: Boolean(stocktakeId),
+      });
+    },
+    /** Start a stocktake of a place; refused while one of it is not finished. */
+    useStartStocktake() {
+      return useMutation(api.mutation("x.stockkeeping.startStocktake"));
+    },
+    /** Enter a count. Send `countId` from `newCountId()`, the same again on a retry. */
+    useCount() {
+      return useMutation(api.mutation("x.stockkeeping.count"));
+    },
+    /** Finish a stocktake: the place's stock becomes what was counted. */
+    useFinishStocktake() {
+      return useMutation(api.mutation("x.stockkeeping.finishStocktake"));
+    },
+    /** Undo a finish, while it can be: the place goes back and the counts carry on. */
+    useUndoFinish() {
+      return useMutation(api.mutation("x.stockkeeping.undoFinish"));
+    },
+    /** The places I hold (my van), each with its open stocktake. */
+    useMyPlaces(enabled = true) {
+      return useQuery({ ...api.query("x.stockkeeping.myPlaces", {}), enabled });
+    },
+    /** What a place I hold has in it. */
+    useMyStockAt(input: In<"x.stockkeeping.myStockAt"> | null) {
+      return useQuery({
+        ...api.query("x.stockkeeping.myStockAt", input ?? { placeId: "" }),
+        enabled: input !== null,
+      });
+    },
+    /** The stocktake being counted at a place I hold, or null. */
+    useMyStocktake(placeId: string | null) {
+      return useQuery({
+        ...api.query("x.stockkeeping.myStocktake", { placeId: placeId ?? "" }),
+        enabled: Boolean(placeId),
+      });
+    },
+    /** Enter a count in the stocktake of a place I hold. */
+    useCountMine() {
+      return useMutation(api.mutation("x.stockkeeping.countMine"));
+    },
+  };
+}
+
+/** Every hook of this entry. A block takes the ones it calls: `Pick<StockHooks, "useStocktakes">`. */
+export type StockHooks = ReturnType<typeof allStockHooks>;

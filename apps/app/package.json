@@ -31,6 +31,7 @@
     "@composable-os/pack-courses": "workspace:*",
     "@composable-os/pack-dailychecks": "workspace:*",
     "@composable-os/pack-signage": "workspace:*",
+    "@composable-os/pack-stockkeeping": "workspace:*",
     "@composable-os/pack-forms": "workspace:*",
     "@composable-os/pack-knowledge": "workspace:*",
     "@composable-os/pack-memberships": "workspace:*",

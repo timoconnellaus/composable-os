@@ -152908,6 +152908,7 @@
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
+        "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stocktake",
         "x.stockkeeping.stocktakes"
@@ -153081,6 +153082,7 @@
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
+        "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stocktake",
         "x.stockkeeping.stocktakes"
@@ -153185,6 +153187,24 @@
             "description": "The undone stocktake whose counts this carries on",
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "partsCounted": {
+            "type": "number",
+            "description": "Parts with a count"
+          },
+          "partsLeft": {
+            "description": "While it is counted: parts the place holds that nobody has counted. Else null",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "differences": {
+            "description": "Once finished: parts counted above or below what was recorded. Else null",
+            "type": [
+              "number",
               "null"
             ]
           },
@@ -153352,6 +153372,9 @@
           "finishedAt",
           "undone",
           "continues",
+          "partsCounted",
+          "partsLeft",
+          "differences",
           "lines",
           "notCounted",
           "short",
@@ -153364,6 +153387,7 @@
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
+        "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stocktake",
         "x.stockkeeping.stocktakes"
@@ -153652,6 +153676,24 @@
                       "null"
                     ]
                   },
+                  "partsCounted": {
+                    "type": "number",
+                    "description": "Parts with a count"
+                  },
+                  "partsLeft": {
+                    "description": "While it is counted: parts the place holds that nobody has counted. Else null",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "differences": {
+                    "description": "Once finished: parts counted above or below what was recorded. Else null",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
                   "lines": {
                     "type": "array",
                     "items": {
@@ -153816,6 +153858,9 @@
                   "finishedAt",
                   "undone",
                   "continues",
+                  "partsCounted",
+                  "partsLeft",
+                  "differences",
                   "lines",
                   "notCounted",
                   "short",
@@ -153832,6 +153877,76 @@
         },
         "required": [
           "stocktake"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "stockkeeping"
+    },
+    {
+      "name": "x.stockkeeping.places",
+      "description": "The stock places in use (the warehouse, each van), by name: each with the stocktake of it that is not finished, if there is one, and when its last stocktake finished. For choosing the place to count. Read-only. (Extension tool from Stock 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "stocktakeId": {
+                  "description": "The stocktake of it being counted",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lastFinishedAt": {
+                  "description": "When its last stocktake finished",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "kind",
+                "stocktakeId",
+                "lastFinishedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "places"
         ],
         "additionalProperties": false
       },
@@ -153882,6 +153997,7 @@
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
+        "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stocktake",
         "x.stockkeeping.stocktakes"
@@ -154103,6 +154219,24 @@
               "null"
             ]
           },
+          "partsCounted": {
+            "type": "number",
+            "description": "Parts with a count"
+          },
+          "partsLeft": {
+            "description": "While it is counted: parts the place holds that nobody has counted. Else null",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "differences": {
+            "description": "Once finished: parts counted above or below what was recorded. Else null",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "lines": {
             "type": "array",
             "items": {
@@ -154267,6 +154401,9 @@
           "finishedAt",
           "undone",
           "continues",
+          "partsCounted",
+          "partsLeft",
+          "differences",
           "lines",
           "notCounted",
           "short",
@@ -154387,6 +154524,24 @@
                     "string",
                     "null"
                   ]
+                },
+                "partsCounted": {
+                  "type": "number",
+                  "description": "Parts with a count"
+                },
+                "partsLeft": {
+                  "description": "While it is counted: parts the place holds that nobody has counted. Else null",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "differences": {
+                  "description": "Once finished: parts counted above or below what was recorded. Else null",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -154400,7 +154555,10 @@
                 "finishedByName",
                 "finishedAt",
                 "undone",
-                "continues"
+                "continues",
+                "partsCounted",
+                "partsLeft",
+                "differences"
               ],
               "additionalProperties": false
             }
@@ -154453,6 +154611,7 @@
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
+        "x.stockkeeping.places",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stocktake",
         "x.stockkeeping.stocktakes"

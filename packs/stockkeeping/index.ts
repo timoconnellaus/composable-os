@@ -29,6 +29,7 @@ import {
   myPlaces,
   myStockAt,
   myStocktake,
+  places,
   startStocktake,
   stockAt,
   stocktake,
@@ -56,6 +57,7 @@ export default defineExtension({
       icon: "warehouse",
       titleField: "name",
       description: "Where stock is kept: the warehouse, a van, a second site.",
+      place: { key: "stock", order: 40 },
       fields: {
         name: { type: "text", label: "Name", required: true },
         kind: {
@@ -86,7 +88,7 @@ export default defineExtension({
       description:
         "A staff account that holds a place (a tradie and their van): they read its stock and " +
         "count it in a stocktake. A place has any number.",
-      navigation: "none",
+      place: { key: "stock", order: 41 },
       fields: {
         name: { type: "text", label: "Name" },
         place: { type: "relation", label: "Place", to: "stockkeeping.place", required: true },
@@ -103,6 +105,7 @@ export default defineExtension({
       titleField: "name",
       description:
         "Something kept and used, never sold here. The host keeps how many each place holds.",
+      place: { key: "stock", order: 10 },
       fields: {
         name: { type: "text", label: "Name", required: true },
         code: { type: "text", label: "Code", description: "The supplier's or your own code." },
@@ -143,6 +146,14 @@ export default defineExtension({
         finishedBy: { type: "user", label: "Finished by", readOnly: true },
         finishedByName: { type: "text", label: "Finished by (name)", readOnly: true },
         finishedAt: { type: "datetime", label: "Finished", readOnly: true },
+        partsCounted: { type: "number", label: "Parts counted", readOnly: true, min: 0 },
+        differences: {
+          type: "number",
+          label: "Differences",
+          readOnly: true,
+          min: 0,
+          description: "Parts counted above or below what was recorded, kept when it finished.",
+        },
         undoes: {
           type: "relation",
           label: "Undoes",
@@ -161,7 +172,12 @@ export default defineExtension({
       },
       indexes: [["place", "state"], ["state", "startedAt"], ["undoes"]],
       // A place has at most one stocktake not finished; a retried start makes one.
-      unique: [{ fields: ["place"], states: ["counting"] }, { fields: ["requestKey"] }],
+      // And a finish is undone once: two undos at once make one stocktake that puts it back.
+      unique: [
+        { fields: ["place"], states: ["counting"] },
+        { fields: ["requestKey"] },
+        { fields: ["undoes"] },
+      ],
       states: {
         field: "state",
         initial: "counting",
@@ -186,6 +202,8 @@ export default defineExtension({
         "finishedBy",
         "finishedByName",
         "finishedAt",
+        "partsCounted",
+        "differences",
         "undoes",
         "continues",
         "requestKey",
@@ -278,7 +296,19 @@ export default defineExtension({
       ],
     },
   },
+  // Staff screens in the product's admin (ADR 0660).
+  screens: {
+    stocktakes: {
+      label: "Stocktakes",
+      block: "stockkeeping-stocktakes",
+      export: "Stocktakes",
+      width: "standard",
+      place: { key: "stock", order: 30 },
+      opens: ["stocktakes", "startStocktake"],
+    },
+  },
   tools: {
+    places,
     stockAt,
     stocktakes,
     stocktake,

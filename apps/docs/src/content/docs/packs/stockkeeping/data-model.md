@@ -18,7 +18,8 @@ Where stock is kept: the warehouse, a van, a second site.
 | --- | --- |
 | Plural | Stock places |
 | Title field | `name` |
-| Listed in | no menu: reached by links and search |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `stock`, position 40 |
 
 ### Fields
 
@@ -36,7 +37,8 @@ A staff account that holds a place (a tradie and their van): they read its stock
 | --- | --- |
 | Plural | Place holders |
 | Title field | `name` |
-| Listed in | no menu: reached by links and search |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `stock`, position 41 |
 | Behaviours | [`unique`](/reference/behaviours/#unique) |
 | Indexes | `staff`; `place` |
 
@@ -80,7 +82,8 @@ Something kept and used, never sold here. The host keeps how many each place hol
 | --- | --- |
 | Plural | Parts |
 | Title field | `name` |
-| Listed in | no menu: reached by links and search |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `stock`, position 10 |
 | Behaviours | [`stock`](/reference/behaviours/#stock) |
 | Indexes | `code`; `name` |
 
@@ -134,6 +137,8 @@ One count of one place. Made, counted and finished only by the pack's tools; fin
 | `finishedBy` | `user` | Finished by |   | read-only |   |
 | `finishedByName` | `text` | Finished by (name) |   | read-only |   |
 | `finishedAt` | `datetime` | Finished |   | read-only |   |
+| `partsCounted` | `number` | Parts counted |   | min 0; read-only |   |
+| `differences` | `number` | Differences |   | min 0; read-only | Parts counted above or below what was recorded, kept when it finished. |
 | `undoes` | `relation` | Undoes |   | to `stockkeeping.stocktake`; read-only | Set on the stocktake that put a place back after a finish was undone. |
 | `continues` | `relation` | Continues |   | to `stockkeeping.stocktake`; read-only | Set on the stocktake that carries on the counts of an undone one. |
 | `requestKey` | `text` | Request key |   | read-only |   |
@@ -163,6 +168,11 @@ One count of one place. Made, counted and finished only by the pack's tools; fin
     {
       "fields": [
         "requestKey"
+      ]
+    },
+    {
+      "fields": [
+        "undoes"
       ]
     }
   ],

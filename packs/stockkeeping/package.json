@@ -5,7 +5,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./index.ts"
+    ".": "./index.ts",
+    "./client": "./client/index.ts"
   },
   "description": "Stock and stocktakes (stage 105, ADR 1130): parts, the places that hold them and counts of a place. Bundled as source into cos-runner.",
   "composableOs": {
@@ -14,16 +15,23 @@
     "description": "Parts, the places that hold them (a warehouse, each van) and stocktakes: count a place, see what is short or over, and set its stock to what was counted."
   },
   "scripts": {
-    "typecheck": "tsgo --noEmit",
+    "typecheck": "tsgo --noEmit && tsgo --noEmit -p blocks/tsconfig.web.json",
     "test": "vitest run"
   },
   "dependencies": {
+    "@composable-os/client": "workspace:*",
     "@composable-os/sdk": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261104.1",
     "@composable-os/config": "workspace:*",
     "@types/node": "24.19.2",
+    "@types/react": "19.3.0",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "radix-ui": "1.8.1",
+    "react": "19.3.1",
+    "tailwind-merge": "3.7.0",
     "typescript": "6.0.3",
     "vitest": "5.1.0"
   }

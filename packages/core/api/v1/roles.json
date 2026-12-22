@@ -330,6 +330,7 @@
         "x.stockkeeping.myPlaces",
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
+        "x.stockkeeping.places",
         "x.stockkeeping.startStocktake",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stocktake",
