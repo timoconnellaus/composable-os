@@ -126657,7 +126657,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -126730,7 +126731,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -126856,7 +126858,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -126930,7 +126933,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -127013,13 +127017,217 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
+      ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.bookDays",
+      "description": "Books a job for whole days (a painter on one site for a week): one visit for each day given, each with the same crew, drawn on the schedule as one bar. Give each day's start and end (the working day). Name the people, or a crew (crewTeamId), or both. If anyone would be in two places at once on any of the days, nothing is booked and the refusal names them. A day can be moved or cancelled alone afterwards. An assistant's booking waits for a person. Pass requestId to make it safe to send again. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "visitTypeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "days": {
+            "minItems": 1,
+            "maxItems": 31,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "starts": {
+                  "type": "string",
+                  "allOf": [
+                    {
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    {
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    }
+                  ]
+                },
+                "ends": {
+                  "type": "string",
+                  "allOf": [
+                    {
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    {
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "starts",
+                "ends"
+              ],
+              "additionalProperties": {}
+            },
+            "description": "Each working day's start and end, in date order"
+          },
+          "zone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "An IANA time zone; the deployment's if left out"
+          },
+          "crewNotes": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "crew": {
+            "default": [],
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "staffId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "lead": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "staffId"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "crewTeamId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A crew: the people usually on it go on each day"
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "jobId",
+          "visitTypeId",
+          "days",
+          "requestId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "span": {
+            "type": "string"
+          },
+          "existing": {
+            "type": "boolean"
+          },
+          "visits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "visitId": {
+                  "type": "string"
+                },
+                "starts": {
+                  "type": "string"
+                },
+                "crew": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "staff": {
+                        "type": "string"
+                      },
+                      "warnings": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "account": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "message": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "account",
+                            "message"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "staff",
+                      "warnings"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "visitId",
+                "starts",
+                "crew"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "span",
+          "existing",
+          "visits"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobSummary",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
     {
       "name": "x.jobs.bookVisit",
-      "description": "Books a visit to a job's site at a time, with its crew (each person a crew place, a shift on the roster). The end defaults to the visit type's usual length. Answers each crew member's warnings (away, not qualified for the visit type); if anyone would be in two places at once, nothing is booked and the refusal names them. An assistant's booking waits for a person. Pass requestId to make it safe to send again. (Extension tool from Jobs 0.1.0.)",
+      "description": "Books a visit to a job's site at a time, with its crew (each person a crew place, a shift on the roster). Name the people, or a crew (crewTeamId) for the people usually on it, or both. The end defaults to the visit type's usual length. Answers each crew member's warnings (away, not qualified for the visit type); if anyone would be in two places at once, nothing is booked and the refusal names them. An assistant's booking waits for a person. Pass requestId to make it safe to send again. (Extension tool from Jobs 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -127094,6 +127302,12 @@
               ],
               "additionalProperties": {}
             }
+          },
+          "crewTeamId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A crew: the people usually on it go on the visit"
           },
           "requestId": {
             "type": "string",
@@ -127195,7 +127409,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -127247,7 +127462,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -127321,7 +127537,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -127514,13 +127731,14 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
     {
       "name": "x.jobs.enquire",
-      "description": "Takes an enquiry: a new job at the first stage of its pipeline (Trades unless another is named), for a customer (a Person id) and at a site (an existing site's id, or a new site's address, made for the same customer). A plain project names no site and the Projects pipeline. Pass requestId to make it safe to send again. Opens the new job. (Extension tool from Jobs 0.1.0.)",
+      "description": "Takes an enquiry: a new job at the first stage of its pipeline (Trades unless another is named), for a customer (a Person id) and at a site (an existing site's id, or a new site's address, made for the same customer). A plain project names no site and the Projects pipeline. When another business ordered the work, name it (organisationId) and give its order: its own number and its spending limit. Pass requestId to make it safe to send again. Opens the new job. (Extension tool from Jobs 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -127611,6 +127829,31 @@
             "type": "string",
             "maxLength": 5000
           },
+          "order": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "spendingLimit": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000000,
+                "description": "In the base currency, before tax"
+              },
+              "received": {
+                "type": "string",
+                "enum": [
+                  "typed",
+                  "phone",
+                  "email"
+                ]
+              }
+            },
+            "additionalProperties": {},
+            "description": "The ordering business's work order; needs organisationId"
+          },
           "requestId": {
             "type": "string",
             "minLength": 8,
@@ -127628,6 +127871,12 @@
         "properties": {
           "jobId": {
             "type": "string"
+          },
+          "orderId": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "siteId": {
             "type": [
@@ -127665,6 +127914,7 @@
         },
         "required": [
           "jobId",
+          "orderId",
           "siteId",
           "stageId",
           "existing",
@@ -127677,7 +127927,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -128118,7 +128369,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -128170,7 +128422,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -128222,7 +128475,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -128274,7 +128528,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -128389,7 +128644,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -129012,7 +129268,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -129100,7 +129357,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -129147,7 +129405,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -129200,7 +129459,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -129249,7 +129509,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -129410,6 +129671,156 @@
       "pack": "jobs"
     },
     {
+      "name": "x.jobs.visitsToArrange",
+      "description": "What the office still has to book. toMove: booked visits in the next 60 days with nobody on them (their crew was taken off, or is away), soonest first. toArrange: open jobs at a site with no visit booked, on the way, on site or done, oldest first; missed says the last visit was missed, accepted that the customer has accepted the work. At most 200 of each (truncated says when there were more). Read-only. (Extension tool from Jobs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "toMove": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "visitId": {
+                  "type": "string"
+                },
+                "jobId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "starts": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ends": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "arrivalWindow": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "wholeDay": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "visitId",
+                "jobId",
+                "title",
+                "starts",
+                "ends",
+                "arrivalWindow",
+                "wholeDay"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "toArrange": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "jobId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "site": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "customer": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "organisation": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "stage": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "accepted": {
+                  "type": "boolean"
+                },
+                "missed": {
+                  "type": "boolean"
+                },
+                "since": {
+                  "description": "When the job was made",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "jobId",
+                "title",
+                "site",
+                "customer",
+                "organisation",
+                "stage",
+                "accepted",
+                "missed",
+                "since"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "toMove",
+          "toArrange",
+          "truncated"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "jobs"
+    },
+    {
       "name": "x.jobs.voidLine",
       "description": "Voids a draft or approved line: it no longer counts. A line on an invoice is refused (on_invoice, naming it) until it is taken off the draft; a billed line is given back only when its invoice is voided. An assistant's call waits for a person. (Extension tool from Jobs 0.1.0.)",
       "risk": "write",
@@ -129531,7 +129942,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -129598,7 +130010,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },
@@ -129654,7 +130067,8 @@
         "x.jobs.jobSummary",
         "x.jobs.myJob",
         "x.jobs.myVisits",
-        "x.jobs.unbilled"
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
       ],
       "pack": "jobs"
     },

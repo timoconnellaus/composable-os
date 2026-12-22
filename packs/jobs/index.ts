@@ -1060,7 +1060,7 @@ export default defineExtension({
         "builder): its own number for the work and the most it lets be spent without asking. " +
         "One for a job. The business itself is the job's organisation, and its people are the " +
         "job's parties. The crew does not read it.",
-      place: { key: "jobs" },
+      // On its job's page, not a list in the menu.
       fields: {
         title: { type: "text", label: "Title" },
         job: { type: "relation", label: "Job", to: "jobs.job", required: true },
