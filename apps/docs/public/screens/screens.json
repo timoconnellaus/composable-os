@@ -51,7 +51,7 @@
     "skin": "web",
     "width": 1024,
     "height": 1319,
-    "fingerprint": "dd09117e00da06ea"
+    "fingerprint": "e425a914b79c3ec4"
   },
   "bookings-screen-classes": {
     "skin": "web",
@@ -63,7 +63,7 @@
     "skin": "web",
     "width": 1280,
     "height": 487,
-    "fingerprint": "05495a8accc61a2d"
+    "fingerprint": "62524a8440fc7c57"
   },
   "bookings-timetable": {
     "skin": "web",
@@ -237,13 +237,13 @@
     "skin": "web",
     "width": 1280,
     "height": 923,
-    "fingerprint": "1039be42ba8ae7cc"
+    "fingerprint": "8022db872d7589b8"
   },
   "jobs-work-orders": {
     "skin": "web",
     "width": 1024,
     "height": 432,
-    "fingerprint": "374b35a130f944da"
+    "fingerprint": "e81618b5681ba3df"
   },
   "knowledge-help-centre": {
     "skin": "web",
@@ -519,7 +519,7 @@
     "skin": "web",
     "width": 1248,
     "height": 723,
-    "fingerprint": "165d0c854f7d9642"
+    "fingerprint": "b87ca431f2592cd2"
   },
   "programs-session": {
     "skin": "web",
@@ -537,7 +537,7 @@
     "skin": "web",
     "width": 800,
     "height": 1059,
-    "fingerprint": "8b3311a3d8308db9"
+    "fingerprint": "0f75537cfd4e1486"
   },
   "rostering-checklist": {
     "skin": "web",
@@ -645,13 +645,13 @@
     "skin": "web",
     "width": 1440,
     "height": 611,
-    "fingerprint": "5697c49a29b5a51c"
+    "fingerprint": "ff11118f21098d00"
   },
   "rostering-week": {
     "skin": "web",
     "width": 1440,
     "height": 988,
-    "fingerprint": "63723cde0761cba0"
+    "fingerprint": "fbeca8d6392e7135"
   },
   "shop-basket": {
     "skin": "web",
@@ -861,7 +861,7 @@
     "skin": "web",
     "width": 640,
     "height": 528,
-    "fingerprint": "6545403e3bbd0aa3"
+    "fingerprint": "bd7ef9bd90a22573"
   },
   "ui-kbd": {
     "skin": "web",
@@ -1011,7 +1011,7 @@
     "skin": "web",
     "width": 1280,
     "height": 432,
-    "fingerprint": "7622c12967fc4917"
+    "fingerprint": "31cd81b7558f8663"
   },
   "ui-side-panel": {
     "skin": "web",

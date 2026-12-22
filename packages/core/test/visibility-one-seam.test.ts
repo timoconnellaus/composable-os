@@ -239,6 +239,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "invoices/numbering.ts": [1, WHY.invoices],
   // Stage 35 step 6 (ADR 0736): the quote a revision replaces, a quote by its link's token, and
   // the sent quotes past valid-until (the minute's one indexed read, also in schedule.ts).
+  // Stage 35 step 8 (ADR 1640): a quote and an invoice by a link's token, for a caller with no
+  // account the seam could scope: the token decides the one document, then its own row is read.
+  "invoices/links.ts": [4, WHY.documents],
   "invoices/quotes.ts": [3, WHY.documents],
   "invoices/schedule.ts": [1, WHY.documents],
   "notifications/delivery.ts": [1, WHY.org],
@@ -279,6 +282,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // principal's, never one from input), to send a code only to a number on their record.
   "operations/me-phone.ts": [1, WHY.part],
   "operations/organisation.ts": [9, WHY.write],
+  // Stage 35 step 8 (ADR 1640): the deposit invoice of the quote a link opened, and the number
+  // of the quote an invoice a link opened came from.
+  "operations/document-link.ts": [2, WHY.documents],
   "operations/person.ts": [7, WHY.write],
   // Stage 35 step 6: the deposit invoice's number and total, after an acceptance by the link.
   "operations/quote.ts": [1, WHY.documents],
