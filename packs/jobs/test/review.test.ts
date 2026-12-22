@@ -5,6 +5,7 @@
 // call's record being there by then.
 import { createTestHost, ExtensionToolError } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
+import { bookingRequestId } from "../client/index.ts";
 import extension from "../index.ts";
 
 const JOB = "jobs.job";
@@ -90,5 +91,40 @@ describe("the same booking sent twice at once", () => {
     expect(visits(host).map((v) => v.state)).toEqual(["booked", "booked", "booked"]);
     // One place a person on each day.
     expect([...(host.records.get(PLACE)?.values() ?? [])]).toHaveLength(3);
+  });
+});
+
+describe("the Book sheet's request id", () => {
+  // Ids as the host makes them: a prefix and a ULID.
+  const job = "rec_01KD2M8Q4T6V9XBZC3E5G7J9LN";
+  const crew = "crew:rec_01KD2M8Q4T6V9XBZC3E5G7J9LP";
+  const person = "person:usr_01KD2M8Q4T6V9XBZC3E5G7J9LQ";
+  const starts = "2031-06-02T22:00:00.000Z";
+
+  it("is one bookVisit takes, with a crew, a person or nobody chosen", async () => {
+    for (const lead of [crew, person, null]) {
+      const host = createTestHost(extension, {
+        records: {
+          [JOB]: [{ id: job, title: "Repaint", billing: "fixed" }],
+          "jobs.visittype": [{ id: "vt_1", name: "Painting", defaultMinutes: 120 }],
+        },
+      });
+      const out = await host.runTool<{ visitId: string; existing: boolean }>("bookVisit", {
+        jobId: job,
+        visitTypeId: "vt_1",
+        starts,
+        requestId: bookingRequestId(starts, lead),
+      });
+      expect(out.existing, String(lead)).toBe(false);
+    }
+  });
+
+  it("is the same for the same time and crew, and another for another", () => {
+    const one = bookingRequestId(starts, crew);
+    expect(bookingRequestId(starts, crew)).toBe(one);
+    expect(bookingRequestId(starts, person)).not.toBe(one);
+    expect(bookingRequestId(starts, null)).not.toBe(one);
+    expect(bookingRequestId("2031-06-03T22:00:00.000Z", crew)).not.toBe(one);
+    expect(bookingRequestId(starts, "crew:rec_01KD2M8Q4T6V9XBZC3E5G7J9LR")).not.toBe(one);
   });
 });

@@ -10,6 +10,7 @@
 
 import { formatClockRange, formatDay, formatMinutes } from "@composable-os/client";
 import {
+  bookingRequestId,
   bookingWindows,
   crewChoices,
   crewsOf,
@@ -111,7 +112,7 @@ export function BookVisit({
           chosen && !chosen.crewId
             ? chosen.accounts.map((staffId) => ({ staffId, lead: true }))
             : [],
-        requestId: `${jobId}:${startsAt}:${lead ?? ""}`,
+        requestId: bookingRequestId(startsAt, lead),
       });
       onOpenChange(false);
       onBooked?.({
