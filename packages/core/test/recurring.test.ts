@@ -1649,3 +1649,121 @@ describe("field-level exceptions (ADR 0620)", () => {
     }
   });
 });
+
+describe("a preview of a change, and a weekday swapped for another (stage 102)", () => {
+  const BOOKING = `${ext}.booking`;
+  const bookInto = async (klassId: string, now: string) =>
+    invoke("record.create", { object: BOOKING, values: { klass: klassId } }, as(now));
+  const weekdayOf = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
+
+  it("previews a change: the count and the bookings, nothing written; with none booked it says none", async () => {
+    const now = "2028-02-01T00:00:00.000Z";
+    const id = await series({ firstDate: "2028-02-01" }, now);
+    await tick(now);
+    const [booked] = await made(id);
+    if (!booked) throw new Error("expected classes");
+    for (let i = 0; i < 2; i += 1) await bookInto(booked.id, now);
+    await expect(
+      invoke(
+        "recurring.change",
+        { object: SERIES, id, values: { time: "18:00" }, preview: true },
+        as(now),
+      ),
+    ).rejects.toMatchObject({
+      code: "conflict",
+      details: {
+        rule: "recurring_preview",
+        count: 1,
+        records: [{ id: booked.id, action: "update" }],
+      },
+    });
+    // From a date after the booked class: nothing with places taken moves, and it says so.
+    await expect(
+      invoke(
+        "recurring.change",
+        { object: SERIES, id, values: { time: "18:00" }, preview: true, from: "2028-02-20" },
+        as(now),
+      ),
+    ).rejects.toMatchObject({ details: { rule: "recurring_preview", count: 0, records: [] } });
+    // A field the classes do not follow: still a preview.
+    await expect(
+      invoke(
+        "recurring.change",
+        { object: SERIES, id, values: { name: "Renamed" }, preview: true },
+        as(now),
+      ),
+    ).rejects.toMatchObject({ details: { rule: "recurring_preview", count: 0 } });
+    const after = await invoke("record.get", { object: SERIES, id }, as(now));
+    expect((after.values as Record<string, unknown>).time).toBe("06:00");
+    expect((after.values as Record<string, unknown>).name).toBe("Early class");
+    for (const c of await made(id)) {
+      expect(wallClock(c.values.startsAt, "Australia/Sydney")).toBe("06:00");
+    }
+    // With no confirm: made when nothing booked moves, refused with the count when it does.
+    await invoke(
+      "recurring.change",
+      { object: SERIES, id, values: { time: "18:00" }, from: "2028-02-20" },
+      as(now),
+    );
+    await expect(
+      invoke("recurring.change", { object: SERIES, id, values: { time: "19:00" } }, as(now)),
+    ).rejects.toMatchObject({ details: { rule: "recurring_confirm", count: 1 } });
+  });
+
+  it("moves a week's class to the new day with its bookings when one weekday is swapped for another", async () => {
+    const now = "2028-05-01T00:00:00.000Z";
+    const id = await series({ firstDate: "2028-05-01" }, now);
+    await tick(now);
+    const before = await made(id);
+    const thursday = before.find((c) => weekdayOf(c.date) === 4);
+    if (!thursday) throw new Error("expected a Thursday class");
+    const booking = await bookInto(thursday.id, now);
+    const change = { weekdays: ["tue", "fri"] };
+    const friday = new Date(Date.parse(`${thursday.date}T00:00:00Z`) + 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    await expect(
+      invoke("recurring.change", { object: SERIES, id, values: change, preview: true }, as(now)),
+    ).rejects.toMatchObject({
+      details: {
+        rule: "recurring_preview",
+        count: 1,
+        records: [{ id: thursday.id, date: thursday.date, action: "update", to: friday }],
+      },
+    });
+    await invoke("recurring.change", { object: SERIES, id, values: change, confirm: 1 }, as(now));
+    await tick(now);
+    const after = await made(id);
+    // Every Thursday class is now that week's Friday class: the same records, none made twice.
+    expect(after.map((c) => weekdayOf(c.date)).every((d) => d === 2 || d === 5)).toBe(true);
+    expect(new Set(after.map((c) => c.date)).size).toBe(after.length);
+    expect(after.map((c) => c.id).sort()).toEqual(before.map((c) => c.id).sort());
+    const moved = after.find((c) => c.id === thursday.id);
+    expect(moved?.date).toBe(friday);
+    expect(moved?.values.state).toBe("scheduled");
+    expect(wallClock(moved?.values.startsAt, "Australia/Sydney")).toBe("06:00");
+    expect(
+      new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(
+        new Date(String(moved?.values.startsAt)),
+      ),
+    ).toBe(friday);
+    const kept = await invoke("record.get", { object: BOOKING, id: booking.id }, as(now));
+    expect((kept.values as Record<string, unknown>).klass).toBe(thursday.id);
+  });
+
+  it("a weekday dropped with none joining still cancels its booked class", async () => {
+    const now = "2028-08-01T00:00:00.000Z";
+    const id = await series({ firstDate: "2028-08-01" }, now);
+    await tick(now);
+    const thursday = (await made(id)).find((c) => weekdayOf(c.date) === 4);
+    if (!thursday) throw new Error("expected a Thursday class");
+    await bookInto(thursday.id, now);
+    await invoke(
+      "recurring.change",
+      { object: SERIES, id, values: { weekdays: ["tue"] }, confirm: 1 },
+      as(now),
+    );
+    const left = (await made(id)).find((c) => c.id === thursday.id);
+    expect(left?.values.state).toBe("cancelled");
+  });
+});

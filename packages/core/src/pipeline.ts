@@ -458,6 +458,8 @@ export function operationObject(op: AnyOperation, input: unknown): string | null
     op.name.startsWith("record.") ||
     op.name.startsWith("my.") ||
     op.name.startsWith("party.") ||
+    // recurring.* changes the series, closure or record it names: granted by its object too.
+    op.name.startsWith("recurring.") ||
     op.name === "state.resolve"
   ) {
     const object = (input as { object?: unknown } | null)?.object;

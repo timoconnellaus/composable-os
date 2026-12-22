@@ -11,6 +11,7 @@ import {
   exceptionsOf,
   followSeries,
   generateSeries,
+  previewRefusal,
   RECURRING_MAX_PER_RUN,
   RECURRING_MAX_PER_TICK,
   requireClosureObject,
@@ -55,8 +56,13 @@ export const recurringChange = defineOperation({
     "says how many (rule recurring_confirm, count). Pass the same values and confirm with that " +
     "count; the records nobody edited move to the new time, and dates no longer in the series " +
     "are cancelled. With from (a local date), the change applies to records from that date on; " +
-    "earlier ones keep the series as it was. Refused again if the count has changed. Returns " +
-    "the series.",
+    "earlier ones keep the series as it was. Refused again if the count has changed. A weekday " +
+    "swapped for another moves each week's record to the new day, with its bookings. With " +
+    "preview, nothing is changed: it is refused (rule recurring_preview) with the count, the " +
+    "followers (bookings) and the records it would move or cancel, an empty list when none " +
+    "have places taken; confirm is then not needed. Without confirm, a change that moves or " +
+    "cancels nothing with places taken is made, and any other is refused with the count. " +
+    "Returns the series.",
   input: z.object({
     object: objectName,
     id: recordId,
@@ -65,7 +71,12 @@ export const recurringChange = defineOperation({
       .number()
       .int()
       .min(1)
+      .optional()
       .describe("How many records with places taken the change moves or cancels."),
+    preview: z
+      .boolean()
+      .optional()
+      .describe("Only say what the change would do (refused, rule recurring_preview)."),
     from: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -80,7 +91,10 @@ export const recurringChange = defineOperation({
     await updateRecord(ctx, object, input.id, input.values, {
       recurringConfirm: input.confirm,
       recurringFrom: input.from,
+      recurringPreview: input.preview,
     });
+    // A change the series' records do not follow (its notes) reaches here: still only a preview.
+    if (input.preview) throw previewRefusal([]);
     return ctx.afterCommit(async () => {
       const record = await loadRecord(ctx, object, input.id);
       return { id: input.id, values: record?.values ?? {} };

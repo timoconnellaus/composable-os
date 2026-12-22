@@ -146,3 +146,25 @@ N years on a date, fixed on the calendar from `from`, and a length in days (`len
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
 the code as they are.
+
+## Amended 2026-12-22 (stage 102): a preview, no confirm when nothing booked moves, and a swapped weekday
+
+Three changes to how a series is changed.
+
+- **A weekday swapped for another moves the record.** When a change takes as many weekdays out of
+  a week as it puts in (Tuesday for Thursday), each week's record moves to the new day, in order,
+  with everything that follows it (a class's bookings), and its date's key moves with it. Before,
+  the old day's record was cancelled or removed and the new day's made, so a booked class lost
+  its bookings. A record does not move when the new day is before the date the change applies
+  from, already has a record, is closed or has passed: then the old rule holds (cancelled or
+  removed, and the new day made). A weekday dropped with none joining still cancels.
+- **`recurring.change { preview }`** writes nothing: it is refused with rule `recurring_preview`,
+  the count, the followers and the records with places taken that would move or be cancelled (each
+  moved one with the date it goes `to`), an empty list when there are none. A screen shows it
+  before the person confirms.
+- **`confirm` is optional on `recurring.change`.** A change from a date that moves or cancels
+  nothing with places taken is made without it; any other is refused with the count, as
+  `record.update` refuses it.
+
+A pack calls `recurring.*` on its own objects without listing it: the operation is granted by the
+object it names, as `record.*` is.
