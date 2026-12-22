@@ -295,7 +295,11 @@ describe("what the feed shows (criteria 1 and 3)", () => {
   });
 
   it("with the organisation's names setting off, every event is a booking at the business (criterion 2)", async () => {
-    const before = await run<{ calendarNames: boolean }>("customer.settings.get", {}, context(admin));
+    const before = await run<{ calendarNames: boolean }>(
+      "customer.settings.get",
+      {},
+      context(admin),
+    );
     expect(before.calendarNames).toBe(true);
     await run("customer.settings.update", { calendarNames: false }, context(admin));
     try {
@@ -325,7 +329,11 @@ describe("what the feed shows (criteria 1 and 3)", () => {
     await expect(
       run("customer.settings.update", { calendarNames: false }, context(admin, { actor: "mcp" })),
     ).rejects.toThrow();
-    const after = await run<{ calendarNames: boolean }>("customer.settings.get", {}, context(admin));
+    const after = await run<{ calendarNames: boolean }>(
+      "customer.settings.get",
+      {},
+      context(admin),
+    );
     expect(after.calendarNames).toBe(true);
   });
 

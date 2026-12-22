@@ -279,8 +279,7 @@ export async function customerFeedEvents(reader: Reader, now: Date): Promise<Cus
       const child = own ? null : firstNames.get(row.owner);
       if (!own && child === undefined) continue;
       // Names off: what was booked is never in the link, only that something was.
-      const name =
-        (names ? shown(compiled.title.field, row.title) : null) ?? (await fallback());
+      const name = (names ? shown(compiled.title.field, row.title) : null) ?? (await fallback());
       out.push({
         object: q.object.name,
         id: row.id,
