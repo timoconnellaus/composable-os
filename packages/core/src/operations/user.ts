@@ -19,6 +19,7 @@ import {
   RESTRICTED_CORE_PERMISSIONS,
   ROLES,
 } from "../principals.ts";
+import { inProductWords } from "../product.ts";
 import { feedRevocations } from "../staffing/feed.ts";
 
 /** Users are not a record object (no tags, links or timeline); this only drives user.list. */
@@ -381,7 +382,7 @@ export async function grantable(
     .orderBy("id")
     .execute();
   const packs = rows.flatMap((row) => {
-    const manifest = jsonColumn(row.manifest ?? "{}") as {
+    const manifest = inProductWords(jsonColumn(row.manifest ?? "{}")) as {
       label?: string;
       grantable?: string[];
       grantableLabels?: Record<string, string>;

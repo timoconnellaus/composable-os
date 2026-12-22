@@ -8,6 +8,7 @@
 //                  roles, record tabs and operations (`kitCatalog`): a `Catalog` without the
 //                  demos and scenarios, which are the product repository's own (`catalogFromKit`).
 import type { DemoDataset } from "@composable-os/demo-data";
+import type { Glossary } from "@composable-os/sdk/messages";
 import type { Catalog } from "./catalog.ts";
 import type { Menu, Product, ProductTheme } from "./product.ts";
 
@@ -26,6 +27,8 @@ export interface KitProduct {
   setup?: string[];
   /** Its staff app's theme (`Product.theme`); absent for the default look and in older kits. */
   theme?: ProductTheme;
+  /** Its own words for the platform's terms (`Product.glossary`); absent when it gives none. */
+  glossary?: Glossary;
   /** `false` when the product turns Build off (`Product.build`, ADR 1420); absent when it has it. */
   build?: false;
 }
@@ -52,6 +55,9 @@ export function kitProducts(
           menu: JSON.parse(JSON.stringify(p.menu)) as Menu,
           setup: (p.setup ?? []).map((entry) => entry.key),
           ...(p.theme ? { theme: p.theme } : {}),
+          ...(p.glossary && Object.keys(p.glossary).length
+            ? { glossary: JSON.parse(JSON.stringify(p.glossary)) as Glossary }
+            : {}),
           ...(p.build === false ? { build: false as const } : {}),
         };
         return [id, product];

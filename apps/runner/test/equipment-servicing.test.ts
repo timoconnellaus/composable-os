@@ -257,6 +257,14 @@ describe("finishing a maintenance", () => {
 
   it("lists a person's own due maintenance", async () => {
     const id = await maintenance(other.id, HOUR);
+    // Any holder of equipment:work reads one maintenance, not only its person: its outcome, date
+    // and cost are every staff member's (decisions 7 and 8). How its checklist went is not.
+    const read = await run<{ id: string }>(
+      "x.equipment.maintenance",
+      { maintenanceId: id },
+      staff(tech),
+    );
+    expect(read.id).toBe(id);
     const mine = await run<{ items: { id: string }[] }>(
       "x.equipment.myMaintenance",
       {},

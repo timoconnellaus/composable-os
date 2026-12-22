@@ -31,6 +31,28 @@ No fields.
 | `country` | string or null | yes |   | The country the business is in, as its ISO 3166-1 alpha-2 code (e.g. AU), or null. A new record's country fields (an event's country for tax) start with it. |
 | `assistantName` | string | yes | min length 1, max length 40 | The in-app assistant's display name, shown in the UI (default "Assistant") |
 
+## settings.timezone
+
+Get the organisation's time zone (IANA, e.g. Australia/Sydney), the zone its days and weeks are counted in, and whether one was chosen: an organisation that never chose one counts in UTC. Nothing else from the settings. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Also | host-internal (`hostInternal`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `timezone` | string | yes |   | The organisation's IANA time zone; UTC when none was chosen |
+| `chosen` | boolean | yes |   | Whether the organisation chose its time zone |
+
 ## settings.update
 
 Change the org's general settings (admins). baseCurrency is the ISO 4217 code currency fields display in; changing it relabels amounts and does not convert them. orgName, logo (a data: URL), timezone and country describe the organisation; assistantName renames the in-app assistant. AI models are chosen in Settings → AI, not here.

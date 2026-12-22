@@ -10,6 +10,7 @@ import { Input } from "@composable-os/ui/components/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@composable-os/ui/components/popover";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
+import { named } from "@composable-os/ui/lib/cos-name";
 import { cn } from "@composable-os/ui/lib/utils";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
@@ -154,6 +155,7 @@ export function CalendarView({
     <div
       className="grid gap-3 px-4 pt-3 pb-6 sm:px-6"
       data-testid="calendar"
+      {...named("list", info.name)}
       {...pointAt({
         kind: "list",
         object: info.name,

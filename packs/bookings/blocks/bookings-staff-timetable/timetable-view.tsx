@@ -259,7 +259,7 @@ export function StaffTimetableView({
           <PageHeader
             className="self-stretch max-md:hidden"
             title={t("gym.timetable.week.title", {
-              weekStart: formatDay(weekStart, { weekday: "long", month: "long", year: false }),
+              weekStart: formatDay(weekStart, { year: false }),
             })}
             count={false}
             actions={
@@ -304,7 +304,7 @@ export function StaffTimetableView({
           <PageHeader
             className="self-stretch max-md:hidden"
             title={t("gym.timetable.week.title", {
-              weekStart: formatDay(weekStart, { weekday: "long", month: "long", year: false }),
+              weekStart: formatDay(weekStart, { year: false }),
             })}
             count={false}
             actions={

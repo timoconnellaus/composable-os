@@ -9,6 +9,7 @@ import {
   type ActingUser,
   loadSubscriptionRow,
   memoryEventSink,
+  PAST_DUE_GRACE_DAYS,
   type PaymentsEvent,
   type ProviderInvoice,
   type ProviderSubscription,
@@ -768,6 +769,79 @@ describe("failing and ending", () => {
     expect((await notices(/cannot be collected/)).filter((n) => n.body.includes(id))).toHaveLength(
       1,
     );
+  });
+});
+
+describe("the payer's own payments (subscription.payments)", () => {
+  type Payments = {
+    payments: { orderId: string; paidAt: string; amount: number; refunded: number }[];
+    failing: { since: string; accessUntil: string; amount: number; currency: string } | null;
+  };
+
+  it("lists each paid period newest first, to its payer and to staff, and to nobody else", async () => {
+    const { buyer, id } = await trialing();
+    const first = invoice();
+    await deliver("invoice_paid", read(id, { status: "active" }), first);
+    clock += 60_000;
+    const second = invoice({
+      amountPaid: 2900,
+      periodStart: new Date(Date.now() + 37 * DAY).toISOString(),
+      periodEnd: new Date(Date.now() + 67 * DAY).toISOString(),
+    });
+    await payments.deliver({
+      kind: "subscription",
+      provider: "fake",
+      eventId: `fevt_${unique("s")}`,
+      trigger: "invoice_paid",
+      subscription: read(id, { status: "active" }),
+      invoice: second,
+      occurredAt: new Date(Date.now() + 60_000).toISOString(),
+    });
+    const orders = await periodOrders(id);
+    expect(orders).toHaveLength(2);
+
+    const mine = await run<Payments>("subscription.payments", { id }, as(buyer));
+    expect(mine.failing).toBeNull();
+    expect(mine.payments.map((p) => p.orderId)).toEqual([orders[1]?.id, orders[0]?.id]);
+    expect(mine.payments[0]).toMatchObject({ amount: 2900, refunded: 0, currency: CURRENCY });
+    // One at a time when asked.
+    const one = await run<Payments>("subscription.payments", { id, limit: 1 }, as(buyer));
+    expect(one.payments.map((p) => p.orderId)).toEqual([orders[1]?.id]);
+    // Staff read the same.
+    expect((await run<Payments>("subscription.payments", { id }, staff())).payments).toHaveLength(
+      2,
+    );
+
+    // Another customer: not found, with nothing of it in the refusal. A stranger: refused.
+    const other = await createBuyer(admin, "nosy");
+    const refused = await refusal(run("subscription.payments", { id }, as(other)));
+    expect(refused.code).toBe("not_found");
+    expect(JSON.stringify(refused)).not.toContain(String(orders[0]?.id));
+    await expect(
+      run("subscription.payments", { id }, outside(PUBLIC, { integrations: runtime, events })),
+    ).rejects.toThrow();
+    // Another customer's own subscription shows only its own periods.
+    const theirs = await trialing();
+    const none = await run<Payments>("subscription.payments", { id: theirs.id }, as(theirs.buyer));
+    expect(none.payments).toEqual([]);
+  });
+
+  it("says a payment is failing, since when and when access stops, and clears once it is paid", async () => {
+    const { buyer, id } = await trialing();
+    const failing = invoice({ status: "open", amountPaid: 0, paymentRef: null, attemptCount: 1 });
+    await deliver("invoice_payment_failed", read(id, { status: "past_due" }), failing);
+    const since = String((await subscriptionRow(id))?.failing_since);
+    const got = await run<Payments>("subscription.payments", { id }, as(buyer));
+    expect(got.payments).toEqual([]);
+    expect(got.failing).toMatchObject({ amount: 2900, currency: CURRENCY });
+    expect(Date.parse(got.failing?.since ?? "")).toBe(new Date(since).getTime());
+    expect(Date.parse(got.failing?.accessUntil ?? "") - Date.parse(got.failing?.since ?? "")).toBe(
+      PAST_DUE_GRACE_DAYS * DAY,
+    );
+    await deliver("invoice_paid", read(id, { status: "active" }), invoice());
+    const after = await run<Payments>("subscription.payments", { id }, as(buyer));
+    expect(after.failing).toBeNull();
+    expect(after.payments).toHaveLength(1);
   });
 });
 

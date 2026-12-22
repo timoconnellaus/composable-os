@@ -38,6 +38,8 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "equipment.item": "Add equipment | name, category, location, tag",
   "equipment.maintenance": "New maintenance | item, title, kind, startsAt, dueBy, assignee",
   "equipment.plan": "New service plan | item, title, kind, unit, every, firstDate, time, assignee",
+  "feedback.comment": { none: "left on a screen in review mode" },
+  "feedback.reply": { none: "written under a comment in review mode" },
   "forms.form": "New form | title, kind",
   "forms.submission": { none: "made by answering the form, or by the enter tool for a paper one" },
   "jobs.assignment": { none: "a crew member put on a visit with assignCrew, never from a list" },
@@ -67,6 +69,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "offers.discount": "New discount | name, kind, percent, amount",
   "programs.assignment": { none: "made by assigning a program from the builder" },
   "programs.exercise": "New exercise | name, type, measure",
+  "programs.libraryitem": "New block | name, kind, content",
   "programs.log": { none: "logged by the person training, set by set" },
   "programs.move": { none: "written by the host when a person's level changes" },
   "programs.phase": "New phase | name, colour, purpose",
@@ -105,6 +108,18 @@ describe("making a record by hand (ADR 1050)", () => {
       Object.entries(MADE_BY_HAND).map(([k, v]) => [k, typeof v === "string" ? v : null]),
     );
     expect(actual).toEqual(expected);
+  });
+
+  it("asks a weekly class's days and times as rows (ADR 1050, amended 2026-12-17)", () => {
+    const asRows = releasePackExtensions.flatMap((extension) => {
+      const manifest = toManifest(extension);
+      return Object.entries(manifest.objects).flatMap(([name, object]) =>
+        object.byHand?.times ? [[`${manifest.id}.${name}`, object.byHand.times]] : [],
+      );
+    });
+    expect(asRows).toEqual([
+      ["bookings.series", { weekdays: "weekdays", time: "time", length: "length" }],
+    ]);
   });
 
   it("declares the core objects' forms the same way", () => {
