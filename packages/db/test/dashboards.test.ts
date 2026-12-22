@@ -9,6 +9,8 @@ import { CompiledQuery } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bookingsDashboards } from "../../../packs/bookings/dashboards.ts";
 import { coursesDashboards } from "../../../packs/courses/dashboards.ts";
+import { pipelineHealth, salesOverview } from "../../../packs/deals/dashboards.ts";
+import { leadsDashboard } from "../../../packs/leads/dashboards.ts";
 import { membershipsDashboards } from "../../../packs/memberships/dashboards.ts";
 import { programsDashboards } from "../../../packs/programs/dashboards.ts";
 import { ticketingDashboards } from "../../../packs/ticketing/dashboards.ts";
@@ -333,14 +335,18 @@ const widgets = OVERVIEW_DASHBOARD.spec.widgets.filter((w) => w.sql);
 const postgresSql = (id: string) => widgets.find((w) => w.id === id)?.sql ?? "";
 
 /** The packs' widgets with SQL, by `<pack>/<dashboard>/<widget>`. */
+type PackDashboards = Record<string, { widgets: readonly { id: string; sql?: string | null }[] }>;
+const PACK_DASHBOARDS: Record<string, PackDashboards> = {
+  bookings: bookingsDashboards,
+  courses: coursesDashboards,
+  deals: { salesOverview, pipelineHealth },
+  leads: { leadsDashboard },
+  memberships: membershipsDashboards,
+  programs: programsDashboards,
+  ticketing: ticketingDashboards,
+};
 const PACK_SQL: Record<string, string> = Object.fromEntries(
-  Object.entries({
-    bookings: bookingsDashboards,
-    courses: coursesDashboards,
-    memberships: membershipsDashboards,
-    programs: programsDashboards,
-    ticketing: ticketingDashboards,
-  }).flatMap(([pack, dashboards]) =>
+  Object.entries(PACK_DASHBOARDS).flatMap(([pack, dashboards]) =>
     Object.entries(dashboards).flatMap(([name, dashboard]) =>
       dashboard.widgets.flatMap((w) => (w.sql ? [[`${pack}/${name}/${w.id}`, w.sql]] : [])),
     ),
@@ -449,5 +455,34 @@ describe("the Memberships dashboard's months and weeks are the business's", () =
   it("a class at 07:00 on Monday 7 December is in the week of the 7th", async () => {
     const weeks = await rows("uses-by-week");
     expect(weeks.map((r) => [r.week, Number(r.uses)])).toEqual([["2026-12-07", 1]]);
+  });
+});
+
+// Every pack's widgets: a time (a column named `…_at`) is never grouped by month, week or day as
+// UTC has it. The statement runs in UTC, so the column goes through `timezone(:zone, …)` first.
+describe("the packs' widgets group times in the business's zone", () => {
+  const bare =
+    /(?:to_char|date_trunc\('(?:day|week|month|quarter|year)',)\s*\(?\s*[a-z]+\.[a-z_]+_at\b/;
+  for (const [id, sql] of Object.entries(PACK_SQL)) {
+    it(`${id} groups no time as UTC has it`, () => {
+      expect(sql.match(bare)?.[0] ?? null).toBeNull();
+    });
+  }
+
+  // 07:00 on Monday 7 December 2026 in Sydney is still Sunday the 6th in UTC.
+  const sydney = { zone: "Australia/Sydney", at: "2026-12-06T20:00:00.000Z" };
+  it("a Monday morning is in its own week, and the 1st in its own month", async () => {
+    const result = await runQuerySql(
+      pg,
+      `SELECT to_char(date_trunc('week', timezone($1, CAST($2 AS timestamptz))), 'YYYY-MM-DD') AS week,
+  to_char(timezone($1, CAST('2026-11-30T21:00:00.000Z' AS timestamptz)), 'YYYY-MM') AS month,
+  timezone($1, date_trunc('month', CAST('2026-12-07' AS timestamp))) AS month_start`,
+      [sydney.zone, sydney.at],
+      { maxRows: 1, timeoutMs: 5000 },
+    );
+    expect(result.rows[0]).toMatchObject({ week: "2026-12-07", month: "2026-12" });
+    expect(new Date(String(result.rows[0]?.month_start)).toISOString()).toBe(
+      "2026-11-30T13:00:00.000Z",
+    );
   });
 });
