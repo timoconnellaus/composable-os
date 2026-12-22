@@ -74,7 +74,8 @@ too. Where they sit is the client's preset's (the gym's Members), each place a f
    a set time; a new member ends it within the cooling-off days for a refund a person approves.
 6. **Look after the ones that need someone.** The memberships screen (`queue`, placed with the
    people) lists the memberships whose payment is failing, whose first payment is not made, that
-   are set to end or are paused, grouped, each with its holder, plan and price.
+   are set to end (when the period ends, or on a date set at the payment provider) or are paused,
+   grouped, each with its holder, plan and price.
 
 ## What is built
 

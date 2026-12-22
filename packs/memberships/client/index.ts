@@ -22,6 +22,7 @@ import {
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import type { buy, givePass, holdings, mine, passTypes, plans, voidPass } from "../tools.ts";
+import { membershipsQueueFilter } from "./queue-filter.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   input: z.input<T["input"]>;
@@ -736,26 +737,7 @@ function allMembershipsHooks(
     useMembershipsQueue() {
       return useQuery(
         api.query("subscription.list", {
-          filter: {
-            and: [
-              { field: "planObject", op: "eq", value: PLAN },
-              {
-                or: [
-                  {
-                    field: "state",
-                    op: "in",
-                    value: ["past_due", "unpaid", "incomplete", "paused"],
-                  },
-                  {
-                    and: [
-                      { field: "cancelAtPeriodEnd", op: "eq", value: true },
-                      { field: "state", op: "in", value: ["active", "trialing"] },
-                    ],
-                  },
-                ],
-              },
-            ],
-          },
+          filter: membershipsQueueFilter(PLAN),
           sort: { field: "createdAt", direction: "asc" },
           limit: 100,
         }),
