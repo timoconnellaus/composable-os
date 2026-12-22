@@ -21,7 +21,7 @@ import { automationSyncStatements } from "../automations/registry.ts";
 import { calendarEntryHostIssues } from "../customers/calendar-entry-check.ts";
 import { dashboardSpecSchema } from "../dashboards/spec.ts";
 import { ConfigError, ConflictError, ValidationError } from "../errors.ts";
-import { listObjects } from "../fields/index.ts";
+import { getObject, listObjects } from "../fields/index.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import type { HandlerContext } from "../operation.ts";
 import { schemaObjectNames } from "../operations/query.ts";
@@ -168,6 +168,11 @@ export async function checkManifest(
   // Who an extension opens the host to is never AI-configurable (ADR 0402): a runtime extension,
   // written in the workspace, may not open a tool or show an object to anyone but staff.
   if (manifest && options.source === "runtime") all.push(...outsideDeclarations(manifest));
+  // A field read with another object's declaration (`readWith`, ADR 0402 amended 2026-12-22)
+  // needs that object installed with the declaration it names, and a signedIn on an object with
+  // its own customer reads only what customer.read lists, which a field another extension adds
+  // never is: each would make every customer read of the object fail, so it is refused here.
+  if (manifest) all.push(...readWithIssues(manifest));
   // The extensions it requires must be installed and on (stage 42, ADR 0478): Courses needs
   // Programs. A missing one is named, never assumed, and named first: without it, what the
   // extension names of it is unknown too.
@@ -379,6 +384,37 @@ async function roleIssues(
 const INBOX_OPERATION = /^(?:inbox|conversation|message|savedReply)\./;
 
 /** Issues for everything in `manifest` that opens the host to customers or the public. */
+/** What a field's `readWith` names that the object it joins does not hold up. */
+function readWithIssues(manifest: ExtensionManifest): CheckIssue[] {
+  const issues: CheckIssue[] = [];
+  for (const [target, fields] of Object.entries(manifest.fields ?? {})) {
+    for (const [local, field] of Object.entries(fields)) {
+      if (!field.readWith?.length) continue;
+      const path = `fields.${target}.${local}.readWith`;
+      const object = getObject(target);
+      if (!object) continue; // Not installed here: the contract's knownObjects names it.
+      for (const key of field.readWith) {
+        if (!object[key]) {
+          issues.push({
+            stage: "contract",
+            code: "contract",
+            path,
+            message: `${target} declares no ${key}: nothing reads this field with it`,
+          });
+        } else if (key === "signedIn" && object.customer) {
+          issues.push({
+            stage: "contract",
+            code: "contract",
+            path,
+            message: `${target} declares a customer, whose customer.read cannot list a field another extension adds: read it with customerVia, or not at all`,
+          });
+        }
+      }
+    }
+  }
+  return issues;
+}
+
 function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
   const issues: CheckIssue[] = [];
   const why =
