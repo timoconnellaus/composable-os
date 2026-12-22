@@ -34,6 +34,7 @@ import {
   setBasketQuantity,
   stockLabel,
   toItemOnSale,
+  typedQuantity,
   type UseMutation,
   type UseQuery,
   variantFor,
@@ -174,6 +175,30 @@ describe("the plain functions", () => {
       ),
     ).toEqual([{ variantId: "rec_m_black", quantity: 2 }]);
     expect(parseBasket("not json")).toEqual([]);
+  });
+
+  it("never adds past the most one order may hold, however often the buyer adds", () => {
+    // The medium black hoodie is two per order: adding two, then two more, keeps two. Past it
+    // the host refuses the whole basket (max_per_order) and the buyer could only take it out.
+    let basket = addToBasket([], "rec_m_black", 2, 2);
+    basket = addToBasket(basket, "rec_m_black", 2, 2);
+    expect(basket).toEqual([{ variantId: "rec_m_black", quantity: 2 }]);
+    expect(addToBasket([], "rec_m_grey", 5, 3)).toEqual([{ variantId: "rec_m_grey", quantity: 3 }]);
+    // Sold out (no more may be picked): nothing is added.
+    expect(addToBasket([], "rec_s_black", 1, 0)).toEqual([]);
+  });
+
+  it("reads a typed quantity, and nothing from a box emptied to type another number", () => {
+    expect(typedQuantity("3")).toBe(3);
+    expect(typedQuantity(" 12 ")).toBe(12);
+    // 0 is the buyer's way of taking the line out.
+    expect(typedQuantity("0")).toBe(0);
+    // Emptied on the way to another number, or not a whole number: the basket stays as it is.
+    expect(typedQuantity("")).toBeNull();
+    expect(typedQuantity("-")).toBeNull();
+    expect(typedQuantity("-2")).toBeNull();
+    expect(typedQuantity("1.5")).toBeNull();
+    expect(typedQuantity("two")).toBeNull();
   });
 
   it("gives a description's words as paragraphs", () => {
