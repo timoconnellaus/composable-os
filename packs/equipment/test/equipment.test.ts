@@ -129,7 +129,7 @@ describe("the Equipment pack (test host)", () => {
   it("reports as every staff member's, manages as a restricted grant, and opens only the member's read and report", () => {
     const { host } = hostWith();
     const m = host.manifest;
-    expect(m.grantable).toEqual(["equipment:report", "equipment:manage"]);
+    expect(m.grantable).toEqual(["equipment:report", "equipment:work", "equipment:manage"]);
     expect(m.restricted).toEqual(["equipment:manage"]);
     const tools = m.tools;
     const report = ["register", "item", "reportFault", "reportFaultOnly", "takeOut"];
@@ -850,5 +850,253 @@ describe("reportFaultAsMember", () => {
         { caller: MEMBER },
       ),
     ).rejects.toThrow();
+  });
+});
+
+// --- Step 4: service plans, maintenance and inspections --------------------------------------------
+
+const MAINTENANCE = "equipment.maintenance";
+const TECH = { kind: "staff" as const, userId: "usr_tech", name: "Tech Sam" };
+
+const service = (extra: Record<string, unknown> = {}) => ({
+  id: "mnt_1",
+  title: "Quarterly service",
+  item: "itm_1",
+  kind: "service",
+  startsAt: "2026-12-01T22:00:00.000Z",
+  dueBy: "2026-12-08T22:00:00.000Z",
+  zone: "Australia/Sydney",
+  assignee: "usr_tech",
+  state: "due",
+  ...extra,
+});
+
+describe("service plans and maintenance (the declaration)", () => {
+  it("a plan makes maintenance on fixed dates, and an inspection's checklist is the managers'", () => {
+    const { host } = hostWith();
+    expect(host.issues).toEqual([]);
+    const { plan, maintenance } = host.manifest.objects;
+    expect(plan?.recurring).toMatchObject({
+      generates: "maintenance",
+      link: "plan",
+      rule: { unit: "unit", every: "every", lengthDays: "windowDays", from: "firstDate" },
+      copy: { item: "item", assignee: "assignee", checklist: "checklist", kind: "kind" },
+      cancel: "cancelled",
+    });
+    expect(maintenance?.checklists).toEqual({
+      template: "checklist",
+      who: "assignee",
+      opens: "startsAt",
+      closes: "dueBy",
+      live: ["due"],
+      oversees: "equipment:manage",
+      requiredFor: ["done"],
+      onMissed: "missed",
+    });
+    // Every move out of due is a tool's: no record write finishes or closes a maintenance.
+    for (const move of maintenance?.states?.moves ?? []) {
+      expect(move.by).toEqual(["host"]);
+      expect(move.tools?.length).toBeGreaterThan(0);
+    }
+    expect(host.manifest.restricted).toEqual(["equipment:manage"]);
+    expect(host.manifest.grantable).toContain("equipment:work");
+    for (const name of ["inspection", "tick", "inspectionDone", "inspectionRuns"]) {
+      expect(host.manifest.tools?.[name]?.humanOnly).toBe(true);
+    }
+  });
+});
+
+describe("myMaintenance and maintenance", () => {
+  it("lists what is due for the caller, the due day in the record's own zone", async () => {
+    const { host } = hostWith({
+      [ITEM]: [treadmill()],
+      [MAINTENANCE]: [
+        service(),
+        service({ id: "mnt_2", assignee: "usr_other" }),
+        service({ id: "mnt_3", state: "done" }),
+      ],
+    });
+    const out = await host.runTool<{
+      items: { id: string; dueOn: string; overdue: boolean; hasChecklist: boolean }[];
+    }>("myMaintenance", {}, { caller: TECH });
+    expect(out.items.map((m) => m.id)).toEqual(["mnt_1"]);
+    // 22:00 UTC on the 8th is the 9th in Sydney.
+    expect(out.items[0]?.dueOn).toBe("2026-12-09");
+    expect(out.items[0]?.hasChecklist).toBe(false);
+  });
+
+  it("says a maintenance still due after its due-by time is overdue", async () => {
+    const { host } = hostWith({
+      [MAINTENANCE]: [service({ dueBy: "2020-01-01T00:00:00.000Z", zone: null })],
+    });
+    const out = await host.runTool<{ overdue: boolean; zone: string }>(
+      "maintenance",
+      { maintenanceId: "mnt_1" },
+      { caller: TECH },
+    );
+    expect(out.overdue).toBe(true);
+    // No zone of its own: the business's.
+    expect(out.zone).toBe("UTC");
+  });
+});
+
+describe("finishMaintenance", () => {
+  it("finishes the caller's own, with how it went, the cost and the reference", async () => {
+    const { host } = hostWith({ [MAINTENANCE]: [service()] });
+    const out = await host.runTool(
+      "finishMaintenance",
+      { maintenanceId: "mnt_1", outcome: "passed", cost: 180.5, reference: "INV-77" },
+      { caller: TECH },
+    );
+    expect(out).toEqual({ maintenanceId: "mnt_1", state: "done", outcome: "passed" });
+    expect(rowOf(host, MAINTENANCE, "mnt_1")).toMatchObject({
+      state: "done",
+      outcome: "passed",
+      cost: 180.5,
+      reference: "INV-77",
+    });
+  });
+
+  it("is refused to someone it is not assigned to, and nothing is written", async () => {
+    const { host } = hostWith({ [MAINTENANCE]: [service()] });
+    await expect(
+      host.runTool(
+        "finishMaintenance",
+        { maintenanceId: "mnt_1", outcome: "passed" },
+        { caller: COACH },
+      ),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    expect(rowOf(host, MAINTENANCE, "mnt_1").state).toBe("due");
+  });
+
+  it("is refused with its state when it is not due", async () => {
+    const { host } = hostWith({ [MAINTENANCE]: [service({ state: "missed" })] });
+    await expect(
+      host.runTool(
+        "finishMaintenance",
+        { maintenanceId: "mnt_1", outcome: "failed" },
+        { caller: TECH },
+      ),
+    ).rejects.toMatchObject({ code: "conflict", message: expect.stringMatching(/missed/) });
+  });
+
+  it("a manager finishes anyone's (finishMaintenanceFor)", async () => {
+    const { host } = hostWith({ [MAINTENANCE]: [service()] });
+    await host.runTool("finishMaintenanceFor", {
+      maintenanceId: "mnt_1",
+      outcome: "passed_with_faults",
+      notes: "Belt worn",
+    });
+    expect(rowOf(host, MAINTENANCE, "mnt_1")).toMatchObject({
+      state: "done",
+      outcome: "passed_with_faults",
+      notes: "Belt worn",
+    });
+  });
+});
+
+describe("closeMaintenance", () => {
+  it("closes a due one as missed, with why and the business's day kept in its notes", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-21T20:00:00Z"), toFake: ["Date"] });
+    const { host } = hostWith({ [MAINTENANCE]: [service({ notes: "Booked" })] }, undefined, {
+      "settings.get": () => ({ timezone: "Australia/Sydney" }),
+    });
+    const out = await host.runTool("closeMaintenance", {
+      maintenanceId: "mnt_1",
+      as: "missed",
+      why: "Technician did not come",
+    });
+    expect(out).toEqual({ maintenanceId: "mnt_1", state: "missed" });
+    // 20:00 UTC on the 21st is the 22nd in Sydney.
+    expect(rowOf(host, MAINTENANCE, "mnt_1").notes).toBe(
+      "Booked\n\nMissed 2026-12-22: Technician did not come",
+    );
+    vi.useRealTimers();
+  });
+
+  it("is refused once it is done", async () => {
+    const { host } = hostWith({ [MAINTENANCE]: [service({ state: "done", outcome: "passed" })] });
+    await expect(
+      host.runTool("closeMaintenance", {
+        maintenanceId: "mnt_1",
+        as: "cancelled",
+        why: "Not needed",
+      }),
+    ).rejects.toMatchObject({ code: "conflict" });
+  });
+});
+
+describe("inspections", () => {
+  it("read, tick and mark done through the host's checklist operations, by the maintenance", async () => {
+    const seen: [string, unknown][] = [];
+    const { host } = hostWith({ [MAINTENANCE]: [service()] }, undefined, {
+      "checklist.forRecord": (input) => {
+        seen.push(["forRecord", input]);
+        return { run: null, canTick: true };
+      },
+      "checklist.tick": (input) => {
+        seen.push(["tick", input]);
+        return { run: "run_1", step: 0, state: "done" };
+      },
+      "checklist.complete": (input) => {
+        seen.push(["complete", input]);
+        return { run: "run_1", state: "done" };
+      },
+    });
+    const ref = { object: MAINTENANCE, id: "mnt_1" };
+    await host.runTool("inspection", { maintenanceId: "mnt_1" }, { caller: TECH });
+    await host.runTool(
+      "tick",
+      { maintenanceId: "mnt_1", step: 0, state: "done" },
+      { caller: TECH },
+    );
+    await host.runTool("inspectionDone", { maintenanceId: "mnt_1" }, { caller: TECH });
+    expect(seen).toEqual([
+      ["forRecord", ref],
+      ["tick", { ...ref, step: 0, state: "done" }],
+      ["complete", ref],
+    ]);
+  });
+});
+
+describe("step 6's notices", () => {
+  it("tells its person and the admins of a maintenance a day overdue", async () => {
+    const { host } = hostWith({ [MAINTENANCE]: [service()] });
+    const run = await host.runAutomation("maintenanceOverdue", {
+      record: { object: MAINTENANCE, id: "mnt_1" },
+    });
+    expect(run.matched).toBe(true);
+    expect(run.error).toBeNull();
+    expect(run.notifications).toHaveLength(2);
+  });
+
+  it("says nothing once it is done", async () => {
+    const { host } = hostWith({ [MAINTENANCE]: [service({ state: "done" })] });
+    const run = await host.runAutomation("maintenanceOverdue", {
+      record: { object: MAINTENANCE, id: "mnt_1" },
+    });
+    expect(run.matched).toBe(false);
+  });
+
+  it("tells the admins of a warranty ending, but not for a retired item", async () => {
+    const { host } = hostWith({
+      [ITEM]: [treadmill(), treadmill({ id: "itm_2", tag: "X", state: "retired" })],
+    });
+    const run = await host.runAutomation("warrantyEnding", {
+      record: { object: ITEM, id: "itm_1" },
+    });
+    expect(run.notifications).toHaveLength(1);
+    expect(run.notifications[0]?.title).toMatch(/Warranty ends in 30 days/);
+    const retired = await host.runAutomation("warrantyEnding", {
+      record: { object: ITEM, id: "itm_2" },
+    });
+    expect(retired.matched).toBe(false);
+  });
+
+  it("tells the keeper of a renewal due, or the admins when there is none", async () => {
+    const { host } = hostWith({ [ITEM]: [treadmill({ keeper: "usr_keeper" })] });
+    const run = await host.runAutomation("renewalDue", { record: { object: ITEM, id: "itm_1" } });
+    expect(run.notifications).toHaveLength(1);
+    expect(run.notifications[0]?.userIds).toEqual(["usr_keeper"]);
   });
 });

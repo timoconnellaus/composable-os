@@ -1062,3 +1062,368 @@ export const reportFaultAsMember = defineTool({
     }
   },
 });
+
+// --- Service plans and maintenance (step 4) ------------------------------------------------------
+// A service plan makes its maintenance ahead on fixed dates (`recurring`, ADR 0860); a maintenance
+// is one dated piece of work on one item. Finishing one is a move only these tools make: its
+// person's own (finishMaintenance) or a manager's for anyone (finishMaintenanceFor), and the host
+// refuses it while an inspection's checklist is not done (`requiredFor`, ADR 0861).
+
+export const PLAN = "equipment.plan";
+export const MAINTENANCE = "equipment.maintenance";
+export const WORK = "equipment:work";
+
+const OUTCOMES = ["passed", "passed_with_faults", "failed"] as const;
+const MAINTENANCE_WORDS: Record<string, string> = {
+  due: "due",
+  done: "done",
+  missed: "missed",
+  cancelled: "cancelled",
+};
+
+export const MY_MAINTENANCE_LIMIT = 100;
+
+const maintenanceRow = z.object({
+  id: z.string(),
+  title: z.string().nullable(),
+  itemId: z.string().nullable(),
+  kind: z.string().nullable(),
+  state: z.string(),
+  startsAt: z.string().nullable().describe("ISO 8601, UTC: show it in `zone`"),
+  dueBy: z.string().nullable().describe("ISO 8601, UTC: show it in `zone`"),
+  dueOn: z.string().nullable().describe("The day it is due by, in `zone` (YYYY-MM-DD)"),
+  overdue: z.boolean().describe("Still due after its due-by time"),
+  assignee: z.string().nullable(),
+  hasChecklist: z.boolean(),
+  outcome: z.string().nullable(),
+  cost: z.number().nullable(),
+  reference: z.string().nullable(),
+  notes: z.string().nullable(),
+  zone: z.string(),
+});
+
+/** A maintenance as the read tools answer it; its days are the record's zone's, else the business's. */
+function maintenanceOf(record: HostRecord, businessZoneName: string, now: number) {
+  const v = record.values;
+  const zone = text(v.zone) ?? businessZoneName;
+  const dueBy = text(v.dueBy);
+  const state = text(v.state) ?? "due";
+  return {
+    id: record.id,
+    title: record.title ?? text(v.title),
+    itemId: text(v.item),
+    kind: text(v.kind),
+    state,
+    startsAt: text(v.startsAt),
+    dueBy,
+    dueOn: dueBy ? dateIn(dueBy, zone) || null : null,
+    overdue: state === "due" && dueBy !== null && Date.parse(dueBy) < now,
+    assignee: text(v.assignee),
+    hasChecklist: text(v.checklist) !== null,
+    outcome: text(v.outcome),
+    cost: num(v.cost),
+    reference: text(v.reference),
+    notes: text(v.notes),
+    zone,
+  };
+}
+
+async function readMaintenance(ctx: ExtensionContext, id: string): Promise<HostRecord> {
+  return ctx.ops.call<HostRecord>("record.get", { object: MAINTENANCE, id });
+}
+
+export const myMaintenance = defineTool({
+  description:
+    "The maintenance assigned to you that is still due (services, inspections, safety tests and " +
+    "repairs), soonest first, each with its item, when it is due by and whether it is overdue " +
+    "or carries a checklist. At most 100.",
+  input: z.object({}),
+  output: z.object({ items: z.array(maintenanceRow), truncated: z.boolean() }),
+  risk: "read",
+  permission: WORK,
+  async handler(_input, ctx) {
+    const staff = staffOf(ctx);
+    if (!staff) return { items: [], truncated: false };
+    const { items } = await ctx.ops.call<{ items: HostRecord[] }>("record.list", {
+      object: MAINTENANCE,
+      filter: {
+        and: [
+          { field: "assignee", op: "eq", value: staff.userId },
+          { field: "state", op: "eq", value: "due" },
+        ],
+      },
+      sort: { field: "dueBy", direction: "asc" },
+      limit: MY_MAINTENANCE_LIMIT + 1,
+    });
+    const zone = await businessZone(ctx);
+    const now = Date.now();
+    return {
+      items: items.slice(0, MY_MAINTENANCE_LIMIT).map((r) => maintenanceOf(r, zone, now)),
+      truncated: items.length > MY_MAINTENANCE_LIMIT,
+    };
+  },
+});
+
+export const maintenance = defineTool({
+  description:
+    "One maintenance: its item, kind, window, who does it, its state, and once finished its " +
+    "outcome, cost, the supplier's reference and notes. How an inspection's checklist went is " +
+    "not here (inspection).",
+  input: z.object({ maintenanceId: ids }),
+  output: maintenanceRow,
+  risk: "read",
+  permission: WORK,
+  async handler(input, ctx) {
+    const record = await readMaintenance(ctx, input.maintenanceId);
+    return maintenanceOf(record, await businessZone(ctx), Date.now());
+  },
+});
+
+const finishInput = {
+  maintenanceId: ids,
+  outcome: z
+    .enum(OUTCOMES)
+    .describe("How it went. Report each problem found as a fault (reportFault)."),
+  cost: z.number().min(0).max(100_000_000).optional().describe("In the base currency"),
+  reference: z.string().trim().max(200).optional().describe("The supplier's invoice number"),
+  notes: z.string().trim().max(5000).optional(),
+};
+const finishOutput = z.object({
+  maintenanceId: z.string(),
+  state: z.literal("done"),
+  outcome: z.enum(OUTCOMES),
+});
+
+/** The move to done, from due only; the host refuses it while an inspection's checklist is not done. */
+async function finish(
+  ctx: ExtensionContext,
+  input: {
+    maintenanceId: string;
+    outcome: (typeof OUTCOMES)[number];
+    cost?: number;
+    reference?: string;
+    notes?: string;
+  },
+) {
+  try {
+    await ctx.ops.call("record.update", {
+      object: MAINTENANCE,
+      id: input.maintenanceId,
+      from: "due",
+      values: {
+        state: "done",
+        // Asked for in this call, whatever the record already holds.
+        outcome: input.outcome,
+        ...(input.cost !== undefined ? { cost: input.cost } : {}),
+        ...(input.reference !== undefined ? { reference: input.reference } : {}),
+        ...(input.notes !== undefined ? { notes: input.notes } : {}),
+      },
+    });
+  } catch (error) {
+    if (!isConflict(error)) throw error;
+    const now = await readMaintenance(ctx, input.maintenanceId);
+    const state = text(now.values.state) ?? "";
+    if (state === "due") throw error;
+    throw new OpsCallError(
+      "conflict",
+      `The maintenance is ${MAINTENANCE_WORDS[state] ?? state}, not due`,
+      { reason: "not_due", state },
+    );
+  }
+  return {
+    maintenanceId: input.maintenanceId,
+    state: "done" as const,
+    outcome: input.outcome,
+  };
+}
+
+export const finishMaintenance = defineTool({
+  description:
+    "Finish a maintenance assigned to you: how it went (passed, passed with faults, failed), and " +
+    "its cost, the supplier's reference and notes if any. Only while it is due. An inspection " +
+    "is refused until its checklist is marked done (inspectionDone). Report each problem found " +
+    "as a fault. A person's act: the assistant or an automation may ask, and it waits for a " +
+    "person to approve it.",
+  input: z.object(finishInput),
+  output: finishOutput,
+  risk: "write",
+  permission: WORK,
+  personApproves: true,
+  async handler(input, ctx) {
+    const staff = staffOf(ctx);
+    const record = await readMaintenance(ctx, input.maintenanceId);
+    if (!staff || text(record.values.assignee) !== staff.userId) {
+      throw new OpsCallError(
+        "forbidden",
+        "This maintenance is not assigned to you. A manager finishes it for someone else.",
+        { reason: "not_assignee" },
+      );
+    }
+    return finish(ctx, input);
+  },
+});
+
+export const finishMaintenanceFor = defineTool({
+  description:
+    "Finish any maintenance, whoever it is assigned to (a supplier's technician did it, or its " +
+    "person is away): how it went, its cost, the supplier's reference and notes. A manager's " +
+    "(equipment:manage). Only while it is due; an inspection is refused until its checklist is " +
+    "marked done. The assistant or an automation may ask, and it waits for a person to approve.",
+  input: z.object(finishInput),
+  output: finishOutput,
+  risk: "write",
+  permission: MANAGE,
+  personApproves: true,
+  recordAction: {
+    object: MAINTENANCE,
+    label: "Finish",
+    idInput: "maintenanceId",
+    ask: {
+      input: "outcome",
+      label: "How did it go?",
+      options: [
+        { value: "passed", label: "Passed" },
+        { value: "passed_with_faults", label: "Passed with faults" },
+        { value: "failed", label: "Failed" },
+      ],
+    },
+    hideWhen: { field: "state", values: ["done", "missed", "cancelled"] },
+  },
+  handler: (input, ctx) => finish(ctx, input),
+});
+
+export const closeMaintenance = defineTool({
+  description:
+    "Close a maintenance that is still due without it being done: missed (it did not happen in " +
+    "time) or cancelled (it is not needed). A manager's (equipment:manage). The plan's next " +
+    "date does not move. The assistant or an automation may ask, and it waits for a person to " +
+    "approve it.",
+  input: z.object({
+    maintenanceId: ids,
+    as: z.enum(["missed", "cancelled"]),
+    why: z.string().trim().min(3).max(500),
+  }),
+  output: z.object({ maintenanceId: z.string(), state: z.enum(["missed", "cancelled"]) }),
+  risk: "write",
+  permission: MANAGE,
+  personApproves: true,
+  async handler(input, ctx) {
+    const record = await readMaintenance(ctx, input.maintenanceId);
+    const state = text(record.values.state) ?? "";
+    if (state !== "due") {
+      throw new OpsCallError(
+        "conflict",
+        `The maintenance is ${MAINTENANCE_WORDS[state] ?? state}, not due`,
+        { reason: "not_due", state },
+      );
+    }
+    const before = text(record.values.notes);
+    const word = input.as === "missed" ? "Missed" : "Cancelled";
+    const line = `${word} ${dateIn(new Date(), await businessZone(ctx))}: ${input.why}`;
+    try {
+      await ctx.ops.call("record.update", {
+        object: MAINTENANCE,
+        id: input.maintenanceId,
+        from: "due",
+        values: { state: input.as, notes: before ? `${before}\n\n${line}` : line },
+      });
+    } catch (error) {
+      if (!isConflict(error)) throw error;
+      throw new OpsCallError("conflict", "The maintenance changed while it was being closed", {
+        reason: "moved_meanwhile",
+      });
+    }
+    return { maintenanceId: input.maintenanceId, state: input.as };
+  },
+});
+
+// --- Inspections (step 4): the checklist a maintenance carries (ADRs 0650, 0861) -------------------
+// Who ticks, the window, a done run never changing and who reads a run are the host's (the
+// maintenance's `checklists` declaration: its assignee, and whoever holds equipment:manage). Every
+// one of these is a person's own at the screen: an assistant never ticks or reads how one went.
+
+const maintenanceRef = { maintenanceId: ids };
+const refOf = (input: { maintenanceId: string }) => ({
+  object: MAINTENANCE,
+  id: input.maintenanceId,
+});
+const localDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "a date, YYYY-MM-DD");
+
+export const inspection = defineTool({
+  description:
+    "An inspection's checklist and how it is going: each step, its tick (who ticked it, and for " +
+    "whom), what was missed, and corrections; before it opens, its steps. Its person and the " +
+    "equipment managers only; `canTick` says whether you may tick it now. A person's own read.",
+  input: z.object(maintenanceRef),
+  output: z.object({}).passthrough(),
+  risk: "read",
+  permission: WORK,
+  humanOnly: true,
+  handler: async (input, ctx) => (await ctx.ops.call("checklist.forRecord", refOf(input))) as never,
+});
+
+export const tick = defineTool({
+  description:
+    "Tick one step of your inspection's checklist: done (with a note where the step asks for " +
+    "one), not done (with why), or clear your tick. Every tick is kept; the latest counts. From " +
+    "when the maintenance starts until 2 hours after it is due by. An equipment manager may " +
+    "tick someone's for them, saying why (forWhy): it is kept as ticked by them for that " +
+    "person. A person's own act.",
+  input: z.object({
+    ...maintenanceRef,
+    step: z.number().int().min(0).max(49),
+    state: z.enum(["done", "not_done", "clear"]),
+    note: z.string().trim().max(1000).optional(),
+    why: z.string().trim().max(500).optional(),
+    forWhy: z.string().trim().max(500).optional(),
+  }),
+  output: z.object({}).passthrough(),
+  risk: "write",
+  permission: WORK,
+  humanOnly: true,
+  redact: ["note", "why", "forWhy"],
+  handler: async ({ maintenanceId, ...rest }, ctx) =>
+    (await ctx.ops.call("checklist.tick", { ...refOf({ maintenanceId }), ...rest })) as never,
+});
+
+export const inspectionDone = defineTool({
+  description:
+    "Mark your inspection's checklist done, once every required step is ticked. Done is final: " +
+    "it never changes again. Then finish the maintenance with how it went (finishMaintenance). " +
+    "An equipment manager may mark someone's done for them, saying why. A person's own act.",
+  input: z.object({ ...maintenanceRef, forWhy: z.string().trim().max(500).optional() }),
+  output: z.object({ run: z.string(), state: z.literal("done") }),
+  risk: "write",
+  permission: WORK,
+  humanOnly: true,
+  redact: ["forWhy"],
+  handler: async ({ maintenanceId, ...rest }, ctx) =>
+    (await ctx.ops.call("checklist.complete", { ...refOf({ maintenanceId }), ...rest })) as never,
+});
+
+export const inspectionRuns = defineTool({
+  description:
+    "How inspections went, by checklist and date: every run from `from` to `to` (local dates, " +
+    "at most 62 days), with its maintenance, its person, whether it is open, done, missed or " +
+    "cancelled, the steps ticked, those missed, and ticks made for the person by someone else. " +
+    "The equipment managers, a person only.",
+  input: z.object({ from: localDate, to: localDate, template: ids.optional() }),
+  output: z.object({}).passthrough(),
+  risk: "read",
+  permission: MANAGE,
+  humanOnly: true,
+  handler: async (input, ctx) => (await ctx.ops.call("checklist.runs", input)) as never,
+});
+
+export const inspectionCorrect = defineTool({
+  description:
+    "Add a correction beside a closed inspection checklist (done, missed or cancelled): a note " +
+    "kept with it, never a change to its ticks. The equipment managers, a person only.",
+  input: z.object({ run: ids, text: z.string().trim().min(1).max(1000) }),
+  output: z.object({ id: z.string(), run: z.string() }),
+  risk: "write",
+  permission: MANAGE,
+  humanOnly: true,
+  redact: ["text"],
+  handler: async (input, ctx) => (await ctx.ops.call("checklist.correct", input)) as never,
+});
