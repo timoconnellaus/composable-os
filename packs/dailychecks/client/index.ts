@@ -11,6 +11,7 @@
 import {
   addDays,
   type ClientHolding,
+  dateIn,
   forgetAfter,
   formatClock,
   formatDay,
@@ -118,6 +119,34 @@ export function finishedLabel(item: DayItem, locale = "en-AU", zone = "UTC"): st
   const by = run.closedByName ?? "someone";
   const forWhom = run.account && run.closedBy !== run.account && run.name ? ` for ${run.name}` : "";
   return `Done by ${by}${forWhom} at ${timeIn(run.closedAt, zone, locale)}${item.late ? " (after it was due)" : ""}`;
+}
+
+/**
+ * What a tick sends of what was written on the step, trimmed and only where there is something:
+ * done sends its note; not done sends why and the note too (the host keeps a note with either, and
+ * every screen shows both); a clear sends no words.
+ */
+export function tickWords(
+  state: TickInput["state"],
+  draft: { note: string; why: string },
+): { note?: string; why?: string } {
+  if (state === "clear") return {};
+  const note = draft.note.trim();
+  const why = draft.why.trim();
+  return {
+    ...(note ? { note } : {}),
+    ...(state === "not_done" && why ? { why } : {}),
+  };
+}
+
+/**
+ * The last day Checklist history starts with: the day the person chose, or today in the
+ * business's zone (`zone`, from the host's answer). Until the host has answered, today by this
+ * device's clock: only a first guess, put right once the zone is known, because a business's day
+ * is its own zone's (someone looking from another zone would miss its newest day).
+ */
+export function historyEnd(picked: string | null, zone: string | null, now = new Date()): string {
+  return picked ?? dateIn(now, zone);
 }
 
 // --- Refusals -----------------------------------------------------------------------------------
