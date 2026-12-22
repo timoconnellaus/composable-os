@@ -73,3 +73,66 @@ export async function guestStart({
   }
   return { ok: true, data: { id: result.data.id, token: result.data.token } };
 }
+
+// --- A quote or an invoice, by its emailed link (stage 35 step 8, ADR 1640) -----------------------
+
+export type GuestQuote = CoreOutput<"quote.view">;
+export type GuestInvoice = CoreOutput<"invoice.view">;
+
+/** The quote its link's token opens (quote.view). */
+export function guestQuote({ data }: { data: { quoteId: string; token: string } }) {
+  return op<GuestQuote>("quote.view", data);
+}
+
+/** Accepts the quote as its customer, with the terms agreed to (quote.accept). */
+export function guestAcceptQuote({
+  data,
+}: {
+  data: {
+    quoteId: string;
+    token: string;
+    versionId: string;
+    typedName: string;
+    signature?: unknown;
+  };
+}) {
+  return op<CoreOutput<"quote.accept">>("quote.accept", data);
+}
+
+/** Declines the quote as its customer, with a reason when one is given (quote.decline). */
+export function guestDeclineQuote({
+  data,
+}: {
+  data: { quoteId: string; token: string; reason?: string };
+}) {
+  return op<CoreOutput<"quote.decline">>("quote.decline", data);
+}
+
+/**
+ * The invoice a link opens (invoice.view): by its own link's token, or with `quoteId` by the
+ * token of the quote whose acceptance issued it as its deposit invoice.
+ */
+export function guestInvoice({ data }: { data: { id: string; token: string; quoteId?: string } }) {
+  return op<GuestInvoice>("invoice.view", data);
+}
+
+/**
+ * Opens the payment provider's page for what the invoice owes; the customer comes back to the
+ * page they left (the invoice's, or the quote's for its deposit invoice).
+ */
+export async function guestPayInvoice({
+  data,
+}: {
+  data: { id: string; token: string; quoteId?: string };
+}): Promise<GuestResult<{ url: string }>> {
+  const path = data.quoteId
+    ? `/quote/${encodeURIComponent(data.quoteId)}`
+    : `/invoice/${encodeURIComponent(data.id)}`;
+  const back = new URL(path, window.location.origin);
+  back.searchParams.set("token", data.token);
+  const result = await op<CoreOutput<"invoice.checkout">>("invoice.checkout", {
+    ...data,
+    returnUrl: back.toString(),
+  });
+  return result.ok ? { ok: true, data: { url: result.data.url } } : result;
+}

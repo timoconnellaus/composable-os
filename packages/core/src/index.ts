@@ -1,6 +1,12 @@
 // @composable-os/core: the operations registry and everything an operation needs. See README.md.
 
 export {
+  DOCUMENT_EVENTS_PER_RUN,
+  type QueueDocumentsInput,
+  type QueueDocumentsResult,
+  queueDocuments,
+} from "./accounting/documents.ts";
+export {
   type DepRef,
   type MapRef,
   postReference,
@@ -393,6 +399,7 @@ export { NEUTRAL_PLACE_ICONS } from "./places.ts";
 export * from "./practitioners/accounts.ts";
 export * from "./principals.ts";
 export {
+  BUILD_OFF_MESSAGE,
   currentProduct,
   currentProductTheme,
   PRESET_VAR,
@@ -401,6 +408,7 @@ export {
   parseBespokeProduct,
   productDefinitionKey,
   productDefinitionOf,
+  productHasBuild,
   productIdOf,
   setDeployedProduct,
 } from "./product.ts";

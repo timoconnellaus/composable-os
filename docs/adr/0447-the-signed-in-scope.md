@@ -94,3 +94,9 @@ count once.
 records their own records point to and the shared ones, each declaration's fields on the records
 it covers (`CASE WHEN`, as here). `ownedSource` and the write checks are unchanged: a record a
 customer reads through their own records is not theirs to change.
+
+## Amended 2026-12-22 (issue #909, ADR 0402 amended)
+A `signedIn` may have an empty `read`: every signed-in customer reads the records it covers by
+their identity alone (Bookings' weekly class). A field another extension adds to the object joins
+the read with `readWith: ["signedIn"]` (Programs' session number); the same holds for
+`customerVia` with `readWith: ["customerVia"]`.

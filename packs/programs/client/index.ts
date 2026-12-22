@@ -9,7 +9,13 @@
 // where the builder shows it); who may publish is the host's (`usePublish` is offered from what
 // `user.me` says the account holds, and the host still decides); the dates, targets and last
 // numbers are the tools'. The editing functions below only move parts of a layout around.
-import { type ClientHolding, formatDay, type PackClient, packHooks } from "@composable-os/client";
+import {
+  type ClientHolding,
+  formatDay,
+  type PackClient,
+  packHooks,
+  todayIn,
+} from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import type {
   Block,
@@ -37,6 +43,8 @@ export {
   BLOCK_KINDS,
   classProblems,
   datedByDay,
+  type EmptyBlock,
+  emptyBlocks,
   phaseRunOf,
   sourceWeek,
   weekProblems,
@@ -45,6 +53,7 @@ export {
 export {
   classSessionCounts,
   mondayOf,
+  offeredStart,
   PHASE_COLOURS,
   type PhaseColour,
   runsOn,
@@ -59,12 +68,17 @@ import { MAX_PROGRESSION_LEVELS, progressionEntry } from "../layout.ts";
 import type {
   assign,
   bankUsage,
+  classNext,
   classQueue,
+  classRefresh,
   classToday,
+  classUnqueue,
   draft,
   exercisesUpsert,
   history,
   levelCounts,
+  libraryFind,
+  librarySave,
   logAdd,
   logRemove,
   logUpdate,
@@ -92,6 +106,7 @@ export { EXERCISE_OPTIONS } from "../exercise-options.ts";
 export * from "../training.ts";
 export * from "./builder.ts";
 export * from "./class-builder.ts";
+export * from "./library.ts";
 export * from "./logging.ts";
 export * from "./sheet.ts";
 export type {
@@ -160,6 +175,11 @@ export type ProgramsOperations = {
   "x.programs.phaseDelete": { kind: "mutation" } & Io<typeof phaseDelete>;
   "x.programs.exercisesUpsert": { kind: "mutation" } & Io<typeof exercisesUpsert>;
   "x.programs.progressionWrite": { kind: "mutation" } & Io<typeof progressionWrite>;
+  "x.programs.librarySave": { kind: "mutation" } & Io<typeof librarySave>;
+  "x.programs.libraryFind": { kind: "query" } & Io<typeof libraryFind>;
+  "x.programs.classNext": { kind: "mutation" } & Io<typeof classNext>;
+  "x.programs.classRefresh": { kind: "mutation" } & Io<typeof classRefresh>;
+  "x.programs.classUnqueue": { kind: "mutation" } & Io<typeof classUnqueue>;
   "record.get": { kind: "query"; input: { object: string; id: string }; output: RecordOut };
   "record.list": { kind: "query"; input: ListInput; output: Page };
   /** A customer's read of what they may see (the class types, ADR 0447). */
@@ -179,6 +199,12 @@ export type ProgramsOperations = {
     kind: "mutation";
     input: { object: string; id: string };
     output: { id: string; restorableUntil: string };
+  };
+  /** Brings a record back from Trash. */
+  "record.restore": {
+    kind: "mutation";
+    input: { object: string; id: string };
+    output: RecordOut;
   };
   "record.versions": {
     kind: "query";
@@ -212,6 +238,12 @@ export type ProgramsOperations = {
     kind: "query";
     input: { operations?: string[]; records?: { object: string; ids?: string[] }[] };
     output: { operations: string[]; records: RecordAccess[] };
+  };
+  /** The organisation's time zone alone: the zone the gym's day is read in, for every caller. */
+  "settings.timezone": {
+    kind: "query";
+    input: Record<string, never>;
+    output: { timezone: string; chosen: boolean };
   };
 };
 
@@ -251,6 +283,31 @@ export const SESSION = "programs.session";
 export const LOG = "programs.log";
 export const PHASE = "programs.phase";
 export const WARMUP = "programs.warmup";
+export const LIBRARY_ITEM = "programs.libraryitem";
+
+/** Something the Add box found (`x.programs.libraryFind`), with the blocks adding it puts in. */
+export type FoundToAdd = Omit<Out<"x.programs.libraryFind">["results"][number], "blocks"> & {
+  blocks: Block[];
+};
+/** A library item as the library's operations return it. */
+export interface LibraryItem {
+  id: string;
+  kind: "block" | "session";
+  name: string;
+  blocks: Block[];
+  savedByName: string | null;
+}
+/** What saving to the library answers (`x.programs.librarySave`). */
+export interface LibrarySaved {
+  outcome: "saved" | "updated" | "same" | "nameTaken";
+  item: LibraryItem | null;
+  same: LibraryItem | null;
+  identical: boolean;
+}
+/** A class's queue of programs (`x.programs.classQueue`). */
+export type ClassQueue = Out<"x.programs.classQueue">;
+export type ClassQueueEntry = ClassQueue["queue"][number];
+export type ClassNextOut = Out<"x.programs.classNext">;
 
 /** The library's progressions, as the builder reads them (one read, shared by its hooks). */
 const PROGRESSION_LIST = {
@@ -262,6 +319,34 @@ const PROGRESSION_LIST = {
 // --- Reading a session ---------------------------------------------------------------------------
 
 /** "3 × 8–12 @ 20 kg, 32X1, rest 90 s": a set target as a person reads it. */
+/**
+ * The programs a phaseDelete refusal names when published versions still use the phase (ADR
+ * 1340; reason `published`): those to change and publish again, and those whose classes or people
+ * run an earlier version, by title (null when the caller may not read it). Null for any other
+ * error. The staff client keeps a tool's inner details at some depth: they are looked for.
+ */
+export function phasePublishedHolders(
+  error: unknown,
+): { publishAgain: (string | null)[]; running: (string | null)[] } | null {
+  type Held = { reason?: unknown; publishAgain?: unknown; running?: unknown };
+  let found: Held | null = null;
+  const walk = (value: unknown, depth: number) => {
+    if (found || depth > 4 || typeof value !== "object" || value === null) return;
+    const v = value as Held & Record<string, unknown>;
+    if (v.reason === "published") found = v;
+    else for (const inner of Object.values(v)) walk(inner, depth + 1);
+  };
+  walk((error as { details?: unknown } | null)?.details, 0);
+  if (!found) return null;
+  const held: Held = found;
+  const titles = (list: unknown) =>
+    (Array.isArray(list) ? list : []).map((p) => {
+      const title = (p as { title?: unknown } | null)?.title;
+      return typeof title === "string" ? title : null;
+    });
+  return { publishAgain: titles(held.publishAgain), running: titles(held.running) };
+}
+
 export function describeSet(set: SetTarget): string {
   const parts: string[] = [];
   if (set.kind === "reps")
@@ -1485,8 +1570,8 @@ export const PROGRAMS_HOOKS_CALL = {
   useStanding: ["x.programs.standing"],
   useLevelCounts: ["x.programs.levelCounts"],
   useClientSessions: ["record.list"],
-  usePastSessions: ["my.list"],
-  useClientPastSessions: ["record.list"],
+  usePastSessions: ["my.list", "settings.timezone"],
+  useClientPastSessions: ["record.list", "settings.timezone"],
   usePeople: ["person.find"],
   // Staff read them with record.list, a member with my.list (every signed-in member reads them).
   useClassTypes: { anyOf: [["record.list"], ["my.list"]] },
@@ -1497,6 +1582,8 @@ export const PROGRAMS_HOOKS_CALL = {
   useWriteProgression: ["x.programs.progressionWrite"],
   useSaveWarmup: ["record.create"],
   useProgramAssignments: ["record.list"],
+  usePlanned: ["record.list"],
+  useGymToday: ["settings.timezone"],
   useExercises: ["record.list"],
   useCreateExercise: ["record.create"],
   useUpdateExercise: ["record.update"],
@@ -1517,10 +1604,20 @@ export const PROGRAMS_HOOKS_CALL = {
   useClassQueue: ["x.programs.classQueue"],
   usePhases: ["x.programs.phaseList"],
   useSavePhase: { anyOf: [["record.create"], ["record.update"]] },
-  useDeletePhase: ["x.programs.phaseDelete"],
+  useDeletePhase: ["x.programs.phaseDelete", "record.delete"],
   useWarmups: ["record.list"],
   useAddToBank: ["x.programs.exercisesUpsert"],
   useSetSeriesSession: ["record.update"],
+  // The library and a class's next program (stage 100).
+  useLibrary: ["record.list"],
+  useLibraryFind: ["x.programs.libraryFind"],
+  useLibrarySave: ["x.programs.librarySave"],
+  useWriteLibraryItem: { anyOf: [["record.create"], ["record.update"]] },
+  useRemoveLibraryItem: ["record.delete"],
+  useRestoreLibraryItem: ["record.restore"],
+  useClassNext: ["x.programs.classNext"],
+  useClassRefresh: ["x.programs.classRefresh", "record.delete"],
+  useClassUnqueue: ["x.programs.classUnqueue", "record.delete"],
 } as const;
 
 type ProgramsReact = {
@@ -1540,6 +1637,12 @@ export function createProgramsHooks<C extends ClientHolding>(react: ProgramsReac
   return packHooks(client, PROGRAMS_HOOKS_CALL, (api: ProgramsClient, holds) =>
     allProgramsHooks(react, api, holds),
   );
+}
+
+/** Today in the gym's time zone (`settings.timezone`); null until the zone is read. */
+function useGymDay(useQuery: UseQuery, api: ProgramsClient): string | null {
+  const zone = useQuery(api.query("settings.timezone", {}));
+  return zone.data ? todayIn(zone.data.timezone) : null;
 }
 
 function allProgramsHooks(
@@ -1651,12 +1754,15 @@ function allProgramsHooks(
       );
     },
     /**
-     * A member's own past sessions, newest first (`loadPastSessions`): dated `until` (the
-     * person's local date; default today, UTC) or before. Pass a page's `nextCursor` for older.
+     * A member's own past sessions, newest first (`loadPastSessions`): dated `until` (default
+     * today, the gym's day; not asked until it is read) or before. Pass a page's `nextCursor` for
+     * older.
      */
     usePastSessions(options: { until?: string; cursor?: string } = {}) {
-      const until = options.until ?? new Date().toISOString().slice(0, 10);
+      const gymDay = useGymDay(useQuery, api);
+      const until = options.until ?? gymDay ?? "";
       return useQuery({
+        enabled: Boolean(until),
         // The client's own key for the page of sessions (under my.list, and under a screen's
         // scope where the app gives one), so what makes those stale or forgets them does here too.
         queryKey: [
@@ -1672,8 +1778,10 @@ function allProgramsHooks(
     },
     /** A client's past sessions, newest first (staff): as `usePastSessions`, naming the client. */
     useClientPastSessions(personId: string, options: { until?: string; cursor?: string } = {}) {
-      const until = options.until ?? new Date().toISOString().slice(0, 10);
+      const gymDay = useGymDay(useQuery, api);
+      const until = options.until ?? gymDay ?? "";
       return useQuery({
+        enabled: Boolean(until),
         queryKey: [
           ...api.query("record.list", { object: SESSION }).queryKey,
           { past: true, personId, until, cursor: options.cursor ?? null },
@@ -1781,6 +1889,40 @@ function allProgramsHooks(
         }),
       );
     },
+    /**
+     * When each class program runs: the assignments to classes that are not ended, the earliest
+     * first. What tells two programs of one name apart where a program is chosen.
+     */
+    /**
+     * Class programs' runs not over before `from` (this week's Monday), the earliest first: a
+     * program's first one here is its next run (`nextRuns`). Past 200, the rest are not read,
+     * and a program with no run read shows no dates, never a wrong one.
+     */
+    usePlanned(from?: string) {
+      return useQuery(
+        api.query("record.list", {
+          object: "programs.assignment",
+          filter: {
+            and: [
+              { field: "classType", op: "is_not_null" },
+              { field: "state", op: "in", value: ["generating", "active"] },
+              ...(from
+                ? [
+                    {
+                      or: [
+                        { field: "endDate", op: "is_null" },
+                        { field: "endDate", op: "gte", value: from },
+                      ],
+                    },
+                  ]
+                : []),
+            ],
+          },
+          sort: { field: "startDate", direction: "asc" },
+          limit: 200,
+        }),
+      );
+    },
     /** How many programs use each of these exercises (`x.programs.bankUsage`), by id. */
     useBankUsage(ids: readonly string[]) {
       const usage = useQuery(api.query("x.programs.bankUsage", { exerciseIds: [...ids] }));
@@ -1882,7 +2024,18 @@ function allProgramsHooks(
     },
     /** A phase deleted; one in use names the phase that replaces it. */
     useDeletePhase() {
-      return useMutation(api.mutation("x.programs.phaseDelete"));
+      const ready = useMutation(api.mutation("x.programs.phaseDelete"));
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        // The tool puts the replacement in every working copy and names the phase; the person's
+        // own call deletes it (a tool's delete would wait for an approval, issue #908).
+        mutateAsync: async (input: In<"x.programs.phaseDelete">) => {
+          const out = await ready.mutateAsync(input);
+          await remove.mutateAsync({ object: PHASE, id: out.deletePhaseId });
+          return out;
+        },
+        isPending: ready.isPending || remove.isPending,
+      };
     },
     /** The saved warm-ups, by name. */
     useWarmups() {
@@ -1908,6 +2061,137 @@ function allProgramsHooks(
           return { id: made.id, name: made.name, outcome: made.outcome };
         },
         isPending: upsert.isPending,
+      };
+    },
+    // The library and a class's next program (stage 100).
+    /** The library's blocks and sessions, by name. */
+    useLibrary() {
+      const page = useQuery(
+        api.query("record.list", {
+          object: LIBRARY_ITEM,
+          sort: { field: "name", direction: "asc" },
+          limit: 200,
+        }),
+      );
+      const items: LibraryItem[] = (page.data?.items ?? []).map((r) => ({
+        id: r.id,
+        kind: r.values.kind === "session" ? "session" : "block",
+        name: String(r.values.name ?? ""),
+        blocks: ((r.values.content as { blocks?: Block[] } | null)?.blocks ?? []) as Block[],
+        savedByName: typeof r.values.savedByName === "string" ? r.values.savedByName : null,
+      }));
+      return { items, isPending: page.isPending, error: page.error, refetch: page.refetch };
+    },
+    /** What the Add box finds for what is typed: the library, sessions and exercises. */
+    useLibraryFind(input: In<"x.programs.libraryFind">, enabled = true) {
+      const found = useQuery({ ...api.query("x.programs.libraryFind", input), enabled });
+      return {
+        results: found.data ? (found.data.results as unknown as FoundToAdd[]) : null,
+        isPending: found.isPending,
+        error: found.error,
+      };
+    },
+    /** A block or a session saved to the library, with the three answers when it is there. */
+    useLibrarySave() {
+      const save = useMutation(api.mutation("x.programs.librarySave"));
+      return {
+        mutateAsync: async (input: {
+          kind: "block" | "session";
+          name: string;
+          blocks: readonly Block[];
+          answer?: "update" | "new";
+          itemId?: string;
+        }) =>
+          (await save.mutateAsync({
+            ...input,
+            blocks: input.blocks as unknown as Record<string, unknown>[],
+          })) as unknown as LibrarySaved,
+        isPending: save.isPending,
+      };
+    },
+    /** A library item made (no id) or changed on the library's own screen: its name, its blocks. */
+    useWriteLibraryItem() {
+      const create = useMutation(api.mutation("record.create"));
+      const update = useMutation(api.mutation("record.update"));
+      return {
+        mutateAsync: async (input: {
+          id?: string;
+          kind?: "block" | "session";
+          name?: string;
+          blocks?: readonly Block[];
+        }) => {
+          const values = {
+            ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+            ...(input.blocks ? { content: { blocks: input.blocks } } : {}),
+          };
+          return input.id
+            ? update.mutateAsync({ object: LIBRARY_ITEM, id: input.id, values })
+            : create.mutateAsync({
+                object: LIBRARY_ITEM,
+                values: { kind: input.kind ?? "block", content: { blocks: [] }, ...values },
+              });
+        },
+        isPending: create.isPending || update.isPending,
+      };
+    },
+    /** A library item moved to the Trash. No program that used it changes. */
+    useRemoveLibraryItem() {
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        mutateAsync: (id: string) => remove.mutateAsync({ object: LIBRARY_ITEM, id }),
+        isPending: remove.isPending,
+      };
+    },
+    /** A library item deleted by mistake, brought back (Undo). */
+    useRestoreLibraryItem() {
+      const restore = useMutation(api.mutation("record.restore"));
+      return {
+        mutateAsync: (id: string) => restore.mutateAsync({ object: LIBRARY_ITEM, id }),
+        isPending: restore.isPending,
+      };
+    },
+    /**
+     * Today's date in the gym's time zone (the organisation's, `settings.timezone`), as the
+     * host's tools count it: null until the zone is read, so a screen offers no week or day
+     * before it knows which is today.
+     */
+    useGymToday(): string | null {
+      return useGymDay(useQuery, api);
+    },
+    /** A class's next program put in its queue from a start week. */
+    useClassNext() {
+      return useMutation(api.mutation("x.programs.classNext"));
+    },
+    /** A queued class program brought up to its published version (after Publish). */
+    useClassRefresh() {
+      const refresh = useMutation(api.mutation("x.programs.classRefresh"));
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        // The tool names the sessions the new version no longer has; the person's own call
+        // deletes them (a tool's delete would wait for an approval).
+        mutateAsync: async (input: In<"x.programs.classRefresh">) => {
+          const out = await refresh.mutateAsync(input);
+          for (const id of out.staleSessionIds) await remove.mutateAsync({ object: SESSION, id });
+          return out;
+        },
+        isPending: refresh.isPending || remove.isPending,
+      };
+    },
+    /** A program that has not started taken out of its class's queue: the way back. */
+    useClassUnqueue() {
+      const unqueue = useMutation(api.mutation("x.programs.classUnqueue"));
+      const remove = useMutation(api.mutation("record.delete"));
+      return {
+        // The tool takes it out of the queue and names what is left to delete; the person's own
+        // call deletes it (a tool's delete would wait for an approval).
+        mutateAsync: async (input: In<"x.programs.classUnqueue">) => {
+          const out = await unqueue.mutateAsync(input);
+          for (const id of out.staleSessionIds) await remove.mutateAsync({ object: SESSION, id });
+          if (out.removableProgramId)
+            await remove.mutateAsync({ object: PROGRAM, id: out.removableProgramId });
+          return out;
+        },
+        isPending: unqueue.isPending || remove.isPending,
       };
     },
     /** The session number a weekly class runs (Programs' field on it); null runs 1. */
@@ -2098,6 +2382,8 @@ export interface ProgramSetup {
   startLevel: "pick" | "test" | "first" | null;
   library: boolean;
   copiedFrom: string | null;
+  /** A class program: every class of the week runs session 1 (stage 100). */
+  sameSession: boolean;
 }
 
 export function programSetupOf(values: Record<string, unknown>): ProgramSetup {
@@ -2110,6 +2396,7 @@ export function programSetupOf(values: Record<string, unknown>): ProgramSetup {
     startLevel: start === "pick" || start === "test" || start === "first" ? start : null,
     library: values.library === true,
     copiedFrom: typeof values.copiedFrom === "string" ? values.copiedFrom : null,
+    sameSession: values.sameSession === true,
   };
 }
 

@@ -174,6 +174,12 @@ export interface DocumentRefNode extends NodeBase {
    * write; a video must also be ready. Left out, any live item.
    */
   media?: DocumentMediaKind;
+  /**
+   * The record it names is not put in the Trash while the working copy of a live record names it
+   * here (ADR 1340): its delete is refused, naming those records. Published versions do not hold
+   * it; a restore maps a deleted record to the one its object's `replacedBy` names.
+   */
+  refuseDelete?: boolean;
 }
 /** One of several object shapes, told apart by the value of `tag`. */
 export interface DocumentUnionNode extends NodeBase {
@@ -398,7 +404,10 @@ export function checkDocumentSchema(
         break;
       }
       case "ref": {
-        expect("to", "media");
+        expect("to", "media", "refuseDelete");
+        if (value.refuseDelete !== undefined && value.refuseDelete !== true) {
+          add(`${path}.refuseDelete`, "refuseDelete is true, or left out");
+        }
         if (typeof value.to !== "string" || !OBJECT_RE.test(value.to)) {
           add(`${path}.to`, "A ref names an object: `<extension>.<object>` or a core object");
         } else if (knownObjects && !knownObjects.has(value.to)) {
@@ -791,6 +800,8 @@ export interface DocumentRef {
   id: string;
   path: (string | number)[];
   media?: DocumentMediaKind;
+  /** The ref refuses the delete of the record it names (ADR 1340). */
+  refuseDelete?: true;
 }
 
 /** Every `ref` in a valid value: the object it names, the id, and where it is. */
@@ -798,7 +809,13 @@ export function documentRefs(schema: DocumentSchema, value: unknown): DocumentRe
   const refs: DocumentRef[] = [];
   visit(schema, value, (node, v, path) => {
     if (node.type === "ref" && typeof v === "string") {
-      refs.push({ to: node.to, id: v, path, ...(node.media ? { media: node.media } : {}) });
+      refs.push({
+        to: node.to,
+        id: v,
+        path,
+        ...(node.media ? { media: node.media } : {}),
+        ...(node.refuseDelete ? { refuseDelete: true as const } : {}),
+      });
     }
   });
   return refs;

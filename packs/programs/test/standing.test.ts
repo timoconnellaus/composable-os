@@ -3,7 +3,7 @@
 // hold), with a percentage of the one-rep max answered in kilograms. That a member is refused it
 // (its audience is staff) is the real host's to say: apps/runner/test/programs.test.ts.
 import { createTestHost } from "@composable-os/sdk/testing";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import programs from "../index.ts";
 import { oneRepMaxOf } from "../tools.ts";
 
@@ -22,7 +22,7 @@ function daysAgo(days: number): string {
 
 type Logged = { exercise: string; days: number; reps?: number; load?: number; seconds?: number };
 
-function hostWith(sets: Logged[], person = "per_sam") {
+function hostWith(sets: Logged[], person = "per_sam", timezone = "UTC") {
   return createTestHost(programs, {
     validate: { knownObjects: ["bookings.classtype"] },
     records: {
@@ -44,7 +44,11 @@ function hostWith(sets: Logged[], person = "per_sam") {
       })),
       person: [{ id: "per_sam", displayName: "Sam Lee" }],
     },
-    operations: { "person.get": (input) => ({ id: input.id, displayName: "Sam Lee" }) },
+    operations: {
+      "person.get": (input) => ({ id: input.id, displayName: "Sam Lee" }),
+      // The organisation's time zone, which the gym's day is read in (dates here are UTC's).
+      "settings.timezone": () => ({ timezone, chosen: true }),
+    },
   });
 }
 
@@ -188,5 +192,23 @@ describe("standing", () => {
     );
     expect(name).toMatchObject({ person: { name: "Sam Lee" }, exercises: [] });
     expect(host.calls.filter((c) => c.operation === "record.list")).toHaveLength(1);
+  });
+});
+
+describe("standing's window ends at the gym's day, not UTC's", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("on a Sydney Monday morning, 90 days back from Monday", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // Nine on Monday morning, 11 January 2027, in Sydney: still Sunday the 10th in UTC.
+    vi.setSystemTime(new Date("2027-01-10T22:00:00Z"));
+    const out = await hostWith([], "per_sam", "Australia/Sydney").runTool<Out>(
+      "standing",
+      { personId: "per_sam", exercises: [{ exerciseId: bench }] },
+      { caller: STAFF },
+    );
+    expect(out.from).toBe("2026-10-13");
   });
 });

@@ -52,7 +52,7 @@ function layout(): Layout {
                           {
                             exercise: pike,
                             sets: [{ kind: "reps", reps: 8, load: 10 }],
-                            note: "legs as straight as possible",
+                            note: "knees soft",
                           },
                           { exercise: hollow, sets: [{ kind: "hold", seconds: 20, holds: 3 }] },
                         ],
@@ -133,7 +133,7 @@ function layout(): Layout {
 }
 
 /** Bookings' class type (stage 78, ADR 0980), which Programs requires, and its series (ADR 1290). */
-const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series"] };
+const BOOKINGS = { knownObjects: ["bookings.classtype", "bookings.series", "bookings.class"] };
 
 function hostWith() {
   const host = createTestHost(programs, {
