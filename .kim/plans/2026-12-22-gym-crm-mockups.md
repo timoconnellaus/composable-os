@@ -405,6 +405,13 @@ decisions are ADR 1370. Nothing is live.
 7. **The time zone branch (`overnight-programs-issues`) is not merged in.** Waits are counted in
    hours from when the card reached the step, quiet hours use the business's existing setting,
    and a quiet card is counted in whole 24 hours.
+8. **A campaign is a text only**, to at most 500 people, the first 25 at once and then 50 a
+   minute. It is refused in quiet hours, not held. No test send and no price are shown.
+9. **The free trial page is not built.** A visitor booking a class free is a price rule the host
+   has to hold, with its own review, and the page was not drawn. A class booked any other way
+   (the desk, a paid single class) moves the card, and an enquiry form asks the offers question.
+10. **Pipeline settings open from a board**, not from Member settings, and an ending says
+    whether it is Done or Dropped.
 
 ### One CRM for every product (the owner, 22 Dec, after the gym's steps 1 to 6)
 

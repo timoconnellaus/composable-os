@@ -92,7 +92,7 @@ words a business starts with come from its product's setup, and the business cha
 
 - Screens: the board, Pipeline settings, Follow-ups and Campaigns.
 
-Not built: an email campaign, a reply moving a card, pipelines only some roles can see, and connecting an outside
+Not built: a free trial booking page for visitors (the spec's step 8), an email campaign, a reply moving a card, pipelines only some roles can see, and connecting an outside
 source.
 
 

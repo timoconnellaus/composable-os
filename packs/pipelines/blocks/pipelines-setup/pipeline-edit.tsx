@@ -211,7 +211,7 @@ function Rows({
               value={row.name}
               onChange={(e) => set(i, { name: e.target.value })}
             />
-            <div className="col-start-2 flex min-w-0 gap-2 sm:col-start-3">
+            <div className="col-span-2 col-start-2 flex min-w-0 flex-col gap-2 sm:col-span-1 sm:col-start-3 sm:flex-row">
               <Select
                 value={row.movesOn ?? HAND}
                 onValueChange={(v) => set(i, { movesOn: v === HAND ? null : v })}
@@ -233,7 +233,10 @@ function Rows({
                   value={row.type}
                   onValueChange={(v) => set(i, { type: v === "won" ? "won" : "lost" })}
                 >
-                  <SelectTrigger className="w-32 shrink-0" aria-label={`${named} counts as`}>
+                  <SelectTrigger
+                    className="w-full sm:w-32 sm:shrink-0"
+                    aria-label={`${named} counts as`}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
