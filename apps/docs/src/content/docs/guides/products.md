@@ -149,6 +149,10 @@ force (`glossary`) for a screen's own messages (`useGlossary()`, `formatMessage`
 words and never a new term: the check refuses a key that is not a term. The menu's labels are the
 product's own words already and are written out.
 
+A whole line a pack leaves to the product, where a term is not enough, goes in `words` by
+`<pack>.<key>` (the Gym's `pipelines.offersQuestion`). `screens.mine` gives them to the pack's
+screen, which shows its own neutral line when the product gives none.
+
 ## Changing a product's packs
 
 A change to a product is one change in code, and the next release carries it to every client of

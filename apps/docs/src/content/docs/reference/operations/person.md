@@ -261,7 +261,7 @@ Create a person (a contact) with optional names, emails, phones, location, owner
 
 ## person.createWith
 
-Create a new person and one record of an extension object that points at them (its `field`, a relation to person), in one batch: if the record is refused (for example a booking into a full class), the person is not created either. The platform's duplicate check runs first: an email that already belongs to a live person is refused (conflict, rule person_exists, naming them), and possible duplicates (same name, same phone…) are refused (conflict, rule possible_duplicates, listing them) unless allowDuplicates is true because you checked they are different people. Returns both ids.
+Create a new person and one record of an extension object that points at them (its `field`, a relation to person; one that holds many keeps the ids given in values and adds the new person), in one batch: if the record is refused (for example a booking into a full class), the person is not created either. The platform's duplicate check runs first: an email that already belongs to a live person is refused (conflict, rule person_exists, naming them), and possible duplicates (same name, same phone…) are refused (conflict, rule possible_duplicates, listing them) unless allowDuplicates is true because you checked they are different people. Returns both ids.
 
 |  |  |
 | --- | --- |

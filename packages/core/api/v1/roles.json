@@ -68,6 +68,8 @@
         "x.dailychecks.tick",
         "x.dailychecks.today",
         "x.jobs.addMaterial",
+        "x.jobs.clockIn",
+        "x.jobs.clockOut",
         "x.jobs.markDone",
         "x.jobs.markMissed",
         "x.jobs.markOnSite",
@@ -498,9 +500,15 @@
       "restricted": true,
       "operations": [
         "x.jobs.addLine",
+        "x.jobs.addPriceListLine",
         "x.jobs.approveLine",
+        "x.jobs.draftLabour",
         "x.jobs.editLine",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
+        "x.jobs.priceJob",
+        "x.jobs.quoteFor",
         "x.jobs.unbilled",
         "x.jobs.voidLine"
       ]
@@ -546,6 +554,7 @@
       "label": "Rostering, rosters others: put people on shifts, say who may do which work, record others' time off, see shifts with nobody on them, mark a shift not worked, see everyone's checklists, and approve time and leave. Admins hold it.",
       "restricted": true,
       "operations": [
+        "x.rostering.addException",
         "x.rostering.approveLeave",
         "x.rostering.approveTime",
         "x.rostering.assign",
@@ -560,6 +569,7 @@
         "x.rostering.differences",
         "x.rostering.enterTimeFor",
         "x.rostering.follow",
+        "x.rostering.hoursWeek",
         "x.rostering.leavePending",
         "x.rostering.markNotWorked",
         "x.rostering.patterns",
@@ -571,8 +581,11 @@
         "x.rostering.reopenTime",
         "x.rostering.requestLeaveFor",
         "x.rostering.setPattern",
+        "x.rostering.setUsualHours",
         "x.rostering.timeWaiting",
-        "x.rostering.uncovered"
+        "x.rostering.uncovered",
+        "x.rostering.undoException",
+        "x.rostering.usualHours"
       ]
     },
     {
@@ -673,6 +686,7 @@
     "lifecycle": "general",
     "memberships": "general",
     "offers": "general",
+    "pipelines": "general",
     "programs": "domain",
     "reviews": "general",
     "rostering": "general",

@@ -30,7 +30,7 @@ import {
 import { type FormEvent, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
@@ -251,19 +251,18 @@ function PayForm({
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-4" aria-label={`Pay for ${name}`}>
+    <Form onSubmit={submit} className="grid gap-4" aria-label={`Pay for ${name}`}>
       <div className="grid gap-1">
         <strong>{name}</strong>
         <span>{classTime(klass)}</span>
       </div>
       {signedIn ? null : (
-        <Field className="gap-1">
+        <Field need="required" missing="Add your email" className="gap-1">
           <FieldLabel htmlFor="drop-in-email">Your email</FieldLabel>
           <Input
             id="drop-in-email"
             type="email"
             autoComplete="email"
-            required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
@@ -292,6 +291,6 @@ function PayForm({
           Back
         </Button>
       </div>
-    </form>
+    </Form>
   );
 }

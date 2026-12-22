@@ -4,8 +4,10 @@
 // verified as its caller. Set by the person themselves or by someone who rosters, for anyone
 // (decision 9); an AI's change waits for a person (the calling tool must ask one). Time off stays
 // `staffing.away`: a one-off "not open" is never an entry here. Free times (step 4) read these.
+// A person's usual hours are these too (ADR 1389): an entry can carry an unpaid break, and one day
+// can have hours of its own (kind `day`) in place of its weekly ones.
 import type { CoreStaffHoursTable } from "@composable-os/db";
-import { sql } from "kysely";
+import { type Selectable, sql } from "kysely";
 import { z } from "zod";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
@@ -32,6 +34,9 @@ import {
 
 const kindRef = z.object({ object: z.string().min(1).max(81), id: z.string().min(1).max(64) });
 
+/** A local time of day (HH:MM) as minutes from midnight. */
+const minutesOfDay = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
 /** The longest extra hours one entry gives: hours on a date, overnight at most. */
 const EXTRA_MAX_SECONDS = 24 * 3600;
 
@@ -39,7 +44,7 @@ const hoursSchema = z.object({
   id: z.string(),
   account: z.string(),
   name: z.string(),
-  kind: z.enum(["weekly", "extra"]),
+  kind: z.enum(["weekly", "extra", "day"]),
   weekdays: z.array(z.string()),
   startTime: z.string().nullable(),
   endTime: z.string().nullable(),
@@ -50,6 +55,8 @@ const hoursSchema = z.object({
   zone: z.string(),
   /** The kinds of work it is open for; empty: every kind. */
   onlyFor: z.array(z.object({ object: z.string(), id: z.string() })),
+  /** The unpaid break inside its hours, in minutes. */
+  breakMinutes: z.number(),
 });
 type HoursItem = z.infer<typeof hoursSchema>;
 
@@ -96,7 +103,10 @@ async function requireKinds(ctx: HandlerContext, kinds: readonly KindRef[]): Pro
   }
 }
 
-function itemOf(r: Omit<CoreStaffHoursTable, "set_by" | "set_at">, name: string): HoursItem {
+function itemOf(
+  r: Omit<Selectable<CoreStaffHoursTable>, "set_by" | "set_at">,
+  name: string,
+): HoursItem {
   return {
     id: r.id,
     account: r.account_id,
@@ -111,6 +121,7 @@ function itemOf(r: Omit<CoreStaffHoursTable, "set_by" | "set_at">, name: string)
     endsAt: r.ends_at,
     zone: r.zone,
     onlyFor: onlyForOf(r) ?? [],
+    breakMinutes: Number(r.break_minutes ?? 0),
   };
 }
 
@@ -120,15 +131,18 @@ export const staffingHoursSet = defineOperation({
     "Tool-only (a shipped pack's tool): say when someone takes appointments. Weekly open hours " +
     "(kind weekly: weekdays, a local startTime and endTime, from fromDate, default today, until " +
     "untilDate; an end at or before the start runs overnight), or extra hours on a date (kind " +
-    "extra: startsAt and endsAt, local date-times in zone, at most 24 hours). onlyFor limits it " +
-    "to some kinds of work (a service); left out, it is open for every kind. Give id to change " +
+    "extra: startsAt and endsAt, local date-times in zone, at most 24 hours), or hours for one " +
+    "day (kind day: startsAt and endsAt as for extra; they stand in place of the weekly hours " +
+    "that start on that date, and a second one for the date changes the first). onlyFor limits " +
+    "it to some kinds of work (a service); left out, it is open for every kind, as a day's " +
+    "hours always are. breakMinutes is the unpaid break inside the hours. Give id to change " +
     "an entry instead of adding one. Their own, or anyone's for someone who rosters; an AI's " +
     "change waits for a person. Time off is staffing.away, not this. At most 50 entries a " +
     "person. Returns the entry.",
   input: z.object({
     id: z.string().min(1).max(64).optional().describe("An entry to change; leave out to add one"),
     account: accountId.optional().describe("Whose; leave out for your own"),
-    kind: z.enum(["weekly", "extra"]),
+    kind: z.enum(["weekly", "extra", "day"]),
     weekdays: z.array(z.enum(WEEKDAYS)).min(1).max(7).optional(),
     startTime: localTime.optional(),
     endTime: localTime.optional(),
@@ -137,6 +151,7 @@ export const staffingHoursSet = defineOperation({
     startsAt: localDateTime.optional(),
     endsAt: localDateTime.optional(),
     onlyFor: z.array(kindRef).max(20).optional().describe("Kinds of work only; empty: every kind"),
+    breakMinutes: z.number().int().min(0).max(600).optional().describe("Unpaid; none if left out"),
     zone: z
       .string()
       .min(1)
@@ -153,7 +168,7 @@ export const staffingHoursSet = defineOperation({
   async handler(input, ctx) {
     await assertShippedToolRun(ctx, "staffing.hours.set");
     assertPersonApplies(ctx, "Setting open hours");
-    const existing = input.id ? await ownedEntry(ctx, input.id) : null;
+    let existing = input.id ? await ownedEntry(ctx, input.id) : null;
     if (existing && input.account && input.account !== existing.account_id) {
       throw new ValidationError("An entry stays with whoever it is for", { field: "account" });
     }
@@ -165,11 +180,47 @@ export const staffingHoursSet = defineOperation({
     if (!isTimezone(zone))
       throw new ValidationError(`${zone} is not a time zone`, { field: "zone" });
     if (input.onlyFor?.length) await requireKinds(ctx, input.onlyFor);
+    if (input.kind === "day" && input.onlyFor?.length) {
+      throw new ValidationError("A day's hours are open for every kind of work", {
+        field: "onlyFor",
+      });
+    }
+    // A day has one entry of its own: a second for the date changes the first.
+    const dayDate =
+      input.kind === "day" && input.startsAt
+        ? localParts(instantOf(input.startsAt, zone) * 1000, zone).date
+        : null;
+    if (dayDate && (!existing || existing.kind !== "day" || existing.from_date !== dayDate)) {
+      const held = await ctx.db
+        .selectFrom("core_staff_hours")
+        .selectAll()
+        .where("account_id", "=", account)
+        .where("kind", "=", "day")
+        .where("from_date", "=", dayDate)
+        .executeTakeFirst();
+      if (held && existing && held.id !== existing.id) {
+        throw new ConflictError("That day already has hours of its own. Change those.", {
+          rule: "hours_day_taken",
+          id: held.id,
+        });
+      }
+      if (held) existing = held;
+    }
     if (!existing) {
+      const today = localParts(ctx.now, zone).date;
       const held = await ctx.db
         .selectFrom("core_staff_hours")
         .select((eb) => eb.fn.countAll<number>().as("n"))
         .where("account_id", "=", account)
+        // Only what still applies counts: a day gone by, and weekly hours that have ended, stay
+        // as what was true then and never stop someone's hours being changed again.
+        .where((eb) =>
+          eb.or([
+            eb.and([eb("kind", "=", "weekly"), eb("until_date", "is", null)]),
+            eb.and([eb("kind", "=", "weekly"), eb("until_date", ">=", today)]),
+            eb.and([eb("kind", "!=", "weekly"), eb("ends_at", ">=", ctx.now)]),
+          ]),
+        )
         .executeTakeFirst();
       if (Number(held?.n ?? 0) >= HOURS_MAX) {
         throw new ConflictError(
@@ -178,10 +229,17 @@ export const staffingHoursSet = defineOperation({
         );
       }
     }
-    let row: Pick<
-      CoreStaffHoursTable,
-      "weekdays" | "start_time" | "end_time" | "from_date" | "until_date" | "starts_at" | "ends_at"
-    >;
+    let row: {
+      weekdays: string | null;
+      start_time: string | null;
+      end_time: string | null;
+      from_date: string | null;
+      until_date: string | null;
+      starts_at: string | null;
+      ends_at: string | null;
+    };
+    /** The entry's length in minutes, which its break must leave something of. */
+    let minutes: number;
     if (input.kind === "weekly") {
       if (!input.weekdays || !input.startTime || !input.endTime) {
         throw new ValidationError("Weekly open hours need weekdays, a start time and an end time", {
@@ -199,6 +257,9 @@ export const staffingHoursSet = defineOperation({
           field: "untilDate",
         });
       }
+      const open = minutesOfDay(input.startTime);
+      const close = minutesOfDay(input.endTime);
+      minutes = close > open ? close - open : close + 1440 - open;
       row = {
         weekdays: WEEKDAYS.filter((d) => input.weekdays?.includes(d)).join(","),
         start_time: input.startTime,
@@ -210,10 +271,10 @@ export const staffingHoursSet = defineOperation({
       };
     } else {
       if (!input.startsAt || !input.endsAt) {
-        throw new ValidationError("Extra hours need a start and an end", { field: "startsAt" });
+        throw new ValidationError("These hours need a start and an end", { field: "startsAt" });
       }
       if (input.weekdays || input.startTime || input.endTime || input.fromDate || input.untilDate) {
-        throw new ValidationError("Extra hours have no weekdays, times of day or dates", {
+        throw new ValidationError("These hours have no weekdays, times of day or dates", {
           field: "weekdays",
         });
       }
@@ -224,24 +285,32 @@ export const staffingHoursSet = defineOperation({
       }
       if (ends - starts > EXTRA_MAX_SECONDS) {
         throw new ValidationError(
-          "Extra hours are at most 24 hours; for more, add weekly hours with first and last dates",
+          "These hours are at most 24 hours; for more, add weekly hours with first and last dates",
           { field: "endsAt" },
         );
       }
+      minutes = (ends - starts) / 60;
       row = {
         weekdays: null,
         start_time: null,
         end_time: null,
-        from_date: null,
+        from_date: dayDate,
         until_date: null,
         starts_at: new Date(starts * 1000).toISOString(),
         ends_at: new Date(ends * 1000).toISOString(),
       };
     }
+    const breakMinutes = input.breakMinutes ?? 0;
+    if (breakMinutes >= minutes) {
+      throw new ValidationError("The break must be shorter than the hours", {
+        field: "breakMinutes",
+      });
+    }
     const id = existing?.id ?? newId("staffHours");
     const values = {
       kind: input.kind,
       ...row,
+      break_minutes: breakMinutes,
       zone,
       only_for: input.onlyFor?.length ? JSON.stringify(input.onlyFor) : null,
       set_by: actingAccount(ctx),
@@ -283,7 +352,8 @@ export const staffingHoursClear = defineOperation({
 export const staffingHoursList = defineOperation({
   name: "staffing.hours.list",
   description:
-    "Tool-only (a shipped pack's tool): open hours, weekly and extra, that apply between from " +
+    "Tool-only (a shipped pack's tool): open hours (weekly, extra, and a day's own), each with " +
+    "its unpaid break, that apply between from " +
     "and to (local dates; default from today). Your own; someone who rosters reads anyone's, or " +
     "everyone's when account is left out. Read-only.",
   input: z.object({
@@ -310,7 +380,7 @@ export const staffingHoursList = defineOperation({
     if (account !== undefined) query = query.where("account_id", "=", account);
     query = query.where((eb) =>
       eb.or([
-        eb.and([eb("kind", "=", "extra"), eb("ends_at", ">=", from)]),
+        eb.and([eb("kind", "in", ["extra", "day"]), eb("ends_at", ">=", from)]),
         eb.and([
           eb("kind", "=", "weekly"),
           eb.or([eb("until_date", "is", null), eb("until_date", ">=", from)]),
@@ -321,7 +391,10 @@ export const staffingHoursList = defineOperation({
       const to = input.to;
       query = query.where((eb) =>
         eb.or([
-          eb.and([eb("kind", "=", "extra"), eb("starts_at", "<=", `${to}T23:59:59.999Z`)]),
+          eb.and([
+            eb("kind", "in", ["extra", "day"]),
+            eb("starts_at", "<=", `${to}T23:59:59.999Z`),
+          ]),
           eb.and([eb("kind", "=", "weekly"), eb("from_date", "<=", to)]),
         ]),
       );

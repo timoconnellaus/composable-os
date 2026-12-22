@@ -484,6 +484,8 @@ export function runLabel(run: Pick<RunItem, "record" | "trigger">): string {
       return eventType ? `Sync · ${eventType}` : "Sync event";
     case "approvalDecided":
       return "Approval decided";
+    case "signal":
+      return "Something happened to a person";
     case "manual":
       return "Manual run";
     default:

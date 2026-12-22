@@ -23,7 +23,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import {
@@ -355,14 +355,13 @@ function ExtendDialog({
             The buyer pays the rest from their order link by the end of this day (UTC).
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={onSubmit} className="grid gap-4">
-          <Field className="grid gap-2">
+        <Form onSubmit={onSubmit} className="grid gap-4">
+          <Field need="required" missing="Add the date the balance is due" className="grid gap-2">
             <FieldLabel htmlFor="balance-due">Balance due</FieldLabel>
             <Input
               id="balance-due"
               name="due"
               type="date"
-              required
               defaultValue={order.balanceDueAt?.slice(0, 10)}
             />
           </Field>
@@ -375,7 +374,7 @@ function ExtendDialog({
               {extend.isPending ? "Saving…" : "Save"}
             </Button>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

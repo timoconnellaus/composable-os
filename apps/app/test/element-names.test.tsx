@@ -179,6 +179,9 @@ describe("the made-by-hand New dialog", () => {
     // A field the form does not ask is not drawn, so not named.
     expect(html).not.toContain("field:bookings.series.notes");
     expect(html).toContain('data-cos="action:x.bookings.seriesCreate"');
+    // Only an optional field is marked, after its label's words (ADR 1317).
+    expect(html).toMatch(/Coach\s*<span data-slot="field-optional"[^>]*>\(optional\)</);
+    expect(html).not.toContain(" *<");
   });
 
   it("asks weekly times as one named set of rows, in place of their three fields", () => {

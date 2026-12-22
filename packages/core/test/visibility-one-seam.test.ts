@@ -291,6 +291,11 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "operations/text.ts": [4, WHY.texts],
   "texts/history.ts": [3, WHY.texts],
   "texts/send.ts": [2, WHY.texts],
+  // Stage 103 (ADR 1370): the minute's step has no caller. It reads that a follow-up's person is
+  // live (nobody in the Trash is texted) and the first name a reply's task is titled with; and
+  // `followUp.start`, a pack's own code, that the person its card names is live.
+  "follow-ups/index.ts": [2, WHY.texts],
+  "operations/follow-up.ts": [1, WHY.texts],
   "inbox/index.ts": [2, WHY.inbox],
   // Stage 36 step 2 (ADR 0741): the host matches an inbound email's sender to the one Person who
   // holds the address, and finds the conversation a reply names. It answers no reader.
@@ -371,6 +376,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "records/links.ts": [10, WHY.part],
   // A publish's guard that its record is still in a state it may be published in (ADR 0810).
   "records/publish.ts": [2, WHY.write],
+  // A write's guard that its record is still in the state its rule read (the same shape as a
+  // publish's guard above).
+  "records/still-in-state.ts": [1, WHY.write],
   "records/tags.ts": [1, WHY.part],
   "retention.ts": [1, WHY.org],
   // Routine mail (ADR 0590): the host reads the record it is about, its order, its person and

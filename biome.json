@@ -85,6 +85,7 @@
         "packs/rostering/blocks/rostering-offers/**",
         "packs/rostering/blocks/rostering-my-availability/**",
         "packs/rostering/blocks/rostering-patterns/**",
+        "packs/rostering/blocks/rostering-hours/**",
         "packs/rostering/blocks/rostering-qualifications/**",
         "packs/rostering/blocks/rostering-away/**",
         "packs/rostering/blocks/rostering-pay/**",
@@ -116,6 +117,8 @@
         "packs/stockkeeping/blocks/stockkeeping-stock/**",
         "packs/stockkeeping/blocks/stockkeeping-stocktakes/**",
         "apps/screens/waiting/**",
+        "blocks/test/form-fields.dom.test.tsx",
+        "blocks/test/address-field.dom.test.tsx",
         "blocks/test/return-focus.dom.test.tsx"
       ],
       "linter": { "rules": { "correctness": { "noReactNativeRawText": "off" } } }

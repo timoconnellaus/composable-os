@@ -226,6 +226,37 @@ describe("the question schema", () => {
     expect(paths(result)).toEqual(["items.2.map", "items.3.map", "items.4.map"]);
   });
 
+  it("asks about offers by text once, always, with an answer, and never on an anonymous form", () => {
+    const offers = (extra: Record<string, unknown> = {}) =>
+      ({
+        kind: "yesNo",
+        key: "offers",
+        label: "Want offers by text?",
+        required: true,
+        offers: true,
+        ...extra,
+      }) as Questions["items"][number];
+    const pick: Questions["items"][number] = {
+      kind: "choice",
+      key: "pick",
+      label: "Pick",
+      options: ["a", "b"],
+    };
+    expect(paths(checkQuestions({ items: [offers()] }))).toEqual([]);
+    expect(paths(checkQuestions({ items: [offers({ required: false })] }))).toEqual([
+      "items.0.required",
+    ]);
+    expect(
+      paths(checkQuestions({ items: [pick, offers({ showIf: { question: "pick", is: "a" } })] })),
+    ).toEqual(["items.1.showIf"]);
+    expect(paths(checkQuestions({ items: [offers()] }, { anonymous: true }))).toEqual([
+      "items.0.offers",
+    ]);
+    expect(paths(checkQuestions({ items: [offers(), offers({ key: "again" })] }))).toEqual([
+      "items.1.offers",
+    ]);
+  });
+
   it("never requires a marketing consent line", () => {
     const value: Questions = {
       items: [

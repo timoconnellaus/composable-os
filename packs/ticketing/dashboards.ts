@@ -69,7 +69,7 @@ GROUP BY e.id, e.name ORDER BY tickets DESC LIMIT 20`,
       type: "line",
       title: "Sold by day",
       description: "Tickets sold per day in the period, by when the order was paid.",
-      sql: `SELECT to_char(o.paid_at, 'YYYY-MM-DD') AS day, sum(l.quantity) AS tickets
+      sql: `SELECT to_char(timezone(:zone, o.paid_at), 'YYYY-MM-DD') AS day, sum(l.quantity) AS tickets
 FROM rec_order_line l JOIN rec_order o ON o.id = l.order_id
   JOIN rec_x_ticketing_tickettype tt ON tt.id = l.record_id
   JOIN rec_x_ticketing_event e ON e.id = tt.event

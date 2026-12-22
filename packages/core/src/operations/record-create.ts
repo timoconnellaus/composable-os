@@ -201,7 +201,7 @@ export async function createRecord(
   ctx.write(...searchDoc(object.name, id, title == null ? null : String(title)));
   ctx.write(...(await redirectWrites(ctx, object, id, null, valuesOf(prepared))));
   // A new series is due now; a new closure cancels what it covers (ADR 0500).
-  seriesCreated(ctx, object, id);
+  seriesCreated(ctx, object, id, valuesOf(prepared));
   await closureWritten(ctx, object, null, valuesOf(prepared), options.recurringConfirm);
   const assigned = assignment
     ? recordAssignment(ctx, object, id, assignment, {

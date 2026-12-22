@@ -159,7 +159,15 @@ export const FIELD_FORMATS = [
   // postcode against the country's format where it is known.
   "region",
   "postcode",
+  // The first line of a street address (ADR 1690): a text field drawn as the one address field,
+  // with the fields `addressFields` names as its other parts. Nothing more is checked: each part
+  // keeps its own type and format.
+  "address",
 ] as const;
+
+/** The other parts of an address, by the field of the same object that holds each (ADR 1690). */
+export const ADDRESS_PARTS = ["line2", "city", "region", "postalCode", "country"] as const;
+export type AddressPart = (typeof ADDRESS_PARTS)[number];
 export type FieldFormat = (typeof FIELD_FORMATS)[number];
 const FORMAT_TYPES: Record<FieldFormat, readonly FieldTypeName[]> = {
   // A text field holds it as `HH:MM` (a recurring rule's start time, COS-61), checked by the host.
@@ -171,6 +179,7 @@ const FORMAT_TYPES: Record<FieldFormat, readonly FieldTypeName[]> = {
   reason: ["text"],
   region: ["text"],
   postcode: ["text"],
+  address: ["text"],
 };
 
 export const fieldManifestSchema = z.object({
@@ -212,6 +221,18 @@ export const fieldManifestSchema = z.object({
   refersTo: z.array(z.string().max(80)).min(1).max(10).optional(),
   // A `region` or `postcode` format: the `country` field of the same object it is of.
   countryField: z.string().max(40).optional(),
+  // An `address` format: the fields of the same object that hold the address's other parts
+  // (ADR 1690). A part it leaves out is not asked for.
+  addressFields: z
+    .object({
+      line2: z.string().max(40).optional(),
+      city: z.string().max(40).optional(),
+      region: z.string().max(40).optional(),
+      postalCode: z.string().max(40).optional(),
+      country: z.string().max(40).optional(),
+    })
+    .strict()
+    .optional(),
   // A datetime field: the `timezone` field of the same object its times are in (ADR 0460, amended
   // 2026-12-08), for an object with two or more. With one, its datetimes are in it.
   zoneField: z.string().max(40).optional(),
@@ -272,12 +293,14 @@ export const PUBLISHED_FIELD_NAMES = [
 ] as const;
 
 // One condition of `when` (ADRs 0438 and 0689): a state of the record, or of the one `via` points
-// to; or `via` alone, that the record it points to is public. Which shapes hold is checked below.
+// to; or `via` alone, that the record it points to is public; or a tick box of the record with
+// `is` (false: not ticked, empty included). Which shapes hold is checked below.
 const readConditionSchema = z
   .object({
     via: z.string().max(40).optional(),
     field: z.string().max(40).optional(),
     in: z.array(z.string().max(100)).min(1).max(20).optional(),
+    is: z.boolean().optional(),
   })
   .strict();
 
@@ -913,6 +936,8 @@ export const screenManifestSchema = z
       .optional(),
     opens: z.array(z.string().max(80)).max(10).default([]),
     writes: z.array(z.string().max(81)).max(10).optional(),
+    // Other packs whose hooks the screen is given (ADR 1385).
+    uses: z.array(z.string().max(30)).max(5).optional(),
     record: z
       .object({
         object: z.string().min(1).max(81),
@@ -1445,6 +1470,7 @@ export function toManifest(extension: Extension): ExtensionManifest {
                   : {}),
                 opens: [...(screen.opens ?? [])],
                 ...(screen.writes?.length ? { writes: [...screen.writes] } : {}),
+                ...(screen.uses?.length ? { uses: [...screen.uses] } : {}),
                 ...(screen.page ? { page: { object: screen.page.object } } : {}),
                 ...(screen.record
                   ? {
@@ -1831,6 +1857,14 @@ export function screenIssues(m: ExtensionManifest): { path: string; message: str
       if (local === null || !Object.hasOwn(m.objects, local)) {
         add(`${path}.writes.${i}`, `"${object}" must be an object of this pack (${m.id}.<object>)`);
       }
+    });
+    const used = new Set<string>();
+    (screen.uses ?? []).forEach((pack, i) => {
+      const at = `${path}.uses.${i}`;
+      if (!EXTENSION_ID_RE.test(pack)) add(at, `"${pack}" is not a pack's id`);
+      else if (pack === m.id) add(at, "A screen is always given its own pack's hooks");
+      else if (used.has(pack)) add(at, `"${pack}" is named twice`);
+      used.add(pack);
     });
     if (screen.width === undefined) {
       add(
@@ -2515,6 +2549,25 @@ function validateWhole(
           );
         }
       }
+      if ((field.format === "address") !== (field.addressFields !== undefined)) {
+        contract(
+          `${path}.addressFields`,
+          "An address format names the fields that hold its other parts (addressFields), and only it does",
+        );
+      } else if (field.addressFields) {
+        for (const [part, other] of Object.entries(field.addressFields)) {
+          const of = Object.hasOwn(fields, other) ? fields[other] : undefined;
+          const fits =
+            other !== name &&
+            (of?.type === "text" || (part === "country" && of?.type === "country"));
+          if (!fits) {
+            contract(
+              `${path}.addressFields.${part}`,
+              `"${other}" is not a ${part === "country" ? "country or text" : "text"} field of this object`,
+            );
+          }
+        }
+      }
       if (field.zoneField !== undefined) {
         const zone = Object.hasOwn(fields, field.zoneField) ? fields[field.zoneField] : undefined;
         if (field.type !== "datetime") {
@@ -2801,6 +2854,14 @@ function validateWhole(
       const at = list ? `${path}.when.${i}` : `${path}.when`;
       let target = object;
       let targetName = name;
+      if (when.is !== undefined) {
+        // A tick box of the record itself: ticked, or not (empty included).
+        const box = when.field === undefined ? undefined : object.fields[when.field];
+        if (when.via !== undefined || when.in !== undefined || box?.type !== "boolean") {
+          contract(at, `${key}.when.is names a boolean field of ${name}, with no via and no in`);
+        }
+        return;
+      }
       if (when.via !== undefined) {
         const via = object.fields[when.via];
         const local =

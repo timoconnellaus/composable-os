@@ -3,6 +3,7 @@
 
 import type { CrmDb, ReviewSource } from "@composable-os/db";
 import type { Compilable, CompiledQuery } from "kysely";
+import type { AddressLookup } from "../addresses/lookup.ts";
 import type { AiEnv } from "../ai/client.ts";
 import type { VectorStore } from "../ai/vectors.ts";
 import type { AgentJobHost } from "../assistant/agent-jobs.ts";
@@ -211,6 +212,11 @@ export interface InvocationContext {
    */
   intake?: IntakeRuntime;
   /**
+   * The host's address lookup (ADR 1690), built by the adapter from an env-only key: given only to
+   * the `address.*` operations' handlers. Absent: every address is typed by hand.
+   */
+  addresses?: AddressLookup;
+  /**
    * Set on an agent's calls (ADR 0344): what its grant allows, checked on every call. Passed by the
    * AgentJob object, never by a model. Not inherited when nested, which is why operations that run
    * others can never be granted (grants.ts).
@@ -367,6 +373,11 @@ export interface OutsideInvocationContext {
    * Turnstile secret: given only to the `intake.*` operations' handlers.
    */
   intake?: IntakeRuntime;
+  /**
+   * The host's address lookup (ADR 1690), built by the adapter from an env-only key: given only to
+   * the `address.*` operations' handlers. Absent: every address is typed by hand.
+   */
+  addresses?: AddressLookup;
   /** Never set: these make a context a staff one. */
   user?: undefined;
   actor?: undefined;

@@ -499,6 +499,16 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
         message: `A runtime extension cannot ask for or record a customer's acceptance (${operation}). ${why}`,
       });
     }
+    // Which card reached which step lines up texts nobody presses Send on (stage 103, ADR
+    // 1370): only reviewed pack code says so.
+    if (operation === "followUp.start" || operation === "followUp.stop") {
+      issues.push({
+        stage: "contract",
+        code: "outside_audience",
+        path: `permissions.operations.${i}`,
+        message: `A runtime extension cannot start or stop follow-ups (${operation}). ${why}`,
+      });
+    }
     // A health mark is health information (stage 44, ADR 0643): only reviewed pack code asks.
     if (operation === "agreement.listHealthNotes") {
       issues.push({

@@ -74,6 +74,9 @@ describe("a lesson", () => {
       kind: "video",
       duration: 8,
       preview: false,
+      // The line under its title and the session to try, both written for sale (stage 101).
+      about: null,
+      sample: [],
     });
   });
 
@@ -331,7 +334,16 @@ describe("the course page for a student", () => {
     expect(out.lessons).toBe(5);
     expect(out.sections.map((s) => s.key)).toEqual(["start", "train"]);
     for (const l of out.sections.flatMap((s) => s.lessons)) {
-      expect(Object.keys(l).sort()).toEqual(["duration", "key", "kind", "preview", "title"]);
+      // Its "about" line and sample session are written for the sale page (stage 101), not its material.
+      expect(Object.keys(l).sort()).toEqual([
+        "about",
+        "duration",
+        "key",
+        "kind",
+        "preview",
+        "sample",
+        "title",
+      ]);
     }
     // A visitor is asked nothing about access or progress.
     expect(called(host)).toEqual(["public.list"]);

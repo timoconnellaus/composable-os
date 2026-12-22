@@ -17,7 +17,7 @@ import { type FormEvent, useId, useState } from "react";
 import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Conversation } from "../ui-conversation/conversation.tsx";
-import { Field, FieldError, FieldLabel, FieldNeed } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemButton } from "../ui-item/item.tsx";
 import { MessageWriter, type WriterDetail } from "../ui-message-writer/message-writer.tsx";
@@ -159,7 +159,6 @@ function SavedTextForm({
 
   const filled = fillTextDetails(words, details).trim();
   const count = measureText(filled);
-  const missing = [!name.trim() && "a name", !words.trim() && "the message"].filter(Boolean);
   const busy = save.isPending || remove.isPending || restore.isPending;
 
   async function run(what: () => Promise<string | null>) {
@@ -173,7 +172,7 @@ function SavedTextForm({
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (missing.length || count.texts > TEXTS_MOST) return;
+    if (count.texts > TEXTS_MOST) return;
     void run(async () => {
       const made = await save.mutateAsync({
         ...(saved ? { id: saved.id, version: saved.version } : {}),
@@ -186,11 +185,9 @@ function SavedTextForm({
   }
 
   return (
-    <form className="grid content-start gap-4" onSubmit={onSubmit}>
-      <Field>
-        <FieldLabel htmlFor={nameId}>
-          Name <FieldNeed need="required" />
-        </FieldLabel>
+    <Form className="grid content-start gap-4" onSubmit={onSubmit}>
+      <Field need="required" missing="Add a name">
+        <FieldLabel htmlFor={nameId}>Name</FieldLabel>
         <Input
           id={nameId}
           value={name}
@@ -198,10 +195,8 @@ function SavedTextForm({
           onChange={(event) => setName(event.target.value)}
         />
       </Field>
-      <Field>
-        <FieldLabel htmlFor={wordsId}>
-          Message <FieldNeed need="required" />
-        </FieldLabel>
+      <Field need="required" missing="Write the message" empty={!words.trim()}>
+        <FieldLabel htmlFor={wordsId}>Message</FieldLabel>
         <MessageWriter
           alone
           fieldId={wordsId}
@@ -217,9 +212,7 @@ function SavedTextForm({
       </Field>
       {moments.length > 0 && (
         <Field>
-          <FieldLabel>
-            Written ready when <FieldNeed need="optional" />
-          </FieldLabel>
+          <FieldLabel>Written ready when</FieldLabel>
           <Select value={moment} onValueChange={setMoment}>
             <SelectTrigger>
               <SelectValue />
@@ -276,17 +269,15 @@ function SavedTextForm({
             Remove
           </Button>
         )}
-        <span className="ml-auto text-muted-foreground text-xs">
-          {missing.length > 0 && `Add ${missing.join(" and ")} to save.`}
-        </span>
         <Button
           type="submit"
           size="sm"
-          disabled={busy || missing.length > 0 || count.texts > TEXTS_MOST}
+          className="ml-auto"
+          disabled={busy || count.texts > TEXTS_MOST}
         >
           Save
         </Button>
       </div>
-    </form>
+    </Form>
   );
 }

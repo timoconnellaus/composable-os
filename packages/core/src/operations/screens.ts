@@ -27,7 +27,7 @@ import { toolOperation } from "../extensions/tools.ts";
 import { type AnyOperation, defineOperation } from "../operation.ts";
 import { loadStaffRights, personMayCall, type StaffRights } from "../pack-roles.ts";
 import type { Role } from "../principals.ts";
-import { inProductWords } from "../product.ts";
+import { currentProduct, inProductWords } from "../product.ts";
 import { agreementDeskFind, agreementDeskStart } from "./agreement-desk.ts";
 import { recordCreate, recordUpdate } from "./record.ts";
 
@@ -119,9 +119,14 @@ export const screensMine = defineOperation({
     "one's pack, key, label, the place it is suggested for, whether it is suggested as a part " +
     "of Today's page, its route, the object whose " +
     "record page shows it as a tab, and the object whose records it is the page of. A screen is " +
-    "listed only when the person could call every tool that gates it. Empty for anyone but a person. Read-only.",
+    "listed only when the person could call every tool that gates it. With them, the product's " +
+    "own words for what packs name neutrally (`words`, by `<pack>.<key>`), which a pack's screen " +
+    "is given. Empty for anyone but a person. Read-only.",
   input: z.object({}),
-  output: z.object({ screens: z.array(screenOut) }),
+  output: z.object({
+    screens: z.array(screenOut),
+    words: z.record(z.string(), z.string()).default({}),
+  }),
   permission: "records:read",
   risk: "read",
   // For the admin only: an MCP client is a non-human caller, which gets no screens anyway.
@@ -129,7 +134,9 @@ export const screensMine = defineOperation({
   async handler(_input, ctx) {
     // Screens are for people (ADR 0660): an assistant, MCP client, automation or extension code
     // has the tools themselves, and no screen.
-    if (ctx.actor !== "human" || ctx.principal.kind !== "staff" || !built) return { screens: [] };
+    if (ctx.actor !== "human" || ctx.principal.kind !== "staff" || !built) {
+      return { screens: [], words: {} };
+    }
     const [rights, rows] = await Promise.all([
       loadStaffRights(ctx.db, ctx.user.id),
       ctx.db
@@ -140,7 +147,8 @@ export const screensMine = defineOperation({
         .orderBy("id")
         .execute(),
     ]);
-    return { screens: myScreens(ctx.user, rights, rows) };
+    // The product's words (ADR 0980 decision 5): code, no statement.
+    return { screens: myScreens(ctx.user, rights, rows), words: { ...currentProduct()?.words } };
   },
 });
 
@@ -154,6 +162,8 @@ export function myScreens(
   rows: readonly { id: string; manifest: string }[],
 ): MyScreen[] {
   if (!built) return [];
+  // A screen that reads other packs (`uses`, ADR 1385) is listed only where each is installed.
+  const installed = new Set(rows.map((row) => row.id));
   const screens: MyScreen[] = [];
   for (const [key, screen] of Object.entries(CORE_SCREENS)) {
     const ops = screen.opens.map((name) => coreOperationNamed(name));
@@ -182,6 +192,7 @@ export function myScreens(
       const manifest = inProductWords(stored);
       for (const [key, screen] of Object.entries(manifest.screens ?? {})) {
         if (!mayOpenScreen(manifest, screen, user, rights)) continue;
+        if (!(screen.uses ?? []).every((pack) => installed.has(pack))) continue;
         theirs.push({
           pack: row.id,
           key,

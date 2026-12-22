@@ -528,6 +528,73 @@ describe("visits and their crew (AC 2, 3, 4)", () => {
     expect(again).toMatchObject({ visitId: booked.visitId, existing: true });
   });
 
+  it("whole days with a clash on the second day book no day; without it, a visit a day under one span", async () => {
+    const busy = await newJob("Busy second day");
+    await newVisit(busy.jobId, 21, 1, [crewC]);
+    const job = await newJob("A week on one site");
+    const input = {
+      jobId: job.jobId,
+      visitTypeId: visitType,
+      days: [
+        { starts: at(20, 0), ends: at(20, 8) },
+        { starts: at(21, 0), ends: at(21, 8) },
+      ],
+      crew: [{ staffId: crewC.id }],
+      requestId: unique("req-days-"),
+    };
+    const refused = await refusal(run("x.jobs.bookDays", input, staff(member)));
+    expect(refused.code, refused.message).toBe("conflict");
+    const live = () =>
+      rawSql.all<{ n: number }>(
+        "SELECT count(*) AS n FROM rec_x_jobs_visit v WHERE v.job = ? AND v.state = 'booked'",
+        job.jobId,
+      );
+    expect(Number((await live())[0]?.n)).toBe(0);
+    // Sent again with someone free on both days: two whole days, one span, and once only.
+    const free = { ...input, crew: [{ staffId: crewA.id }] };
+    const booked = await run<{ span: string; existing: boolean; visits: { visitId: string }[] }>(
+      "x.jobs.bookDays",
+      free,
+      staff(member),
+    );
+    expect(booked.existing).toBe(false);
+    expect(booked.visits).toHaveLength(2);
+    for (const { visitId } of booked.visits) {
+      expect((await get(VISIT, visitId)).values).toMatchObject({
+        wholeDay: true,
+        span: booked.span,
+      });
+    }
+    const again = await run<{ existing: boolean; visits: { visitId: string }[] }>(
+      "x.jobs.bookDays",
+      free,
+      staff(member),
+    );
+    expect(again.existing).toBe(true);
+    expect(again.visits.map((v) => v.visitId)).toEqual(booked.visits.map((v) => v.visitId));
+    expect(Number((await live())[0]?.n)).toBe(2);
+  });
+
+  it("what is still to book: a job with no visit, and a booked visit nobody is on", async () => {
+    type ToArrange = {
+      toMove: { visitId: string }[];
+      toArrange: { jobId: string; missed: boolean }[];
+    };
+    const list = () => run<ToArrange>("x.jobs.visitsToArrange", {}, staff(member));
+    const job = await newJob("Nothing booked yet");
+    expect((await list()).toArrange.map((j) => j.jobId)).toContain(job.jobId);
+    // Booked with nobody on it: the job leaves the first list and its visit is in the second.
+    const visit = await newVisit(job.jobId, 33, 1);
+    let now = await list();
+    expect(now.toArrange.map((j) => j.jobId)).not.toContain(job.jobId);
+    expect(now.toMove.map((v) => v.visitId)).toContain(visit.visitId);
+    await run("x.jobs.assignCrew", { visitId: visit.visitId, staffId: crewA.id }, staff(member));
+    now = await list();
+    expect(now.toMove.map((v) => v.visitId)).not.toContain(visit.visitId);
+    // A crew account does not schedule.
+    expect((await refusal(run("x.jobs.visitsToArrange", {}, staff(crewD)))).code).toBe("forbidden");
+  });
+
   it("two people putting one person on two overlapping visits at once: exactly one succeeds", async () => {
     const one = await newVisit((await newJob("Race one")).jobId, 5, 1);
     const two = await newVisit((await newJob("Race two")).jobId, 5, 2);
@@ -790,6 +857,32 @@ describe("the crew's reach (AC 6)", () => {
       );
       expect(refused.inner ?? refused.code, name).toBe("not_found");
     }
+  });
+
+  it("a work order is made with its job, once, and a crew account cannot read it", async () => {
+    const org = await run<{ id: string }>(
+      "organisation.create",
+      { name: unique("River Realty ") },
+      staff(admin),
+    );
+    const input = {
+      organisationId: org.id,
+      order: { number: "WO-20418", spendingLimit: 500 },
+      requestId: unique("req-order-"),
+    };
+    const job = await newJob("Leaking tap, unit 3", input);
+    const again = await newJob("Leaking tap, unit 3", input);
+    const orders = await rawSql.all<{ id: string; number: string }>(
+      "SELECT id, number FROM rec_x_jobs_order WHERE job = ?",
+      job.jobId,
+    );
+    expect(orders).toHaveLength(1);
+    expect(orders[0]?.number).toBe("WO-20418");
+    expect(again).toMatchObject({ jobId: job.jobId, orderId: orders[0]?.id, existing: true });
+    const refused = await refusal(
+      run("record.list", { object: "jobs.order", limit: 5 }, staff(crewD)),
+    );
+    expect(["forbidden", "not_found"]).toContain(refused.inner ?? refused.code);
   });
 
   it("marks its own visit on the way, on site and done; another's is not found; the assistant cannot", async () => {

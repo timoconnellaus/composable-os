@@ -77,7 +77,12 @@ export type SignageOperations = {
   "screen.list": {
     kind: "query";
     input: Record<string, never>;
-    output: { screens: ScreenRow[]; views: ViewSummary[] };
+    output: {
+      screens: ScreenRow[];
+      views: ViewSummary[];
+      /** The host's time as it answered (a host from before it said so leaves it out). */
+      now?: string;
+    };
   };
   "screen.show": {
     kind: "mutation";

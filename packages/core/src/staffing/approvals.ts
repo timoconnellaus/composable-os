@@ -32,6 +32,7 @@ export function touchesRoster(operation: string, input: unknown): boolean {
     case "record.create":
     case "record.update":
     case "recurring.change":
+    case "recurring.split":
       return isValues(input.values) && setsRosterFields(object, input.values);
     case "record.createMany":
     case "record.import": {
@@ -128,6 +129,7 @@ export function checklistOverseenCall(operation: string, input: unknown): string
     case "record.create":
     case "record.update":
     case "recurring.change":
+    case "recurring.split":
       return isValues(input.values) ? [...new Set(touched(input.values))] : [];
     case "record.createMany":
     case "record.import": {

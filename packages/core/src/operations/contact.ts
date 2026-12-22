@@ -30,7 +30,10 @@ import {
   choiceHistory,
   choiceKey,
   choicesInForce,
+  contactDecision,
   isPurposeScope,
+  OFFERS_HOW_WORDS,
+  offersAnswers,
   readStopToken,
   STOP_HOWS,
   valueProblem,
@@ -512,7 +515,96 @@ export const contactForPerson = defineOperation({
   },
 });
 
+export const contactOffers = defineOperation({
+  name: "contact.offers",
+  description:
+    "Each person's answer to offers by text (the register's news and offers by text): yes, no " +
+    "or not asked (which counts as no), with where it came from, when, who recorded it and the " +
+    "words shown. With `stops`, also whether the person's number asked for no texts at all " +
+    "(a STOP), for up to 20 people. For people only. Read-only.",
+  input: z
+    .object({
+      personIds: z.array(z.string().min(1).max(64)).min(1).max(200),
+      stops: z.boolean().default(false),
+    })
+    .strict(),
+  output: z.object({
+    items: z.array(
+      z.object({
+        personId: z.string(),
+        answer: z.enum(["yes", "no"]).nullable(),
+        how: z.enum(CHOICE_HOWS).nullable(),
+        from: z.string().nullable().describe("Where it came from, in words"),
+        at: z.string().nullable(),
+        wording: z.string().nullable(),
+        stopped: z.boolean().describe("Their number asked for no texts (only with `stops`)"),
+      }),
+    ),
+  }),
+  permission: "records:read",
+  risk: "read",
+  // A person's choices are for people (ADR 0678).
+  actors: ["human"],
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    if (input.stops && input.personIds.length > 20) {
+      throw new ValidationError("Ask about stops for at most 20 people", { field: "personIds" });
+    }
+    const seen = await ctx.db
+      .selectFrom(visibleSource(ctx, "person"))
+      .select("id")
+      .where("id", "in", input.personIds)
+      .execute();
+    const ids = seen.map((row) => String(row.id));
+    const answers = await offersAnswers(ctx.db, ids);
+    const staffIds = [
+      ...new Set(
+        answers
+          .filter((a) => a.byId && (a.how === "staff_on_request" || a.how === "staff_from_paper"))
+          .map((a) => a.byId as string),
+      ),
+    ];
+    const staff = staffIds.length
+      ? await ctx.db
+          .selectFrom("core_user")
+          .select(["id", "name"])
+          .where("id", "in", staffIds)
+          .execute()
+      : [];
+    const names = new Map(staff.map((u) => [u.id, u.name]));
+    const items = [];
+    for (const a of answers) {
+      let stopped = false;
+      if (input.stops) {
+        const decided = await contactDecision(ctx.db, {
+          person: a.personId,
+          channel: "text",
+          purpose: "follow_up",
+          at: ctx.now,
+        });
+        stopped = !decided.send && decided.reason === "suppressed";
+      }
+      const by = a.byId ? names.get(a.byId) : null;
+      items.push({
+        personId: a.personId,
+        answer: a.answer,
+        how: a.how,
+        from: a.how
+          ? a.how === "staff_on_request" && by
+            ? `Asked by ${by}`
+            : OFFERS_HOW_WORDS[a.how]
+          : null,
+        at: a.at,
+        wording: a.wording,
+        stopped,
+      });
+    }
+    return { items };
+  },
+});
+
 export const contactOperations = [
+  contactOffers,
   contactStop,
   meContactChoices,
   meContactSetChoices,

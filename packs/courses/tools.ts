@@ -8,9 +8,16 @@
 // A lesson's video plays with a token only `media.play` makes, in the host: `lesson` names the
 // video and where it is shown, and the app asks `media.play` for it (ADR 0478: the signing key
 // stays in cos-app).
-import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
+import {
+  businessZone,
+  defineTool,
+  type ExtensionContext,
+  OpsCallError,
+  z,
+} from "@composable-os/sdk";
 import { WEEK } from "./dashboards.ts";
 import {
+  allLessons,
   asOutline,
   completion,
   findLesson,
@@ -19,6 +26,7 @@ import {
   lessonVideo,
   nextLesson,
   type Outline,
+  sessionPrograms,
   watchedToEnd,
 } from "./outline.ts";
 
@@ -30,6 +38,7 @@ export const PROGRESS = "courses.progress";
 export const PLAN = "courses.plan";
 const PROGRAM = "programs.program";
 const SESSION = "programs.session";
+const REVIEW = "courses.review";
 
 export interface RecordShape {
   id: string;
@@ -98,6 +107,10 @@ const lessonSummary = z.object({
   kind: z.enum(LESSON_KINDS),
   duration: z.number().nullable(),
   preview: z.boolean(),
+  about: z.string().nullable().describe("A line under the title: a session's exercises"),
+  sample: z
+    .array(z.string())
+    .describe("A session to try before buying: an exercise and its sets to a line; else empty"),
 });
 
 const courseCard = z.object({
@@ -130,12 +143,56 @@ function card(record: RecordShape) {
   };
 }
 
+const reviewOut = z.object({
+  id: z.string(),
+  by: z.string().describe("The first name it is shown under"),
+  stars: z.number(),
+  words: z.string().nullable(),
+});
+
+/** The sales page's words (stage 101), and a program's length read from its session lessons. */
+/**
+ * Whether a course is bought on its own now, to draw its page by. The host decides the sale
+ * itself (its price and sale window); this only says what the page offers.
+ */
+function onSaleNow(v: Record<string, unknown>): boolean {
+  const now = new Date().toISOString();
+  const from = typeof v.onSaleFrom === "string" ? v.onSaleFrom : null;
+  const until = typeof v.onSaleUntil === "string" ? v.onSaleUntil : null;
+  return (num(v.price) ?? 0) > 0 && (!from || from <= now) && (!until || until >= now);
+}
+
+function saleOf(v: Record<string, unknown>, outline: Outline) {
+  const sessions = allLessons(outline).filter((l) => l.kind === "session");
+  const weeks = new Set(sessions.map((l) => (l.kind === "session" ? l.week : undefined)));
+  weeks.delete(undefined);
+  const perWeek = weeks.size ? Math.round(sessions.length / weeks.size) : null;
+  return {
+    whoFor: text(v.whoFor),
+    byTheEnd: (text(v.byTheEnd) ?? "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean),
+    equipment: text(v.equipment),
+    minutes: num(v.minutes),
+    coachName: text(v.coachName),
+    coachAbout: text(v.coachAbout),
+    weeks: weeks.size || null,
+    sessionsPerWeek: perWeek,
+  };
+}
+
 /** What everyone who may read the course reads of a lesson (`lessonSummary`). */
 const summaryOfLesson = (l: Lesson): z.infer<typeof lessonSummary> => ({
   key: l.key,
   title: l.title,
   kind: l.kind,
   duration: l.duration ?? null,
+  about: l.about ?? null,
+  sample: (l.sample ?? "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean),
   preview: l.preview === true,
 });
 
@@ -372,6 +429,24 @@ export const course = defineTool({
     sections: z.array(
       z.object({ key: z.string(), title: z.string(), lessons: z.array(lessonSummary) }),
     ),
+    forSale: z
+      .boolean()
+      .describe("Whether it is bought on its own now; false: only a membership or plan gives it"),
+    sale: z
+      .object({
+        whoFor: z.string().nullable(),
+        byTheEnd: z.array(z.string()).describe("What they can do by the end, a line each"),
+        equipment: z.string().nullable(),
+        minutes: z.number().nullable().describe("Minutes a session"),
+        coachName: z.string().nullable(),
+        coachAbout: z.string().nullable(),
+        weeks: z.number().nullable().describe("A program's length, where its lessons are sessions"),
+        sessionsPerWeek: z.number().nullable(),
+      })
+      .describe("Its sales page's words, each empty until the business writes it"),
+    reviews: z
+      .array(reviewOut)
+      .describe("Members' reviews, newest first: empty unless the business shows them"),
     currency,
     holds: z.boolean().describe("The caller holds access: show open, not buy"),
     done: z.array(z.string()).describe("The lesson keys the caller has done"),
@@ -395,10 +470,166 @@ export const course = defineTool({
       description: record.values.description ?? null,
       sections: summaryOf(outline),
       currency: page.currency ?? null,
+      forSale: onSaleNow(record.values),
+      sale: saleOf(record.values, outline),
+      reviews: record.values.showReviews === true ? await shownReviews(ctx, record.id) : [],
       holds,
       done: [...done],
       complete: completion(outline, done).complete,
     };
+  },
+});
+
+// --- Reviews (stage 101, ADR 1360) ---------------------------------------------------------------
+
+/** The share of a course a member has done before they may review it. */
+export const REVIEW_AFTER = 1 / 3;
+
+async function shownReviews(ctx: ExtensionContext, courseId: string) {
+  // Only what a person at the business published, as it was published (ADR 0810), newest first.
+  const page = await ctx.ops.call<ListShape>("content.list", {
+    object: REVIEW,
+    filter: { field: "course", op: "eq", value: courseId },
+    limit: 50,
+  });
+  return page.items.map((r) => ({
+    id: r.id,
+    by: text(r.values.by) ?? "",
+    stars: Math.max(1, Math.min(5, num(r.values.stars) ?? 5)),
+    words: text(r.values.words),
+  }));
+}
+
+/** How much of a course the caller has done: its lessons, and its sessions done in Programs. */
+async function doneShare(ctx: ExtensionContext, courseId: string, outline: Outline) {
+  const done = doneKeys(await progressRows(ctx, courseId));
+  const sessions = allLessons(outline).filter((l) => l.kind === "session");
+  for (const program of sessionPrograms(outline)) {
+    const page = await ctx.ops.call<ListShape>("my.list", {
+      object: SESSION,
+      filter: {
+        and: [
+          { field: "program", op: "eq", value: program },
+          { field: "state", op: "eq", value: "done" },
+        ],
+      },
+      limit: 200,
+    });
+    for (const row of page.items) {
+      const lesson = sessions.find(
+        (l) =>
+          l.kind === "session" &&
+          l.program === program &&
+          l.week === num(row.values.week) &&
+          l.session === num(row.values.position),
+      );
+      if (lesson) done.add(lesson.key);
+    }
+  }
+  const counted = completion(outline, done);
+  return counted.counted ? counted.done / counted.counted : 0;
+}
+
+export const reviews = defineTool({
+  description:
+    "For a signed-in customer: whether they may review a published course (they hold it, have " +
+    "done a third of it and have not reviewed it), and their own review if they wrote one, " +
+    "with whether the business shows it yet. The reviews everyone reads come with " +
+    "x.courses.course. Read-only.",
+  input: z.object({ courseId: id }),
+  output: z.object({
+    mayWrite: z.boolean(),
+    mine: reviewOut
+      .extend({ shown: z.boolean().describe("Published by the business, so everyone reads it") })
+      .nullable(),
+  }),
+  risk: "read",
+  audiences: ["customer"],
+  async handler(input, ctx) {
+    const own = await ctx.ops.call<ListShape>("my.list", {
+      object: REVIEW,
+      filter: { field: "course", op: "eq", value: input.courseId },
+      limit: 1,
+    });
+    const r = own.items[0];
+    if (r) {
+      const shown = await shownReviews(ctx, input.courseId);
+      return {
+        mayWrite: false,
+        mine: {
+          id: r.id,
+          by: text(r.values.by) ?? "",
+          stars: num(r.values.stars) ?? 5,
+          words: text(r.values.words),
+          shown: shown.some((x) => x.id === r.id),
+        },
+      };
+    }
+    if (!(await held(ctx, [input.courseId])).has(input.courseId)) {
+      return { mayWrite: false, mine: null };
+    }
+    const record = await ctx.ops.call<RecordShape>("my.get", {
+      object: COURSE,
+      id: input.courseId,
+    });
+    const share = await doneShare(ctx, input.courseId, asOutline(record.values.outline));
+    return { mayWrite: share >= REVIEW_AFTER, mine: null };
+  },
+});
+
+export const reviewWrite = defineTool({
+  description:
+    "Write the signed-in customer's review of a course: 1 to 5 stars and, if they like, a few " +
+    "words, shown under their first name. Only someone who holds the course and has done a " +
+    "third of it, once: a second is refused. Everyone reads it once a person at the business " +
+    "publishes it, as it was written. Returns the review.",
+  input: z.object({
+    courseId: id,
+    stars: z.number().int().min(1).max(5),
+    words: z.string().trim().max(1000).optional(),
+  }),
+  output: reviewOut,
+  risk: "write",
+  audiences: ["customer"],
+  customerFields: { [REVIEW]: ["by", "course", "stars", "words"] },
+  async handler(input, ctx) {
+    if (!(await held(ctx, [input.courseId])).has(input.courseId)) {
+      throw notFound(COURSE, input.courseId);
+    }
+    const own = await ctx.ops.call<ListShape>("my.list", {
+      object: REVIEW,
+      filter: { field: "course", op: "eq", value: input.courseId },
+      limit: 1,
+    });
+    if (own.items.length) {
+      throw new OpsCallError("conflict", "You have already reviewed this");
+    }
+    const record = await ctx.ops.call<RecordShape>("my.get", {
+      object: COURSE,
+      id: input.courseId,
+    });
+    const share = await doneShare(ctx, input.courseId, asOutline(record.values.outline));
+    if (share < REVIEW_AFTER) {
+      throw new OpsCallError("forbidden", "You can review this once you have done a third of it");
+    }
+    const me = await ctx.ops.call<{ givenName?: string | null; displayName?: string | null }>(
+      "me.get",
+      {},
+    );
+    const by = (text(me.givenName) ?? text(me.displayName)?.split(/\s+/)[0] ?? "A member").slice(
+      0,
+      80,
+    );
+    const made = await ctx.ops.call<RecordShape>("my.create", {
+      object: REVIEW,
+      values: {
+        by,
+        course: input.courseId,
+        stars: input.stars,
+        ...(input.words ? { words: input.words } : {}),
+      },
+    });
+    return { id: made.id, by, stars: input.stars, words: input.words ?? null };
   },
 });
 
@@ -827,7 +1058,8 @@ export const endEnrolment = defineTool({
 export const stats = defineTool({
   description:
     "For staff: enrolments by course (active, ended, void), how many students completed it " +
-    "(every lesson that counts done), and lessons marked done by week. All courses, or one. " +
+    "(every lesson that counts done), and lessons marked done by week, each week the Monday it " +
+    "starts on in the business's time zone. All courses, or one. " +
     "Read-only.",
   input: z.object({ courseId: id.optional() }),
   output: z.object({
@@ -857,13 +1089,15 @@ export const stats = defineTool({
 FROM rec_x_courses_course c ${only} ORDER BY c.title, c.id`,
       params,
     });
+    // The statement runs in UTC: a week is the business's, from the organisation's time zone.
+    const zone = await businessZone(ctx);
     const weeks = await ctx.ops.call<{ rows: Record<string, unknown>[] }>("query.sql", {
-      sql: `SELECT ${WEEK("p.done_at")} AS week,
+      sql: `SELECT ${WEEK("p.done_at", "?")} AS week,
   count(*) AS done
 FROM rec_x_courses_progress p WHERE p.state = 'done' AND p.done_at IS NOT NULL
 ${input.courseId ? "AND p.course = ?" : ""}
 GROUP BY week ORDER BY week`,
-      params,
+      params: [zone, ...params],
     });
     return {
       courses: rows.rows.map((r) => ({

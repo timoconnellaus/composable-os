@@ -55,6 +55,7 @@ const ROSTERERS_SCREENS = [
   "timeOff",
   "settings",
   "checklists",
+  "hours",
 ];
 
 describe("who sees which screen", () => {
@@ -153,8 +154,14 @@ describe("who sees which screen", () => {
 });
 
 describe("what the pack may ask of the host", () => {
-  const source = readFileSync(join(dir, "tools.ts"), "utf8");
-  const called = [...new Set([...source.matchAll(/ops\.call\(\s*"([^"]+)"/g)].map((m) => m[1]))];
+  // Every file with tools. A pack reads and writes its own objects' records without asking (the
+  // day-off reasons, in hours-tools.ts), so those calls are not operations it declares.
+  const source = ["tools.ts", "hours-tools.ts"]
+    .map((file) => readFileSync(join(dir, file), "utf8"))
+    .join("\n");
+  const called = [
+    ...new Set([...source.matchAll(/ops\.call(?:<[^(]*>)?\(\s*"([^"]+)"/g)].map((m) => m[1])),
+  ].filter((name) => !name?.startsWith("record."));
   const declared: readonly string[] = rostering.permissions?.operations ?? [];
 
   it("every operation a tool calls is declared, so the host lets the call through", () => {

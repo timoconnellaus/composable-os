@@ -1271,6 +1271,99 @@ describe("automatic discounts past the cap (review F5)", () => {
   });
 });
 
+describe("a discount's first and last days are the business's days (ADR 1745)", () => {
+  // A zone whose date is not UTC's at this moment: a day ahead (UTC+14) from 10:00 UTC, a day
+  // behind (UTC-12) before it.
+  const ahead = new Date().getUTCHours() >= 10;
+  const zone = ahead ? "Pacific/Kiritimati" : "Etc/GMT+12";
+  const utcDay = new Date().toISOString().slice(0, 10);
+  const day = (offset: number) =>
+    new Date(Date.parse(`${utcDay}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
+  const localDay = day(ahead ? 1 : -1);
+  const set = (value: string) =>
+    rawSql.run(
+      "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_timezone', ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+      JSON.stringify(value),
+    );
+  const inZone = async <T>(work: () => Promise<T>): Promise<T> => {
+    const before = await rawSql.first<{ value: string }>(
+      "SELECT value FROM core_settings WHERE key = 'org_timezone'",
+    );
+    await set(zone);
+    try {
+      return await work();
+    } finally {
+      if (before) {
+        await rawSql.run(
+          "UPDATE core_settings SET value = ? WHERE key = 'org_timezone'",
+          before.value,
+        );
+      } else await rawSql.run("DELETE FROM core_settings WHERE key = 'org_timezone'");
+    }
+  };
+  const valid = async (code: string) =>
+    (
+      (await run("discount.check", { code, lines: [{ object: CLASS, id: yoga }] }, guest())) as {
+        valid: boolean;
+      }
+    ).valid;
+
+  it("a code runs through the business's last day and from its first, not UTC's", async () => {
+    await inZone(async () => {
+      // The business's own today is inside "until today" and "from today".
+      const untilToday = word("UNTILTODAY");
+      await discount({ kind: "percent", percent: 10, code: untilToday, until: localDay });
+      const fromToday = word("FROMTODAY");
+      await discount({ kind: "percent", percent: 10, code: fromToday, from: localDay });
+      // Its yesterday is over, and its tomorrow has not begun, whatever the date in UTC.
+      const untilYesterday = word("UNTILYESTERDAY");
+      await discount({
+        kind: "percent",
+        percent: 10,
+        code: untilYesterday,
+        until: day(ahead ? 0 : -2),
+      });
+      const fromTomorrow = word("FROMTOMORROW");
+      await discount({
+        kind: "percent",
+        percent: 10,
+        code: fromTomorrow,
+        from: day(ahead ? 2 : 0),
+      });
+      expect({
+        untilToday: await valid(untilToday),
+        fromToday: await valid(fromToday),
+        untilYesterday: await valid(untilYesterday),
+        fromTomorrow: await valid(fromTomorrow),
+      }).toEqual({ untilToday: true, fromToday: true, untilYesterday: false, fromTomorrow: false });
+    });
+  });
+
+  it("an automatic discount keeps the same days", async () => {
+    await inZone(async () => {
+      const item = await create(CLASS, { name: unique("Zoned"), price: 50 });
+      const over = await create(CLASS, { name: unique("Over"), price: 50 });
+      await discount({
+        kind: "amount",
+        amount: 5,
+        automatic: true,
+        items: [item],
+        from: localDay,
+        until: localDay,
+      });
+      await discount({
+        kind: "amount",
+        amount: 5,
+        automatic: true,
+        items: [over],
+        ...(ahead ? { until: day(0) } : { from: day(0) }),
+      });
+      expect((await buy([{ id: item }])).discount).toBe(500);
+      expect((await buy([{ id: over }])).discount).toBe(0);
+    });
+  });
+});
+
 describe("races and limits the review found untested", () => {
   it("an automatic price's last use taken at once: the other order goes through without it (F8)", async () => {
     const item = await create(CLASS, { name: unique("Race"), price: 30 });

@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en" data-brand="Tradies" class="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tradies CRM 2. Past customers and a yes to marketing, click-through</title>
+<meta name="kim-frame" content="1280x800">
+<link rel="stylesheet" href="../../shared/css/a4536ab9586388bb.css">
+<link rel="stylesheet" href="../../shared/css/a58bb3260c40fd39.css">
+<link rel="stylesheet" href="crm.css">
+<link rel="stylesheet" href="message-writer.css">
+<link rel="stylesheet" href="messages.css">
+<link rel="stylesheet" href="board-quiet.css">
+<link rel="stylesheet" href="trade.css">
+<style>
+.f-due { display: flex; align-items: center; gap: 0.25rem; font-size: 0.75rem; color: var(--muted-foreground); }
+.f-due svg { width: 0.75rem; height: 0.75rem; flex-shrink: 0; }
+.f-coming .c-row { grid-template-columns: 9rem minmax(0, 1fr); padding: 0.5rem 0.75rem; gap: 0.75rem; }
+.f-log .c-row { grid-template-columns: minmax(0, 1.1fr) minmax(0, 2fr) 7.5rem minmax(0, 1.3fr); }
+@media (max-width: 767px) { .f-log .c-row, .f-coming .c-row { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; } }
+</style>
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="crm.js"></script>
+<script src="message-icons.js"></script>
+<script src="message-writer.js"></script>
+<script src="marsh.js"></script>
+<script src="consent.js"></script>
+<script src="board.js"></script>
+<script>
+// Customers → Pipelines: the Past customers board. A paid invoice adds the customer to Job done; a
+// service coming due moves the card to Service due, where a reminder goes only to customers who said
+// yes to marketing. The yes is one unticked box on the booking form, or an answer staff record.
+const STEPS = ["Job done", "Service due"];
+const ENDS = ["Booked again", "No contact"];
+const h = BIZ.hist;
+const due = (when, label) => ({ when, label });
+const REMINDER = "Hi {first name}, your {item} is due for its yearly service. Book a time here: marshplumbing.example/book";
+const remind = (c) => REMINDER.replace("{first name}", c.name.split(" ")[0]).replace("{item}", c.item);
+const short = (t, n = 44) => (t.length > n ? t.slice(0, n).trimEnd() + "…" : t);
+const yes = (how, when) => Consent.answer("yes", how, when);
+const CARDS = () => [
+  { id: "maria", name: "Maria Rossi", step: "Job done", job: "J-1822", what: "Replace kitchen mixer tap", amount: "$285.00", days: "2 days", mobile: "0491 570 305", paid: "Mon 7 Dec", marketing: yes("Booking form", "Thu 3 Dec, 7:42 pm"), coming: [due("Today, 2:10 pm", "Text: Thanks for having us, Maria. If anything…")], hist: [h("zap", "Invoice paid. Added to Job done.", "Mon 7 Dec, 2:10 pm")] },
+  { id: "ben", name: "Ben Whitaker", step: "Job done", job: "J-1818", what: "Clear blocked sewer", amount: "$495.00", days: "5 days", mobile: "0491 570 316", paid: "Fri 4 Dec", marketing: null, coming: [], hist: [h("smartphone", "Text sent: Thanks for having us, Ben. If anything…", "Sun 6 Dec, 11:30 am"), h("zap", "Invoice paid. Added to Job done.", "Fri 4 Dec, 11:30 am")] },
+  { id: "yusuf", name: "Yusuf Demir", step: "Job done", job: "J-1809", what: "Service gas heater", amount: "$189.00", days: "8 days", mobile: "0491 570 327", paid: "Tue 1 Dec", marketing: yes("Asked by Pat Marsh", "Tue 1 Dec, 10:05 am"), coming: [], hist: [h("smartphone", "Text sent: Thanks for having us, Yusuf. If anything…", "Thu 3 Dec, 3:40 pm"), h("user", "Pat Marsh asked about marketing: yes", "Tue 1 Dec, 10:05 am"), h("zap", "Invoice paid. Added to Job done.", "Tue 1 Dec, 3:40 pm")] },
+  { id: "fiona", name: "Fiona Clarke", step: "Service due", job: "J-1204", what: "Hot water service due", last: "Replace hot water system", item: "hot water system", amount: "$2,310.00", days: "Today", mobile: "0491 570 338", paid: "Mon 9 Dec 2025", marketing: yes("Booking form", "Mon 1 Dec 2025, 6:15 pm"), coming: [], hist: [h("smartphone", "Text sent: Hi Fiona, your hot water system is due for…", "Wed 9 Dec, 9:00 am"), h("zap", "Yearly service due. Moved to Service due.", "Wed 9 Dec, 9:00 am"), h("zap", "Invoice paid. Added to Job done.", "Mon 9 Dec 2025, 4:20 pm")] },
+  { id: "greg", name: "Greg Tanaka", step: "Service due", job: "J-1198", what: "Gas heater service due", last: "Service gas heater", item: "gas heater", amount: "$189.00", days: "Today", mobile: "0491 570 349", paid: "Tue 9 Dec 2025", marketing: Consent.answer("no", "Booking form", "Wed 3 Dec 2025, 8:02 am"), coming: [], hist: [h("x", "Text not sent: said no to marketing", "Wed 9 Dec, 9:00 am"), h("zap", "Yearly service due. Moved to Service due.", "Wed 9 Dec, 9:00 am"), h("zap", "Invoice paid. Added to Job done.", "Tue 9 Dec 2025, 1:15 pm")] },
+  { id: "linda", name: "Linda Ng", step: "Service due", job: "J-1187", what: "Backflow valve test due", last: "Test backflow valve", item: "backflow valve", amount: "$240.00", days: "1 day", mobile: "0491 570 351", paid: "Mon 8 Dec 2025", marketing: null, coming: [], hist: [h("x", "Text not sent: not asked about marketing", "Tue 8 Dec, 9:00 am"), h("zap", "Yearly test due. Moved to Service due.", "Tue 8 Dec, 9:00 am"), h("zap", "Invoice paid. Added to Job done.", "Mon 8 Dec 2025, 12:40 pm")] },
+  { id: "owen", name: "Owen Price", step: "Service due", job: "J-1179", what: "Hot water service due", last: "Replace hot water system", item: "hot water system", amount: "$1,980.00", days: "3 days", mobile: "0491 570 362", paid: "Fri 5 Dec 2025", marketing: Consent.answer("out", "Replied STOP", "Tue 3 Mar, 4:18 pm"), coming: [], hist: [h("x", "Text not sent: opted out", "Sun 6 Dec, 9:00 am"), h("zap", "Yearly service due. Moved to Service due.", "Sun 6 Dec, 9:00 am"), h("x", "Replied STOP to a campaign. No more marketing.", "Tue 3 Mar, 4:18 pm")] },
+  { id: "sara", name: "Sara Holt", step: "Booked again", job: "J-1886", what: "Hot water service", amount: "$189.00", days: "1 day", mobile: "0491 570 373", paid: "Tue 2 Dec 2025", visit: "Tue 15 Dec, 10 am", marketing: yes("Booking form", "Fri 28 Nov 2025, 9:30 am"), coming: [], hist: [h("zap", "Booked a visit online. Moved to Booked again.", "Tue 8 Dec, 8:12 pm"), h("smartphone", "Text sent: Hi Sara, your hot water system is due for…", "Wed 2 Dec, 9:00 am")] },
+];
+const SENT = () => [
+  ["Fiona Clarke", "Text: " + short("Hi Fiona, your hot water system is due for its yearly service"), "Service due", "Wed 9 Dec, 9:00 am"],
+  ["Ben Whitaker", "Text: " + short("Thanks for having us, Ben. If anything isn't right"), "Job done", "Sun 6 Dec, 11:30 am"],
+  ["Yusuf Demir", "Text: " + short("Thanks for having us, Yusuf. If anything isn't right"), "Job done", "Thu 3 Dec, 3:40 pm"],
+  ["Sara Holt", "Text: " + short("Hi Sara, your hot water system is due for its yearly service"), "Service due", "Wed 2 Dec, 9:00 am"],
+];
+const NOT_SENT = () => [
+  ["Greg Tanaka", "Text: " + short("Hi Greg, your gas heater is due for its yearly service"), "Service due", "Said no to marketing"],
+  ["Linda Ng", "Text: " + short("Hi Linda, your backflow valve is due for its yearly service"), "Service due", "Not asked about marketing"],
+  ["Owen Price", "Text: " + short("Hi Owen, your hot water system is due for its yearly service"), "Service due", "Opted out"],
+];
+
+const S = App.S;
+function reset() {
+  Object.assign(S, { screen: "board", cards: CARDS(), sent: SENT(), notSent: NOT_SENT(), open: null, ask: false, tab: "Not sent", toast: null, quietOnly: false, site: { first: "", last: "", mobile: "", address: "", need: "", yes: false, tried: false, done: false }, lead: null });
+  Board.quiet = {};
+}
+const card = (id) => S.cards.find((c) => c.id === id);
+const first = (c) => c.name.split(" ")[0];
+
+Board.card = (c) => {
+  const nextUp = c.coming[0];
+  const line = nextUp ? `<span class="f-due">${P.ic("clock")}Text · ${P.esc(nextUp.when.replace(/, /, " "))}</span>` : c.step === "Service due" ? `<span class="f-due">${P.ic(Consent.yes(c) ? "check" : "x")}${Consent.yes(c) ? "Reminder sent" : "Reminder not sent"}</span>` : "";
+  return `<button class="c-card ${c.moved ? "c-moved" : ""}" data-do="card" data-arg="${c.id}" data-card="${c.id}" data-name="${P.esc(c.name)}"><span class="c-name">${P.esc(c.name)}</span><span class="c-next">${P.esc(c.what)}</span>${line}<span class="c-foot"><span class="c-grow">${P.esc(c.days)}</span></span></button>`;
+};
+
+function boardPage() {
+  return P.header({ title: "Past customers", count: S.cards.length, actions: P.btn("Follow-ups", { do: "toLog", name: "follow-ups" }) + P.btn("Pipeline settings", { do: "noop" }) }) + Board.draw({ steps: STEPS, ends: ENDS, cards: S.cards });
+}
+
+function cardSheet() {
+  const c = card(S.open);
+  const coming = c.coming.length
+    ? `<div class="c-list f-coming" data-name="coming up">${c.coming.map((x) => `<div class="c-row"><span>${P.esc(x.when)}</span><span class="c-name" style="font-weight:400;font-size:0.8125rem">${P.esc(x.label)}</span></div>`).join("")}</div>`
+    : `<p class="c-small c-muted" style="margin:0" data-name="nothing coming">Nothing coming up</p>`;
+  return P.sheet({
+    wide: true,
+    title: c.name,
+    desc: `${c.step} · ${c.days === "Today" ? "since today" : "for " + c.days}`,
+    body:
+      `<div class="c-stack" data-name="contact details"><div class="c-reach"><span>Mobile</span><span>${c.mobile}</span>${P.btn("Call", { size: "sm", do: "noop" })}${P.btn("Text", { size: "sm", do: "noop" })}</div>${Consent.row(c)}</div>` +
+      `<div class="c-panel t-job" data-name="job"><div class="t-job-h"><span class="c-xs c-muted">${c.visit ? "Next job" : "Last job"} ${P.esc(c.job)}</span>${P.badge(c.visit ? "Booked" : "Paid")}</div><b>${P.esc(c.visit ? c.what : c.last ?? c.what)}</b><span class="c-small c-muted">${c.visit ? `Visit ${P.esc(c.visit)}` : `${P.esc(c.amount)} · paid ${P.esc(c.paid)}`}</span><div>${P.btn("Open job", { size: "sm", do: "noop", name: "open job" })}</div></div>` +
+      `<div class="c-section"><h2 class="c-h2">Coming up</h2>${coming}</div>` +
+      `<div class="c-section"><h2 class="c-h2">History</h2>${BIZ.histList(c.hist)}</div>`,
+    footer: P.btn(`Open ${first(c)}'s page`, { do: "noop" }),
+  });
+}
+
+function logPage() {
+  const coming = S.cards.flatMap((c) => c.coming.map((x) => [c.name, x.label, c.step, x.when]));
+  const rows = S.tab === "Coming up" ? coming : S.tab === "Sent" ? S.sent : S.notSent;
+  const last = S.tab === "Coming up" ? "Due" : S.tab === "Sent" ? "Sent" : "Why";
+  return (
+    P.header({ title: "Follow-ups", back: "Past customers", backDo: "toBoard", count: rows.length }) +
+    P.tabsBar(["Coming up", "Sent", "Not sent"], S.tab, "logTab") +
+    `<div class="c-page"><div class="f-log"><div class="c-row c-xs" style="padding-block:0.25rem"><span>Customer</span><span>Follow-up</span><span>Step</span><span>${last}</span></div></div>` +
+    (rows.length ? `<div class="c-list f-log" data-name="${S.tab}">${rows.map(([n, l, s, w]) => `<div class="c-row"><span class="c-name">${P.esc(n)}</span><span class="c-cell">${P.esc(l)}</span><span class="c-cell">${P.esc(s)}</span><span class="c-cell">${P.esc(w)}</span></div>`).join("")}</div>` : P.empty({ title: "Nothing here" })) +
+    `</div>`
+  );
+}
+
+// The booking form on the business's website. The marketing box is not ticked for them, and the
+// booking goes through either way.
+function formPage() {
+  const s = S.site;
+  const bar = `<div class="c-site-bar">Marsh Plumbing &amp; Gas<span>marshplumbing.example/book</span></div>`;
+  if (s.done) return `<div class="c-site">${bar}<div class="c-site-main" data-name="request sent"><h1>Thanks, ${P.esc(s.first.trim())}</h1><p style="margin:0">We'll call you today to book a time.</p></div></div>`;
+  const err = (k, words) => (s.tried && !s[k].trim() ? words : "");
+  const f = (label, k, words, o = {}) => P.field(label, (o.area ? P.textarea : P.input)({ bind: `site.${k}`, id: `site-${k}`, mode: o.mode, rows: 2, invalid: !!err(k, words) }), { id: `site-${k}`, error: err(k, words), need: o.need });
+  return `<div class="c-site">${bar}<div class="c-site-main"><h1>Book a plumber</h1><div class="c-two-col">${f("First name", "first", "Add your first name")}${f("Last name", "last", "", { need: "optional" })}</div>${f("Mobile", "mobile", "Add your mobile number", { mode: "tel" })}${f("Address", "address", "Add the address of the job")}${f("What do you need done?", "need", "Tell us what you need done", { area: true })}<label class="t-check" data-name="marketing box">${P.checkbox({ bind: "site.yes", aria: Consent.box })}<span>${Consent.box}<span class="c-xs c-muted" style="display:block">You can opt out at any time.</span></span></label>${P.btn("Request booking", { variant: "default", do: "siteSend", name: "request booking" })}</div></div>`;
+}
+
+// The job the booking request made, in Jobs, with what the customer said about marketing.
+function jobPage() {
+  const c = S.lead;
+  if (!c) return P.header({ title: "Work orders" }) + `<div class="c-page">${P.empty({ title: "No booking request yet" })}</div>`;
+  return (
+    P.header({ title: c.need, back: "Work orders", backDo: "noop", actions: P.btn("Book a visit", { variant: "default", do: "noop" }) }).replace("</h1>", `</h1>${P.badge("New")}`) +
+    P.tabsBar(["Overview", "Visits", "Quote", "Invoice", "Photos"], "Overview", "noop") +
+    `<div class="c-page"><div class="c-cards">` +
+    `<div class="c-panel" data-name="customer"><h2 class="c-h2">Customer</h2><dl class="c-dl"><dt>Name</dt><dd>${P.esc(c.name)}</dd></dl><dl class="c-dl"><dt>Address</dt><dd>${P.esc(c.address)}</dd></dl><div class="c-reach"><span>Mobile</span><span>${P.esc(c.mobile)}</span></div>${Consent.row(c)}</div>` +
+    `<div class="c-panel"><h2 class="c-h2">History</h2>${BIZ.histList(c.hist)}</div>` +
+    `<div class="c-panel"><h2 class="c-h2">Visits</h2><p class="c-small c-muted" style="margin:0">No visits booked</p></div>` +
+    `</div></div>`
+  );
+}
+
+App.view = () => {
+  if (S.screen === "form") return formPage();
+  const who = S.screen === "job" ? S.lead : S.open && card(S.open);
+  const over = (S.ask && who ? Consent.dialog(who) : "") + (S.toast ? P.toast(S.toast) : "");
+  if (S.screen === "job") return BIZ.shell("Work orders", jobPage(), { slice: "Jobs", side: BIZ.jobsSide }) + over;
+  return BIZ.shell("Pipelines", S.screen === "log" ? logPage() : boardPage()) + (S.open && S.screen === "board" ? cardSheet() : "") + over;
+};
+Board.onDrop = () => {};
+Object.assign(App.actions, {
+  noop() {},
+  place(where) { if (where === "pipelines") { S.screen = "board"; S.open = null; } },
+  card(id) { S.open = id; },
+  close() { if (S.ask) { S.ask = false; return; } S.open = null; },
+  toLog() { S.screen = "log"; S.open = null; },
+  toBoard() { S.screen = "board"; S.open = null; },
+  logTab(t) { S.tab = t; },
+  consentAsk() { S.ask = true; },
+  // Staff record the answer given on the phone or face to face. A yes sends the reminder that was held.
+  consentRecord(a) {
+    const c = S.screen === "job" ? S.lead : card(S.open);
+    c.marketing = Consent.answer(a, "Asked by Jo Marsh", "Today, 9:41 am", Consent.question);
+    S.ask = false;
+    c.hist.unshift(h("user", `Jo Marsh asked about marketing: ${a}`, BIZ.now));
+    if (a === "yes" && c.step === "Service due") {
+      const i = S.notSent.findIndex((r) => r[0] === c.name);
+      if (i >= 0) S.notSent.splice(i, 1);
+      c.hist.unshift(h("smartphone", `Text sent: ${short(remind(c), 46)}`, BIZ.now));
+      S.sent.unshift([c.name, "Text: " + short(remind(c)), c.step, BIZ.now]);
+      S.toast = { title: `Reminder sent to ${c.name}` };
+    }
+  },
+  // The button is always live: with something missing it goes to that field and says what it needs.
+  siteSend() {
+    const s = S.site;
+    const need = ["first", "mobile", "address", "need"].find((k) => !s[k].trim());
+    if (need) { s.tried = true; setTimeout(() => { const el = document.getElementById(`site-${need}`); el?.scrollIntoView({ block: "center" }); el?.focus(); }); return; }
+    const name = P.full(s);
+    S.lead = { name, mobile: s.mobile.trim(), address: s.address.trim(), need: s.need.trim(), marketing: s.yes ? Consent.answer("yes", "Booking form", "Today, 9:41 am") : Consent.answer("no", "Booking form", "Today, 9:41 am"), hist: [h("mail", `Booking request from the website. ${s.yes ? "Yes" : "No"} to marketing.`, BIZ.now)] };
+    s.done = true;
+  },
+});
+App.title = "Tradies CRM 2. Past customers and a yes to marketing";
+App.again = reset;
+reset();
+App.jumps = [
+  { id: "board", label: "Past customers board", start: () => { S.screen = "board"; S.open = null; } },
+  { id: "form", label: "Booking form on the website", start: () => { S.screen = "form"; } },
+  { id: "job", label: "The job it made", start: () => { S.screen = "job"; } },
+  { id: "follow-ups", label: "Follow-ups", start: () => { S.screen = "log"; S.open = null; } },
+];
+App.start();
+</script>
+</body>
+</html>

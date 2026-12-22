@@ -4,6 +4,7 @@
 // the form names (ADR 1052), whose rules then hold. A form with weekly `times` asks them as rows, one
 // per time with its days, and makes a record for each row, all of them or none. An object that declares no `byHand` has no
 // New button, so this is never opened for it.
+import { missingWords } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
 import {
   Dialog,
@@ -13,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldLabel, Form } from "@composable-os/ui/components/field";
 import {
   type WeeklyTime,
   WeeklyTimes,
@@ -30,6 +31,7 @@ import { type ObjectInfo, recordErrorMessage } from "#/lib/schema";
 import { useRecordZones } from "#/lib/use-record-zones";
 import { callOperation } from "#/server/call-operation";
 import { FieldEditor } from "./field-widgets.tsx";
+import { addressMembers, addressPartsOf, RecordAddress } from "./record-address.tsx";
 
 /** The submit button's words: the job ("Give a ticket"), or "Create" for a "New …" label. */
 function submitWords(label: string): string {
@@ -49,6 +51,28 @@ function formFields(object: ObjectInfo) {
 /** Where the form keeps its rows of weekly times among its values; never a field's name. */
 const TIMES = "$times";
 const FIRST_TIME: WeeklyTime[] = [{ id: "first", days: [], starts: "", length: "60" }];
+
+/** The field types whose value is picked from a set: a missed one says "Choose …". */
+const PICKED = new Set([
+  "select",
+  "multiSelect",
+  "relation",
+  "user",
+  "country",
+  "timezone",
+  "date",
+  "datetime",
+  "image",
+  "video",
+  "document",
+]);
+
+/** Whether a field holds no value: nothing, empty words or an empty list. */
+const blank = (value: unknown) =>
+  value === null ||
+  value === undefined ||
+  (typeof value === "string" && value.trim() === "") ||
+  (Array.isArray(value) && value.length === 0);
 
 /** Declared defaults show in the form; a default an admin's setting chooses is left to the host. */
 function initialValues(object: ObjectInfo): Record<string, unknown> {
@@ -118,6 +142,7 @@ export function NewRecordForm({
     (f) => !times || (f.name !== times.time && f.name !== times.length),
   );
   const narrow = form?.narrow ?? {};
+  const addressLines = addressMembers(fields);
   const initial = () => initialValues(object);
   // An object that names untitled records (a lead) lets the title be left blank.
   const namedFrom = object.titleDefaultFrom
@@ -213,21 +238,29 @@ export function NewRecordForm({
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-4">
+    <Form onSubmit={submit} className="grid gap-4">
       <DialogHeader>
         <DialogTitle>{form?.label ?? `New ${object.label.toLowerCase()}`}</DialogTitle>
         {form?.help && <DialogDescription>{form.help}</DialogDescription>}
       </DialogHeader>
       {fields.map((field) =>
-        field.name === times?.weekdays ? (
+        // An address is drawn once, as the one address field, in its first line's place.
+        addressLines.has(field.name) ? null : addressPartsOf(field) ? (
+          <div key={field.name} {...named("field", `${object.name}.${field.name}`)}>
+            <RecordAddress
+              field={field}
+              values={values}
+              required={field.required}
+              onChange={(patch) => setValues((v) => ({ ...v, ...patch }))}
+            />
+          </div>
+        ) : field.name === times?.weekdays ? (
           <fieldset
             key={field.name}
             className="grid min-w-0 gap-1.5"
             {...named("field", `${object.name}.${field.name}`)}
           >
-            <legend className="mb-1.5 text-sm font-medium">
-              Days and times<FieldError> *</FieldError>
-            </legend>
+            <legend className="mb-1.5 text-sm font-medium">Days and times</legend>
             <WeeklyTimes
               value={rows}
               onChange={(next) => setValues((v) => ({ ...v, [TIMES]: next }))}
@@ -237,14 +270,20 @@ export function NewRecordForm({
           <Field
             key={field.name}
             className="grid gap-1.5"
+            // Each field's need is the object's own setting (screen standard E2). A tick box is
+            // neither, and a title the object names itself may be left blank.
+            need={
+              field.type === "checkbox"
+                ? undefined
+                : field.required && !(namedFrom && field.name === object.titleField)
+                  ? "required"
+                  : "optional"
+            }
+            missing={missingWords(field.label, PICKED.has(field.type) ? "choose" : "add")}
+            empty={blank(values[field.name])}
             {...named("field", `${object.name}.${field.name}`)}
           >
-            <FieldLabel htmlFor={`new-${field.name}`}>
-              {field.label}
-              {field.required && !(namedFrom && field.name === object.titleField) && (
-                <FieldError> *</FieldError>
-              )}
-            </FieldLabel>
+            <FieldLabel htmlFor={`new-${field.name}`}>{field.label}</FieldLabel>
             <FieldEditor
               id={`new-${field.name}`}
               object={object.name}
@@ -302,6 +341,6 @@ export function NewRecordForm({
           {submitWords(form?.label ?? `New ${object.label.toLowerCase()}`)}
         </Button>
       </DialogFooter>
-    </form>
+    </Form>
   );
 }

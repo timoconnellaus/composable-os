@@ -950,6 +950,13 @@ and the vendored interface, kit and the gatekeepers no product used (Slack, Slac
 ZoomInfo, web search, accounting, the booking system) are deleted (ADR 1310 decision 29). Extension
 code never reaches the network directly.
 
+A few calls are the host's own and not a connection's, each with a key only the host holds and a
+fake for local work: the Turnstile check, Cloudflare Stream, the models, and the **address
+lookup** ([ADR 1690](adr/1690-one-address-field-completed-by-a-lookup.md)). The address lookup is
+Google Places asked by `address.suggest` and `address.pick` for the one address field, behind a
+per-caller limit and a day limit per business, with `GOOGLE_MAPS_API_KEY` set as described in
+[`address-lookup-runbook.md`](address-lookup-runbook.md). No extension code is given it.
+
 Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
 [ADR 0114](adr/0114-own-gatekeepers-pickers-and-host-modules.md)):
 
@@ -2154,6 +2161,11 @@ included) and an approval's dry run records nothing. One statement a batch, its 
 parameter. The rows are in no `rec_*` view; erase and the Trash's purge delete a Person's, and
 merge keeps the later of each; a signal no longer declared, or a dropped object, loses its rows. A
 runtime extension may not declare them.
+A signal also starts automations (ADR 1370 as amended 2026-12-22): a trigger of type `signal`,
+optionally only some signals, runs once for each signal a write recorded, with the Person as its
+record and the signal's id and record on the event; it is filed under `person`, which the
+automation must read. `journey.signals` lists what the installed packs declare. Pipelines moves
+a card this way and names no other pack: Bookings adds `appointmentBooked` for it.
 
 **Measures** (stage 82 step 1, [ADR 1020](adr/1020-rules-automations-a-business-edits-and-pipelines.md),
 `packages/sdk/src/measures.ts`, `packages/core/src/journeys/measures.ts`, migration 1610). A
@@ -2285,7 +2297,10 @@ still writes the rest; set back by hand to the series' value, or `recurring.foll
 again (`recurring.exceptions` reads them). A record whose time or state staff change is detached
 whole and left alone, as are those detached before ADR 0620. A change to the series reaches its
 future records at once, field by field, in its batch, and moving or cancelling records with places
-taken needs `recurring.change` with the count confirmed. A hand edit and a series change guard
+taken needs `recurring.change` with the count confirmed (its `preview` says what would move or be
+cancelled and writes nothing; a weekday swapped for another moves each week's record to the new
+day with its bookings, amended 2026-12-22; `recurring.split` gives some weekdays a series of
+their own, and their records go to it with what follows them). A hand edit and a series change guard
 each other per occurrence (migration 0810's `core_recurrence_guard`), so racing they cannot
 overwrite each other, while edits of different records of one series do not contend. Closures cancel the records
 they cover and nothing is made in them (`recurring.close` with the count when they cover booked
@@ -3080,6 +3095,29 @@ every call (`auditReads` on a read tool). It adds no rule. Its lines are `billab
 draft invoice. Time (stage 58 step 7), the customer's acceptance and link (steps 4 and 6) and
 screens (step 7) are to come.
 
+**A trade's settings and price list** (stage 104 step 1,
+[ADR 1380](adr/1380-a-trades-settings-and-price-list-in-jobs.md)). Jobs' typed settings
+(`packs/jobs/settings.ts`) say how a trade business works: its trade, whether other businesses
+order work and which kinds, how a time is asked for and a visit's window, quotes and deposits,
+the call-out fee and the out-of-hours prices. A type of work is a visit type with how it is
+priced (`pricing`) and the words for who does it (`doneBy`); a fixed price is its own record
+(`jobs.price`), because a crew account reads visit types and no price. The trades, with the word
+for their people and a starter list each, are data in the pack (`packs/jobs/trades.ts`) that the
+pack does not seed. The settings are stored and shown; what prices a job from them is step 2.
+
+**Crews and whole days** (stage 104 step 7, ADR 1381). A crew (`jobs.crewteam` and its
+`jobs.crewmember`s) records who usually goes out together; it grants nothing and a visit keeps no
+link to it. `bookVisit` and `bookDays` put a crew's usual people on a visit as crew places, so the
+host's rules on places are the only rules. The schedule's rows by crew and the bar of a job booked
+for whole days (one visit a day under one span) are worked out in the pack's client.
+
+**Time on a job** (stage 104 step 10, ADR 1384). A job and a crew place declare stage 58's
+`workedOn` (the place `partOf: "visit.job"`), so time is the host's time entries and Jobs holds no
+hours. `clockIn` and `clockOut` are the caller's own act; `draftLabour` turns a job's approved
+time into a draft labour line for each person at their rate (named, else their usual rate on
+`jobs.crewmember`, else the job's default). Each entry on a line is a `jobs.labourtime` record,
+unique while counted, so the database refuses an hour charged twice; voiding the line frees it.
+
 **Media** ([ADR 0444](adr/0444-media-the-editor-and-the-content-pack.md),
 `packages/core/src/operations/media.ts`, `packages/core/src/http/media.ts`). A base record,
 `media` (`core_media`, migration 0461): one original in R2 (`BLOBS`, `media/<id>`), its type read
@@ -3261,7 +3299,16 @@ ADR 1290): a class program's sessions are numbered with no weekday, each weekly 
 (`bookings.series`) runs one, and a class type runs a queue of programs, each from a start week. The
 class program builder is redesigned (stage 93 step 21, ADR 1300): the gym's phases as labels on a
 strip of weeks with looped repeats, cards that open, block kinds, a reorder view, the whole program
-as a grid, saving as you go with Publish, one undo, and the same on a phone.
+as a grid, saving as you go with Publish, one undo, and the same on a phone. A client's and an
+online program open that same builder, which reads what differs from its edge
+([ADR 1360](adr/1360-one-program-builder-clients-and-online-programs.md), stage 101): a client
+record (`programs.client`) with training days, a save that reaches the sessions not yet done, the
+next program lined up; and an online program's start rule, applied in `x.programs.assign`, with a
+person whose date is not known yet waiting until they keep it (two automations start whoever
+waited and give the program that follows). An online program is sold as a course written from it:
+the course carries the sales page's words and the members' reviews (`courses.review`, its writer's
+record, read by the public as a person published it, ADR 0810), and one shared page
+(`ui-sale-page`) draws a course's and a program's.
 
 **Bookings** (`packs/bookings`, stage 31a, step 3 the spine, steps 4 and 5 spending and the
 waitlist; [ADRs 0504](adr/0504-the-bookings-pack.md) and [0520](adr/0520-a-waitlist-on-a-claimant.md)):

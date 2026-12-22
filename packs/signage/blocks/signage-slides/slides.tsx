@@ -17,7 +17,7 @@ import { type FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState }
 import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { Field, FieldDescription, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemButton } from "../ui-item/item.tsx";
 import { Switch } from "../ui-switch/switch.tsx";
@@ -266,15 +266,14 @@ function SlideEditor({
   const badSeconds =
     seconds !== null && (!Number.isInteger(seconds) || seconds < 5 || seconds > 300);
   const badDates = Boolean(draft.startsOn && draft.endsOn && draft.endsOn < draft.startsOn);
-  const missing = !draft.title.trim()
-    ? "Give the slide a title."
-    : problems.length
-      ? "Change what the check found first."
-      : badSeconds
-        ? "A slide shows for 5 to 300 seconds."
-        : badDates
-          ? "The last day is on or after the first."
-          : null;
+  // What holds the save back besides an empty field (the form goes to that itself).
+  const missing = problems.length
+    ? "Change what the check found first."
+    : badSeconds
+      ? "A slide shows for 5 to 300 seconds."
+      : badDates
+        ? "The last day is on or after the first."
+        : null;
   const busy = create.isPending || update.isPending || remove.isPending;
 
   // Leaving with unsaved changes asks first.
@@ -310,7 +309,7 @@ function SlideEditor({
   };
 
   return (
-    <form
+    <Form
       // One column that may shrink: the HTML box grows with its longest line (field-sizing), and a
       // column sized by its content carried the whole page past a phone's right edge.
       className="grid min-w-0 grid-cols-1 gap-4 rounded-md border p-4"
@@ -324,13 +323,10 @@ function SlideEditor({
         </span>
       </div>
       <SlidePreview title={draft.title} html={draft.html} />
-      <Field>
-        <FieldLabel htmlFor="slide-title">
-          Title <span aria-hidden="true">*</span>
-        </FieldLabel>
+      <Field need="required" missing="Add a title">
+        <FieldLabel htmlFor="slide-title">Title</FieldLabel>
         <Input
           id="slide-title"
-          required
           maxLength={120}
           value={draft.title}
           onChange={(e) => set("title", e.target.value)}
@@ -451,6 +447,6 @@ function SlideEditor({
           Close
         </Button>
       </div>
-    </form>
+    </Form>
   );
 }

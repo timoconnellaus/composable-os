@@ -26,6 +26,7 @@ import { z } from "zod";
 import { ADJUDICATOR_PRINCIPAL } from "../adjudicator/review.ts";
 import { sortedJson } from "../ai/sorted-json.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
+import { extensionLabel } from "../extensions/label.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import { newId } from "../ids.ts";
 import {
@@ -1407,6 +1408,53 @@ export const journeySettingsUpdate = defineOperation({
   },
 });
 
+export const journeySignalsList = defineOperation({
+  name: "journey.signals",
+  description:
+    "What installed packs say can happen to a person (their journey signals: “Class booked”, " +
+    "“Membership started”, “Quote accepted”): each one's id (<pack>.<name>), its words and the " +
+    "pack that declares it. What a journey starts on and what moves a card on a board are " +
+    "chosen from these. Read-only.",
+  input: z.object({}).strict(),
+  output: z.object({
+    items: z.array(
+      z.object({
+        id: z.string(),
+        label: z.string(),
+        description: z.string().nullable(),
+        pack: z.string().describe("The pack's name"),
+      }),
+    ),
+  }),
+  permission: "records:read",
+  risk: "read",
+  mcp: { idempotent: true },
+  async handler(_input, ctx) {
+    const rows = await ctx.db
+      .selectFrom("core_extensions")
+      .select(["id", "manifest"])
+      .where("status", "=", "active")
+      .orderBy("id")
+      .execute();
+    const items = [];
+    for (const row of rows) {
+      const manifest = jsonColumn(row.manifest) as {
+        label?: string | null;
+        journeySignals?: Record<string, { label: string; description?: string }>;
+      } | null;
+      for (const [name, signal] of Object.entries(manifest?.journeySignals ?? {})) {
+        items.push({
+          id: `${row.id}.${name}`,
+          label: signal.label,
+          description: signal.description ?? null,
+          pack: extensionLabel(manifest?.label),
+        });
+      }
+    }
+    return { items };
+  },
+});
+
 export const journeyOperations = [
   journeyList,
   journeyGet,
@@ -1425,4 +1473,5 @@ export const journeyOperations = [
   journeyLog,
   journeySettings,
   journeySettingsUpdate,
+  journeySignalsList,
 ] as const;

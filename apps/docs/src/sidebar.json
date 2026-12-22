@@ -480,6 +480,36 @@
         ]
       },
       {
+        "label": "Pipelines",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "packs/pipelines"
+          },
+          {
+            "slug": "packs/pipelines/data-model"
+          },
+          {
+            "slug": "packs/pipelines/tools"
+          },
+          {
+            "slug": "packs/pipelines/permissions"
+          },
+          {
+            "slug": "packs/pipelines/screens"
+          },
+          {
+            "slug": "packs/pipelines/messages"
+          },
+          {
+            "slug": "packs/pipelines/settings"
+          },
+          {
+            "slug": "packs/pipelines/decisions"
+          }
+        ]
+      },
+      {
         "label": "Programs",
         "collapsed": true,
         "items": [
@@ -975,6 +1005,9 @@
             "slug": "reference/operations/activity"
           },
           {
+            "slug": "reference/operations/address"
+          },
+          {
             "slug": "reference/operations/adjudicator"
           },
           {
@@ -1009,6 +1042,9 @@
           },
           {
             "slug": "reference/operations/build"
+          },
+          {
+            "slug": "reference/operations/campaign"
           },
           {
             "slug": "reference/operations/capacity"
@@ -1093,6 +1129,9 @@
           },
           {
             "slug": "reference/operations/finance"
+          },
+          {
+            "slug": "reference/operations/followup"
           },
           {
             "slug": "reference/operations/handover"

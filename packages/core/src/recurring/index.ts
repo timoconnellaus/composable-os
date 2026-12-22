@@ -116,7 +116,12 @@ export interface RecurringWriter {
     object: ObjectDefinition,
     id: string,
     values: Record<string, unknown>,
-    options: { by: Mover; copied?: Record<string, MarkSource[]> },
+    options: {
+      by: Mover;
+      copied?: Record<string, MarkSource[]>;
+      /** False when a value names a series made in this batch (`recurring.split`). */
+      checkReferences?: boolean;
+    },
   ): Promise<boolean>;
   remove(ctx: HandlerContext, object: ObjectDefinition, id: string): Promise<void>;
 }
@@ -732,11 +737,29 @@ export async function generatedRecordEdited(
   return {};
 }
 
-/** A series created or restored from Trash: due now, so the minute cron makes its records. */
-export function seriesCreated(ctx: HandlerContext, object: ObjectDefinition, id: string): void {
+/**
+ * A series created or restored from Trash: due now, so the minute cron makes its records. Its
+ * `values` as stored, when given, are kept for the batch (`recurring.split` reads them).
+ */
+export function seriesCreated(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  id: string,
+  values?: Record<string, unknown>,
+): void {
   if (!object.recurring) return;
+  if (values) batchOf(ctx).seriesValues.set(recordKey(object.name, id), values);
   ctx.write(armSeriesStatement(object.name, id, ctx.now, ctx.now));
   noteSeriesBump(ctx, object.name, id);
+}
+
+/** A series' values as this batch wrote them (one it created or changed); empty when it did not. */
+export function seriesValuesInBatch(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  id: string,
+): Record<string, unknown> {
+  return batchOf(ctx).seriesValues.get(recordKey(object.name, id)) ?? {};
 }
 
 /** A generated record's exceptions: whether it is detached whole, and the fields it keeps. */
@@ -923,6 +946,10 @@ interface Planned {
   date: string;
   values: Record<string, unknown>;
   action: "update" | "remove" | "cancel";
+  /** An update that moves the record to another date of its week (a weekday swapped for another). */
+  moveTo?: string;
+  /** An update that hands the record to the series a split made (`recurring.split`). */
+  handed?: boolean;
   /** An update's record as it will be (a shift's claim is checked on it, ADR 0621). */
   after?: Record<string, unknown>;
   claimed: number;
@@ -948,6 +975,7 @@ function assertConfirmed(
     action: string;
     claimed: number;
     followers?: number;
+    moveTo?: string;
   }[],
   confirm: number | undefined,
   what: string,
@@ -961,14 +989,47 @@ function assertConfirmed(
       count: plans.length,
       // How many live records that follow them (bookings) the cancel moves with them (ADR 0507).
       followers: plans.reduce((sum, p) => sum + (p.followers ?? 0), 0),
-      records: plans.map((p) => ({
-        id: p.id,
-        date: p.date,
-        action: p.action,
-        followers: p.followers ?? 0,
-      })),
+      records: plans.map(plannedRecord),
     },
   );
+}
+
+/** A planned record as a refusal or a preview names it. */
+function plannedRecord(p: {
+  id: string;
+  date: string;
+  action: string;
+  followers?: number;
+  moveTo?: string;
+}) {
+  return {
+    id: p.id,
+    date: p.date,
+    action: p.action,
+    followers: p.followers ?? 0,
+    ...(p.moveTo ? { to: p.moveTo } : {}),
+  };
+}
+
+/**
+ * What a previewed change answers (`recurring.change { preview }`): never a result, so nothing of
+ * the batch is written.
+ */
+export function previewRefusal(
+  plans: readonly {
+    id: string;
+    date: string;
+    action: string;
+    followers?: number;
+    moveTo?: string;
+  }[],
+): ConflictError {
+  return new ConflictError("A preview: nothing was changed.", {
+    rule: "recurring_preview",
+    count: plans.length,
+    followers: plans.reduce((sum, p) => sum + (p.followers ?? 0), 0),
+    records: plans.map(plannedRecord),
+  });
 }
 
 /** The options of a change to a series. */
@@ -979,6 +1040,17 @@ export interface SeriesChangeOptions {
   from?: string | undefined;
   /** The series goes to Trash: its future records are dealt with as for an ended series. */
   trashed?: boolean | undefined;
+  /**
+   * Nothing is written: the change is refused (`recurring_preview`) with the records with places
+   * taken it would move or cancel, as the confirm refusal names them (`recurring.change`).
+   */
+  preview?: boolean | undefined;
+  /**
+   * The weekdays leaving this series go to another series, made in this batch (`recurring.split`):
+   * each week's record on a leaving day becomes that series' record of the week, with everything
+   * that follows it, instead of being cancelled or removed.
+   */
+  handTo?: { id: string; values: Record<string, unknown> } | undefined;
 }
 
 /**
@@ -986,7 +1058,10 @@ export interface SeriesChangeOptions {
  * new dates are made. Records nobody edited take the new copied fields and times; dates no longer
  * in the rule are removed, or cancelled when places are claimed on them; ending (or trashing) the
  * series does that to every future record. Moving or cancelling records with claimed places is
- * refused unless `confirm` is their count (`recurring.change`). Only records from today (in the
+ * refused unless `confirm` is their count (`recurring.change`). A weekday swapped for another
+ * (Tuesday for Thursday, as many leaving a week as joining it) moves that week's record to the new
+ * day with everything that follows it, instead of cancelling one and making another (amended
+ * 2026-12-22). Only records from today (in the
  * series' zone, or `from` when later) are read. The batch is guarded: the series' version and each
  * planned record's claimed places must be as read, or it fails as a conflict to try again.
  */
@@ -1069,13 +1144,118 @@ export async function seriesChanged(
     }
     own.set(row.record_id, fields);
   }
+  // A weekday swapped for another: the week's record moves to the new day (its bookings with
+  // it), when as many days leave the week as join it, the new day is from `first` on, has no
+  // record of its own and is not closed. Otherwise the old day's record goes and the new day's is
+  // made, as before.
+  const moves = new Map<string, string>();
+  const was = ended || options.trashed ? null : ruleOf(def, before, wasZone);
+  if (rule && was && rule.unit === "week" && was.unit === "week") {
+    const taken = new Set(rows.map((r) => r.local_date));
+    const mondays = [
+      ...new Set(
+        rows
+          .filter((r) => !ruleIncludes(rule, r.local_date))
+          .map((r) => addDaysToDate(r.local_date, 1 - isoWeekday(r.local_date))),
+      ),
+    ].sort();
+    const closed = mondays.length
+      ? await closureRanges(
+          ctx,
+          def,
+          mondays[0] as string,
+          addDaysToDate(mondays.at(-1) as string, 6),
+        )
+      : [];
+    for (const monday of mondays) {
+      const week = Array.from({ length: 7 }, (_, i) => addDaysToDate(monday, i));
+      const leaving = week.filter((d) => ruleIncludes(was, d) && !ruleIncludes(rule, d));
+      const joining = week.filter((d) => ruleIncludes(rule, d) && !ruleIncludes(was, d));
+      if (leaving.length !== joining.length) continue;
+      leaving.forEach((date, i) => {
+        const to = joining[i] as string;
+        if (
+          to >= first &&
+          !taken.has(to) &&
+          !closed.some((c) => c.from <= to && c.until >= to) &&
+          occurrenceOn(rule, to).starts > now
+        ) {
+          moves.set(date, to);
+        }
+      });
+    }
+  }
+  // Weekdays split off into another series (`recurring.split`): each week's record on a leaving
+  // day is handed to that series, on its day of the same week, when that day is from `first` on,
+  // not closed and not passed. Otherwise the record goes as a dropped day's does.
+  const handed = new Map<string, string>();
+  const handTo = options.handTo;
+  const handRule =
+    handTo && rule && was && rule.unit === "week" && was.unit === "week"
+      ? ruleOf(def, handTo.values, await defaultZoneOf(ctx, object, handTo.values))
+      : null;
+  if (handTo && handRule && rule && was && handRule.unit === "week") {
+    const mondays = [
+      ...new Set(
+        rows
+          .filter((r) => !ruleIncludes(rule, r.local_date))
+          .map((r) => addDaysToDate(r.local_date, 1 - isoWeekday(r.local_date))),
+      ),
+    ].sort();
+    const closed = mondays.length
+      ? await closureRanges(
+          ctx,
+          def,
+          mondays[0] as string,
+          addDaysToDate(mondays.at(-1) as string, 6),
+        )
+      : [];
+    for (const monday of mondays) {
+      const week = Array.from({ length: 7 }, (_, i) => addDaysToDate(monday, i));
+      const leaving = week.filter((d) => ruleIncludes(was, d) && !ruleIncludes(rule, d));
+      const joining = week.filter((d) => ruleIncludes(handRule, d));
+      if (leaving.length !== joining.length) continue;
+      leaving.forEach((date, i) => {
+        const to = joining[i] as string;
+        if (
+          to >= first &&
+          !closed.some((c) => c.from <= to && c.until >= to) &&
+          occurrenceOn(handRule, to).starts > now
+        ) {
+          handed.set(date, to);
+        }
+      });
+    }
+  }
   const versions = new Map(rows.map((r) => [r.record_id, Number(r.version)]));
   const finals = new Set((generated.states?.moves ?? []).filter((m) => m.final).map((m) => m.to));
   const stateField = generated.states?.field;
   const plans: Planned[] = [];
   for (const row of rows) {
     const key = recordKey(generated.name, row.record_id);
-    if ((row.edited_at || batch.detached.has(key)) && !ended) continue;
+    const handDate = handTo && handRule ? handed.get(row.local_date) : undefined;
+    if ((row.edited_at || batch.detached.has(key)) && !ended) {
+      // A record someone changed by hand stays as it is, and goes to the split's series with its
+      // date's key, so that series does not make the date a second time.
+      if (handTo && handDate) {
+        await records().update(
+          ctx,
+          generated,
+          row.record_id,
+          { [def.link]: handTo.id },
+          // The series was made in this batch: its values were checked as it was made.
+          { by: "host", checkReferences: false },
+        );
+        ctx.write(
+          ctx.db
+            .updateTable("core_recurrence_occurrence")
+            .set({ series_id: handTo.id, local_date: handDate })
+            .where("object_type", "=", generated.name)
+            .where("record_id", "=", row.record_id),
+        );
+      }
+      continue;
+    }
     const stored = await records().load(ctx, generated, row.record_id);
     if (!stored) continue;
     const record = { ...stored, ...(batch.values.get(key) ?? {}) };
@@ -1086,7 +1266,10 @@ export async function seriesChanged(
     if (state !== null && (state === def.cancel || finals.has(state))) continue;
     const claimed = await claimedOn(ctx, generated, row.record_id);
     const followers = await followersOn(ctx, generated.name, row.record_id);
-    if (!rule || !ruleIncludes(rule, row.local_date)) {
+    const moveTo =
+      handDate ??
+      (rule && !ruleIncludes(rule, row.local_date) ? moves.get(row.local_date) : undefined);
+    if (!rule || (!ruleIncludes(rule, row.local_date) && !moveTo)) {
       plans.push({
         id: row.record_id,
         date: row.local_date,
@@ -1099,7 +1282,13 @@ export async function seriesChanged(
       });
       continue;
     }
-    const wanted = occurrenceValues(def, rule, occurrenceOn(rule, row.local_date), after);
+    const wanted =
+      handTo && handRule && handDate
+        ? {
+            ...occurrenceValues(def, handRule, occurrenceOn(handRule, handDate), handTo.values),
+            [def.link]: handTo.id,
+          }
+        : occurrenceValues(def, rule, occurrenceOn(rule, moveTo ?? row.local_date), after);
     const kept = own.get(row.record_id);
     // The series now gives a kept field the record's own value: indistinguishable from following
     // it, so the exception goes (as when a person sets it back by hand).
@@ -1122,6 +1311,8 @@ export async function seriesChanged(
         date: row.local_date,
         values,
         action: "update",
+        ...(moveTo && moveTo !== row.local_date ? { moveTo } : {}),
+        ...(handDate ? { handed: true } : {}),
         after: { ...record, ...values },
         claimed,
         followers,
@@ -1144,12 +1335,14 @@ export async function seriesChanged(
     );
   }
   const timeFields = [def.into.starts, def.into.ends, def.into.zone].filter(Boolean) as string[];
+  const taken = plans.filter(
+    (p) =>
+      (p.claimed > 0 || p.followers > 0) &&
+      (p.action === "cancel" || timeFields.some((f) => Object.hasOwn(p.values, f))),
+  );
+  if (options.preview) throw previewRefusal(taken);
   assertConfirmed(
-    plans.filter(
-      (p) =>
-        (p.claimed > 0 || p.followers > 0) &&
-        (p.action === "cancel" || timeFields.some((f) => Object.hasOwn(p.values, f))),
-    ),
+    taken,
     options.confirm,
     `of this ${object.label.toLowerCase()}'s ${generated.plural?.toLowerCase() ?? "records"}`,
     options.trashed ? "end the series with recurring.change first" : "recurring.change",
@@ -1171,8 +1364,33 @@ export async function seriesChanged(
     if (plan.action === "update") {
       await records().update(ctx, generated, plan.id, plan.values, {
         by: "host",
-        copied: occurrenceSources(def, object.name, id, after, Object.keys(plan.values)),
+        // A handed record names a series made in this batch, checked as it was made.
+        ...(plan.handed ? { checkReferences: false } : {}),
+        copied:
+          plan.handed && handTo
+            ? occurrenceSources(
+                def,
+                object.name,
+                handTo.id,
+                handTo.values,
+                Object.keys(plan.values),
+              )
+            : occurrenceSources(def, object.name, id, after, Object.keys(plan.values)),
       });
+      // Its date's key moves with it, so the new day is not made a second time; a handed record's
+      // key becomes the other series'.
+      if (plan.moveTo || (plan.handed && handTo)) {
+        ctx.write(
+          ctx.db
+            .updateTable("core_recurrence_occurrence")
+            .set({
+              ...(plan.moveTo ? { local_date: plan.moveTo } : {}),
+              ...(plan.handed && handTo ? { series_id: handTo.id } : {}),
+            })
+            .where("object_type", "=", generated.name)
+            .where("record_id", "=", plan.id),
+        );
+      }
     } else if (plan.action === "cancel" && stateField) {
       await records().update(ctx, generated, plan.id, { [stateField]: def.cancel }, { by: "host" });
     } else {

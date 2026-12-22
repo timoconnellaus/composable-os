@@ -74,9 +74,14 @@ export function sameExercises(a: readonly Block[], b: readonly Block[]): boolean
   return made !== "" && made === madeOf(b);
 }
 
+/** Blocks without the mark of where they came from: what the library keeps and compares. */
+export function withoutMark(blocks: readonly Block[]): Block[] {
+  return blocks.map(({ library: _mark, ...block }) => block);
+}
+
 /** Whether two are written the same: the same blocks, cards and sets, whatever their letters. */
 export function sameWritten(a: readonly Block[], b: readonly Block[]): boolean {
-  return JSON.stringify(lettered(a)) === JSON.stringify(lettered(b));
+  return JSON.stringify(lettered(withoutMark(a))) === JSON.stringify(lettered(withoutMark(b)));
 }
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -171,4 +176,35 @@ export function matchRank(
   if (name.startsWith(q)) return 0;
   if (name.includes(q) || (found.about ?? "").toLowerCase().includes(q)) return 1;
   return (found.inside ?? []).some((x) => x.toLowerCase().includes(q)) ? 2 : 3;
+}
+
+/**
+ * How a block is written, as a short mark: its name, cards and sets, whatever its letter and
+ * whatever kilograms a person's program adds (the library keeps none). Two blocks written the
+ * same have the same mark.
+ */
+export function writtenMark(block: Block): string {
+  const [plain] = lettered(withoutLoads(withoutMark([block])));
+  const text = JSON.stringify(plain);
+  // FNV-1a, 32 bits: a mark to compare, not a secret.
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+/** Blocks marked as the library's, as they are written now. */
+export function markedFromLibrary(blocks: readonly Block[]): Block[] {
+  return blocks.map((block) => ({ ...block, library: writtenMark(block) }));
+}
+
+/**
+ * What a block says of the library: nothing (it never came from it), `library` (as the library
+ * has it) or `changed` (written over since).
+ */
+export function libraryState(block: Block): "library" | "changed" | null {
+  if (!block.library) return null;
+  return writtenMark(block) === block.library ? "library" : "changed";
 }

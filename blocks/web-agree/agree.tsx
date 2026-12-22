@@ -279,8 +279,8 @@ function HealthQuestions({
               <FieldError id={`${group}-error`}>{problem?.message}</FieldError>
             </div>
             {answer.yes && q.noteOnYes ? (
-              <Field className="gap-1">
-                <FieldLabel htmlFor={fieldId(`note:${q.key}`)}>Tell us more (optional)</FieldLabel>
+              <Field need="optional" className="gap-1">
+                <FieldLabel htmlFor={fieldId(`note:${q.key}`)}>Tell us more</FieldLabel>
                 <Textarea
                   id={fieldId(`note:${q.key}`)}
                   className="min-h-20"

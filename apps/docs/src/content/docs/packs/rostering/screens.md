@@ -18,6 +18,7 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | `offers` | Offers | [rostering-offers](/reference/blocks/rostering-offers/) (`OffersToMe`) | `team`, 30 | [offers](/packs/rostering/tools/#offers), [take](/packs/rostering/tools/#take) |   |
 | `myTimeOff` | My time off | [rostering-my-availability](/reference/blocks/rostering-my-availability/) (`MyAvailability`) | `team`, 40 | [myAway](/packs/rostering/tools/#myaway), [away](/packs/rostering/tools/#away) |   |
 | `myCalendar` | My calendar | [rostering-my-calendar](/reference/blocks/rostering-my-calendar/) (`MyCalendar`) | `team`, 50 | [feed](/packs/rostering/tools/#feed), [feedRotate](/packs/rostering/tools/#feedrotate) |   |
+| `hours` | Hours | [rostering-hours](/reference/blocks/rostering-hours/) (`Hours`) | `team`, 11 | [hoursWeek](/packs/rostering/tools/#hoursweek), [usualHours](/packs/rostering/tools/#usualhours), [setUsualHours](/packs/rostering/tools/#setusualhours), [addException](/packs/rostering/tools/#addexception), [undoException](/packs/rostering/tools/#undoexception) |   |
 | `patterns` | Patterns | [rostering-patterns](/reference/blocks/rostering-patterns/) (`Patterns`) | `team`, 60 | [patterns](/packs/rostering/tools/#patterns), [setPattern](/packs/rostering/tools/#setpattern) |   |
 | `qualifications` | Who may do what | [rostering-qualifications](/reference/blocks/rostering-qualifications/) (`Qualifications`) | `team`, 70 | [qualifications](/packs/rostering/tools/#qualifications), [qualify](/packs/rostering/tools/#qualify) |   |
 | `timeOff` | Time off | [rostering-away](/reference/blocks/rostering-away/) (`TimeOff`) | `team`, 80 | [awayList](/packs/rostering/tools/#awaylist), [awayFor](/packs/rostering/tools/#awayfor) |   |
@@ -52,6 +53,12 @@ Web. How checklists went (stage 45 step 4b, ADR 0650), for whoever rosters: ever
 Web. Team home (stage 96 step 4): what the team needs from the office today. [The block](/reference/blocks/rostering-home/).
 
 <img class="cos-screen" src="/screens/rostering-home.png" alt="rostering-home, drawn with dummy data" width="1440" height="1045" loading="lazy" decoding="async" />
+
+### rostering-hours
+
+Web. Hours (stage 104 step 8, ADR 1389), for someone who rosters: the week of everyone's hours, each person's line saying what they usually work, and the days that differ marked "this week only". [The block](/reference/blocks/rostering-hours/).
+
+<img class="cos-screen" src="/screens/rostering-hours.png" alt="rostering-hours, drawn with dummy data" width="1280" height="694" loading="lazy" decoding="async" />
 
 ### rostering-my-availability
 

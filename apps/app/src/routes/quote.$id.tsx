@@ -215,10 +215,8 @@ function Decide({
           <CardTitle>Decline this quote</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4">
-          <Field className="grid gap-2">
-            <FieldLabel htmlFor="decline-reason">
-              Why, for {quote.business.name} (optional)
-            </FieldLabel>
+          <Field need="optional" className="grid gap-2">
+            <FieldLabel htmlFor="decline-reason">Why, for {quote.business.name}</FieldLabel>
             <Textarea
               id="decline-reason"
               value={reason}

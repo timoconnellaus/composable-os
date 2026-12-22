@@ -696,6 +696,8 @@ export async function applyTextEvent(
   db: Db,
   input: unknown,
   now = new Date().toISOString(),
+  /** Told of a reply stored for the first time on a person (follow-ups stop on one, ADR 1370). */
+  onReply?: (personId: string, keyword: "stop" | "start" | "help" | null) => Promise<unknown>,
 ): Promise<"delivered" | "failed" | "stopped" | "started" | "help" | "received" | "ignored"> {
   const event = parseEvent(input);
   if (!event) return "ignored";
@@ -716,7 +718,8 @@ export async function applyTextEvent(
         now,
       );
     }
-    if (event.ref?.startsWith("staff:")) return event.status;
+    // A staff member's text, a follow-up's and a campaign's live in the history alone.
+    if (/^(?:staff|follow_up|campaign):/.test(event.ref ?? "")) return event.status;
     const id = event.ref?.startsWith("routine:") ? event.ref.slice("routine:".length) : null;
     if (!id) return "ignored";
     const row = await db
@@ -754,7 +757,7 @@ export async function applyTextEvent(
   // Kept on the person it is matched to, a keyword included, so the chat shows why texts stopped.
   // Stored once per delivery; the keyword below is applied every time, which changes nothing.
   if (event.eventId) {
-    await recordReceivedText(
+    const stored = await recordReceivedText(
       db,
       {
         from: event.from,
@@ -765,6 +768,9 @@ export async function applyTextEvent(
       },
       now,
     );
+    if (onReply && "personId" in stored && stored.personId) {
+      await onReply(stored.personId, event.keyword ?? null);
+    }
   }
   if (!event.keyword) return event.eventId ? "received" : "ignored";
   const hash = await numberHash(db, event.from);

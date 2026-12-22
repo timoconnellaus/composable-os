@@ -767,6 +767,11 @@ export async function invokeOutside<O extends AnyOperation>(
           : {}),
         // The public-write door's runtime, for its own operations only (ADR 0722).
         ...(op.name.startsWith("intake.") && ctx.intake ? { intake: ctx.intake } : {}),
+        // The address lookup and who the call is counted as, for its own operations only (ADR 1690).
+        ...(op.name.startsWith("address.") && ctx.addresses ? { addresses: ctx.addresses } : {}),
+        ...(op.name.startsWith("address.") && ctx.clientAddress
+          ? { clientAddress: ctx.clientAddress }
+          : {}),
         // An anonymous form (ADR 0725): from now on nothing this call writes names the account.
         ...(principal.kind === "customer"
           ? {
