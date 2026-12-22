@@ -40,7 +40,6 @@ export const minutesOf = (t: string) => {
 };
 const endsAt = (t: HourItem) => minutesOf(t.starts) + (Number(t.length) || 0);
 const two = (n: number) => String(n).padStart(2, "0");
-const clock = (t: string) => clockLine(t);
 /** An hour as the side of the week says it: "6 am". */
 const hourLine = (h: number) => clockLine(`${two(h % 24)}:00`).replace(":00", "");
 
