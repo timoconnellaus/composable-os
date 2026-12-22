@@ -54295,6 +54295,533 @@
       ]
     },
     {
+      "name": "invoice.send",
+      "description": "Send an invoice to its bill-to by email, with its PDF attached and a link to see it and pay online. A draft is issued first, in the same step and by the same rules as invoice.issue (its number, its bill-to as printed, its order). An invoice already issued or sent is emailed again: this is also how it is sent again. It goes to the bill-to's email as printed at issue; no other address can be given. A void or fully credited invoice is refused. `email` in the answer says whether the email went, waits for a person, or did not go and why; an invoice whose email did not go stays issued. An AI assistant can ask; a person approves. Returns the invoice.",
+      "risk": "outbound",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The invoice's id (inv_…)"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "The version you read (from get): required, so what is approved is what was asked; one changed since is refused"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "issued",
+              "sent",
+              "part_paid",
+              "paid",
+              "credited",
+              "void"
+            ]
+          },
+          "number": {
+            "description": "Given when sent or issued; null on a draft",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "taxMode": {
+            "type": "string",
+            "enum": [
+              "exclusive",
+              "inclusive"
+            ]
+          },
+          "billTo": {
+            "type": "object",
+            "properties": {
+              "personId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "organisationId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "printed": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "address": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "taxNumber": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "address",
+                      "taxNumber",
+                      "email"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "As printed, fixed when sent or issued"
+              }
+            },
+            "required": [
+              "personId",
+              "organisationId",
+              "printed"
+            ],
+            "additionalProperties": false
+          },
+          "siteAddress": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "about": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "number"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unitPrice": {
+                  "type": "number",
+                  "description": "For one, in minor units, as the document's amounts are typed"
+                },
+                "taxRate": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "rate": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label",
+                        "rate"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "discount": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "amount",
+                            "percent"
+                          ]
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "amount": {
+                          "type": "number",
+                          "description": "What it took off, in minor units"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value",
+                        "reason",
+                        "amount"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "net": {
+                  "type": "number"
+                },
+                "tax": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "record",
+                    "custom",
+                    "deduction"
+                  ]
+                },
+                "item": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "position",
+                "description",
+                "quantity",
+                "unit",
+                "unitPrice",
+                "taxRate",
+                "discount",
+                "net",
+                "tax",
+                "total",
+                "source",
+                "item"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "netTotal": {
+            "type": "number"
+          },
+          "taxTotal": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "taxByRate": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "rate": {
+                  "type": "number"
+                },
+                "net": {
+                  "type": "number"
+                },
+                "tax": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "rate",
+                "net",
+                "tax",
+                "total"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "version": {
+            "type": "number",
+            "description": "Moves with every write"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "deposit",
+              "final"
+            ]
+          },
+          "quoteId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "orderId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paymentTermsDays": {
+            "type": "number"
+          },
+          "issuedOn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dueOn": {
+            "description": "Set on a draft, or worked out at issue from the terms",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allowPartPayments": {
+            "type": "boolean"
+          },
+          "remindersPaused": {
+            "type": "boolean"
+          },
+          "money": {
+            "description": "Once issued (invoice.get): its order's money",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "paid": {
+                    "type": "number"
+                  },
+                  "credited": {
+                    "type": "number",
+                    "description": "What credit notes took off what was owed"
+                  },
+                  "refunded": {
+                    "type": "number",
+                    "description": "What has gone back, confirmed or recorded"
+                  },
+                  "balance": {
+                    "type": "number",
+                    "description": "What is still owed: total less paid less credited"
+                  },
+                  "owedBack": {
+                    "type": "number",
+                    "description": "What credit notes give back that has not gone back yet, nor waits for approval"
+                  },
+                  "orderState": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "paid",
+                  "credited",
+                  "refunded",
+                  "balance",
+                  "owedBack",
+                  "orderState"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "sent",
+                  "waiting",
+                  "not_sent"
+                ],
+                "description": "sent: handed to the email provider. waiting: held for a person's approval. not_sent: it did not go; reason says why"
+              },
+              "reason": {
+                "description": "Why it was not sent, in plain words; null otherwise",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "status",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "number",
+          "currency",
+          "taxMode",
+          "billTo",
+          "siteAddress",
+          "about",
+          "title",
+          "notes",
+          "lines",
+          "netTotal",
+          "taxTotal",
+          "total",
+          "taxByRate",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "kind",
+          "quoteId",
+          "orderId",
+          "paymentTermsDays",
+          "issuedOn",
+          "dueOn",
+          "allowPartPayments",
+          "remindersPaused",
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "invoice.events",
+        "invoice.get",
+        "invoice.list",
+        "invoice.settings.get",
+        "invoice.view"
+      ]
+    },
+    {
       "name": "invoice.settings.get",
       "description": "The invoice settings: the business's details and bank details as printed on documents, its tax rates (key, label, rate in hundredths of a percent, retired) and the default, whether amounts are typed with or without tax, payment terms, quote validity, deposit invoices' terms, the reminder schedule, the threshold over which a recorded payment tells the admins, the PDF footer, how long documents are kept, and each numbering series (prefix, next number, version). Read-only.",
       "risk": "read",
@@ -84452,7 +84979,7 @@
     },
     {
       "name": "quote.accept",
-      "description": "Accept a quote from its link, as its customer: give the quote's id and the link's token, the version of the business's quote terms you read, the name you type, and a signature when the terms are agreed to by drawing. Recorded for good as the customer's acceptance of the terms, with the quote as it was shown; a copy is emailed. A quote that asks for a deposit has its deposit invoice issued at once. A quote past its valid-until cannot be accepted.",
+      "description": "Accept a quote from its link, as its customer: give the quote's id and the link's token, the version of the business's quote terms you read, the name you type, and a signature when the terms are agreed to by drawing. Recorded for good as the customer's acceptance of the terms, with the quote as it was shown; a copy is emailed. A quote that asks for a deposit has its deposit invoice issued at once and emailed with its PDF. A quote past its valid-until cannot be accepted.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -87809,7 +88336,7 @@
     },
     {
       "name": "quote.send",
-      "description": "Send a draft quote: it takes the next number of the quote series (Q-0041), its bill-to as printed, its valid-until (the draft's, or today plus the settings' validity) and the token its link carries, which only the customer's email will show. From then on it is never changed: it is withdrawn, or revised as a new quote. A draft that revises a sent quote withdraws that one in the same step, and is refused if it was accepted meanwhile. Refused without lines, without whom it is for, past its valid-until, and while the business has no quote terms published (Settings, Agreements: the customer accepts them with the quote). An AI assistant can ask; a person approves. Returns the quote.",
+      "description": "Send a draft quote: it takes the next number of the quote series (Q-0041), its bill-to as printed, its valid-until (the draft's, or today plus the settings' validity) and the token its link carries, which only the customer's email will show. From then on it is never changed: it is withdrawn, or revised as a new quote. A draft that revises a sent quote withdraws that one in the same step, and is refused if it was accepted meanwhile. Refused without lines, without whom it is for, past its valid-until, and while the business has no quote terms published (Settings, Agreements: the customer accepts them with the quote). Once it is sent, the host emails it to the bill-to's email with its PDF attached and the link; `email` in the answer says whether that email went, waits for a person, or did not go and why. An AI assistant can ask; a person approves. Returns the quote.",
       "risk": "outbound",
       "audiences": [
         "staff"
@@ -88260,6 +88787,32 @@
               "string",
               "null"
             ]
+          },
+          "email": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "sent",
+                  "waiting",
+                  "not_sent"
+                ],
+                "description": "sent: handed to the email provider. waiting: held for a person's approval. not_sent: it did not go; reason says why"
+              },
+              "reason": {
+                "description": "Why it was not sent, in plain words; null otherwise",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "status",
+              "reason"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
