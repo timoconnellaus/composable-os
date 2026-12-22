@@ -135603,7 +135603,7 @@
                                                 "type": "integer",
                                                 "minimum": 2,
                                                 "maximum": 10,
-                                                "description": "Holds in the set when more than one: 3 reps with a 5 sec hold is seconds 5, holds 3"
+                                                "description": "Holds in the set when more than one: 4 reps with a 6 sec hold is seconds 6, holds 4"
                                               },
                                               "load": {
                                                 "type": "number",
@@ -135737,7 +135737,7 @@
                                       "type": "string",
                                       "minLength": 1,
                                       "maxLength": 300,
-                                      "description": "The coach's words beside the numbers, kept as written and shown to members: legs as straight as possible, a video link"
+                                      "description": "The coach's words beside the numbers, kept as written and shown to members: knees soft, a video link"
                                     },
                                     "eachSide": {
                                       "type": "boolean",
@@ -135989,13 +135989,13 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 160,
-                                  "description": "The rounds as written when they are more than a number (Approx 4-7 rounds, EMOM 10 min); shown to members"
+                                  "description": "The rounds as written when they are more than a number (About 3-5 rounds, EMOM 10 min); shown to members"
                                 },
                                 "loading": {
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 600,
-                                  "description": "How the load or reps change across the rounds, shown to everyone: Pyramid loading: Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps"
+                                  "description": "How the load or reps change across the rounds, shown to everyone: Wave loading: Round 1 = 10 reps, Round 2 = 6 reps, Round 3 = 4 reps"
                                 },
                                 "items": {
                                   "minItems": 1,
@@ -136151,7 +136151,7 @@
                                                         "type": "integer",
                                                         "minimum": 2,
                                                         "maximum": 10,
-                                                        "description": "Holds in the set when more than one: 3 reps with a 5 sec hold is seconds 5, holds 3"
+                                                        "description": "Holds in the set when more than one: 4 reps with a 6 sec hold is seconds 6, holds 4"
                                                       },
                                                       "load": {
                                                         "type": "number",
@@ -136285,7 +136285,7 @@
                                               "type": "string",
                                               "minLength": 1,
                                               "maxLength": 300,
-                                              "description": "The coach's words beside the numbers, kept as written and shown to members: legs as straight as possible, a video link"
+                                              "description": "The coach's words beside the numbers, kept as written and shown to members: knees soft, a video link"
                                             },
                                             "eachSide": {
                                               "type": "boolean",
@@ -136464,7 +136464,7 @@
                                                               "type": "integer",
                                                               "minimum": 2,
                                                               "maximum": 10,
-                                                              "description": "Holds in the set when more than one: 3 reps with a 5 sec hold is seconds 5, holds 3"
+                                                              "description": "Holds in the set when more than one: 4 reps with a 6 sec hold is seconds 6, holds 4"
                                                             },
                                                             "load": {
                                                               "type": "number",
@@ -136598,7 +136598,7 @@
                                                     "type": "string",
                                                     "minLength": 1,
                                                     "maxLength": 300,
-                                                    "description": "The coach's words beside the numbers, kept as written and shown to members: legs as straight as possible, a video link"
+                                                    "description": "The coach's words beside the numbers, kept as written and shown to members: knees soft, a video link"
                                                   },
                                                   "eachSide": {
                                                     "type": "boolean",
@@ -136802,7 +136802,7 @@
                                                             "type": "integer",
                                                             "minimum": 2,
                                                             "maximum": 10,
-                                                            "description": "Holds in the set when more than one: 3 reps with a 5 sec hold is seconds 5, holds 3"
+                                                            "description": "Holds in the set when more than one: 4 reps with a 6 sec hold is seconds 6, holds 4"
                                                           },
                                                           "load": {
                                                             "type": "number",
@@ -137182,7 +137182,7 @@
     },
     {
       "name": "x.programs.programSave",
-      "description": "Make or change a program from structured data: how an agent loads a coach's program from their document (programs are data; there is no text form). Give the whole program: title, kind (class, client or course), guidance, its phases (the gym's, by name, over runs of weeks; a later week of a phase may repeat its first) and weeks of sessions, numbered by their order (an optional name, a focus, a warm-up or a saved one; a client program may give a day 1 to 7, a class program never), blocks (A, B, … with a kind and its settings, or rounds as a number and as words such as 'Approx 4-7 rounds') and items (labels as written, A1, B3). An item has exercises for everyone, up to five levels (a level is one exercise, or two or three done together or as alternatives), both, or a progression. Each exercise is a bank exercise by id or exact name, with one entry per set (reps with a range, time, holds, a distance or max; % of best, RPE, tempo, rest; load in kilograms, never on a class program), each side, its note (members see it) and a coach's note (they never do). Notes are for coaches only unless marked members: true. A name the bank lacks is a problem, never guessed. With programId it replaces that program; with key it makes one program per key, changed while it holds what was last saved under it, unchanged when the same, and a conflict when edited since. dryRun checks and writes nothing. Always a working copy, which a person publishes. Read it back with x.programs.programGet. (Extension tool from Programs 0.1.0.)",
+      "description": "Make or change a program from structured data: how an agent loads a coach's program from their document (programs are data; there is no text form). Give the whole program: title, kind (class, client or course), guidance, its phases (the gym's, by name, over runs of weeks; a later week of a phase may repeat its first) and weeks of sessions, numbered by their order (an optional name, a focus, a warm-up or a saved one; a client program may give a day 1 to 7, a class program never), blocks (A, B, … with a kind and its settings, or rounds as a number and as words such as 'About 3-5 rounds') and items (labels as written, A1, B3). An item has exercises for everyone, up to five levels (a level is one exercise, or two or three done together or as alternatives), both, or a progression. Each exercise is a bank exercise by id or exact name, with one entry per set (reps with a range, time, holds, a distance or max; % of best, RPE, tempo, rest; load in kilograms, never on a class program), each side, its note (members see it) and a coach's note (they never do). Notes are for coaches only unless marked members: true. A name the bank lacks is a problem, never guessed. With programId it replaces that program; with key it makes one program per key, changed while it holds what was last saved under it, unchanged when the same, and a conflict when edited since. dryRun checks and writes nothing. Always a working copy, which a person publishes. Read it back with x.programs.programGet. (Extension tool from Programs 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -137439,7 +137439,7 @@
                                                 "type": "integer",
                                                 "minimum": 2,
                                                 "maximum": 10,
-                                                "description": "Holds in the set when more than one: 3 reps with a 5 sec hold is seconds 5, holds 3"
+                                                "description": "Holds in the set when more than one: 4 reps with a 6 sec hold is seconds 6, holds 4"
                                               },
                                               "load": {
                                                 "type": "number",
@@ -137573,7 +137573,7 @@
                                       "type": "string",
                                       "minLength": 1,
                                       "maxLength": 300,
-                                      "description": "The coach's words beside the numbers, kept as written and shown to members: legs as straight as possible, a video link"
+                                      "description": "The coach's words beside the numbers, kept as written and shown to members: knees soft, a video link"
                                     },
                                     "eachSide": {
                                       "type": "boolean",
@@ -137825,13 +137825,13 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 160,
-                                  "description": "The rounds as written when they are more than a number (Approx 4-7 rounds, EMOM 10 min); shown to members"
+                                  "description": "The rounds as written when they are more than a number (About 3-5 rounds, EMOM 10 min); shown to members"
                                 },
                                 "loading": {
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 600,
-                                  "description": "How the load or reps change across the rounds, shown to everyone: Pyramid loading: Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps"
+                                  "description": "How the load or reps change across the rounds, shown to everyone: Wave loading: Round 1 = 10 reps, Round 2 = 6 reps, Round 3 = 4 reps"
                                 },
                                 "items": {
                                   "minItems": 1,
@@ -137987,7 +137987,7 @@
                                                         "type": "integer",
                                                         "minimum": 2,
                                                         "maximum": 10,
-                                                        "description": "Holds in the set when more than one: 3 reps with a 5 sec hold is seconds 5, holds 3"
+                                                        "description": "Holds in the set when more than one: 4 reps with a 6 sec hold is seconds 6, holds 4"
                                                       },
                                                       "load": {
                                                         "type": "number",
@@ -138121,7 +138121,7 @@
                                               "type": "string",
                                               "minLength": 1,
                                               "maxLength": 300,
-                                              "description": "The coach's words beside the numbers, kept as written and shown to members: legs as straight as possible, a video link"
+                                              "description": "The coach's words beside the numbers, kept as written and shown to members: knees soft, a video link"
                                             },
                                             "eachSide": {
                                               "type": "boolean",
@@ -138300,7 +138300,7 @@
                                                               "type": "integer",
                                                               "minimum": 2,
                                                               "maximum": 10,
-                                                              "description": "Holds in the set when more than one: 3 reps with a 5 sec hold is seconds 5, holds 3"
+                                                              "description": "Holds in the set when more than one: 4 reps with a 6 sec hold is seconds 6, holds 4"
                                                             },
                                                             "load": {
                                                               "type": "number",
@@ -138434,7 +138434,7 @@
                                                     "type": "string",
                                                     "minLength": 1,
                                                     "maxLength": 300,
-                                                    "description": "The coach's words beside the numbers, kept as written and shown to members: legs as straight as possible, a video link"
+                                                    "description": "The coach's words beside the numbers, kept as written and shown to members: knees soft, a video link"
                                                   },
                                                   "eachSide": {
                                                     "type": "boolean",
@@ -138638,7 +138638,7 @@
                                                             "type": "integer",
                                                             "minimum": 2,
                                                             "maximum": 10,
-                                                            "description": "Holds in the set when more than one: 3 reps with a 5 sec hold is seconds 5, holds 3"
+                                                            "description": "Holds in the set when more than one: 4 reps with a 6 sec hold is seconds 6, holds 4"
                                                           },
                                                           "load": {
                                                             "type": "number",

@@ -6,23 +6,23 @@ import { displayRx, laneGroups, parseLoading, setsLine, splitRounds } from "../d
 import type { Item } from "../layout.ts";
 
 const names: Record<string, string> = {
-  rec_lsit: "L sit",
-  rec_lean: "Planche lean",
-  rec_pike: "Pike push through",
-  rec_walk: "L-sit walk up",
-  rec_raise: "Leg raise",
+  rec_lsit: "Wall sit",
+  rec_lean: "Calf raise",
+  rec_pike: "Split squat",
+  rec_walk: "Step-up",
+  rec_raise: "Glute bridge",
   rec_row: "Ring row",
 };
 const name = (id: string) => names[id] ?? id;
 
 describe("a target as written", () => {
   it.each([
-    ["3 reps with a 5 sec hold each rep", "3 reps · 5 sec hold each"],
-    ["3 reps with a 2-3 sec hold each rep", "3 reps · 2–3 sec hold each"],
-    ["3 reps with a 10 sec hold", "3 reps · 10 sec hold"],
-    ["3 with a 5 sec hold", "3 × 5 sec hold"],
-    ["3 with a 5 sec hold each rep", "3 × 5 sec hold each"],
-    ["8-12 sec (legs as straight as possible)", "8–12 sec · legs as straight as possible"],
+    ["4 reps with a 6 sec hold each rep", "4 reps · 6 sec hold each"],
+    ["4 reps with a 3-4 sec hold each rep", "4 reps · 3–4 sec hold each"],
+    ["4 reps with a 12 sec hold", "4 reps · 12 sec hold"],
+    ["4 with a 6 sec hold", "4 × 6 sec hold"],
+    ["4 with a 6 sec hold each rep", "4 × 6 sec hold each"],
+    ["20-30 sec (knees soft)", "20–30 sec · knees soft"],
     // A bare number never gains a unit: the coach may have meant seconds or metres.
     ["3", "× 3"],
     ["60", "× 60"],
@@ -37,26 +37,26 @@ describe("a target as written", () => {
     ["1/2 range", "1/2 range"],
     ["1 1/2 reps", "1 1/2 reps"],
     ["1/2", "1/2"],
-    ["10/10/10", "10 / 10 / 10"],
+    ["12/12/12", "12 / 12 / 12"],
     ["8/8", "8 / 8"],
     // One dash style through a sequence.
     ["10-8-6", "10–8–6"],
     ["10 - 8 – 6 reps", "10–8–6 reps"],
-    ["2-3 (each side)", "2–3 each side"],
+    ["3-4 (each side)", "3–4 each side"],
     ["5 (each leg)", "5 each leg"],
     ["3 (per side)", "3 per side"],
     ["5 (each)", "5 each"],
     ["5 each side", "5 each side"],
-    ["5 sec x 3", "5 sec × 3"],
+    ["6 sec x 4", "6 sec × 4"],
     ["5 x 3 reps", "5 × 3 reps"],
     ["60 sec", "60 sec"],
     [
-      "7 to half way, 7 to half to full and then 7 full reps",
-      "7 to half way, 7 to half to full and then 7 full reps",
+      "6 to the knee, 6 from the knee and then 6 full reps",
+      "6 to the knee, 6 from the knee and then 6 full reps",
     ],
     [
-      "controlled tempo with a 1 sec pause at the top and bottom of each rep",
-      "controlled tempo with a 1 sec pause at the top and bottom of each rep",
+      "slow and even, with a 2 sec stop at each end of the rep",
+      "slow and even, with a 2 sec stop at each end of the rep",
     ],
     ["3 reps,", "3 reps"],
   ])("%s -> %s", (input, out) => expect(displayRx(input)).toBe(out));
@@ -75,30 +75,30 @@ describe("a target as written", () => {
 
 describe("a block's rounds and loading", () => {
   it("keeps the rounds large and the rest as a quieter note", () => {
-    expect(splitRounds("3 rounds, decent rest here as B1 and B2 are long sets")).toEqual({
+    expect(splitRounds("3 rounds, take a full rest because both sets are slow")).toEqual({
       rounds: "3 rounds",
-      note: "decent rest here as B1 and B2 are long sets",
+      note: "take a full rest because both sets are slow",
     });
     expect(splitRounds("4 rounds, rest 90 sec")).toEqual({
       rounds: "4 rounds",
       note: "rest 90 sec",
     });
-    expect(splitRounds("Approx 4-7 rounds")).toEqual({ rounds: "Approx 4-7 rounds", note: "" });
+    expect(splitRounds("About 3-5 rounds")).toEqual({ rounds: "About 3-5 rounds", note: "" });
   });
 
   it("reads loading across rounds as one box per round, with its note", () => {
     expect(
       parseLoading(
-        "Pyramid loading: Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps\nAs reps decrease, intensity should increase",
+        "Wave loading: Round 1 = 10 reps, Round 2 = 6 reps, Round 3 = 4 reps\nGo heavier when the reps come down",
       ),
     ).toEqual({
-      title: "Pyramid loading",
+      title: "Wave loading",
       rounds: [
-        { round: 1, count: "8", unit: "reps" },
-        { round: 2, count: "5", unit: "reps" },
-        { round: 3, count: "3", unit: "reps" },
+        { round: 1, count: "10", unit: "reps" },
+        { round: 2, count: "6", unit: "reps" },
+        { round: 3, count: "4", unit: "reps" },
       ],
-      note: "As reps decrease, intensity should increase",
+      note: "Go heavier when the reps come down",
     });
     // Anything else stays text.
     expect(parseLoading("Heavy today")).toBeNull();
@@ -110,7 +110,7 @@ describe("a block's lanes", () => {
     {
       kind: "levels",
       label: "A1",
-      name: "L sit to planche",
+      name: "Squat to lunge",
       levels: [
         {
           mode: "together",
@@ -119,12 +119,12 @@ describe("a block's lanes", () => {
             {
               exercise: "rec_lsit",
               sets: [{ kind: "time", seconds: 8 }],
-              rx: "8-12 sec (legs as straight as possible)",
+              rx: "20-30 sec (knees soft)",
             },
             {
               exercise: "rec_lean",
               sets: [{ kind: "reps", reps: 3 }],
-              rx: "3 reps with a 5 sec hold each rep",
+              rx: "4 reps with a 6 sec hold each rep",
             },
           ],
         },
@@ -132,7 +132,7 @@ describe("a block's lanes", () => {
           mode: "alternatives",
           level: 3,
           exercises: [
-            { exercise: "rec_pike", sets: [{ kind: "reps", reps: 3, tempo: "32X3" }] },
+            { exercise: "rec_pike", sets: [{ kind: "reps", reps: 3, tempo: "31X2" }] },
             { exercise: "rec_walk", sets: [{ kind: "reps", reps: 1 }], rx: "" },
           ],
           notes: [
@@ -151,7 +151,7 @@ describe("a block's lanes", () => {
         {
           exercise: "rec_raise",
           sets: [{ kind: "reps", reps: 7 }],
-          rx: "7 to half way, then 7 full reps",
+          rx: "6 to the knee, then 6 full reps",
         },
       ],
       levels: [
@@ -184,14 +184,14 @@ describe("a block's lanes", () => {
     expect(lanes?.kind).toBe("levels");
     expect(lanes?.rows).toEqual([{ level: 1 }, { gap: [2] }, { level: 3 }]);
     const a1 = lanes?.movements[0];
-    expect(a1?.name).toBe("L sit to planche");
+    expect(a1?.name).toBe("Squat to lunge");
     expect(a1?.levels[0]?.exercises).toEqual([
-      { name: "L sit", rx: "8–12 sec · legs as straight as possible", tempo: "", note: "" },
-      { name: "Planche lean", rx: "3 reps · 5 sec hold each", tempo: "", note: "" },
+      { name: "Wall sit", rx: "20–30 sec · knees soft", tempo: "", note: "" },
+      { name: "Calf raise", rx: "4 reps · 6 sec hold each", tempo: "", note: "" },
     ]);
     expect(a1?.levels[1]).toMatchObject({
-      exercises: [{ name: "Pike push through", rx: "3 reps", tempo: "32X3" }],
-      alternatives: [{ name: "L-sit walk up", rx: "" }],
+      exercises: [{ name: "Split squat", rx: "3 reps", tempo: "31X2" }],
+      alternatives: [{ name: "Step-up", rx: "" }],
     });
   });
 
@@ -208,7 +208,7 @@ describe("a block's lanes", () => {
       ["B2", "setup"],
       ["B3", "all"],
     ]);
-    expect(all?.movements[0]?.everyone[0]?.rx).toBe("7 to half way, then 7 full reps");
+    expect(all?.movements[0]?.everyone[0]?.rx).toBe("6 to the knee, then 6 full reps");
     expect(all?.movements[0]?.levels.map((l) => l.level)).toEqual([1, 2]);
     // Nothing written and typed sets: the sets, read aloud.
     expect(all?.movements[1]?.everyone[0]?.rx).toBe("8 reps");
