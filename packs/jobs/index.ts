@@ -51,13 +51,19 @@ import {
   CREW_MEMBER,
   CREW_TEAM,
   cancelVisit,
+  clockIn,
+  clockOut,
   declineVariation,
+  draftLabour,
   editLine,
   enquire,
   exportUnbilled,
   JOB,
   jobSummary,
+  jobTime,
+  LABOUR_TIME,
   LINE,
+  MANAGE,
   markDone,
   markMissed,
   markOnSite,
@@ -177,6 +183,9 @@ const crew = adoptAlongside(scheduled, {
         // Its title names the customer's job: other staff see the visit type on the roster.
         private: true,
       },
+      // Time recorded on a visit is against the person's place on it, and counts to the
+      // visit's job (stage 58 step 7): a visit moved to another job takes its time with it.
+      workedOn: { live: PLACE_LIVE, title: "title", readers: MANAGE, partOf: "visit.job" },
       checklists: {
         template: "visitType.checklist",
         who: "staff",
@@ -283,6 +292,10 @@ export default defineExtension({
       "agreement.record.acceptances",
       // The client's name and phone on the crew's day (myVisits).
       "record.contacts",
+      // Time on a job (stage 104 step 10): stage 58's time entries, through the Jobs seam.
+      "staffing.time.clockIn",
+      "staffing.time.clockOut",
+      "staffing.time.forRecord",
     ],
     modules: ["ops"],
   },
@@ -329,6 +342,9 @@ export default defineExtension({
         "its pipeline. Charged at a fixed price (the accepted estimate and approved variations) " +
         "or by the time and materials used.",
       place: { key: "jobs", order: 30 },
+      // Time is recorded against a job while its stage is open (stage 58 step 7); whoever
+      // manages jobs reads it. The job keeps no hours of its own.
+      workedOn: { live: ["open"], title: "title", readers: MANAGE },
       // The customer signs the finished work off (stage 39 step 4, ADR 0753): asked for each job,
       // on the business's phone (whoever is there for them) or by their link. It covers what was
       // done, where and when, and the changes they approved: no prices, no lines.
@@ -791,6 +807,30 @@ export default defineExtension({
         },
         recordedBy: { type: "user", label: "Recorded by", readOnly: true },
         recordedByName: { type: "text", label: "Recorded by (name)", readOnly: true },
+        // A labour line drafted from approved time (draftLabour, ADR 1384): whose time, how
+        // much and at which rate. The entries themselves are the line's jobs.labourtime records.
+        worker: {
+          type: "user",
+          label: "Whose time",
+          readOnly: true,
+          description: "On a labour line made from recorded time: the person who worked it.",
+        },
+        minutes: {
+          type: "number",
+          label: "Minutes",
+          readOnly: true,
+          min: 0,
+          max: 6_000_000,
+          description:
+            "On a labour line made from recorded time: the approved minutes it stands for.",
+        },
+        rate: {
+          type: "relation",
+          label: "Rate",
+          to: "jobs.rate",
+          readOnly: true,
+          description: "On a labour line made from recorded time: the rate it was priced at.",
+        },
         invoice: {
           type: "text",
           label: "Invoice",
@@ -1101,9 +1141,66 @@ export default defineExtension({
           label: "Leads the crew",
           description: "Leads each visit the crew is booked on.",
         },
+        rate: {
+          type: "relation",
+          label: "Usual rate",
+          to: "jobs.rate",
+          description:
+            "The rate this person's time on a job is charged at (Standard, Apprentice). Left " +
+            "empty, the job's default rate is used.",
+        },
       },
       unique: [{ fields: ["staff"] }],
       indexes: [["crew"]],
+    },
+    // The approved time a labour line stands for, one record an entry (stage 104 step 10, ADR
+    // 1384): an entry is on one live labour line at a time, refused by the database, so nobody's
+    // hours are charged twice. Made by draftLabour, released when its line is voided.
+    labourtime: {
+      label: "Time on a labour line",
+      plural: "Time on labour lines",
+      icon: "clock",
+      titleField: "entry",
+      description:
+        "One approved time entry a labour line stands for. An entry is on one labour line at a " +
+        "time; voiding the line frees it to be put on another.",
+      navigation: "none",
+      fields: {
+        entry: {
+          type: "text",
+          label: "Time entry",
+          readOnly: true,
+          description: "The time entry's id (the host keeps the entry itself).",
+        },
+        line: { type: "relation", label: "Labour line", to: "jobs.line", readOnly: true },
+        worker: { type: "user", label: "Whose time", readOnly: true },
+        minutes: { type: "number", label: "Minutes", readOnly: true, min: 0, max: 100_000 },
+        state: {
+          type: "select",
+          label: "State",
+          default: "counted",
+          options: [
+            { value: "counted", label: "On the line", color: "green" },
+            { value: "released", label: "Released", color: "gray" },
+          ],
+        },
+      },
+      indexes: [["line", "state"]],
+      unique: [{ fields: ["entry"], states: ["counted"] }],
+      states: {
+        field: "state",
+        initial: "counted",
+        create: { requires: ["entry", "line", "minutes"] },
+        moves: [
+          {
+            from: "counted",
+            to: "released",
+            by: ["host"],
+            tools: ["voidLine", "draftLabour"],
+            final: true,
+          },
+        ],
+      },
     },
     rate: {
       label: "Rate",
@@ -1309,6 +1406,10 @@ export default defineExtension({
     editLine,
     approveLine,
     voidLine,
+    clockIn,
+    clockOut,
+    jobTime,
+    draftLabour,
     proposeVariation,
     approveVariation,
     declineVariation,
