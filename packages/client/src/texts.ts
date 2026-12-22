@@ -58,6 +58,23 @@ export interface TextWriter {
   details: { key: string; value: string | null }[];
 }
 
+/** The record a text is about (`text.send`'s `about`): an object's name and a record's id. */
+export interface TextAbout {
+  object: string;
+  id: string;
+}
+
+/** A blank its pack declares for the record a text is about (`text.blanks`), with what goes in. */
+export interface TextBlank {
+  /** How it is written in a text, in braces: `day of the visit`. */
+  key: string;
+  name: string;
+  /** The heading it is offered under: "The visit". */
+  group: string;
+  value: string | null;
+  problem: string | null;
+}
+
 export interface TextThread {
   person: { id: string; name: string; firstName: string | null; number: string | null };
   items: TextMessage[];
@@ -119,8 +136,18 @@ export type TextsOperations = {
   };
   "text.send": {
     kind: "mutation";
-    input: { personId: string; words: string; when?: "now" | "after_quiet_hours" };
+    input: {
+      personId: string;
+      words: string;
+      when?: "now" | "after_quiet_hours";
+      about?: TextAbout;
+    };
     output: TextMessage;
+  };
+  "text.blanks": {
+    kind: "query";
+    input: { personId: string; about: TextAbout };
+    output: { items: TextBlank[] };
   };
   "text.people": {
     kind: "query";
@@ -352,6 +379,7 @@ export type TextsUseMutation = <I, O>(options: {
 export const TEXTS_HOOKS_CALL = {
   useThread: ["text.thread"],
   useSendText: ["text.send"],
+  useTextBlanks: ["text.blanks"],
   useTextPeople: ["text.people"],
   useTextPreview: ["text.preview"],
   useSavedTexts: ["text.saved.list"],
@@ -392,6 +420,16 @@ function allTextsHooks(
     /** Send one text. The host decides; a refusal is read with `textRefusalOf`. */
     useSendText() {
       return useMutation(api.mutation("text.send"));
+    },
+    /** The blanks of the record a text is about, with what goes in. Asked only with a record. */
+    useTextBlanks(personId: string | null, about: TextAbout | null | undefined) {
+      return useQuery({
+        ...api.query("text.blanks", {
+          personId: personId ?? "",
+          about: about ?? { object: "", id: "" },
+        }),
+        enabled: personId !== null && !!about,
+      });
     },
     /** Who the business has texts with, the newest first. */
     useTextPeople(needsReply: boolean) {
