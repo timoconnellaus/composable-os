@@ -8,7 +8,13 @@
 // A lesson's video plays with a token only `media.play` makes, in the host: `lesson` names the
 // video and where it is shown, and the app asks `media.play` for it (ADR 0478: the signing key
 // stays in cos-app).
-import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
+import {
+  businessZone,
+  defineTool,
+  type ExtensionContext,
+  OpsCallError,
+  z,
+} from "@composable-os/sdk";
 import { WEEK } from "./dashboards.ts";
 import {
   asOutline,
@@ -859,14 +865,14 @@ FROM rec_x_courses_course c ${only} ORDER BY c.title, c.id`,
       params,
     });
     // The statement runs in UTC: a week is the business's, from the organisation's time zone.
-    const { timezone } = await ctx.ops.call<{ timezone?: string | null }>("settings.get", {});
+    const zone = await businessZone(ctx);
     const weeks = await ctx.ops.call<{ rows: Record<string, unknown>[] }>("query.sql", {
       sql: `SELECT ${WEEK("p.done_at", "?")} AS week,
   count(*) AS done
 FROM rec_x_courses_progress p WHERE p.state = 'done' AND p.done_at IS NOT NULL
 ${input.courseId ? "AND p.course = ?" : ""}
 GROUP BY week ORDER BY week`,
-      params: [timezone || "UTC", ...params],
+      params: [zone, ...params],
     });
     return {
       courses: rows.rows.map((r) => ({

@@ -438,6 +438,5 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`query.sql`](/reference/operations/query/#querysql)
 - [`settings.get`](/reference/operations/settings/#settingsget)
 - [`x.programs.assign`](/packs/programs/tools/#assign)
-- [`settings.get`](/reference/operations/settings/#settingsget)
 
 Host modules it asks for: `ops`, `ai`.
