@@ -9,6 +9,7 @@ import type { Pricing } from "../trades.ts";
 
 export {
   DEPOSITS,
+  depositLimit,
   FIRST_CONTACTS,
   ORDER_KINDS,
   OUT_OF_HOURS,
@@ -49,38 +50,6 @@ const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 export function orderKinds(values: Values): string[] {
   if (values.ordersWork !== true) return [];
   return ORDER_KINDS.filter((k) => values[k.setting] === true).map((k) => k.kind);
-}
-
-/**
- * The legal limit on a deposit for home building work, where the business's state has one this
- * knows: the most it can be as a share of the price, and the sentence that says it. The figures
- * are each state's own (NSW Fair Trading, the QBCC, WA Consumer Protection), read 22 December
- * 2026. A state not listed has no figure here, which is not a statement that it has no limit.
- */
-export function depositLimit(state: unknown): { percent: number; words: string } | null {
-  switch (state) {
-    case "NSW":
-      return {
-        percent: 10,
-        words: "In New South Wales a deposit for home building work can be no more than 10%.",
-      };
-    case "QLD":
-      return {
-        percent: 20,
-        words:
-          "In Queensland a deposit for home building work can be no more than 20% up to " +
-          "$3,300, 10% up to $19,999 and 5% from $20,000.",
-      };
-    case "WA":
-      return {
-        percent: 6.5,
-        words:
-          "In Western Australia a deposit for home building work between $7,500 and $500,000 " +
-          "can be no more than 6.5%.",
-      };
-    default:
-      return null;
-  }
 }
 
 /** The state's name: "New South Wales". */

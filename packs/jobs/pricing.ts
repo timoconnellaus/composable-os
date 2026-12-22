@@ -188,3 +188,98 @@ export function jobSums(billing: Billing, lines: readonly PricedLine[]): JobSums
 export function urgentFirst<T extends { urgent: boolean }>(rows: readonly T[]): T[] {
   return [...rows.filter((r) => r.urgent), ...rows.filter((r) => !r.urgent)];
 }
+
+// --- A quote's deposit (stage 104 step 5) --------------------------------------------------------
+// The deposit a quote asks for, in the shape core's quote holds it (`quote.create`, stage 35): no
+// deposit, a share of the quote in hundredths of a percent (1000 is 10%), or an amount in minor
+// units. The business's usual deposit is a setting; one quote can ask for another.
+
+/** A quote's deposit as core's quote operations take and answer it. */
+export type QuoteDeposit =
+  | { kind: "none"; value: null }
+  | { kind: "percent" | "amount"; value: number };
+
+const NO_DEPOSIT: QuoteDeposit = { kind: "none", value: null };
+
+/**
+ * A deposit said the way a person says it (a percent as a percent, an amount in the base
+ * currency), as core holds it. Nothing, or a share or an amount of zero, is no deposit.
+ */
+export function depositAs(kind: unknown, value: unknown): QuoteDeposit {
+  const n = amountOf(value);
+  if (kind === "percent") {
+    const hundredths = Math.round(Math.min(n, 100) * 100);
+    return hundredths > 0 ? { kind: "percent", value: hundredths } : NO_DEPOSIT;
+  }
+  if (kind === "amount") {
+    const cents = minor(n);
+    return cents > 0 ? { kind: "amount", value: cents } : NO_DEPOSIT;
+  }
+  return NO_DEPOSIT;
+}
+
+/** The business's usual deposit, from its settings (`deposit` and `depositAmount`). */
+export function depositFromSettings(settings: Settings): QuoteDeposit {
+  if (settings.deposit === "amount") return depositAs("amount", settings.depositAmount);
+  if (settings.deposit === "none" || settings.deposit === undefined) return NO_DEPOSIT;
+  return depositAs("percent", settings.deposit);
+}
+
+/** What a deposit comes to on a quote of `total`, in minor units, rounded half up. */
+export function depositAmount(deposit: QuoteDeposit, total: number): number {
+  if (deposit.kind === "none") return 0;
+  if (deposit.kind === "amount") return deposit.value;
+  return Math.round((Math.max(0, total) * deposit.value) / 10_000);
+}
+
+/**
+ * The most a deposit for home building work can be at this price in the business's state, as a
+ * percent of the price, or null where this knows no limit that applies. The figures are the ones
+ * `depositLimit` (client/settings.ts) words, read from each state's own page: New South Wales
+ * 10%; Queensland 20% under $3,300, 10% under $20,000 and 5% from there; Western Australia 6.5%
+ * from $7,500 to $500,000. `total` is the price with tax, in minor units.
+ */
+export function depositCapPercent(state: unknown, total: number): number | null {
+  switch (state) {
+    case "NSW":
+      return 10;
+    case "QLD":
+      return total < 330_000 ? 20 : total < 2_000_000 ? 10 : 5;
+    case "WA":
+      return total >= 750_000 && total <= 50_000_000 ? 6.5 : null;
+    default:
+      return null;
+  }
+}
+
+/** A deposit over its state's limit: the limit and what it comes to at this price. */
+export interface OverDepositLimit {
+  limitPercent: number;
+  /** The most the deposit can be at this price, in minor units, rounded down. */
+  limitAmount: number;
+  /** What the quote asks for, in minor units. */
+  amount: number;
+}
+
+/**
+ * Whether a quote's deposit is over the state's limit at its price, and by what. A warning for
+ * the office to read, never a refusal (ADR 1380, decision 6): the limit is for home building
+ * work, and Jobs does not know which jobs are.
+ */
+export function overDepositLimit(
+  state: unknown,
+  deposit: QuoteDeposit,
+  total: number,
+): OverDepositLimit | null {
+  const cap = depositCapPercent(state, total);
+  if (cap === null || deposit.kind === "none" || total <= 0) return null;
+  const limitAmount = Math.floor((total * cap) / 100 + 1e-6);
+  const amount = depositAmount(deposit, total);
+  return amount > limitAmount ? { limitPercent: cap, limitAmount, amount } : null;
+}
+
+/** A job line and a quote line said one way, to tell which lines a quote carries. */
+export function lineKey(description: unknown, quantity: unknown, unitPriceMinor: number): string {
+  const q = Math.round((Number(quantity) || 0) * 1000);
+  return `${String(description ?? "").trim()}\u0000${q}\u0000${unitPriceMinor}`;
+}

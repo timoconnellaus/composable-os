@@ -42,6 +42,7 @@ import { SETTINGS } from "./settings.ts";
 import {
   addLine,
   addMaterial,
+  addPriceListLine,
   approveLine,
   approveVariation,
   assignCrew,
@@ -55,8 +56,10 @@ import {
   editLine,
   enquire,
   exportUnbilled,
+  followQuote,
   JOB,
   jobPrice,
+  jobQuote,
   jobSummary,
   LINE,
   markDone,
@@ -72,6 +75,7 @@ import {
   PRICES,
   priceJob,
   proposeVariation,
+  quoteFor,
   recordAcceptance,
   removeCrew,
   SITE,
@@ -290,6 +294,12 @@ export default defineExtension({
       "record.contacts",
       // The call-out fee and what it includes (priceJob, jobPrice), from Jobs' own settings.
       "extensionSettings.list",
+      // A job's quote is core's (stage 104 step 5): found by what it is about and read, never
+      // written, sent or decided here. A person who may write quotes does that in core.
+      "quote.get",
+      "quote.list",
+      // Which of the business's tax rates a line's tax code names (quoteFor).
+      "invoice.settings.get",
     ],
     modules: ["ops"],
   },
@@ -1421,6 +1431,10 @@ export default defineExtension({
     setPricing,
     priceJob,
     jobPrice,
+    addPriceListLine,
+    quoteFor,
+    jobQuote,
+    followQuote,
     proposeVariation,
     approveVariation,
     declineVariation,
