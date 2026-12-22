@@ -1,6 +1,6 @@
 {
   "name": "Customer jobs",
-  "description": "The second tab: work that did not come from an agency, in three groups.",
+  "description": "Work for the person who pays for it, in six groups from enquiry to invoice, each row with how it is priced.",
   "before": [
     {
       "click": "css:[data-jump=\"list\"]"
@@ -12,21 +12,21 @@
     },
     {
       "click": "css:[data-k=\"2\"]",
-      "pause": 4500
+      "pause": 7000
     }
   ],
   "video": {
-    "seconds": 9.2,
+    "seconds": 11.7,
     "w": 1920,
     "h": 1080,
-    "recordedAt": "2026-12-21T20:09:47.533Z",
-    "flow": "1db3d71046b71106e383795b5a740ad82e058ef78a3e26d469467a8d6d492957",
+    "recordedAt": "2026-12-22T00:22:59.202Z",
+    "flow": "44b2115bfac28743d723e7c3f36cfb1552d36a247a2d573c611fd88f9ccc0487",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/241e05cde678e630.css": "241e05cde678e63095dd02276effd65fcc96611ab4193f878bd58e322da5d5fe",
       "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/walkthrough/01-a-work-order-arrives.html": "d95ab3368d1f79d50b881525bea173dbd2b510bd54f16873f1132a6469f3704a"
+      "mockups/trade/walkthrough/01-a-work-order-arrives.html": "3513f94b02eeded29187dde22d649e97090639d3fe7e233e0b09682b3511b8a7"
     }
   }
 }

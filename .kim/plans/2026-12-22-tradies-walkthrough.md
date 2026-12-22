@@ -7,20 +7,41 @@ The owner walks through Tradies one flow at a time, by voice, watching recording
 TV. For each flow he gives changes, the mock-up and its recordings are updated, and he approves it
 before the next. This page is the order, and for every screen what may not make sense.
 
+## The owner's direction, 22 December
+
+Given by voice during the walkthrough, and applied to everything below.
+
+1. **Tradies is for every trade**, not one plumbing business: electricians, plumbers, builders,
+   painters, landscapers and the rest. It has to work all the ways they work. Each business picks
+   its own way through defaults and settings. No question is held for "the first customer".
+2. **Customer jobs are priced every usual way**: call-out fee and hourly rate with no quote, a
+   fixed price for a common job, and a written quote the customer accepts before work starts.
+   Deposits, payments in stages and variations too.
+3. **The office can mark a job urgent.**
+4. **"A real estate work order arrives" is approved as drawn.** The Work orders list keeps its six
+   groups.
+5. **The Build link is off** for Tradies.
+
+What this changed here: flow 1 is redrawn (below), the Build link is gone from every screen, and
+every question that was marked for the first customer now has a default, and a setting where
+businesses differ. Only product choices are left for the owner; they are listed at the end.
+
 ## How it is set up
 
-- **13 flows, 13 click-throughs, 48 recordings.** Each click-through is one page under
+- **13 flows, 13 click-throughs.** Each click-through is one page under
   `.kim/mockups/trade/walkthrough/`, made from the trade mock-up pages already on `main` (the 367
-  pages under `.kim/mockups/trade/`). Nothing was redrawn: the screens are the ones the code draws.
+  pages under `.kim/mockups/trade/`), so the screens are the ones the code draws.
+- **Screens no page draws yet** (a quote, a customer's job, the new settings) are made from the
+  same pages' own parts: `.kim/walkthrough/trade/dom.mjs` takes a page, and moves, copies and
+  rewords its rows, fields and cards in a browser. Nothing is styled by hand. They are pictures of
+  what to build, not built screens, and each is marked **Drawn 22 Dec** below.
 - **The strip across the top** of a click-through is not part of the product. It names the flow and
   the screen, and its numbers jump to a screen. Buttons and rows on the screen go where the real
   ones would. The arrow keys step through the screens; Page Down scrolls an open panel.
-- **To change a screen:** add the change to that screen's `edits` in
-  `.kim/walkthrough/trade/flows.mjs` (the words to find, the words to put), then
-  `node .kim/walkthrough/trade/build.mjs`, then `kim record <the click-through>` to record again
-  what changed, then `kim library`. `build.mjs --check` reports a button that no longer finds its
-  screen. A change that words cannot make (a new layout) is drawn as a page of its own beside the
-  others and named as the screen's `src`.
+- **To change a screen:** for words, add the change to that screen's `edits` in
+  `.kim/walkthrough/trade/flows.mjs` (the words to find, the words to put). For more than words,
+  give the screen a `dom` function in `dom.mjs`. Then `node .kim/walkthrough/trade/build.mjs
+  --check`, then `kim record <the click-through>`, then `kim library`.
 - **Recordings** are in `.kim/recordings/trade/walkthrough/<flow>/`. The steps are in git; the
   videos are made again with `kim record <mockup>` in another checkout.
 - The screens are the desk width (1280). Every office screen also has a phone and a dark page
@@ -28,16 +49,131 @@ before the next. This page is the order, and for every screen what may not make 
 
 **The marks on each line**
 
-- **Tim**: only the owner can answer it.
-- **Customer**: a question for the first customer. The number is its number in
-  `design/apps/trade/GUESSES.md`.
+- **Tim**: a product choice only the owner can make. All of them are gathered at the end.
+- **Set**: settled here, with the default the product ships with and, where businesses differ,
+  the setting that changes it. These were the questions held for the first customer. A default is
+  my judgement unless the line names where it came from.
 - **Fault**: wrong in the mock-up as drawn. It can be fixed without asking.
+- **Missing**: no screen is drawn for it.
+- **Drawn 22 Dec**: changed in the click-through after the owner's direction.
+
+## How trade businesses work, and where that came from
+
+The product has to cover each row. "Research" means I read it; "judgement" means I decided it.
+
+**Sources.** The owner's own market list of 19 job-management products, dated 3 December 2026
+(`Tradie market feature list.pdf`; it covers Simpro, AroFlo, Fergus, Tradify, ServiceM8, Ascora,
+Uptick, Joblogic, Commusoft, Jobber, Housecall Pro, ServiceTitan and others). The repo's
+`docs/domains/trades.md`. Web pages read on 22 December 2026:
+[Choice on call-out fees](https://www.choice.com.au/home-improvement/building-and-renovating/renovating/articles/tradie-call-out-fees),
+[WA Consumer Protection on estimates, quotes and deposits](https://consumerprotection.wa.gov.au/estimates-quotes-and-deposits),
+[AroFlo on pricing](https://aroflo.com/blog/pricing-strategies-for-tradies-in-australia),
+[NSW on residential building contracts](https://www.nsw.gov.au/housing-and-construction/building-or-renovating-a-home/preparing/contracts),
+[QBCC on deposits and progress payments](https://qbcc.qld.gov.au/home-owner-hub/build-renovate/contracts-payments/deposits-progress-payments),
+[NSW on payment claims](https://www.nsw.gov.au/housing-and-construction/compliance-and-regulation/security-of-payment-for-construction-contractors/making-a-payment-claim),
+[NSW on electrical compliance certificates](https://www.nsw.gov.au/housing-and-construction/compliance-and-regulation/electricians/electrical-standards-rules-and-notes/when-to-submit-a-certificate-of-compliance-for-electrical-work-ccew),
+[SA on certificates of compliance](https://www.sa.gov.au/topics/energy-and-environment/safe-energy-use/certificates-of-compliance),
+[Smart Service](https://www.smartservice.com/industry/painting-contractor-software) and
+[Workiz](https://www.workiz.com/features/multi-day-project-management/) on jobs that run for days.
+The vendor pages are marketing; I used them only for what a feature is, not for how good it is.
+
+### Who the work is for
+
+| Way | Who works this way | Came from |
+| --- | --- | --- |
+| A person or business asks for the work and pays for it | Every trade. For many it is all their work | Research: every product starts from customer, site and contact |
+| Another business orders the work on a place it looks after, with its own order number, and pays or passes the bill on | Real estate agencies, strata managers, facilities managers, insurers, builders who subcontract | Research: the market list ("billing party separate from customer", "work orders read from real-estate, strata or facilities emails") |
+| A spending limit the trade may not pass without asking | Agencies and facilities managers | Research: "not-to-exceed limits" (Uptick, BuildOps, Simpro in part) |
+| The person on site is not the one who pays (a tenant, a site supervisor, a shop manager) | Any work ordered by another business | Research: Commusoft keeps landlord, agent and work address apart |
+
+Judgement: a business with no work of the second kind never sees Work orders, limits, tenants or
+landlords. It sees one list called Jobs. A business that has it names the kind it deals with at
+set-up (agencies, builders, strata, insurers), and the words on the screens follow.
+
+### How a job runs
+
+| Way | Who works this way | Came from |
+| --- | --- | --- |
+| One visit: turn up, fix it, charge | Plumbers, electricians, locksmiths, appliance and air-conditioning repair | Research: "service jobs" in every product |
+| Look first, quote, then do it, often over several visits | Installs, renovations, most electricians and plumbers some of the time | Research: "site visit to quote" (Simpro, Fergus, Jobber) |
+| A project over days or weeks, the crew on one site all day, in stages | Builders, painters, landscapers, bathroom and kitchen renovators | Research: "service jobs vs project jobs", phases and stages (Simpro, AroFlo, Fergus); Smart Service and Workiz book one job across days |
+| The same work every month or year | Gas and air-conditioning servicing, garden maintenance, test and tag, fire inspections | Research: recurring jobs in all 19 products |
+| An emergency, now or after hours | Plumbers, electricians, locksmiths, glaziers | Research: after-hours rates are commonly charged (Choice; rate guides) |
+
+### How it is priced and paid
+
+| Way | What it is | Came from |
+| --- | --- | --- |
+| Call-out fee, then by the hour, plus materials | No quote. Some include the first 15 to 60 minutes in the call-out | Research: Choice; AroFlo ("hourly suits work where finding the fault sets the scope") |
+| Fixed price for a common job | One price from the business's price list | Research: flat-rate price books (Simpro, ServiceTitan, FieldEdge) |
+| Written quote accepted before work starts | A fixed price that cannot change once accepted; it can carry an expiry date | Research: WA Consumer Protection; online acceptance is in all 19 products |
+| Estimate | A likely cost, not a fixed one, with a point where the customer is asked before going further | Research: WA Consumer Protection; AroFlo |
+| Deposit when the quote is accepted | Taken off the last invoice | Research: Fergus, AroFlo, ServiceM8, Jobber, Joblogic. The law caps it for home building work: 10% in NSW; in Queensland 10% or 5% by contract size and 20% at $3,300 or under; in WA 6.5% for $7,500 to $500,000 |
+| Payments in stages | An invoice at each stage, by amount or per cent | Research: progress claims (Simpro, Ascora, AroFlo). QBCC: each payment must match the work done |
+| Variation | Extra work found or asked for after the quote, priced and accepted before it is done | Research: Simpro, AroFlo, Fergus. Consumer guides say to agree extras in writing first |
+| After-hours and weekend rates | A higher call-out and hourly rate | Research: rate guides (commercial sites, so the figures are rough) |
+| A customer's own rates and terms | An agency or builder with agreed rates, a limit and payment terms | Research: Fergus, AroFlo, Joblogic |
+| Pay on the spot | Card on the phone when the job is done | Research: Tap to Pay is listed as standard in the market list |
+| On account | Invoice with terms, a statement, reminders | Research: every product |
+| Retention, and payment claims to a builder | Money held until the end of a subcontract; claims under security of payment law | Research: Simpro, AroFlo; NSW payment claim rules. Judgement: later, not the first version |
+
+Judgement: the first six rows and the variation are in the mock-up now (flow 1 and Jobs settings).
+After-hours rates and a customer's own rates are settings to draw. Estimates, pay on the spot,
+retention and payment claims are listed under "What is missing altogether".
+
+### Who does the work, and what they carry
+
+| Way | Who works this way | Came from |
+| --- | --- | --- |
+| An office books and a crew does the work | Businesses of about 4 and up | `docs/domains/trades.md` |
+| One person does everything from a phone | Sole traders, the largest group by number | Judgement, from how Tradify, ServiceM8 and Jobber are sold |
+| A qualified person with an apprentice | Plumbers, electricians | `docs/domains/trades.md` |
+| A crew of three or four on one site | Builders, painters, landscapers | Research: Smart Service, Workiz |
+| Subcontractors do part of it | Builders, and any trade for another trade's part | Research: the market list (contractor work orders, licences and insurance with expiry dates) |
+| Stock in a warehouse and vans | Plumbers, electricians, air-conditioning | Research: Simpro, AroFlo |
+| Little or no stock; materials bought for each job | Painters, landscapers, builders, sole traders | Judgement; purchase orders and supplier invoices per job are standard in the market list |
+| A licence for a kind of work | Gas, electrical, refrigerant, waterproofing, asbestos and others, by state | `docs/domains/trades.md` |
+| A certificate after the work | Electricians in NSW give a certificate within 7 days with a copy to the customer; SA asks for one after electrical, gas or plumbing work | Research: NSW and SA government pages |
+
+## The settings that let each business choose
+
+One place for the choices above. The default is what a new business starts with. All of it is my
+judgement except where the table above gives a source for the choice existing at all.
+
+| Setting | Default | Other choices | Flows |
+| --- | --- | --- | --- |
+| The trade, chosen at set-up | None; it is asked | Plumbing, electrical, air-conditioning, building, painting, landscaping, other. It brings a starter list of types of work, licences and the word for the people who do the work | All |
+| What the people who do the work are called | From the trade ("plumber", "electrician") | Any word; "technician" where none fits | 2, 3, 4, 13 |
+| Work ordered by other businesses | Off | On, with the kind: agencies, strata, builders, insurers, facilities. Turns on Work orders, limits, and the people on a job other than the customer | 1, 2, 5, 6, 7, 13 |
+| How a type of work is priced | Call-out, then by the hour | Fixed price; quote first. The office can change it on one job | 1, 6, 13 |
+| Call-out fee, what it includes, hourly rates | Call-out with the first half hour | First 15, 30 or 60 minutes, or none; a rate for each kind of person | 1, 6, 13 |
+| After-hours rates | Off | A call-out and hourly rate, and the hours they apply | 1, 6, 13 |
+| A quote is valid for | 30 days | 7, 14, 60, 90 days | 1 |
+| Deposit when a quote is accepted | 10% | None, 5%, 20%, 30%, 50%, or an amount. The page says what the law caps it at for home building work in the business's state | 1, 6 |
+| Payments in stages | Off: one invoice at the end | Stages by per cent, set on the quote | 1, 6 |
+| Work not on the quote | Waits until the customer accepts it | Goes ahead and is flagged | 1, 5 |
+| Urgent | Off on a new job | On: first in its group, marked on the schedule and on the crew's phone | 1, 2, 3, 4 |
+| First contact to arrange a time | Text | Call, email, or none (book straight away) | 1, 2 |
+| A visit's window | 2 hours | 1 or 4 hours, morning or afternoon, an exact time, a whole day | 2, 3, 8 |
+| Texts name the person coming | Off | On | 2, 3, 4 |
+| Tell the customer when only the crew changes | Off, unless texts name the person | On | 3 |
+| A job report before the invoice | On for businesses that order work, off for customers | Set for each such business | 6 |
+| Who an invoice is made out to, for work ordered by another business | The owner, care of the business | The business itself; the owner directly | 6, 7 |
+| An invoice may go over the approved amount by | Nothing | 5%, 10%, or an amount | 5, 6 |
+| How an invoice is paid | Bank transfer and a card link | Either alone; card on the phone on site | 6, 7 |
+| Statements | On request | Monthly to every business that owes | 7 |
+| Route planning | Off | On: plan every crew's run for a day | 3, 4, 8 |
+| Stock | Off | On, with the business's own stock places (a warehouse, vans, a shed) | 4, 9, 10, 11 |
+| The stock a stocktake finds | Set at once, differences listed to check | Changed only after the office checks | 9, 11 |
+| Counting | Without seeing the recorded number | With it shown | 11 |
+| Hours | Usual hours for each person, and the exceptions | A roster of shifts, for on-call and shift work | 12 |
+| Who records time | Everyone on a crew | Set for each person | 12 |
 
 ## The order
 
 | # | Flow | Who | Recordings |
 | --- | --- | --- | --- |
-| 1 | A work order arrives | Office | A real estate work order arrives · Type in a work order · Customer jobs |
+| 1 | Work comes in: work orders and customer jobs | Office | A real estate work order arrives · Type in a work order · Customer jobs · Add a customer job · Send a quote · A variation on a quoted job |
 | 2 | Arrange a time and book the visit | Office | Text a tenant for a time · The tenant is not answering · Book the visit · A gas job needs a gasfitter · Someone else booked the crew first |
 | 3 | The week, and moving a visit | Office | The week by person · A tenant asks to move a visit · The job before ran over · Someone is off sick |
 | 4 | The crew's day on the phone | Crew | Sam's day on the phone · Use a part on a job · Running late · The office adds a visit |

@@ -1,0 +1,40 @@
+{
+  "name": "Send a quote",
+  "description": "A written quote with a 10% deposit goes to the customer by text and email, and the job waits under Quote sent.",
+  "before": [
+    {
+      "click": "css:[data-jump=\"customer\"]"
+    }
+  ],
+  "steps": [
+    {
+      "wait": 2000
+    },
+    {
+      "click": "css:[data-k=\"1\"]",
+      "pause": 6000
+    },
+    {
+      "scroll": "down",
+      "pause": 5000
+    },
+    {
+      "click": "css:[data-k=\"0\"]",
+      "pause": 4500
+    }
+  ],
+  "video": {
+    "seconds": 23.3,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-22T00:23:26.002Z",
+    "flow": "643d939be3438307cc0bf58e4539a4eae1caca8b8c2234239412e6c45cd3a133",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/241e05cde678e630.css": "241e05cde678e63095dd02276effd65fcc96611ab4193f878bd58e322da5d5fe",
+      "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/walkthrough/01-a-work-order-arrives.html": "3513f94b02eeded29187dde22d649e97090639d3fe7e233e0b09682b3511b8a7"
+    }
+  }
+}

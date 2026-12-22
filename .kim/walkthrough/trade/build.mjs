@@ -3,6 +3,7 @@
 //   node .kim/walkthrough/trade/build.mjs            write .kim/mockups/trade/walkthrough/*.html
 //   node .kim/walkthrough/trade/build.mjs --check    also open each one and report links that found nothing
 //   node .kim/walkthrough/trade/build.mjs --steps <dir>   also write each flow's recording steps as JSON
+//   node .kim/walkthrough/trade/build.mjs --only 01,02    only the flows whose file starts with one of these
 //
 // A flow (flows.mjs) is a list of screens, each one a trade mock-up page, with links: the words on
 // a control and the screen it opens. A change the owner asks for is an entry in a screen's `edits`
@@ -11,6 +12,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { helpers } from "./dom.mjs";
 import { flows } from "./flows.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -21,10 +23,37 @@ mkdirSync(out, { recursive: true });
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
-function screenParts(screen) {
-  let html = readFileSync(resolve(trade, `${screen.src}.html`), "utf8");
+const bodyOf = (html) => html.slice(html.indexOf(">", html.indexOf("<body")) + 1, html.lastIndexOf("</body>"));
+const read = (src) => readFileSync(resolve(trade, `${src}.html`), "utf8");
+
+// The Build link is off for the Tradies product (the owner, 2026-12-22), so no screen shows it.
+const BUILD_LINK = /<(button|a)\b[^<>]*>(?:<svg\b[^>]*>(?:(?!<\/svg>)[\s\S])*<\/svg>)?(?:<span[^<>]*>)?Build(?:<\/span>)?<\/\1>/g;
+
+let browser;
+// A screen with `dom` is redrawn in a browser: each function there changes the page with the
+// helpers in dom.mjs (window.H), and may take parts from the pages named in `uses`.
+async function redraw(screen) {
+  const require = createRequire(resolve(root, "apps/app/package.json"));
+  browser ??= await require("@playwright/test").chromium.launch();
+  const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await p.goto(`file://${resolve(trade, `${screen.src}.html`)}`);
+  const pages = Object.fromEntries((screen.uses ?? []).map((src) => [src, bodyOf(read(src))]));
+  await p.evaluate(`(${helpers.toString()})(${JSON.stringify(pages)})`);
+  for (const fn of screen.dom) {
+    await p.evaluate(`(${fn.toString()})()`).catch((e) => {
+      throw new Error(`${screen.id} (${screen.src}), ${fn.name}: ${e.message.split("\n")[0]}`);
+    });
+  }
+  const body = await p.evaluate(() => document.body.innerHTML);
+  await p.close();
+  return body;
+}
+
+async function screenParts(screen) {
+  const html = read(screen.src);
   const css = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map((m) => m[1]);
-  let body = html.slice(html.indexOf(">", html.indexOf("<body")) + 1, html.lastIndexOf("</body>"));
+  let body = screen.dom ? await redraw(screen) : bodyOf(html);
+  body = body.replace(BUILD_LINK, "");
   for (const [find, put] of screen.edits ?? []) {
     if (!body.includes(find)) throw new Error(`${screen.src}: edit text not found: ${find}`);
     body = body.split(find).join(put);
@@ -32,11 +61,11 @@ function screenParts(screen) {
   return { css, body };
 }
 
-function page(flow) {
+async function page(flow) {
   const cssSeen = [];
   const templates = [];
   for (const screen of flow.screens) {
-    const { css, body } = screenParts(screen);
+    const { css, body } = await screenParts(screen);
     for (const href of css) if (!cssSeen.includes(href)) cssSeen.push(href);
     let b = body;
     templates.push(`<template data-screen="${screen.id}">${b}</template>`);
@@ -163,8 +192,10 @@ function steps(flow, rec) {
 }
 
 const args = process.argv.slice(2);
+const only = args.includes("--only") ? args[args.indexOf("--only") + 1].split(",") : null;
 for (const flow of flows) {
-  const html = page(flow);
+  if (only && !only.some((o) => flow.file.startsWith(o))) continue;
+  const html = await page(flow);
   writeFileSync(resolve(out, `${flow.file}.html`), html);
   const kb = Math.round(html.length / 1024);
   console.log(`${flow.file}.html  ${flow.screens.length} screens  ${kb} KB${kb > 1350 ? "  TOO BIG for the library (1.4 MB)" : ""}`);
@@ -172,13 +203,13 @@ for (const flow of flows) {
 if (args.includes("--steps")) {
   const dir = resolve(args[args.indexOf("--steps") + 1]);
   mkdirSync(dir, { recursive: true });
-  for (const flow of flows) writeFileSync(resolve(dir, `${flow.file}.json`), JSON.stringify((flow.recordings ?? []).map((r) => steps(flow, r)), null, 2));
+  for (const flow of flows) if (!only || only.some((o) => flow.file.startsWith(o))) writeFileSync(resolve(dir, `${flow.file}.json`), JSON.stringify((flow.recordings ?? []).map((r) => steps(flow, r)), null, 2));
 }
 if (args.includes("--check")) {
   const require = createRequire(resolve(root, "apps/app/package.json"));
-  const { chromium } = require("@playwright/test");
-  const browser = await chromium.launch();
+  browser ??= await require("@playwright/test").chromium.launch();
   for (const flow of flows) {
+    if (only && !only.some((o) => flow.file.startsWith(o))) continue;
     const p = await browser.newPage({ viewport: flow.frame === "phone" ? { width: 390, height: 756 } : { width: 1280, height: 800 } });
     await p.goto(`file://${resolve(out, `${flow.file}.html`)}`);
     for (const s of flow.screens) {
@@ -203,5 +234,5 @@ if (args.includes("--check")) {
     }
     await p.close();
   }
-  await browser.close();
 }
+await browser?.close();

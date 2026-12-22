@@ -1,6 +1,9 @@
 // The Tradies walkthrough: its flows in the order the owner is walked through them.
 // A screen: { id, name, src (page under .kim/mockups/trade, no .html), links: [[words, screen id, nth?]], edits? }.
+// A screen no page draws yet has `dom` (functions from dom.mjs that redraw src) and `uses` (pages they take parts from).
 // A recording: { name, description, start? (screen id), steps: [{ go: words, pause? } | any kim record step] }.
+
+import * as d from "./dom.mjs";
 
 const arrangeRows = [
   ["Amy Tran", "notcontacted"],
@@ -38,11 +41,57 @@ export const flows = [
       { id: "texted", name: "Tenant texted, with undo", src: "work-orders/tenant-texted-with-undo", links: [["Undo", "open"], ["New work order", "typed"]] },
       {
         id: "typed",
-        name: "New work order, typed in",
+        name: "New work order, typed in and marked urgent",
         src: "work-orders/new-work-order-typed-in",
-        links: [["Add work order", "list"], ["Cancel", "list"], ["Close", "list"]],
+        uses: ["jobs-settings/jobs-settings"],
+        dom: [d.typedUrgent],
+        links: [["Add work order", "listurgent"], ["Cancel", "list"], ["Close", "list"]],
       },
-      { id: "customer", name: "Customer jobs", src: "customer-jobs/customer-jobs", links: [["Work orders", "list", 1]] },
+      { id: "listurgent", name: "The urgent work order, first in its group", src: "work-orders/work-orders", dom: [d.listUrgent], links: [["Customer jobs", "customer"]] },
+      {
+        id: "customer",
+        name: "Customer jobs",
+        src: "customer-jobs/customer-jobs",
+        uses: ["work-orders/work-orders"],
+        dom: [d.customerJobs],
+        links: [
+          ["New customer job", "newcustomer"],
+          ["Replace the hot water unit with a heat pump", "quote"],
+          ["Bathroom renovation, plumbing", "quoted"],
+          ["Work orders", "list", 1],
+        ],
+      },
+      {
+        id: "newcustomer",
+        name: "New customer job, with the three ways to price it",
+        src: "customer-jobs/customer-jobs",
+        uses: ["work-orders/work-orders", "work-orders/new-work-order-typed-in", "book-a-visit/book-a-visit", "jobs-settings/jobs-settings"],
+        dom: [d.customerJobs, d.newCustomerJob],
+        links: [["Add customer job", "customer"], ["Cancel", "customer"], ["Close", "customer"]],
+      },
+      {
+        id: "quote",
+        name: "A quote to send",
+        src: "agency-invoice/invoices-to-send",
+        uses: ["customer-jobs/customer-jobs"],
+        dom: [d.quoteToSend],
+        links: [["Send quote to Dimitri Kostas", "quotesent"], ["Customer jobs", "customer", 1]],
+      },
+      {
+        id: "quotesent",
+        name: "Quote sent, with undo",
+        src: "customer-jobs/customer-jobs",
+        uses: ["work-orders/work-orders", "work-orders/tenant-texted-with-undo"],
+        dom: [d.customerJobs, d.quoteSent],
+        links: [["Undo", "quote"], ["Bathroom renovation, plumbing", "quoted"]],
+      },
+      {
+        id: "quoted",
+        name: "A quoted job: paid in stages, a variation to accept",
+        src: "a-work-order/work-order-waiting-on-approval",
+        dom: [d.quotedJob],
+        links: [["Customer jobs", "customer", 1]],
+      },
       { id: "empty", name: "No work orders yet", src: "work-orders/no-work-orders-yet", links: [["New work order", "typed"]] },
     ],
     recordings: [
@@ -59,15 +108,33 @@ export const flows = [
       },
       {
         name: "Type in a work order",
-        description: "The property manager rang: the office types the work order in from the Work orders list.",
+        description: "The property manager rang: the office types the work order in and marks it urgent, and it goes to the top of its group.",
         start: "list",
-        steps: [{ wait: 1000 }, { go: "New work order", pause: 4500 }, { go: "Add work order", pause: 2000 }],
+        steps: [{ wait: 1000 }, { go: "New work order", pause: 6000 }, { go: "Add work order", pause: 4500 }],
       },
       {
         name: "Customer jobs",
-        description: "The second tab: work that did not come from an agency, in three groups.",
+        description: "Work for the person who pays for it, in six groups from enquiry to invoice, each row with how it is priced.",
         start: "list",
-        steps: [{ wait: 800 }, { go: "Customer jobs", pause: 4500 }],
+        steps: [{ wait: 800 }, { go: "Customer jobs", pause: 7000 }],
+      },
+      {
+        name: "Add a customer job",
+        description: "A householder rang: the office types the job in, picks call-out and hourly, fixed price or quote first, and marks it urgent.",
+        start: "customer",
+        steps: [{ wait: 2500 }, { go: "New customer job", pause: 8000 }, { go: "Add customer job", pause: 3000 }],
+      },
+      {
+        name: "Send a quote",
+        description: "A written quote with a 10% deposit goes to the customer by text and email, and the job waits under Quote sent.",
+        start: "customer",
+        steps: [{ wait: 2000 }, { go: "Replace the hot water unit with a heat pump", pause: 6000 }, { scroll: "down", pause: 5000 }, { go: "Send quote to Dimitri Kostas", pause: 4500 }],
+      },
+      {
+        name: "A variation on a quoted job",
+        description: "A bathroom job paid in three stages: the crew found extra work, and it waits until the customer accepts the extra $620.",
+        start: "customer",
+        steps: [{ wait: 2000 }, { go: "Bathroom renovation, plumbing", pause: 6500 }, { scroll: "down", pause: 4000 }, { scroll: "down", pause: 5000 }],
       },
     ],
   },
