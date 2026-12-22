@@ -1464,7 +1464,9 @@ const weeklyTime = z.object({
   time: z.string().nullable().describe("When it starts, HH:MM in its own zone"),
   length: z.number().nullable().describe("In minutes"),
   room: z.string().nullable().describe("Where it is on, by name"),
+  roomId: z.string().nullable().describe("Where it is on (the room)"),
   places: z.number().nullable().describe("Its class capacity"),
+  until: z.string().nullable().describe("The last date it is on, when it is ending"),
 });
 
 const streamClass = z.object({
@@ -1480,7 +1482,8 @@ export const streams = defineTool({
     "Staff's set-up view of classes: every stream in its order with its colour and icon and the " +
     "classes (class types) in it, each with the weekly times it is on (days, start, minutes, " +
     "room, class capacity); then the classes in no stream; and the rooms a new class can be put " +
-    "in. A class whose stream was deleted is among those in no stream. Read-only.",
+    "in. A class whose stream was deleted is among those in no stream. A weekly time whose last " +
+    "date has passed is left out. Read-only.",
   input: z.object({}),
   output: z.object({
     streams: z.array(
@@ -1512,9 +1515,12 @@ export const streams = defineTool({
     rooms.items.sort(byName);
     found.items.sort(byName);
     const roomName = new Map(rooms.items.map((r) => [r.id, text(r.values.name)]));
+    // A day behind UTC's date, so a time on its last date is not dropped early in any zone.
+    const yesterday = new Date(Date.now() - DAY).toISOString().slice(0, 10);
     const timesOf = (typeId: string) =>
       series.items
         .filter((s) => text(s.values.classType) === typeId)
+        .filter((s) => (text(s.values.lastDate) ?? "9999") >= yesterday)
         .map((s) => ({
           id: s.id,
           weekdays: WEEKDAY_ORDER.filter((d) =>
@@ -1523,7 +1529,9 @@ export const streams = defineTool({
           time: text(s.values.time),
           length: num(s.values.length),
           room: roomName.get(text(s.values.room) ?? "") ?? null,
+          roomId: text(s.values.room),
           places: num(s.values.places),
+          until: text(s.values.lastDate),
         }))
         .sort((a, b) => (a.time ?? "").localeCompare(b.time ?? ""));
     const classOf = (type: RecordShape) => ({
@@ -1649,6 +1657,268 @@ export const classAdd = defineTool({
       })),
     });
     return { result: "added" as const, classTypeId: classTypeId as string, seriesIds: ids };
+  },
+});
+
+/** What a previewed change of one weekly class would move and cancel (recurring.change). */
+interface WeeklyPreview {
+  count: number;
+  moved: { classes: number; bookings: number };
+  cancelled: { classes: number; bookings: number };
+}
+
+/** Ask the host what a change to a weekly class would do to its booked classes; nothing written. */
+async function previewWeekly(
+  ctx: ExtensionContext,
+  id: string,
+  values: Record<string, unknown>,
+  from: string,
+): Promise<WeeklyPreview> {
+  try {
+    await ctx.ops.call("recurring.change", { object: SERIES, id, values, from, preview: true });
+  } catch (error) {
+    const details = detailsOf(error);
+    if (details.rule !== "recurring_preview") throw error;
+    const records = Array.isArray(details.records)
+      ? (details.records as { action?: string; followers?: number }[])
+      : [];
+    const sum = (rows: typeof records) => ({
+      classes: rows.length,
+      bookings: rows.reduce((n, r) => n + (r.followers ?? 0), 0),
+    });
+    return {
+      count: num(details.count) ?? records.length,
+      moved: sum(records.filter((r) => r.action !== "cancel")),
+      cancelled: sum(records.filter((r) => r.action === "cancel")),
+    };
+  }
+  // A preview never answers: a host that made the change would be a fault, said plainly.
+  throw new OpsCallError("conflict", "The host did not preview the change.", { reason: "changed" });
+}
+
+const touched = z.object({
+  classes: z.number().describe("Classes with someone booked or waiting"),
+  bookings: z.number().describe("Their bookings, waiting ones too"),
+});
+
+export const classTimes = defineTool({
+  description:
+    "Change when a class is on, from a date: give every weekly time it is to have from then (each " +
+    "with its days, start and minutes; one it has now by its id, a new one without). A time left " +
+    "out ends the day before the date; a time changed moves its classes from the date, and a day " +
+    "swapped for another moves each week's class to the new day with its bookings; earlier " +
+    "classes stay as they were. roomId and places, when given, are set on every time. When " +
+    "classes with people booked or waiting would move or be cancelled, nothing is changed and " +
+    "the answer is confirm with how many classes and bookings move and how many are cancelled: " +
+    "call again with confirm set to that total of classes. The people booked are then emailed " +
+    "the new time, or that their class is cancelled, as when one class is changed. A person's " +
+    "act: called by anyone else it waits for a person to approve it. Refused " +
+    "when two times share a day and start (same_time) or a time is not this class's (not_found).",
+  input: z.object({
+    classTypeId: z.string().min(1).max(64).describe("The class"),
+    from: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .describe("The local date the change applies from, YYYY-MM-DD"),
+    times: z
+      .array(
+        z.object({
+          id: z.string().min(1).max(64).optional().describe("The weekly class it is now"),
+          weekdays: z.array(z.enum(["mon", "tue", "wed", "thu", "fri", "sat", "sun"])).min(1),
+          time: z
+            .string()
+            .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+            .describe("When it starts, HH:MM local time"),
+          length: z.number().int().min(5).max(1440).describe("In minutes"),
+        }),
+      )
+      .max(14)
+      .describe("Every time it is on from the date; none ends the class"),
+    roomId: z
+      .string()
+      .min(1)
+      .max(64)
+      .nullable()
+      .optional()
+      .describe("Where it is on; null: nowhere"),
+    places: z.number().int().min(0).max(10_000).optional().describe("Its class capacity"),
+    confirm: z
+      .number()
+      .int()
+      .min(1)
+      .optional()
+      .describe("How many booked classes move or are cancelled, as the confirm answer said"),
+  }),
+  output: z.discriminatedUnion("result", [
+    z.object({
+      result: z.literal("confirm"),
+      classes: z.number().describe("The number to confirm with"),
+      moved: touched,
+      cancelled: touched,
+    }),
+    z.object({
+      result: z.literal("changed"),
+      changed: z.number().describe("Weekly times changed"),
+      ended: z.number().describe("Weekly times ended"),
+      added: z.array(z.string()).describe("The weekly classes made"),
+      moved: touched,
+      cancelled: touched,
+    }),
+  ]),
+  // Its confirm moves and cancels booked classes: a destructive write, and a person's act
+  // (ADR 0552): the assistant, MCP clients and automations may ask, and it waits for a person.
+  risk: "destructive",
+  personApproves: true,
+  permission: TIMETABLE,
+  async handler(input, ctx) {
+    const fail = (code: string, reason: string, message: string): never => {
+      throw new OpsCallError(code, message, { reason });
+    };
+    const on = new Set<string>();
+    for (const row of input.times) {
+      for (const weekday of row.weekdays) {
+        const key = `${weekday} ${row.time}`;
+        if (on.has(key))
+          fail("invalid_input", "same_time", "Two of the times are the same day and start.");
+        on.add(key);
+      }
+    }
+    const type = await ctx.ops
+      .call<RecordShape>("record.get", { object: CLASS_TYPE, id: input.classTypeId })
+      .catch((error: unknown) => {
+        if (error instanceof OpsCallError && error.code === "not_found") {
+          return fail("not_found", "not_found", "No such class.");
+        }
+        throw error;
+      });
+    const yesterday = new Date(Date.now() - DAY).toISOString().slice(0, 10);
+    const current = (
+      await ctx.ops.call<ListShape>("record.list", {
+        object: SERIES,
+        filter: {
+          and: [
+            { field: "classType", op: "eq", value: input.classTypeId },
+            { field: "state", op: "eq", value: "active" },
+          ],
+        },
+        limit: 200,
+      })
+    ).items.filter((s) => (text(s.values.lastDate) ?? "9999") >= yesterday);
+    const byId = new Map(current.map((s) => [s.id, s]));
+    for (const row of input.times) {
+      if (row.id && !byId.has(row.id))
+        fail("not_found", "not_found", "A time is not this class's.");
+    }
+    const shared: Record<string, unknown> = {
+      ...(input.roomId !== undefined ? { room: input.roomId } : {}),
+      ...(input.places !== undefined ? { places: input.places } : {}),
+    };
+    const dayBefore = new Date(Date.parse(`${input.from}T00:00:00Z`) - DAY)
+      .toISOString()
+      .slice(0, 10);
+    const same = (a: unknown, b: unknown) =>
+      JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    // What each weekly class it has now is to become: changed values, or its end.
+    const steps: { id: string; values: Record<string, unknown>; ends: boolean }[] = [];
+    const kept = new Set(input.times.flatMap((row) => (row.id ? [row.id] : [])));
+    for (const series of current) {
+      if (!kept.has(series.id)) {
+        // Ended the day before; one that would never have run is ended outright.
+        const never = (text(series.values.firstDate) ?? "") > dayBefore;
+        steps.push({
+          id: series.id,
+          values: never ? { state: "ended" } : { lastDate: dayBefore },
+          ends: true,
+        });
+      }
+    }
+    for (const row of input.times) {
+      const series = row.id ? byId.get(row.id) : undefined;
+      if (!series) continue;
+      const wanted: Record<string, unknown> = {
+        weekdays: WEEKDAY_ORDER.filter((d) => (row.weekdays as string[]).includes(d)),
+        time: row.time,
+        length: row.length,
+        ...shared,
+      };
+      const now = {
+        ...series.values,
+        weekdays: WEEKDAY_ORDER.filter((d) =>
+          (Array.isArray(series.values.weekdays) ? series.values.weekdays : []).includes(d),
+        ),
+      } as Record<string, unknown>;
+      const values = Object.fromEntries(
+        Object.entries(wanted).filter(([field, value]) => !same(now[field], value)),
+      );
+      if (Object.keys(values).length) steps.push({ id: series.id, values, ends: false });
+    }
+    const previews = new Map<string, WeeklyPreview>();
+    for (const step of steps) {
+      previews.set(step.id, await previewWeekly(ctx, step.id, step.values, input.from));
+    }
+    const total = (pick: (p: WeeklyPreview) => { classes: number; bookings: number }) =>
+      [...previews.values()].reduce(
+        (sum, p) => ({
+          classes: sum.classes + pick(p).classes,
+          bookings: sum.bookings + pick(p).bookings,
+        }),
+        { classes: 0, bookings: 0 },
+      );
+    const moved = total((p) => p.moved);
+    const cancelled = total((p) => p.cancelled);
+    const classes = moved.classes + cancelled.classes;
+    if (classes > 0 && input.confirm !== classes) {
+      return { result: "confirm" as const, classes, moved, cancelled };
+    }
+    for (const step of steps) {
+      const count = previews.get(step.id)?.count ?? 0;
+      try {
+        await ctx.ops.call("recurring.change", {
+          object: SERIES,
+          id: step.id,
+          values: step.values,
+          from: input.from,
+          ...(count > 0 ? { confirm: count } : {}),
+        });
+      } catch (error) {
+        // Booked or cancelled meanwhile: the count the person confirmed no longer holds.
+        if (detailsOf(error).rule === "recurring_confirm") {
+          fail("conflict", "changed", "Bookings changed while this was saved. Try again.");
+        }
+        throw error;
+      }
+    }
+    const fresh = input.times.filter((row) => !row.id);
+    let added: string[] = [];
+    if (fresh.length) {
+      // A new time takes the class's room and capacity as given, or as its other times have them.
+      const like = current[0]?.values ?? {};
+      const room = input.roomId !== undefined ? input.roomId : text(like.room);
+      const places = input.places ?? num(like.places) ?? 0;
+      const name = text(type.values.name) ?? "";
+      const made = await ctx.ops.call<{ ids: string[] }>("record.createMany", {
+        object: SERIES,
+        records: fresh.map((row) => ({
+          title: name,
+          classType: input.classTypeId,
+          weekdays: WEEKDAY_ORDER.filter((d) => (row.weekdays as string[]).includes(d)),
+          time: row.time,
+          length: row.length,
+          places,
+          firstDate: input.from,
+          ...(room ? { room } : {}),
+        })),
+      });
+      added = made.ids;
+    }
+    return {
+      result: "changed" as const,
+      changed: steps.filter((s) => !s.ends).length,
+      ended: steps.filter((s) => s.ends).length,
+      added,
+      moved,
+      cancelled,
+    };
   },
 });
 

@@ -38,6 +38,16 @@ import {
   ZapIcon,
 } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "../ui-alert-dialog/alert-dialog.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
@@ -62,7 +72,12 @@ import {
 
 export type SetupHooks = Pick<
   BookingsHooks,
-  "useStreams" | "useAddClass" | "useAddStream" | "useRemoveStream" | "useChangeClass"
+  | "useStreams"
+  | "useAddClass"
+  | "useAddStream"
+  | "useRemoveStream"
+  | "useChangeClass"
+  | "useChangeTimes"
 >;
 
 type Stream = StreamsView["streams"][number];
@@ -309,10 +324,6 @@ function StreamPanel({
 const classCount = (n: number) => `${n} ${n === 1 ? "class" : "classes"}`;
 
 /** What the form's rows ask the host for; null while they cannot be kept. */
-function capacityLine(size: number | null | undefined): string | null {
-  return typeof size === "number" ? `Class capacity ${size}` : null;
-}
-
 export function timesInput(rows: readonly WeeklyTime[]) {
   if (!rows.length || weeklyTimesProblem(rows)) return null;
   return rows.map((row) => ({
@@ -452,40 +463,134 @@ function NewClassPanel({
   );
 }
 
+/** The Monday after `today` (a local date): when a change to every week starts unless told. */
+export function nextMonday(today: string): string {
+  const day = new Date(`${today}T00:00:00Z`);
+  const ahead = (8 - day.getUTCDay()) % 7 || 7;
+  return new Date(day.getTime() + ahead * 86_400_000).toISOString().slice(0, 10);
+}
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** What a change does to the people booked, said before it is made. */
+export function touchedLine(
+  moved: { classes: number; bookings: number },
+  cancelled: { classes: number; bookings: number },
+): string {
+  const lines: string[] = [];
+  const classes = (n: number) => count(n, "class", "classes");
+  if (moved.classes) {
+    const verb = moved.bookings === 1 ? "moves" : "move";
+    lines.push(
+      `${count(moved.bookings, "booking", "bookings")} in ${classes(moved.classes)} ${verb}.`,
+    );
+  }
+  if (cancelled.classes) {
+    const verb = cancelled.bookings === 1 ? "is" : "are";
+    lines.push(
+      `${count(cancelled.bookings, "booking", "bookings")} in ${classes(cancelled.classes)} ${verb} cancelled.`,
+    );
+  }
+  return [...lines, "Everyone booked is emailed."].join(" ");
+}
+
+type TimesAsk = {
+  classes: number;
+  moved: { classes: number; bookings: number };
+  cancelled: { classes: number; bookings: number };
+  /** The class ends: no time is left. */
+  ends: boolean;
+};
+
 function ClassPanel({
   bookings,
   klass,
   streams,
+  rooms,
   taken,
+  today,
   onDone,
   onClose,
 }: {
   bookings: SetupHooks;
   klass: StreamClass;
   streams: Stream[];
+  rooms: StreamsView["rooms"];
   /** The names other classes have. */
   taken: string[];
+  today: string;
   onDone: (message: string) => void;
   onClose: () => void;
 }) {
   const change = bookings.useChangeClass();
+  const retime = bookings.useChangeTimes();
   const mine = streams.find((s) => s.classes.some((c) => c.id === klass.id)) ?? null;
   const [name, setName] = useState(klass.name ?? "");
   const [stream, setStream] = useState(mine?.id ?? NONE);
+  const was = klass.times.map((time) => ({
+    id: time.id,
+    days: time.weekdays,
+    starts: time.time ?? "",
+    length: time.length == null ? "" : String(time.length),
+  }));
+  const [rows, setRows] = useState<WeeklyTime[]>(was);
+  const first = klass.times[0];
+  const [room, setRoom] = useState(first?.roomId ?? NONE);
+  const [capacity, setCapacity] = useState(first?.places == null ? "" : String(first.places));
+  const [from, setFrom] = useState(() => nextMonday(today));
   const [problem, setProblem] = useState<string | null>(null);
+  const [ask, setAsk] = useState<TimesAsk | null>(null);
   const id = useId();
   const clash = taken.some((other) => other.toLowerCase() === name.trim().toLowerCase());
   const chosen = streams.find((s) => s.id === stream) ?? null;
-  const save = async () => {
+  const times = timesInput(rows);
+  const size = /^\d+$/.test(capacity.trim()) ? Number(capacity) : null;
+  const retimed =
+    JSON.stringify(rows) !== JSON.stringify(was) ||
+    room !== (first?.roomId ?? NONE) ||
+    capacity !== (first?.places == null ? "" : String(first.places));
+  const renamed = name.trim() !== (klass.name ?? "") || stream !== (mine?.id ?? NONE);
+  const busy = change.isPending || retime.isPending;
+  const ready =
+    Boolean(name.trim()) &&
+    !clash &&
+    (!retimed || (times !== null && size !== null && from >= today));
+  const existing = new Set(klass.times.map((time) => time.id));
+  /** The times as wanted, or none to end the class; asked again with the count once confirmed. */
+  const send = async (ends: boolean, confirm?: number) => {
     setProblem(null);
     try {
-      await change.mutateAsync({
-        object: "bookings.classtype",
-        id: klass.id,
-        values: { name: name.trim(), stream: stream === NONE ? null : stream },
-      });
-      onDone(`${name.trim()} saved`);
+      if (!ends && renamed) {
+        await change.mutateAsync({
+          object: "bookings.classtype",
+          id: klass.id,
+          values: { name: name.trim(), stream: stream === NONE ? null : stream },
+        });
+      }
+      if (ends || retimed) {
+        const out = await retime.mutateAsync({
+          classTypeId: klass.id,
+          from,
+          times: ends
+            ? []
+            : (times ?? []).map((time, i) => {
+                const row = rows[i];
+                return row && existing.has(row.id) ? { id: row.id, ...time } : time;
+              }),
+          ...(ends
+            ? {}
+            : { roomId: room === NONE ? null : room, ...(size === null ? {} : { places: size }) }),
+          ...(confirm ? { confirm } : {}),
+        });
+        if (out.result === "confirm") {
+          setAsk({ classes: out.classes, moved: out.moved, cancelled: out.cancelled, ends });
+          return;
+        }
+      }
+      setAsk(null);
+      onDone(ends ? `${name.trim()} ended` : `${name.trim()} saved`);
     } catch (error) {
+      setAsk(null);
       setProblem(said(error, "The class was not saved. Try again."));
     }
   };
@@ -501,9 +606,23 @@ function ClassPanel({
       size="wide"
       onClose={onClose}
       footer={
-        <Button disabled={!name.trim() || clash || change.isPending} onClick={() => void save()}>
-          Save
-        </Button>
+        <>
+          {klass.times.length ? (
+            <Button
+              variant="outline"
+              disabled={busy || from < today}
+              onClick={() => void send(true)}
+            >
+              End class
+            </Button>
+          ) : null}
+          <Button
+            disabled={!ready || busy || !(renamed || retimed)}
+            onClick={() => void send(false)}
+          >
+            Save
+          </Button>
+        </>
       }
     >
       <Labelled
@@ -535,25 +654,80 @@ function ClassPanel({
           </SelectContent>
         </Select>
       </Labelled>
-      {klass.times.length ? (
-        <ul aria-label="Days and times" className="flex flex-col gap-2 text-sm">
-          {klass.times.map((time) => (
-            <li key={time.id} className="flex flex-col rounded-md border p-3">
-              <span className="font-medium">
-                {[daysLine(time.weekdays), clockLine(time.time)].filter(Boolean).join(" ")}
-              </span>
-              <span className="text-muted-foreground">
-                {[
-                  time.length == null ? null : `${time.length} min`,
-                  time.room,
-                  capacityLine(time.places),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
-            </li>
-          ))}
-        </ul>
+      <Field className="grid gap-1.5">
+        <FieldLabel className="gap-1.5">
+          Days and times
+          <FieldNeed need="required" />
+        </FieldLabel>
+        <WeeklyTimes value={rows} onChange={setRows} />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Labelled id={`${id}-room`} label="Location" need="optional">
+          <Select value={room} onValueChange={setRoom}>
+            <SelectTrigger id={`${id}-room`} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NONE}>None</SelectItem>
+              {rooms.map((r) => (
+                <SelectItem key={r.id} value={r.id}>
+                  {r.name ?? "No name"}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Labelled>
+        <Labelled id={`${id}-capacity`} label="Class capacity" need="required">
+          <Input
+            id={`${id}-capacity`}
+            type="number"
+            inputMode="numeric"
+            min={0}
+            step={1}
+            value={capacity}
+            onChange={(e) => setCapacity(e.target.value)}
+          />
+        </Labelled>
+      </div>
+      <Labelled
+        id={`${id}-from`}
+        label="Change from"
+        need="required"
+        error={from < today ? "Choose today or later" : null}
+      >
+        <Input
+          id={`${id}-from`}
+          type="date"
+          min={today}
+          value={from}
+          onChange={(e) => setFrom(e.target.value)}
+        />
+      </Labelled>
+      {ask ? (
+        <AlertDialog open onOpenChange={(open) => (open ? undefined : setAsk(null))}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {ask.ends ? `End ${name.trim()}?` : `Change ${name.trim()}?`}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {touchedLine(ask.moved, ask.cancelled)}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep as it is</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={busy}
+                onClick={(e) => {
+                  e.preventDefault();
+                  void send(ask.ends, ask.classes);
+                }}
+              >
+                {ask.ends ? "End class" : "Change class"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       ) : null}
     </DockPanel>
   );
@@ -753,7 +927,9 @@ export function ClassesSetup({
           bookings={bookings}
           klass={opened}
           streams={streams}
+          rooms={rooms}
           taken={namesBut(classes, opened.id)}
+          today={today}
           onDone={done}
           onClose={() => setOpen(null)}
         />

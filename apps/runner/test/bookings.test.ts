@@ -977,4 +977,101 @@ describe("streams", () => {
       });
     }
   });
+
+  it("a class's times change from a date: asked first when someone is booked, then the class moves day with its booking", async () => {
+    const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+    // Its day is 10 days out; the change swaps it for the day after, from 3 days out.
+    const day = new Date(Date.now() + 10 * DAY);
+    const from = new Date(Date.now() + 3 * DAY).toISOString().slice(0, 10);
+    const weekday = WEEKDAYS[day.getUTCDay()] as string;
+    const next = WEEKDAYS[(day.getUTCDay() + 1) % 7] as string;
+    // Sunday to Monday crosses into the next week, where nothing pairs: keep it inside one week.
+    const [was, to] = weekday === "sun" ? ["sat", "sun"] : [weekday, next];
+    const name = unique("Handstands");
+    const out = await add({
+      name,
+      times: [
+        { weekdays: [was], time: "12:00", length: 60 },
+        { weekdays: [was], time: "17:00", length: 60 },
+      ],
+    });
+    const [noon, evening] = out.seriesIds as [string, string];
+    await run("record.update", { object: SERIES, id: noon, values: { timezone: "UTC" } }, staff());
+    await run(
+      "record.update",
+      { object: SERIES, id: evening, values: { timezone: "UTC" } },
+      staff(),
+    );
+    for (const id of out.seriesIds) {
+      await run("recurring.generate", { object: SERIES, id }, staff({ actor: "automation" }));
+    }
+    const classesOf = async (series: string) =>
+      (
+        await run<{ items: { id: string; values: Record<string, unknown> }[] }>(
+          "record.list",
+          {
+            object: CLASS,
+            filter: { field: "series", op: "eq", value: series },
+            sort: { field: "startsAt", direction: "asc" },
+            limit: 50,
+          },
+          staff(),
+        )
+      ).items;
+    const target = (await classesOf(noon)).find(
+      (c) => String(c.values.startsAt).slice(0, 10) >= from,
+    );
+    if (!target) throw new Error("expected a class after the date");
+    const who = await member("Mover");
+    await pass(who);
+    const booked = await book(who, target.id);
+    expect(booked.result).toBe("booked");
+    const change = (extra: Record<string, unknown> = {}) =>
+      run<Record<string, unknown>>(
+        "x.bookings.classTimes",
+        {
+          classTypeId: out.classTypeId,
+          from,
+          // Noon moves to the next day; the evening time is left out, so it ends.
+          times: [{ id: noon, weekdays: [to], time: "12:00", length: 60 }],
+          ...extra,
+        },
+        staff(),
+      );
+    // Someone is booked: nothing changes, and the answer says what would.
+    expect(await change()).toEqual({
+      result: "confirm",
+      classes: 1,
+      moved: { classes: 1, bookings: 1 },
+      cancelled: { classes: 0, bookings: 0 },
+    });
+    expect((await get(SERIES, noon)).values.weekdays).toEqual([was]);
+    expect((await get(CLASS, target.id)).values.startsAt).toBe(target.values.startsAt);
+    // Confirmed: the booked class is the same record a day later, its booking still on it.
+    expect(await change({ confirm: 1 })).toMatchObject({ result: "changed", changed: 1, ended: 1 });
+    const moved = await get(CLASS, target.id);
+    expect(moved.values.state).toBe("scheduled");
+    expect(Date.parse(String(moved.values.startsAt))).toBe(
+      Date.parse(String(target.values.startsAt)) + DAY,
+    );
+    expect((await get(BOOKING, booked.bookingId as string)).values).toMatchObject({
+      class: target.id,
+      state: "booked",
+    });
+    expect((await get(SERIES, noon)).values.weekdays).toEqual([to]);
+    // The time left out ends the day before the date: nothing of it from the date on.
+    const dayBefore = new Date(Date.parse(`${from}T00:00:00Z`) - DAY).toISOString().slice(0, 10);
+    expect((await get(SERIES, evening)).values.lastDate).toBe(dayBefore);
+    expect(
+      (await classesOf(evening)).filter(
+        (c) => c.values.state === "scheduled" && String(c.values.startsAt).slice(0, 10) >= from,
+      ),
+    ).toEqual([]);
+    // A member changes nothing here.
+    expect(
+      await refusal(
+        run("x.bookings.classTimes", { classTypeId: out.classTypeId, from, times: [] }, as(who)),
+      ),
+    ).toMatchObject({ code: expect.any(String) });
+  });
 });

@@ -14,6 +14,7 @@
     "record.update",
     "x.bookings.streams",
     "x.bookings.classAdd",
+    "x.bookings.classTimes",
     "record.create",
     "record.delete"
   ],

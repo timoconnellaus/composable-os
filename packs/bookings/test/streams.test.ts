@@ -158,14 +158,25 @@ describe("streams (test host)", () => {
         name: "Hips and Hammies",
         // Earliest first, the days in the week's order; an ended weekly class is not listed.
         times: [
-          { id: "ser_2", weekdays: ["mon"], time: "06:00", length: 45, room: null, places: 12 },
+          {
+            id: "ser_2",
+            weekdays: ["mon"],
+            time: "06:00",
+            length: 45,
+            room: null,
+            roomId: null,
+            places: 12,
+            until: null,
+          },
           {
             id: "ser_1",
             weekdays: ["mon", "wed"],
             time: "09:30",
             length: 60,
             room: "The floor",
+            roomId: "room_1",
             places: 14,
+            until: null,
           },
         ],
       },
@@ -278,5 +289,181 @@ describe("streams (test host)", () => {
       add(h, { name: "Ring skills", times: [{ weekdays: [], time: "06:00", length: 60 }] }),
     ).rejects.toBeInstanceOf(ExtensionToolError);
     expect(h.calls.some((c) => c.operation.startsWith("record.create"))).toBe(false);
+  });
+
+  describe("classTimes: a class's times changed from a date", () => {
+    /** The host's recurring.change: a preview refusal per series, then the change. */
+    function changing(booked: Record<string, { action: string; followers: number }[]>) {
+      return createTestHost(bookings, {
+        records: RECORDS,
+        operations: {
+          "recurring.change": (input) => {
+            const records = booked[String(input.id)] ?? [];
+            if (input.preview) {
+              throw new ExtensionToolError("conflict", "A preview: nothing was changed.", {
+                rule: "recurring_preview",
+                count: records.length,
+                records,
+              });
+            }
+            if (records.length && input.confirm !== records.length) {
+              throw new ExtensionToolError("conflict", "Confirm", {
+                rule: "recurring_confirm",
+                count: records.length,
+              });
+            }
+            return { id: input.id, values: {} };
+          },
+        },
+      });
+    }
+    const changes = (h: ReturnType<typeof changing>) =>
+      h.calls
+        .map((c) => ({ operation: c.operation, input: c.input as Record<string, unknown> }))
+        .filter((c) => c.operation === "recurring.change" && !c.input.preview)
+        .map((c) => c.input);
+
+    it("with nobody booked: changes the time that differs, ends the one left out, adds the new one", async () => {
+      const h = changing({});
+      const out = await h.runTool<Record<string, unknown>>(
+        "classTimes",
+        {
+          classTypeId: "ct_hips",
+          from: "2027-01-04",
+          times: [
+            // ser_1 as it is but on Friday, not Wednesday; ser_2 left out; a new evening time.
+            { id: "ser_1", weekdays: ["fri", "mon"], time: "09:30", length: 60 },
+            { weekdays: ["tue"], time: "18:00", length: 45 },
+          ],
+        },
+        { caller: STAFF },
+      );
+      expect(out).toMatchObject({ result: "changed", changed: 1, ended: 1 });
+      expect((out.added as string[]).length).toBe(1);
+      expect(changes(h)).toEqual([
+        {
+          object: "bookings.series",
+          id: "ser_2",
+          values: { lastDate: "2027-01-03" },
+          from: "2027-01-04",
+        },
+        {
+          object: "bookings.series",
+          id: "ser_1",
+          values: { weekdays: ["mon", "fri"] },
+          from: "2027-01-04",
+        },
+      ]);
+      // The new time takes the class's room and capacity, and starts on the date.
+      expect(h.calls.find((c) => c.operation === "record.createMany")?.input).toEqual({
+        object: "bookings.series",
+        records: [
+          {
+            title: "Hips and Hammies",
+            classType: "ct_hips",
+            weekdays: ["tue"],
+            time: "18:00",
+            length: 45,
+            places: 14,
+            firstDate: "2027-01-04",
+            room: "room_1",
+          },
+        ],
+      });
+    });
+
+    it("with people booked: changes nothing and says how many move and are cancelled, then does it once confirmed", async () => {
+      const booked = {
+        ser_1: [
+          { action: "update", followers: 4 },
+          { action: "update", followers: 5 },
+        ],
+        ser_2: [{ action: "cancel", followers: 2 }],
+      };
+      const input = {
+        classTypeId: "ct_hips",
+        from: "2027-01-04",
+        times: [{ id: "ser_1", weekdays: ["mon", "wed"], time: "10:00", length: 60 }],
+      };
+      const h = changing(booked);
+      const asked = await h.runTool("classTimes", input, { caller: STAFF });
+      expect(asked).toEqual({
+        result: "confirm",
+        classes: 3,
+        moved: { classes: 2, bookings: 9 },
+        cancelled: { classes: 1, bookings: 2 },
+      });
+      expect(changes(h)).toEqual([]);
+      // The wrong number asks again.
+      expect(
+        await h.runTool("classTimes", { ...input, confirm: 2 }, { caller: STAFF }),
+      ).toMatchObject({ result: "confirm", classes: 3 });
+      const done = await h.runTool("classTimes", { ...input, confirm: 3 }, { caller: STAFF });
+      expect(done).toMatchObject({
+        result: "changed",
+        changed: 1,
+        ended: 1,
+        moved: { classes: 2, bookings: 9 },
+        cancelled: { classes: 1, bookings: 2 },
+      });
+      expect(changes(h).map((c) => [c.id, c.confirm])).toEqual([
+        ["ser_2", 1],
+        ["ser_1", 2],
+      ]);
+    });
+
+    it("sets the room and capacity on every time, and changes nothing that is the same", async () => {
+      const h = changing({});
+      const same = {
+        classTypeId: "ct_hips",
+        from: "2027-01-04",
+        times: [
+          { id: "ser_1", weekdays: ["mon", "wed"], time: "09:30", length: 60 },
+          { id: "ser_2", weekdays: ["mon"], time: "06:00", length: 45 },
+        ],
+      };
+      expect(await h.runTool("classTimes", same, { caller: STAFF })).toMatchObject({
+        result: "changed",
+        changed: 0,
+        ended: 0,
+        added: [],
+      });
+      expect(changes(h)).toEqual([]);
+      await h.runTool("classTimes", { ...same, roomId: "room_2", places: 14 }, { caller: STAFF });
+      expect(changes(h).map((c) => [c.id, c.values])).toEqual([
+        ["ser_1", { room: "room_2" }],
+        ["ser_2", { room: "room_2", places: 14 }],
+      ]);
+    });
+
+    it("refuses two times on the same day and start, and a time that is not the class's", async () => {
+      const h = changing({});
+      await expect(
+        h.runTool(
+          "classTimes",
+          {
+            classTypeId: "ct_hips",
+            from: "2027-01-04",
+            times: [
+              { id: "ser_1", weekdays: ["mon"], time: "06:00", length: 60 },
+              { id: "ser_2", weekdays: ["mon"], time: "06:00", length: 45 },
+            ],
+          },
+          { caller: STAFF },
+        ),
+      ).rejects.toMatchObject({ details: { reason: "same_time" } });
+      await expect(
+        h.runTool(
+          "classTimes",
+          {
+            classTypeId: "ct_squat",
+            from: "2027-01-04",
+            times: [{ id: "ser_1", weekdays: ["mon"], time: "06:00", length: 60 }],
+          },
+          { caller: STAFF },
+        ),
+      ).rejects.toMatchObject({ details: { reason: "not_found" } });
+      expect(changes(h)).toEqual([]);
+    });
   });
 });

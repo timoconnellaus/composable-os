@@ -47,6 +47,8 @@ try {
     page.on("pageerror", (error) => errors.push(String(error)));
     await page.clock.setFixedTime(new Date("2026-03-02T09:30:00Z"));
     const shot = async (name) => {
+      // A panel or a question fades in: the picture is of it once it is there.
+      if (shots) await page.waitForTimeout(400);
       if (shots) await page.screenshot({ path: join(shots, `${viewport.width}-${name}.png`) });
     };
     await page.goto(`${base}/?block=bookings-staff-timetable`);
@@ -166,12 +168,39 @@ try {
     await addStream.click();
     await page.getByRole("status").getByText("Gymnastics added").waitFor();
 
-    // A class opens: its name, its stream (it can move to another) and when it is on.
+    // A class opens: its name, its stream (it can move to another) and when it is on, a row for
+    // each time, with the date a change starts: the Monday after today unless told.
     await page.getByRole("button", { name: /^Balance/ }).click();
     await panel.getByLabel("Stream").waitFor();
-    await panel.getByText("Class capacity 10").first().waitFor();
+    assert.equal(await panel.getByLabel("Starts 1").inputValue(), "17:30");
+    assert.equal(await panel.getByLabel("Starts 2").inputValue(), "08:00");
+    assert.equal(await panel.getByLabel("Class capacity").inputValue(), "10");
+    assert.equal(await panel.getByLabel("Change from").inputValue(), "2026-03-09");
+    const save = panel.getByRole("button", { name: "Save", exact: true });
+    assert.ok(await save.isDisabled(), `Save with nothing changed ${at}`);
     await shot("6-class");
-    await panel.getByRole("button", { name: "Close" }).first().click();
+    // A new time for every week: people are booked, so it says what happens to them first.
+    await panel.getByLabel("Starts 1").fill("18:00");
+    await panel.getByLabel("Change from").fill("2026-03-01");
+    await panel.getByText("Choose today or later").waitFor();
+    assert.ok(await save.isDisabled(), `Save with a date that has passed ${at}`);
+    await panel.getByLabel("Change from").fill("2026-03-16");
+    await save.click();
+    const ask = page.getByRole("alertdialog");
+    await ask.getByRole("heading", { name: "Change Balance?" }).waitFor();
+    await ask
+      .getByText(
+        "9 bookings in 3 classes move. 2 bookings in 1 class are cancelled. Everyone booked is emailed.",
+      )
+      .waitFor();
+    await shot("7-change-asks");
+    // Keeping it as it is changes nothing and leaves the panel as it was.
+    await ask.getByRole("button", { name: "Keep as it is" }).click();
+    await ask.waitFor({ state: "detached" });
+    assert.equal(await panel.getByLabel("Starts 1").inputValue(), "18:00");
+    await save.click();
+    await ask.getByRole("button", { name: "Change class" }).click();
+    await page.getByRole("status").getByText("Balance saved").waitFor();
 
     // Back to the week, where it was.
     await view.getByRole("radio", { name: "Calendar" }).click();
