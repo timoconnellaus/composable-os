@@ -107,7 +107,7 @@ A piece of work for a customer, or an internal project, moving through the stage
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `jobs`, position 30 |
-| Behaviours | [`stages`](/reference/behaviours/#stages), [`agreements`](/reference/behaviours/#agreements), [`parties`](/reference/behaviours/#parties), [`unique`](/reference/behaviours/#unique) |
+| Behaviours | [`stages`](/reference/behaviours/#stages), [`workedOn`](/reference/behaviours/#workedon), [`agreements`](/reference/behaviours/#agreements), [`parties`](/reference/behaviours/#parties), [`unique`](/reference/behaviours/#unique) |
 | Indexes | `stage`; `pipeline, status`; `status, updatedAt`; `customer`; `site`; `organisation`; `owner, status` |
 | Owner field | `owner` |
 
@@ -170,6 +170,13 @@ A piece of work for a customer, or an internal project, moving through the stage
       ]
     },
     "defaultGroupSetting": "defaultPipeline"
+  },
+  "workedOn": {
+    "live": [
+      "open"
+    ],
+    "title": "title",
+    "readers": "jobs:manage"
   },
   "agreements": {
     "point": "signoff",
@@ -509,7 +516,7 @@ One person's place on a visit: a shift at the visit's time, on the roster and in
 | Plural | Crew places |
 | Title field | `title` |
 | Listed in | no menu: reached by links and search |
-| Behaviours | [`unique`](/reference/behaviours/#unique), [`staffed`](/reference/behaviours/#staffed), [`checklists`](/reference/behaviours/#checklists), [`states`](/reference/behaviours/#states) |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`staffed`](/reference/behaviours/#staffed), [`workedOn`](/reference/behaviours/#workedon), [`checklists`](/reference/behaviours/#checklists), [`states`](/reference/behaviours/#states) |
 | Indexes | `visit`; `staff, starts`; `state, starts` |
 
 ### Fields
@@ -562,6 +569,14 @@ One person's place on a visit: a shift at the visit's time, on the roster and in
     ],
     "timesFrom": "visit",
     "private": true
+  },
+  "workedOn": {
+    "live": [
+      "booked"
+    ],
+    "title": "title",
+    "readers": "jobs:manage",
+    "partOf": "visit.job"
   },
   "checklists": {
     "template": "visitType.checklist",
@@ -633,6 +648,9 @@ Something quoted, added, used or owed on a job: an estimate line, a variation's 
 | `voidReason` | `select` | Why void |   | one of `voided`, `replaced`; read-only |   |
 | `recordedBy` | `user` | Recorded by |   | read-only |   |
 | `recordedByName` | `text` | Recorded by (name) |   | read-only |   |
+| `worker` | `user` | Whose time |   | read-only | On a labour line made from recorded time: the person who worked it. |
+| `minutes` | `number` | Minutes |   | min 0; max 6000000; read-only | On a labour line made from recorded time: the approved minutes it stands for. |
+| `rate` | `relation` | Rate |   | to `jobs.rate`; read-only | On a labour line made from recorded time: the rate it was priced at. |
 | `invoice` | `text` | Invoice |   | read-only | The invoice holding the line, a draft or issued one. Set by the host when the line is put on an invoice, cleared when it is taken off or the invoice is voided. |
 | `requestKey` | `text` | Request key |   | read-only | Set by the tool that added it: the same request again finds this line. |
 | `state` | `select` | State |   | one of `draft`, `approved`, `billed`, `void`; default `"draft"` |   |
@@ -642,6 +660,7 @@ Something quoted, added, used or owed on a job: an estimate line, a variation's 
 - `job` → `jobs.job`
 - `variation` → `jobs.variation`
 - `replaces` → `jobs.line`
+- `rate` → `jobs.rate`
 
 ### Behaviour declarations
 
@@ -1054,10 +1073,12 @@ One person usually on a crew. A person is usually on one crew; the one who leads
 | `crew` | `relation` | Crew | yes | to `jobs.crewteam` |   |
 | `staff` | `user` | Who | yes |   |   |
 | `lead` | `boolean` | Leads the crew |   |   | Leads each visit the crew is booked on. |
+| `rate` | `relation` | Usual rate |   | to `jobs.rate` | The rate this person's time on a job is charged at (Standard, Apprentice). Left empty, the job's default rate is used. |
 
 ### Relations
 
 - `crew` → `jobs.crewteam`
+- `rate` → `jobs.rate`
 
 ### Behaviour declarations
 
@@ -1073,6 +1094,79 @@ One person usually on a crew. A person is usually on one crew; the one who leads
       ]
     }
   ]
+}
+```
+
+</details>
+
+## Time on a labour line (`jobs.labourtime`)
+
+One approved time entry a labour line stands for. An entry is on one labour line at a time; voiding the line frees it to be put on another.
+
+|  |  |
+| --- | --- |
+| Plural | Time on labour lines |
+| Title field | `entry` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
+| Indexes | `line, state` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `entry` | `text` | Time entry |   | read-only | The time entry's id (the host keeps the entry itself). |
+| `line` | `relation` | Labour line |   | to `jobs.line`; read-only |   |
+| `worker` | `user` | Whose time |   | read-only |   |
+| `minutes` | `number` | Minutes |   | min 0; max 100000; read-only |   |
+| `state` | `select` | State |   | one of `counted`, `released`; default `"counted"` |   |
+
+### Relations
+
+- `line` → `jobs.line`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "entry"
+      ],
+      "states": [
+        "counted"
+      ]
+    }
+  ],
+  "states": {
+    "field": "state",
+    "initial": "counted",
+    "create": {
+      "requires": [
+        "entry",
+        "line",
+        "minutes"
+      ]
+    },
+    "moves": [
+      {
+        "from": "counted",
+        "to": "released",
+        "by": [
+          "host"
+        ],
+        "tools": [
+          "voidLine",
+          "draftLabour"
+        ],
+        "final": true
+      }
+    ]
+  }
 }
 ```
 

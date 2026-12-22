@@ -3033,6 +3033,13 @@ link to it. `bookVisit` and `bookDays` put a crew's usual people on a visit as c
 host's rules on places are the only rules. The schedule's rows by crew and the bar of a job booked
 for whole days (one visit a day under one span) are worked out in the pack's client.
 
+**Time on a job** (stage 104 step 10, ADR 1384). A job and a crew place declare stage 58's
+`workedOn` (the place `partOf: "visit.job"`), so time is the host's time entries and Jobs holds no
+hours. `clockIn` and `clockOut` are the caller's own act; `draftLabour` turns a job's approved
+time into a draft labour line for each person at their rate (named, else their usual rate on
+`jobs.crewmember`, else the job's default). Each entry on a line is a `jobs.labourtime` record,
+unique while counted, so the database refuses an hour charged twice; voiding the line frees it.
+
 **Media** ([ADR 0444](adr/0444-media-the-editor-and-the-content-pack.md),
 `packages/core/src/operations/media.ts`, `packages/core/src/http/media.ts`). A base record,
 `media` (`core_media`, migration 0461): one original in R2 (`BLOBS`, `media/<id>`), its type read

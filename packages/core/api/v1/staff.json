@@ -126589,6 +126589,7 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.unbilled"
@@ -126662,6 +126663,7 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.unbilled"
@@ -126788,6 +126790,7 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.unbilled"
@@ -126862,6 +126865,7 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.unbilled"
@@ -126945,6 +126949,210 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.unbilled"
+      ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.bookDays",
+      "description": "Books a job for whole days (a painter on one site for a week): one visit for each day given, each with the same crew, drawn on the schedule as one bar. Give each day's start and end (the working day). Name the people, or a crew (crewTeamId), or both. If anyone would be in two places at once on any of the days, nothing is booked and the refusal names them. A day can be moved or cancelled alone afterwards. An assistant's booking waits for a person. Pass requestId to make it safe to send again. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "visitTypeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "days": {
+            "minItems": 1,
+            "maxItems": 31,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "starts": {
+                  "type": "string",
+                  "allOf": [
+                    {
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    {
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    }
+                  ]
+                },
+                "ends": {
+                  "type": "string",
+                  "allOf": [
+                    {
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    {
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "starts",
+                "ends"
+              ],
+              "additionalProperties": {}
+            },
+            "description": "Each working day's start and end, in date order"
+          },
+          "zone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "An IANA time zone; the deployment's if left out"
+          },
+          "crewNotes": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "crew": {
+            "default": [],
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "staffId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "lead": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "staffId"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "crewTeamId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A crew: the people usually on it go on each day"
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "jobId",
+          "visitTypeId",
+          "days",
+          "requestId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "span": {
+            "type": "string"
+          },
+          "existing": {
+            "type": "boolean"
+          },
+          "visits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "visitId": {
+                  "type": "string"
+                },
+                "starts": {
+                  "type": "string"
+                },
+                "crew": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "staff": {
+                        "type": "string"
+                      },
+                      "warnings": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "account": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "message": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "account",
+                            "message"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "staff",
+                      "warnings"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "visitId",
+                "starts",
+                "crew"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "span",
+          "existing",
+          "visits"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.unbilled"
@@ -126953,7 +127161,7 @@
     },
     {
       "name": "x.jobs.bookVisit",
-      "description": "Books a visit to a job's site at a time, with its crew (each person a crew place, a shift on the roster). The end defaults to the visit type's usual length. Answers each crew member's warnings (away, not qualified for the visit type); if anyone would be in two places at once, nothing is booked and the refusal names them. An assistant's booking waits for a person. Pass requestId to make it safe to send again. (Extension tool from Jobs 0.1.0.)",
+      "description": "Books a visit to a job's site at a time, with its crew (each person a crew place, a shift on the roster). Name the people, or a crew (crewTeamId) for the people usually on it, or both. The end defaults to the visit type's usual length. Answers each crew member's warnings (away, not qualified for the visit type); if anyone would be in two places at once, nothing is booked and the refusal names them. An assistant's booking waits for a person. Pass requestId to make it safe to send again. (Extension tool from Jobs 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -127028,6 +127236,12 @@
               ],
               "additionalProperties": {}
             }
+          },
+          "crewTeamId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A crew: the people usually on it go on the visit"
           },
           "requestId": {
             "type": "string",
@@ -127127,6 +127341,7 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.unbilled"
@@ -127179,6 +127394,104 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.unbilled"
+      ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.clockIn",
+      "description": "Starts recording the time you work, from now: on a visit you have a place on (it counts to the visit's job), or on a job itself (workshop or project work with no visit). One started entry at a time. Your own act, never an assistant's. Pass requestId to make it safe to send again. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "visitId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "description": "A key the caller makes once per action and sends again on a retry (a phone with poor signal): the same request finds what the first made instead of making it twice"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string"
+          },
+          "existing": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "entryId",
+          "existing"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobSummary",
+        "x.jobs.jobTime",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.unbilled"
+      ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.clockOut",
+      "description": "Finishes the time entry you started, now, with the unpaid break minutes you took. It is approved by the host when it matches your visit's times, and otherwise waits for whoever approves time. Your own act, never an assistant's. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "breakMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 600
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "entryId"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.unbilled"
@@ -127253,6 +127566,153 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.unbilled"
+      ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.draftLabour",
+      "description": "Drafts labour lines from a job's approved time that is not yet on a line: one draft line for each person, in hours at their rate (the rate named here for them, else their usual rate, else the job's default rate; with none of these the line has no price until the office voids it and drafts again with a rate). notCharged drafts the time at a price of zero, so it is accounted for and not billed. Each entry goes on one line only. Approve a line with approveLine; voiding it frees its time. For a person who sees prices, never an assistant. Pass requestId to make it safe to send again. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "rates": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "staffId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "rateId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "staffId",
+                "rateId"
+              ],
+              "additionalProperties": {}
+            },
+            "description": "A rate for one person's time on this draft (After hours), in place of their usual"
+          },
+          "staffIds": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "description": "Only these people's time"
+          },
+          "notCharged": {
+            "type": "boolean"
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "description": "A key the caller makes once per action and sends again on a retry (a phone with poor signal): the same request finds what the first made instead of making it twice"
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "lineId": {
+                  "type": "string"
+                },
+                "staff": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "minutes": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "hours": {
+                  "type": "number"
+                },
+                "rateId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "rate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "priced": {
+                  "type": "boolean"
+                },
+                "existing": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "lineId",
+                "staff",
+                "name",
+                "minutes",
+                "hours",
+                "rateId",
+                "rate",
+                "priced",
+                "existing"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "lines",
+          "minutes"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.unbilled"
@@ -127446,6 +127906,7 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.unbilled"
@@ -127609,6 +128070,7 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.unbilled"
@@ -128005,6 +128467,120 @@
       "pack": "jobs"
     },
     {
+      "name": "x.jobs.jobTime",
+      "description": "The time recorded against a job and its visits: each entry's person, day, minutes and state, whether it is already on a labour line, and the totals of approved minutes and of approved minutes not yet on a line. No prices. For a person in the office, never an assistant; every read is in the audit log. (Extension tool from Jobs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "staff": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "minutes": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "waiting",
+                    "approved",
+                    "rejected"
+                  ]
+                },
+                "visitPlace": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lineId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "staff",
+                "name",
+                "date",
+                "minutes",
+                "state",
+                "visitPlace",
+                "lineId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "approvedMinutes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "notOnALineMinutes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "jobId",
+          "entries",
+          "approvedMinutes",
+          "notOnALineMinutes"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "jobs"
+    },
+    {
       "name": "x.jobs.markDone",
       "description": "Marks a visit done: the work of the day is finished. A person's own act, by someone on the visit or the office; the assistant cannot do it. (Extension tool from Jobs 0.1.0.)",
       "risk": "write",
@@ -128050,6 +128626,7 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.unbilled"
@@ -128102,6 +128679,7 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.unbilled"
@@ -128154,6 +128732,7 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.unbilled"
@@ -128206,6 +128785,7 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.unbilled"
@@ -128321,6 +128901,7 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.unbilled"
@@ -128944,6 +129525,7 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.unbilled"
@@ -129032,6 +129614,7 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.unbilled"
@@ -129079,6 +129662,7 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.unbilled"
@@ -129132,6 +129716,7 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.unbilled"
@@ -129181,6 +129766,7 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.unbilled"
@@ -129463,6 +130049,7 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.unbilled"
@@ -129530,6 +130117,7 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.unbilled"
@@ -129586,6 +130174,7 @@
       "invalidates": [
         "x.jobs.exportUnbilled",
         "x.jobs.jobSummary",
+        "x.jobs.jobTime",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.unbilled"

@@ -4513,6 +4513,17 @@ lines are approved or voided with it. The job's customer approves it (on the bus
 by the office recording their word), and what they approved is then **held**.
 _Avoid_: invoice line (stage 35's), item (the Shop's or Equipment's)
 
+### Time on a job
+
+and **labour from time** (the Jobs pack; stage 104 step 10, ADR 1384)
+
+Time on a job is stage 58's time entries recorded against the job, or against a person's place
+on one of its visits; the job keeps no hours of its own. Labour from time is a draft labour line
+made from one person's approved time (`draftLabour`), in hours at their rate: the rate named,
+else their usual rate, else the job's default. Each entry is on one live labour line
+(`jobs.labourtime`); voiding the line frees it.
+_Avoid_: timesheet line, billable hours, cover (stage 39's word for the same link)
+
 ### Trade
 
 , **type of work** and **fixed price** (the Jobs pack; stage 104 step 1, ADR 1380)

@@ -61,7 +61,6 @@ import {
   JOB,
   jobSummary,
   jobTime,
-  LABOUR_TIME,
   LINE,
   MANAGE,
   markDone,

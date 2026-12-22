@@ -140,7 +140,9 @@ describe("time on a job (stage 104 step 10)", () => {
       host.runTool("clockIn", { visitId: "vis_1" }, as("usr_liam", "Liam")),
     ).rejects.toMatchObject({ code: "forbidden" });
     await expect(host.runTool("clockIn", {})).rejects.toBeTruthy();
-    await expect(host.runTool("clockIn", { visitId: "vis_1", jobId: "job_1" })).rejects.toBeTruthy();
+    await expect(
+      host.runTool("clockIn", { visitId: "vis_1", jobId: "job_1" }),
+    ).rejects.toBeTruthy();
     expect(started).toEqual([]);
   });
 

@@ -1636,7 +1636,9 @@ export const draftLabour = defineTool({
       .array(z.object({ staffId: id, rateId: id }))
       .max(50)
       .optional()
-      .describe("A rate for one person's time on this draft (After hours), in place of their usual"),
+      .describe(
+        "A rate for one person's time on this draft (After hours), in place of their usual",
+      ),
     staffIds: z.array(id).max(50).optional().describe("Only these people's time"),
     notCharged: z.boolean().optional(),
     requestId,

@@ -709,6 +709,128 @@ Voids a draft or approved line: it no longer counts. A line on an invoice is ref
 | `taxCode` | string or null | yes |   |   |
 | `state` | `"draft"`, `"approved"`, `"billed"`, `"void"` or null | yes |   |   |
 
+### clockIn
+
+Starts recording the time you work, from now: on a visit you have a place on (it counts to the visit's job), or on a job itself (workshop or project work with no visit). One started entry at a time. Your own act, never an assistant's. Pass requestId to make it safe to send again.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:crew`, `jobs:manage` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `visitId` | string |   | min length 1, max length 64 |   |
+| `jobId` | string |   | min length 1, max length 64 |   |
+| `requestId` | string |   | min length 8, max length 64 | A key the caller makes once per action and sends again on a retry (a phone with poor signal): the same request finds what the first made instead of making it twice |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `entryId` | string | yes |   |   |
+| `existing` | boolean | yes |   |   |
+
+### clockOut
+
+Finishes the time entry you started, now, with the unpaid break minutes you took. It is approved by the host when it matches your visit's times, and otherwise waits for whoever approves time. Your own act, never an assistant's.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:crew`, `jobs:manage` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `breakMinutes` | integer |   | ≥ 0, ≤ 600 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `entryId` | string | yes |   |   |
+
+### jobTime
+
+The time recorded against a job and its visits: each entry's person, day, minutes and state, whether it is already on a labour line, and the totals of approved minutes and of approved minutes not yet on a line. No prices. For a person in the office, never an assistant; every read is in the audit log.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `jobs:manage` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes |   |   |
+| `entries` | array of object | yes |   |   |
+| `entries[].id` | string | yes |   |   |
+| `entries[].staff` | string | yes |   |   |
+| `entries[].name` | string | yes |   |   |
+| `entries[].date` | string | yes |   |   |
+| `entries[].minutes` | integer or null | yes |   |   |
+| `entries[].state` | `"open"`, `"waiting"`, `"approved"`, `"rejected"` | yes |   |   |
+| `entries[].visitPlace` | string or null | yes |   |   |
+| `entries[].lineId` | string or null | yes |   |   |
+| `approvedMinutes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `notOnALineMinutes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+
+### draftLabour
+
+Drafts labour lines from a job's approved time that is not yet on a line: one draft line for each person, in hours at their rate (the rate named here for them, else their usual rate, else the job's default rate; with none of these the line has no price until the office voids it and drafts again with a rate). notCharged drafts the time at a price of zero, so it is accounted for and not billed. Each entry goes on one line only. Approve a line with approveLine; voiding it frees its time. For a person who sees prices, never an assistant. Pass requestId to make it safe to send again.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:prices` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes | min length 1, max length 64 |   |
+| `rates` | array of object |   | at most 50 | A rate for one person's time on this draft (After hours), in place of their usual |
+| `rates[].staffId` | string | yes | min length 1, max length 64 |   |
+| `rates[].rateId` | string | yes | min length 1, max length 64 |   |
+| `staffIds` | array of string |   | at most 50 | Only these people's time |
+| `notCharged` | boolean |   |   |   |
+| `requestId` | string |   | min length 8, max length 64 | A key the caller makes once per action and sends again on a retry (a phone with poor signal): the same request finds what the first made instead of making it twice |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `lines` | array of object | yes |   |   |
+| `lines[].lineId` | string | yes |   |   |
+| `lines[].staff` | string | yes |   |   |
+| `lines[].name` | string | yes |   |   |
+| `lines[].minutes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `lines[].hours` | number | yes |   |   |
+| `lines[].rateId` | string or null | yes |   |   |
+| `lines[].rate` | string or null | yes |   |   |
+| `lines[].priced` | boolean | yes |   |   |
+| `lines[].existing` | boolean | yes |   |   |
+| `minutes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+
 ### proposeVariation
 
 Proposes extra work on a job (a variation): what, why and who asked, with its lines (what and how many; the office prices them). It is approved before the work is done. By someone with a place on the job, or the office. Pass requestId to make it safe to send again.
@@ -972,5 +1094,8 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`agreement.record.office`](/reference/operations/agreement/#agreementrecordoffice)
 - [`agreement.record.acceptances`](/reference/operations/agreement/#agreementrecordacceptances)
 - [`record.contacts`](/reference/operations/record/#recordcontacts)
+- [`staffing.time.clockIn`](/reference/operations/staffing/#staffingtimeclockin)
+- [`staffing.time.clockOut`](/reference/operations/staffing/#staffingtimeclockout)
+- [`staffing.time.forRecord`](/reference/operations/staffing/#staffingtimeforrecord)
 
 Host modules it asks for: `ops`.

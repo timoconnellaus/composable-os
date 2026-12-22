@@ -190,16 +190,18 @@ tools `enquire`, `jobSummary`, `recordAcceptance`, `bookVisit`, `bookDays`, `mov
 `cancelVisit`, `assignCrew`, `removeCrew`, `myVisits`, `myJob`, `markOnTheWay`, `markOnSite`,
 `markDone`, `markMissed`, `addMaterial`, `addLine`, `editLine`, `approveLine`, `voidLine`,
 `proposeVariation`, `approveVariation`, `declineVariation`, `withdrawVariation`, `writeWorkDone`,
-`startApproval`, `startSignOff`, `unbilled` and `exportUnbilled`; the `variation` and `signoff`
+`startApproval`, `startSignOff`, `unbilled` and `exportUnbilled`; time on a job (ADR 1384): a job
+and a crew place declare stage 58's `workedOn`, `clockIn` and `clockOut` start and finish the
+caller's own time on a visit or a job, `jobTime` reads a job's time, and `draftLabour` turns its
+approved time into a draft labour line for each person at their rate, each entry on one line; the `variation` and `signoff`
 record points, their hold and copy, and the phone page on the desk address; its lines billable
 by stage 35's invoices; and the office's Work orders screen (stage 96): the open jobs by stage.
 
-Not in the code yet: clocking in and out, time on a job and labour lines from it; the customer's
+Not in the code yet: Start and Finish on the phone, a job's time on a screen; the customer's
 private link and approving or signing off in My account; access notes; notices to the customer
 and staff; photos and files; the office's other screens (a work order, properties, agencies, job
 reports, invoices, Jobs settings: generated and waiting on their wiring), the crew and My account
-screens; quotes made from a job; and
-labour lines covering time.
+screens; and quotes made from a job.
 
 
 ## Reference
