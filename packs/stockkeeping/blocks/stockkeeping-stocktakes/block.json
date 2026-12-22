@@ -1,0 +1,31 @@
+{
+  "name": "stockkeeping-stocktakes",
+  "pack": "stockkeeping",
+  "skin": "web",
+  "operations": [
+    "x.stockkeeping.places",
+    "x.stockkeeping.stockAt",
+    "x.stockkeeping.stocktakes",
+    "x.stockkeeping.stocktake",
+    "x.stockkeeping.startStocktake",
+    "x.stockkeeping.count",
+    "x.stockkeeping.finishStocktake",
+    "x.stockkeeping.undoFinish"
+  ],
+  "files": ["stocktakes.tsx", "stocktake.tsx", "LICENSE"],
+  "dependsOn": [
+    "ui-alert",
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-input",
+    "ui-item-sheet",
+    "ui-option-card",
+    "ui-queue",
+    "ui-radio-group"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-stockkeeping": "*"
+  }
+}

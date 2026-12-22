@@ -1005,6 +1005,7 @@ function stockDefinition(object: ObjectState, own: FieldState[]): ObjectDefiniti
     show: declared.show ?? "availability",
     ...(declared.lowAt !== undefined ? { lowAt: declared.lowAt } : {}),
     ...(declared.notify ? { notify: declared.notify } : {}),
+    ...(declared.places ? { places: declared.places } : {}),
   };
 }
 
@@ -1012,6 +1013,7 @@ function stockDefinition(object: ObjectState, own: FieldState[]): ObjectDefiniti
 function stockMovesDefinition(
   object: ObjectState,
   own: FieldState[],
+  all: readonly FieldState[],
 ): ObjectDefinition["stockMoves"] {
   const declared = object.definition.stockMoves;
   if (!declared) return undefined;
@@ -1024,6 +1026,17 @@ function stockMovesDefinition(
   const kind =
     declared.kind ??
     (declared.move === "add" ? "received" : declared.move === "set" ? "counted" : "written_off");
+  // The place is a field of the record whose state moves the stock: this object's, or the one
+  // `through` points to.
+  const holder = through?.definition.to ?? object.name;
+  const place = declared.place
+    ? all.find(
+        (f) =>
+          f.object === holder &&
+          f.extensionId === object.extensionId &&
+          f.localName === declared.place,
+      )
+    : undefined;
   return {
     move: declared.move,
     on: on.name,
@@ -1034,6 +1047,7 @@ function stockMovesDefinition(
     kind: kind as NonNullable<ObjectDefinition["stockMoves"]>["kind"],
     ...(declared.unitCost ? { unitCost: nameOf(declared.unitCost) } : {}),
     ...(declared.note ? { note: nameOf(declared.note) } : {}),
+    ...(place ? { place: place.name } : {}),
   };
 }
 
@@ -1613,7 +1627,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
     const capacity = capacityDefinition(object, own);
     const sellable = sellableDefinition(object, own);
     const stock = stockDefinition(object, own);
-    const stockMoves = stockMovesDefinition(object, own);
+    const stockMoves = stockMovesDefinition(object, own, active);
     const allowance = allowanceDefinition(object);
     const discount = object.definition.discount
       ? {

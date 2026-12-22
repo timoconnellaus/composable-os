@@ -181,6 +181,14 @@
 - [Signage: screens](https://docs.composableos.dev/packs/signage/screens/)
 - [Signage: settings](https://docs.composableos.dev/packs/signage/settings/)
 - [Signage: operations and tools](https://docs.composableos.dev/packs/signage/tools/)
+- [Stock: data model](https://docs.composableos.dev/packs/stockkeeping/data-model/)
+- [Stock: decisions](https://docs.composableos.dev/packs/stockkeeping/decisions/)
+- [Stock](https://docs.composableos.dev/packs/stockkeeping/): Parts, the places that hold them (a warehouse, each van) and stocktakes. Count a place, see what is short or over, and set its stock to what was counted.
+- [Stock: messages](https://docs.composableos.dev/packs/stockkeeping/messages/)
+- [Stock: permissions and roles](https://docs.composableos.dev/packs/stockkeeping/permissions/)
+- [Stock: screens](https://docs.composableos.dev/packs/stockkeeping/screens/)
+- [Stock: settings](https://docs.composableos.dev/packs/stockkeeping/settings/)
+- [Stock: operations and tools](https://docs.composableos.dev/packs/stockkeeping/tools/)
 - [Ticketing: data model](https://docs.composableos.dev/packs/ticketing/data-model/)
 - [Ticketing: decisions](https://docs.composableos.dev/packs/ticketing/decisions/)
 - [Ticketing](https://docs.composableos.dev/packs/ticketing/): Events, ticket types for sale and the tickets a paid order grants, with check-in at the door. Buyers are people; tickets are theirs to see.
@@ -382,6 +390,11 @@
 - [signage-slides](https://docs.composableos.dev/reference/blocks/signage-slides/): Slides (stage 83 step 5): the posters the screens turn through, a library with its editor.
 - [signage-tv](https://docs.composableos.dev/reference/blocks/signage-tv/): The TV's page (stage 83 step 5; ADRs 1030 and 1032): what the desk origin's /screen draws.
 - [signage-views](https://docs.composableos.dev/reference/blocks/signage-views/): Signage's views on a wall screen (stage 83 step 5), ported from the first gym's TV as it is today: its home tiles, the timer's setup and big clock, a message, the slides, and the quiet page; and what runs over any view: the timer's strip and chip, its menu, the \"are you sure?\" dialog and a word for a moment.
+- [stockkeeping-native-my-stock](https://docs.composableos.dev/reference/blocks/stockkeeping-native-my-stock/): My stock, on the phone (stage 105 step 4): the stock places a person holds (their van), what each has in it, and counting it when a stocktake of it is open.
+- [stockkeeping-native-parts](https://docs.composableos.dev/reference/blocks/stockkeeping-native-parts/): Counting a place on the phone (stage 105 step 4): the parts left to count and those counted, a part found by name, and the keypad that enters one part's count.
+- [stockkeeping-native-stocktakes](https://docs.composableos.dev/reference/blocks/stockkeeping-native-stocktakes/): Stocktakes on the phone (stage 105 step 4): the stocktakes not finished and those finished, a new one for a place, counting it part by part on a keypad, the differences, finishing and the finish's undo.
+- [stockkeeping-stock](https://docs.composableos.dev/reference/blocks/stockkeeping-stock/): Stock (stage 105 step 3): every part with how many each place holds and the total, a search, and one part opened beside the page to record its opening stock at a place or correct it.
+- [stockkeeping-stocktakes](https://docs.composableos.dev/reference/blocks/stockkeeping-stocktakes/): Stocktakes (stage 105 step 3): the stocktakes not finished and those finished, \"New stocktake\" choosing the place, and one stocktake opened beside the page to count it, see its differences and finish it.
 - [ticketing-checkout](https://docs.composableos.dev/reference/blocks/ticketing-checkout/): Choosing tickets and paying, for a site (stage 27): quantities per ticket type, pay in full or by deposit when every chosen type offers one, then the payment provider's page.
 - [ticketing-events](https://docs.composableos.dev/reference/blocks/ticketing-events/): The events on sale, and one event's details, for a site's events page (stage 27).
 - [ticketing-my-tickets](https://docs.composableos.dev/reference/blocks/ticketing-my-tickets/): A signed-in customer's tickets, for a site (stage 27).

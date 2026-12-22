@@ -27,6 +27,7 @@
     "@composable-os/pack-rostering": "workspace:*",
     "@composable-os/pack-shop": "workspace:*",
     "@composable-os/pack-signage": "workspace:*",
+    "@composable-os/pack-stockkeeping": "workspace:*",
     "@composable-os/pack-ticketing": "workspace:*",
     "@composable-os/sdk": "workspace:*",
     "@composable-os/ui": "workspace:*",

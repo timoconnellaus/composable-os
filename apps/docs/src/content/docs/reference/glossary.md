@@ -2111,13 +2111,32 @@ stage 43).
 
 ### Stock pack
 
-and **stock place** (stage 78 steps 14 to 16, ADR 1130, decided, not built)
+and **stock place** (stage 78 steps 14 to 16, ADR 1130; stage 105 builds its first part)
 
 A general pack, out of Shop, for stock that is kept and used, not only sold: **stock places**
 (the warehouse, each van, a second site; a place names who holds it), parts, transfers, counts,
 receipts, purchase orders and suppliers. It counts any object that declares `stock` per place:
-its own parts, and Shop's variants when both are installed. Neither requires the other.
+its own parts, and Shop's variants when both are installed. Neither requires the other. Built in
+stage 105: places and their holders, parts and **stocktakes** (`packs/stockkeeping`). Its id is
+`stockkeeping`, since `stock` is the namespace of the host's own permission (`stock:adjust`) and
+no pack may take it; people read "Stock".
 _Avoid_: stockroom (Shop's single place today, and the role), inventory (for the pack)
+
+### Stocktake
+
+One count of one stock place (Stock pack, stage 105): being counted, then finished. Each part
+counted is a **count**, which keeps what was counted and what the place held then (recorded).
+Finishing sets the place's stock to what was counted, with what moved since each count; parts
+nobody counted are left as recorded. A place has one stocktake not finished at a time. A finish
+can be undone for ten minutes, by rows of its own in the ledger.
+
+### Outbox
+
+Writes a phone keeps until they reach the host (ADR 1388, `createOutbox` in the typed client): a
+count entered with no signal is stored at once, shown as "Not sent yet" and sent when the host
+can be reached, oldest first. Each kept write carries its own id, so one sent twice changes
+nothing. The host still judges it when it arrives; one it refuses stays with the host's words
+until the person dismisses it. _Avoid_: offline mode, sync.
 
 ### Block
 
@@ -2920,7 +2939,8 @@ object's `show` (stage 37, ADR 0680).
 
 ### Stock movement
 
-One row of the stock ledger: a record, a place (one default place until stock is kept in several),
+One row of the stock ledger: a record, a place (the one default place, or for a thing kept in
+several, the record of the object it names as its places: each place holds its own number, ADR 1387),
 a signed quantity, a kind (opening, received, sold, returned, written off, counted, adjusted, used),
 what made it (an order line, a record or a person), who and when. Never changed or deleted.
 
