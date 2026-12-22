@@ -1,4 +1,4 @@
-// `cos review`'s Claude Code hooks (stage 98 decision 17, step 4), installed in the checkout's
+// `cos review`'s Claude Code hooks (stage 105 decision 17, step 4), installed in the checkout's
 // `.claude/settings.json` beside whatever else is there, as kim installs its own; only the entries
 // that run `review hook` are ever changed or removed.
 //

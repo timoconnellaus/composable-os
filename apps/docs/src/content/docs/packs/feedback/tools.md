@@ -12,7 +12,7 @@ Each tool is called as `x.feedback.<tool>`. Its description is the one a model r
 
 ### commentAdd
 
-Add a review comment on an element of a screen of the running app, as review mode does: what is wrong (words), the element's chain of names from the screen down (ADR 1320: screen:…, dialog:…, field:…), where on the element the pin is, the screen's address, width, theme and platform, the role the reviewer is signed in with, the console errors and failed requests just before (the last 20 of each), and the picture of the screen (the id of a record file the caller uploaded, which the comment then keeps). It starts open. Only on a test environment. Returns the comment.
+Add a review comment on an element of a screen of the running app, as review mode does: what is wrong (words), the element's chain of names from the screen down (ADR 1331: screen:…, dialog:…, field:…), where on the element the pin is, the screen's address, width, theme and platform, the role the reviewer is signed in with, the console errors and failed requests just before (the last 20 of each), and the picture of the screen (the id of a record file the caller uploaded, which the comment then keeps). It starts open. Only on a test environment. Returns the comment.
 
 |  |  |
 | --- | --- |
@@ -55,7 +55,7 @@ Add a review comment on an element of a screen of the running app, as review mod
 | `state` | `"open"`, `"seen"`, `"working"`, `"fixed"`, `"done"` | yes |   |   |
 | `screen` | string or null | yes |   | The screen's name, screen:&lt;slice&gt;/&lt;place&gt; |
 | `element` | string or null | yes |   | The pinned element's own name |
-| `chain` | array of string | yes |   | The element's names from the screen down (ADR 1320) |
+| `chain` | array of string | yes |   | The element's names from the screen down (ADR 1331) |
 | `pin` | object or null | yes |   | Where on the element the pin is, from its top left, 0 to 1 |
 | `pin.x` | number | yes |   |   |
 | `pin.y` | number | yes |   |   |
@@ -104,7 +104,7 @@ Review comments, newest change first: by default every comment not done; narrow 
 | `comments[].state` | `"open"`, `"seen"`, `"working"`, `"fixed"`, `"done"` | yes |   |   |
 | `comments[].screen` | string or null | yes |   | The screen's name, screen:&lt;slice&gt;/&lt;place&gt; |
 | `comments[].element` | string or null | yes |   | The pinned element's own name |
-| `comments[].chain` | array of string | yes |   | The element's names from the screen down (ADR 1320) |
+| `comments[].chain` | array of string | yes |   | The element's names from the screen down (ADR 1331) |
 | `comments[].pin` | object or null | yes |   | Where on the element the pin is, from its top left, 0 to 1 |
 | `comments[].pin.x` | number | yes |   |   |
 | `comments[].pin.y` | number | yes |   |   |
@@ -152,7 +152,7 @@ One review comment with everything it keeps (the words, the element's chain of n
 | `state` | `"open"`, `"seen"`, `"working"`, `"fixed"`, `"done"` | yes |   |   |
 | `screen` | string or null | yes |   | The screen's name, screen:&lt;slice&gt;/&lt;place&gt; |
 | `element` | string or null | yes |   | The pinned element's own name |
-| `chain` | array of string | yes |   | The element's names from the screen down (ADR 1320) |
+| `chain` | array of string | yes |   | The element's names from the screen down (ADR 1331) |
 | `pin` | object or null | yes |   | Where on the element the pin is, from its top left, 0 to 1 |
 | `pin.x` | number | yes |   |   |
 | `pin.y` | number | yes |   |   |
@@ -220,7 +220,7 @@ Move a review comment: to seen (you have read it), working (on it now), fixed (w
 | `comment.state` | `"open"`, `"seen"`, `"working"`, `"fixed"`, `"done"` | yes |   |   |
 | `comment.screen` | string or null | yes |   | The screen's name, screen:&lt;slice&gt;/&lt;place&gt; |
 | `comment.element` | string or null | yes |   | The pinned element's own name |
-| `comment.chain` | array of string | yes |   | The element's names from the screen down (ADR 1320) |
+| `comment.chain` | array of string | yes |   | The element's names from the screen down (ADR 1331) |
 | `comment.pin` | object or null | yes |   | Where on the element the pin is, from its top left, 0 to 1 |
 | `comment.pin.x` | number | yes |   |   |
 | `comment.pin.y` | number | yes |   |   |
@@ -280,7 +280,7 @@ Mark a review comment done: the reviewer agrees it is right now. A person's own 
 | `comment.state` | `"open"`, `"seen"`, `"working"`, `"fixed"`, `"done"` | yes |   |   |
 | `comment.screen` | string or null | yes |   | The screen's name, screen:&lt;slice&gt;/&lt;place&gt; |
 | `comment.element` | string or null | yes |   | The pinned element's own name |
-| `comment.chain` | array of string | yes |   | The element's names from the screen down (ADR 1320) |
+| `comment.chain` | array of string | yes |   | The element's names from the screen down (ADR 1331) |
 | `comment.pin` | object or null | yes |   | Where on the element the pin is, from its top left, 0 to 1 |
 | `comment.pin.x` | number | yes |   |   |
 | `comment.pin.y` | number | yes |   |   |
@@ -341,7 +341,7 @@ Reply in a review comment's thread. `asks: true` makes it a question for the rev
 | `comment.state` | `"open"`, `"seen"`, `"working"`, `"fixed"`, `"done"` | yes |   |   |
 | `comment.screen` | string or null | yes |   | The screen's name, screen:&lt;slice&gt;/&lt;place&gt; |
 | `comment.element` | string or null | yes |   | The pinned element's own name |
-| `comment.chain` | array of string | yes |   | The element's names from the screen down (ADR 1320) |
+| `comment.chain` | array of string | yes |   | The element's names from the screen down (ADR 1331) |
 | `comment.pin` | object or null | yes |   | Where on the element the pin is, from its top left, 0 to 1 |
 | `comment.pin.x` | number | yes |   |   |
 | `comment.pin.y` | number | yes |   |   |
@@ -400,7 +400,7 @@ What changed in the review since `cursor`: comments added, moved, replied to or 
 | `changes[].state` | `"open"`, `"seen"`, `"working"`, `"fixed"`, `"done"` | yes |   |   |
 | `changes[].screen` | string or null | yes |   | The screen's name, screen:&lt;slice&gt;/&lt;place&gt; |
 | `changes[].element` | string or null | yes |   | The pinned element's own name |
-| `changes[].chain` | array of string | yes |   | The element's names from the screen down (ADR 1320) |
+| `changes[].chain` | array of string | yes |   | The element's names from the screen down (ADR 1331) |
 | `changes[].pin` | object or null | yes |   | Where on the element the pin is, from its top left, 0 to 1 |
 | `changes[].pin.x` | number | yes |   |   |
 | `changes[].pin.y` | number | yes |   |   |

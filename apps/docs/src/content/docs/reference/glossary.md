@@ -489,7 +489,7 @@ _Avoid_: type (an activity's type: note, email, call), category, template (a kin
 ### Record file
 
 A photo (JPEG, PNG or WebP, at most 10 MB) or a PDF (at most 20 MB) attached to a note (stage 56,
-ADR 0834) or to a pack's record through a file field (a review comment's picture, stage 98), typed from its bytes, kept privately in R2 under `files/` with a picture's location,
+ADR 0834) or to a pack's record through a file field (a review comment's picture, stage 105), typed from its bytes, kept privately in R2 under `files/` with a picture's location,
 camera and other metadata removed, and served only to its note's or record's readers at that moment (the one
 not-found to anyone else; serves of a level 2 or 3 note's file audited). Never in the media
 library. An upload waits for its note or record for a day, then is purged; at most 20 a note; a
@@ -556,7 +556,7 @@ _Avoid_: section, module, area, app (a slice is not installed; packs are)
 
 ### Element name
 
-(ADR 1320, stage 98)
+(ADR 1331, stage 105)
 
 What an element that means something is called on the screen, written as `data-cos="kind:key"`:
 `screen:<slice>/<place>` (the page, from the menu place), `form:`, `dialog:`, `list:` or `record:`
@@ -1798,6 +1798,8 @@ command, which can overwrite but never read, and opened only into that client's 
 The one hostname of a host that serves many clients where every gatekeeper's OAuth redirects and
 webhooks arrive (`COS_CALLBACK_HOSTNAME`), no client's. What a callback carries is checked by the
 gatekeeper against what that client's connection stored, so it can only reach that connection.
+Which client's gatekeeper is asked is named by the callback's state, with a MAC under that client's
+own secret (`CALLBACK_STATE_SECRET`, ADR 1600); the name routes and authorises nothing.
 
 ### Fleet's domain
 
@@ -5070,13 +5072,13 @@ is recorded with its reason in `design/parts-checks.json` (a part's `intended`).
 
 ### Review comment
 
-What someone reviewing the running app said is wrong with one element of a screen (stage 98, the
+What someone reviewing the running app said is wrong with one element of a screen (stage 105, the
 Feedback pack's `feedback.comment`): the words, the element's chain of names from the screen down
-(ADR 1320), the screen's address, width, theme and platform, who made it and the role they were
+(ADR 1331), the screen's address, width, theme and platform, who made it and the role they were
 signed in with, the console errors and failed requests just before, and a picture of the screen.
 It is open, seen, working on it, fixed (saying what changed) or done; only a person marks it done,
 and reopening sends it back to open. Its **replies** are its thread. Made and read only on a test
-environment (local development, a staging client; ADR 1325), by staff holding `feedback:review`.
+environment (local development, a staging client; ADR 1332), by staff holding `feedback:review`.
 _Avoid_: feedback (Forms' answers after a class), review (the adjudicator's), issue, ticket, pin
 (the mark review mode draws for it)
 

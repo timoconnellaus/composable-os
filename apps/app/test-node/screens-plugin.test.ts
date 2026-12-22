@@ -139,7 +139,7 @@ describe("the screens registry (ADR 0660)", () => {
     const source = registrySource(screens);
     expect(source.match(/import\(/g)).toHaveLength(screens.length * 2);
     expect(source).not.toMatch(/^import /m);
-    // Each screen's block folder, which names the screen's root (`block:<block>`, ADR 1320).
+    // Each screen's block folder, which names the screen's root (`block:<block>`, ADR 1331).
     expect(source).toContain('"bookings/timetable":"bookings-staff-timetable"');
   });
 

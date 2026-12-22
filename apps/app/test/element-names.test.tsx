@@ -1,4 +1,4 @@
-// Element names (ADR 1320, stage 98 step 1): a name is `kind:key`, an element's full name is its
+// Element names (ADR 1331, stage 105 step 1): a name is `kind:key`, an element's full name is its
 // chain from the screen down, the page's name comes from the menu place it is at, and the
 // made-by-hand New dialog's form writes its fields' and its button's names from the object, with
 // no name written by hand.

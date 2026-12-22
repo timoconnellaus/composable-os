@@ -125338,7 +125338,7 @@
     },
     {
       "name": "x.feedback.commentAdd",
-      "description": "Add a review comment on an element of a screen of the running app, as review mode does: what is wrong (words), the element's chain of names from the screen down (ADR 1320: screen:…, dialog:…, field:…), where on the element the pin is, the screen's address, width, theme and platform, the role the reviewer is signed in with, the console errors and failed requests just before (the last 20 of each), and the picture of the screen (the id of a record file the caller uploaded, which the comment then keeps). It starts open. Only on a test environment. Returns the comment. (Extension tool from Feedback 0.1.0.)",
+      "description": "Add a review comment on an element of a screen of the running app, as review mode does: what is wrong (words), the element's chain of names from the screen down (ADR 1331: screen:…, dialog:…, field:…), where on the element the pin is, the screen's address, width, theme and platform, the role the reviewer is signed in with, the console errors and failed requests just before (the last 20 of each), and the picture of the screen (the id of a record file the caller uploaded, which the comment then keeps). It starts open. Only on a test environment. Returns the comment. (Extension tool from Feedback 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -125546,7 +125546,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The element's names from the screen down (ADR 1320)"
+            "description": "The element's names from the screen down (ADR 1331)"
           },
           "pin": {
             "anyOf": [
@@ -125815,7 +125815,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "The element's names from the screen down (ADR 1320)"
+                "description": "The element's names from the screen down (ADR 1331)"
               },
               "pin": {
                 "anyOf": [
@@ -126153,7 +126153,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The element's names from the screen down (ADR 1320)"
+            "description": "The element's names from the screen down (ADR 1331)"
           },
           "pin": {
             "anyOf": [
@@ -126548,7 +126548,7 @@
                   "items": {
                     "type": "string"
                   },
-                  "description": "The element's names from the screen down (ADR 1320)"
+                  "description": "The element's names from the screen down (ADR 1331)"
                 },
                 "pin": {
                   "anyOf": [
@@ -126840,7 +126840,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "The element's names from the screen down (ADR 1320)"
+                "description": "The element's names from the screen down (ADR 1331)"
               },
               "pin": {
                 "anyOf": [
@@ -127196,7 +127196,7 @@
                   "items": {
                     "type": "string"
                   },
-                  "description": "The element's names from the screen down (ADR 1320)"
+                  "description": "The element's names from the screen down (ADR 1331)"
                 },
                 "pin": {
                   "anyOf": [
@@ -127494,7 +127494,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "The element's names from the screen down (ADR 1320)"
+                "description": "The element's names from the screen down (ADR 1331)"
               },
               "pin": {
                 "anyOf": [

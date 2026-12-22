@@ -32,7 +32,7 @@ export async function callOp<N extends CoreOperationName>(
 ): Promise<CoreOutput<N>> {
   const result = await callOperation({ data: { name, input } });
   if (!result.ok) {
-    // Review mode keeps the last failures for a comment (stage 98).
+    // Review mode keeps the last failures for a comment (stage 105).
     keepFailedOperation(name, result.error.code);
     throw new OperationCallError(result.error);
   }

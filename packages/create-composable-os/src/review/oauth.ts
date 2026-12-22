@@ -1,7 +1,7 @@
-// The OAuth 2.1 client `cos review` connects to a host's /mcp with (stage 98 step 4): the same
+// The OAuth 2.1 client `cos review` connects to a host's /mcp with (stage 105 step 4): the same
 // flow any MCP client follows (ADR 0021): the host's metadata, dynamic client registration, the
 // consent page in the person's browser with PKCE, the code exchanged for tokens, and refreshes.
-// What it connects is an agent: every call over /mcp is the actor `mcp` (ADR 1325), so a reply is
+// What it connects is an agent: every call over /mcp is the actor `mcp` (ADR 1332), so a reply is
 // recorded as the agent's and a person's own tools (commentDone) are refused it.
 //
 // No Node here: the browser and the loopback listener are sign-in.ts's.

@@ -36,6 +36,10 @@ Nothing found loses data, opens a permission, or shows one client or member anot
 
 ## Fixed here
 
+- Four pinned lists in tests had not taken the branch's changes (`settings.timezone` for customers
+  and pack roles, the library item's form, the document rules' reads outside the seam), and the
+  client template's customer client was stale. CI found them; the builder had run files singly.
+- A sample class name that may be a real gym's was replaced by the builder with made-up ones.
 - `templates/client/gitignore.template` did not ignore `.cos/`, where `cos review` keeps its
   sign-in. Added.
 
@@ -60,9 +64,10 @@ Nothing found loses data, opens a permission, or shows one client or member anot
 
 ## Numbers
 
-- ADR 1320 and stage 98 are also claimed by the text chat's branch (#953), which is not on
-  `main`. This branch was not renumbered: its numbers are cited in some 40 files, and changed
-  sources mean the docs pictures drawn again. Whichever lands second takes new numbers.
+- The text chat's branch (#953) keeps ADRs 1320 to 1329, stage 98 and block DI. The builder
+  renumbered this branch: ADR 1320 is 1331, ADR 1325 is 1332, stage 98 is 105, block DI is DJ.
+  Left over, for the builder: "stage 98" still said of this work in `design/parts-checks.json`,
+  `design/mockups.json`, `design/tools/mockups.mjs` and the Feedback pack's docs pages.
 - Migration 1910 stays. The Tradies spec's block (1910 to 1919) must start after it.
 - The text branch's migrations (1890, 1891) will land after 1910; the migrator goes by name, not
   by the highest number, so the order is fine.

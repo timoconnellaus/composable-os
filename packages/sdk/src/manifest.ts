@@ -679,9 +679,9 @@ export const toolManifestSchema = z.object({
   live: z.literal(true).optional(),
   /** Every successful call of this read is audited, a person's included (ADR 0756). */
   auditReads: z.literal(true).optional(),
-  /** Refused by the host outside a test environment (ADR 1325). */
+  /** Refused by the host outside a test environment (ADR 1332). */
   testOnly: z.literal(true).optional(),
-  /** A read the host runs again until its answer has something, or the time is up (ADR 1325). */
+  /** A read the host runs again until its answer has something, or the time is up (ADR 1332). */
   waits: z
     .object({
       until: z.string().min(1).max(40),
@@ -3526,7 +3526,7 @@ function validateWhole(
         "auditReads is for a read tool: every call of a tool that writes is audited already",
       );
     }
-    // A read the host waits on (ADR 1325): a read, its `until` a key of its answer, and an input
+    // A read the host waits on (ADR 1332): a read, its `until` a key of its answer, and an input
     // that takes the caller's `waitSeconds`.
     if (tool.waits) {
       const out = (tool.outputSchema.properties ?? {}) as Record<string, unknown>;

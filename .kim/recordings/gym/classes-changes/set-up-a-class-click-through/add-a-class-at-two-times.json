@@ -1,9 +1,9 @@
 {
   "name": "Add a class at two times",
-  "description": "From inside the Mobility stream, adds Hips and Hammies on Mondays at 6am and 6pm, then finds both on the calendar.",
+  "description": "From inside the Mobility stream, adds Morning Mobility on Mondays at 6am and 6pm, then finds both on the calendar.",
   "before": [
     {
-      "click": "Hips and Hammies Mon 9:30 am"
+      "click": "Morning Mobility Mon 9:30 am"
     },
     {
       "type": "Morning mobility",
@@ -22,7 +22,7 @@
       "pause": 1200
     },
     {
-      "type": "Hips and Hammies",
+      "type": "Morning Mobility",
       "into": "Name"
     },
     {
@@ -36,7 +36,7 @@
     },
     {
       "click": "Add class",
-      "in": "Hips and Hammies",
+      "in": "Morning Mobility",
       "pause": 1200
     },
     {
@@ -48,7 +48,7 @@
       "pause": 700
     },
     {
-      "scroll": "Hips and Hammies Mobility 6:00 pm",
+      "scroll": "Morning Mobility Mobility 6:00 pm",
       "pause": 1000
     }
   ],

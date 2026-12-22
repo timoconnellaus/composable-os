@@ -424,7 +424,10 @@ client's id.
   `NATIVE_REDIRECT_URIS` is a registry setting, with `cos … import`'s loopback redirects always
   added (issue #879, ADR 0616's note of 2026-12-11). Gatekeeper callbacks arrive on the deployment's
   one callback hostname (`COS_CALLBACK_HOSTNAME`, `@composable-os/db/callbacks`), no client's;
-  the gatekeeper checks the state or endpoint against what that client's connection stored. The
+  the gatekeeper checks the state or endpoint against what that client's connection stored. An
+  OAuth return's state names its client with a MAC under that client's own derived secret
+  (`CALLBACK_STATE_SECRET`), which the runner's door checks before it hands the request to that
+  client's gatekeeper (`connections/callback-door.ts`, ADR 1600, proposed). The
   payments, text, inbound webhook and email-receiving gatekeepers hold one deployment's
   credentials or state for every account, so they are left out of every client's environment
   until each is made per client. Email sending is per client (ADR 0616, "Email sending per
@@ -954,7 +957,8 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   business only. The calendars (step 8, `connections/modules/calendar.ts`) are our own small
   read-only gatekeepers: OAuth with PKCE, the tokens sealed under the account, a refused refresh
   marks the connection expired until its person reconnects; each is offered only where the host
-  has its provider's app (`GOOGLE_CALENDAR_*`, `MICROSOFT_CALENDAR_*`). Gmail, Drive, Docs, Sheets,
+  has its provider's app (`GOOGLE_CALENDAR_*`, `MICROSOFT_CALENDAR_*`; on a host of many clients
+  the operator's one app, in the connections process's own settings, ADR 1600). Gmail, Drive, Docs, Sheets,
   Slides, Chat, BigQuery, Outlook mail, SharePoint and OneDrive went with the vendored Workers
   (decision 29). An inbound request passes through web
   unchanged; a verified event is stored with its id in one transaction with the `connection-event`
@@ -1682,7 +1686,7 @@ packages/
                        deployment contract's reader and its JSON Schema (stage 70)
   create-composable-os/ `cos` (published as @composable-os/cli): the client-repo commands (create, init,
                        deploy, upgrade, add, diff) and the installer: cos install, upgrade / rollback / status,
-                       and cos ext check / test in a checkout; cos review (stage 98), the review
+                       and cos ext check / test in a checkout; cos review (stage 105), the review
                        comments as an MCP client acting as an agent, and its Claude Code hooks
   gatekeeper-configurator-ui/ the configurator authoring API (vendored from cloudflare-os, see
                        UPSTREAMS.md)

@@ -1,6 +1,6 @@
 // The host as `cos review` reaches it: its /mcp, as an MCP client acting for the person who signed
-// in (stage 98 step 4). Every Feedback tool goes through `call_operation`, so it runs as the actor
-// `mcp` (ADR 1325): the host records a reply as the agent's, and refuses the agent commentDone, a
+// in (stage 105 step 4). Every Feedback tool goes through `call_operation`, so it runs as the actor
+// `mcp` (ADR 1332): the host records a reply as the agent's, and refuses the agent commentDone, a
 // person's own tool (ADR 0512). The HTTP surface (`/api/v1/op`) would not do: a device session's
 // call is the person's own (actor `human`).
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";

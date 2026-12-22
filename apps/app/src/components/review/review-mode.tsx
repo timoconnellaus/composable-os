@@ -1,4 +1,4 @@
-// Review mode on the web (stage 98, ADR 1320; the mockups in .kim/mockups/platform/review/). For
+// Review mode on the web (stage 105, ADR 1331; the mockups in .kim/mockups/platform/review/). For
 // whoever may review (the Feedback pack installed, a test environment, feedback:review): the
 // Review button in the top bar turns it on; then the element under the pointer is outlined with its
 // name, a click pins a comment there instead of pressing, the pins already made on this screen

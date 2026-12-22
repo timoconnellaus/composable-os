@@ -1,4 +1,4 @@
-// The picture a review comment keeps (stage 98): the window as it is when the comment is pinned,
+// The picture a review comment keeps (stage 105): the window as it is when the comment is pinned,
 // without review mode's own parts, with the new pin drawn where the click was. It is uploaded as a
 // record file (ADR 0834, POST /api/files) and the comment keeps its id.
 import { domToCanvas } from "modern-screenshot";

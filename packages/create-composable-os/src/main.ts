@@ -176,7 +176,7 @@ A client repo (stage 24)
                                          shifts at once and names it; a dry run unless --apply;
                                          staff are invited first, never made (docs/importing.md)
 
-Reviewing the running app (stage 98; local development and staging only)
+Reviewing the running app (stage 105; local development and staging only)
   cos review start|stop [--host <url>]   open or close a review in this checkout; the host is the
                                          local dev server unless --host names a staging client
   cos review wait|list|show|move|reply|ask

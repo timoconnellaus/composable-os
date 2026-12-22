@@ -1,4 +1,4 @@
-// Stage 98 step 3 (ADR 1320) end to end, one journey: on local development an admin opens the New
+// Stage 105 step 3 (ADR 1331) end to end, one journey: on local development an admin opens the New
 // weekly class dialog, turns review mode on with its keys (an open dialog takes the pointer from
 // the top bar), holds Option over the Coach field and sees its name, pins a comment there, and finds it in
 // the side panel with its chain, width, theme and role; the comment is kept with what the screen

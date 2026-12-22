@@ -1,4 +1,4 @@
-// scripts/check-test-ids.mjs: a new data-testid is refused (ADR 1320); the ones in the baseline,
+// scripts/check-test-ids.mjs: a new data-testid is refused (ADR 1331); the ones in the baseline,
 // or fewer, pass.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -34,10 +34,10 @@ test("reads source files only, not node_modules, builds or dot folders", () => {
   assert.deepEqual(counts(root), { "apps/app/e2e/a.spec.ts": 1, "apps/app/src/a.tsx": 1 });
 });
 
-test("refuses a file with more than its baseline, a new file with any, and points at ADR 1320", () => {
+test("refuses a file with more than its baseline, a new file with any, and points at ADR 1331", () => {
   const refused = problems({ "a.tsx": 3, "b.tsx": 1, "c.tsx": 2 }, { "a.tsx": 2, "c.tsx": 2 });
   assert.equal(refused.length, 2);
-  assert.match(refused[0], /^a\.tsx: 3 data-testid, 2 allowed; .*data-cos.*ADR 1320$/);
+  assert.match(refused[0], /^a\.tsx: 3 data-testid, 2 allowed; .*data-cos.*ADR 1331$/);
   assert.match(refused[1], /^b\.tsx: 1 data-testid, 0 allowed/);
 });
 

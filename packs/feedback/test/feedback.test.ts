@@ -1,4 +1,4 @@
-// Stage 98 step 2: the Feedback pack against @composable-os/sdk/testing's in-memory host. Its
+// Stage 105 step 2: the Feedback pack against @composable-os/sdk/testing's in-memory host. Its
 // manifest passes the contract checks with the states, the restricted permission and the
 // test-environment rule the host enforces; every tool composes the host's record operations. The
 // host's own side (a testOnly tool refused on a live host, a waited-on read run again) is tested in
@@ -182,7 +182,7 @@ describe("the Feedback pack (test host)", () => {
     // Numbered 1 up in the order they are made.
     const second = await host.runTool<Comment>("commentAdd", pinned(), { caller: OWNER });
     expect(second.number).toBe(2);
-    // An element's name is kind:key (ADR 1320).
+    // An element's name is kind:key (ADR 1331).
     await expect(host.runTool("commentAdd", pinned({ chain: ["not a name"] }))).rejects.toThrow();
     // At most 20 of each.
     await expect(

@@ -1,4 +1,4 @@
-// `cos review` (stage 98 step 4), the command's own half: the cursor kept per checkout, the hooks'
+// `cos review` (stage 105 step 4), the command's own half: the cursor kept per checkout, the hooks'
 // gating and what they hand the agent, their entries in .claude/settings.json, and what the
 // commands print. A fake host stands in for the Feedback tools; the connection to a real /mcp is
 // in apps/app/test/cos-review.test.ts and the tools themselves in apps/runner/test/feedback.test.ts.

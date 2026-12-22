@@ -72,7 +72,7 @@ no live screens until stages 71 to 74 bring them to Node: those say they are not
   `CREATEDB` and `CREATEROLE`. Runs never share a name, so worktrees can test against one server at
   once; a killed run's databases are dropped by a later run after six hours. The e2e suite builds a
   fresh schema for each run. `pnpm db:seed` fills the dev schema with demo records.
-- **Review comments** (stage 98, ADR 1325): the comments someone leaves on the running app reach
+- **Review comments** (stage 105, ADR 1332): the comments someone leaves on the running app reach
   a coding agent through `cos review`, on the dev server or a staging client (`--host`).
   `pnpm cos review start` connects this checkout to the host as an agent (once, on the host's
   consent page in your browser) and opens a review; `pnpm cos review hooks install` adds Claude

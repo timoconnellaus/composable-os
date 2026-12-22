@@ -1,4 +1,4 @@
-// What `cos review` prints (stage 98 step 4): plain text an agent reads in a terminal or in a hook's
+// What `cos review` prints (stage 105 step 4): plain text an agent reads in a terminal or in a hook's
 // added context. Every comment line starts with its id, so the agent can name it in the next
 // command. The shapes are the Feedback pack's tool outputs (packs/feedback/tools.ts).
 
