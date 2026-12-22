@@ -464,6 +464,32 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
     }
   }
 
+  // Its own setup screen: words on every line, and a "Get started" item opens a list of a pack
+  // the product lists.
+  if (product.setupScreen !== undefined) {
+    const screen = product.setupScreen;
+    for (const key of ["title", "nameLabel", "nameMissing"] as const) {
+      if (typeof screen[key] !== "string" || !screen[key].trim()) {
+        issue(`setupScreen.${key}`, "a setup screen's words are words");
+      }
+    }
+    const seen = new Set<string>();
+    for (const item of screen.getStarted) {
+      const at = `setupScreen.getStarted.${item.key}`;
+      if (!PLACE_KEY_RE.test(item.key)) issue(at, `"${item.key}" is not a key (camelCase)`);
+      if (seen.has(item.key)) issue(at, `item "${item.key}" is listed twice`);
+      seen.add(item.key);
+      if (!item.label.trim() || !item.in.trim()) issue(at, "an item says what to do and where");
+      if ("list" in item.opens) {
+        const why = missing({ list: item.opens.list }, catalog);
+        if (why) issue(at, why);
+        else unlisted(splitList(item.opens.list)?.[0] ?? null, at);
+      } else if (item.opens.import !== "person" && item.opens.import !== "organisation") {
+        issue(at, "an import is of person or organisation");
+      }
+    }
+  }
+
   // Record pages (step 9, U26): the keys that exist, each once, each label once; and every key a
   // covered pack or core adds to a page the product orders is ordered, so a pack that brings a new
   // tab fails the check until the product places it.

@@ -218,6 +218,29 @@ describe("Settings → Platform (ADR 1430)", () => {
 });
 
 describe("the check refuses", () => {
+  it("a setup screen without its words, or a Get started item that opens nothing the product has", () => {
+    expect(gym.setupScreen?.getStarted.map((i) => i.key)).toEqual(["class", "plan", "members"]);
+    expect(crm.setupScreen).toBeUndefined();
+    expect(fixture.setupScreen).toBeUndefined();
+    const broken = copy(gym);
+    broken.setupScreen = {
+      title: " ",
+      nameLabel: "Gym name",
+      nameMissing: "Enter the gym's name",
+      getStarted: [
+        { key: "class", label: "Add a class", in: "Classes", opens: { list: "bookings.nothing" } },
+        { key: "class", label: "Add a job", in: "Jobs", opens: { list: "jobs.job" } },
+      ],
+    };
+    const found = messages(broken);
+    expect(found).toContain("setupScreen.title: a setup screen's words are words");
+    expect(found).toContain('setupScreen.getStarted.class: pack bookings has no object "nothing"');
+    expect(found).toContain('setupScreen.getStarted.class: item "class" is listed twice');
+    expect(found).toContain(
+      "setupScreen.getStarted.class: names pack jobs, which the product does not list",
+    );
+  });
+
   it("a screen that does not exist", () => {
     const p = copy(gym);
     p.menu.places[1]?.holds.push({ screen: "bookings/frontDesk" });

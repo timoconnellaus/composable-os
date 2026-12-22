@@ -349,5 +349,24 @@ export const gym = defineProduct({
   setup,
   // The gym's time zone is chosen before setup closes (the owner, 2026-12-22): classes, programs
   // and the screens on the wall count the gym's day in it.
-  setupRequires: ["timezone"],
+  // Its name too: the screen marks it required, and the host holds it to that.
+  setupRequires: ["timezone", "name"],
+  // Setup is one screen (the owner, 2026-12-22): the gym's name, time zone, country and currency,
+  // then Today with what a new gym usually does next. None of it is required: some gyms run no
+  // classes.
+  setupScreen: {
+    title: "Your gym",
+    nameLabel: "Gym name",
+    nameMissing: "Enter the gym's name",
+    getStarted: [
+      { key: "class", label: "Add a class", in: "Classes", opens: { list: "bookings.series" } },
+      {
+        key: "plan",
+        label: "Add a membership plan",
+        in: "Members",
+        opens: { list: "memberships.plan" },
+      },
+      { key: "members", label: "Import members", in: "Members", opens: { import: "person" } },
+    ],
+  },
 });

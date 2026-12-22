@@ -23,6 +23,7 @@ import {
   useMyScreens,
   viewerOf,
 } from "../screens/screens.tsx";
+import { GetStarted } from "./get-started.tsx";
 import { TodayItems, WAITING_SECTION_ID } from "./today-items.tsx";
 import { TodaySection } from "./today-section.tsx";
 import { TodayTasks } from "./today-tasks.tsx";
@@ -82,6 +83,8 @@ export function TodayPage({
       description={today.data ? todayDayWords(today.data) : <Skeleton className="h-5 w-40" />}
     >
       <div className="grid gap-8 pb-6" data-testid="today">
+        {/* After a first setup on the product's own screen, until dismissed: an admin's only. */}
+        {isAdmin && !fixedRole && <GetStarted />}
         {screens.filter(leads).map((screen) => (
           <ScreenView key={`${screen.pack}/${screen.key}`} screen={screen} viewer={viewer} />
         ))}

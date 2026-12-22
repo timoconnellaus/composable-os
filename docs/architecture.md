@@ -200,9 +200,13 @@ gatekeepers.
   update that would break a runtime extension; history in `core_update_runs`; an update needs the admin's confirmation that the database
   provider's backup was taken, and a rollback after migrations that it was restored.
 - **Setup wizard** ([ADR 0167](adr/0167-first-run-setup-wizard.md)): `/setup` on the first admin
-  visit; `setup.*` and `sample.*` operations. A product's `setupRequires` (the Gym's `["timezone"]`,
+  visit; `setup.*` and `sample.*` operations. A product's `setupRequires` (the Gym's `["timezone", "name"]`,
   ADR 0167 amended 2026-12-22) is what must be chosen before it closes: `setup.status` names what
-  is not yet (`needs`), `setup.finish` is refused until then and the wizard offers no Skip.
+  is not yet (`needs`), `setup.finish` is refused until then and the wizard offers no Skip. A
+  product's `setupScreen` (the Gym's "Your gym", amended the same day) is one screen in place of
+  the steps: it saves the general settings (`settings.update`) and nothing of its own, opens again
+  for an admin while a requirement is not chosen (`setupGate`), and leaves a "Get started" list on
+  Today (`setup.status` `getStarted`) until an admin dismisses it (`setup.dismissGetStarted`).
 - **Demo data** (`packages/demo-data`, the framework; `products/<id>/demo/`, a product's dataset;
   `packages/core/src/operations/demo.ts`): a dataset is a product's demo, listed in the build's
   catalogue's `demos` (stage 92 Part A), keyed by the product's id (the demo gym, `gym`; stage 91 Part G), a list of

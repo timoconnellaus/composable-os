@@ -5,17 +5,26 @@
 // Each step's real change goes through its own operation (settings.update, policy.update, …);
 // these operations only track progress, and install or remove the sample data.
 //
+// A product with a setup screen of its own (`setupScreen`, the gym's "Your gym") has that one
+// screen in place of the steps: it saves the organisation's general settings (`settings.update`),
+// nothing of its own, and closes setup. A first setup closed that way leaves the product's "Get
+// started" list on Today until an admin dismisses it (`setup.dismissGetStarted`).
+//
 // Sample data is created through the ordinary record operations (so it is audited and searchable
 // like anything else) and remembered in core_sample_records, so "Remove sample data" erases
 // exactly those records and nothing a person added.
 
 import { jsonColumn } from "@composable-os/db";
-import { SETUP_REQUIREMENTS, type SetupRequirement } from "@composable-os/products";
+import {
+  type GetStartedItem,
+  SETUP_REQUIREMENTS,
+  type SetupRequirement,
+} from "@composable-os/products";
 import { z } from "zod";
 import { ConflictError } from "../errors.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { currentProduct } from "../product.ts";
-import { loadTimezone } from "../settings.ts";
+import { loadGeneralSettings, loadTimezone } from "../settings.ts";
 
 export const SETUP_STEPS = ["admin", "organisation", "ai", "policy", "connect", "sample"] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
@@ -26,7 +35,10 @@ const setupOutput = z.object({
   step: z.enum(SETUP_STEPS),
   /** Answers so far (non-secret), e.g. { organisation: true, policy: "balanced" }. */
   data: z.record(z.string(), z.unknown()),
-  /** True while the wizard should open on an admin's first visit. */
+  /**
+   * True while setup should open on an admin's visit: not finished yet, or, for a product with a
+   * setup screen of its own, something it requires is not chosen.
+   */
   open: z.boolean(),
   sampleRecords: z
     .number()
@@ -36,13 +48,73 @@ const setupOutput = z.object({
     .array(z.enum(SETUP_REQUIREMENTS))
     .describe(
       "What the product requires the owner to choose before setup closes and is not chosen yet " +
-        "(timezone: the organisation's time zone); setup.finish is refused until it is empty",
+        "(timezone: the organisation's time zone; name: its name); setup.finish is refused until " +
+        "it is empty",
+    ),
+  screen: z
+    .object({ title: z.string(), nameLabel: z.string(), nameMissing: z.string() })
+    .nullable()
+    .describe(
+      "The product's own setup screen, one screen in place of the wizard's steps: its heading, " +
+        "the label of the business's name and what that field says when empty. Null: the wizard",
+    ),
+  getStarted: z
+    .array(z.object({ key: z.string(), label: z.string(), in: z.string(), route: z.string() }))
+    .describe(
+      "Today's Get started list for an admin after a first setup on the product's own screen, " +
+        "until dismissed: what to do, where the menu has it, and the page it opens. Else empty",
     ),
 });
 
+/** `core_setup.data.getStarted`: the list is on Today, or an admin dismissed it. */
+const GET_STARTED = "getStarted";
+
+/** The page a Get started item opens. */
+const getStartedRoute = (opens: GetStartedItem["opens"]) =>
+  "list" in opens ? `/x/${opens.list}` : `/import?object=${opens.import}`;
+
+/**
+ * The product's Get started list for the caller: an admin's, while it is open, and of it only what
+ * is installed (a list of a pack the business does not run is left out).
+ */
+async function getStartedFor(
+  ctx: Pick<HandlerContext, "db" | "user">,
+  data: Record<string, unknown>,
+): Promise<z.infer<typeof setupOutput>["getStarted"]> {
+  const items = currentProduct()?.setupScreen?.getStarted ?? [];
+  if (!items.length || data[GET_STARTED] !== "open" || ctx.user.role !== "admin") return [];
+  const rows = await ctx.db
+    .selectFrom("core_extensions")
+    .select("id")
+    .where("status", "=", "active")
+    .execute();
+  const installed = new Set(rows.map((r) => r.id));
+  return items
+    .filter((i) => !("list" in i.opens) || installed.has(i.opens.list.split(".")[0] ?? ""))
+    .map((i) => ({ key: i.key, label: i.label, in: i.in, route: getStartedRoute(i.opens) }));
+}
+
+/**
+ * Whether setup should open for an admin, and whether it is the product's own screen: read by the
+ * app's session on every navigation, so it asks the least it can.
+ */
+export async function setupGate(
+  ctx: Pick<HandlerContext, "db">,
+): Promise<{ open: boolean; screen: boolean }> {
+  const row = await ctx.db
+    .selectFrom("core_setup")
+    .select("status")
+    .where("id", "=", 1)
+    .executeTakeFirst();
+  const screen = Boolean(currentProduct()?.setupScreen);
+  if (row?.status === "pending" || row?.status === "in_progress") return { open: true, screen };
+  // A business set up before its product required something is asked for it on the one screen.
+  return { open: screen && (await setupNeeds(ctx)).length > 0, screen };
+}
+
 /**
  * What the product requires before setup closes (`setupRequires`) and is not chosen yet: the
- * gym's time zone (stage 100), which its days are counted in.
+ * gym's time zone (stage 100), which its days are counted in, and its name.
  */
 async function setupNeeds(ctx: Pick<HandlerContext, "db">): Promise<SetupRequirement[]> {
   const required = currentProduct()?.setupRequires ?? [];
@@ -50,10 +122,13 @@ async function setupNeeds(ctx: Pick<HandlerContext, "db">): Promise<SetupRequire
   if (required.includes("timezone") && !(await loadTimezone(ctx.db)).chosen) {
     needs.push("timezone");
   }
+  if (required.includes("name") && !(await loadGeneralSettings(ctx.db)).orgName) {
+    needs.push("name");
+  }
   return needs;
 }
 
-async function loadSetup(ctx: Pick<HandlerContext, "db">) {
+async function loadSetup(ctx: Pick<HandlerContext, "db" | "user">) {
   const row = await ctx.db
     .selectFrom("core_setup")
     .selectAll()
@@ -71,13 +146,19 @@ async function loadSetup(ctx: Pick<HandlerContext, "db">) {
   const step = (SETUP_STEPS as readonly string[]).includes(row?.step ?? "")
     ? (row?.step as SetupStep)
     : "admin";
+  const needs = await setupNeeds(ctx);
+  const own = currentProduct()?.setupScreen ?? null;
   return {
     status,
     step,
     data,
-    open: status === "pending" || status === "in_progress",
+    open: status === "pending" || status === "in_progress" || (own !== null && needs.length > 0),
     sampleRecords: Number(samples?.n ?? 0),
-    needs: await setupNeeds(ctx),
+    needs,
+    screen: own
+      ? { title: own.title, nameLabel: own.nameLabel, nameMissing: own.nameMissing }
+      : null,
+    getStarted: await getStartedFor(ctx, data),
   };
 }
 
@@ -105,7 +186,8 @@ export const setupStatus = defineOperation({
   name: "setup.status",
   description:
     "The first-run setup wizard's progress: pending, in progress (with the step reached), " +
-    "completed or skipped, and how many sample records are installed. Read-only.",
+    "completed or skipped, and how many sample records are installed; the product's own setup " +
+    "screen when it has one, and Today's Get started list while it is open. Read-only.",
   input: z.object({}),
   output: setupOutput,
   permission: "records:read",
@@ -139,7 +221,13 @@ export const setupSave = defineOperation({
     const status: z.infer<typeof statusSchema> =
       before.status === "completed" ? "completed" : "in_progress";
     writeSetup(ctx, { status, step: input.step, data });
-    return { ...before, status, step: input.step, data, open: status === "in_progress" };
+    return {
+      ...before,
+      status,
+      step: input.step,
+      data,
+      open: status === "in_progress" || before.open,
+    };
   },
 });
 
@@ -148,7 +236,7 @@ export const setupFinish = defineOperation({
   description:
     "Close the setup wizard: completed (every step done) or skipped (the admin chose to set up " +
     "later; Settings → General can reopen it). Refused while the product requires something not " +
-    "chosen yet (setup.status `needs`: the time zone). Human admins only.",
+    "chosen yet (setup.status `needs`: the time zone, the name). Human admins only.",
   input: z.object({ outcome: z.enum(["completed", "skipped"]) }),
   output: setupOutput,
   permission: "settings:manage",
@@ -158,12 +246,22 @@ export const setupFinish = defineOperation({
   async handler(input, ctx) {
     const before = await loadSetup(ctx);
     // The product's requirements are chosen first, whichever way it closes (stage 100).
-    if (before.needs.includes("timezone")) {
-      throw new ConflictError("Choose the organisation's time zone before closing setup", {
+    if (before.needs.length > 0) {
+      const what = before.needs
+        .map((need) => (need === "timezone" ? "time zone" : "name"))
+        .join(" and ");
+      throw new ConflictError(`Give the organisation's ${what} before closing setup`, {
         needs: before.needs,
       });
     }
-    writeSetup(ctx, { status: input.outcome, step: before.step, data: before.data });
+    // A first setup closed on the product's own screen leaves its Get started list on Today. A
+    // business already running (setup reopened, or asked only for its time zone) gets none.
+    const first = before.status === "pending" && input.outcome === "completed";
+    const data =
+      first && currentProduct()?.setupScreen?.getStarted.length
+        ? { ...before.data, [GET_STARTED]: "open" }
+        : before.data;
+    writeSetup(ctx, { status: input.outcome, step: before.step, data });
     ctx.recordChange({
       object: "settings",
       id: "setup",
@@ -171,7 +269,34 @@ export const setupFinish = defineOperation({
       before: { status: before.status },
       after: { status: input.outcome },
     });
-    return { ...before, status: input.outcome, open: false };
+    return {
+      ...before,
+      status: input.outcome,
+      data,
+      open: false,
+      getStarted: await getStartedFor(ctx, data),
+    };
+  },
+});
+
+export const setupDismissGetStarted = defineOperation({
+  name: "setup.dismissGetStarted",
+  description:
+    "Take the Get started list off Today for good (setup.status `getStarted`). Nothing it " +
+    "listed is done or undone. Human admins only.",
+  input: z.object({}),
+  output: setupOutput,
+  permission: "settings:manage",
+  risk: "write",
+  actors: ["human"],
+  mcp: { expose: false },
+  bookkeeping: true,
+  async handler(_input, ctx) {
+    const before = await loadSetup(ctx);
+    if (before.data[GET_STARTED] !== "open") return before;
+    const data = { ...before.data, [GET_STARTED]: "dismissed" };
+    writeSetup(ctx, { status: before.status, step: before.step, data });
+    return { ...before, data, getStarted: [] };
   },
 });
 
@@ -358,6 +483,7 @@ export const setupOperations = [
   setupSave,
   setupFinish,
   setupRestart,
+  setupDismissGetStarted,
   sampleInstall,
   sampleRemove,
 ] as const;

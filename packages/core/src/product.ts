@@ -120,7 +120,28 @@ export function parseBespokeProduct(value: unknown): Product | string {
   if (product.build !== undefined && typeof product.build !== "boolean") {
     return "its build is not true or false";
   }
+  if (product.setupScreen !== undefined && !isSetupScreen(product.setupScreen)) {
+    return "its setupScreen is not a setup screen (title, nameLabel, nameMissing, getStarted)";
+  }
   return product as unknown as Product;
+}
+
+/** A setup screen's shape (`SetupScreen`): its words, and each Get started item with what it opens. */
+function isSetupScreen(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const words = (v: unknown) => typeof v === "string" && v.trim().length > 0;
+  if (!words(value.title) || !words(value.nameLabel) || !words(value.nameMissing)) return false;
+  if (!Array.isArray(value.getStarted)) return false;
+  return value.getStarted.every((item) => {
+    if (!isRecord(item) || !words(item.key) || !words(item.label) || !words(item.in)) return false;
+    const opens = item.opens;
+    if (!isRecord(opens)) return false;
+    return (
+      (typeof opens.list === "string" && /^[a-z][a-z0-9]*\.[a-z][a-z0-9]*$/.test(opens.list)) ||
+      opens.import === "person" ||
+      opens.import === "organisation"
+    );
+  });
 }
 
 // Set once per isolate by the host Worker's entry: the deployment's own value, never a client's.

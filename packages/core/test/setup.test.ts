@@ -8,8 +8,9 @@ import {
   PRODUCT_VAR,
   parseBespokeProduct,
   setDeployedProduct,
+  setupGate,
 } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { db, rawSql } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -164,11 +165,202 @@ describe("a product that requires the time zone at setup (the gym, stage 100)", 
   });
 
   it("is declared by the gym only, and a bespoke product naming another requirement is refused", () => {
-    expect(PRODUCTS.gym?.setupRequires).toEqual(["timezone"]);
+    expect(PRODUCTS.gym?.setupRequires).toEqual(["timezone", "name"]);
     expect(PRODUCTS.crm?.setupRequires).toBeUndefined();
     expect(parseBespokeProduct({ ...PRODUCTS.gym, setupRequires: ["currency"] })).toBe(
-      "its setupRequires is not a list of timezone",
+      "its setupRequires is not a list of timezone, name",
     );
     expect(typeof parseBespokeProduct({ ...PRODUCTS.gym })).toBe("object");
+  });
+});
+
+describe("a product with a setup screen of its own (the gym's Your gym)", () => {
+  afterEach(async () => {
+    await setDeployedProduct(null);
+    await rawSql.run("DELETE FROM core_extensions WHERE id IN ('bookings', 'memberships')");
+  });
+  type Status = {
+    status: string;
+    open: boolean;
+    needs: string[];
+    screen: { title: string; nameLabel: string; nameMissing: string } | null;
+    getStarted: { key: string; label: string; in: string; route: string }[];
+    data: Record<string, unknown>;
+  };
+  const status = (user: ActingUser = admin) =>
+    invokeByName("setup.status", {}, context(user)) as Promise<Status>;
+  const gate = () => setupGate({ db: db.query });
+  /** A business that has never been set up. */
+  const fresh = async () => {
+    await rawSql.run("UPDATE core_setup SET status = 'pending', data = '{}' WHERE id = 1");
+    await rawSql.run("DELETE FROM core_settings WHERE key = 'org_timezone'");
+  };
+  const install = async (id: string) => {
+    const now = new Date().toISOString();
+    await rawSql.run(
+      "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', '{}', ?, ?, ?)",
+      id,
+      admin.id,
+      now,
+      now,
+    );
+  };
+
+  it("is the gym's, with its words; the other products keep the wizard", async () => {
+    await setDeployedProduct({ [PRODUCT_VAR]: "gym" });
+    expect((await status()).screen).toEqual({
+      title: "Your gym",
+      nameLabel: "Gym name",
+      nameMissing: "Enter the gym's name",
+    });
+    expect((await gate()).screen).toBe(true);
+    await setDeployedProduct({ [PRODUCT_VAR]: "crm" });
+    expect((await status()).screen).toBeNull();
+    expect((await gate()).screen).toBe(false);
+    await setDeployedProduct(null);
+    expect((await status()).screen).toBeNull();
+  });
+
+  it("a first setup saves the general settings, closes, and leaves Get started on Today", async () => {
+    await setDeployedProduct({ [PRODUCT_VAR]: "gym" });
+    await fresh();
+    await install("bookings");
+    await install("memberships");
+    expect(await status()).toMatchObject({ status: "pending", open: true, needs: ["timezone"] });
+    expect(await gate()).toEqual({ open: true, screen: true });
+    expect((await status()).getStarted).toEqual([]);
+    // No way past the time zone.
+    await expect(
+      invokeByName("setup.finish", { outcome: "completed" }, context(admin)),
+    ).rejects.toMatchObject({ code: "conflict", details: { needs: ["timezone"] } });
+    // What the screen saves is the organisation's general settings, nothing of setup's own.
+    await invokeByName(
+      "settings.update",
+      {
+        orgName: "Ironbark Strength",
+        timezone: "Australia/Sydney",
+        country: "AU",
+        baseCurrency: "AUD",
+      },
+      context(admin),
+    );
+    await invokeByName("setup.finish", { outcome: "completed" }, context(admin));
+    expect(await invokeByName("settings.get", {}, context(admin))).toMatchObject({
+      orgName: "Ironbark Strength",
+      timezone: "Australia/Sydney",
+      country: "AU",
+      baseCurrency: "AUD",
+    });
+    expect(await gate()).toEqual({ open: false, screen: true });
+    const after = await status();
+    expect(after).toMatchObject({ status: "completed", open: false, needs: [] });
+    expect(after.getStarted).toEqual([
+      { key: "class", label: "Add a class", in: "Classes", route: "/x/bookings.series" },
+      { key: "plan", label: "Add a membership plan", in: "Members", route: "/x/memberships.plan" },
+      { key: "members", label: "Import members", in: "Members", route: "/import?object=person" },
+    ]);
+    // An admin's list: nobody else is shown it, and nobody else takes it away.
+    expect((await status(member)).getStarted).toEqual([]);
+    await expect(
+      invokeByName("setup.dismissGetStarted", {}, context(member)),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    await expect(
+      invokeByName("setup.dismissGetStarted", {}, context(admin, { actor: "mcp" })),
+    ).rejects.toBeTruthy();
+    expect((await status()).getStarted).toHaveLength(3);
+    // Dismissed for good, and nothing else changes.
+    await invokeByName("setup.dismissGetStarted", {}, context(admin));
+    expect(await status()).toMatchObject({ status: "completed", open: false, getStarted: [] });
+    await invokeByName("setup.dismissGetStarted", {}, context(admin));
+    expect((await status()).data.getStarted).toBe("dismissed");
+  });
+
+  it("lists only what is installed: a gym with no classes pack is not told to add a class", async () => {
+    await setDeployedProduct({ [PRODUCT_VAR]: "gym" });
+    await fresh();
+    await invokeByName("settings.update", { timezone: "Pacific/Auckland" }, context(admin));
+    await invokeByName("setup.finish", { outcome: "completed" }, context(admin));
+    expect((await status()).getStarted.map((i) => i.key)).toEqual(["members"]);
+  });
+
+  it("a gym already set up is not asked again and gets no Get started list", async () => {
+    await setDeployedProduct({ [PRODUCT_VAR]: "gym" });
+    await rawSql.run("UPDATE core_setup SET status = 'completed', data = '{}' WHERE id = 1");
+    await invokeByName("settings.update", { timezone: "Australia/Perth" }, context(admin));
+    expect(await gate()).toEqual({ open: false, screen: true });
+    expect(await status()).toMatchObject({ open: false, needs: [], getStarted: [] });
+    // Opened again from Settings and closed: still none.
+    await invokeByName("setup.restart", {}, context(admin));
+    await invokeByName("setup.finish", { outcome: "completed" }, context(admin));
+    expect(await status()).toMatchObject({ status: "completed", open: false, getStarted: [] });
+  });
+
+  it("a gym set up with no time zone is asked for it, and for nothing after", async () => {
+    await setDeployedProduct({ [PRODUCT_VAR]: "gym" });
+    await rawSql.run("UPDATE core_setup SET status = 'skipped', data = '{}' WHERE id = 1");
+    await rawSql.run("DELETE FROM core_settings WHERE key = 'org_timezone'");
+    expect(await gate()).toEqual({ open: true, screen: true });
+    expect(await status()).toMatchObject({ status: "skipped", open: true, needs: ["timezone"] });
+    await invokeByName("settings.update", { timezone: "Australia/Brisbane" }, context(admin));
+    await invokeByName("setup.finish", { outcome: "completed" }, context(admin));
+    expect(await gate()).toEqual({ open: false, screen: true });
+    expect(await status()).toMatchObject({ open: false, needs: [], getStarted: [] });
+    // A product with the wizard never opens for a missing zone.
+    await setDeployedProduct({ [PRODUCT_VAR]: "crm" });
+    await rawSql.run("DELETE FROM core_settings WHERE key = 'org_timezone'");
+    expect(await gate()).toEqual({ open: false, screen: false });
+    expect((await status()).open).toBe(false);
+  });
+
+  it("the gym's name is required by the host: setup does not close, and opens again, without one", async () => {
+    await setDeployedProduct({ [PRODUCT_VAR]: "gym" });
+    await fresh();
+    await rawSql.run("DELETE FROM core_settings WHERE key = 'org_name'");
+    expect((await status()).needs).toEqual(["timezone", "name"]);
+    // A zone alone does not close it, done or skipped.
+    await invokeByName("settings.update", { timezone: "Australia/Sydney" }, context(admin));
+    expect((await status()).needs).toEqual(["name"]);
+    for (const outcome of ["completed", "skipped"]) {
+      await expect(invokeByName("setup.finish", { outcome }, context(admin))).rejects.toMatchObject(
+        {
+          code: "conflict",
+          message: "Give the organisation's name before closing setup",
+          details: { needs: ["name"] },
+        },
+      );
+    }
+    // A name of spaces is no name.
+    await invokeByName("settings.update", { orgName: "   " }, context(admin));
+    expect((await status()).needs).toEqual(["name"]);
+    await invokeByName("settings.update", { orgName: "Ironbark Strength" }, context(admin));
+    expect((await status()).needs).toEqual([]);
+    await invokeByName("setup.finish", { outcome: "completed" }, context(admin));
+    expect(await gate()).toEqual({ open: false, screen: true });
+    // Emptied later, the admin is asked for it again; a product with the wizard is not.
+    await invokeByName("settings.update", { orgName: "" }, context(admin));
+    expect(await gate()).toEqual({ open: true, screen: true });
+    expect(await status()).toMatchObject({ status: "completed", open: true, needs: ["name"] });
+    await setDeployedProduct({ [PRODUCT_VAR]: "crm" });
+    expect(await gate()).toEqual({ open: false, screen: false });
+    expect((await status()).needs).toEqual([]);
+    await setDeployedProduct({ [PRODUCT_VAR]: "gym" });
+    await invokeByName("settings.update", { orgName: "Ironbark Strength" }, context(admin));
+    expect(await gate()).toEqual({ open: false, screen: true });
+  });
+
+  it("a bespoke product's setup screen is held to its shape", () => {
+    expect(typeof parseBespokeProduct({ ...PRODUCTS.gym })).toBe("object");
+    expect(parseBespokeProduct({ ...PRODUCTS.gym, setupScreen: { title: "Your gym" } })).toBe(
+      "its setupScreen is not a setup screen (title, nameLabel, nameMissing, getStarted)",
+    );
+    expect(
+      parseBespokeProduct({
+        ...PRODUCTS.gym,
+        setupScreen: {
+          ...PRODUCTS.gym?.setupScreen,
+          getStarted: [{ key: "x", label: "Do it", in: "There", opens: { list: "nonsense" } }],
+        },
+      }),
+    ).toBe("its setupScreen is not a setup screen (title, nameLabel, nameMissing, getStarted)");
   });
 });
