@@ -13,6 +13,7 @@ import {
   createCustomer,
   EXERCISE,
   installPrograms,
+  refusal,
   PROGRAM,
   run,
   SESSION,
@@ -183,5 +184,67 @@ describe("when a person starts an online program", () => {
     expect(sessions.items).toHaveLength(8);
     const after = await run<Listed>("x.programs.onlineList", {}, staff(admin));
     expect(after.programs.find((p) => p.id === program)).toMatchObject({ waiting: 0, later: 1 });
+  });
+
+  it("a member reads what their program waits for and keeps their own date, never another person's", async () => {
+    const program = await online("Peak, members", {
+      starts: "rule",
+      startRule: { n: 2, unit: "weeks", side: "before", from: "own", own: "Competition" },
+    });
+    const m = await createCustomer(admin, "start-mine", "Mo");
+    const other = await createCustomer(admin, "start-other", "Ola");
+    expect(await give(program, m)).toMatchObject({ waiting: "own" });
+    type Mine = {
+      waiting: { title: string; on: string | null; name: string | null; kept: string | null }[];
+      later: { title: string; startDate: string }[];
+    };
+    const before = await run<Mine>("x.programs.startsMine", {}, as(m));
+    expect(before.waiting).toEqual([
+      expect.objectContaining({
+        title: "Peak, members",
+        on: "own",
+        name: "Competition",
+        kept: null,
+      }),
+    ]);
+    expect((await run<Mine>("x.programs.startsMine", {}, as(other))).waiting).toEqual([]);
+
+    expect(
+      await refusal(
+        run(
+          "x.programs.keyDateSet",
+          { personId: other.personId, name: "Competition", date: addDays(TODAY, 70) },
+          as(m),
+        ),
+      ),
+    ).toMatchObject({ inner: "invalid_input" });
+    const kept = await run<{ id: string; started: number }>(
+      "x.programs.keyDateSet",
+      { name: "Competition", date: addDays(TODAY, 70) },
+      as(m),
+    );
+    expect(kept.started).toBe(0);
+    const record = await run<{ values: Record<string, unknown> }>(
+      "record.get",
+      { object: "programs.keydate", id: kept.id },
+      staff(admin),
+    );
+    expect(record.values).toMatchObject({ person: m.personId, date: addDays(TODAY, 70) });
+    // The date is theirs to change.
+    await run("x.programs.keyDateSet", { name: "Competition", date: addDays(TODAY, 77) }, as(m));
+    const after = await run<Mine>("x.programs.startsMine", {}, as(m));
+    expect(after.waiting[0]?.kept).toBe(addDays(TODAY, 77));
+    // What the automation then does (startOnDate), as the extension's tool does it for staff.
+    const started = await run<{ started: unknown[] }>(
+      "x.programs.onlineStartWaiting",
+      { personId: m.personId },
+      staff(admin),
+    );
+    expect(started.started).toHaveLength(1);
+    const later = await run<Mine>("x.programs.startsMine", {}, as(m));
+    expect(later.waiting).toEqual([]);
+    expect(later.later).toEqual([
+      expect.objectContaining({ title: "Peak, members", startDate: addDays(TODAY, 63) }),
+    ]);
   });
 });

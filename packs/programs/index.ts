@@ -19,6 +19,7 @@
 // pack for a gym's training and requires Bookings, a general pack; Bookings never requires it.
 // The tools in tools.ts compose the host's operations and add no rules of their own.
 import { defineExtension } from "@composable-os/sdk";
+import { programsAutomations } from "./automations.ts";
 import { clientDid, clientProgram, clientRefresh, clients, clientUndo } from "./client-tools.ts";
 import { programsDashboards } from "./dashboards.ts";
 import { EXERCISE_OPTIONS } from "./exercise-options.ts";
@@ -31,7 +32,7 @@ import {
   WARMUP_SCHEMA,
 } from "./layout.ts";
 import { START_RULE_SCHEMA } from "./online.ts";
-import { keyDateSet, onlineList, onlineStartWaiting } from "./online-tools.ts";
+import { keyDateSet, onlineList, onlineStartWaiting, startsMine } from "./online-tools.ts";
 import { PHASE_COLOUR_OPTIONS, PHASE_SEEDS } from "./timetable.ts";
 import {
   assign,
@@ -515,6 +516,8 @@ export default defineExtension({
         date: { type: "date", label: "Date", required: true },
       },
       unique: [{ fields: ["person", "name"] }],
+      // A member reads and sets their own (x.programs.keyDateSet), never another person's.
+      customer: { field: "person", read: ["name", "date"], write: [] },
       timelineLinks: ["person"],
       indexes: [["person"]],
     },
@@ -594,6 +597,23 @@ export default defineExtension({
         },
         assignedBy: { type: "user", label: "Assigned by" },
         assignedByName: { type: "text", label: "Assigned by", snapshotOf: "assignedBy" },
+        // While it waits for a date (stage 101): which date, so the person can be told.
+        waitingOn: {
+          type: "select",
+          label: "Waiting for",
+          readOnly: true,
+          options: [
+            { value: "own", label: "A date of their own" },
+            { value: "finish", label: "Another program finished" },
+            { value: "gym", label: "The day they joined" },
+          ],
+        },
+        waitingName: {
+          type: "text",
+          label: "Waiting for (name)",
+          readOnly: true,
+          description: "The date's name (Competition), or the other program's title.",
+        },
         coach: {
           type: "user",
           label: "Coach",
@@ -638,6 +658,8 @@ export default defineExtension({
           "startLevel",
           "weekly",
           "sameSession",
+          "waitingOn",
+          "waitingName",
         ],
         write: [],
       },
@@ -1346,6 +1368,7 @@ export default defineExtension({
       },
     },
   },
+  automations: programsAutomations,
   tools: {
     assign,
     today,
@@ -1389,6 +1412,7 @@ export default defineExtension({
     onlineList,
     onlineStartWaiting,
     keyDateSet,
+    startsMine,
   },
   // Staff screens in the product's admin (stage 47, ADR 0660), each gated by what it writes or
   // calls: the bank its exercises and the builder its programs (core record writes: any member,

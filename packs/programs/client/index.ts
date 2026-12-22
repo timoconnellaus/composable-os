@@ -75,7 +75,7 @@ import { dayKeys, groupName } from "../clients.ts";
 import { MAX_PROGRESSION_LEVELS, progressionEntry } from "../layout.ts";
 import type { StartRule } from "../online.ts";
 import { programsNamedIn } from "../online.ts";
-import type { keyDateSet, onlineList, onlineStartWaiting } from "../online-tools.ts";
+import type { keyDateSet, onlineList, onlineStartWaiting, startsMine } from "../online-tools.ts";
 import type {
   assign,
   bankUsage,
@@ -216,6 +216,7 @@ export type ProgramsOperations = {
   "x.programs.onlineList": { kind: "query" } & Io<typeof onlineList>;
   "x.programs.onlineStartWaiting": { kind: "mutation" } & Io<typeof onlineStartWaiting>;
   "x.programs.keyDateSet": { kind: "mutation" } & Io<typeof keyDateSet>;
+  "x.programs.startsMine": { kind: "query" } & Io<typeof startsMine>;
   /** A person put on file: a new client who is not on file yet. */
   "person.create": {
     kind: "mutation";
@@ -325,6 +326,7 @@ export type PlannedSession = TodayOut["sessions"][number];
 export type SessionDetail = Out<"x.programs.sessionGet">;
 export type LoggedSet = SessionDetail["logged"][number];
 export type SessionExercise = SessionDetail["exercises"][number];
+export type StartsMine = Out<"x.programs.startsMine">;
 export type HistoryOut = Out<"x.programs.history">;
 export type ProgressOut = Out<"x.programs.progress">;
 
@@ -1664,6 +1666,7 @@ export const PROGRAMS_HOOKS_CALL = {
   useOnlineSettings: ["record.update"],
   useOnlineStartWaiting: ["x.programs.onlineStartWaiting"],
   useKeyDateSet: ["x.programs.keyDateSet"],
+  useStartsMine: ["x.programs.startsMine"],
   useCoursesOffering: ["record.list"],
 } as const;
 
@@ -2456,6 +2459,10 @@ function allProgramsHooks(
     /** A date kept for a person by name (Competition); whoever waited for it is started. */
     useKeyDateSet() {
       return useMutation(api.mutation("x.programs.keyDateSet"));
+    },
+    /** A member's online programs that have not started: what each waits for, or its day. */
+    useStartsMine() {
+      return useQuery(api.query("x.programs.startsMine", {}));
     },
     /**
      * The courses that sell each online program (Courses, ADR 1280): a program is sold as the

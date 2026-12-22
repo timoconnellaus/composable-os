@@ -248,10 +248,11 @@ export const onlineStartWaiting = defineTool({
 export const keyDateSet = defineTool({
   description:
     "Keep a date for a person by name (Competition, Holiday), or change the one kept: an online " +
-    "program may start so long before or after it. Anyone who was waiting for this date to " +
-    "start a program is started (x.programs.onlineStartWaiting).",
+    "program may start so long before or after it. Staff name the person, and anyone who was " +
+    "waiting for this date to start a program is started at once. A member keeps their own " +
+    "(never naming a person); the programs that waited start a few seconds later.",
   input: z.object({
-    personId: id,
+    personId: id.optional().describe("Staff: the person. A member is always themselves."),
     name: z.string().trim().min(1).max(60),
     date,
   }),
@@ -260,26 +261,118 @@ export const keyDateSet = defineTool({
     started: z.number().describe("Programs this person was waiting to start, now started"),
   }),
   risk: "write",
+  audiences: ["staff", "customer"],
   permission: "programs:online",
+  customerFields: { [KEYDATE]: ["name", "date"] },
   async handler(input, ctx) {
+    const customer = ctx.caller?.kind === "customer";
+    if (customer && input.personId) {
+      throw new OpsCallError(
+        "invalid_input",
+        "A member never names a person: it is always themselves",
+      );
+    }
+    if (!customer && !input.personId) {
+      throw new OpsCallError("invalid_input", "Name the person (personId)");
+    }
     const kept = await list(ctx, KEYDATE, {
       filter: and(
-        { field: "person", op: "eq", value: input.personId },
+        customer ? null : { field: "person", op: "eq", value: input.personId as string },
         { field: "name", op: "eq", value: input.name },
       ) as Filter,
       limit: 1,
     });
     const record = kept.items[0]
-      ? await ctx.ops.call<RecordShape>("record.update", {
+      ? await ctx.ops.call<RecordShape>(customer ? "my.update" : "record.update", {
           object: KEYDATE,
           id: kept.items[0].id,
           values: { date: input.date },
         })
-      : await ctx.ops.call<RecordShape>("record.create", {
+      : await ctx.ops.call<RecordShape>(customer ? "my.create" : "record.create", {
           object: KEYDATE,
-          values: { name: input.name, person: input.personId, date: input.date },
+          values: {
+            name: input.name,
+            date: input.date,
+            ...(customer ? {} : { person: input.personId }),
+          },
         });
-    const out = await onlineStartWaiting.handler({ personId: input.personId }, ctx);
+    // A member's own programs are started by the automation that follows the date (as the
+    // extension): a member's call makes no sessions.
+    if (customer) return { id: record.id, started: 0 };
+    const out = await onlineStartWaiting.handler({ personId: input.personId as string }, ctx);
     return { id: record.id, started: out.started.length };
+  },
+});
+
+export const startsMine = defineTool({
+  description:
+    "For the signed-in member: the online programs they have that have not started, each with " +
+    "what it waits for (a date of their own by its name, with the date kept if there is one; " +
+    "another program to be finished) or the day it starts. Read-only.",
+  input: z.object({}),
+  output: z.object({
+    today: z.string(),
+    waiting: z.array(
+      z.object({
+        assignmentId: z.string(),
+        title: z.string(),
+        on: z.enum(["own", "finish", "gym"]).nullable(),
+        name: z.string().nullable().describe("The date's name, or the other program's title"),
+        kept: z.string().nullable().describe("own: the date kept now, when there is one"),
+      }),
+    ),
+    later: z.array(
+      z.object({ assignmentId: z.string(), title: z.string(), startDate: z.string() }),
+    ),
+  }),
+  risk: "read",
+  audiences: ["customer"],
+  customerFields: {
+    [ASSIGNMENT]: ["title", "state", "startDate", "numbered", "waitingOn", "waitingName"],
+    [KEYDATE]: ["name", "date"],
+    [SESSION]: ["assignment", "programTitle"],
+  },
+  async handler(_input, ctx) {
+    const today = await gymToday(ctx);
+    const mine = await list(ctx, ASSIGNMENT, {
+      filter: and(
+        { field: "numbered", op: "eq", value: true },
+        { field: "state", op: "in", value: ["waiting", "active"] },
+      ) as Filter,
+      sort: { field: "startDate", direction: "asc" },
+      limit: 50,
+    });
+    const dates = await list(ctx, KEYDATE, { limit: 50 });
+    const keptBy = new Map(dates.items.map((d) => [text(d.values.name), text(d.values.date)]));
+    const waiting = [];
+    const later = [];
+    for (const a of mine.items) {
+      const title = text(a.values.title) ?? "Program";
+      if (text(a.values.state) === "waiting") {
+        const on = (["own", "finish", "gym"] as const).find((v) => v === a.values.waitingOn);
+        const name = text(a.values.waitingName);
+        waiting.push({
+          assignmentId: a.id,
+          title,
+          on: on ?? null,
+          name,
+          kept: on === "own" && name ? (keptBy.get(name) ?? null) : null,
+        });
+      } else {
+        const startDate = text(a.values.startDate);
+        if (!startDate || startDate <= today) continue;
+        // The program's own name, as their sessions carry it (an assignment's title names them).
+        const first = await list(ctx, SESSION, {
+          filter: { field: "assignment", op: "eq", value: a.id },
+          limit: 1,
+        });
+        later.push({
+          assignmentId: a.id,
+          title: text(first.items[0]?.values.programTitle) ?? title,
+          startDate,
+        });
+      }
+    }
+    return { today, waiting, later };
   },
 });

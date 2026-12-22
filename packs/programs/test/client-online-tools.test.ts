@@ -234,3 +234,115 @@ describe("tools the older tests left to the real host", () => {
     expect(rows(host, "programs.position")).toEqual([]);
   });
 });
+
+describe("an online program started and followed without staff", () => {
+  // A member's own calls (startsMine, keyDateSet as themselves) read through the seam, which the
+  // real host answers: apps/runner/test/programs-online-start.test.ts.
+  it("startOnDate starts the person who waited, once their date is kept", async () => {
+    const host = hostWith();
+    at("2026-12-07");
+    host.publish("programs.program", "rec_peak");
+    await run(host, "assign", {
+      programId: "rec_peak",
+      personId: "per_ada",
+      startDate: "2026-12-07",
+    });
+    const held = rows(host, "programs.assignment")[0];
+    expect(held).toMatchObject({ state: "waiting", waitingOn: "own", waitingName: "Competition" });
+    host.records.set(
+      "programs.keydate",
+      new Map([
+        [
+          "rec_date",
+          { id: "rec_date", name: "Competition", person: "per_ada", date: "2027-02-01" },
+        ],
+      ]),
+    );
+    const ran = await host.runAutomation("startOnDate", {
+      record: { object: "programs.keydate", id: "rec_date" },
+      action: "created",
+    } as never);
+    expect(ran.error).toBeNull();
+    expect(ran.value).toEqual({ started: 1, waiting: 0 });
+    const live = rows(host, "programs.assignment").filter((a) => a.state !== "cancelled");
+    expect(live.map((a) => a.startDate)).toEqual(["2027-01-18"]);
+  });
+
+  it("afterTheLast gives the next program once the last session is done, and starts what waited for it", async () => {
+    const host = hostWith();
+    at("2026-12-07");
+    const programsOf = host.records.get("programs.program");
+    // "First" is followed by "Peak", and "Later" starts a week after First is finished.
+    programsOf?.set("rec_first", {
+      id: "rec_first",
+      title: "First",
+      kind: "course",
+      state: "draft",
+      sessionsPerWeek: 2,
+      startLevel: "first",
+      after: "rec_next",
+      layout: layout(1),
+    });
+    programsOf?.set("rec_next", {
+      id: "rec_next",
+      title: "Next",
+      kind: "course",
+      state: "draft",
+      sessionsPerWeek: 2,
+      startLevel: "first",
+      layout: layout(1),
+    });
+    programsOf?.set("rec_later", {
+      id: "rec_later",
+      title: "Later",
+      kind: "course",
+      state: "draft",
+      sessionsPerWeek: 2,
+      startLevel: "first",
+      starts: "rule",
+      startRule: { n: 1, unit: "weeks", side: "after", from: "finish", program: "rec_first" },
+      layout: layout(1),
+    });
+    for (const id of ["rec_first", "rec_next", "rec_later"]) host.publish("programs.program", id);
+    const give = (programId: string) =>
+      run<{ assignmentId: string; waiting?: string | null }>(host, "assign", {
+        programId,
+        personId: "per_ada",
+        startDate: "2026-12-07",
+      });
+    const first = await give("rec_first");
+    expect((await give("rec_later")).waiting).toBe("finish");
+
+    const sessions = rows(host, "programs.session").filter(
+      (s) => s.assignment === first.assignmentId,
+    );
+    expect(sessions).toHaveLength(2);
+    const finish = async (s: { id: string }) => {
+      host.records
+        .get("programs.session")
+        ?.set(s.id, { ...s, state: "done", doneAt: "2026-12-07" });
+      const ran = await host.runAutomation("afterTheLast", {
+        record: { object: "programs.session", id: s.id },
+        action: "updated",
+      } as never);
+      expect(ran.error).toBeNull();
+      return ran.value as { finished: boolean; next?: string | null; started?: number };
+    };
+    // One session still to do: nothing follows yet.
+    expect(await finish(sessions[0] as { id: string })).toEqual({ finished: false });
+    const done = await finish(sessions[1] as { id: string });
+    expect(done).toMatchObject({ finished: true, started: 1 });
+    expect(done.next).toBeTruthy();
+
+    const live = rows(host, "programs.assignment").filter(
+      (a) => a.person === "per_ada" && a.state !== "cancelled" && a.state !== "waiting",
+    );
+    expect(live.map((a) => [a.title, a.startDate]).sort()).toEqual([
+      ["First", "2026-12-07"],
+      ["Later", "2026-12-14"],
+      ["Next", "2026-12-07"],
+    ]);
+    // Finishing again gives nothing twice.
+    expect((await finish(sessions[1] as { id: string })).next).toBeNull();
+  });
+});

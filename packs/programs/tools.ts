@@ -526,6 +526,14 @@ export const assign = defineTool({
             startDate: input.startDate,
             numbered: true,
             startLevel,
+            // What it waits for, so the person can be told (and set a date of their own).
+            waitingOn: start.waiting,
+            waitingName:
+              start.waiting === "own"
+                ? (settings.rule?.own ?? null)
+                : start.waiting === "finish" && settings.rule?.program
+                  ? await titleOf(ctx, settings.rule.program)
+                  : null,
           },
         });
         await ctx.ops.call("record.update", {
@@ -987,6 +995,20 @@ const personInput = id.optional().describe("Staff: the person. A member is alway
  * 38): an online program's sessions are done in order on any day, so its session for today is the
  * next one not yet done, with any marked done that day, never one by its suggested date.
  */
+/** A program's title, or null when it is gone. */
+async function titleOf(ctx: ExtensionContext, programId: string): Promise<string | null> {
+  try {
+    const program = await ctx.ops.call<RecordShape>("record.get", {
+      object: PROGRAM,
+      id: programId,
+    });
+    return text(program.values.title) ?? program.title ?? null;
+  } catch (error) {
+    if (error instanceof OpsCallError && error.code === "not_found") return null;
+    throw error;
+  }
+}
+
 async function withNumbered(
   ctx: ExtensionContext,
   dated: RecordShape[],
