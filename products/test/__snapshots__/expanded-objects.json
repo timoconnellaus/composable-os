@@ -7687,9 +7687,6 @@
     },
     "icon": "clipboard-list",
     "label": "Work order",
-    "place": {
-      "key": "jobs"
-    },
     "plural": "Work orders",
     "titleDefault": {
       "from": [

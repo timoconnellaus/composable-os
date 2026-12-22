@@ -255,10 +255,11 @@ tests in a new file. Each ends in `pnpm cos ext check packs/jobs` and
 step 14's invoice (S6), step 15 (S8), step 17 (S4), step 18 (Pipelines for any product, and its
 boards agreed).
 
-A builder who adds a migration or an ADR takes the next free numbers at the time, counting the
-gym branches as well as `main` (the gym line already holds migration 1910; ADRs run to 1382
-across branches). The `packs/jobs/` builders have ADRs 1383 to 1389 between them and expect no
-migration.
+Numbers, as the session landing the Mac's branches set them (2026-12-22): this branch holds ADRs
+1380 to 1389 (1380, 1381 and 1382 are written) and migrations 1960 to 1969 (none written; the gym
+line keeps 1910 to 1929). A cloud builder takes ADRs from 1400 and stage numbers from 120. The
+panel beside a page and the weekly hours editor reach `main` by pull request 964: take `main` in
+to use them, and copy neither from a gym branch.
 
 ## For the product definition
 
