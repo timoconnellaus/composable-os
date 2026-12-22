@@ -2,7 +2,7 @@
 // its customer, and each payment as money against it, through the outbox and the real integration
 // host, against the fake books. Each goes once, in order (contact, invoice, payment), and an
 // invoice issued before the start date is never sent. No accounting system but the fake is used.
-import { queueDocuments } from "@composable-os/core";
+import { loadGeneralSettings, queueDocuments } from "@composable-os/core";
 import { env as testEnv } from "@composable-os/db/testing/env";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type Books, books, connectBooks, op, post, runAt } from "./accounting-fixture.ts";
@@ -12,6 +12,12 @@ import { unique } from "./helpers.ts";
 const env = testEnv as unknown as Env;
 const GST = { key: "gst", label: "GST", rate: 1000, retired: false };
 const TODAY = new Date().toISOString().slice(0, 10);
+
+/** A day in the business's time zone: an invoice is issued on its local day, not UTC's. */
+async function localDay(at = new Date()): Promise<string> {
+  const zone = (await loadGeneralSettings(env.DB.query)).timezone || "UTC";
+  return new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(at);
+}
 
 interface Invoice {
   id: string;
@@ -126,7 +132,7 @@ describe("an invoice issued", () => {
     expect(document).toMatchObject({ kind: "invoice", voided: false });
     expect(document?.input).toMatchObject({
       number: invoice.number,
-      issueDate: TODAY,
+      issueDate: await localDay(),
       lines: [
         { text: "Replace a tap, fixture", account: "acc-sales", taxRate: "tax-gst" },
         { text: "Call-out, fixture", account: "acc-sales", taxRate: "tax-gst" },
@@ -138,7 +144,11 @@ describe("an invoice issued", () => {
       ((document?.input ?? {}) as { lines?: { net: number; tax: number }[] }).lines ?? [];
     expect(sent.reduce((sum, line) => sum + line.net + line.tax, 0)).toBe(invoice.total);
     const payment = state.records.find((r) => r.kind === "payment" && r.document === document?.ref);
-    expect(payment?.input).toMatchObject({ account: "acc-bank", amount: 6000, date: TODAY });
+    expect(payment?.input).toMatchObject({
+      account: "acc-bank",
+      amount: 6000,
+      date: await localDay(),
+    });
     // The customer's details are in the contact entry's `detail` alone.
     const contact = await post(rows[0]?.id as string);
     expect(JSON.stringify(contact.detail)).toContain(email);
@@ -175,7 +185,10 @@ describe("an invoice issued", () => {
       b.admin,
     );
     // As the builder reads the log for books whose start date is after the invoice was issued.
-    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    const today = await localDay();
+    const tomorrow = new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000)
+      .toISOString()
+      .slice(0, 10);
     const result = await queueDocuments({
       db: env.DB.query,
       connectionId: b.connectionId,
