@@ -463,8 +463,9 @@ Where the branch stands, for whoever builds next.
      (step 8); a crew follows its people's hours, and the Book sheet says who is not working
      before a visit is booked (`crewDays`); the day by crew on the Schedule behind Week and Day
      tabs; the note after a booking names the business's day, not UTC's. `main` is merged in
-     (the text chat and the Stock pack among it). Draft pull request 1042 exists so the checks
-     run on this branch; it is not to merge yet.
+     (the text chat and the Stock pack among it). All of it merged to `main` by squash as pull request 1042
+     on 2026-12-23, after the review in 2e (merge only; nothing released or deployed). Work
+     carries on from `main` on the same branch, in a new pull request.
   2e. A fresh review of the branch (two agents that wrote none of it, 2026-12-23): nothing
      critical, no hole in who may do what. Fixed and tested: the most hours entries someone
      holds counted days gone by, so changes would have stopped after about a year; the jobs
@@ -475,9 +476,8 @@ Where the branch stands, for whoever builds next.
      Undo takes back only what the booking made; a day's own hours leave appointment-only
      hours alone; changing usual hours writes the new before ending the old. The small ones
      left are issue 1048.
-  3. The new job form typed in by the office. Pull request 964 is on `main`; the shared name
-     part and the rule for a form's fields are in pull request 962, which was open and in
-     conflict with `main` on 2026-12-23. The form is built when 962 is on `main`.
+  3. The new job form typed in by the office. The rule for a form's fields reached `main` on
+     2026-12-23 (ADR 1317), so the form is next.
   4. For the owner to say: whether a tradie moves their own visit from the phone; and where the
      Tradies product definition is written, since the private repository holds no product yet
      (the gym's is still in this one).
