@@ -14,7 +14,7 @@ import {
   type Template,
 } from "@composable-os/pack-pipelines/client";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,8 +26,7 @@ import {
   AlertDialogTitle,
 } from "../ui-alert-dialog/alert-dialog.tsx";
 import { Button } from "../ui-button/button.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
-import { FieldNeed } from "../ui-field-need/field-need.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
 import {
@@ -160,16 +159,15 @@ export function saveInput(draft: Draft): PipelineSaveInput {
   };
 }
 
+/** What the steps still need; the name is the Name field's own to ask for (ADR 1317). */
 const missing = (d: Draft) =>
-  !d.name.trim()
-    ? "Name the pipeline"
-    : !d.steps.length
-      ? "Add a step"
-      : [...d.steps, ...d.ends].some((s) => !s.name.trim())
-        ? "Name every step"
-        : !d.ends.length
-          ? "Add where a card ends"
-          : "";
+  !d.steps.length
+    ? "Add a step"
+    : [...d.steps, ...d.ends].some((s) => !s.name.trim())
+      ? "Name every step"
+      : !d.ends.length
+        ? "Add where a card ends"
+        : "";
 
 function Rows({
   rows,
@@ -315,9 +313,11 @@ export function PipelineEdit({
   const [refused, setRefused] = useState<string | null>(null);
   const [savedAs, setSavedAs] = useState(start);
 
+  const formId = useId();
   const change = (more: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...more }));
     setDirty(true);
+    setRefused(null);
   };
   const why =
     missing(draft) ||
@@ -420,12 +420,22 @@ export function PipelineEdit({
       ) : (
         <>
           <div className="grid max-w-3xl gap-6 p-4 sm:p-6">
-            <Field className="max-w-sm">
-              <FieldLabel>
-                Name <FieldNeed need="required" />
-              </FieldLabel>
-              <Input value={draft.name} onChange={(e) => change({ name: e.target.value })} />
-            </Field>
+            {/* The form holds the name alone: the rows below have buttons of their own. */}
+            <Form
+              id={formId}
+              className="max-w-sm"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (why) setRefused(why);
+                else if (suggested.length) setAsking(true);
+                else void onSave();
+              }}
+            >
+              <Field need="required" missing="Name the pipeline">
+                <FieldLabel>Name</FieldLabel>
+                <Input value={draft.name} onChange={(e) => change({ name: e.target.value })} />
+              </Field>
+            </Form>
             <section className="grid gap-3">
               <h2 className="text-sm font-medium">Steps</h2>
               <Rows
@@ -466,10 +476,8 @@ export function PipelineEdit({
                 </Button>
               </div>
             </section>
-            <Field className="max-w-sm">
-              <FieldLabel>
-                New cards go to <FieldNeed need="optional" />
-              </FieldLabel>
+            <Field className="max-w-sm" need="optional">
+              <FieldLabel>New cards go to</FieldLabel>
               <Select
                 none="Whoever adds them"
                 value={draft.newCardsGoTo}
@@ -494,15 +502,16 @@ export function PipelineEdit({
             data-cos="part:pipelines.saveBar"
           >
             <span className="text-sm text-muted-foreground" data-cos="part:pipelines.missing">
-              {why || (dirty ? "Not saved" : "")}
+              {dirty ? "Not saved" : ""}
             </span>
             <div className="ml-auto flex items-center gap-2">
               <Button variant="outline" onClick={onBack}>
                 Cancel
               </Button>
               <Button
-                disabled={!!why || !dirty || save.isPending || savePlan.isPending}
-                onClick={() => (suggested.length ? setAsking(true) : void onSave())}
+                type="submit"
+                form={formId}
+                disabled={!dirty || save.isPending || savePlan.isPending}
               >
                 Save pipeline
               </Button>

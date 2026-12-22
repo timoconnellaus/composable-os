@@ -15,8 +15,8 @@
     "description": "Boards a business names itself, with a card for each person that moves by hand or when something another pack names happens to them, the sources people arrive from, and follow-ups on each step."
   },
   "scripts": {
-    "typecheck": "tsgo --noEmit && tsgo --noEmit -p blocks/tsconfig.web.json",
-    "test": "vitest run"
+    "typecheck": "tsgo --noEmit && tsgo --noEmit -p blocks/tsconfig.web.json && tsgo --noEmit -p test/tsconfig.json",
+    "test": "vitest run && vitest run -c test/vitest.dom.config.ts"
   },
   "dependencies": {
     "@composable-os/client": "workspace:*",
@@ -27,11 +27,14 @@
     "@composable-os/config": "workspace:*",
     "@types/node": "24.19.2",
     "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "happy-dom": "21.0.4",
     "lucide-react": "1.67.0",
     "radix-ui": "1.8.1",
     "react": "19.3.1",
+    "react-dom": "19.3.1",
     "tailwind-merge": "3.7.0",
     "typescript": "6.0.3",
     "vitest": "5.1.0"
