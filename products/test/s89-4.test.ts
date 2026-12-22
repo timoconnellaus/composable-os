@@ -41,6 +41,8 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         "staffMember",
         "notes",
         "state",
+        // A booked class's weekly class (issue #909, ADR 0402 amended 2026-12-22).
+        "series",
       ],
     },
     description:

@@ -38,6 +38,7 @@ import type { ObjectDefinition } from "../fields/types.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { readAgainOf } from "../records/acknowledge.ts";
 import { askedNoticeWrites } from "../records/acknowledge-notices.ts";
+import { assertDocumentRules, replacedRefs } from "../records/document-rules.ts";
 import {
   ALWAYS_REVIEWED_PUBLISHERS,
   assertAskedFor,
@@ -205,6 +206,8 @@ export const recordPublish = defineOperation({
     const object = requirePublishable(input.object);
     refuseOverPending(ctx, object, input.id);
     const record = await requireRecord(ctx, object, input.id);
+    // What goes live keeps the content's declared rules, those for publish too (ADR 1340).
+    assertDocumentRules(object, record.values, null, "publish");
     const fingerprint = await draftFingerprint(object, record);
     const live = await liveContent(ctx, object.name, input.id);
     const before = {
@@ -311,6 +314,8 @@ export const recordSchedulePublish = defineOperation({
     }
     refuseOverPending(ctx, object, input.id);
     const record = await requireRecord(ctx, object, input.id);
+    // The snapshot that goes live then is checked now (ADR 1340); publishDue does not again.
+    assertDocumentRules(object, record.values, null, "publish");
     const fingerprint = await draftFingerprint(object, record);
     const live = await liveContent(ctx, object.name, input.id);
     const before = record.values.publishAt ?? null;
@@ -629,9 +634,24 @@ export const recordRestoreVersion = defineOperation({
     "Copy a published version's content back into the record's working copy, as an ordinary " +
     "edit (validated, audited, undoable by editing again). No version changes and nothing is " +
     "published: publish afterwards to make it what readers are given. A content field the " +
-    "object no longer has is left out and listed in `skipped`. Returns the record.",
+    "object no longer has is left out and listed in `skipped`. A record the version names that " +
+    "was deleted with a replacement (its object's replacedBy) is written as the replacement and " +
+    "listed in `replaced`. Returns the record.",
   input: z.object({ object: objectName, id: recordId, version: z.number().int().min(1) }),
-  output: z.object({ record: recordSchema, skipped: z.array(z.string()) }),
+  output: z.object({
+    record: recordSchema,
+    skipped: z.array(z.string()),
+    replaced: z
+      .array(
+        z.object({
+          field: z.string(),
+          path: z.array(z.union([z.string(), z.number()])),
+          from: z.string().describe("The deleted record the version names"),
+          to: z.string().describe("Its replacement, written in its place"),
+        }),
+      )
+      .describe("Refs to deleted records written as their replacements (ADR 1340)"),
+  }),
   permission: "records:write",
   risk: "write",
   async handler(input, ctx) {
@@ -642,14 +662,17 @@ export const recordRestoreVersion = defineOperation({
     const content = new Set(object.publishable.content);
     // In the object's order, not the stored one: Postgres's jsonb keeps keys in its own order, and
     // the first field refused names the refusal.
-    const values = Object.fromEntries(
+    const named = Object.fromEntries(
       object.publishable.content.filter((f) => Object.hasOwn(stored, f)).map((f) => [f, stored[f]]),
     );
     const skipped = Object.keys(stored).filter((f) => !content.has(f));
+    // A record deleted since, with a replacement, is restored as that replacement (ADR 1340).
+    const { values, replaced } = await replacedRefs(ctx, object, named);
     await updateRecord(ctx, object, input.id, values);
     return ctx.afterCommit(async () => ({
       record: await requireRecord(ctx, object, input.id),
       skipped,
+      replaced,
     }));
   },
 });

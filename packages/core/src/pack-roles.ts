@@ -129,13 +129,16 @@ export const PACK_ROLE_READS: readonly string[] = ["record.get", "record.list"];
  * The core reads every pack role reaches whatever it lists (stage 47, ADR 0660): `screens.mine`,
  * which answers with the screens the account itself may open, and `places.mine` (stage 79, ADR
  * 1000), its menu of them, so a coach, a door or a team account signed in to the admin gets its
- * own screens and nothing else. Neither reads a record. Nothing else is opened to pack roles.
+ * own screens and nothing else; and `settings.timezone`, the organisation's zone alone, its day.
+ * None reads a record. Nothing else is opened to pack roles.
  */
 export const PACK_ROLE_CORE_READS: readonly string[] = [
   "screens.mine",
   "places.mine",
   // What the account may do, for a screen to offer only that (ADR 1001).
   "access.mine",
+  // The organisation's time zone alone, so a coach counts the gym's day (ADR 0402, 2026-12-22).
+  "settings.timezone",
 ];
 
 /**
@@ -581,7 +584,8 @@ export interface RolePartProblem {
  *     `write`) an object another pack's part of the same role limits (to today, to the People
  *     its holder looks after, to the records naming them). A call of a pack's tool carries that
  *     pack's part's limits alone, so such a tool would read or change the other part's records
- *     without its limit: the role is refused instead.
+ *     without its limit: the role is refused instead. A today limit on changes alone
+ *     (`only: "changes"`) is passed only by a write: reading stays open to the role anyway.
  * `cos ext check`, install and upgrade run it over the pack with the packs beside it; a core test
  * runs it over the release.
  */
@@ -617,15 +621,24 @@ export function rolePartProblems(packs: readonly RolePack[]): RolePartProblem[] 
     const parts = declaring(key);
     for (const limited of parts) {
       const role = limited.roles?.[key];
-      const objects = new Set([
-        ...Object.keys(role?.today ?? {}),
+      // A today limit on changes alone (`only: "changes"`) leaves reading open to the role, so
+      // only another part's writes would pass it (issue #909).
+      const changesOnly = (limit: unknown) =>
+        (limit as { only?: unknown } | null)?.only === "changes";
+      const today = Object.entries(role?.today ?? {});
+      const limitsReads = new Set([
+        ...today.filter(([, limit]) => !changesOnly(limit)).map(([object]) => object),
         ...Object.keys(role?.looksAfter ?? {}),
         ...Object.keys(role?.mine ?? {}),
       ]);
+      const limitsWrites = new Set([...limitsReads, ...today.map(([object]) => object)]);
       for (const other of parts) {
         if (other.id === limited.id) continue;
-        const reached = [...(other.permissions?.read ?? []), ...(other.permissions?.write ?? [])];
-        for (const object of [...new Set(reached)].filter((o) => objects.has(o))) {
+        const reached = [
+          ...(other.permissions?.read ?? []).filter((o) => limitsReads.has(o)),
+          ...(other.permissions?.write ?? []).filter((o) => limitsWrites.has(o)),
+        ];
+        for (const object of new Set(reached)) {
           const message = `${other.id}'s tools may reach ${object}, which ${limited.id}'s part of the ${key} role limits: a call of ${other.id}'s tool carries ${other.id}'s part's limits alone, so a holder would reach ${object} past ${limited.id}'s limit. Give ${other.id}'s role another key, or take ${object} out of ${other.id}'s permissions.`;
           problems.push({ pack: other.id, path: `roles.${key}`, message });
           problems.push({ pack: limited.id, path: `roles.${key}`, message });
