@@ -17,7 +17,7 @@
 //   reading the roster's warnings, qualifications and the uncovered shifts is open to an assistant;
 //   putting someone on a shift and saying who is qualified wait for a person (`personApproves`);
 //   saying someone else is away, and reading everyone's time off, are a person's (`humanOnly`).
-import { addDays, businessDay, defineTool, type ExtensionContext, z } from "@composable-os/sdk";
+import { defineTool, z } from "@composable-os/sdk";
 
 /** The team's tools: the role's permission, or the same tools granted to another role's account. */
 const TEAM_TOOL = {
@@ -149,17 +149,13 @@ const awayAnswer = z.object({
   count: z.number(),
 });
 
-/**
- * The business's today (in the organisation's zone, never UTC's) and `days` later: the default
- * range when none is given.
- */
-async function range(
-  ctx: ExtensionContext,
-  input: { from?: string | undefined; to?: string | undefined },
-  days: number,
-) {
-  const from = input.from ?? (await businessDay(ctx));
-  return { from, to: input.to ?? addDays(from, days - 1) };
+/** Today's date (UTC) and `days` later: the default range when none is given. */
+function range(input: { from?: string | undefined; to?: string | undefined }, days: number) {
+  const from = input.from ?? new Date().toISOString().slice(0, 10);
+  const to =
+    input.to ??
+    new Date(Date.parse(`${from}T00:00:00Z`) + (days - 1) * 86_400_000).toISOString().slice(0, 10);
+  return { from, to };
 }
 
 // --- The team's tools ------------------------------------------------------------------------------
@@ -177,7 +173,7 @@ export const week = defineTool({
   // Live (stage 74): read again when a shift of a duty on it changes.
   live: true,
   handler: async (input, ctx) => {
-    const week = roster.parse(await ctx.ops.call("staffing.week", await range(ctx, input, 7)));
+    const week = roster.parse(await ctx.ops.call("staffing.week", range(input, 7)));
     const duties = new Set<string>();
     for (const shift of week.shifts) {
       if (shift.object === "rostering.shift" && shift.kind?.object === "rostering.duty") {
@@ -198,9 +194,7 @@ export const mine = defineTool({
   risk: "read",
   ...TEAM_TOOL,
   handler: async (input, ctx) =>
-    roster.parse(
-      await ctx.ops.call("staffing.week", { ...(await range(ctx, input, 28)), mine: true }),
-    ),
+    roster.parse(await ctx.ops.call("staffing.week", { ...range(input, 28), mine: true })),
 });
 
 export const offers = defineTool({

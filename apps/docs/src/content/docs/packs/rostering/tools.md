@@ -2959,7 +2959,6 @@ None.
 
 The operations its code may call through `ctx.ops`, as its manifest asks for them.
 
-- [`settings.get`](/reference/operations/settings/#settingsget)
 - [`staffing.week`](/reference/operations/staffing/#staffingweek)
 - [`staffing.check`](/reference/operations/staffing/#staffingcheck)
 - [`staffing.assign`](/reference/operations/staffing/#staffingassign)

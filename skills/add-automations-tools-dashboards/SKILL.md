@@ -249,7 +249,7 @@ Each kind has its own file, wired into `defineExtension` (Deals: the last keys o
   yesterday for a Sydney business until mid-morning. Read the zone with `settings.get` (list it in
   `permissions.operations`) and take the date from `todayIn(timezone)` (Lifecycle does).
   `businessDay(ctx)` does both in one call and `businessZone(ctx)` answers the zone alone, for
-  `dateIn(instant, zone)` (Courses and Rostering do); an automation's step lists `settings.get`
+  `dateIn(instant, zone)` (Courses does); an automation's step lists `settings.get`
   in its `calls`.
 - **Tests are required.** At least one per tool and one per automation, with `createTestHost`,
   and every automation test asserts `run.undeclared` is empty.

@@ -153,8 +153,6 @@ export default defineExtension({
     "roster of every shift, with offers, takes and time off.",
   permissions: {
     operations: [
-      // The organisation's time zone: the roster's "from today" is the business's today.
-      "settings.get",
       "staffing.week",
       "staffing.check",
       "staffing.assign",
