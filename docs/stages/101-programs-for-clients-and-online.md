@@ -122,7 +122,9 @@ reviewed. The decisions are [ADR 1360](../adr/1360-one-program-builder-clients-a
 - Step 10: the journeys for a client's program and an online program's start are in
   `apps/app/e2e/client-programs.spec.ts` and `online-programs.spec.ts`; the sales page, a review and
   a member's own date are tested against the real host (`apps/runner/test/courses.test.ts`,
-  `programs-online-start.test.ts`) and have no browser journey yet.
+  `programs-online-start.test.ts`); the sales page has its journey, at desktop and phone width, in
+  `online-sales-page.spec.ts`. A member writing a review and keeping their own date have no browser
+  journey yet. The marketing site still says the online set-up screen is not built.
 
 ### Choices left for the owner
 

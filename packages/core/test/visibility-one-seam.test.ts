@@ -327,6 +327,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "operations/access-mine.ts": [2, WHY.role],
   "orders/orders.ts": [2, WHY.host],
   "people-codes/identify.ts": [3, WHY.codes],
+  // A document's rules (ADR 1340): the records a ref names, and the holders of a record about
+  // to be deleted, read for the write that is being checked.
+  "records/document-rules.ts": [2, WHY.write],
   "records/erase-log.ts": [1, WHY.write],
   // Erase (and, ADR 0590, the marks of the erased person's orders).
   "records/erase-stores.ts": [2, WHY.write],

@@ -429,6 +429,14 @@ export type Operations = {
     output: { quoteId: string; number: (string) | (null); state: ("accepted") | ("declined") };
   };
   /**
+   * Get the organisation's time zone (IANA, e.g. Australia/Sydney), the zone its days and weeks are counted in, and whether one was chosen: an organisation that never chose one counts in UTC. Nothing else from the settings. Read-only.
+   */
+  "settings.timezone": {
+    kind: "query";
+    input: Record<string, never>;
+    output: { timezone: string; chosen: boolean };
+  };
+  /**
    * How many of a thing in stock there are (a variant of an item in a shop). Staff get on hand (sold ones gone), held (by orders being paid for), available (on hand less held) and the reorder level, and the last five movements. Customers and the public get only what the object shows: in stock or sold out, a low-stock warning, or the number available. Read-only; holds nothing.
    */
   "stock.get": {
@@ -581,6 +589,7 @@ export const operations = {
   "order.view": { kind: "query", invalidates: [] },
   "quote.accept": { kind: "mutation", invalidates: [] },
   "quote.decline": { kind: "mutation", invalidates: [] },
+  "settings.timezone": { kind: "query", invalidates: [] },
   "stock.get": { kind: "query", invalidates: [] },
   "subscription.cancel": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.portal"] },
   "subscription.change": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.portal"] },

@@ -125,6 +125,7 @@ describe("tools from the registry (AC2)", () => {
       "content.search",
       "content.staffGet",
       "content.staffList",
+      "settings.timezone",
       "today.get",
       "today.rows",
     ]);

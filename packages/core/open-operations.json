@@ -857,6 +857,18 @@
       "pack": "courses"
     },
     {
+      "name": "x.courses.reviews",
+      "audiences": ["customer"],
+      "risk": "read",
+      "pack": "courses"
+    },
+    {
+      "name": "x.courses.reviewWrite",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "courses"
+    },
+    {
       "name": "x.courses.startSession",
       "audiences": ["customer"],
       "risk": "read",
@@ -953,6 +965,12 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.keyDateSet",
+      "audiences": ["staff", "customer"],
+      "risk": "write",
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.levelMove",
       "audiences": ["staff", "customer"],
       "risk": "write",
@@ -1009,6 +1027,12 @@
     {
       "name": "x.programs.sessionGet",
       "audiences": ["staff", "customer"],
+      "risk": "read",
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.startsMine",
+      "audiences": ["customer"],
       "risk": "read",
       "pack": "programs"
     },

@@ -161,6 +161,8 @@ describe("default closed (criterion 1)", () => {
       // Stage 35 step 6 (ADR 0736): the quote's customer accepts or declines it by its link.
       "quote.accept",
       "quote.decline",
+      // Stage 100 (ADR 0402 amended): the organisation's time zone alone.
+      "settings.timezone",
       // Stage 37 step 1 (ADR 0680): whether a thing in stock can be bought, by its `show`.
       "stock.get",
       // Stage 32a (ADR 0485): a payer starts, reads, cancels and resumes their own
@@ -593,6 +595,8 @@ describe("the closed handler context (ADR 0413)", () => {
       // A picture of the library for a slide (issue #851), read org-wide as media.serve reads it.
       "screen.picture",
       "screen.select",
+      // Stage 100 (ADR 0402 amended): the organisation's time zone, a core setting.
+      "settings.timezone",
       // Stage 49 step 4 (ADR 0763): free times read open hours, time off and the time and room
       // claims, core tables, and answer only when someone is free.
       "staffing.free",
