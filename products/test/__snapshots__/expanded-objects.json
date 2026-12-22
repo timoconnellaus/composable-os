@@ -10582,6 +10582,12 @@
         "to": "bookings.classtype",
         "type": "relation"
       },
+      "client": {
+        "description": "The client it is written for: one person or a small group. Its sessions follow the working copy, with no Publish.",
+        "label": "Client",
+        "to": "programs.client",
+        "type": "relation"
+      },
       "theme": {
         "label": "Theme",
         "type": "text"
@@ -10631,6 +10637,96 @@
         "description": "A class program: every class of the week runs session 1, whatever number its timetable line names.",
         "label": "Same session every day",
         "type": "boolean"
+      },
+      "starts": {
+        "description": "Online: when each person starts. Their first day (the day they get it), one date for everyone, or so long before or after a date of theirs.",
+        "label": "Starts",
+        "options": [
+          {
+            "label": "Each person's first day",
+            "value": "join"
+          },
+          {
+            "label": "On a date",
+            "value": "date"
+          },
+          {
+            "label": "Before or after a date",
+            "value": "rule"
+          }
+        ],
+        "type": "select"
+      },
+      "startsOn": {
+        "description": "Online, starting on a date: the day everyone starts.",
+        "label": "Start date",
+        "type": "date"
+      },
+      "startRule": {
+        "description": "Online, starting before or after a date: { n, unit: days|weeks, side: before|after, from: gym|got|finish|own, program?, own?, late: fit|first }. From the day they joined the gym, got the program, finished another program (program), or a date kept for them by name (own, such as Competition).",
+        "label": "Start rule",
+        "maxBytes": 2048,
+        "schema": {
+          "root": {
+            "fields": {
+              "n": {
+                "integer": true,
+                "max": 520,
+                "min": 1,
+                "type": "number"
+              },
+              "unit": {
+                "options": [
+                  "days",
+                  "weeks"
+                ],
+                "type": "choice"
+              },
+              "side": {
+                "options": [
+                  "before",
+                  "after"
+                ],
+                "type": "choice"
+              },
+              "from": {
+                "options": [
+                  "gym",
+                  "got",
+                  "finish",
+                  "own"
+                ],
+                "type": "choice"
+              },
+              "program": {
+                "optional": true,
+                "to": "programs.program",
+                "type": "ref"
+              },
+              "own": {
+                "max": 60,
+                "optional": true,
+                "type": "text"
+              },
+              "late": {
+                "optional": true,
+                "options": [
+                  "fit",
+                  "first"
+                ],
+                "type": "choice"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      },
+      "after": {
+        "description": "Online: the program each person goes on to when they finish this one.",
+        "label": "Next program",
+        "to": "programs.program",
+        "type": "relation"
       },
       "copiedFrom": {
         "label": "Copied from",
@@ -11657,6 +11753,9 @@
       ],
       [
         "library"
+      ],
+      [
+        "client"
       ]
     ],
     "label": "Program",
@@ -11683,6 +11782,126 @@
       {
         "fields": [
           "importKey"
+        ]
+      }
+    ]
+  },
+  "programs.client": {
+    "description": "Someone a coach writes programs for: one person, or a small group that trains together on one program. Holds the days they train.",
+    "fields": {
+      "name": {
+        "description": "The person's name, or the group's.",
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "people": {
+        "description": "Who it is: one person, or each person of a small group.",
+        "label": "People",
+        "many": true,
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "days": {
+        "description": "The days they train. Their program's sessions fall on these days, in order. Empty: the sessions are numbered and done in order, whenever they train.",
+        "label": "Training days",
+        "options": [
+          {
+            "label": "Monday",
+            "value": "mon"
+          },
+          {
+            "label": "Tuesday",
+            "value": "tue"
+          },
+          {
+            "label": "Wednesday",
+            "value": "wed"
+          },
+          {
+            "label": "Thursday",
+            "value": "thu"
+          },
+          {
+            "label": "Friday",
+            "value": "fri"
+          },
+          {
+            "label": "Saturday",
+            "value": "sat"
+          },
+          {
+            "label": "Sunday",
+            "value": "sun"
+          }
+        ],
+        "type": "multiSelect"
+      },
+      "sessionsPerWeek": {
+        "description": "How many sessions a week a new program of theirs starts with.",
+        "label": "Sessions a week",
+        "max": 7,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "coach": {
+        "description": "Who writes their programs.",
+        "label": "Coach",
+        "type": "user"
+      }
+    },
+    "icon": "user-round",
+    "indexes": [
+      [
+        "coach"
+      ]
+    ],
+    "label": "Client",
+    "navigation": "none",
+    "plural": "Clients",
+    "titleField": "name"
+  },
+  "programs.keydate": {
+    "description": "A date kept for a person, by name: a competition, a holiday. An online program may start a number of days or weeks before or after it.",
+    "fields": {
+      "name": {
+        "description": "What the date is: Competition.",
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "date": {
+        "label": "Date",
+        "required": true,
+        "type": "date"
+      }
+    },
+    "icon": "calendar-heart",
+    "indexes": [
+      [
+        "person"
+      ]
+    ],
+    "label": "Date",
+    "navigation": "none",
+    "plural": "Dates",
+    "timelineLinks": [
+      "person"
+    ],
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "name"
         ]
       }
     ]
@@ -11750,6 +11969,13 @@
         "to": "bookings.classtype",
         "type": "relation"
       },
+      "client": {
+        "description": "The client whose program this is. Its sessions that are not done follow the program as it is changed, with no Publish.",
+        "label": "Client",
+        "readOnly": true,
+        "to": "programs.client",
+        "type": "relation"
+      },
       "startDate": {
         "label": "Starts",
         "required": true,
@@ -11809,6 +12035,10 @@
             "value": "generating"
           },
           {
+            "label": "Waiting for a date",
+            "value": "waiting"
+          },
+          {
             "label": "Active",
             "value": "active"
           },
@@ -11860,6 +12090,10 @@
       [
         "coach",
         "state"
+      ],
+      [
+        "client",
+        "state"
       ]
     ],
     "label": "Assignment",
@@ -11908,6 +12142,13 @@
           "by": [
             "staff"
           ],
+          "from": "generating",
+          "to": "waiting"
+        },
+        {
+          "by": [
+            "staff"
+          ],
           "final": true,
           "from": "active",
           "to": "ended"
@@ -11919,6 +12160,7 @@
           "final": true,
           "from": [
             "generating",
+            "waiting",
             "active"
           ],
           "to": "cancelled"

@@ -376,3 +376,22 @@ rebuilt. Its source gained optional parts for these two (`builder.tsx`, `palette
 one thing: its Add box now lists this program's other sessions first, as the owner asked on 20 Dec
 and the real builder does. The session name field is off for the class page in this source
 (`named` on `Builder`); the real class builder names a session on its pill.
+
+## What the build did (22 Dec)
+
+Built on branch `timoconnellaus/programs-build` as stage 101
+(`docs/stages/101-programs-for-clients-and-online.md`, ADR 1350). The spec's Status says what each
+step built and what it left out.
+
+Built: the one builder for all three; kilograms in a person's program; a session named on its tab;
+the client record with training days; Clients under Programs with a client's panel and Add client
+(First name, Last name); a client's program saved straight to their sessions; what they did beside
+each exercise; a small group; the next program; Online under Programs with a program's panel; the
+start rules in the host, with people waiting for a date.
+
+Not built: the sales page and its editor (decisions 19 to 22), the member's phone preview, reviews,
+a member setting their own date, the "Session 3" line under a session's name, the library mark
+"Changed for", and moving a person on to the next online program without staff.
+
+Where a decision above had no answer, its recommendation was built. The ones that shaped the build
+are listed in the spec under "Choices left for the owner".

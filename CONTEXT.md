@@ -3811,6 +3811,19 @@ Every minute, AMRAP, Intervals, For time, Practice, Ladder, Death by), and a cla
 no weights (ADR 1300, being built).
 _Avoid_: programme, plan (alone), workout, program text, shorthand
 
+**Client** (Programs)
+A person, or a small group, that a coach writes programs for: who they are, the days they train and
+their coach. A client's own program has no Publish: saving it changes their sessions that are not
+yet done. The next program is lined up to start the day after the current one ends (ADR 1350).
+_Avoid_: PT client (on screens), customer, assignee
+
+**Start rule** (Programs)
+When an online program starts for a person: their first day, one date for everyone, or a number of
+days or weeks before or after a date of theirs (when they joined, got the program, finished another
+program, or a date of their own such as a competition). A person whose date is not known yet waits
+(ADR 1350).
+_Avoid_: schedule (alone), offset, anchor
+
 **Phase** (Programs)
 A run of a program's weeks with one purpose (Base, Build, Peak, Deload, Test), drawn as the strip
 across the builder's top. Phases are the gym's labels: one list for the gym, each a name, a colour

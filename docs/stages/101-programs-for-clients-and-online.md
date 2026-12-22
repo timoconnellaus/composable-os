@@ -74,19 +74,19 @@ starts, who is on it, what follows it, and a page that sells it.
 ## Status
 
 Built on the owner's instruction of 2026-12-22, on branch `timoconnellaus/programs-build`; not
-reviewed.
+reviewed. The decisions are [ADR 1350](../adr/1350-one-program-builder-clients-and-online-programs.md).
 
-- **Step 1** — in progress — branch `timoconnellaus/programs-build` — One builder for class, client and online programs; kilograms; a session named on its tab
+- **Step 1** — built — commit c07799a3c — One builder for class, client and online programs; kilograms; a session named on its tab
 
-- **Step 2** — not built — needs: step 1 — A client's program: training days, a save that reaches their sessions, the next program
+- **Step 2** — built — commit 2d0fbf099 — A client's program: training days, a save that reaches their sessions, the next program
 
-- **Step 3** — not built — needs: step 2 — Clients, under Programs
+- **Step 3** — built — commit 2ef63d1dd — Clients, under Programs
 
-- **Step 4** — not built — needs: step 3 — What the client did, beside each exercise
+- **Step 4** — built — commit 2ef63d1dd — What the client did, beside each exercise
 
-- **Step 5** — not built — needs: step 3 — A small group
+- **Step 5** — built — commit 2ef63d1dd — A small group
 
-- **Step 6** — not built — needs: step 1 — Online, under Programs, and the start rules
+- **Step 6** — built — commit 7867a3364 — Online, under Programs, and the start rules
 
 - **Step 7** — not built — needs: step 6 — The sales page
 
@@ -94,4 +94,38 @@ reviewed.
 
 - **Step 9** — not built — needs: step 7 — Reviews, and a person's own dates
 
-- **Step 10** — not built — needs: step 3, step 6 — The journeys end to end, the docs pages and the pictures
+- **Step 10** — in progress — branch `timoconnellaus/programs-build` — The journeys end to end, the docs pages and the pictures
+
+### What the built steps leave out
+
+- Step 1: the older sheet's Weeks view and "Fill later weeks" are not in the shared builder. The
+  sheet's code is kept, on no route.
+- Step 3: the coach role does not hold `programs:clients`, so the Clients screen is the owner's and
+  staff's; a coach keeps their own clients' screen from stage 41.
+- Step 4: a session keeps no length and no reason for a skip, so a done session reads "Done 14 Dec".
+  A block changed for one client carries no "Changed for" mark against the library.
+- Step 6: Offered is read from the course that sells the program and is not changed here: no price,
+  no memberships line and no "Sold on its own" switch. The next program is recorded; nothing moves a
+  person on to it. A person waiting for another program to be finished starts when staff open
+  Online. Staff set a person's own date; a member cannot.
+- Step 8: a session's name already shows on a member's screens; the "Session 3" line under it and
+  the Training screen for a program done in order are not built.
+- Step 10: the journeys for a client's program and an online program's start are in
+  `apps/app/e2e/client-programs.spec.ts` and `online-programs.spec.ts`; the marketing site still
+  says the set-up screens for an online program are not built.
+
+### Choices left for the owner
+
+Each is built as the write-up recommended, or as said here where it gave none.
+
+1. Clients replaces "Who has what" in the gym's Programs menu.
+2. A client's own program has no Publish: a save reaches the sessions not yet done.
+3. A program kept as a template still has Publish and "Give to a person".
+4. The weight column reads "Weight (kg)".
+5. "When they joined the gym" is the day the person was put on file.
+6. A person given a one-date program late joins the week everyone is on; after its last week they
+   start at week 1.
+7. When a counted start leaves too few weeks, the program is fitted to the weeks there are.
+8. The Clients and Online screens have their own permissions, held by the owner and staff, not by
+   the coach role.
+9. The next online program is chosen from a list, and nobody is moved on to it yet.
