@@ -127,10 +127,11 @@ Each kind has its own file, wired into `defineExtension` (Deals: the last keys o
 8. **Add a dashboard** typed `DashboardDeclaration`: `title`, `description`, `filters`, `widgets`
    (`home: true` on at most one, to make it the default Home). A filter's `id` names its SQL
    parameters (a dateRange `date` binds `:date_from` and `:date_to`; a user filter `owner` binds
-   `:owner`); `:now`, `:today` and `:me` are always there. Each data widget is one read-only
+   `:owner`); `:now`, `:today`, `:zone` and `:me` are always there. Each data widget is one read-only
    `SELECT` over the `rec_*` views (`rec_x_<id>_<object>`, columns in snake_case: `closedAt` is
    `closed_at`), in Postgres's SQL: a parameter's date is `CAST(:today AS date)`, a month
-   `date_trunc('month', …)` or `to_char(x, 'YYYY-MM')`, a flag `true` or `false`, and only the
+   `date_trunc('month', …)` or `to_char(x, 'YYYY-MM')` (of a time, in the business's zone:
+   `timezone(:zone, x)` first, since the statement runs in UTC), a flag `true` or `false`, and only the
    functions the validator allows run (a refused one names what to write instead; Leads:
    `converted-this-month`). An object's places (`capacity`) are not columns of its view: join
    `rec_capacity` on `object_type` and `record_id` for `places`, `held`, `taken` and

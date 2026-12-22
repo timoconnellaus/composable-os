@@ -1618,7 +1618,8 @@ How stage 4a built it:
   `runReadOnlySql`; results are cached 60 s in the Workers Cache API by a hash of SQL, params,
   visibility scope and time zone; click-through templates resolve to list filters. Date presets
   and `:today` are the business's day, in the organisation's time zone (`localDay` in
-  `time/local.ts`, [ADR 0871](adr/0871-day-windows-in-the-business-zone.md)).
+  `time/local.ts`, [ADR 0871](adr/0871-day-windows-in-the-business-zone.md)). The statement runs
+  in UTC: a widget that groups by month, week or day converts with `:zone` first.
 - **Record tabs and panels, settings** ([ADR 0058](adr/0058-record-tabs-panels-and-extension-settings.md)):
   extensions declare `recordTabs`, `recordPanels` and typed `settings`; `view.recordViews` and
   `extensionSettings.*` serve them to the UI. Each record tab and record screen names a **tab key**
