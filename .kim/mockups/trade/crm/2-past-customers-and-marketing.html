@@ -64,7 +64,7 @@ const NOT_SENT = () => [
 
 const S = App.S;
 function reset() {
-  Object.assign(S, { screen: "board", cards: CARDS(), sent: SENT(), notSent: NOT_SENT(), open: null, ask: false, tab: "Not sent", toast: null, quietOnly: false, site: { first: "", last: "", mobile: "", address: "", need: "", yes: false, tried: false, done: false }, lead: null });
+  Object.assign(S, { screen: "board", cards: CARDS(), sent: SENT(), notSent: NOT_SENT(), open: null, ask: false, tab: "Not sent", toast: null, quietOnly: false, site: { first: "", last: "", mobile: "", address: "", need: "", marketing: "", tried: false, done: false }, lead: null });
   Board.quiet = {};
 }
 const card = (id) => S.cards.find((c) => c.id === id);
@@ -111,15 +111,15 @@ function logPage() {
   );
 }
 
-// The booking form on the business's website. The marketing box is not ticked for them, and the
-// booking goes through either way.
+// The booking form on the business's website. The marketing question must be answered, neither
+// answer is chosen for them, and the booking goes through either way.
 function formPage() {
   const s = S.site;
   const bar = `<div class="c-site-bar">Marsh Plumbing &amp; Gas<span>marshplumbing.example/book</span></div>`;
   if (s.done) return `<div class="c-site">${bar}<div class="c-site-main" data-name="request sent"><h1>Thanks, ${P.esc(s.first.trim())}</h1><p style="margin:0">We'll call you today to book a time.</p></div></div>`;
   const err = (k, words) => (s.tried && !s[k].trim() ? words : "");
   const f = (label, k, words, o = {}) => P.field(label, (o.area ? P.textarea : P.input)({ bind: `site.${k}`, id: `site-${k}`, mode: o.mode, rows: 2, invalid: !!err(k, words) }), { id: `site-${k}`, error: err(k, words), need: o.need });
-  return `<div class="c-site">${bar}<div class="c-site-main"><h1>Book a plumber</h1><div class="c-two-col">${f("First name", "first", "Add your first name")}${f("Last name", "last", "", { need: "optional" })}</div>${f("Mobile", "mobile", "Add your mobile number", { mode: "tel" })}${f("Address", "address", "Add the address of the job")}${f("What do you need done?", "need", "Tell us what you need done", { area: true })}<label class="t-check" data-name="marketing box">${P.checkbox({ bind: "site.yes", aria: Consent.box })}<span>${Consent.box}<span class="c-xs c-muted" style="display:block">You can opt out at any time.</span></span></label>${P.btn("Request booking", { variant: "default", do: "siteSend", name: "request booking" })}</div></div>`;
+  return `<div class="c-site">${bar}<div class="c-site-main"><h1>Book a plumber</h1><div class="c-two-col">${f("First name", "first", "Add your first name")}${f("Last name", "last", "", { need: "optional" })}</div>${f("Mobile", "mobile", "Add your mobile number", { mode: "tel" })}${f("Address", "address", "Add the address of the job")}${f("What do you need done?", "need", "Tell us what you need done", { area: true })}${Consent.ask(s.marketing, s.tried && !s.marketing ? "Choose Yes or No" : "")}${P.btn("Request booking", { variant: "default", do: "siteSend", name: "request booking" })}</div></div>`;
 }
 
 // The job the booking request made, in Jobs, with what the customer said about marketing.
@@ -169,12 +169,13 @@ Object.assign(App.actions, {
     }
   },
   // The button is always live: with something missing it goes to that field and says what it needs.
+  sitePick(v) { S.site.marketing = v; },
   siteSend() {
     const s = S.site;
-    const need = ["first", "mobile", "address", "need"].find((k) => !s[k].trim());
+    const need = ["first", "mobile", "address", "need", "marketing"].find((k) => !s[k].trim());
     if (need) { s.tried = true; setTimeout(() => { const el = document.getElementById(`site-${need}`); el?.scrollIntoView({ block: "center" }); el?.focus(); }); return; }
     const name = P.full(s);
-    S.lead = { name, mobile: s.mobile.trim(), address: s.address.trim(), need: s.need.trim(), marketing: s.yes ? Consent.answer("yes", "Booking form", "Today, 9:41 am") : Consent.answer("no", "Booking form", "Today, 9:41 am"), hist: [h("mail", `Booking request from the website. ${s.yes ? "Yes" : "No"} to marketing.`, BIZ.now)] };
+    S.lead = { name, mobile: s.mobile.trim(), address: s.address.trim(), need: s.need.trim(), marketing: Consent.answer(s.marketing, "Booking form", "Today, 9:41 am"), hist: [h("mail", `Booking request from the website. ${s.marketing === "yes" ? "Yes" : "No"} to marketing.`, BIZ.now)] };
     s.done = true;
   },
 });
