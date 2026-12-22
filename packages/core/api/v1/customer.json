@@ -6396,7 +6396,7 @@
     },
     {
       "name": "quote.accept",
-      "description": "Accept a quote from its link, as its customer: give the quote's id and the link's token, the version of the business's quote terms you read, the name you type, and a signature when the terms are agreed to by drawing. Recorded for good as the customer's acceptance of the terms, with the quote as it was shown; a copy is emailed. A quote that asks for a deposit has its deposit invoice issued at once. A quote past its valid-until cannot be accepted.",
+      "description": "Accept a quote from its link, as its customer: give the quote's id and the link's token, the version of the business's quote terms you read, the name you type, and a signature when the terms are agreed to by drawing. Recorded for good as the customer's acceptance of the terms, with the quote as it was shown; a copy is emailed. A quote that asks for a deposit has its deposit invoice issued at once and emailed with its PDF. A quote past its valid-until cannot be accepted.",
       "risk": "write",
       "audiences": ["customer"],
       "kind": "mutation",

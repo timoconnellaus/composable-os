@@ -850,7 +850,7 @@ export class ConnectionHost {
     resource: string;
     method: string;
     args: unknown[];
-    purpose: "orders" | "sign-in" | "agreements" | "accounting" | "phone-check";
+    purpose: "orders" | "sign-in" | "agreements" | "accounting" | "phone-check" | "invoices";
     origin?: string;
   }): Promise<IntegrationCallResult> {
     const meta = await this.#meta();
@@ -867,6 +867,9 @@ export class ConnectionHost {
         throw new Error("Agreements mail is one send, or the scrub of one copy");
       }
       caller = { kind: "system", purpose: "agreements", user: SYSTEM_USER };
+    } else if (input.purpose === "invoices") {
+      if (input.method !== "send") throw new Error("Invoices mail is one send");
+      caller = { kind: "system", purpose: "invoices", user: SYSTEM_USER };
     } else if (input.purpose === "accounting") {
       caller = { kind: "system", purpose: "accounting", user: SYSTEM_USER };
     } else if (input.purpose === "phone-check") {
