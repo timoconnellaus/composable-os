@@ -13,6 +13,7 @@
 // access, or it lapsed), the connection is marked expired and its person reconnects; the reconnect
 // replaces the tokens and sync carries on.
 import { gatekeeperBaseUrl } from "@composable-os/db/callbacks";
+import { clientOf } from "@composable-os/db/client-environment";
 import * as google from "../../../../../packages/gatekeeper-google/src/calendar.ts";
 import GOOGLE_TYPES from "../../../../../packages/gatekeeper-google/src/types.txt";
 import * as microsoft from "../../../../../packages/gatekeeper-microsoft/src/calendar.ts";
@@ -218,6 +219,16 @@ async function challengeOf(verifier: string): Promise<string> {
   return base64url(new Uint8Array(digest));
 }
 
+/**
+ * The settings of the provider's app and of the callback address. On a host of many clients they
+ * are the operator's, one app for the deployment (ADR 0616, "What stays the operator's"), held by
+ * the connections process alone and in no client's environment (ADR 1600); on a host of one
+ * business they are its own.
+ */
+function appVars(vars: Vars, processVars: Vars | undefined): Vars {
+  return clientOf(vars) !== null && processVars ? processVars : vars;
+}
+
 /** Where the provider sends the person back: the deployment's one callback address, if it has one. */
 function redirectUri(provider: CalendarProvider, vars: Vars, baseUrl: string): string {
   const base = vars.COS_CALLBACK_HOSTNAME
@@ -258,7 +269,11 @@ class Tokened {
     if (!tokens.refreshToken) return this.#expired();
     let fresh: Tokens;
     try {
-      fresh = await this.provider.refresh(this.account.vars, this.fetch, tokens.refreshToken);
+      fresh = await this.provider.refresh(
+        appVars(this.account.vars, this.account.processVars),
+        this.fetch,
+        tokens.refreshToken,
+      );
     } catch (error) {
       const status = statusOf(error);
       if (status?.code === "invalid_grant") {
@@ -309,10 +324,11 @@ export function calendarGatekeeper(
     vendor: provider.vendor,
     describe: () => ({ displayName: provider.displayName, autoProvisionsAccount: false }),
     types: () => provider.types,
-    offered: (vars) => provider.configured(vars),
+    offered: (vars, processVars) => provider.configured(appVars(vars, processVars)),
 
     async beginConnect(account, flow) {
-      if (!provider.configured(account.vars)) {
+      const app = appVars(account.vars, account.processVars);
+      if (!provider.configured(app)) {
         throw new Error(
           `${provider.displayName} is not set up on this host (${provider.settingNames.join(", ")})`,
         );
@@ -320,9 +336,9 @@ export function calendarGatekeeper(
       const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
       await account.secrets.put(PKCE, verifier);
       return {
-        url: provider.authorizeUrl(account.vars, {
-          redirectUri: redirectUri(provider, account.vars, account.baseUrl),
-          state: `${account.connectionId}.${flow.token}`,
+        url: provider.authorizeUrl(app, {
+          redirectUri: redirectUri(provider, app, account.baseUrl),
+          state: await flow.state(`${account.connectionId}.${flow.token}`),
           codeChallenge: await challengeOf(verifier),
         }),
       };
@@ -463,9 +479,10 @@ export function calendarGatekeeper(
         handoff = await context.stage(connectionId, flow, async (account) => {
           const verifier = await account.secrets.get(PKCE);
           if (!verifier) throw new Error("No connect flow is waiting for this account");
-          const tokens = await provider.exchangeCode(account.vars, fetch, {
+          const app = appVars(account.vars, account.processVars);
+          const tokens = await provider.exchangeCode(app, fetch, {
             code,
-            redirectUri: redirectUri(provider, account.vars, account.baseUrl),
+            redirectUri: redirectUri(provider, app, account.baseUrl),
             codeVerifier: verifier,
           });
           if (!tokens.refreshToken) {
