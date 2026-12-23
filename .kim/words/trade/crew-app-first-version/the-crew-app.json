@@ -37,6 +37,12 @@
       "at": "2026-12-23T08:03:41.008Z",
       "note": "Start driving is back to staying in the app, as recorded before, and the warning box is the shared orange. No word changed.",
       "unchanged": true
+    },
+    {
+      "hash": "65682dd807c38fd3bafd435a91a10fe063c3a3880709b364c204c00fe94ca48f",
+      "at": "2026-12-23T08:12:29.357Z",
+      "note": "(optional) is now light grey and regular weight beside its label. No word changed.",
+      "unchanged": true
     }
   ]
 }
