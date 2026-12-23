@@ -19,25 +19,36 @@ an agent adding a shared part had to list it in the design library's records.
    by hand like any other file. Nothing about what the screens look like or do changed.
 2. **The generator is deleted,** with its command, its tests and its proof page. `pnpm lint` no
    longer reads a design file.
-3. **The design files and what only they need go next,** in pull requests of their own: the
-   FigCraft files and their exported pictures, the frames list, the parts records and the tools
-   that read them.
-4. **What the design files protected and is still wanted stays,** and a tool below that
-   still reads a design file is moved off it before the files go:
+3. **The design files and what only they need are deleted:** the FigCraft files, their code links,
+   the frames list, the parts records, the token exports and the tools that read them. The pictures
+   the owner agreed stay in `design/apps`, as records, with each product's sample story, options
+   and guesses.
+4. **What the design files protected and is still wanted stays,** and reads no design file:
    - the tokens (`design/tokens`), and the check that the phone's brands match them
      (`design/tools/native-brands.mjs`);
-   - every designed screen drawn from the code into mock-ups (`design/tools/mockups.mjs`);
-   - axe-core over every shared part's variants (`design/tools/parts-a11y.mjs`);
+   - every designed screen drawn from the code into mock-ups (`design/tools/mockups.mjs`), from
+     the list in `design/mockups.json`;
+   - axe-core over every shared part's variants (`design/tools/parts-a11y.mjs`), from the
+     list in `design/parts.json`;
    - the checks that already read code: element ids (`scripts/check-test-ids.mjs`), shared parts
      (`scripts/check-shared-parts.mjs`), dates and money (`scripts/check-display.mjs`) and page
-     widths (`scripts/check-page-widths.mjs`).
-5. **A new shared part is listed nowhere but in the code.** Its file says which mock-up it was
-   agreed in.
+     widths (`scripts/check-page-widths.mjs`);
+   - a new one, `scripts/check-design-lists.mjs`: every entry of the two lists names a view, a state
+     and a part that exist.
+5. **A new shared part needs no design record.** Its file says which mock-up it was agreed in, and
+   its variants are added to `design/parts.json` so the accessibility check reads them.
 
 ## Consequences
 
 - Nothing compares a screen with a design file. The review does: the pull request shows the built
   screen beside the agreed mock-up, and the owner passes every screen (ADR 1770).
+- Nothing checks the sample story either: that a mock-up shows its product's people, places, times
+  and numbers (U13) is for the review.
+- These checks read the design files and went with them, so they are for the review too: contrast on
+  a whole screen (axe-core reads single parts), phone targets of 44 by 44, text that is cut off or
+  runs over its box, a dark drawing for each staff area, the wording of a design, and the equal
+  cards and group counts of U50 and U51.
+- Nothing checks that a new shared part is added to `design/parts.json`.
 - Older ADRs, stage specs and research notes still say FigCraft. They are records of their time and
   stay as written, with a dated note where this decision replaces them.
 - The deleted files stay in the git history.

@@ -1,8 +1,7 @@
 # The Tradies sample story
 
-Every screen in `design/apps/trade.figcraft` shows this one business on these days. A screen that
-needs a new person, place or number adds it here first. `node design/check.mjs` reads the block at
-the end and checks the screens against it.
+Every mock-up and fixture of the Tradies screens shows this one business on these days. A screen that
+needs a new person, place or number adds it here first.
 
 ## The business
 
@@ -38,7 +37,8 @@ A work order can carry its own limit, lower or higher than the agency's.
 - "Client" is not used. A list that holds tenants and customers drops the noun: "Not contacted",
   "Agreed Thu 10 Dec, 12 to 2 pm".
 - A work order that waits is "Waiting on tenant" or "Waiting on agency", in every card, group and
-  badge.
+  badge. Never "Awaiting tenant", "Awaiting agency", "Waiting on the tenant" or "Waiting on the
+  agency".
 
 ## The days
 
@@ -112,76 +112,11 @@ visit booked (BH-11885), and a dripping mixer tap that came in later (BH-11907).
 - **WO-48152**, 17 Albermarle Street, Newtown. Tenant Jack Morrison, landlord Helen Zhou. Running
   toilet, inlet valve replaced. Invoice INV-1042.
 - **BH-11893**, 2/9 Livingstone Road, Petersham. Tenant Mohammed Aziz cannot be reached.
+- **The visit that fits no run.** 18 Renwick Street, Leichhardt, Joan Petrov: replace a gas hot water
+  unit, 3 h, window 8 to 10 am, a gasfitter's work.
 - **The forms on Roster and Time off.** Jo adds Pat Marsh's Friday shift, Fri 11 Dec, 7:30 to
   11:30 am at the warehouse, 4 h with no break; before it Pat has 32 h and Friday 5 people, 40 h.
   A shift for Liam Kelly on Thu 10 Dec is refused: he is at TAFE all day. Jo books Sam Okafor's
   annual leave, Mon 21 to Wed 23 Dec, 3 of his 12 days, with Van 1 off the road and 9 visits
   booked on those days; annual leave owed goes from 61 to 58 days. Leave for Priya Shah on Wed 13
   and Thu 14 Jan is refused: she is already off from Mon 11 to Fri 15 Jan.
-
-## For the check
-
-```json
-{
-  "today": "Tue 8 Dec",
-  "people": [
-    "Jo Marsh",
-    "Dan Marsh",
-    "Pat Marsh",
-    "Sam Okafor",
-    "Dale Nguyen",
-    "Liam Kelly",
-    "Priya Shah",
-    "Nadia Haddad",
-    "Marcus Reid",
-    "Hannah Lim",
-    "Tom Petrakis",
-    "Olivia Grant",
-    "Jack Morrison",
-    "Helen Zhou",
-    "Amy Tran",
-    "Robert Whitlam",
-    "Lucy Fraser",
-    "Grace O'Neill",
-    "Vera Stavros",
-    "Sofia Rossi",
-    "Greg Pappas",
-    "Mohammed Aziz",
-    "Karen Whitfield",
-    "Daniel Kim",
-    "Ian Burgess",
-    "Chloe Davies",
-    "Leo Marchetti",
-    "Margaret Doyle",
-    "Arjun Mehta",
-    "Priscilla Yeo",
-    "Zoe Hartley",
-    "Alan Reeves",
-    "Teresa Vella",
-    "Fiona Clarke",
-    "Stavros Nikolaou",
-    "Bill Hooper",
-    "Thanh Le",
-    "James Whitlock",
-    "Molly Jensen",
-    "Voula Stamos",
-    "Tom Nair",
-    "Wendy Liu",
-    "Emma Sutherland",
-    "Kevin Tran",
-    "Joan Petrov"
-  ],
-  "not": [
-    "Awaiting tenant",
-    "Awaiting agency",
-    "Waiting on the tenant",
-    "Waiting on the agency",
-    "Client not",
-    "Client texted",
-    "Client agreed",
-    "Client rang",
-    "The client"
-  ],
-  "cutLists": []
-}
-```

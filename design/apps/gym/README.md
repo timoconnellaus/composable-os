@@ -4,26 +4,17 @@ Designs for the gym product: the staff app in the product's own theme, and the m
 gym's website in the gym's brand. The first gym is Ghetto Movement. Its class names, membership
 types and prices are real. Every person is made up.
 
-Area 1, bookings, is drawn. Front desk and the door, memberships, and today's training are not.
+The pictures are what the owner agreed, one for each screen and state. They are kept as records and
+are not redrawn; the screens as they are now are in `.kim/mockups/gym` (`design/README.md`, Drawing
+the screens).
 
-## Files
-
-One file holds the product: `design/apps/gym.figcraft`. This is a trial of one file for each product
-(`design/README.md`, How the design files are laid out).
-
-| Page | What it holds |
+| Folder | What it holds |
 | --- | --- |
-| Cover | What the file is |
-| Components | The staff shell (`Gym shell / desktop`, `Gym shell / phone`), the member shell (`Gym member app`), and the parts drawn more than once: `Week timetable`, `Class sheet`, `Classes list`, and the website's timetable and bookings lists at desktop and phone width. Section "Programs parts" holds the few parts only the gym uses for programs: `ProgramLine` and `ProgramLine / phone` (a row of the program list, the bank and the member list), `SessionTitle`, `ProgramPage`, `WeekBox`, `PageBand` and the page bodies. Everything else in the builder is a library part (`design/README.md`, Parts for a document a person builds) |
-| Bookings | Three sections, in the order a booking flows: Staff (brand Gym, Light), Member's phone app (brand Ghetto Movement, Dark), Member's website (brand Ghetto Movement, Light). Each screen is a section inside its side |
-| Programs | One section, set out in rows: the two layouts the builder was chosen from, the program list, the sheet (the session for a class, one person and online, adding in place, the library panel, a new program), the builder's menus and copy panels and each kind of item, To check, Weeks, Picture, publishing and history, the states, dark, Coverage, Member profiles, Coaches, the exercise bank, then the coach on a phone and the member in the app. A second section, Progress photos, holds the member's and the coach's photo screens. A third, Class builder, holds the class program builder (stage 93 step 21), its parts in the Components page's section Class builder parts. What each is for is in `OPTIONS.md`, Programs |
-| Front desk and the door, Memberships, Today's training | Empty: not drawn yet |
-
-The pictures are in `bookings/`, one for each frame, named for the side: `staff-`, `app-`, `website-`.
-The program builder's pictures are in `programs/`, named for the frame; progress photos are `programs/progress-photos-*.png`; the class builder's are `programs/class-builder-*.png`.
-
-The five older files under `staff/` and `member/` hold the same screens and are to be removed once
-the owner has looked at the new file.
+| `bookings/` | The timetable, classes, bookings and the waitlist, named for the side: `staff-`, `app-`, `website-` |
+| `door/` | Front desk, check-in, the member's code and the tablet at the door |
+| `memberships/` | Memberships: staff, the app and the website |
+| `training/` | Today's training: the member's session, and a coach with a client |
+| `programs/` | The program builder. Progress photos are `progress-photos-*.png` and the class builder's are `class-builder-*.png`. What each is for is in `OPTIONS.md`, Programs |
 
 ## Screens
 
@@ -78,14 +69,13 @@ the owner has looked at the new file.
 | A class cancelled by the gym | [desktop](bookings/website-a-class-cancelled-by-the-gym.png) |
 | A full class, join the waitlist | [desktop](bookings/website-a-full-class-join-the-waitlist.png) |
 
-The top of the website is the library's `SiteHeader`, in the client's brand.
+The top of the website is the shared part `SiteHeader`, in the client's brand.
 
 ## Not drawn yet
 
 - Staff: giving a class back after a late cancel, and the toast after a
   check-in.
 - The website: signing in, and the other questions at phone width.
-- The tab bar of the member app has no picture of its own. Its 320 wide frame is on the Components page.
 
 ## The themes
 
@@ -98,7 +88,7 @@ The top of the website is the library's `SiteHeader`, in the client's brand.
   (`#f5f4f0`), with purple under the main action. The purple is `#7a3df5`, the gym's own darker
   purple, with white words at 5.5 to 1. The website's `#8c52ff` reaches 4.4 to 1 under white, short
   of 4.5. The phone app is drawn dark, as the gym's app is today.
-- A second gym's brand is another pair of modes beside these. No member screen draws a colour by
+- A second gym's brand is another block beside these in `design/tokens/tokens.css`. No member screen draws a colour by
   hand.
 
 A theme also sets the face, weight and case of a title and the corner of a button (`heading-family`,
@@ -130,7 +120,7 @@ for a semi-private session. A place is "booked" or "cancelled"; a class is "full
 
 ## Front desk and the door
 
-Page "Front desk and the door". The pictures are in `door/`, named for the side: `staff-`, `app-`,
+The pictures are in `door/`, named for the side: `staff-`, `app-`,
 `tablet-`, `website-`, `dark-`. The moment is 5:21 pm on Tue 8 Dec: check-in is open for the 5:30 pm
 Handstands. Taking a payment is not drawn.
 
@@ -170,14 +160,11 @@ Handstands. Taking a payment is not drawn.
 | Member's website | My code | [picture](door/website-my-code.png) |
 | Member's website | My code · phone | [picture](door/website-my-code-phone.png) |
 
-New parts, on the Components page: `CheckInCode`, `PinDots`, `Kiosk` (the tablet's frame, with a
-slot) in "Member app parts"; `ScanView` in "Staff parts"; `Website page` (desktop and phone, with a
-slot) in "Website parts", which every new website screen uses. The staff menu gains **Door** under
-Classes, with the tabs "At the door" and "Scan a code".
+The staff menu has **Door** under Classes, with the tabs "At the door" and "Scan a code".
 
 ## Memberships
 
-Page "Memberships". The pictures are in `memberships/`. Staff reach it from Members, tab
+The pictures are in `memberships/`. Staff reach it from Members, tab
 "Memberships"; the member from Account. Every membership is billed weekly, on a Monday.
 
 | Side | Screen | Picture |
@@ -212,7 +199,7 @@ Page "Memberships". The pictures are in `memberships/`. Staff reach it from Memb
 
 ## Today's training
 
-Page "Today's training". The pictures are in `training/`. The member trains from the tab Training
+The pictures are in `training/`. The member trains from the tab Training
 in the app; a coach reaches a client's sessions from the person (Members, People) on a phone or a
 desk. A booked class and the day's own session are in one list, in time order.
 
@@ -249,17 +236,14 @@ desk. A booked class and the day's own session are in one list, in time order.
 | Coach | A client's session · phone | [picture](training/coach-a-client-s-session-phone.png) |
 | Coach | Log a set for a client · phone | [picture](training/coach-log-a-set-for-a-client-phone.png) |
 
-New part: `TrendLine` (Member app parts), the line on one exercise's progress.
-
 ## The brand in the member's app
 
 [two-brands.png](two-brands.png): the four top screens in Ghetto Movement's brand, and the same
-frames with Brand set to the default for a made-up gym, Harbour Strength. Nothing differs between
-the rows but the Brand mode and the gym's name. Section "Two brands, one set of screens" on the
-Bookings page.
+screens in the default brand for a made-up gym, Harbour Strength. Nothing differs between the rows
+but the brand and the gym's name.
 
 - The band under the status bar carries the gym's name on the brand's main colour.
-- `Hero` (Member app parts) is the first thing on Classes, Bookings, Training and Account: the next
-  class, today's session, the member. `image=none` is the brand colour; `image=picture` is the
-  brand's picture. Each instance's `image` is bound to Brand's `brand-image`.
+- `Hero` is the first thing on Classes, Bookings, Training and Account: the next class, today's
+  session, the member. It is drawn on the brand's colour, or on the brand's picture where there is
+  one.
 - Section heads take the heading face; corners follow `brand-radius`.

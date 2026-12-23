@@ -124,7 +124,7 @@ export const OUTSIDE_SAFE = [
   /^docs\//,
   /^[^/]+\.md$/,
   /^\.(kim|claude)\//,
-  // The design files (FigCraft, exported pictures, the design tools) and the skills: no unit test
+  // The design files (tokens, agreed pictures, the design tools) and the skills: no unit test
   // reads them (`check-skills-version` in `pnpm lint` checks the skills).
   /^design\//,
   /^skills\//,

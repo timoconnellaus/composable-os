@@ -1,185 +1,30 @@
 #!/usr/bin/env node
-// The screens the code draws, as HTML mockups in .kim/mockups (the plan:
-// .kim/plans/2026-12-14-shared-components-in-kim-designs.md). Every frame in design/frames.json
-// names the screen that draws it and the state it is drawn in; this draws each one as the frames
-// check does (apps/screens/frames.html) and saves the page it drew: its markup as one .html file,
-// and its stylesheets, fonts and pictures once each under .kim/mockups/shared/, by what they hold,
-// so a thousand screens share one copy. `kim library` then shows them all on one canvas.
+// The screens the code draws, as HTML mock-ups in .kim/mockups (the plan:
+// .kim/plans/2026-12-14-shared-components-in-kim-designs.md). Every entry in design/mockups.json
+// names the view that draws a screen and the state of its fixture it is drawn in; this draws each
+// on apps/screens/frames.html and saves the page it drew: its markup as one .html file, and its
+// stylesheets, fonts and pictures once each under .kim/mockups/shared/, by what they hold, so a
+// thousand screens share one copy. `kim library` then shows them all on one canvas.
 //
-//   node design/tools/mockups.mjs                    every frame in design/frames.json
-//   node design/tools/mockups.mjs bookings-class …   these screens' frames (or frame ids)
+//   node design/tools/mockups.mjs                    every entry
+//   node design/tools/mockups.mjs bookings-class-list …   these screens', folders' or entries'
 //
-// A screen's code draws its page, as the frames check compares it; a staff screen's shell (the
-// top bar, slices, sidebar and tabs are the app's) is drawn around it from the shell's own parts,
-// with what the design's frame says (chromeOf). Needs the install's Vite and Playwright; not FigCraft.
+// A screen's code draws its page alone; a staff screen's shell (the top bar, slices, sidebar and
+// tabs are the app's) is drawn around it from the shell's own parts, as the entry says.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
-import { framesToCheck, openHarness } from "./frames.mjs";
-import { node, ROOT, readDocument } from "./gen/read.mjs";
+import { basename, dirname, join, relative } from "node:path";
+import { openScreens, ROOT } from "./harness.mjs";
 
 const OUT = join(ROOT, ".kim/mockups");
 const SHARED = join(OUT, "shared");
 const only = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 
-const kebab = (name) =>
-  String(name)
-    .toLowerCase()
-    .replace(/['’]/g, "")
-    .replace(/&/g, " and ")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
 const hashOf = (bytes) => createHash("sha256").update(bytes).digest("hex").slice(0, 16);
 const escapeHtml = (text) =>
   String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
-/** The frame's page in its product file, and the section it sits in there, if any. */
-function placeOf(f) {
-  const doc = readDocument(f.file);
-  const chain = [];
-  for (let n = node(doc, Number(f.id)); n; n = n.parent != null ? node(doc, n.parent) : null)
-    chain.unshift(n);
-  // The document, its page, then sections down to the frame.
-  const page = chain.find((n) => n.type === "PAGE" || n.type === "CANVAS") ?? chain[1] ?? chain[0];
-  const section = chain.find((n) => n.type === "SECTION");
-  return { page: page?.name ?? "screens", section: section?.name ?? "" };
-}
-
-/**
- * The toast a frame shows over its page (the library's Toast, placed on the frame): its words as
- * the frame says them, whether it carries the tick, and its action. The screen's code leaves a
- * toast to the action that raises it, so a mockup raises it here.
- */
-function toastOf(f) {
-  const doc = readDocument(f.file);
-  const find = (id) => {
-    const n = node(doc, id);
-    if (!n || n.visible === false) return null;
-    if (n.type === "instance" && n.name === "Toast") return n;
-    for (const child of n.children ?? []) {
-      const found = find(child);
-      if (found) return found;
-    }
-    return null;
-  };
-  const toast = find(Number(f.id));
-  if (!toast) return undefined;
-  const texts = (id, out = []) => {
-    const n = node(doc, id);
-    if (!n || n.visible === false) return out;
-    if (n.type === "text" && n.characters?.trim()) out.push(n.characters);
-    for (const child of n.children ?? []) texts(child, out);
-    return out;
-  };
-  const part = (name) =>
-    (toast.children ?? []).find((id) => {
-      const n = node(doc, id);
-      return n?.name === name && n.visible !== false;
-    });
-  const [title, description] = part("content") ? texts(part("content")) : [];
-  if (!title) return undefined;
-  const action = part("ToastAction") ? texts(part("ToastAction"))[0] : undefined;
-  return { success: Boolean(part("icon")), title, description, action };
-}
-
-/**
- * The staff shell a frame draws around its page (the library's Shell: top bar, slices, sidebar,
- * place tabs), as the frame says it: the business, who is signed in, the slices and which is
- * current, the menus and which row is current, the tabs. The screen's code draws the page alone
- * (the shell is the app's), so a mockup draws the shell's own parts around it from this. A frame
- * with no such shell (a website's page, a kiosk) gives none.
- */
-function chromeOf(f) {
-  if (f.native || String(f.box) === String(f.id)) return undefined;
-  const doc = readDocument(f.file);
-  const frame = node(doc, Number(f.id));
-  const kids = (n) =>
-    (n?.children ?? []).map((id) => node(doc, id)).filter((k) => k && k.visible !== false);
-  // Never into the page: what it holds is the screen's.
-  const find = (n, test) => {
-    for (const k of kids(n)) {
-      if (String(k.id) === String(f.box)) continue;
-      if (test(k)) return k;
-      const found = find(k, test);
-      if (found) return found;
-    }
-    return null;
-  };
-  const all = (n, test, out = []) => {
-    for (const k of kids(n)) {
-      if (test(k)) out.push(k);
-      else all(k, test, out);
-    }
-    return out;
-  };
-  const named = (n, name) => find(n, (k) => k.name === name);
-  const text = (n) =>
-    !n
-      ? ""
-      : n.type === "text"
-        ? (n.characters ?? "")
-        : (all(n, (k) => k.type === "text")[0]?.characters ?? "");
-  // An instance's variant, as its component names it ("size=bar, current=true").
-  const variant = (n) => {
-    const name = node(doc, n.kind?.component)?.name ?? "";
-    return Object.fromEntries(
-      name.split(",").map((pair) => pair.split("=").map((part) => part.trim())),
-    );
-  };
-  const setOf = (n) => {
-    const comp = node(doc, n.kind?.component);
-    return (comp?.parent != null ? node(doc, comp.parent)?.name : "") ?? "";
-  };
-  const iconOf = (n) => {
-    const icon = find(n, (k) => k.type === "instance" && /^icon\b/.test(k.name));
-    return icon ? (node(doc, icon.kind?.component)?.name ?? "").replace(/^icon\//, "") : "";
-  };
-
-  const topBar = find(frame, (k) => k.type === "instance" && k.name === "TopBar");
-  if (!topBar) return undefined;
-  const shell = node(doc, topBar.parent);
-  const links = find(shell, (k) => k.type === "instance" && k.name === "SliceLinks");
-  const slices = all(links ?? shell, (k) => k.type === "instance" && setOf(k) === "SliceLink").map(
-    (k) => ({
-      label: k.kind?.props?.label ?? text(named(k, "label")),
-      current: variant(k).current === "true",
-      waiting: k.kind?.props?.waiting === true,
-      count: k.kind?.props?.hasBadge === true ? Number(text(named(k, "count"))) || 0 : undefined,
-    }),
-  );
-  const rows = (n) =>
-    all(n, (k) => k.type === "instance" && setOf(k) === "SidebarMenuButton").map((k) => ({
-      label: text(named(k, "content") ?? k),
-      icon: iconOf(k),
-      current: variant(k).isActive === "true",
-    }));
-  const sidebar = find(shell, (k) => k.type === "instance" && k.name === "SliceSidebar");
-  const tabs = find(shell, (k) => k.type === "instance" && k.name === "PlaceTabs");
-  const user = named(topBar, "UserMenu");
-  return {
-    width: Math.round(frame.width),
-    height: Math.round(frame.height),
-    businessName: text(named(topBar, "business")),
-    unread: text(named(named(topBar, "NotificationBell"), "count")),
-    userName: user ? text(named(user, "userName")) : "",
-    initials: user ? text(named(user, "Avatar")) : "",
-    search: text(named(topBar, "search")),
-    slices,
-    sidebar: sidebar && {
-      menu: rows(named(sidebar, "menu")),
-      acrossLabel: text(find(sidebar, (k) => k.name === "SidebarGroupLabel")),
-      across: rows(named(sidebar, "across")),
-    },
-    tabs:
-      tabs &&
-      all(tabs, (k) => k.type === "instance" && setOf(k) === "TabsTrigger").map((k) => ({
-        label: k.kind?.props?.label ?? text(k),
-        current: variant(k).state === "active",
-      })),
-  };
-}
-
-/** What the page holds once a frame is drawn: run in the browser. */
+/** What the page holds once a screen is drawn: run in the browser. */
 function snapshot() {
   // A field's value is its property, which markup doesn't carry: write each down.
   for (const el of document.querySelectorAll("input")) {
@@ -240,23 +85,51 @@ const TYPES = {
   "image/gif": "gif",
 };
 
+/** The entries drawn: all of them, or those whose name, folder or screen (its fixture's file) is asked for. */
+function wanted({ mockups }, filter) {
+  const names = (m) => [
+    m.name,
+    m.folder,
+    `${m.folder}/${m.name}`,
+    basename(m.fixture.split("#")[0]).replace(/(\.fixture)?\.\w+$/, ""),
+  ];
+  return mockups.filter((m) => !filter.length || names(m).some((name) => filter.includes(name)));
+}
+
 /**
- * The screens designed with no frame in a FigCraft file (design/mockups.json, stage 105 on): each
- * entry's folder under .kim/mockups, its name, title, view, fixture state, size and shell. With
- * names given, only the entries whose name or folder is one of them.
+ * The staff shell an entry is drawn in: one written out (`chrome`), or one of the list's `shells`
+ * by name, at the entry's size, with what is open in it (`at`: the slice, the menu row, the tabs
+ * and the tab).
  */
-function newMockups(filter) {
-  const file = join(ROOT, "design/mockups.json");
-  if (!existsSync(file)) return [];
-  const { mockups } = JSON.parse(readFileSync(file, "utf8"));
-  return mockups.filter(
-    (m) => !filter.length || filter.includes(m.name) || filter.includes(m.folder),
-  );
+function shellOf(m, shells) {
+  if (m.chrome || !m.shell) return m.chrome;
+  const shell = shells[m.shell];
+  if (!shell)
+    throw new Error(`design/mockups.json has no shell "${m.shell}" (${m.folder}/${m.name})`);
+  const at = m.at ?? {};
+  const mark = (rows, label) => rows.map((row) => ({ ...row, current: row.label === label }));
+  return {
+    ...shell,
+    width: m.width,
+    height: m.height,
+    slices: mark(shell.slices, at.slice),
+    sidebar: shell.sidebar && {
+      ...shell.sidebar,
+      menu: mark(shell.sidebar.menu, at.menu),
+      across: mark(shell.sidebar.across, at.menu),
+    },
+    tabs: at.tabs?.map((label) => ({ label, current: label === at.tab })),
+  };
 }
 
 async function main() {
-  const frames = framesToCheck(only).filter((f) => !f.missing);
-  const harness = await openHarness();
+  const list = JSON.parse(readFileSync(join(ROOT, "design/mockups.json"), "utf8"));
+  const mockups = wanted(list, only);
+  if (!mockups.length) {
+    console.error(`design/mockups.json has nothing called ${only.join(", ")}`);
+    process.exit(1);
+  }
+  const harness = await openScreens();
   /** What the page loads from the harness (a font, a picture), saved once: address to file name. */
   const assets = new Map();
   const asset = async (address) => {
@@ -313,7 +186,6 @@ async function main() {
     return out;
   };
 
-  const taken = new Set();
   const written = [];
   const failed = [];
   /** Saves a drawn page as one mockup: its markup, its stylesheets and assets once each. */
@@ -372,22 +244,22 @@ ${body}
   };
 
   try {
-    for (const f of frames) {
-      // A staff screen is drawn in its shell, at the frame's size; any other at its page's.
-      const chrome = chromeOf(f);
-      const size = chrome ?? f;
+    for (const m of mockups) {
+      const chrome = shellOf(m, list.shells);
+      // A staff screen is drawn in its shell, at the shell's size; any other at its page's.
+      const size = chrome ?? m;
       const spec = {
-        view: f.view,
-        fixture: f.fixture,
+        view: m.view,
+        fixture: m.fixture,
         width: size.width,
         height: size.height,
-        page: chrome ? undefined : f.page,
+        page: m.page,
         chrome,
-        pageMax: f.pageMax,
-        native: f.native,
-        theme: f.theme,
-        brand: f.brand,
-        toast: f.native ? undefined : toastOf(f),
+        pageMax: m.pageMax,
+        native: Boolean(m.native),
+        theme: m.theme ?? "light",
+        brand: m.brand ?? "Composable OS",
+        toast: m.toast,
       };
       const draw = () =>
         harness.render(spec).catch((error) => ({ ok: false, error: String(error) }));
@@ -395,54 +267,6 @@ ${body}
       if (!result.ok) {
         await harness.open();
         result = await draw();
-      }
-      if (!result.ok) {
-        failed.push(`${f.screen} ${f.id} (${f.name}): ${String(result.error).split("\n")[0]}`);
-        continue;
-      }
-      await harness.page.evaluate(() => {
-        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-        getSelection()?.removeAllRanges();
-      });
-      const shot = await harness.page.evaluate(snapshot);
-
-      const product = /apps\/([a-z-]+)\.figcraft$/.exec(f.file)?.[1] ?? "screens";
-      const place = placeOf(f);
-      const folder = join(OUT, product, kebab(place.page));
-      const stem = [place.section, f.name].filter(Boolean).map(kebab).join("-");
-      let path = join(folder, `${stem}.html`);
-      // Two frames of one name (a state drawn twice) keep both, the later with its frame's id.
-      if (taken.has(path)) path = join(folder, `${stem}-${f.id}.html`);
-      taken.add(path);
-
-      await save(shot, {
-        folder,
-        path,
-        title: [place.section, f.name].filter(Boolean).join(" · "),
-        size,
-        meta: `${f.view} · ${f.fixture} · ${relative(ROOT, join(ROOT, f.file))} frame ${f.id}`,
-      });
-    }
-    // The screens designed with no frame in a FigCraft file (design/mockups.json): each drawn from
-    // its view and a state of its fixture, in a shell the entry gives, saved under its folder.
-    for (const m of newMockups(only)) {
-      const size = m.chrome ?? m;
-      const spec = {
-        view: m.view,
-        fixture: m.fixture,
-        width: size.width,
-        height: size.height,
-        chrome: m.chrome,
-        native: Boolean(m.native),
-        theme: m.theme ?? "light",
-        brand: m.brand ?? "Composable OS",
-      };
-      let result = await harness
-        .render(spec)
-        .catch((error) => ({ ok: false, error: String(error) }));
-      if (!result.ok) {
-        await harness.open();
-        result = await harness.render(spec).catch((error) => ({ ok: false, error: String(error) }));
       }
       if (!result.ok) {
         failed.push(`${m.folder}/${m.name}: ${String(result.error).split("\n")[0]}`);
@@ -469,6 +293,7 @@ ${body}
   if (failed.length) {
     console.log(`${failed.length} not drawn:`);
     for (const line of failed) console.log(`  ${line}`);
+    process.exitCode = 1;
   }
 }
 
