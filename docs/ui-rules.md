@@ -694,7 +694,8 @@ the fields is the generic screen again.
 
 **Check:** the object's binding fills every required slot and passes `cos ext check`, which prints
 its table of the nine tests (U34). The owner approved it in the workbench (amended 2026-12-08: he
-agrees its FigCraft frame instead, U33; the workbench is dropped). A slot or option is added to a pattern
+agrees its FigCraft frame instead, U33; the workbench is dropped; amended 2026-12-23, ADR 1770:
+he agrees its mock-up, and no frame is drawn). A slot or option is added to a pattern
 only by a dated line in `screen-patterns.md` the owner agreed.
 
 **Example:** faults to fix as a queue binding: the item's name and photo, what is wrong, how bad,

@@ -9,9 +9,9 @@ Status: accepted, 2026-12-23 (the owner: "Yes stop using figcraft"). Amends U33 
 
 Since 2026-12-08 a screen was drawn as a FigCraft frame before it was built, and since stage 96 a
 screen's view was generated from that frame and `pnpm lint` failed when the two differed
-(`design/tools/gen.mjs --check`). On 2026-12-15 the owner took FigCraft out of the design flow:
-screens are designed as HTML mock-ups drawn from the shared parts, and the agreed pictures are
-checked against the build. `design/mockups.json` has held screens with no frame since stage 105.
+(`design/tools/gen.mjs --check`). From stage 105 on, screens were designed as HTML mock-ups drawn
+from the shared parts with no frame (`design/mockups.json`; the deviation note in
+[stage 105](../stages/105-review-on-the-real-screen.md)).
 
 The rules and the lint check still said FigCraft. A screen whose mock-up the owner had agreed
 could not be changed: its view was a generated region, the region had to match a frame nobody was
@@ -33,7 +33,8 @@ phone app stopped on this on 2026-12-23.
    in `design/frames.json`, and says so. A region is never edited with its marker left on.
 4. **A new shared part needs no library component.** It is listed in
    `design/parts-checks.json` under `codeOnly`, with the mock-up it was agreed in. The parts
-   checks still hold every part that has a library component.
+   checks still hold every part that has a library component; a change to one keeps them
+   passing, and its library component is not redrawn.
 5. **Nothing is deleted here.** The FigCraft files, the generator, the frames check and the
    parts checks stay, and every `pnpm lint` check stays. Retiring them is a later decision of
    the owner's.
