@@ -112,7 +112,8 @@ test("the program builder fits a phone, its set table too", { tag: "@phone" }, a
   await expect(reps).toHaveValue("6");
   const width = page.viewportSize()?.width ?? 0;
   const cells = table.getByRole("textbox");
-  expect(await cells.count()).toBeGreaterThanOrEqual(4);
+  // Four sets, each its reps, weight and tempo.
+  await expect(cells).toHaveCount(12);
   for (const cell of await cells.all()) {
     const box = await cell.boundingBox();
     expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);

@@ -248,7 +248,31 @@ async function openMenu() {
   expect(document.querySelector('[role="menu"]')).not.toBeNull();
 }
 
+/** A menu inside a dialog that is open from the first render. */
+function MenuInDialog() {
+  return (
+    <Dialog open>
+      <DialogContent>
+        <DialogTitle>A row</DialogTitle>
+        <DialogDescription>Its actions.</DialogDescription>
+        <Menu />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 describe("focus when a menu closes", () => {
+  it("inside a dialog, goes back to its trigger too", async () => {
+    render(<MenuInDialog />);
+    await settle();
+    await openMenu();
+    await pressEscape();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(document.activeElement).toBe(button("More"));
+    // The dialog is still open: Escape closed the menu alone.
+    expect(dialogOpen()).toBe(true);
+  });
+
   it("goes back to its trigger when nothing else has taken it", async () => {
     render(<Menu />);
     await openMenu();
