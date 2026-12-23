@@ -276,7 +276,6 @@ describe("hooks", () => {
       "useCrews",
       "useFixedPrices",
       "useJobInvoices",
-      "useJobPhotos",
       "useJobStages",
       "useJobSummary",
       "useOpenJobs",

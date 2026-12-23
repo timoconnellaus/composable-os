@@ -824,6 +824,95 @@ const visitOf = (visit: HostRecord): z.infer<typeof visitOut> => ({
   state: visitState(visit.values.state),
 });
 
+/** The most photos of a job the office is shown at once. */
+const JOB_PHOTOS_LIMIT = 100;
+
+export const jobPhotos = defineTool({
+  description:
+    "A job's photos for the office, newest first: each one's picture (a record file's id; the " +
+    "host serves it at /api/files/<id> to whoever may read the photo), when it was taken and " +
+    "by whom, and the times of the visit it was taken on. Not those taken off a visit. The " +
+    `newest ${JOB_PHOTOS_LIMIT}. Read-only.`,
+  input: z.object({ jobId: id }),
+  output: z.object({
+    jobId: z.string(),
+    title: z.string().nullable().describe("The job's title"),
+    zone: z.string().describe("The business's time zone, for a visit that names none"),
+    photos: z.array(
+      z.object({
+        id: z.string(),
+        picture: z.string().nullable().describe("The record file's id; null when it is gone"),
+        takenAt: z.string().nullable(),
+        sent: z
+          .boolean()
+          .describe("takenAt is when it was sent: the picture did not say when it was taken"),
+        takenByName: z.string().nullable(),
+        visit: z
+          .object({
+            id: z.string(),
+            starts: z.string().nullable(),
+            ends: z.string().nullable(),
+            zone: z.string().nullable(),
+          })
+          .nullable(),
+      }),
+    ),
+    more: z.boolean().describe(`More photos than the newest ${JOB_PHOTOS_LIMIT} shown`),
+  }),
+  risk: "read",
+  permission: MANAGE,
+  async handler(input, ctx) {
+    const job = await get(ctx, JOB, input.jobId);
+    const [photos, visits, zone] = await Promise.all([
+      ctx.ops.call<Page>("record.list", {
+        object: PHOTO,
+        filter: {
+          and: [
+            { field: "job", op: "eq", value: job.id },
+            { field: "state", op: "neq", value: "removed" },
+          ],
+        },
+        // The newest added; put in the order they were taken below.
+        sort: { field: "createdAt", direction: "desc" },
+        limit: JOB_PHOTOS_LIMIT + 1,
+      }),
+      ctx.ops.call<Page>("record.list", {
+        object: VISIT,
+        filter: { field: "job", op: "eq", value: job.id },
+        limit: 200,
+      }),
+      ctx.ops.call<{ timezone: string }>("settings.timezone", {}),
+    ]);
+    const visitOn = new Map(visits.items.map((v) => [v.id, v]));
+    const taken = (p: HostRecord) => Date.parse(text(p.values.takenAt) ?? "") || 0;
+    const shown = photos.items.slice(0, JOB_PHOTOS_LIMIT).sort((a, b) => taken(b) - taken(a));
+    return {
+      jobId: job.id,
+      title: text(job.values.title),
+      zone: zone.timezone,
+      photos: shown.map((p) => {
+        const visit = visitOn.get(idOf(p.values.visit) ?? "");
+        return {
+          id: p.id,
+          picture: text(p.values.picture),
+          takenAt: text(p.values.takenAt),
+          sent: text(p.values.timeIs) === "sent",
+          takenByName: text(p.values.takenByName),
+          visit: visit
+            ? {
+                id: visit.id,
+                starts: text(visit.values.starts),
+                ends: text(visit.values.ends),
+                zone: text(visit.values.zone),
+              }
+            : null,
+        };
+      }),
+      more: photos.items.length > JOB_PHOTOS_LIMIT,
+    };
+  },
+});
+
 /**
  * The street part of an address line, for a maps app: a unit written at its front is left off
  * ("Unit 4, 88 Placeholder Parade" and "4/88 Placeholder Parade" are both 88 Placeholder Parade).
