@@ -1,8 +1,7 @@
 # The gym's sample story
 
-Every screen in `design/apps/gym.figcraft` shows this one gym at this time. A screen that needs a
-new person, class or number adds it here first. `node design/check.mjs` reads the block at the end
-and checks the screens against it.
+Every mock-up and fixture of the gym's screens shows this one gym at this time. A screen that needs a
+new person, class or number adds it here first.
 
 ## The gym and the time
 
@@ -22,7 +21,7 @@ The member's app and the website are Nina Kowalski's. Her membership is The Athl
 ## Wednesday's 5:30 pm Bodyweight
 
 Full: 14 booked, 2 waiting. Priya Raman is 1st (The Master, joined Mon 7 Dec, 7:15 pm). Nina
-Kowalski is 2nd.
+Kowalski is 2nd. Jarrah Simmons and Ben Castellano are among the booked.
 
 Each flow starts from that class and shows one thing happening to it:
 
@@ -129,67 +128,18 @@ The exercise bank has 212 exercises.
 
 ## The clock
 
-Every phone says 2:15, the story's now, except a screen that shows a later or earlier moment. Those
-are listed in the block below ("scenes", by screen or by page) and nowhere else: the waitlist joined
-at 7:02 am, the place that came free at 3:12 pm, the class cancelled at 2:40 pm, the door at 5:21 pm,
-and the training session as it goes: logging back squat at 2:24, the rest after set 3 at 2:27, the
-handstand holds at 2:41, finishing at 2:58.
+Every phone says 2:15, the story's now, except a screen that shows a later or earlier moment. These
+are all of them, so a new one is added here:
 
-## For the check
-
-```json
-{
-  "today": "Tue 8 Dec",
-  "now": "2:15",
-  "scenes": {
-    "Front desk and the door": "5:21",
-    "A full class, join the waitlist": "7:02",
-    "A place came free": "3:12",
-    "A class cancelled by the gym": "2:40",
-    "Logging sets": "2:24",
-    "Rest timer": "2:27",
-    "Change a set": "2:27",
-    "Logging, no signal": "2:27",
-    "A set did not save": "2:27",
-    "A timed set": "2:41",
-    "A timed set, get ready": "2:41",
-    "A timed set, running": "2:41",
-    "Finishing with sets not done": "2:58",
-    "Session done": "2:58",
-    "A class session, one item open": "5:42",
-    "A class session · 320 by 568": "5:42",
-    "A class session · 430 by 932": "5:42",
-    "An assessment in class": "6:21"
-  },
-  "people": [
-    "Tess Walker",
-    "Kai Mercer",
-    "Rosa Delgado",
-    "Nina Kowalski",
-    "Priya Raman",
-    "Kirra Thompson",
-    "Sofia Bianchi",
-    "Sofia Rossi",
-    "Imogen Brandt",
-    "Jarrah Simmons",
-    "Aroha Ngata",
-    "Callum Reid",
-    "Ling Zhou",
-    "Noah Petrovic",
-    "Ben Castellano",
-    "Dimitra Papadakis",
-    "Elena Marchetti",
-    "Farid Haddad",
-    "Georgia Whitlam",
-    "Hamish Doyle",
-    "Lachlan O'Brien",
-    "Tom Ferreira",
-    "Dana Whitlock",
-    "Nora Lindqvist"
-  ],
-  "not": [
-    "Sarah Simmons"
-  ],
-  "cutLists": []
-}
-```
+| Screen | Its clock |
+| --- | --- |
+| Joining the waitlist | 7:02 am |
+| A place came free | 3:12 pm |
+| A class cancelled by the gym | 2:40 pm |
+| Front desk and the door | 5:21 pm |
+| Logging sets | 2:24 pm |
+| The rest timer, changing a set, no signal, a set that did not save | 2:27 pm |
+| A timed set | 2:41 pm |
+| Finishing, and the session done | 2:58 pm |
+| A class's session | 5:42 pm |
+| An assessment in class | 6:21 pm |
