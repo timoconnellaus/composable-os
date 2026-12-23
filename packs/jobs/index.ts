@@ -63,6 +63,7 @@ import {
   exportUnbilled,
   followQuote,
   importJob,
+  importVisit,
   JOB,
   jobPrice,
   jobQuote,
@@ -1549,6 +1550,7 @@ export default defineExtension({
   tools: {
     enquire,
     importJob,
+    importVisit,
     jobSummary,
     recordAcceptance,
     bookVisit,

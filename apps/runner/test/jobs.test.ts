@@ -519,12 +519,89 @@ describe("a job brought in from another system (stage 132)", () => {
       { object: JOB, id: made.jobId, values: { description: "Ring before coming" } },
       staff(member),
     );
-    expect(await bring({ ...next, title: "From the old system" })).toMatchObject({
-      outcome: "conflict",
-      fields: ["description"],
-      reason: "edited",
-    });
+    // Edited here: the other system changing that field is a conflict and nothing is written;
+    // its changing another field is still taken, and the edit stays.
+    expect(
+      await bring({ ...next, title: "From the old system", description: "Garage, right wall" }),
+    ).toMatchObject({ outcome: "conflict", fields: ["description"], reason: "edited" });
     expect((await get(JOB, made.jobId as string)).values.title).toBe(next.title);
+    expect(await bring({ ...next, title: "From the old system" })).toMatchObject({
+      outcome: "updated",
+      fields: ["title"],
+    });
+    expect((await get(JOB, made.jobId as string)).values).toMatchObject({
+      title: "From the old system",
+      description: "Ring before coming",
+    });
+    expect(
+      await bring({ ...next, title: "From the old system", description: "Garage, right wall" }),
+    ).toMatchObject({ outcome: "conflict", fields: ["description"] });
+  });
+
+  it("books a visit already booked for later once, and never changes it afterwards", async () => {
+    type Visit = { visitId: string | null; outcome: string; notWorking: string[] };
+    const visit = (input: Record<string, unknown>) =>
+      run<Visit>("x.jobs.importVisit", input, staff(member));
+    const job = await newJob("Brought in with a visit");
+    const input = {
+      key: unique("V-"),
+      jobId: job.jobId,
+      visitTypeId: visitType,
+      starts: at(12, 1),
+      ends: at(12, 3),
+      crewNotes: "Key under the mat",
+      crew: [{ staffId: crewA.id }],
+    };
+    expect(await visit({ ...input, dryRun: true })).toMatchObject({
+      outcome: "created",
+      visitId: null,
+    });
+    const made = await visit(input);
+    expect(made.outcome).toBe("created");
+    expect((await get(VISIT, made.visitId as string)).values).toMatchObject({
+      job: job.jobId,
+      starts: at(12, 1),
+      state: "booked",
+    });
+    expect(await visit(input)).toMatchObject({ outcome: "unchanged", visitId: made.visitId });
+    // Another time in the other system: the visit here is not moved.
+    expect(await visit({ ...input, starts: at(13, 1), ends: at(13, 3) })).toMatchObject({
+      outcome: "left",
+      visitId: made.visitId,
+    });
+    // Moved here by the office: left, and still where the office put it.
+    await run(
+      "x.jobs.moveVisit",
+      { visitId: made.visitId, starts: at(12, 4), ends: at(12, 6) },
+      staff(member),
+    );
+    expect(await visit(input)).toMatchObject({ outcome: "left", visitId: made.visitId });
+    expect((await get(VISIT, made.visitId as string)).values.starts).toBe(at(12, 4));
+    // Cancelled here: not booked again.
+    await run("x.jobs.cancelVisit", { visitId: made.visitId }, staff(member));
+    expect(await visit(input)).toMatchObject({ outcome: "left", visitId: made.visitId });
+
+    // Someone in two places is refused as any booking is, a past visit and one with no crew too.
+    const other = await newJob("Beside it");
+    const first = await visit({ ...input, key: unique("V-"), starts: at(14, 1), ends: at(14, 3) });
+    expect(first.outcome).toBe("created");
+    const clash = await refusal(
+      visit({
+        ...input,
+        key: unique("V-"),
+        jobId: other.jobId,
+        starts: at(14, 2),
+        ends: at(14, 4),
+      }),
+    );
+    expect(clash.code).toBe("conflict");
+    expect(
+      (await refusal(visit({ ...input, key: unique("V-"), starts: at(-2, 1), ends: at(-2, 3) })))
+        .details,
+    ).toMatchObject({ rule: "in_the_past" });
+    expect((await refusal(visit({ ...input, key: unique("V-"), crew: [] }))).code).toBe(
+      "invalid_input",
+    );
   });
 
   it("leaves a job the office has booked, and keeps the ordering business's order number", async () => {

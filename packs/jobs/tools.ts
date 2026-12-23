@@ -582,7 +582,14 @@ export const importJob = defineTool({
     if (text(job.values.stage) !== written.stage) {
       return answer("left", job.id, changed, "moved_on");
     }
-    const edited = IMPORTED_FIELDS.filter((f) => now[f] !== written[f]);
+    // Field by field: what someone changed here is theirs, and a row that would write over it is
+    // a conflict. An edit to a field the other system did not change stops nothing. The type of
+    // work and how it is priced go together.
+    const priceFields = ["workType", "pricing"] as const;
+    const touching = changed.some((f) => (priceFields as readonly string[]).includes(f))
+      ? [...new Set([...changed, ...priceFields])]
+      : changed;
+    const edited = touching.filter((f) => now[f] !== written[f]);
     if (edited.length) return answer("conflict", job.id, edited, "edited");
     if (input.dryRun) return answer(changed.length ? "updated" : "unchanged", job.id, changed);
 
@@ -600,7 +607,10 @@ export const importJob = defineTool({
           : {}),
         ...(has("urgent") ? { urgent: wanted.urgent } : {}),
         ...(has("description") ? { description: wanted.description } : {}),
-        importWritten: JSON.stringify({ ...wanted, stage: written.stage }),
+        importWritten: JSON.stringify({
+          ...written,
+          ...Object.fromEntries(touching.map((f) => [f, wanted[f]])),
+        }),
       },
     });
     if (has("orderNumber")) {
