@@ -408,6 +408,20 @@ describe("the times a visit can move to", () => {
       { caller: office },
     );
     expect(visit()).toMatchObject({ arrivalWindow: "between 1 and 3", movedAt: null });
+    // A window given after a move goes when the visit is put back with none.
+    await host.runTool("moveVisit", { visitId: "vis_1", starts: at("11:00") }, { caller: office });
+    await host.runTool(
+      "moveVisit",
+      { visitId: "vis_1", starts: at("11:00"), arrivalWindow: "between 11 and 1" },
+      { caller: office },
+    );
+    await host.runTool("moveVisit", { visitId: "vis_1", starts: at("13:00") }, { caller: office });
+    expect(visit()).toMatchObject({ arrivalWindow: null, movedAt: null });
+    await host.runTool(
+      "moveVisit",
+      { visitId: "vis_1", starts: at("13:00"), arrivalWindow: "between 1 and 3" },
+      { caller: office },
+    );
     await host.runTool(
       "moveVisit",
       { visitId: "vis_1", starts: at("15:00"), arrivalWindow: "between 3 and 5" },

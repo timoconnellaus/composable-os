@@ -381,6 +381,44 @@ describe("the office's Move sheet", () => {
     expect(sent).toEqual([]);
   });
 
+  it("someone the host does not judge times for is told so, and moves only with the tick", async () => {
+    const refused = Object.assign(new Error("Only someone on the visit sees the times"), {
+      code: "extension_error",
+      details: { code: "forbidden", details: { rule: "move_times_reader" } },
+    });
+    const { jobs, sent } = hooks(undefined, () => ({
+      data: undefined,
+      isPending: false,
+      error: refused,
+    }));
+    await open(jobs);
+    await press("Choose another time");
+    await chooseOwn("9:00 am");
+    expect(text()).toContain("This time couldn't be checked for everyone on the visit.");
+    await press("Move visit");
+    expect(sent).toEqual([]);
+    await act(async () => (document.querySelector('[role="checkbox"]') as HTMLElement).click());
+    await press("Move visit");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).not.toHaveProperty("onlyIfClear");
+  });
+
+  it("Undo gives back the arrival window the move cleared", async () => {
+    const { jobs, sent } = hooks();
+    let moved: Moved | undefined;
+    await open(
+      jobs,
+      (m) => {
+        moved = m;
+      },
+      { ...VISIT, arrivalWindow: "between 1 and 3" },
+    );
+    await press("9:00 am");
+    await press("Move visit");
+    await act(async () => void (await moved?.undo()));
+    expect(sent.at(-1)).toMatchObject({ starts: VISIT.startsAt, arrivalWindow: "between 1 and 3" });
+  });
+
   it("a time the host could not judge moves only with the tick", async () => {
     const { jobs, sent } = hooks(undefined, (date, check) =>
       check ? { data: { ...answer(date), times: [] }, isPending: false, error: null } : undefined,

@@ -2224,6 +2224,8 @@ function lastMove(
       movedReason: null,
       movedFromStarts: null,
       movedFromEnds: null,
+      // A window given since was for the time it is leaving; Undo gives the old one back.
+      arrivalWindow: null,
     };
   }
   const by = staffOf(ctx);

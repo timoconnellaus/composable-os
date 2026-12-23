@@ -77,6 +77,14 @@ function refusalOf(error: unknown): string {
   return typeof e?.message === "string" && e.message ? e.message : "That did not work. Try again.";
 }
 
+/** The host's rule behind a refusal: its own, or the one a pack tool's refusal carries inside. */
+function ruleOf(error: unknown): string | null {
+  const details = (error as { details?: { rule?: unknown; details?: { rule?: unknown } } } | null)
+    ?.details;
+  const rule = details?.rule ?? details?.details?.rule;
+  return typeof rule === "string" ? rule : null;
+}
+
 /** "Sam", "Sam and Dale", "Sam, Dale and Kit". */
 export function listed(names: readonly string[]): string {
   if (names.length < 2) return names[0] ?? "";
@@ -180,17 +188,22 @@ function MoveSheet({
   // A whole day keeps its hours: the host judges them on the day chosen.
   const wholeDay = useRef(false);
   if (data) wholeDay.current = data.wholeDay === true;
+  else if (judged.data?.wholeDay) wholeDay.current = true;
   const whole = wholeDay.current;
   const checked = whole
-    ? (data?.checked ?? null)
+    ? (data?.checked ?? judged.data?.checked ?? null)
     : own &&
         ownAt &&
         judged.data?.checked &&
         Date.parse(judged.data.checked.starts) === Date.parse(ownAt)
       ? judged.data.checked
       : null;
+  // The host does not judge times for this person (they neither roster nor are on the visit):
+  // said plainly, and moved only with the tick. Any other failure sends nothing.
+  const notTold = ruleOf(judged.error) === "move_times_reader";
+  const failed = Boolean(judged.error) && !notTold;
   // A time of the office's own the host answered for, but could not judge.
-  const unjudged = !whole && own && ownAt !== null && Boolean(judged.data) && !checked;
+  const unjudged = !whole && own && ownAt !== null && !checked && (Boolean(judged.data) || notTold);
 
   const crew = data?.crew ?? [];
   const name = (staffId: string) =>
@@ -257,8 +270,10 @@ function MoveSheet({
     if (!whole && own) {
       // The host has not said what the chosen time goes against: nothing is sent unjudged.
       // The failure is already shown under the time.
-      if (judged.error) return;
-      if (!judged.data) return setMessage("Still checking that time. Try again in a moment.");
+      if (failed) return;
+      if (!judged.data && !notTold) {
+        return setMessage("Still checking that time. Try again in a moment.");
+      }
       if (stands.clash.length) return setMessage("Choose a time when everyone is free");
       if (stands.warnings.length && !anyway) {
         return setMessage("Tick Move anyway, or choose another time");
@@ -501,7 +516,7 @@ function MoveSheet({
                 </SelectContent>
               </Select>
             </Field>
-            {judged.error ? <FieldError>{refusalOf(judged.error)}</FieldError> : warned}
+            {failed ? <FieldError>{refusalOf(judged.error)}</FieldError> : warned}
             {ownTimes.length === 0 && (
               <p className="text-sm text-muted-foreground">{`No times are left on ${long(day)}.`}</p>
             )}

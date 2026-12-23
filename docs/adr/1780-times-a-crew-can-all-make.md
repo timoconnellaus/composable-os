@@ -92,7 +92,9 @@ build it:
   with who moved it; putting the visit back clears it with the rest.
 - **Nothing is sent unjudged.** While the host has not answered for a time the office chose, or
   its answer failed, the sheet sends nothing. A time the host answered for but could not judge
-  is shown as not checked, and moves only with the tick.
+  is shown as not checked, and moves only with the tick. So is a time chosen by someone the
+  host does not judge times for (`move_times_reader`: they schedule, but neither roster nor
+  are on the visit): the plain move the Consequences above describe now takes that tick.
 - **A whole-day visit moves by its day.** It keeps its hours, so the sheet offers days, not
   times, and the host judges each day at those hours (`wholeDay`, with `checked` always given).
   Only someone away counts against it: its hours are the job's, not a person's, and it stays on
