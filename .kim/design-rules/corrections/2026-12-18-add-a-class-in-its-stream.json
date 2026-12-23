@@ -1,0 +1,8 @@
+{
+  "given": "2026-12-18 07:57",
+  "product": "gym",
+  "wrong": "Adding a class meant leaving the stream it belongs to.",
+  "lesson": "Add a class from inside its stream.",
+  "status": "done",
+  "where": "The class mockups and the stream page on main."
+}

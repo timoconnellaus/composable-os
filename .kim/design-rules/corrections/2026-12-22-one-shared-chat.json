@@ -1,0 +1,8 @@
+{
+  "given": "2026-12-22 11:34",
+  "product": "every",
+  "wrong": "Texting was drawn differently from screen to screen, without the history.",
+  "lesson": "Texting is one shared chat part everywhere, with emojis and the full history with that person.",
+  "status": "done",
+  "where": "packages/ui/src/components/message-writer.tsx, used by every product's mockups."
+}

@@ -1,0 +1,8 @@
+{
+  "given": "2026-12-22 12:31",
+  "product": "gym",
+  "wrong": "A program could only count from each person's first day.",
+  "lesson": "A program can start relative to a date as well as each person's first day.",
+  "status": "done",
+  "where": "The online program mockups and the program tools on main."
+}

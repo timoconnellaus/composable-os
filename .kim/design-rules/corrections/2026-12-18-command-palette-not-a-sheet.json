@@ -1,0 +1,8 @@
+{
+  "given": "2026-12-18 08:51",
+  "product": "gym",
+  "wrong": "Adding opened a sheet over the screen.",
+  "lesson": "Adding from a library uses a command palette, not a sheet.",
+  "status": "done",
+  "where": "The class builder mockups and the palette on main."
+}

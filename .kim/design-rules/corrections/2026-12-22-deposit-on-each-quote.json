@@ -1,0 +1,8 @@
+{
+  "given": "2026-12-22 15:43",
+  "product": "tradies",
+  "wrong": "The deposit could only be set as a default.",
+  "lesson": "A default for money, such as a deposit, can be changed on each quote.",
+  "status": "done",
+  "where": "The quote mockups and the host's rule. The screen isn't built yet."
+}

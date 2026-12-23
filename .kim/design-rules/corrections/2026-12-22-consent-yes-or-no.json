@@ -1,0 +1,9 @@
+{
+  "given": "2026-12-22 20:04",
+  "product": "every",
+  "wrong": "Marketing consent was a tick box.",
+  "lesson": "Ask for marketing consent with Yes and No, neither chosen to start with. Never a tick box.",
+  "status": "open",
+  "where": "The Tradies and Gym mockups follow it. The public forms on main still use a tick box (packages/sdk/src/questions.ts, packs/forms).",
+  "lostOnce": true
+}
