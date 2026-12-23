@@ -122,7 +122,19 @@ The owner answered "Yes stop using figcraft" (confirmed by the relay in its own 
   overview; the foot is "Finish session". This also puts back the way to finish a session, which
   PR 1068 had lost.
 - **What the host does not say yet** (why some things differ from the mock-up) is issue #1085.
-- **Before members can install:** the app shell (sign-in by emailed code, tabs, account), the gym
-  app passing its video player and buzz, a build signed under the gym's store accounts, and a run
-  on a real phone. The Tradies session proposes to build the shell once for both; the owner to
-  confirm.
+
+## The app's tabs on the shared shell (2026-12-23, night)
+
+- **Shell:** a tab opens another and Android's back goes back (PR 1086); a screen opened from a tab
+  can take the whole phone (PR 1087).
+- **The gym's four tabs (PR 1088):** Training, Classes, Bookings and Account
+  (`bookings-native-member-app`, `programs-native-training`). It also fixes a booked class looking
+  unbooked while bookings load, and "Save set again" not sending a refused set.
+- **Agreeing before a booking: drawn, not built.** `.kim/mockups/gym/agree-before-booking/`, three
+  pages, on the owner's review list. Until it is agreed and built, a class says what must be agreed
+  to first, and the member agrees in Account, Agreements. When it is built: First name and Last name
+  (the built step has one box), a message at each field, and the last button books the class.
+- **The app's own pieces** (demo video player, buzz) are on a draft in the gym's private repository.
+- **Before members can install:** the owner's yes to the agreements drawing; a platform release with
+  the shell; the gym app moved onto it; a run on a real phone; a build signed under the gym's store
+  accounts.
