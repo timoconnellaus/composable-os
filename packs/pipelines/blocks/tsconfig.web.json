@@ -14,5 +14,10 @@
     "types": [],
     "rootDirs": [".", "../../../blocks"]
   },
-  "include": ["pipelines-board/*.tsx", "pipelines-campaigns/*.tsx", "pipelines-offers/*.tsx", "pipelines-setup/*.tsx"]
+  "include": [
+    "pipelines-board/*.tsx",
+    "pipelines-campaigns/*.tsx",
+    "pipelines-offers/*.tsx",
+    "pipelines-setup/*.tsx"
+  ]
 }

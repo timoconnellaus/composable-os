@@ -3,7 +3,17 @@
 // to record: it marks the job accepted and approves the quoted lines as they accept (`quoted`).
 // What that means for the job's stage is the business's own pipeline, so it is done here, after.
 import { defineAutomation, type ExtensionContext, OpsCallError } from "@composable-os/sdk";
-import { type HostRecord, JOB, num, SERVICE, SITE, STAGE, text, VISIT, VISIT_TYPE } from "./tools.ts";
+import {
+  type HostRecord,
+  JOB,
+  num,
+  SERVICE,
+  SITE,
+  STAGE,
+  text,
+  VISIT,
+  VISIT_TYPE,
+} from "./tools.ts";
 
 const isConflict = (error: unknown) => error instanceof OpsCallError && error.code === "conflict";
 const isRefused = (error: unknown) =>

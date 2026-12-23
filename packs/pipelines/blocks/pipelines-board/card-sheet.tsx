@@ -15,6 +15,7 @@ import {
 } from "@composable-os/pack-pipelines/client";
 import { ArrowLeftIcon } from "lucide-react";
 import { useState } from "react";
+import { OffersByText } from "../pipelines-offers/offers.tsx";
 import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
@@ -30,7 +31,6 @@ import {
 } from "../ui-select/select.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
 import { TimelineEntry } from "../ui-timeline/timeline.tsx";
-import { OffersByText } from "../pipelines-offers/offers.tsx";
 import { PersonTexts } from "../web-conversation/person-texts.tsx";
 
 type Hooks = Pick<

@@ -568,9 +568,16 @@ export async function submitIntake(
     const answered = destinationValues(form.questions, answers, target.intake.fields);
     // A record no answer names is named after its form ("Book a plumber"): an optional question
     // left blank, or no question that maps to its title, never costs the business the answers.
+    // Only a title its intake lists, as the answers are.
     const named = target.titleField;
     const formTitle = form.object.titleField ? form.content[form.object.titleField] : null;
-    if (named && target.fields[named]?.type === "text" && !answered[named] && formTitle) {
+    if (
+      named &&
+      target.intake.fields.includes(named) &&
+      target.fields.find((f) => f.name === named)?.type === "text" &&
+      !answered[named] &&
+      formTitle
+    ) {
       answered[named] = formTitle;
     }
     await createRecord(

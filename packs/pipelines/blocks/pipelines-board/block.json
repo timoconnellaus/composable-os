@@ -23,12 +23,7 @@
     "text.saved.list",
     "text.saved.save"
   ],
-  "files": [
-    "board.tsx",
-    "card-sheet.tsx",
-    "enquiry-sheet.tsx",
-    "LICENSE"
-  ],
+  "files": ["board.tsx", "card-sheet.tsx", "enquiry-sheet.tsx", "LICENSE"],
   "dependsOn": [
     "pipelines-offers",
     "ui-badge",

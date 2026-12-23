@@ -260,3 +260,23 @@ export const jobCards: PipelinesOperations["x.pipelines.cardsAbout"]["output"] =
   ],
   now: at("10:00"),
 };
+
+/** What the customer said about marketing when they booked on the website. */
+export const customerAnswer: PipelinesOperations["contact.offers"]["output"]["items"][number] = {
+  personId: "per_1",
+  answer: "yes",
+  how: "form",
+  from: "A form",
+  at: at("08:20"),
+  wording: "Can we text you about offers and service reminders?",
+  stopped: false,
+};
+
+/** A trades business's words on the Pipelines pack's parts. */
+export const tradeWords = {
+  "pipelines.offers": "marketing",
+  "pipelines.offersQuestion": "Can we text you about offers and service reminders?",
+  "pipelines.yes": "Yes",
+  "pipelines.no": "No",
+  "pipelines.person": "customer",
+};

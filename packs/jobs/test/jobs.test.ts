@@ -1354,3 +1354,53 @@ describe("work that is due again (test host)", () => {
     }
   });
 });
+
+describe("a booking from the website", () => {
+  const booked = (sites: Rows[string] = [], job: Record<string, unknown> = {}): Rows => ({
+    [JOB]: [
+      {
+        id: "job_1",
+        title: "Book a plumber",
+        customer: "per_1",
+        source: "website",
+        addressGiven: " 4 Sample Rd, Newtown ",
+        ...job,
+      },
+    ],
+    [SITE]: sites,
+  });
+  const made = async (seed: Rows) => {
+    const { host } = hostWith(seed);
+    const run = await host.runAutomation("bookingSite", {
+      record: { object: JOB, id: "job_1" },
+    });
+    expect(run.error).toBeNull();
+    expect(run.undeclared).toEqual([]);
+    return { host, value: run.value };
+  };
+
+  it("makes the job's site from the address typed", async () => {
+    const { host, value } = await made(booked());
+    expect(value).toEqual({ made: true });
+    const [site] = rowsOf(host, SITE) as Record<string, unknown>[];
+    expect(site).toMatchObject({ line1: "4 Sample Rd, Newtown", customer: "per_1" });
+    expect(rowOf(host, JOB, "job_1").site).toBe(site?.id);
+  });
+
+  it("uses the site this customer already has there, and nobody else's", async () => {
+    const own = { id: "site_1", name: "Home", line1: "4 sample rd, newtown", customer: "per_1" };
+    const known = await made(booked([own]));
+    expect(known.value).toEqual({ made: false });
+    expect(rowOf(known.host, JOB, "job_1").site).toBe("site_1");
+    const other = await made(booked([{ ...own, customer: "per_2" }]));
+    expect(other.value).toEqual({ made: true });
+    expect(rowOf(other.host, JOB, "job_1").site).not.toBe("site_1");
+  });
+
+  it("leaves a site the office chose, and a booking with no address", async () => {
+    const chosen = await made(booked([], { site: "site_9" }));
+    expect(rowOf(chosen.host, JOB, "job_1").site).toBe("site_9");
+    const none = await made(booked([], { addressGiven: null }));
+    expect(rowsOf(none.host, SITE)).toEqual([]);
+  });
+});

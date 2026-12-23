@@ -917,6 +917,29 @@ describe("a destination (criterion 12)", () => {
     );
     expect(enquiry).toMatchObject({ subject: "Kids' classes", source: "website" });
   });
+
+  it("names the record after the form where no answer names it", async () => {
+    const mapped = questions();
+    mapped.items.push({
+      kind: "text",
+      key: "about",
+      label: "About",
+      map: { to: "destination", field: "subject" },
+    });
+    const form = await makeForm({
+      title: "Book a trial",
+      questions: mapped,
+      destination: ENQUIRY,
+    });
+    const email = `${unique("lead")}@example.com`;
+    expect((await send(PUBLIC, form, { email })).ok).toBe(true);
+    const person = await personByEmail(email);
+    const enquiry = await rawSql.first<Record<string, unknown>>(
+      `SELECT * FROM x_${EXT}_enquiry WHERE person = ?`,
+      person?.id,
+    );
+    expect(enquiry).toMatchObject({ subject: "Book a trial", source: "website" });
+  });
 });
 
 describe("staff entering answers through their tool", () => {
