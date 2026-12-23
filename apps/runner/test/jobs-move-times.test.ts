@@ -331,6 +331,18 @@ describe("the times a visit can move to", () => {
     // Someone who is not on the visit does not find it.
     const outsider = await crewMember("Oskar Example");
     expect(await refused(mine(at(DAY1, "11:00"), outsider))).toBe("not_found");
+    // The business's own travel gap holds for a tradie: with 90 minutes, an hour after Sam's
+    // other visit is too close, and moveTimes no longer offers it.
+    const gap = (minutes: number | null) =>
+      run(
+        "extensionSettings.update",
+        { extension: "jobs", values: { travelGapMinutes: minutes } },
+        admin,
+      );
+    await gap(90);
+    expect(starts(await times(DAY1, sam))).not.toContain("11:00");
+    expect(await why(mine(at(DAY1, "11:00")))).toBe("move_not_offered");
+    await gap(null);
     // A time moveTimes offers: the visit moves, its length kept, and says who moved it.
     const offered = starts(await times(DAY1, sam));
     expect(offered).toContain("11:00");

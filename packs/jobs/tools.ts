@@ -1611,16 +1611,13 @@ interface Busy {
   address: string | null;
 }
 
-/** The time kept clear either side of a visit at another site (Jobs settings), in milliseconds. */
+/**
+ * The time kept clear either side of a visit at another site (Jobs settings), in milliseconds.
+ * A crew account's tools read it too (ADR 1840): the business's gap holds for a tradie's move.
+ */
 async function travelGapOf(ctx: ExtensionContext): Promise<number> {
-  try {
-    const minutes = num((await settingsOf(ctx)).travelGapMinutes);
-    return (minutes ?? 30) * 60_000;
-  } catch (error) {
-    // A crew account does not read settings: the default stands for it.
-    if (error instanceof OpsCallError && error.code === "forbidden") return 30 * 60_000;
-    throw error;
-  }
+  const minutes = num((await settingsOf(ctx)).travelGapMinutes);
+  return (minutes ?? 30) * 60_000;
 }
 
 /**
@@ -2109,6 +2106,12 @@ export const moveMyVisit = defineTool({
     }
     const was = Date.parse(String(visit.values.starts));
     const length = Date.parse(String(visit.values.ends)) - was;
+    // A visit whose time has come is the office's to sort out, marked or not.
+    if (!(was > Date.now())) {
+      throw new OpsCallError("conflict", "Only a visit that has not started can be moved", {
+        rule: "visit_not_booked",
+      });
+    }
     if (visit.values.wholeDay === true || !(length > 0) || length > 16 * 3_600_000) {
       throw new OpsCallError("conflict", "The office moves a visit booked for whole days", {
         rule: "whole_day",
@@ -2136,14 +2139,9 @@ export const moveMyVisit = defineTool({
     }
     const job = await get(ctx, JOB, String(visit.values.job));
     const gap = await travelGapOf(ctx);
-    const fit = await fitOf(
-      ctx,
-      visit.id,
-      at("00:00"),
-      Date.parse(instantOn(dateAfter(date, 1), "00:00", zone)),
-      [{ starts, ends }],
-    );
-    if (!fit) {
+    // Everything the crew has on from a gap before to a gap after, whichever day it falls on.
+    const fit = await fitOf(ctx, visit.id, starts - gap, ends + gap, [{ starts, ends }]);
+    if (!fit || fit.truncated) {
       throw new OpsCallError("conflict", "That time could not be checked for the visit's crew", {
         rule: "move_not_checked",
       });
@@ -2159,21 +2157,36 @@ export const moveMyVisit = defineTool({
     ) {
       throw notOffered("That time does not work for everyone on the visit");
     }
-    const moved = await ctx.ops.call<HostRecord>("record.update", {
-      object: VISIT,
-      id: visit.id,
-      values: {
-        starts: new Date(starts).toISOString(),
-        ends: new Date(ends).toISOString(),
-        ...lastMove(
-          ctx,
-          visit,
-          "phone",
-          new Date(starts).toISOString(),
-          new Date(ends).toISOString(),
-        ),
-      },
-    });
+    let moved: HostRecord;
+    try {
+      moved = await ctx.ops.call<HostRecord>("record.update", {
+        object: VISIT,
+        id: visit.id,
+        // Still booked when the write lands: a visit someone has just set off for stays put.
+        while: "booked",
+        values: {
+          starts: new Date(starts).toISOString(),
+          ends: new Date(ends).toISOString(),
+          ...lastMove(
+            ctx,
+            visit,
+            "phone",
+            new Date(starts).toISOString(),
+            new Date(ends).toISOString(),
+          ),
+        },
+      });
+    } catch (error) {
+      if (!(error instanceof OpsCallError) || error.code !== "conflict") throw error;
+      const details = (error.details ?? {}) as { reason?: unknown; rule?: unknown };
+      if (details.reason === "not_in_position") {
+        throw new OpsCallError("conflict", "Only a visit that has not started can be moved", {
+          rule: "visit_not_booked",
+        });
+      }
+      // Someone was booked elsewhere since the check: said without who, or what they are on.
+      throw notOffered("That time does not work for everyone on the visit");
+    }
     return {
       visitId: moved.id,
       starts: text(moved.values.starts),

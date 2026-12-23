@@ -135,7 +135,13 @@ const inTool = async (run: Run) =>
           actor: "extension",
           extension: {
             id: run.extension ?? ext,
-            permissions: { read: [], write: [], operations: [], modules: ["ops"] },
+            // Every caller may write the object, so a refusal here is the limit's own.
+            permissions: {
+              read: [PLACE],
+              write: [PLACE],
+              operations: ["extensionSettings.list"],
+              modules: ["ops"],
+            },
             tool: {
               name: run.tool ?? MOVE,
               humanOnly: run.humanOnly ?? true,
@@ -239,9 +245,9 @@ describe("every other way stays refused", () => {
       { actor: "automation" },
     ];
     for (const run of runs) {
-      await expect(update(run, mine, moved(3)), JSON.stringify(run)).rejects.toMatchObject({
-        code: "forbidden",
-      });
+      await expect(update(run, mine, moved(3)), JSON.stringify(run)).rejects.toMatchObject(
+        run.extension ? { code: "forbidden" } : refusedAs,
+      );
     }
   });
 
@@ -249,6 +255,24 @@ describe("every other way stays refused", () => {
     await expect(
       invokeByName("record.update", { object: PLACE, id: mine, values: moved(3) }, context(crew)),
     ).rejects.toMatchObject({ code: "forbidden" });
+  });
+});
+
+describe("the pack's own settings", () => {
+  const settings = async (run: Run, extension: string) =>
+    invokeByName("extensionSettings.list", { extension }, await inTool(run));
+
+  it("are read by the pack's own tool, and by nothing else under the limit", async () => {
+    await expect(settings(THE_TOOL, ext)).resolves.toMatchObject({ items: expect.any(Array) });
+    for (const [run, asked] of [
+      [{ tool: null }, ext],
+      [THE_TOOL, "jobs"],
+      [{ extension: "elsewhere" }, ext],
+    ] as [Run, string][]) {
+      await expect(settings(run, asked), JSON.stringify([run, asked])).rejects.toMatchObject({
+        code: "forbidden",
+      });
+    }
   });
 });
 

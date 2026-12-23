@@ -276,6 +276,12 @@ describe("the times a visit can move to", () => {
       movedBy: "usr_sam",
       movedFromStarts: at("11:00"),
     });
+    // A visit whose time has come stays where it is, marked or not.
+    vi.setSystemTime(new Date(at("13:30")));
+    await expect(mine(at("16:00"))).rejects.toMatchObject({
+      details: { rule: "visit_not_booked" },
+    });
+    vi.setSystemTime(new Date("2031-06-01T08:00:00.000Z"));
     // A visit already started stays where it is.
     host.records.get(VISIT)?.set("vis_1", {
       ...(host.records.get(VISIT)?.get("vis_1") as Record<string, unknown>),

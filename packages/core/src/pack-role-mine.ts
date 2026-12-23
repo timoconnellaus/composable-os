@@ -421,6 +421,15 @@ export async function holdRoleMine(
     if (!(await reachable(db, limit, object, id, now))) throw new NotFoundError(object, id);
     return;
   }
+  // A pack's own tool reads its own pack's settings (the travel gap a tradie's move must keep,
+  // ADR 1840): the values go to the tool's code, which answers only what its output declares.
+  if (
+    operation === "extensionSettings.list" &&
+    caller?.tool &&
+    (input as { extension?: unknown } | null)?.extension === caller.id
+  ) {
+    return;
+  }
   // Fail closed: under the limit, only the record operations it checks, a tool (its own calls are
   // held in turn), and the account's own core operations run. Anything else, whatever key its
   // input names a record by (`links`, `refs`, a batch, a count), is refused.

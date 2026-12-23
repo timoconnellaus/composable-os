@@ -37,8 +37,6 @@ is ADR 1780.
 - Someone who schedules but does not roster, and is not on the visit, gets no times and no
   cautions: the host tells usual hours and leave only to a rosterer. Either scheduling comes
   with rostering in Tradies, or the read is opened to whoever may move the visit.
-- A tradie is offered times by the 30 minute gap even where the business chose another, since
-  a crew account does not read Jobs' settings. To fix with the tradie's own move (piece 8).
 - A tradie sees when the others on a shared visit are booked, from yesterday to 21 days ahead,
   as the drawing shows. Times only: no site or customer of a visit they are not on.
 - A shift Jobs cannot place (another pack's, or a visit the caller does not read) is treated as

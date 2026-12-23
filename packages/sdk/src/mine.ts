@@ -224,10 +224,12 @@ export function checkRoleMine(
       const staffed = through.staffed;
       const link = staffed?.timesFrom ? fieldOf(through, staffed.timesFrom) : undefined;
       const times = [spec.within?.from, spec.within?.to].filter((n): n is string => !!n);
+      // The record moved is the one the reach leads to by that same link, and no other.
       const followed =
-        spec.through === object ||
+        (spec.through === object && !spec.path) ||
         (link?.to === object &&
           !!staffed &&
+          spec.path === staffed.timesFrom &&
           times.every((n) => n === staffed.starts || n === staffed.ends));
       if (!spec.within || !followed) {
         contract(

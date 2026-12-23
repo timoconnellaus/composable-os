@@ -53,6 +53,17 @@ a person's act, and on the record.
    `movedVia: phone`). A tradie's move back to the earlier time is recorded as a move too; only
    the office's Undo clears the record.
 
+5. **A pack's own tool reads its own pack's settings under the limit.** `extensionSettings.list`
+   naming the calling pack passes when a tool of that pack makes the call; nothing else about
+   settings does. The values go to the tool's code, not the account. Jobs needs it so a tradie's
+   move, and the times a tradie is offered, keep the business's own travel gap (ADR 1780) and
+   not the 30 minutes it starts at.
+6. **What the tool holds besides.** A visit whose time has come is not moved, marked or not. The
+   write lands only while the visit is still booked (`record.update { while }`, ADR 0865), so a
+   visit someone has just set off for stays put. A crew member booked elsewhere between the
+   check and the write is still refused by the host's own rule against two places at once, and
+   the tool answers that as `move_not_offered`, without who or what.
+
 ## Consequences
 
 - A holder can move a record's window only forward of now and inside `aheadDays`, so the days
@@ -63,6 +74,21 @@ a person's act, and on the record.
 - The rule trusts the named tool's code as it trusts every tool that writes a read-only field.
   A pack that names a tool here has that tool reviewed as a rule of the host would be.
 - Whole-day bookings and visits already started are not moved from the phone.
+- The visit keeps its latest move only. A second move replaces the first on the visit; each
+  write is in the audit log.
+- Two moves at once: the last one written stands. If the office moves or lengthens a visit while
+  a tradie's move is being checked, the tradie's write can land on top with the earlier length.
+  Usual hours, leave and the travel gap are judged at the check and not again at the write; only
+  two places at once is held by the database. Accepted for now: the office sees who moved it.
+- The contract check requires the reach's path to be the link the times follow, so a declaration
+  cannot move a record other than the one the holder's place follows.
+
+## Review
+
+A separate security review (2026-12-24) found no way around the rule, and these, fixed before
+merge: the tradie's move used a fixed 30 minute gap (decision 5), a booked visit whose time had
+passed could be moved, the booked check could be raced (decision 6), and the contract check did
+not tie the path to the link.
 
 ## Tests
 
