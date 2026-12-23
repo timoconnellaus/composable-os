@@ -18,6 +18,7 @@ import { cn } from "@composable-os/ui/lib/utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { RefreshCwIcon, SparklesIcon } from "lucide-react";
 import { useEffect } from "react";
+import { useAiOn } from "#/lib/ai";
 import { formatDateTime } from "#/lib/format";
 import { callOp } from "#/lib/operations";
 import { errorMessage, opKey, useOp } from "#/lib/query";
@@ -206,6 +207,7 @@ export function RecordSummaryCard({
   object: "person" | "organisation" | "deals.deal";
   id: string;
 }) {
+  if (!useAiOn()) return null;
   return (
     <Card className="gap-3 py-4" data-testid="record-summary">
       <CardHeader className="px-4">

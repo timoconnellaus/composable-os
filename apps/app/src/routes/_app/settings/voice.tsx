@@ -35,10 +35,12 @@ import {
 } from "#/components/assistant/voice";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
+import { onlyWithAi } from "#/lib/ai";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/voice")({
   staticData: { pageWidth: "narrow" },
+  beforeLoad: onlyWithAi,
   component: VoiceSettingsPage,
 });
 

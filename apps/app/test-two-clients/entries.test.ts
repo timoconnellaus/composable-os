@@ -33,6 +33,8 @@ import {
 } from "@composable-os/db/testing/two-clients";
 import { asD1 } from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { type AssistantHub, createAssistantHub } from "../src/server/assistant/hub.ts";
+import { type BuilderHub, createBuilderHub } from "../src/server/build/hub.ts";
 import { type AppParts, hostFetch } from "../src/server/entry.ts";
 import { createAppHandler } from "../src/server/mcp/handler.ts";
 import { requestEnv } from "../src/server/request-env.ts";
@@ -627,6 +629,24 @@ describe("the worker's scopes (stage 68 step 8, criterion 8)", () => {
     const own = await scopeEnvironment(host as unknown as Env, a.id);
     expect(own && jobScopeOf(own)).toBe(a.id);
     expect(own?.DB).toBe(served.find((s) => s.scope === a.id)?.env.DB);
+  });
+
+  it("answer what outlives its request with the client's environment of now, and no other's (ADR 1800)", async () => {
+    // Wired as src/node/host.ts does: the hubs a client's environment carries read it.
+    const current = (scope: string) => scopeEnvironment(withHubs, scope);
+    const withHubs = {
+      ...(host as object),
+      ASSISTANT: createAssistantHub({ current }),
+      BUILDER: createBuilderHub({ current }),
+    } as unknown as Env;
+    const found = await environmentFor(withHubs, a.id);
+    if (!found.served) throw new Error("client A is not served");
+    const hubs = found.env as unknown as { ASSISTANT: AssistantHub; BUILDER: BuilderHub };
+    for (const hub of [hubs.ASSISTANT, hubs.BUILDER]) {
+      const now = await hub.current?.(jobScopeOf(found.env));
+      expect(now && jobScopeOf(now)).toBe(a.id);
+      expect(() => hub.current?.(b.id)).toThrow(/own client's scope/);
+    }
   });
 });
 

@@ -62,10 +62,12 @@ import { toast } from "sonner";
 import { PageLayout } from "#/components/layout/page-layout";
 import { CacheSection } from "#/components/settings/cache-section";
 import { JudgeSection } from "#/components/settings/judge-section";
+import { onlyWithAi } from "#/lib/ai";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/ai")({
   staticData: { pageWidth: "narrow" },
+  beforeLoad: onlyWithAi,
   component: AiSettingsPage,
 });
 

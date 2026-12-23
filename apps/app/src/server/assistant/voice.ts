@@ -14,6 +14,8 @@ import {
 import { fakeSpeechProviders } from "@composable-os/agent-voice/fake";
 import {
   type ActingUser,
+  type AiSwitchEnv,
+  aiOff,
   invokeByName,
   type ModelRunner,
   PROVIDER_INFO,
@@ -25,7 +27,7 @@ import type { CrmDb } from "@composable-os/db";
 import { aiContextFor } from "../ai.ts";
 import type { OperationsEnv } from "../operations.ts";
 
-export interface VoiceEnv {
+export interface VoiceEnv extends AiSwitchEnv {
   AI_KEY_ASSEMBLYAI?: string;
   AI_FAKE_VOICE?: string;
 }
@@ -35,7 +37,7 @@ const PREVIEW_TEXT = "Hi, this is how I sound. Let me know what you need.";
 /** The stand-ins are one set per isolate, so a test can reach what they heard. */
 let fakes: ReturnType<typeof fakeSpeechProviders> | null = null;
 
-/** The deployment's speech providers, or null when voice is off. */
+/** The deployment's speech providers, or null when voice, or AI, is off (COS_AI). */
 export function speechProviders(
   env: VoiceEnv,
   models: { transcribe: string; speak: string } = {
@@ -43,6 +45,7 @@ export function speechProviders(
     speak: "assemblyai-tts-1",
   },
 ): SpeechProviders | null {
+  if (aiOff(env)) return null;
   if (env.AI_FAKE_VOICE === "true") {
     fakes ??= fakeSpeechProviders();
     return fakes;
