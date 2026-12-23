@@ -138520,7 +138520,7 @@
                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
               }
             ],
-            "description": "When the picture was taken, if the phone knows; within the last 30 days"
+            "description": "When the picture was taken, if the phone knows; within the last 30 days. Without it, or with a time outside that, the photo keeps the time it was sent and says so"
           },
           "requestId": {
             "type": "string",
@@ -142728,6 +142728,10 @@
                     "null"
                   ]
                 },
+                "sent": {
+                  "type": "boolean",
+                  "description": "takenAt is when it was sent: the picture did not say when it was taken"
+                },
                 "takenByName": {
                   "type": [
                     "string",
@@ -142743,6 +142747,7 @@
                 "id",
                 "visitId",
                 "takenAt",
+                "sent",
                 "takenByName",
                 "mine"
               ],

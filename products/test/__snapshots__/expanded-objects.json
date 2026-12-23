@@ -8609,6 +8609,21 @@
         "readOnly": true,
         "type": "datetime"
       },
+      "timeIs": {
+        "label": "Time is",
+        "options": [
+          {
+            "label": "When it was taken",
+            "value": "taken"
+          },
+          {
+            "label": "When it was sent",
+            "value": "sent"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
       "state": {
         "default": "kept",
         "label": "State",

@@ -53,7 +53,9 @@ roster as everyone's shifts.
   **material** or **labour** line, with a quantity, unit, unit price, cost and tax code. Draft,
   approved, billed or void. A line on an invoice names it (**invoice**, set by the host).
 - **Photo** (`jobs.photo`): a picture taken on a visit, kept on the visit's job: who took it and
-  when, and the picture as a record file (ADR 0834). Kept, or removed by the person who took it,
+  when, and the picture as a record file (ADR 0834). A picture chosen from the phone that does
+  not say when it was taken keeps the time it was sent (`timeIs`: `sent`), and the phone shows
+  that time as "Sent". Kept, or removed by the person who took it,
   which deletes the picture.
 - **Variation** (`jobs.variation`): a change to agreed work (why, who asked, its lines), proposed,
   then approved, declined or withdrawn.
@@ -192,7 +194,8 @@ roster as everyone's shifts.
    usual length) and crew; `assignCrew` and `removeCrew` change the crew; `moveVisit` moves it all;
    `cancelVisit` cancels it. `moveTimes` gives the times on a day a visit can move to: its whole
    crew free, inside their usual hours, nobody away, and the travel gap (the setting
-   `travelGapMinutes`, 30 to start) clear either side of a visit at another site. `moveVisit`
+   `travelGapMinutes`, 30 to start) clear either side of a visit at another site, a visit just
+   over midnight on the day before or after included. `moveVisit`
    says what a move goes against, and with `onlyIfClear` refuses it instead. `moveMyVisit` is a
    tradie's own move of a visit they are on, only to an offered time. A moved visit keeps
    its last move, written with the move: who moved it, when, and when it was to start and end. Put

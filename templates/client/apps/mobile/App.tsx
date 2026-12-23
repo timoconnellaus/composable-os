@@ -1,20 +1,19 @@
 // The mobile app: sign-in, then two tabs, a public Home and the signed-in Account, which is My
 // account's native shell with its sections (src/account.tsx; the blocks are in src/blocks/, copied
 // by cos create). Calls go through React Query over the typed client; the host is src/host.ts.
+//
+// The phone's own bars: every screen starts under the status bar and ends above the home bar or
+// Android's navigation bar (react-native-safe-area-context: React Native's own SafeAreaView does
+// nothing on Android, where an app draws edge to edge). An app on the shared shell (the
+// native-app block) passes the same insets on: `<AppShell top={insets.top} inset={insets.bottom}>`.
 import { invalidateFromMeta } from "@composable-os/client";
 import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import { useEffect, useMemo, useState } from "react";
-import {
-  Button as NativeButton,
-  SafeAreaView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Button as NativeButton, StatusBar, StyleSheet, Text, TextInput, View } from "react-native";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { AccountTab } from "./src/account.tsx";
-import { theme } from "./src/blocks/native-base/theme.ts";
+import { isDark, theme } from "./src/blocks/native-base/theme.ts";
 import { hostSession } from "./src/host.ts";
 import { secureRandom } from "./src/secure-random.ts";
 import { secureStore } from "./src/secure-store.ts";
@@ -33,6 +32,16 @@ function makeQueryClient(): QueryClient {
 }
 
 export default function App() {
+  return (
+    <SafeAreaProvider>
+      {/* The phone's clock and battery, in the colour that reads on the app's background. */}
+      <StatusBar barStyle={isDark(theme.color.background) ? "light-content" : "dark-content"} />
+      <Signed />
+    </SafeAreaProvider>
+  );
+}
+
+function Signed() {
   const session = useMemo(
     () =>
       hostSession({
@@ -121,7 +130,7 @@ function SimpleInput(props: { label: string; value: string; onChange: (v: string
 }
 
 const styles = StyleSheet.create({
-  app: { flex: 1 },
+  app: { flex: 1, backgroundColor: theme.color.background },
   body: { flex: 1, padding: 16, gap: 12 },
   title: { fontFamily: theme.font.family, fontSize: 24, fontWeight: "600" },
   input: {
@@ -131,5 +140,5 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 10,
   },
-  tabs: { flexDirection: "row", justifyContent: "space-around", paddingBottom: 16 },
+  tabs: { flexDirection: "row", justifyContent: "space-around", paddingBottom: 8 },
 });

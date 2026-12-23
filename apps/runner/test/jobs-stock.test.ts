@@ -331,11 +331,24 @@ describe("a tradie with a van, a job and a stocktake", () => {
     const photos = async () =>
       (
         await run<{
-          photos: { id: string; visitId: string; mine: boolean; takenByName: string }[];
+          photos: {
+            id: string;
+            visitId: string;
+            mine: boolean;
+            takenByName: string;
+            sent: boolean;
+          }[];
         }>("x.jobs.myJob", { jobId: job.jobId }, tradie)
       ).photos;
     expect(await photos()).toEqual([
-      expect.objectContaining({ id: photo.photoId, visitId, mine: true, takenByName: tradie.name }),
+      // No time came with it, so the photo says its time is when it was sent.
+      expect.objectContaining({
+        id: photo.photoId,
+        visitId,
+        mine: true,
+        takenByName: tradie.name,
+        sent: true,
+      }),
     ]);
     // The office reads the picture with the job; the tradie's role does not read it back.
     expect(
