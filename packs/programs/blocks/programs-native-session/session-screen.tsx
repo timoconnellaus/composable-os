@@ -10,7 +10,9 @@
 // (`useSessionLog`): in order, retried when it fails, flushed when the app goes to the background
 // and when the screen is left, and it says when something could not be saved. The app gives the
 // buzz at the end of a rest (`onRestDone`, for example `expo-haptics`), so this block needs no
-// device package. It holds no rules: targets, whose session it is and what may be logged are the
+// device package. The rest and a timed set are kept as times of the day with the session's log
+// (`Running`): they are right after the phone was locked or the app was in the background, and
+// they are still there when the session is left and opened again. It holds no rules: targets, whose session it is and what may be logged are the
 // host's, and a set it refuses is shown with its reason.
 import { plural } from "@composable-os/client";
 import {
@@ -19,6 +21,7 @@ import {
   describeSets,
   exerciseKey,
   formatDay,
+  holdSeconds,
   type Item,
   type LogState,
   levelExercises,
@@ -27,7 +30,10 @@ import {
   notTicked,
   type ProgramsHooks,
   progressOf,
+  type Running,
   restAfter,
+  restAt,
+  restLeft,
   type Session,
   type SessionExercise,
   type SetTarget,
@@ -199,8 +205,11 @@ export function SessionScreen({
   const mark = programs.useMarkSession();
   const [at, setAt] = useState<At>({ on: "session" });
   const [now, setNow] = useState(Date.now());
-  const [restUntil, setRestUntil] = useState<number | null>(null);
-  const [clock, setClock] = useState<{ setNumber: number; from: number } | null>(null);
+  const running = log.getRunning();
+  const { restUntil, hold: clock } = running;
+  const setRestUntil = (until: number | null) =>
+    log.setRunning({ ...log.getRunning(), restUntil: until });
+  const setClock = (hold: Running["hold"]) => log.setRunning({ ...log.getRunning(), hold });
   const [finished, setFinished] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const [startedAt] = useState(Date.now());
@@ -210,26 +219,43 @@ export function SessionScreen({
   useEffect(() => {
     const sub = AppState.addEventListener("change", (next) => {
       if (next !== "active") void log.flush();
+      // Back in front: the clocks are read again at once, not at the next tick.
+      else setNow(Date.now());
     });
     return () => {
       sub.remove();
       void log.flush();
     };
   }, [log]);
-  // One clock for the rest and a timed set, from timestamps, so a pause in the background
-  // does not drift.
+  // A timed set under way when the session is opened again: straight to its exercise.
+  const loaded = detail.data;
+  const isLoaded = Boolean(loaded);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the session arrives
+  useEffect(() => {
+    const held = log.getRunning().hold;
+    if (!loaded || !held) return;
+    const plan = loaded.session.plan as unknown as Session | null;
+    const step = stepsOf(plan, log.getState()).findIndex(
+      (s) => s.item === held.item && s.exercise === held.exercise,
+    );
+    if (step >= 0) setAt({ on: "exercise", step });
+  }, [isLoaded, log]);
+  // One clock for the rest and a timed set, from times of the day, so the phone locking or the
+  // app going to the background does not stop or slow them.
   const ticking = restUntil !== null || clock !== null;
   useEffect(() => {
     if (!ticking) return undefined;
     const timer = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(timer);
   }, [ticking]);
+  // The rest is over: the buzz when the person watched it end, none when it ended while the
+  // phone was locked or the session was left.
+  const rest = restAt(running, now);
   useEffect(() => {
-    if (restUntil !== null && now >= restUntil) {
-      setRestUntil(null);
-      onRestDone?.();
-    }
-  }, [now, restUntil, onRestDone]);
+    if (rest !== "ended" && rest !== "missed") return;
+    log.setRunning({ ...log.getRunning(), restUntil: null });
+    if (rest === "ended") onRestDone?.();
+  }, [rest, log, onRestDone]);
 
   if (detail.isPending)
     return (
@@ -362,13 +388,13 @@ export function SessionScreen({
   }
 
   if (step.targets.every(timed)) {
-    const running = clock !== null;
+    const held = clock !== null && clock.item === step.item && clock.exercise === step.exercise;
     const doing = nextSet ?? rows[rows.length - 1];
-    if (running && doing)
+    if (held && clock && doing)
       return (
         <TimedRunningView
           exerciseName={nameOf(step.exercise)}
-          text={clockText(secondsBetween(clock.from, now))}
+          text={clockText(holdSeconds(running, now) ?? 0)}
           n={clock.setNumber}
           total={rows.length}
           seconds={lengthOf(doing.target)}
@@ -384,24 +410,23 @@ export function SessionScreen({
       );
     return (
       <TimedView
-        {...timedProps(
-          rows,
-          nameOf(step.exercise),
-          exercise,
-          restUntil === null ? null : secondsBetween(now, restUntil),
-          {
-            onBack: toSession,
-            onStart:
-              doing && !doing.row.done
-                ? () => {
-                    setRestUntil(null);
-                    setClock({ setNumber: doing.setNumber, from: Date.now() });
-                    setNow(Date.now());
-                  }
-                : onNext,
-            onCancel: () => setRestUntil(null),
-          },
-        )}
+        {...timedProps(rows, nameOf(step.exercise), exercise, restLeft(running, now), {
+          onBack: toSession,
+          onStart:
+            doing && !doing.row.done
+              ? () => {
+                  setRestUntil(null);
+                  setClock({
+                    item: step.item,
+                    exercise: step.exercise,
+                    setNumber: doing.setNumber,
+                    from: Date.now(),
+                  });
+                  setNow(Date.now());
+                }
+              : onNext,
+          onCancel: () => setRestUntil(null),
+        })}
         sessionLine={sessionLine}
       />
     );
@@ -417,7 +442,7 @@ export function SessionScreen({
     exerciseName: nameOf(step.exercise),
     exerciseName2: following ? nameOf(following.exercise) : "",
     line: said ?? setsDone,
-    text: restUntil === null ? "" : clockText(secondsBetween(now, restUntil)),
+    text: restUntil === null ? "" : clockText(restLeft(running, now) ?? 0),
     n: (refused ?? nextSet)?.setNumber ?? rows.length,
     total: rows.length,
     count: waiting,

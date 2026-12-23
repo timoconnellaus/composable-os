@@ -5,14 +5,18 @@ import {
   createSessionLog,
   emptyLog,
   exerciseDone,
+  holdSeconds,
   type LogAction,
   type LogExercise,
   type LogState,
   logExercisesOf,
   logReducer,
+  nothingRunning,
   notTicked,
   progressOf,
   restAfter,
+  restAt,
+  restLeft,
   retryable,
   type SaveOp,
   saveFor,
@@ -483,5 +487,51 @@ describe("what a screen shows", () => {
     expect(notTickedText(s, (id) => (id === "rec_squat" ? "Back squat" : "Plank"))).toBe(
       "A1 Back squat: sets 2 and 3; B1 Plank: set 2",
     );
+  });
+});
+
+describe("the rest and a timed set keep time while the phone is locked", () => {
+  const start = Date.UTC(2026, 11, 23, 3, 0, 0);
+  const resting = { ...nothingRunning, restUntil: start + 90_000 };
+  const holding = {
+    ...nothingRunning,
+    hold: { item: "B2", exercise: "rec_lsit", setNumber: 2, from: start },
+  };
+
+  it("counts the rest from the time it ends, however long the app was in the background", () => {
+    expect(restLeft(resting, start)).toBe(90);
+    // No tick ran for a minute (the phone was locked): the rest is where it should be.
+    expect(restLeft(resting, start + 60_000)).toBe(30);
+    expect(restAt(resting, start + 60_000)).toBe("counting");
+  });
+
+  it("buzzes for a rest the person watched end, and not for one that ended while locked", () => {
+    expect(restAt(resting, start + 90_000)).toBe("ended");
+    expect(restAt(resting, start + 91_500)).toBe("ended");
+    expect(restAt(resting, start + 5 * 60_000)).toBe("missed");
+    expect(restLeft(resting, start + 5 * 60_000)).toBeNull();
+    expect(restAt(nothingRunning, start)).toBe("none");
+  });
+
+  it("counts a timed set from when it started", () => {
+    expect(holdSeconds(holding, start + 12_400)).toBe(12);
+    expect(holdSeconds(holding, start + 45_000)).toBe(45);
+    expect(holdSeconds(nothingRunning, start)).toBeNull();
+  });
+
+  it("keeps them with the session's log, which outlives the screen", () => {
+    const log = createSessionLog({ send: async () => undefined });
+    let heard = 0;
+    const stop = log.subscribe(() => {
+      heard += 1;
+    });
+    expect(log.getRunning()).toEqual(nothingRunning);
+    log.setRunning(holding);
+    log.setRunning(holding);
+    expect(heard).toBe(1);
+    // The screen is left and opened again: the same log, the hold still under way.
+    stop();
+    expect(log.getRunning().hold).toEqual(holding.hold);
+    expect(holdSeconds(log.getRunning(), start + 30_000)).toBe(30);
   });
 });
