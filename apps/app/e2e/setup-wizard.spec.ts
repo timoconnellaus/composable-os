@@ -27,6 +27,10 @@ test("an admin sets up the CRM end to end", { tag: "@phone" }, async ({ page }) 
 
   // Step 2: the organisation.
   await expect(page.getByTestId("setup-step-organisation")).toBeVisible();
+  // Pressed with no name, it stays and says so at the field (ADR 1317).
+  await page.getByLabel("Organisation name").fill("");
+  await page.getByTestId("setup-next").click();
+  await expect(page.getByText("Add your organisation's name")).toBeVisible();
   await page.getByLabel("Organisation name").fill(orgName);
   await page.getByTestId("setup-next").click();
 

@@ -96,6 +96,8 @@ export const WORDS: Record<string, string> = {
   "gym.programs.give": "Give to a person",
   "gym.programs.give.person": "Person",
   "gym.programs.give.personNeeded": "Choose a person",
+  "gym.programs.nameNeeded": "Add a name",
+  "gym.classBuilder.replacementNeeded": "Choose the phase that replaces it",
   "gym.programs.online.setup": "Program set-up",
   "gym.programs.online": "Online",
   "gym.programs.online.new": "New program",

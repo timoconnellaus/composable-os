@@ -266,13 +266,13 @@ function SlideEditor({
   const badSeconds =
     seconds !== null && (!Number.isInteger(seconds) || seconds < 5 || seconds > 300);
   const badDates = Boolean(draft.startsOn && draft.endsOn && draft.endsOn < draft.startsOn);
-  // What holds the save back besides an empty field (the form goes to that itself).
-  const missing = problems.length
-    ? "Change what the check found first."
+  // A value that cannot be saved: the button goes to its box (an empty one the form finds itself).
+  const wrong = problems.length
+    ? { id: "slide-html", words: "Change what the check found first." }
     : badSeconds
-      ? "A slide shows for 5 to 300 seconds."
+      ? { id: "slide-seconds", words: "A slide shows for 5 to 300 seconds." }
       : badDates
-        ? "The last day is on or after the first."
+        ? { id: "slide-ends", words: "The last day is on or after the first." }
         : null;
   const busy = create.isPending || update.isPending || remove.isPending;
 
@@ -291,7 +291,7 @@ function SlideEditor({
     setDraft((d) => ({ ...d, [key]: value }));
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (missing) return;
+    if (wrong) return document.getElementById(wrong.id)?.focus();
     setRefused([]);
     const input: SlideInput = {
       title: draft.title.trim(),
@@ -409,14 +409,10 @@ function SlideEditor({
         <FieldError key={r}>{r}</FieldError>
       ))}
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="submit"
-          size="lg"
-          disabled={Boolean(missing) || busy || (!dirty && Boolean(slide))}
-        >
+        <Button type="submit" size="lg" disabled={busy || (!dirty && Boolean(slide))}>
           {slide ? "Save" : "Add slide"}
         </Button>
-        {missing ? <span className="text-sm text-muted-foreground">{missing}</span> : null}
+        {wrong ? <span className="text-sm text-muted-foreground">{wrong.words}</span> : null}
         <span className="flex-1" />
         {slide ? (
           <Button type="button" variant="outline" onClick={() => leave(() => onDuplicate(slide))}>

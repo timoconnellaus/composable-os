@@ -379,12 +379,12 @@ function SettingsForm({
   const [interval, setInterval] = useState(String(screen.settings.intervalSeconds));
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const quietHalf = Boolean(from) !== Boolean(until);
   const quietSame = Boolean(from) && from === until;
   const seconds = Number(interval);
   const badSeconds = !Number.isInteger(seconds) || seconds < 5 || seconds > 300;
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (wrong) return document.getElementById(wrong.id)?.focus();
     setError(null);
     setSaved(false);
     const keep = screen.settings.home?.view === home ? screen.settings.home.args : argsFor(home);
@@ -398,15 +398,14 @@ function SettingsForm({
       .then(() => setSaved(true))
       .catch((e) => setError(errorText(e)));
   };
-  const missing = quietHalf
-    ? "Give both quiet times, or neither."
-    : quietSame
-      ? "The quiet hours start and end at different times."
-      : badSeconds
-        ? "Slides show for 5 to 300 seconds."
-        : null;
+  // A value that cannot be saved: Save goes to its box. A box left empty is the Form's to find.
+  const wrong = quietSame
+    ? { id: `until-${screen.id}`, words: "The quiet hours start and end at different times." }
+    : badSeconds
+      ? { id: `interval-${screen.id}`, words: "Slides show for 5 to 300 seconds." }
+      : null;
   return (
-    <form className="mt-2 grid gap-3" onSubmit={submit} aria-label={`Settings for ${screen.name}`}>
+    <Form className="mt-2 grid gap-3" onSubmit={submit} aria-label={`Settings for ${screen.name}`}>
       <Field>
         <FieldLabel htmlFor={`home-${screen.id}`}>Home</FieldLabel>
         <Select value={home} onValueChange={setHome}>
@@ -426,7 +425,11 @@ function SettingsForm({
         <FieldDescription>Where the remote's Back goes.</FieldDescription>
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field>
+        <Field
+          {...(until
+            ? { need: "required" as const, missing: "Add when it starts" }
+            : { need: undefined })}
+        >
           <FieldLabel htmlFor={`from-${screen.id}`}>Quiet from</FieldLabel>
           <Input
             id={`from-${screen.id}`}
@@ -435,7 +438,11 @@ function SettingsForm({
             onChange={(e) => setFrom(e.target.value)}
           />
         </Field>
-        <Field>
+        <Field
+          {...(from
+            ? { need: "required" as const, missing: "Add when it ends" }
+            : { need: undefined })}
+        >
           <FieldLabel htmlFor={`until-${screen.id}`}>Quiet until</FieldLabel>
           <Input
             id={`until-${screen.id}`}
@@ -460,15 +467,15 @@ function SettingsForm({
           onChange={(e) => setInterval(e.target.value)}
         />
       </Field>
-      {missing ? <FieldError>{missing}</FieldError> : null}
+      {wrong ? <FieldError>{wrong.words}</FieldError> : null}
       {error ? <FieldError>{error}</FieldError> : null}
       <div className="flex items-center gap-3">
-        <Button type="submit" size="lg" disabled={Boolean(missing) || configure.isPending}>
+        <Button type="submit" size="lg" disabled={configure.isPending}>
           Save settings
         </Button>
         {saved ? <span className="text-sm text-muted-foreground">Saved</span> : null}
       </div>
-    </form>
+    </Form>
   );
 }
 
