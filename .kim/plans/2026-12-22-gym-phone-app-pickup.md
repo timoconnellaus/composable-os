@@ -47,3 +47,35 @@ Asked for by the owner on 2026-12-22:
 
 Next: his review; then the same look for my bookings, my membership and account; then the
 generated mock-ups from the blocks once the look is agreed.
+
+## The build (2026-12-23)
+
+The owner watched the four recordings and said "Yes, build them".
+
+- **Merged:** PR 1060 (ac75254ac). The rest and a timed set keep time through a lock, the
+  background and leaving the session; a hold belongs to its exercise; finishing ends the clocks.
+  No look changed.
+- **Waiting on the owner** (Kim question "Gym app build: FigCraft or not for the session
+  screens?"): the session and Today views on main are generated from the FigCraft file and lint
+  fails when they differ (`design/tools/gen.mjs --check`); a new shared phone part must have a
+  library component or be listed code-only (`design/tools/parts-links.mjs`). His decision of
+  15 December takes FigCraft out of the flow, but the rules and lint still say FigCraft. My pick:
+  hand-write the changed views from the shared phone parts, record the new parts as code-only,
+  say why in the PR.
+- **Then, in this order, one small PR each:** the shared parts (rest bar, timer dial, number
+  tile, set card with steppers, demo video strip); the exercise and timed views; session done;
+  the demo video (the session already carries each exercise's video link; the app passes its
+  player in, as the course player does; no video or a failed one leaves the sets as they are);
+  Today.
+- **Today's tiles need the host:** nothing answers "sessions this week", "weeks in a row" or
+  "sessions in all" today. That is a change to `x.programs.progress` or `today`, before the tiles.
+- **Bookings against the mock-up:** the built screens take both themes from the tokens. Two
+  wordings differ from what was approved: the button says "Book" (approved: "Book class"), and
+  the membership is a line above it ("Booked with …") where the mock-up has a row. Both are
+  words or layout in generated views, so they wait on the same answer.
+- **A choice to confirm:** in the mock-up a hold ends itself at its target and logs the target.
+  Today it runs until Stop and logs what was held, which lets a member beat the target. My pick:
+  keep counting past the target, with the ring full and a buzz at the target.
+- **Not drawn, for later, with my pick:** my bookings in full (pick: as built, restyled only),
+  my membership (pick: as built until the membership questions in PR 994 are answered), account
+  (pick: the shared account shell as built).
