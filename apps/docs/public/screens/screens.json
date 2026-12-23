@@ -225,49 +225,49 @@
     "skin": "web",
     "width": 640,
     "height": 537,
-    "fingerprint": "d1fc869cb0218b5e"
+    "fingerprint": "952a10d504aacef4"
   },
   "jobs-native-crew-app": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "313d8817424c36c6"
+    "fingerprint": "25c4d9d2e86ae8d2"
   },
   "jobs-native-my-day": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "c164daa229b4f2ae"
+    "fingerprint": "38e6f9741df842e5"
   },
   "jobs-native-parts": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "67e7707fd628c473"
+    "fingerprint": "c753b6bde6d79c2e"
   },
   "jobs-parts": {
     "skin": "web",
     "width": 640,
     "height": 366,
-    "fingerprint": "90977c7fd1f0aec0"
+    "fingerprint": "bebd37159b1a03f6"
   },
   "jobs-schedule": {
     "skin": "web",
     "width": 1280,
     "height": 923,
-    "fingerprint": "7b3284b232f8e8f5"
+    "fingerprint": "1979855c30004e44"
   },
   "jobs-texts": {
     "skin": "web",
     "width": 900,
     "height": 604,
-    "fingerprint": "57454a579b027629"
+    "fingerprint": "81eaee755229da6c"
   },
   "jobs-work-orders": {
     "skin": "web",
     "width": 1024,
     "height": 447,
-    "fingerprint": "903db1fe6e5ef94a"
+    "fingerprint": "2ef0c8188cc29b66"
   },
   "knowledge-help-centre": {
     "skin": "web",
@@ -477,7 +477,7 @@
     "skin": "web",
     "width": 560,
     "height": 242,
-    "fingerprint": "13d715e350a81673"
+    "fingerprint": "d1b08db362a0baaf"
   },
   "pipelines-setup": {
     "skin": "web",

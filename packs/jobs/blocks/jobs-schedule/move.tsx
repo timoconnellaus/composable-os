@@ -1,18 +1,46 @@
-// Move a visit (stage 96 step 3): the sheet that moves a booked visit, and its whole crew, to another
-// time. The sheet is generated from the design (move-view.tsx); the page it opens over is whichever
-// page opened it, so the view's page places are left empty and only the sheet, in a portal, shows.
+// The office moves a visit, and its whole crew, to another time (stage 104, ADR 1780).
 //
-// Whether the crew can be there then is the host's answer: x.jobs.moveVisit refuses the move when
-// anyone would be in two places at once. Its undo moves the visit back. Who is told, and the words
-// they get, wait for texts and mail on a job (stage 36 step 4): until then nobody is listed.
+// Agreed mock-up: .kim/mockups/trade/move-a-visit/times-that-work.html (the owner, 2026-12-24).
+// Written by hand from the shared parts (ADR 1770); it took over from a view generated from a
+// frame, which offered the same hour on the next three days without asking who was free.
+//
+// Every rule here is the host's. `moveTimes` says which times work for the whole crew on a day,
+// what else they have on, and what a time the office chooses itself goes against. A time that
+// would put someone in two places can't be used: there is no going past it, here or in the host.
+// Anything less (someone away or outside their hours, a short drive between sites) is shown, and
+// the visit moves only once "Move anyway" is ticked. The page that opened the sheet says what
+// moved, with its undo.
 
-import { addDays, dateIn, formatClockRange, formatDay } from "@composable-os/client";
-import { bookingWindows, type JobsHooks, type Slot } from "@composable-os/pack-jobs/client";
-import { useState } from "react";
-import { SelectItem } from "../ui-select/select.tsx";
-import { MoveVisitView } from "./move-view.tsx";
+import {
+  dateIn,
+  formatClock,
+  formatClockRange,
+  formatDay,
+  formatMinutes,
+  momentAt,
+  todayIn,
+} from "@composable-os/client";
+import { type JobsHooks, workingDaysFrom } from "@composable-os/pack-jobs/client";
+import { useId, useState } from "react";
+import { Alert, AlertDescription, AlertTitle } from "../ui-alert/alert.tsx";
+import { Button } from "../ui-button/button.tsx";
+import { Checkbox } from "../ui-checkbox/checkbox.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Input } from "../ui-input/input.tsx";
+import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
+import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
+import { ToldCard } from "../ui-told-card/told-card.tsx";
 
-type Jobs = Pick<JobsHooks, "useMoveVisit">;
+type Jobs = Pick<JobsHooks, "useMoveVisit" | "useMoveTimes">;
+type Times = NonNullable<ReturnType<JobsHooks["useMoveTimes"]>["data"]>;
+type Other = Times["others"][number];
 
 /** The visit being moved, as the page that opened the sheet holds it. */
 export interface MovingVisit {
@@ -34,40 +62,56 @@ export interface Moved {
   undo: () => Promise<unknown>;
 }
 
-/** Why a visit moves: said to those told (when texts land), not to the host. */
-const REASONS = ["tenant", "overran", "sick"] as const;
-const REASON_WORDS: Record<(typeof REASONS)[number], string> = {
-  tenant: "The tenant can't make it" /* TODO-words */,
-  overran: "The job before overran" /* TODO-words */,
-  sick: "The crew is off sick" /* TODO-words */,
-};
-
-/** The times a visit can move to: its own window on each of the next three days. */
-export function newTimes(visit: MovingVisit): Slot[] {
-  const date = dateIn(visit.startsAt, visit.zone);
-  const length = Date.parse(visit.endsAt) - Date.parse(visit.startsAt);
-  const at = bookingWindows(date, visit.zone, { from: 0, to: 24, hours: 1 }).find(
-    (w) =>
-      Date.parse(w.startsAt) <= Date.parse(visit.startsAt) &&
-      Date.parse(visit.startsAt) < Date.parse(w.endsAt),
-  );
-  const offset = at ? Date.parse(visit.startsAt) - Date.parse(at.startsAt) : 0;
-  const hour = at ? Number(at.key.slice(-2)) : 8;
-  return [1, 2, 3].map((days) => {
-    const day = addDays(date, days);
-    const start = bookingWindows(day, visit.zone, { from: hour, to: hour + 1, hours: 1 })[0];
-    const startsAt = new Date(Date.parse(start?.startsAt ?? visit.startsAt) + offset).toISOString();
-    return {
-      key: `${day}:${startsAt}`,
-      startsAt,
-      endsAt: new Date(Date.parse(startsAt) + length).toISOString(),
-    };
-  });
-}
+/** How many working days the sheet offers, from the visit's own day. */
+const DAYS = 5;
+/** The times the office can choose itself: 5 am to 8 pm, every half hour. */
+const OWN = { first: 5 * 60, last: 20 * 60, step: 30 };
 
 function refusalOf(error: unknown): string {
   const e = error as { message?: unknown } | null;
   return typeof e?.message === "string" && e.message ? e.message : "That did not work. Try again.";
+}
+
+/** "Sam", "Sam and Dale", "Sam, Dale and Kit". */
+export function listed(names: readonly string[]): string {
+  if (names.length < 2) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+
+/** What a time the office chose goes against, in the words the sheet shows. */
+export function standing(
+  checked: NonNullable<Times["checked"]>,
+  about: { day: string; zone: string; gapMinutes: number; name: (staffId: string) => string },
+): { clash: string[]; warnings: string[] } {
+  const span = (o: { starts: string; ends: string }) =>
+    formatClockRange(o.starts, o.ends, about.zone);
+  const where = (o: Other) => (o.suburb ? ` in ${o.suburb}` : "");
+  const who = (o: Other) => listed(o.staff.map(about.name));
+  const clash = checked.clash.map((o) => {
+    const has = o.staff.length > 1 ? "have" : "has";
+    return o.visitId
+      ? `${who(o)} ${has} another visit then: ${span(o)}${where(o)}.`
+      : `${who(o)} ${has} another shift then: ${span(o)}.`;
+  });
+  const warnings: string[] = [];
+  for (const n of checked.notWorking ?? []) {
+    warnings.push(
+      n.reason === "away"
+        ? `${about.name(n.staffId)} is away on ${about.day}.`
+        : `${span(checked)} is outside ${about.name(n.staffId)}'s usual hours.`,
+    );
+  }
+  if (!checked.working && !checked.notWorking?.length) {
+    warnings.push("Someone on the visit isn't working then.");
+  }
+  for (const o of checked.near) {
+    warnings.push(
+      `Less than ${about.gapMinutes} minutes from ${who(o)}'s ${span(o)} visit${where(o)}.`,
+    );
+  }
+  return { clash, warnings };
 }
 
 export function MoveVisit({
@@ -84,98 +128,366 @@ export function MoveVisit({
   /** The visit moved: the page says so, with its undo. */
   onMoved?: (moved: Moved) => void;
 }) {
-  const move = jobs.useMoveVisit();
-  const [reason, setReason] = useState<(typeof REASONS)[number]>("tenant");
-  const [pick, setPick] = useState<string | null>(null);
-  const [refusal, setRefusal] = useState<string | null>(null);
   if (!open || !visit) return null;
-  const times = newTimes(visit);
-  const chosen = times.find((t) => t.key === pick) ?? times[0] ?? null;
-  const when = (t: { startsAt: string; endsAt: string }) =>
-    `${formatDay(t.startsAt, { zone: visit.zone, weekday: "short", year: false })}, ${formatClockRange(t.startsAt, t.endsAt, visit.zone)}`;
+  // A sheet opened for another visit starts again.
+  return (
+    <MoveSheet
+      key={visit.id}
+      jobs={jobs}
+      visit={visit}
+      onOpenChange={onOpenChange}
+      onMoved={onMoved}
+    />
+  );
+}
+
+function MoveSheet({
+  jobs,
+  visit,
+  onOpenChange,
+  onMoved,
+}: {
+  jobs: Jobs;
+  visit: MovingVisit;
+  onOpenChange: (open: boolean) => void;
+  onMoved?: ((moved: Moved) => void) | undefined;
+}) {
+  const ids = useId();
+  const move = jobs.useMoveVisit();
+  const today = todayIn(visit.zone);
+  const booked = dateIn(visit.startsAt, visit.zone);
+  const [base, setBase] = useState(booked.localeCompare(today) < 0 ? today : booked);
+  const [day, setDay] = useState(base);
+  const [reason, setReason] = useState("");
+  // A time that works, pressed; or a time of the office's own, chosen from the list.
+  const [pick, setPick] = useState<string | null>(null);
+  const [own, setOwn] = useState(false);
+  const [ownAt, setOwnAt] = useState<string | null>(null);
+  const [anyway, setAnyway] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const times = jobs.useMoveTimes(visit.id, day);
+  const judged = jobs.useMoveTimes(own && ownAt ? visit.id : null, day, ownAt);
+  const data = times.data;
+  const zone = data?.zone ?? visit.zone;
+  const checked =
+    own &&
+    ownAt &&
+    judged.data?.checked &&
+    Date.parse(judged.data.checked.starts) === Date.parse(ownAt)
+      ? judged.data.checked
+      : null;
+
+  const crew = data?.crew ?? [];
+  const name = (staffId: string) =>
+    crew.find((c) => c.staffId === staffId)?.name ?? "Someone on the visit";
+  const firsts = (staff: readonly string[]) => listed(staff.map((s) => firstName(name(s))));
+  const everyone = firsts(crew.map((c) => c.staffId));
+  const long = (date: string) => formatDay(date, { weekday: "long", month: "long", year: false });
+  const short = (date: string) => formatDay(date, { weekday: "short", year: false });
+  const offered = workingDaysFrom(base, DAYS, zone).map((d) => d.date);
+  const days = offered.includes(day) ? offered : [day, ...offered].sort();
+
+  const stands = checked
+    ? standing(checked, {
+        day: long(day),
+        zone,
+        gapMinutes: data?.travelGapMinutes ?? 30,
+        name,
+      })
+    : { clash: [], warnings: [] };
+
+  const chooseDay = (date: string) => {
+    setDay(date);
+    setPick(null);
+    setOwnAt(null);
+    setAnyway(false);
+    setMessage(null);
+  };
+
+  const ownTimes: string[] = [];
+  for (let m = OWN.first; m <= OWN.last; m += OWN.step) {
+    const at = momentAt(day, Math.floor(m / 60), m % 60, zone);
+    if (Date.parse(at) > Date.now() && Date.parse(at) !== Date.parse(visit.startsAt)) {
+      ownTimes.push(at);
+    }
+  }
+
+  const away = (data?.notWorking ?? []).map((n) =>
+    n.reason === "away" ? `${name(n.staffId)} is away` : `${name(n.staffId)} isn't working`,
+  );
 
   const submit = async () => {
-    if (!chosen) return;
-    setRefusal(null);
+    const starts = own ? ownAt : pick;
+    setMessage(null);
+    if (!starts) return setMessage("Choose a time");
+    // Still asking the host what the chosen time goes against.
+    if (own && !judged.data && !judged.error) return;
+    if (stands.clash.length) return setMessage("Choose a time when nobody has another visit");
+    if (stands.warnings.length && !anyway) {
+      return setMessage("Tick Move anyway, or choose another time");
+    }
+    const length = Date.parse(visit.endsAt) - Date.parse(visit.startsAt);
+    const ends = new Date(Date.parse(starts) + length).toISOString();
+    // Moved anyway only past what was shown and ticked; a time the host could not judge for this
+    // person goes to the host as it is, which still refuses anyone in two places.
+    const past = own && (anyway || (!checked && Boolean(judged.error)));
     try {
       await move.mutateAsync({
         visitId: visit.id,
-        starts: chosen.startsAt,
-        ends: chosen.endsAt,
-        zone: visit.zone,
-      });
-      onOpenChange(false);
-      onMoved?.({
-        visitId: visit.id,
-        startsAt: chosen.startsAt,
-        endsAt: chosen.endsAt,
-        zone: visit.zone,
-        undo: () =>
-          move.mutateAsync({
-            visitId: visit.id,
-            starts: visit.startsAt,
-            ends: visit.endsAt,
-            zone: visit.zone,
-          }),
+        starts,
+        ends,
+        zone,
+        ...(reason.trim() ? { reason: reason.trim() } : {}),
+        ...(past ? {} : { onlyIfClear: true }),
       });
     } catch (error) {
-      setRefusal(refusalOf(error));
+      setMessage(refusalOf(error));
+      void times.refetch?.();
+      return;
     }
+    onOpenChange(false);
+    onMoved?.({
+      visitId: visit.id,
+      startsAt: starts,
+      endsAt: ends,
+      zone,
+      undo: () =>
+        move.mutateAsync({
+          visitId: visit.id,
+          starts: visit.startsAt,
+          ends: visit.endsAt,
+          zone: visit.zone,
+        }),
+    });
   };
 
+  const client = data?.client ?? null;
+  const about = [
+    data?.title ?? visit.title,
+    client?.name,
+    data ? formatMinutes(data.minutes) : "",
+    `booked ${short(booked)}, ${formatClock(visit.startsAt, visit.zone)}`,
+    everyone,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
-    // The page the sheet opens over is the caller's: only the sheet (a portal) is this block's.
-    <div hidden>
-      <MoveVisitView
-        pageHeader={null}
-        body={null}
-        title={[visit.place, visit.title].filter(Boolean).join(" · ")}
-        description={refusal ?? when(visit)}
-        // Who is told waits for texts and mail on a job.
-        names=""
-        toldCards={[]}
-        toldCards2={[]}
-        // The tenant's text that asked for the move waits for texts on a job.
-        meta=""
-        text=""
-        reason={REASON_WORDS[reason]}
-        itemSheetOnOpenChange={onOpenChange}
-        movePress={{
-          onClick: submit,
-          disabled: !chosen || move.isPending,
-          "aria-busy": move.isPending,
-        }}
-        cancelPress={{ onClick: () => onOpenChange(false) }}
-        reasonSelect={{
-          value: reason,
-          onValueChange: (value) => setReason(value as (typeof REASONS)[number]),
-        }}
-        reasonOptions={REASONS.map((r) => (
-          <SelectItem key={r} value={r}>
-            {REASON_WORDS[r]}
-          </SelectItem>
-        ))}
-        radioGroupRadioGroup={{ "aria-label": "New time" }}
-        radioGroupValue={chosen?.key ?? ""}
-        radioGroupOnValueChange={setPick}
-        optionCards={times.map((t) => {
-          const isChosen = t.key === chosen?.key;
-          return {
-            id: t.key,
-            title: when(t),
-            // Who is free then, and after which visit, is the host's answer on moving.
-            line: "",
-            value: t.key,
-            kind: isChosen ? "chosen" : "open",
-            optionCardPress: {
-              role: "radio",
-              "aria-checked": isChosen,
-              tabIndex: 0,
-              onClick: () => setPick(t.key),
-            },
-          };
-        })}
-      />
-    </div>
+    <ItemSheet
+      open
+      onOpenChange={onOpenChange}
+      title={visit.place ? `Move the visit at ${visit.place}` : "Move the visit"}
+      description={about}
+      footer={
+        <>
+          <Button onClick={() => void submit()} aria-busy={move.isPending}>
+            Move visit
+          </Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+        </>
+      }
+    >
+      <Field need="optional">
+        <FieldLabel htmlFor={`${ids}-reason`}>Reason</FieldLabel>
+        <Input
+          id={`${ids}-reason`}
+          value={reason}
+          maxLength={200}
+          onChange={(event) => setReason(event.target.value)}
+        />
+      </Field>
+
+      <section className="flex flex-col gap-2" aria-labelledby={`${ids}-day`}>
+        <h3 id={`${ids}-day`} className="text-sm font-semibold text-foreground">
+          Day
+        </h3>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          spacing={2}
+          className="w-full flex-wrap"
+          aria-labelledby={`${ids}-day`}
+          value={day}
+          onValueChange={(value) => value && chooseDay(value)}
+        >
+          {days.map((date) => (
+            <ToggleGroupItem key={date} value={date}>
+              {short(date)}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </section>
+
+      <section className="flex flex-col gap-2" aria-labelledby={`${ids}-others`}>
+        <h3 id={`${ids}-others`} className="text-sm font-semibold text-foreground">
+          {everyone ? `${everyone} on ${long(day)}` : long(day)}
+        </h3>
+        {data && data.others.length > 0 ? (
+          <ul className="divide-y divide-border rounded-md border border-border bg-card">
+            {data.others.map((o) => (
+              <li
+                key={`${o.starts}:${o.visitId ?? o.staff.join()}`}
+                className="flex justify-between gap-3 px-3 py-2 text-sm"
+              >
+                <span className="font-semibold text-foreground">
+                  {formatClockRange(o.starts, o.ends, zone)}
+                </span>
+                <span className="text-right text-foreground">
+                  {[firsts(o.staff), o.suburb ?? o.address].filter(Boolean).join(" · ")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : data ? (
+          <p className="text-sm text-muted-foreground">No other visits.</p>
+        ) : null}
+      </section>
+
+      <section
+        className="flex flex-col gap-2"
+        aria-labelledby={`${ids}-times`}
+        aria-busy={times.isPending}
+      >
+        <h3 id={`${ids}-times`} className="text-sm font-semibold text-foreground">
+          Times that work
+        </h3>
+        {times.error ? (
+          <FieldError>{refusalOf(times.error)}</FieldError>
+        ) : data && data.times.length > 0 ? (
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            spacing={2}
+            className="w-full flex-wrap"
+            aria-labelledby={`${ids}-times`}
+            value={own ? "" : (pick ?? "")}
+            onValueChange={(value) => {
+              setPick(value || null);
+              setOwn(false);
+              setMessage(null);
+            }}
+          >
+            {data.times.map((t) => (
+              <ToggleGroupItem key={t.starts} value={t.starts}>
+                {formatClock(t.starts, zone)}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        ) : data ? (
+          <>
+            <Alert variant="warning" role="status">
+              <AlertTitle className="line-clamp-none">
+                {`No time works on ${long(day)}${away.length ? `: ${away.join(", ")}` : ""}.`}
+              </AlertTitle>
+            </Alert>
+            {data.next && (
+              <Button
+                variant="outline"
+                className="self-start"
+                onClick={() => {
+                  const next = data.next as string;
+                  if (!offered.includes(next)) setBase(next);
+                  chooseDay(next);
+                }}
+              >
+                {`Go to ${long(data.next)}`}
+              </Button>
+            )}
+          </>
+        ) : null}
+
+        {own ? (
+          <>
+            <Field>
+              <FieldLabel htmlFor={`${ids}-own`}>Another time</FieldLabel>
+              <Select
+                value={ownAt ?? ""}
+                onValueChange={(value) => {
+                  setOwnAt(value || null);
+                  setAnyway(false);
+                  setMessage(null);
+                }}
+              >
+                <SelectTrigger id={`${ids}-own`} className="w-full">
+                  <SelectValue placeholder="Choose a time" />
+                </SelectTrigger>
+                <SelectContent>
+                  {ownTimes.map((at) => (
+                    <SelectItem key={at} value={at}>
+                      {formatClock(at, zone)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            {stands.clash.length > 0 ? (
+              <Alert variant="warning">
+                <AlertTitle className="line-clamp-none">
+                  {`${stands.clash.join(" ")} This time can't be used.`}
+                </AlertTitle>
+              </Alert>
+            ) : stands.warnings.length > 0 ? (
+              <>
+                <Alert variant="warning">
+                  <AlertTitle className="line-clamp-none">Check before you move it:</AlertTitle>
+                  <AlertDescription className="text-warning-foreground">
+                    <ul className="ml-4 list-disc">
+                      {stands.warnings.map((w) => (
+                        <li key={w}>{w}</li>
+                      ))}
+                    </ul>
+                  </AlertDescription>
+                </Alert>
+                <Field orientation="horizontal">
+                  <Checkbox
+                    id={`${ids}-anyway`}
+                    checked={anyway}
+                    onCheckedChange={(on) => {
+                      setAnyway(on === true);
+                      setMessage(null);
+                    }}
+                  />
+                  <FieldLabel htmlFor={`${ids}-anyway`}>Move anyway</FieldLabel>
+                </Field>
+              </>
+            ) : null}
+          </>
+        ) : (
+          <Button
+            variant="link"
+            className="h-auto self-start p-0"
+            onClick={() => {
+              setOwn(true);
+              setPick(null);
+              setMessage(null);
+            }}
+          >
+            Choose another time
+          </Button>
+        )}
+        {message && <FieldError>{message}</FieldError>}
+      </section>
+
+      {(client?.name || everyone) && (
+        <section className="flex flex-col gap-2" aria-labelledby={`${ids}-told`}>
+          <h3 id={`${ids}-told`} className="text-sm font-semibold text-foreground">
+            Who is told
+          </h3>
+          {client?.name && (
+            <ToldCard
+              told={false}
+              who={client.name}
+              how={
+                client.phone ? `Not told by text. Ring first: ${client.phone}` : "Not told by text."
+              }
+            />
+          )}
+          {everyone && <ToldCard told={false} who={everyone} how="On their phones" />}
+        </section>
+      )}
+    </ItemSheet>
   );
 }

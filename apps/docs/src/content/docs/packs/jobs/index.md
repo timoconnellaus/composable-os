@@ -137,6 +137,12 @@ roster as everyone's shifts.
 - **A visit's moves are its tools'.** On the way, on site, done and missed are marked by someone on
   the visit or the office, a person's own act; cancelling is the office's. No record write moves a
   visit, and a booked visit goes to the Trash only by a person who may use those tools.
+- **The office moves a visit to a time that works.** The Schedule's Move sheet asks `moveTimes`
+  for a day: what else the crew has on, and only the times that work for all of them. A time
+  the office chooses itself is judged by the host (`check`): one that would put someone in two
+  places can't be used, and anything less (someone away or outside their hours, a short drive
+  between sites) is shown and moves only once "Move anyway" is ticked. A reason, when given, is
+  kept on the visit (`movedReason`). The Schedule says what moved, with Undo (ADR 1780).
 - **A tradie moves their own visit.** Someone on a booked visit moves it from the phone
   (`moveMyVisit`), only to a time `moveTimes` offers within 21 days: everyone on it free, inside
   usual hours, nobody away, the travel gap clear. There is no moving anyway; that is the

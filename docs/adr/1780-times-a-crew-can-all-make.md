@@ -70,3 +70,23 @@ work the answer out itself, and must not be handed the reasons.
   here: `moveVisit` stays the office's.
 - A day's offer is one `staffing.fit` call; finding the next day with a time is up to fourteen
   more, each bounded.
+
+## Amended 2026-12-24: the office's sheet, as the owner agreed it
+
+The owner agreed the drawing of the office's Move sheet on 2026-12-24
+(`.kim/mockups/trade/move-a-visit/times-that-work.html`), and it is built
+(`packs/jobs/blocks/jobs-schedule/move.tsx`, written by hand: ADR 1770). Three things changed to
+build it:
+
+- **`moveTimes` judges a time of the caller's own.** With `check` (a start), it also answers
+  what that time goes against: who would be in two places (`clash`), whose visit at another
+  site is inside the travel gap (`near`), and who is not working (`notWorking`, to someone who
+  rosters; otherwise only `working`). The sheet shows this as the time is chosen, so the rule
+  stays the host's and the screen holds none. It also answers the job's title and who is rung
+  about the move (the tenant, else the customer: name and phone).
+- **The sheet does not ask twice.** It sends `onlyIfClear` for a time that was offered or that
+  goes against nothing, and leaves it off only once the person has read what the time goes
+  against and ticked "Move anyway". A clash has no tick: the sheet will not send it, and the
+  host refuses it whatever is sent.
+- **A reason is kept.** `moveVisit` takes a `reason` and keeps it on the visit (`movedReason`)
+  with who moved it; putting the visit back clears it with the rest.

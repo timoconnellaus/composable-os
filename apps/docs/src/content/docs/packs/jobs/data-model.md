@@ -433,6 +433,7 @@ One booked time at a job's site, with its crew. Moving it moves everyone on it; 
 | `movedBy` | `user` | Moved by |   | read-only |   |
 | `movedByName` | `text` | Moved by (name) |   | read-only |   |
 | `movedVia` | `select` | Moved from |   | one of `office`, `phone`; read-only |   |
+| `movedReason` | `text` | Reason for the move |   | read-only |   |
 | `movedFromStarts` | `datetime` | Was to start |   | read-only |   |
 | `movedFromEnds` | `datetime` | Was to end |   | read-only |   |
 | `state` | `select` | State |   | one of `booked`, `on_the_way`, `on_site`, `done`, `missed`, `cancelled`; default `"booked"` |   |

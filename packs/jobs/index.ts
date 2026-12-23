@@ -823,6 +823,7 @@ export default defineExtension({
             { value: "phone", label: "The phone app" },
           ],
         },
+        movedReason: { type: "text", label: "Reason for the move", readOnly: true },
         movedFromStarts: { type: "datetime", label: "Was to start", readOnly: true },
         movedFromEnds: { type: "datetime", label: "Was to end", readOnly: true },
         state: {
@@ -906,6 +907,7 @@ export default defineExtension({
         "movedBy",
         "movedByName",
         "movedVia",
+        "movedReason",
         "movedFromStarts",
         "movedFromEnds",
         "state",

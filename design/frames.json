@@ -444,11 +444,6 @@
       "view": "packs/jobs/blocks/jobs-schedule/book-view.tsx#BookVisitView",
       "fixture": "apps/screens/previews/frames/jobs-schedule-book-page.tsx"
     },
-    "jobs-schedule-move": {
-      "file": "design/apps/trade.figcraft",
-      "view": "packs/jobs/blocks/jobs-schedule/move-view.tsx#MoveVisitView",
-      "fixture": "apps/screens/previews/frames/jobs-schedule-move-page.tsx"
-    },
     "waiting-jobs-plan-day": {
       "file": "design/apps/trade.figcraft",
       "view": "apps/screens/waiting/jobs/plan-day.tsx#PlanDayView",
@@ -2565,54 +2560,9 @@
       "theme": "dark"
     },
     {
-      "id": "78124",
-      "screen": "jobs-schedule-move",
-      "state": "main"
-    },
-    {
-      "id": "78750",
-      "screen": "jobs-schedule-move",
-      "state": "mainPhone"
-    },
-    {
-      "id": "79035",
-      "screen": "jobs-schedule-move",
-      "state": "overran"
-    },
-    {
-      "id": "79478",
-      "screen": "jobs-schedule-move",
-      "state": "overranPhone"
-    },
-    {
       "id": "81006",
       "screen": "waiting-jobs-visits-to-arrange",
       "state": "crewSick"
-    },
-    {
-      "id": "81553",
-      "screen": "jobs-schedule-move",
-      "state": "crewSickPhone"
-    },
-    {
-      "id": "81815",
-      "screen": "jobs-schedule-move",
-      "state": "moved"
-    },
-    {
-      "id": "82368",
-      "screen": "jobs-schedule-move",
-      "state": "movedPhone"
-    },
-    {
-      "id": "82564",
-      "screen": "jobs-schedule-move",
-      "state": "movedPhone"
-    },
-    {
-      "id": "82760",
-      "screen": "jobs-schedule-move",
-      "state": "movedPhone"
     },
     {
       "id": "211837",

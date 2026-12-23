@@ -91,6 +91,11 @@ function hostWith(
       ],
     },
     operations: {
+      "record.contacts": () => ({
+        contacts: [
+          { as: "customer", label: "Customer", name: "Pell Example", phone: "0491 570 156" },
+        ],
+      }),
       "extensionSettings.list": () => ({
         items: [{ extension: "jobs", values: options.longGap ? { travelGapMinutes: 240 } : {} }],
       }),
@@ -233,6 +238,92 @@ describe("the times a visit can move to", () => {
     const { host } = hostWith({ fit: false });
     await expect(host.runTool("moveTimes", { visitId: "vis_1", date: DAY })).rejects.toMatchObject({
       code: "forbidden",
+    });
+  });
+
+  it("moveTimes judges a time of the caller's own: a clash, the travel gap, and who is not working", async () => {
+    const { host } = hostWith({ rosters: true });
+    interface Checked {
+      title: string | null;
+      client: { as: string; name: string | null; phone: string | null } | null;
+      checked?: {
+        starts: string;
+        ends: string;
+        clash: { starts: string; staff: string[]; suburb: string | null; visitId: string | null }[];
+        near: { starts: string; staff: string[]; suburb: string | null }[];
+        working: boolean;
+        notWorking?: { staffId: string; reason: string }[];
+      };
+    }
+    const judge = (time?: string) =>
+      host.runTool<Checked>("moveTimes", {
+        visitId: "vis_1",
+        date: DAY,
+        ...(time ? { check: at(time) } : {}),
+      });
+    // Not asked: nothing is judged. The job's name and who to ring come either way.
+    const plain = await judge();
+    expect(plain.checked).toBeUndefined();
+    expect(plain.title).toBe("Switchboard");
+    expect(plain.client).toMatchObject({
+      as: "customer",
+      name: "Pell Example",
+      phone: "0491 570 156",
+    });
+    // 9:30 to 11:00 runs into Sam's 9:00 to 10:00 visit in Fig Hollow: two places at once.
+    const clash = (await judge("09:30")).checked;
+    expect(clash).toMatchObject({
+      starts: at("09:30"),
+      ends: at("11:00"),
+      working: true,
+      near: [],
+    });
+    expect(clash?.clash).toMatchObject([
+      { starts: at("09:00"), staff: ["usr_sam"], suburb: "Fig Hollow", visitId: "vis_2" },
+    ]);
+    // 7:30 to 9:00 ends as that visit starts: no clash, but inside the travel gap.
+    const near = (await judge("07:30")).checked;
+    expect(near?.clash).toEqual([]);
+    expect(near?.near).toMatchObject([{ starts: at("09:00"), staff: ["usr_sam"] }]);
+    // 18:00 is after Dale's hours, told to someone who rosters.
+    const late = (await judge("18:00")).checked;
+    expect(late).toMatchObject({
+      clash: [],
+      near: [],
+      working: false,
+      notWorking: [{ staffId: "usr_dale", reason: "outside_hours" }],
+    });
+    // A time that works goes against nothing.
+    expect((await judge("11:00")).checked).toMatchObject({ clash: [], near: [], working: true });
+  });
+
+  it("a move keeps the reason given, and putting it back clears it", async () => {
+    const { host } = hostWith({ rosters: true });
+    const office = { kind: "staff" as const, userId: "usr_office", name: "Mira Example" };
+    await host.runTool(
+      "moveVisit",
+      { visitId: "vis_1", starts: at("11:00"), reason: "  The tenant is out  " },
+      { caller: office },
+    );
+    expect(host.records.get(VISIT)?.get("vis_1")).toMatchObject({
+      movedReason: "The tenant is out",
+    });
+    // Put back where it came from (the Schedule's Undo): the reason goes with the rest.
+    await host.runTool("moveVisit", { visitId: "vis_1", starts: at("13:00") }, { caller: office });
+    expect(host.records.get(VISIT)?.get("vis_1")).toMatchObject({
+      movedAt: null,
+      movedReason: null,
+    });
+    // A later move with no reason does not keep an earlier one's.
+    await host.runTool(
+      "moveVisit",
+      { visitId: "vis_1", starts: at("11:00"), reason: "The job before overran" },
+      { caller: office },
+    );
+    await host.runTool("moveVisit", { visitId: "vis_1", starts: at("11:30") }, { caller: office });
+    expect(host.records.get(VISIT)?.get("vis_1")).toMatchObject({
+      movedReason: null,
+      movedFromStarts: at("11:00"),
     });
   });
 

@@ -211,7 +211,7 @@ export function ScheduleDay({
   /** Counts what the page did to the day (a booking, an undo): the day is read again on each. */
   turn?: number;
   /** With the Jobs hooks, a visit pressed opens the Move a visit sheet. */
-  jobs?: Pick<JobsHooks, "useVisits" | "useMoveVisit"> &
+  jobs?: Pick<JobsHooks, "useVisits" | "useMoveVisit" | "useMoveTimes"> &
     Partial<Pick<JobsHooks, "useCrews" | "useCrewMembers" | "useCrewDays">>;
   /** A visit moved in the sheet: the page says so, with its undo. */
   onMoved?: (moved: Moved) => void;

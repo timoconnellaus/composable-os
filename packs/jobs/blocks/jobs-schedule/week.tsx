@@ -41,7 +41,12 @@ type Hooks = Pick<RosteringHooks, "useMe" | "useWeek"> &
   Partial<Pick<RosteringHooks, "usePeople">>;
 type Jobs = Pick<
   JobsHooks,
-  "useVisits" | "useMoveVisit" | "useJobSummary" | "useAssignCrew" | "useRemoveCrew"
+  | "useVisits"
+  | "useMoveVisit"
+  | "useMoveTimes"
+  | "useJobSummary"
+  | "useAssignCrew"
+  | "useRemoveCrew"
 > &
   // The crews are the rows; a client without them (an older app) has one row a person.
   // With the crews' days, a day's box says who of the crew does not work it.
