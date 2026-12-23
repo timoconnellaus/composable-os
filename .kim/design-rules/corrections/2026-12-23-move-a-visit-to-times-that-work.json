@@ -1,0 +1,8 @@
+{
+  "given": "2026-12-23 14:55",
+  "product": "tradies",
+  "wrong": "A visit could be moved to any time, whatever else the crew had on.",
+  "lesson": "Moving a booking takes the person's other jobs, days off, hours and travel into account, and offers only times that work. Choosing another time anyway is a separate, deliberate step.",
+  "status": "open",
+  "where": "Drawn in trade/move-a-visit/times-that-work.html and waiting to be agreed. trade/move-my-visit still lets any time be picked. Main has the rule in the host and no screen for it."
+}

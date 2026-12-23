@@ -1,0 +1,8 @@
+{
+  "given": "2026-12-18 08:00",
+  "product": "gym",
+  "wrong": "Saving to the library could make a second copy without a word.",
+  "lesson": "Warn before saving a duplicate to a library.",
+  "status": "done",
+  "where": "save-to-library.tsx on main."
+}

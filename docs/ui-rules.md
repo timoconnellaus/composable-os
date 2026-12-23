@@ -5,6 +5,8 @@ website and in its app. They were agreed with the owner on 2026-11-30.
 
 - A finding about a screen cites the rule it breaks ("breaks U13").
 - A PR that adds or changes a screen names the rules it applies.
+- What a mockup is compared with before the owner sees it, and every correction the owner has given
+  on one, is in [`.kim/design-rules`](../.kim/design-rules/rules.md).
 - What a finished screen must have, by kind of screen, is in [screen-standards.md](screen-standards.md).
 - A finding no rule covers adds a rule: a PR to this file, with the owner's agreement. Rules are
   numbered in order and a number is never reused.

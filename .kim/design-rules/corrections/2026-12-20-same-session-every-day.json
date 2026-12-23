@@ -1,0 +1,8 @@
+{
+  "given": "2026-12-20 07:36",
+  "product": "gym",
+  "wrong": "A class had to have a different session for each day.",
+  "lesson": "A class can use the same session every day.",
+  "status": "done",
+  "where": "class-builder.tsx on main. No mockup shows it."
+}
