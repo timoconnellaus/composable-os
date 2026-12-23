@@ -107,7 +107,8 @@ roster as everyone's shifts.
 - **A booking form on the website makes a job.** A form in the Forms pack can name a job as what it
   makes. The customer is the person who sent it, found or made from their email; the job is named
   after the form, comes from the website, and keeps the description and the address they typed
-  (**Address given**). Its site is the customer's own at that address, or a new one; where two of theirs fit, the office chooses. With no email
+  (**Address given**). Its history says "Booking request from the website", with what they answered
+  about marketing. Its site is the customer's own at that address, or a new one; where two of theirs fit, the office chooses. With no email
   there is no customer and no job; the form's answers are kept either way. With Pipelines
   installed, the job's page shows what the customer answered about offers, where and when. A no counts
   at once even when they booked without signing in; a yes from a customer already on file does not.
@@ -200,10 +201,11 @@ roster as everyone's shifts.
 2. **Estimate and accept.** Someone with prices adds estimate lines with `addLine`; when the
    customer agrees, the office calls `recordAcceptance` with how they agreed and the lines they
    accepted, and the job may move to Accepted in the same call.
-   Or on the job's page: **Quote** shows the lines and the total, and Send quote writes the quote
-   and sends it as the person signed in. The customer's yes accepts the job, and Book a visit opens
-   the Schedule on that job. With the Pipelines pack installed, **Pipelines** beside it says where
-   the quote's card stands and opens it.
+   Or on the job's page: **Quote** shows the lines and the total, and Send quote, beside the job's
+   name, writes the quote and sends it as the person signed in. The customer's yes accepts the job,
+   and the button becomes Book a visit, which opens the Schedule on that job. With the Pipelines
+   pack installed, **Pipelines** says where the quote's card stands and opens it. The page's tabs
+   are Overview, Visits, Quote, Invoice and Photos.
 3. **Book the work.** `bookVisit` with the job, visit type, start (the end defaults to the type's
    usual length) and crew; `assignCrew` and `removeCrew` change the crew; `moveVisit` moves it all;
    `cancelVisit` cancels it. `moveTimes` gives the times on a day a visit can move to: its whole

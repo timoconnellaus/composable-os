@@ -272,6 +272,101 @@ export const customerAnswer: PipelinesOperations["contact.offers"]["output"]["it
   stopped: false,
 };
 
+/** The job on its own page: its customer, site and the visits booked. */
+export const jobPage = {
+  jobId: "job_1",
+  title: "Replace hot water system",
+  status: "open",
+  customer: "per_1",
+  site: { id: "site_1", name: "Home", address: "14 Wells Street, Newtown NSW 2042" },
+  visits: [
+    {
+      id: "vis_1",
+      title: "Replace hot water system",
+      state: "booked",
+      starts: at("08:00", "2026-03-04"),
+      ends: at("11:00", "2026-03-04"),
+      zone: TIME_ZONE,
+      crew: [{ id: "as_1", staff: "usr_sam", state: "booked", lead: true }],
+    },
+    {
+      id: "vis_2",
+      title: "Check the new system",
+      state: "booked",
+      starts: at("13:00", "2026-03-11"),
+      ends: at("13:30", "2026-03-11"),
+      zone: TIME_ZONE,
+      crew: [
+        { id: "as_2", staff: "usr_dale", state: "booked", lead: true },
+        { id: "as_3", staff: "usr_liam", state: "booked", lead: false },
+      ],
+    },
+  ],
+  moreVisits: false,
+} as unknown as JobsOperations["x.jobs.jobSummary"]["output"];
+
+/** Who the job names, and the staff its visits do. */
+export const jobContacts: JobsOperations["record.contacts"]["output"] = {
+  contacts: [{ as: "Customer", personId: "per_1", name: "Nick Papadakis", phone: "0400 000 014" }],
+};
+export const jobStaff: JobsOperations["user.list"]["output"] = {
+  items: [
+    { id: "usr_sam", name: "Sam Okafor" },
+    { id: "usr_dale", name: "Dale Nguyen" },
+    { id: "usr_liam", name: "Liam Kelly" },
+    { id: "usr_tess", name: "Tess Moran" },
+  ],
+  nextCursor: null,
+};
+
+/** The job's invoices and photos, as the host lists its records. */
+const jobLists: Record<string, { id: string; values: Record<string, unknown> }[]> = {
+  invoice: [
+    {
+      id: "inv_2",
+      values: {
+        kind: "invoice",
+        state: "sent",
+        number: "INV-0318",
+        dueOn: "2026-03-18",
+        total: 79_200,
+        currency: "AUD",
+      },
+    },
+    {
+      id: "inv_1",
+      values: {
+        kind: "deposit",
+        state: "paid",
+        number: "INV-0311",
+        dueOn: "2026-03-04",
+        total: 8_800,
+        currency: "AUD",
+      },
+    },
+  ],
+  "jobs.photo": [
+    {
+      id: "pho_2",
+      values: { picture: "after", takenAt: at("10:40"), takenByName: "Sam Okafor" },
+    },
+    {
+      id: "pho_1",
+      values: { picture: "before", takenAt: at("08:05"), takenByName: "Sam Okafor" },
+    },
+  ],
+};
+export const jobRecords = ((input: { object: string }) => ({
+  items: jobLists[input.object] ?? [],
+  nextCursor: null,
+})) as never;
+
+/** A plain drawing of a tank on a wall, in place of a photo. */
+export const jobPicture = (id: string) =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="${id === "after" ? "#cfd8dc" : "#d7ccc8"}"/><rect x="150" y="50" width="100" height="200" rx="16" fill="${id === "after" ? "#fafafa" : "#8d6e63"}"/></svg>`,
+  )}`;
+
 /** A trades business's words on the Pipelines pack's parts. */
 export const tradeWords = {
   "pipelines.offers": "marketing",

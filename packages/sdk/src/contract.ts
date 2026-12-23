@@ -625,6 +625,12 @@ export interface ObjectSpec {
    */
   brief?: BriefSpec;
   /**
+   * How its record page is laid out (ADR 1880): its tabs in order, which of them the host's own
+   * sections go in, the field shown beside its name and the pack's screen its list link opens.
+   * Without it the page has the tabs its sections name, in the order packs share.
+   */
+  recordPage?: RecordPageSpec;
+  /**
    * The date its records are about, which a calendar lays them out by (ADR 1051): a class's
    * start, an event's, a shift's, with where each ends. Without it the object has no calendar:
    * a created date or any other date field never makes one.
@@ -645,6 +651,32 @@ export interface ObjectSpec {
    * host reads it only as a mark: nothing is inherited at run time.
    */
   archetype?: ArchetypeMark;
+}
+
+/** How an object's record page is laid out (`ObjectSpec.recordPage`, ADR 1880). */
+export interface RecordPageSpec {
+  /**
+   * The page's tabs, in order. A tab with nothing to show the person reading is left out, and a
+   * tab another pack brings follows these. A product's preset still orders and names them first.
+   */
+  tabs: readonly {
+    /** The tab's key, as `recordTabs` and record screens name it. */
+    key: string;
+    /** Its name; the key's own words when left out. */
+    label?: string;
+    /**
+     * The host's own sections drawn in it, each with its heading there: the record's fields, what
+     * has happened (its timeline), and who changed what. One left out keeps its own tab.
+     */
+    holds?: { fields?: string; timeline?: string; history?: string };
+  }[];
+  /** A field of the object shown as a badge beside its name: its stage or its state. */
+  badge?: string;
+  /**
+   * A screen of this extension that lists the object's records: the page's link back opens it,
+   * with its label, for whoever may open it.
+   */
+  list?: string;
 }
 
 /** What a line or two about a record says besides its title (`record.brief`, ADR 1870). */
@@ -1997,8 +2029,16 @@ export interface ScreenSpec {
   record?: {
     object: string;
     as: string;
-    /** The tab of the record page it is a section of: a tab key, as `RecordViewSpec.tab`. */
-    tab: string;
+    /**
+     * The tab of the record page it is a section of: a tab key, as `RecordViewSpec.tab`. Every
+     * record screen names one, unless it is `at: "header"`.
+     */
+    tab?: string;
+    /**
+     * The screen is what can be done with the record now, in the page's header beside its name
+     * (ADR 1880): a button or two, and nothing when there is nothing to do. It is in no tab.
+     */
+    at?: "header";
     /**
      * Its place among the tab's sections, lower first (1 when left out, after the host's own
      * summary or details at 0). Below 0 (to -100) it stands above them: what the person came to

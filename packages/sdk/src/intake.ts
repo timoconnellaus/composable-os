@@ -119,6 +119,11 @@ export interface IntakeDestinationSpec {
   person: string;
   fields: readonly string[];
   source?: string;
+  /**
+   * The line on the record's timeline that says it came from a form, e.g. "Booking request from
+   * the website". The host adds what the person answered about marketing, where the form asked.
+   */
+  history?: string;
 }
 
 export type IntakeSpec = IntakeFormSpec | IntakeSubmissionSpec | IntakeDestinationSpec;
@@ -163,6 +168,7 @@ export const intakeManifestSchema = z.discriminatedUnion("role", [
       person: fieldName,
       fields: z.array(fieldName).min(1).max(40),
       source: fieldName.optional(),
+      history: z.string().trim().min(1).max(120).optional(),
     })
     .strict(),
 ]);

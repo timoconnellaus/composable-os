@@ -50,6 +50,27 @@ function noToMarketing(questions: Questions, answers: Answers): string | null {
   return null;
 }
 
+/** Whether the person said yes to a `marketing` consent line of these questions ("keep me updated"). */
+export function yesToMarketing(questions: Questions, answers: Answers): boolean {
+  return questions.items.some(
+    (item) =>
+      item.kind === "consent" &&
+      item.purpose === "marketing" &&
+      answers.answers.some((a) => a.key === item.key && "value" in a && a.value === true),
+  );
+}
+
+/**
+ * What a form's answers say about marketing, for the line on the record it makes: the offers
+ * question's yes or no, else a `marketing` consent line's, or null where neither was answered.
+ */
+export function marketingAnswer(questions: Questions, answers: Answers): boolean | null {
+  const offers = offersAnswered(questions, answers);
+  if (offers) return offers.yes;
+  if (noToMarketing(questions, answers)) return false;
+  return yesToMarketing(questions, answers) ? true : null;
+}
+
 export interface OffersFromForm {
   questions: Questions;
   answers: Answers;

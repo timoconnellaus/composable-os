@@ -13,4 +13,9 @@ export interface ScreenLinks {
   list(object: string): string;
   /** Goes to an address these gave, in the admin. */
   go(href: string): void;
+  /**
+   * Reads again what the page's other screens show, for one that has found it out of date (a write
+   * does so by itself). Not there in an app that shows one screen at a time.
+   */
+  refresh?(): Promise<void>;
 }

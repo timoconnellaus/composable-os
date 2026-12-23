@@ -75,6 +75,12 @@ export function useRecordTabs(
 ): {
   tabs: RecordTab[];
   panels: ReactNode;
+  /** The packs' screens for the page's header (ADR 1880): what to do next, first of its buttons. */
+  header: ReactNode;
+  /** The field shown as a badge beside the record's name, when its pack names one. */
+  badgeField: string | null;
+  /** The pack's own list of these records, when this person may open it: where Back goes. */
+  list: { label: string; route: string } | null;
   isPending: boolean;
   resolve: (value: string | undefined) => string;
 } {
@@ -158,8 +164,19 @@ export function useRecordTabs(
     return holding?.value ?? first;
   };
 
+  const mine = screens.data?.screens ?? [];
+  const header = (views.data?.headers ?? []).flatMap((item) => {
+    const screen = mine.find((s) => s.pack === item.pack && s.key === item.key);
+    return screen && isBuiltScreen(screen.pack, screen.key)
+      ? [<ScreenView key={`${item.id}:${recordId}`} screen={screen} recordId={recordId} />]
+      : [];
+  });
+
   return {
     tabs: built,
+    header,
+    badgeField: views.data?.badge ?? null,
+    list: views.data?.list ?? null,
     panels: <RecordSidePanels panels={views.data?.panels ?? []} recordId={recordId} />,
     isPending: views.isPending,
     resolve,

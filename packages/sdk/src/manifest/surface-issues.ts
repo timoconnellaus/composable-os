@@ -106,7 +106,22 @@ export function screenIssues(m: ExtensionManifest): { path: string; message: str
         );
       }
       if (!FIELD_NAME_RE.test(as)) add(`${path}.record.as`, `"${as}" must be a camelCase prop`);
-      if (screen.record.tab === undefined) add(`${path}.record.tab`, missingTabMessage(object));
+      if (screen.record.at === "header") {
+        if (screen.record.tab !== undefined) {
+          add(
+            `${path}.record.tab`,
+            "A screen in the page's header is in no tab: name one or the other",
+          );
+        }
+        if (!object.includes(".")) {
+          add(
+            `${path}.record.at`,
+            "Only the page of an object of this pack takes a screen in its header",
+          );
+        }
+      } else if (screen.record.tab === undefined) {
+        add(`${path}.record.tab`, missingTabMessage(object));
+      }
     }
     // A part of Today is about the day, never one record: it is given no record to show.
     if (screen.onToday && (screen.record || screen.page)) {

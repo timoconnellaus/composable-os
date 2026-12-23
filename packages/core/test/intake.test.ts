@@ -202,7 +202,13 @@ const enquiryObject = {
     },
     owner: { type: "user", label: "Owner" },
   },
-  intake: { role: "destination", person: "person", fields: ["subject"], source: "source" },
+  intake: {
+    role: "destination",
+    person: "person",
+    fields: ["subject"],
+    source: "source",
+    history: "Enquiry from the website",
+  },
 };
 
 /** Another destination: its intake lists summary, not subject (finding 3 of the review). */
@@ -969,6 +975,50 @@ describe("a destination (criterion 12)", () => {
     expect(await subjectOf("a".repeat(3000))).toBe("a".repeat(1000));
     // The cut never leaves half an emoji behind.
     expect(await subjectOf(`${"a".repeat(999)}${"😀".repeat(20)}`)).toBe("a".repeat(999));
+  });
+});
+
+describe("where a destination's record came from, on its own timeline (ADR 1880)", () => {
+  /** The timeline lines on the record a form made for this email. */
+  async function lines(object: "enquiry" | "job", email: string) {
+    const person = await personByEmail(email);
+    const made = await rawSql.first<{ id: string }>(
+      `SELECT id FROM x_${EXT}_${object} WHERE person = ?`,
+      person?.id,
+    );
+    const { items } = await invoke(
+      "activity.listForRecord",
+      { object: `${EXT}.${object}`, recordId: made?.id as string },
+      context(admin),
+    );
+    return (items as { subject: string | null }[]).map((a) => a.subject);
+  }
+
+  it("says the request and what they said about marketing", async () => {
+    const form = await makeForm({ destination: ENQUIRY });
+    const said = async (answers: Record<string, unknown>) => {
+      const email = `${unique("lead")}@example.com`;
+      expect((await send(PUBLIC, form, { email, ...answers })).ok).toBe(true);
+      return lines("enquiry", email);
+    };
+    expect(await said({ news: true })).toEqual(["Enquiry from the website. Yes to marketing."]);
+    expect(await said({ news: false })).toEqual(["Enquiry from the website. No to marketing."]);
+    expect(await said({})).toEqual(["Enquiry from the website"]);
+  });
+
+  it("says nothing for a record that names no line, or answers staff typed in", async () => {
+    const email = `${unique("lead")}@example.com`;
+    const form = await makeForm({ destination: JOB });
+    expect((await send(PUBLIC, form, { email })).ok).toBe(true);
+    expect(await lines("job", email)).toEqual([]);
+    const phoned = `${unique("phone")}@example.com`;
+    const staffForm = await makeForm({ answeredBy: "staff", destination: ENQUIRY });
+    await invoke(
+      "intake.submit",
+      { object: FORM, id: staffForm, answers: { email: phoned } },
+      asStaffTool(),
+    );
+    expect(await lines("enquiry", phoned)).toEqual([]);
   });
 });
 
