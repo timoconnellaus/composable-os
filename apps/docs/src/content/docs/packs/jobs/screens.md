@@ -23,7 +23,7 @@ Each drawn with dummy data.
 
 ### jobs-native-my-day
 
-Native. My day in the crew's app (stage 96 step 4, drawn by MyDayView): the crew's visits today from myVisits, the one they are on or going to next first. [The block](/reference/blocks/jobs-native-my-day/).
+Native. My day in the crew's app (agreed mock-up: .kim/mockups/trade/crew-app-first-version/ the-crew-app.html). [The block](/reference/blocks/jobs-native-my-day/).
 
 <img class="cos-screen cos-screen-native" src="/screens/jobs-native-my-day.png" alt="jobs-native-my-day, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 

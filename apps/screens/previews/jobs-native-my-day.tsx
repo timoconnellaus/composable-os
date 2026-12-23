@@ -31,7 +31,7 @@ const visit = (
   lead: true,
   crewNotes: null,
   job: { id: `j${id}`, title, urgent: false },
-  site: { id: `s${id}`, name: null, address, hazards: null },
+  site: { id: `s${id}`, name: null, address, street: address, gettingIn: null, hazards: null },
   client: null,
 });
 

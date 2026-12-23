@@ -808,10 +808,20 @@ function siteOut(site: HostRecord) {
     .map(text)
     .filter((part): part is string => part !== null)
     .join(", ");
+  // What a maps app is given: the street and its town, never the unit, which maps apps read
+  // unevenly. A site with no street line has none.
+  const street = text(s.line1)
+    ? [s.line1, s.suburb, s.region, s.postcode]
+        .map(text)
+        .filter((part): part is string => part !== null)
+        .join(", ")
+    : null;
   return {
     id: site.id,
     name: text(s.name),
     address: address || null,
+    street,
+    gettingIn: text(s.gettingIn),
     hazards: text(s.hazards),
   };
 }
@@ -2335,6 +2345,11 @@ const myVisitOut = visitOut.extend({
       id: z.string(),
       name: z.string().nullable(),
       address: z.string().nullable(),
+      street: z
+        .string()
+        .nullable()
+        .describe("The street address for directions, without the unit; null when there is none"),
+      gettingIn: z.string().nullable().describe("How to find the place and get in"),
       hazards: z.string().nullable(),
     })
     .nullable(),
@@ -2347,7 +2362,7 @@ export const myVisits = defineTool({
   description:
     "The caller's own visits from today for the next days (7 by default, at most 14), soonest " +
     "first: each visit's time, arrival window, state, notes for the crew, the job, the " +
-    "site's address and hazards, and the client's name and phone (the tenant, else the " +
+    "site's address (and its street address for directions), how to get in and its hazards, and the client's name and phone (the tenant, else the " +
     "customer). No prices. Read-only.",
   input: z.object({ days: z.number().int().min(1).max(14).default(7) }),
   output: z.object({ visits: z.array(myVisitOut), truncated: z.boolean() }),

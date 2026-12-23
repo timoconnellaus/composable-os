@@ -129,5 +129,14 @@ export const StyleSheet = {
   hairlineWidth: 1,
   flatten: <T,>(style: T): T => style,
 };
-export const Linking = { openURL: async (_url: string) => {} };
+/** Every link the screen asked the phone to open, in order. */
+export const opened: string[] = [];
+export const Linking = {
+  openURL: async (url: string) => {
+    opened.push(url);
+  },
+};
+/** The phone a test says it is: a browser unless it sets another. */
+export const Platform = { OS: "web" as string };
+export const Alert = { alert: (..._args: unknown[]) => {} };
 export const PanResponder = { create: () => ({ panHandlers: {} }) };

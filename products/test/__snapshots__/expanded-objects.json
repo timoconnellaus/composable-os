@@ -8003,6 +8003,11 @@
         "label": "Country",
         "type": "text"
       },
+      "gettingIn": {
+        "description": "How the crew finds the place and gets in (up the back stairs, the third lot on the left). No access codes: they are not kept here.",
+        "label": "Getting in",
+        "type": "longText"
+      },
       "hazards": {
         "description": "What the crew must know to work safely (asbestos, a steep roof, a dog). No access codes: they are not kept here.",
         "label": "Hazards",

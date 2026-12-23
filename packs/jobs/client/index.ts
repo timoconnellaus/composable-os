@@ -39,6 +39,7 @@ import type {
   myVisits,
   removeCrew,
   visitsToArrange,
+  writeWorkDone,
 } from "../tools.ts";
 import { CREW_MEMBER_OBJECT, CREW_TEAM_OBJECT } from "./crews.ts";
 import type { JobsSettings, SettingValue } from "./settings.ts";
@@ -102,6 +103,7 @@ export type JobsOperations = {
   "x.jobs.markOnSite": { kind: "mutation" } & Io<typeof markOnSite>;
   "x.jobs.markDone": { kind: "mutation" } & Io<typeof markDone>;
   "x.jobs.addMaterial": { kind: "mutation" } & Io<typeof addMaterial>;
+  "x.jobs.writeWorkDone": { kind: "mutation" } & Io<typeof writeWorkDone>;
 };
 
 type Name = keyof JobsOperations & string;
@@ -605,6 +607,7 @@ export const JOBS_HOOKS_CALL = {
   useMarkOnSite: ["x.jobs.markOnSite"],
   useMarkDone: ["x.jobs.markDone"],
   useAddMaterial: ["x.jobs.addMaterial"],
+  useWriteWorkDone: ["x.jobs.writeWorkDone"],
   useSettings: ["extensionSettings.list"],
   useSaveSettings: ["extensionSettings.update"],
   useCurrency: ["settings.get"],
@@ -739,6 +742,10 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
     /** The visit's work is finished. */
     useMarkDone() {
       return useMutation(api.mutation("x.jobs.markDone"));
+    },
+    /** What was done on a job, in words the customer reads. */
+    useWriteWorkDone() {
+      return useMutation(api.mutation("x.jobs.writeWorkDone"));
     },
     /** A part used on a job, as a line the office prices. */
     useAddMaterial() {

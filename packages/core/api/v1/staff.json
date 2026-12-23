@@ -142142,6 +142142,20 @@
                       "null"
                     ]
                   },
+                  "street": {
+                    "description": "The street address for directions, without the unit; null when there is none",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "gettingIn": {
+                    "description": "How to find the place and get in",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "hazards": {
                     "type": [
                       "string",
@@ -142153,6 +142167,8 @@
                   "id",
                   "name",
                   "address",
+                  "street",
+                  "gettingIn",
                   "hazards"
                 ],
                 "additionalProperties": false
@@ -142359,7 +142375,7 @@
     },
     {
       "name": "x.jobs.myVisits",
-      "description": "The caller's own visits from today for the next days (7 by default, at most 14), soonest first: each visit's time, arrival window, state, notes for the crew, the job, the site's address and hazards, and the client's name and phone (the tenant, else the customer). No prices. Read-only. (Extension tool from Jobs 0.1.0.)",
+      "description": "The caller's own visits from today for the next days (7 by default, at most 14), soonest first: each visit's time, arrival window, state, notes for the crew, the job, the site's address (and its street address for directions), how to get in and its hazards, and the client's name and phone (the tenant, else the customer). No prices. Read-only. (Extension tool from Jobs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -142546,6 +142562,20 @@
                             "null"
                           ]
                         },
+                        "street": {
+                          "description": "The street address for directions, without the unit; null when there is none",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "gettingIn": {
+                          "description": "How to find the place and get in",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "hazards": {
                           "type": [
                             "string",
@@ -142557,6 +142587,8 @@
                         "id",
                         "name",
                         "address",
+                        "street",
+                        "gettingIn",
                         "hazards"
                       ],
                       "additionalProperties": false
