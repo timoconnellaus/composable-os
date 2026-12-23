@@ -3,7 +3,7 @@
   "pack": "programs",
   "skin": "native",
   "operations": ["x.programs.classToday", "my.list", "record.list"],
-  "files": ["class-today-screen.tsx", "LICENSE"],
+  "files": ["class-today-screen.tsx", "class-levels-view.tsx", "class-session-view.tsx", "LICENSE"],
   "dependsOn": ["native-base"],
   "packages": {
     "@composable-os/pack-programs": "*"

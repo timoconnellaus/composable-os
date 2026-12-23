@@ -30,7 +30,8 @@ function nativeScreens(pack: string): Set<string> {
 }
 
 describe("the screens a push opens", () => {
-  it("are screens the pack's own native blocks declare", async () => {
+  // It imports every pack, which takes seconds on a busy CI runner: past the default 5 s limit.
+  it("are screens the pack's own native blocks declare", { timeout: 30_000 }, async () => {
     let pushing = 0;
     for (const pack of repositoryPackIds(root)) {
       const index = join(root, "packs", pack, "index.ts");

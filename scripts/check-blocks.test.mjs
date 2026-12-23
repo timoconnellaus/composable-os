@@ -236,8 +236,8 @@ function blocksOf(files) {
   }
   return dir;
 }
-const manifest = (name, dependsOn) =>
-  JSON.stringify({ name, pack: null, skin: "web", operations: [], files: [], dependsOn });
+const manifest = (name, dependsOn, files = []) =>
+  JSON.stringify({ name, pack: null, skin: "web", operations: [], files, dependsOn });
 
 test("a block that imports a block it does not list fails, at the import", () => {
   const dir = blocksOf({
@@ -245,7 +245,7 @@ test("a block that imports a block it does not list fails, at the import", () =>
     "ui-select/select.tsx": "export const Select = () => null;",
     "ui-button/block.json": manifest("ui-button", []),
     "ui-button/button.tsx": "export const Button = () => null;",
-    "web-form/block.json": manifest("web-form", ["ui-button"]),
+    "web-form/block.json": manifest("web-form", ["ui-button"], ["form.tsx", "parts/row.tsx"]),
     "web-form/form.tsx": [
       'import { Button } from "../ui-button/button.tsx";',
       '// import { Old } from "../ui-old/old.tsx";',
@@ -286,4 +286,18 @@ test("a block listed and never imported fails, unless it is given as a prop and 
     lintDependsOn(player, spec, names, stale)[1].message,
     /is in GIVEN for ui-button, which it imports/,
   );
+});
+
+test("a block and its block.json list the same files: one missing from either fails, naming it", () => {
+  const dir = blocksOf({
+    "web-form/block.json": manifest("web-form", [], ["form.tsx", "gone.tsx", "LICENSE"]),
+    "web-form/form.tsx": 'import { Row } from "./parts/row.tsx";',
+    "web-form/parts/row.tsx": "export const Row = () => null;",
+    "web-form/form.css": ".form {}",
+  });
+  const problems = lintBlocks([join(dir, "blocks", "web-form")], dir);
+  assert.equal(problems.length, 3, problems.join("\n"));
+  assert.match(problems[2], /lists gone\.tsx in files, which is not in the block/);
+  assert.match(problems[0], /web-form\/block\.json:1: files: the block has form\.css/);
+  assert.match(problems[1], /has parts\/row\.tsx, which its block\.json does not list in files/);
 });

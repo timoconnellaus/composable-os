@@ -33,10 +33,9 @@ export default function Preview() {
       pattern={<SampleCode size={168} />}
       code="4829 1573"
       seconds={18}
-      detail=""
       line="6:00 pm Strength"
-      bookingsBack={none}
-      checkInPinPress={none}
+      onBack={none}
+      onPin={none}
     />
   );
 }
