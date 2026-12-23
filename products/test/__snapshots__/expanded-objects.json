@@ -8317,6 +8317,11 @@
         "readOnly": true,
         "type": "select"
       },
+      "movedReason": {
+        "label": "Reason for the move",
+        "readOnly": true,
+        "type": "text"
+      },
       "movedFromStarts": {
         "label": "Was to start",
         "readOnly": true,

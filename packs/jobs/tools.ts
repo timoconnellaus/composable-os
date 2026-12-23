@@ -168,6 +168,15 @@ const warningOut = z.object({
   account: z.string().nullable(),
   message: z.string(),
 });
+const clientOut = z
+  .object({
+    as: z.enum(["tenant", "customer"]),
+    label: z.string(),
+    name: z.string().nullable(),
+    phone: z.string().nullable(),
+  })
+  .nullable();
+
 const warningsOf = (r: HostRecord): z.infer<typeof warningOut>[] =>
   (r.warnings ?? []).map((w) => ({
     code: w.code,
@@ -1611,6 +1620,7 @@ interface Busy {
   visitId: string | null;
   siteId: string | null;
   address: string | null;
+  suburb: string | null;
 }
 
 /**
@@ -1697,6 +1707,7 @@ async function busyOf(ctx: ExtensionContext, fit: Fit): Promise<Busy[]> {
       visitId: visit?.id ?? null,
       siteId,
       address: site ? siteOut(site).address : null,
+      suburb: site ? text(site.values.suburb) : null,
     });
   }
   return [...rows.values()].sort((a, b) => a.starts - b.starts || a.key.localeCompare(b.key));
@@ -1756,6 +1767,30 @@ export const MY_MOVE_AHEAD_DAYS = 21;
 /** How many days on `moveTimes` looks for the next day with a time. */
 export const MOVE_LOOK_AHEAD_DAYS = 14;
 
+/** One other thing someone on the visit has on, as `moveTimes` answers it. */
+const moveOtherOut = z.object({
+  starts: z.string(),
+  ends: z.string(),
+  staff: z.array(z.string()),
+  visitId: z.string().nullable(),
+  address: z.string().nullable().describe("The site, where the caller may read it"),
+  suburb: z.string().nullable(),
+  sameSite: z.boolean(),
+});
+
+/** What a time of the caller's own goes against. */
+const moveCheckedOut = z.object({
+  starts: z.string(),
+  ends: z.string(),
+  clash: z.array(moveOtherOut).describe("Someone would be in two places: refused"),
+  near: z.array(moveOtherOut).describe("Another site's visit inside the travel gap"),
+  working: z.boolean().describe("Everyone on the visit is working then"),
+  notWorking: z
+    .array(z.object({ staffId: z.string(), reason: z.enum(["outside_hours", "away"]) }))
+    .optional()
+    .describe("Who is not working then: only to a person who rosters"),
+});
+
 export const moveTimes = defineTool({
   description:
     "The times a visit can move to on a day (the business's own date), for its whole crew: " +
@@ -1764,12 +1799,19 @@ export const moveTimes = defineTool({
     "else they have on that day, the times that work, and, when none does, the next day within " +
     `${MOVE_LOOK_AHEAD_DAYS} that has one. When nobody on the visit has usual hours, times from ` +
     "7 am to 7 pm are offered. A person who rosters is also told who is not working all day " +
-    "and why; nobody else learns that someone is away. For someone on the visit or someone who " +
-    "rosters. Reads only: moveVisit still checks on saving.",
+    "and why; nobody else learns that someone is away. With `check` (a start the caller chose " +
+    "itself) it also answers what that time goes against: who would be in two places at once " +
+    "(a move there is refused), whose other visit at another site is inside the travel gap, " +
+    "and who is not working then. A visit booked for a whole day keeps its hours: the one " +
+    "time offered is those hours on the day asked, `checked` always judges it, and only " +
+    "someone away counts as not working (the day's hours are the job's, not a person's). " +
+    "For someone on the visit or someone who rosters. Reads " +
+    "only: moveVisit still checks on saving.",
   input: z.object({
     visitId: id,
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "a date, YYYY-MM-DD"),
     stepMinutes: z.union([z.literal(15), z.literal(30), z.literal(60)]).default(30),
+    check: instant.optional().describe("A start of the caller's own choosing, to be judged"),
   }),
   output: z.object({
     visitId: z.string(),
@@ -1778,17 +1820,21 @@ export const moveTimes = defineTool({
     minutes: z.number().describe("The visit's length"),
     travelGapMinutes: z.number(),
     crew: z.array(z.object({ staffId: z.string(), name: z.string() })),
-    others: z.array(
-      z.object({
-        starts: z.string(),
-        ends: z.string(),
-        staff: z.array(z.string()),
-        visitId: z.string().nullable(),
-        address: z.string().nullable().describe("The site, where the caller may read it"),
-        sameSite: z.boolean(),
-      }),
+    title: z.string().nullable().describe("The job's title"),
+    wholeDay: z
+      .boolean()
+      .describe(
+        "The visit is booked for a whole day: it moves by its day and keeps its hours, so " +
+          "`times` holds at most that one and `checked` judges it",
+      ),
+    client: clientOut.describe(
+      "Who is rung about the move: the job's tenant, else its customer; name and phone only",
     ),
+    others: z.array(moveOtherOut),
     times: z.array(z.object({ starts: z.string(), ends: z.string() })),
+    checked: moveCheckedOut
+      .optional()
+      .describe("What `check` goes against; absent when it was not asked or is not a time"),
     notWorking: z
       .array(z.object({ staffId: z.string(), reason: z.enum(["outside_hours", "away"]) }))
       .optional()
@@ -1824,20 +1870,40 @@ export const moveTimes = defineTool({
       zone,
       minutes: Math.round(length / 60_000),
       travelGapMinutes: Math.round(gap / 60_000),
+      title: text(job.values.title),
+      wholeDay: visit.values.wholeDay === true,
+      client: null,
       crew: [],
       others: [],
       times: [],
       next: null,
     };
-    // A whole-day visit moves by its day, not to a time of day.
-    if (visit.values.wholeDay === true || length > 16 * 3_600_000) return empty;
+    // Longer than a working day and not booked as one: nothing here can place it.
+    if (length > 16 * 3_600_000) return empty;
+    // A whole-day visit moves by its day and keeps its hours.
+    const whole = visit.values.wholeDay === true;
+    const clock = new Intl.DateTimeFormat("en-GB", {
+      timeZone: zone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(new Date(startMs));
+    /** Of a whole day only someone away counts: its hours are the job's, not a person's. */
+    const awayOnly = <N extends { reason: string }>(list: N[] | undefined) =>
+      list && whole ? list.filter((n) => n.reason === "away") : list;
+    const works = (c: { working: boolean; notWorking?: { reason: string }[] | undefined }) =>
+      whole && c.notWorking ? !c.notWorking.some((n) => n.reason === "away") : c.working;
 
     const day = async (date: string, first: boolean) => {
       const candidates: { starts: number; ends: number }[] = [];
       const last = at(date, MOVE_DAY.last);
+      if (whole) {
+        const t = at(date, clock);
+        if (t > now && t !== startMs) candidates.push({ starts: t, ends: t + length });
+      }
       for (
         let t = at(date, MOVE_DAY.first);
-        t + length <= last && candidates.length < 64;
+        !whole && t + length <= last && candidates.length < 64;
         t += step
       ) {
         if (t > now && t !== startMs) candidates.push({ starts: t, ends: t + length });
@@ -1858,19 +1924,19 @@ export const moveTimes = defineTool({
       }
       const busy = await busyOf(ctx, fit);
       // Nobody with usual hours: the ordinary working day, not the small hours.
-      const plain = !fit.people.some((p) => p.usualHours);
+      const plain = !whole && !fit.people.some((p) => p.usualHours);
       const from = at(date, MOVE_DAY.plainFirst);
       const until = at(date, MOVE_DAY.plainLast);
       const times = fit.candidates
         .map((c) => ({
           starts: Date.parse(c.starts),
           ends: Date.parse(c.ends),
-          working: c.working,
+          working: works(c),
         }))
         .filter((c) => c.working && (!plain || (c.starts >= from && c.ends <= until)))
         .filter((c) => {
           const stands = against(c, busy, siteId, gap);
-          return !stands.clash.length && !stands.near.length;
+          return !stands.clash.length && (whole || !stands.near.length);
         });
       const told =
         fit.candidates.length > 0 && fit.candidates.every((c) => c.notWorking !== undefined);
@@ -1892,13 +1958,68 @@ export const moveTimes = defineTool({
         : undefined;
       // What is told of the day is the day's: a neighbouring day's visit only rules times out.
       const onTheDay = busy.filter((b) => b.starts < dayEnds && b.ends > dayStarts);
-      return { fit, busy: onTheDay, times, notWorking };
+      return { fit, busy: onTheDay, times, notWorking: awayOnly(notWorking) };
     };
 
     const asked = await day(input.date, true);
     if (!asked) return empty;
+    const other = (b: Busy) => ({
+      starts: iso(b.starts),
+      ends: iso(b.ends),
+      staff: b.staff,
+      visitId: b.visitId,
+      address: b.address,
+      suburb: b.suburb,
+      sameSite: siteId !== null && b.siteId === siteId,
+    });
+    // A time of the caller's own: judged as the move itself would judge it.
+    let checked: z.infer<typeof moveCheckedOut> | undefined;
+    // A whole day is judged at its own hours on the day asked, whatever `check` says.
+    const own = whole ? at(input.date, clock) : input.check ? Date.parse(input.check) : Number.NaN;
+    if (Number.isFinite(own) && (!whole || (own > now && own !== startMs))) {
+      const span = { starts: own, ends: own + length };
+      const fit = await fitAround(ctx, visit.id, span.starts, span.ends, gap, [span]);
+      if (fit) {
+        const stands = against(span, await busyOf(ctx, fit), siteId, gap);
+        const judged = fit.candidates[0];
+        checked = {
+          starts: iso(span.starts),
+          ends: iso(span.ends),
+          clash: stands.clash.map(other),
+          near: whole ? [] : stands.near.map(other),
+          working: judged ? works(judged) : true,
+          ...(judged?.notWorking
+            ? {
+                notWorking: (awayOnly(judged.notWorking) ?? []).map((n) => ({
+                  staffId: n.account,
+                  reason: n.reason,
+                })),
+              }
+            : {}),
+        };
+      }
+    }
+    // Who is rung: the host answers only the customer and tenant of a job the caller reaches.
+    const contacts = await ctx.ops
+      .call<{
+        contacts: { as: string; label: string; name: string | null; phone: string | null }[];
+      }>("record.contacts", { object: JOB, id: job.id })
+      .then((r) => r.contacts)
+      .catch((error) => {
+        // Not the caller's to read, or gone: nobody is named. Anything else is a fault.
+        if (
+          error instanceof OpsCallError &&
+          (error.code === "forbidden" || error.code === "not_found")
+        ) {
+          return [];
+        }
+        throw error;
+      });
+    const rung =
+      contacts.find((c) => c.as === "tenant") ?? contacts.find((c) => c.as === "customer");
     let next: string | null = null;
-    if (!asked.times.length) {
+    // The next day is for the day's own answer: a time being judged does not ask for it again.
+    if (!asked.times.length && !input.check) {
       for (let on = 1; on <= MOVE_LOOK_AHEAD_DAYS && next === null; on += 1) {
         const date = dateAfter(input.date, on);
         const later = await day(date, false);
@@ -1912,16 +2033,20 @@ export const moveTimes = defineTool({
       zone,
       minutes: Math.round(length / 60_000),
       travelGapMinutes: Math.round(gap / 60_000),
+      title: text(job.values.title),
+      wholeDay: whole,
+      client: rung
+        ? {
+            as: rung.as === "tenant" ? ("tenant" as const) : ("customer" as const),
+            label: rung.label,
+            name: rung.name,
+            phone: rung.phone,
+          }
+        : null,
       crew: asked.fit.people.map((p) => ({ staffId: p.account, name: p.name })),
-      others: asked.busy.map((b) => ({
-        starts: iso(b.starts),
-        ends: iso(b.ends),
-        staff: b.staff,
-        visitId: b.visitId,
-        address: b.address,
-        sameSite: siteId !== null && b.siteId === siteId,
-      })),
+      others: asked.busy.map(other),
       times: asked.times.map((t) => ({ starts: iso(t.starts), ends: iso(t.ends) })),
+      ...(checked ? { checked } : {}),
       ...(asked.notWorking ? { notWorking: asked.notWorking } : {}),
       next,
     };
@@ -1932,7 +2057,8 @@ export const moveTimes = defineTool({
  * What a move to a time would go against, short of anyone being in two places (the host refuses
  * that itself): someone outside their usual hours or away, or a visit at another site inside the
  * travel gap. Null when it could not be checked: the host does not answer this caller, or the
- * visit is more than it reads at once. Empty for a whole-day visit.
+ * visit is more than it reads at once. Of a whole-day visit only someone away counts: its hours
+ * are the job's, and it stays on its site all day.
  */
 async function moveCautions(
   ctx: ExtensionContext,
@@ -1940,7 +2066,7 @@ async function moveCautions(
   starts: number,
   ends: number,
 ): Promise<z.infer<typeof warningOut>[] | null> {
-  if (visit.values.wholeDay === true) return [];
+  const whole = visit.values.wholeDay === true;
   const gap = await travelGapOf(ctx);
   const fit = await fitOf(ctx, visit.id, starts - gap, ends + gap, [{ starts, ends }]);
   if (!fit) return null;
@@ -1951,6 +2077,7 @@ async function moveCautions(
   if (judged && !judged.working) {
     if (judged.notWorking) {
       for (const who of judged.notWorking) {
+        if (whole && who.reason !== "away") continue;
         out.push({
           code: who.reason,
           account: who.account,
@@ -1968,6 +2095,7 @@ async function moveCautions(
       });
     }
   }
+  if (whole) return out;
   const job = await get(ctx, JOB, String(visit.values.job));
   const stands = against({ starts, ends }, await busyOf(ctx, fit), text(job.values.site), gap);
   const minutes = Math.round(gap / 60_000);
@@ -1992,8 +2120,10 @@ export const moveVisit = defineTool({
     "With onlyIfClear, any of those, or someone away, refuses the move instead " +
     "(move_not_clear), naming each: the caller shows them and asks again without it to move " +
     "anyway. Where the caller is not told (someone who neither rosters nor is on the visit) " +
-    "onlyIfClear refuses as move_not_checked, and without it the move goes ahead unchecked. The end keeps the visit's length unless given. An assistant's move waits for a " +
-    "person.",
+    "onlyIfClear refuses as move_not_checked, and without it the move goes ahead unchecked. " +
+    "The end keeps the visit's length unless given. The arrival window the customer was told " +
+    "is cleared by a move unless one is given with it. A reason, when given, is kept on the " +
+    "visit with who moved it. An assistant's move waits for a person.",
   input: z.object({
     visitId: id,
     starts: instant,
@@ -2004,6 +2134,7 @@ export const moveVisit = defineTool({
       .boolean()
       .optional()
       .describe("Move only when the time works for the whole crew; otherwise refuse and say why"),
+    reason: z.string().trim().max(200).optional().describe("Why it is moved, in a few words"),
   }),
   output: z.object({
     visitId: z.string(),
@@ -2046,8 +2177,8 @@ export const moveVisit = defineTool({
         starts: input.starts,
         ends,
         ...(input.zone ? { zone: input.zone } : {}),
+        ...lastMove(ctx, visit, "office", input.starts, ends, input.reason),
         ...(input.arrivalWindow !== undefined ? { arrivalWindow: input.arrivalWindow } : {}),
-        ...lastMove(ctx, visit, "office", input.starts, ends),
       },
     });
     return {
@@ -2071,14 +2202,17 @@ function lastMove(
   via: "office" | "phone",
   starts: string,
   ends: string,
+  reason?: string,
 ) {
   const same = (a: unknown, b: unknown) => Date.parse(String(a)) === Date.parse(String(b));
   // Sent again, or only the arrival window changed: the visit did not move.
   if (same(visit.values.starts, starts) && same(visit.values.ends, ends)) return {};
   // Put back where it was moved from (the Schedule's Undo): it is as if it never moved.
-  // A tradie's move is always recorded as theirs, this one included (ADR 1840).
+  // A tradie's move is always recorded as theirs, this one included (ADR 1840), and so is an
+  // office move given a reason: that is a new move, back to the old time.
   if (
     via === "office" &&
+    !reason &&
     same(visit.values.movedFromStarts, starts) &&
     same(visit.values.movedFromEnds, ends)
   ) {
@@ -2087,8 +2221,11 @@ function lastMove(
       movedBy: null,
       movedByName: null,
       movedVia: null,
+      movedReason: null,
       movedFromStarts: null,
       movedFromEnds: null,
+      // A window given since was for the time it is leaving; Undo gives the old one back.
+      arrivalWindow: null,
     };
   }
   const by = staffOf(ctx);
@@ -2097,8 +2234,11 @@ function lastMove(
     movedBy: by.userId,
     movedByName: by.name,
     movedVia: via,
+    movedReason: reason || null,
     movedFromStarts: text(visit.values.starts),
     movedFromEnds: text(visit.values.ends),
+    // The window the customer was told was for the old time; a new one is given with the move.
+    arrivalWindow: null,
   };
 }
 
@@ -2540,16 +2680,6 @@ export const visitsToArrange = defineTool({
 });
 
 // --- The crew's day ------------------------------------------------------------------------------
-
-/** Who the crew deals with at the site: the job's tenant when it has one, else its customer. */
-const clientOut = z
-  .object({
-    as: z.enum(["tenant", "customer"]),
-    label: z.string(),
-    name: z.string().nullable(),
-    phone: z.string().nullable(),
-  })
-  .nullable();
 
 const myVisitOut = visitOut.extend({
   placeId: z.string(),

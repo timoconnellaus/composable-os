@@ -1,15 +1,15 @@
 // scripts/check-test-ids.mjs: a new data-testid is refused (ADR 1331); the ones in the baseline,
 // or fewer, pass.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { counts, countTestIds, problems } from "./check-test-ids.mjs";
+import { scratchDir } from "./scratch-dir.mjs";
 
 /** A repository with these files. */
 function fixture(files) {
-  const root = mkdtempSync(join(tmpdir(), "test-ids-"));
+  const root = scratchDir("test-ids-");
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(join(root, path, ".."), { recursive: true });
     writeFileSync(join(root, path), text);
