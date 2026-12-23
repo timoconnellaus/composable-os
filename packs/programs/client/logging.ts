@@ -906,7 +906,8 @@ export function demoVideoOf(
  * `page` (a YouTube or Vimeo link, which no player can play) is opened in the browser.
  */
 export function demoKindOf(uri: string): "file" | "page" {
-  const host = /^https?:\/\/([^/?#:]+)/i.exec(uri.trim())?.[1]?.toLowerCase() ?? "";
+  // The host, past any `user@` before it.
+  const host = /^https?:\/\/(?:[^/?#@]*@)?([^/?#:]+)/i.exec(uri.trim())?.[1]?.toLowerCase() ?? "";
   const page = ["youtube.com", "youtu.be", "youtube-nocookie.com", "vimeo.com"];
   return page.some((site) => host === site || host.endsWith(`.${site}`)) ? "page" : "file";
 }

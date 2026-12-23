@@ -615,6 +615,8 @@ describe("how a demo video's address is shown", () => {
       "https://vimeo.com/123",
       "https://player.vimeo.com/video/123",
       "HTTPS://YOUTU.BE/abc",
+      "https://someone@youtube.com/watch?v=abc",
+      "https://www.youtube.com:443/watch?v=abc",
     ]) {
       expect(demoKindOf(uri)).toBe("page");
     }
