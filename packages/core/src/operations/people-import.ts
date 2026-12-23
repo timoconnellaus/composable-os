@@ -295,7 +295,7 @@ export const personImport = defineOperation({
         const person = await loadPerson(ctx, prior.record_id);
         if (!person) {
           result("conflict", prior.record_id, {
-            problems: ["Deleted or merged since it was imported"],
+            problems: ["Deleted or merged since it was imported, or not one you may see"],
           });
           continue;
         }
@@ -337,8 +337,11 @@ export const personImport = defineOperation({
           const named = changed.includes("givenName") || changed.includes("familyName");
           const nameOf = (given: unknown, family: unknown) =>
             [given, family].filter(Boolean).join(" ");
-          // The shown name follows only while it is still the one the names gave.
+          // The shown name follows only while nobody has touched a name here: both names and the
+          // shown one are still what the import gave.
           const follows =
+            now.givenName === prior.written.givenName &&
+            now.familyName === prior.written.familyName &&
             person.displayName === nameOf(prior.written.givenName, prior.written.familyName);
           // An email or phone they keep stays as it is here (its label, which is the main one).
           const emails = row.emails.map(
@@ -351,12 +354,10 @@ export const personImport = defineOperation({
               ) ?? { number, label: "mobile" },
           );
           await updatePerson(ctx, person.id, {
-            ...(named
-              ? {
-                  givenName: row.givenName,
-                  familyName: blank(row.familyName),
-                  ...(follows ? { displayName: nameOf(row.givenName, blank(row.familyName)) } : {}),
-                }
+            ...(changed.includes("givenName") ? { givenName: row.givenName } : {}),
+            ...(changed.includes("familyName") ? { familyName: blank(row.familyName) } : {}),
+            ...(named && follows
+              ? { displayName: nameOf(row.givenName, blank(row.familyName)) }
               : {}),
             ...(changed.includes("emails") ? { emails } : {}),
             ...(changed.includes("phones") ? { phones } : {}),
@@ -415,13 +416,20 @@ export const personImport = defineOperation({
         continue;
       }
       if (holders[0]) {
-        // Held by a person an import made: two rows of the source with one email. The host keeps
-        // an email on one person, and the import joins nobody.
-        if (!(await notImported(ctx, "person", checked.conflicts)).length) {
+        // Held by a person another key already stands for (made by an import, or taken up by
+        // one): two rows of the source with one email. The host keeps an email on one person,
+        // and the import joins nobody.
+        const keyed = await ctx.db
+          .selectFrom("core_import_key")
+          .select("import_key")
+          .where("object_type", "=", "person")
+          .where("record_id", "=", holders[0])
+          .executeTakeFirst();
+        if (keyed) {
           result("invalid", null, {
             fields: ["emails"],
             problems: [
-              "An email on this row is on a person another row brought in: an email is one person's",
+              "An email on this row is on a person another row stands for: an email is one person's",
             ],
           });
           continue;
@@ -451,13 +459,13 @@ export const personImport = defineOperation({
         });
         continue;
       }
+      // Every person this call makes counts against the plan's records together, in a dry run too.
+      creating += 1;
+      await assertRecordCapacity(ctx.db, creating);
       if (input.dryRun) {
         result("created", null);
         continue;
       }
-      // Every person this call makes counts against the plan's records together.
-      creating += 1;
-      await assertRecordCapacity(ctx.db, creating);
       // Its handler only queues writes, and returns the person it made (no afterCommit).
       const made = (await personCreate.handler(personValues(row), ctx)) as { id: string };
       if (organisationId) {
@@ -547,7 +555,7 @@ export const organisationImport = defineOperation({
         const organisation = await loadOrganisation(ctx, prior.record_id);
         if (!organisation) {
           result("conflict", prior.record_id, {
-            problems: ["Deleted or merged since it was imported"],
+            problems: ["Deleted or merged since it was imported, or not one you may see"],
           });
           continue;
         }
@@ -617,12 +625,12 @@ export const organisationImport = defineOperation({
         });
         continue;
       }
+      creating += 1;
+      await assertRecordCapacity(ctx.db, creating);
       if (input.dryRun) {
         result("created", null);
         continue;
       }
-      creating += 1;
-      await assertRecordCapacity(ctx.db, creating);
       const made = (await organisationCreate.handler(
         { name: row.name, description: blank(row.description), tags: row.tags },
         ctx,

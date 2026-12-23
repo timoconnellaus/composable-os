@@ -126,7 +126,13 @@ describe("person.import", () => {
     expect(await people([{ ...row, givenName: "Changed", phones: [mobile()] }])).toMatchObject([
       { outcome: "on_file", id: onFile.id },
     ]);
-    expect((await invoke("person.get", { id: onFile.id }, ctx())).phones).toHaveLength(1);
+    const later = await invoke("person.get", { id: onFile.id }, ctx());
+    expect(later.phones.map((p) => p.number)).toEqual([number]);
+    expect(later.givenName).toBe("Oskar");
+    // Another customer of the source with that email is not put onto them as well.
+    expect(
+      await people([{ key: unique("C"), givenName: "Una", emails: [email], phones: [mobile()] }]),
+    ).toMatchObject([{ outcome: "invalid", id: null, fields: ["emails"] }]);
     expect(await countPeople("Other")).toBe(0);
   });
 
@@ -256,6 +262,18 @@ describe("person.import", () => {
       { outcome: "conflict", id, fields: ["tags"] },
     ]);
     expect((await invoke("person.get", { id }, ctx())).tags).toEqual(["Regular", "Rental"]);
+    // A family name corrected here stays when the source changes only the given name.
+    const pair = { key: unique("C"), givenName: "Ada", familyName: unique("Lace") };
+    const [ada] = await people([pair]);
+    await invoke("person.update", { id: ada?.id as string, familyName: "King" } as never, ctx());
+    expect(await people([{ ...pair, givenName: "Augusta" }])).toMatchObject([
+      { outcome: "updated", fields: ["givenName"] },
+    ]);
+    expect(await invoke("person.get", { id: ada?.id as string }, ctx())).toMatchObject({
+      givenName: "Augusta",
+      familyName: "King",
+      displayName: `Ada ${pair.familyName}`,
+    });
     // A hand-edited name of an imported person whose shown name still follows: it follows on.
     const plain = { key: unique("C"), givenName: "Ivo", familyName: unique("Plain") };
     const [other] = await people([plain]);
