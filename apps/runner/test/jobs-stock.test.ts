@@ -12,6 +12,7 @@ import {
   refreshSchemaRegistry,
 } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
+import { GPS_JPEG } from "../../../packages/core/test/fixtures/record-files/photos.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, createMember, db, host, unique } from "./helpers.ts";
 
@@ -55,13 +56,36 @@ const shippedHost: ExtensionHost = {
         })
       : host.commitShipped(id),
 };
-const staff = (user: ActingUser): InvocationContext => ({
+const staff = (user: ActingUser, extra: Partial<InvocationContext> = {}): InvocationContext => ({
   actor: "human",
   user,
   origin: { surface: "ui" },
   db,
   extensionHost: shippedHost,
+  ...extra,
 });
+/** Record files' bytes, in memory. */
+const stored = new Map<string, Uint8Array>();
+const media = {
+  put: async (key: string, bytes: Uint8Array) => void stored.set(key, bytes.slice()),
+  get: async (key: string) => {
+    const bytes = stored.get(key);
+    return bytes ? { body: new Response(bytes).body as ReadableStream, size: bytes.length } : null;
+  },
+  delete: async (keys: string[]) => {
+    for (const key of keys) stored.delete(key);
+  },
+};
+const jpeg = () => Uint8Array.from(atob(GPS_JPEG), (c) => c.charCodeAt(0));
+/** A photo a person uploads from their phone, waiting for its record. */
+const upload = async (user: ActingUser, input: Record<string, unknown> = {}) =>
+  (
+    (await invokeByName(
+      "file.upload",
+      { name: "photo.jpg", ...input },
+      staff(user, { media, upload: { bytes: jpeg() } } as never),
+    )) as { id: string }
+  ).id;
 const run = <T = Record<string, unknown>>(name: string, input: unknown, user: ActingUser) =>
   invokeByName(name, input, staff(user)) as Promise<T>;
 const refused = async (call: Promise<unknown>) => {
@@ -128,7 +152,7 @@ beforeAll(async () => {
 }, 180_000);
 
 /** A job with a visit booked for the tradie, some days out. */
-async function bookedJob(days = 3): Promise<{ jobId: string }> {
+async function bookedJob(days = 3): Promise<{ jobId: string; visitId: string }> {
   const customer = await run<{ id: string }>(
     "person.create",
     { givenName: "Mira", familyName: unique("Example") },
@@ -151,12 +175,12 @@ async function bookedJob(days = 3): Promise<{ jobId: string }> {
     )
   ).items[0]?.id;
   const starts = new Date(Date.now() + days * 86_400_000).toISOString();
-  await run(
+  const booked = await run<{ visitId: string }>(
     "x.jobs.bookVisit",
     { jobId: job.jobId, visitTypeId: type, starts, crew: [{ staffId: tradie.id }] },
     office,
   );
-  return job;
+  return { ...job, visitId: booked.visitId };
 }
 
 describe("a tradie with a van, a job and a stocktake", () => {
@@ -283,5 +307,102 @@ describe("a tradie with a van, a job and a stocktake", () => {
     expect(await refused(run("x.jobs.removeMaterial", { lineId: theirs.lineId }, tradie))).toBe(
       "forbidden",
     );
+  });
+
+  it("a tradie adds a photo to their visit from the phone, and takes back only their own", async () => {
+    const job = await bookedJob(7);
+    const { visitId } = job;
+
+    // The crew role uploads a waiting file and nothing else of files.
+    const fileId = await upload(tradie);
+    expect(await refused(run("file.serve", { id: fileId }, tradie))).toBe("forbidden");
+    expect(await refused(run("file.delete", { id: fileId }, tradie))).toBe("forbidden");
+    const requestId = unique("photo-");
+    const add = () =>
+      run<{ photoId: string; existing: boolean }>(
+        "x.jobs.addPhoto",
+        { visitId, fileId, requestId },
+        tradie,
+      );
+    const photo = await add();
+    expect(photo.existing).toBe(false);
+    // Sent again, one photo.
+    expect(await add()).toEqual({ photoId: photo.photoId, existing: true });
+    const photos = async () =>
+      (
+        await run<{
+          photos: { id: string; visitId: string; mine: boolean; takenByName: string }[];
+        }>("x.jobs.myJob", { jobId: job.jobId }, tradie)
+      ).photos;
+    expect(await photos()).toEqual([
+      expect.objectContaining({ id: photo.photoId, visitId, mine: true, takenByName: tradie.name }),
+    ]);
+    // The office reads the picture with the job; the tradie's role does not read it back.
+    expect(
+      (await invokeByName("file.serve", { id: fileId }, staff(office, { media } as never))) as {
+        id: string;
+      },
+    ).toMatchObject({ id: fileId, type: "image/jpeg" });
+    expect(
+      await refused(run("record.get", { object: "jobs.photo", id: photo.photoId }, tradie)),
+    ).toBe("forbidden");
+
+    // Someone else's upload is not theirs to attach, and a visit they are not on takes none.
+    const theirs = await upload(office);
+    expect(
+      await refused(
+        run("x.jobs.addPhoto", { visitId, fileId: theirs, requestId: unique("photo-") }, tradie),
+      ),
+    ).toBe("invalid_input");
+    const other = await run<{ jobId: string }>(
+      "x.jobs.enquire",
+      {
+        title: "Someone else's job",
+        site: { line1: `${unique("")} Sample Road`, suburb: "Fig Hollow" },
+      },
+      office,
+    );
+    const type = (
+      await run<{ items: { id: string }[] }>(
+        "record.list",
+        { object: "jobs.visittype", limit: 1 },
+        admin,
+      )
+    ).items[0]?.id;
+    const elsewhere = await run<{ visitId: string }>(
+      "x.jobs.bookVisit",
+      {
+        jobId: other.jobId,
+        visitTypeId: type,
+        starts: new Date(Date.now() + 9 * 86_400_000).toISOString(),
+        crew: [{ staffId: office.id }],
+      },
+      office,
+    );
+    const mine = await upload(tradie);
+    expect(
+      await refused(
+        run(
+          "x.jobs.addPhoto",
+          { visitId: elsewhere.visitId, fileId: mine, requestId: unique("photo-") },
+          tradie,
+        ),
+      ),
+    ).toBe("not_found");
+    // A note is not the crew's to put a file on.
+    expect(await refused(upload(tradie, { note: "act_nothing" }))).toBe("forbidden");
+
+    // The office's photo on the tradie's visit stays; their own goes.
+    const officePhoto = await run<{ photoId: string }>(
+      "x.jobs.addPhoto",
+      { visitId, fileId: theirs, requestId: unique("photo-") },
+      office,
+    );
+    expect(await refused(run("x.jobs.removePhoto", { photoId: officePhoto.photoId }, tradie))).toBe(
+      "forbidden",
+    );
+    await run("x.jobs.removePhoto", { photoId: photo.photoId }, tradie);
+    await run("x.jobs.removePhoto", { photoId: photo.photoId }, tradie);
+    expect((await photos()).map((p) => p.id)).toEqual([officePhoto.photoId]);
   });
 });

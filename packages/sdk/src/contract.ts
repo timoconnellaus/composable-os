@@ -1123,6 +1123,13 @@ export interface RoleSpec {
    */
   people?: "basics";
   /**
+   * The role's holders upload a photo or PDF for one of this extension's tools to attach to a
+   * record through a file field (ADR 0834, amended 2026-12-23). Nothing else of files: never onto
+   * a note, no serve (what they uploaded they do not read back) and no delete. Only a pack with
+   * an object that has a file field declares it.
+   */
+  uploads?: true;
+  /**
    * Objects whose records the role reaches only for the People its holder looks after (ADR
    * 0889), by object: its relation (one record) to `person`. Its holder looks after a Person
    * when a live record of one of this extension's objects that declares a `team` names them in

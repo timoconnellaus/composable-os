@@ -170,7 +170,7 @@ What is already there to build it from:
 | 3 | Directions: the map button once on the way, Android's default, the iPhone's choice kept on the phone and changed in Account, Getting in, no address | Built and tested. A site has Getting in; the host gives the street address without a unit |
 | 4 | Van stock and the van's count | Built and tested as phone screens, with counts that wait for signal. Goes on the shell as its tab |
 | 5 | Parts used, picked from the van's list, coming off the van, with Undo | Built and tested (ADR 1810): the Stock pack takes the part off the van and puts it back, the visit's Parts used records it on the job. The picker has search and stays open for a second part. Each tradie needs "Stock: take parts off a van" ticked once |
-| 6 | Photos on a visit | Not built. No pack role can upload a file today: a change to the platform first, then a place on the visit to keep them, then the phone's camera |
+| 6 | Photos on a visit | Built and tested as a screen and on the host (ADR 0834, amended 2026-12-23): the crew's role may send a picture, the visit keeps it on its job, and one sent twice is one photo. The phone shows the pictures it took while the visit is open; a workmate's or an earlier day's shows its time and who took it, and the office sees every picture. Left: the phone app's own camera, and taking a photo back from the phone |
 | 7 | Marks, parts and photos waiting for signal | Not built: the mark tools take no request id yet |
 | 8 | A build a phone can install: Android first, then iPhone | The workflow exists; no app has been through it |
 
@@ -235,8 +235,8 @@ days or less".
 - **iPhones: only if an Apple account already exists.** With the owner's own account, or the
   business's if it has one, a TestFlight build by mid-January is realistic. Starting the
   business's enrolment today, over Christmas, mid-January is unlikely.
-- **Parts off the van and photos:** started, each behind host work and its review. Not promised
-  for the first build.
+- **Parts off the van and photos:** built and tested as screens and on the host. They reach a
+  phone with the first build of the app.
 - **No signal:** counts wait for signal from the first build. Start, finish, parts and photos do
   not until piece 7.
 
