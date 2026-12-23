@@ -242,11 +242,36 @@ describe("a job's next step", () => {
     await mount(<Page jobs={jobs} />);
     await press("Send quote");
     expect(send).not.toHaveBeenCalled();
-    expect(said()).toContain("The quote is not sent yet. Check its deposit first.");
+    expect(said()).toContain("The quote is not sent yet. The deposit is over 10%.");
     await again(jobs);
     expect(said()).toContain("The deposit is over 10%.");
     await press("Send quote");
     expect(create).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("a draft already written says its deposit in the header before it goes", async () => {
+    const over = { ...QUOTE, depositWarning: { message: "The deposit is over 10%." } } as Quote;
+    const { jobs, create, send } = office(over);
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    expect(send).not.toHaveBeenCalled();
+    expect(said()).toContain("The quote is not sent yet. The deposit is over 10%.");
+    await press("Send quote");
+    expect(create).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("a draft whose job's prices have changed says so in the header before it goes", async () => {
+    const late = { ...SUPPLIED, inStep: false };
+    const { jobs, send } = office(QUOTE, {
+      useQuoteFor: () => ({ ...answered(late), refetch: async () => answered(late) }),
+    });
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    expect(send).not.toHaveBeenCalled();
+    expect(said()).toContain("The job's prices have changed since this quote was written.");
+    await press("Send quote");
     expect(send).toHaveBeenCalledTimes(1);
   });
 

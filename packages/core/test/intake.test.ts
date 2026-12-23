@@ -1703,7 +1703,11 @@ describe("personal links", () => {
   }
 
   it("a child's link answered by their guardian fills none of the child's fields and keeps no tick", async () => {
-    const form = await makeForm({ answeredBy: "links", title: unique("Feedback") });
+    const form = await makeForm({
+      answeredBy: "links",
+      title: unique("Feedback"),
+      destination: ENQUIRY,
+    });
     const child = await invoke("person.create", { givenName: "Robin" }, context(admin));
     await invoke(
       "person.link.add",
@@ -1739,6 +1743,19 @@ describe("personal links", () => {
       child.id,
     );
     expect(named?.display_name).not.toBe("Mel Member");
+    // The yes was not kept, so the enquiry's own timeline does not claim one.
+    const made = await rawSql.first<{ id: string }>(
+      `SELECT id FROM x_${EXT}_enquiry WHERE person = ?`,
+      child.id,
+    );
+    const { items } = await invoke(
+      "activity.listForRecord",
+      { object: ENQUIRY, recordId: made?.id as string },
+      context(admin),
+    );
+    expect((items as { subject: string | null }[]).map((a) => a.subject)).toEqual([
+      "Enquiry from the website",
+    ]);
     // Who answered it is kept for the receipt: the guardian the token's email went to.
     const used = await rawSql.first(
       "SELECT used_by, used_with FROM core_intake_link WHERE submission_id = ?",

@@ -2,7 +2,8 @@
 // book its first visit once there is no quote to wait for. Nothing when neither is next.
 //
 // The person signed in makes the draft and sends it with core's own operations, as themselves.
-// A deposit over the state's limit is said before the quote goes, and is theirs to decide.
+// A deposit over the state's limit, or prices that have changed since the draft was written, is
+// said here before the quote goes, whichever tab is open, and is theirs to decide.
 import type { ScreenLinks } from "@composable-os/client";
 import type { JobQuote, JobsHooks } from "@composable-os/pack-jobs/client";
 import { useState } from "react";
@@ -15,6 +16,8 @@ type Hooks = Pick<
   "useJobQuote" | "useQuoteFor" | "useCreateQuote" | "useSendQuote" | "useJobSummary"
 >;
 
+type Quote = NonNullable<JobQuote["quote"]>;
+
 /** Whether two answers from the host say the same. */
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
@@ -22,6 +25,15 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stri
 function goesUnquoted(error: unknown): boolean {
   const rule = (error as { details?: { rule?: string } } | null)?.details?.rule;
   return rule === "not_quoted" || rule === "no_lines";
+}
+
+/** What the person should know about a draft before it goes, in the host's words, or null. */
+function toCheck(quote: Quote, inStep: boolean | null | undefined): string | null {
+  const says = [
+    quote.depositWarning?.message,
+    inStep === false && "The job's prices have changed since this quote was written.",
+  ].filter(Boolean);
+  return says.length ? says.join(" ") : null;
 }
 
 /** The next thing to do with a job. */
@@ -45,6 +57,8 @@ export function JobHeader({
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // The draft, at its version, and what was said about it: the next press sends that one.
+  const [warned, setWarned] = useState<string | null>(null);
 
   // The page's own panels say what could not be loaded.
   if (!held.data) return null;
@@ -68,7 +82,7 @@ export function JobHeader({
     return same(says.data?.create, supplied.data?.create);
   }
 
-  /** Writes the draft where there is none, and sends it, unless its deposit needs a look first. */
+  /** Writes the draft where there is none, and sends it, once anything to check has been said. */
   async function press() {
     if (busy) return;
     setBusy(true);
@@ -89,11 +103,13 @@ export function JobHeader({
           setProblem("The quote was not sent. Try again.");
           return;
         }
-        // The quote's own section says what is wrong with it; the next press sends it.
-        if (toSend.depositWarning) {
-          setProblem("The quote is not sent yet. Check its deposit first.");
-          return;
-        }
+      }
+      const check = toCheck(toSend, quote ? supplied.data?.inStep : null);
+      const about = `${toSend.quoteId} ${toSend.version} ${check}`;
+      if (check && warned !== about) {
+        setWarned(about);
+        setProblem(`The quote is not sent yet. ${check}`);
+        return;
       }
       const sent = await send.mutateAsync({ id: toSend.quoteId, version: toSend.version });
       const email = sent.email;

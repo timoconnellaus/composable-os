@@ -571,9 +571,10 @@ export async function submitIntake(
       { by: "host", ...(created ? { checkReferences: false } : {}) },
     );
     // Where the record came from, on its own timeline, with what they said about marketing.
-    // Answers staff typed in came from staff.
+    // Answers staff typed in came from staff. A child's link keeps no yes, so none is said.
     if (target.intake.history && asker !== "staff") {
-      const marketing = marketingAnswer(form.questions, answers);
+      const said = marketingAnswer(form.questions, answers);
+      const marketing = guarded && said ? null : said;
       ctx.postActivity({
         subject:
           marketing === null
