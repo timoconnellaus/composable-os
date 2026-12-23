@@ -6,7 +6,7 @@
 # migrations are the real ones, against a real Postgres. scripts/box-install-test.mjs.
 #
 # No AWS account, no AWS key and no secret: GITHUB_TOKEN reads the release's image. The script
-# skips (and says why) where the runner lacks what a box has.
+# fails (and says why) where the runner lacks what a box has.
 #
 # release.yml calls it with the release's own bundle. By hand (Actions → Install test on a box →
 # Run workflow, on any branch) it tests that commit with no release: the images and the bundle are
@@ -37,7 +37,7 @@ jobs:
     timeout-minutes: 40
     env:
       GITHUB_TOKEN: ${{ github.token }}
-      # By hand there is no release: a version no release can have.
+      # By hand there is no release: a version no release has.
       VERSION: ${{ inputs.to_version || '0.0.0-beta.1' }}
     steps:
       - uses: actions/checkout@v5

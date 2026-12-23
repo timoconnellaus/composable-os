@@ -13,7 +13,8 @@
 //
 // Needs Linux on arm64 (the image's platform), Docker, systemd, sudo without a password, the AWS
 // CLI, and GITHUB_TOKEN able to read the image's package. Without one of them it says what is
-// missing and exits 0: the test is skipped, not passed.
+// missing: the test is skipped (exit 0) on a developer's machine, and fails in GitHub Actions, where
+// a green run is read as an install that worked.
 import { spawn, spawnSync } from "node:child_process";
 import { createServer, request as httpRequest } from "node:http";
 import { arch, platform } from "node:os";
@@ -42,8 +43,11 @@ const missing = [
   process.env.GITHUB_TOKEN ? null : "GITHUB_TOKEN (to read the image's package)",
 ].filter(Boolean);
 if (missing.length) {
-  console.log(`::notice::The install test on a box was skipped: no ${missing.join(", no ")}`);
-  process.exit(0);
+  const ci = process.env.GITHUB_ACTIONS === "true";
+  console.log(
+    `::${ci ? "error" : "notice"}::The install test on a box did not run: no ${missing.join(", no ")}`,
+  );
+  process.exit(ci ? 1 : 0);
 }
 
 const name = `${values.host}-staging`;
