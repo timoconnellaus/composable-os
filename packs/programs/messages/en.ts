@@ -1170,6 +1170,7 @@ export const WORDS: Record<string, string> = {
   "gym.programs.library.aBlock": "Block",
   "gym.programs.library.aSession": "Session",
   "gym.session.backToSession": "Back to session",
+<<<<<<< HEAD
   "gym.session.backToTraining": "Back to training",
   "gym.session.done": "Session done",
   "gym.session.heaviestSet": "Heaviest set, {exerciseName}",
@@ -1178,6 +1179,8 @@ export const WORDS: Record<string, string> = {
   "gym.session.sets": "sets",
   "gym.session.time": "time",
   "gym.session.upFrom": "{label}, up from {before}",
+=======
+>>>>>>> origin/main
   "gym.session.holdSaid": "Hold, {held} of {seconds} seconds",
   "gym.session.holdSet": "Hold · set {n} of {total}",
   "gym.session.logSet": "Log set {n}",

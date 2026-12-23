@@ -181,7 +181,10 @@ roster as everyone's shifts.
    accepted, and the job may move to Accepted in the same call.
 3. **Book the work.** `bookVisit` with the job, visit type, start (the end defaults to the type's
    usual length) and crew; `assignCrew` and `removeCrew` change the crew; `moveVisit` moves it all;
-   `cancelVisit` cancels it.
+   `cancelVisit` cancels it. `moveTimes` gives the times on a day a visit can move to: its whole
+   crew free, inside their usual hours, nobody away, and the travel gap (the setting
+   `travelGapMinutes`, 30 to start) clear either side of a visit at another site. `moveVisit`
+   says what a move goes against, and with `onlyIfClear` refuses it instead.
 4. **A day on site.** The crew reads `myVisits` and `myJob`, marks the visit with `markOnTheWay`,
    `markOnSite` and `markDone` (or `markMissed`), records materials with `addMaterial` and proposes
    extra work with `proposeVariation`.
@@ -210,7 +213,7 @@ crew places, lines and variations are made by the tools; the default pipeline se
 trade settings; the price list's fields on a visit type and the fixed price record; a work order's number and spending limit
 beside its job; crews and
 their members, and a job booked for whole days (one visit a day, one bar); and the
-tools `enquire`, `jobSummary`, `recordAcceptance`, `bookVisit`, `bookDays`, `visitsToArrange`, `moveVisit`,
+tools `enquire`, `jobSummary`, `recordAcceptance`, `bookVisit`, `bookDays`, `visitsToArrange`, `moveTimes`, `moveVisit`,
 `cancelVisit`, `assignCrew`, `removeCrew`, `myVisits`, `myJob`, `markOnTheWay`, `markOnSite`,
 `markDone`, `markMissed`, `addMaterial`, `addLine`, `editLine`, `approveLine`, `voidLine`,
 `proposeVariation`, `approveVariation`, `declineVariation`, `withdrawVariation`, `writeWorkDone`,
