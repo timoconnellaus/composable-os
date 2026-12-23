@@ -1126,3 +1126,16 @@ describe("what is unbilled", () => {
     );
   });
 });
+
+describe("the street address a maps app is given", () => {
+  it("leaves a unit off the front of the line, and gives none for a lot", async () => {
+    const { streetLine } = await import("../tools.ts");
+    expect(streetLine("88 Placeholder Parade")).toBe("88 Placeholder Parade");
+    expect(streetLine("Unit 4, 88 Placeholder Parade")).toBe("88 Placeholder Parade");
+    expect(streetLine("Unit 4 88 Placeholder Parade")).toBe("88 Placeholder Parade");
+    expect(streetLine("4/88 Placeholder Parade")).toBe("88 Placeholder Parade");
+    expect(streetLine("Shop 2B, 10 Sample Road")).toBe("10 Sample Road");
+    expect(streetLine("Lot 14, Wattle Rise estate")).toBeNull();
+    expect(streetLine(null)).toBeNull();
+  });
+});

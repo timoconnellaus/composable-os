@@ -1,4 +1,5 @@
 import { ChevronLeft } from "lucide-react-native";
+import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Icon } from "./icon.tsx";
 import { theme } from "./theme.ts";
@@ -14,6 +15,7 @@ export function BackHeader({
   title,
   line,
   action,
+  beside,
 }: {
   /** Where the way back goes: the screen before this one. */
   back: string;
@@ -21,6 +23,8 @@ export function BackHeader({
   title: string;
   line?: string | null;
   action?: { label: string; onPress: () => void } | null;
+  /** One control beside the title (the map button by a visit's address). */
+  beside?: ReactNode;
 }) {
   return (
     <View style={styles.header}>
@@ -48,9 +52,18 @@ export function BackHeader({
           </Pressable>
         ) : null}
       </View>
-      <Text style={styles.title} accessibilityRole="header">
-        {title}
-      </Text>
+      {beside ? (
+        <View style={styles.titled}>
+          <Text style={[styles.title, styles.grows]} accessibilityRole="header">
+            {title}
+          </Text>
+          {beside}
+        </View>
+      ) : (
+        <Text style={styles.title} accessibilityRole="header">
+          {title}
+        </Text>
+      )}
       {line ? <Text style={styles.line}>{line}</Text> : null}
     </View>
   );
@@ -59,6 +72,8 @@ export function BackHeader({
 const styles = StyleSheet.create({
   header: { gap: theme.space.xs },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  titled: { flexDirection: "row", alignItems: "flex-start", gap: theme.space.sm },
+  grows: { flex: 1 },
   back: {
     flexDirection: "row",
     alignItems: "center",

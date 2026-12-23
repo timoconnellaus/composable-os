@@ -456,7 +456,8 @@ export function tokenSession(options: TokenSessionOptions) {
       const tokens = await options.store.load();
       try {
         if (tokens) {
-          await post<{ ok: true }>(fetcher, `${base}/api/v1/auth/sign-out`, {
+          // With the refresh's limit: a stalled connection does not keep the account on screen.
+          await post<{ ok: true }>(refresher, `${base}/api/v1/auth/sign-out`, {
             refreshToken: tokens.refreshToken,
           });
         }
