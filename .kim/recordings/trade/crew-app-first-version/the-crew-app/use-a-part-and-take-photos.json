@@ -69,15 +69,15 @@
     }
   ],
   "video": {
-    "seconds": 22.7,
+    "seconds": 22.6,
     "w": 554,
     "h": 1080,
-    "recordedAt": "2026-12-23T03:14:20.910Z",
+    "recordedAt": "2026-12-23T03:24:03.800Z",
     "flow": "cf5be7a28a748eb0eae97ea8d3692b58738644088f2a7c39d877ffc1803f904f",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/crew-app-first-version/the-crew-app.html": "14ed1c0d7049ee89acb3c36839a9f932003135aa2364d94c9d6c758c02b3fad9"
+      "mockups/trade/crew-app-first-version/the-crew-app.html": "a7c3ada39cea1d5a8a2111537bc54206beb31546c332f8ef3260c760e23645d2"
     }
   }
 }

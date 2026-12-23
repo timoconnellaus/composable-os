@@ -23,7 +23,7 @@ van's stocktake · Account. Three tabs: My day, Van stock, Account.
 
 Left out on purpose, each already drawn elsewhere for later: the map and the run
 (`crew-app-my-day`), the on-the-way text and Running late, transfers and deliveries, time on a
-job, checklists, signatures, quotes and payment on site, the one-person business (flow 14).
+job, checklists, signatures, quotes and payment on site, the one-person business.
 
 Van stock is one more screen than the list asked for. It is in because the January goal is
 scheduling and stocktaking, and a tradie counting their own van is the half of stocktaking that
@@ -60,8 +60,8 @@ Why a store app will not make mid-January:
 
 - The shared app shell is not built and where it lives is not decided.
 - A business new to Apple needs a D-U-N-S number and enrolment, one to three weeks, before
-  anything can be uploaded; then review. Store publishing (stage 63 steps 4 to 9) has never been
-  run on a real account.
+  anything can be uploaded; then review. The rest of store publishing (stage 63 steps 4 to 9) is
+  not built.
 - A crew has iPhones and Androids. A file handed round covers Android only.
 
 What the website on the home screen does well enough: every screen drawn here. Sign in, the day,
@@ -71,8 +71,9 @@ open, nothing to review, and a fix reaches every phone at once.
 
 What it does worse, said plainly:
 
-- **No signal.** A count already waits on the phone and sends later. Starting and finishing a
-  visit, parts and photos would need the same; without it they fail in a basement or a roof space.
+- **No signal.** Nothing on the website waits for signal today. (A count that waits on the phone
+  and sends later is built for the phone app's screens only.) Without that work, a count, a start
+  or finish, a part or a photo fails in a basement or a roof space.
 - **No notifications.** "The office added a visit" has to be a text. Texts on booking are already
   on the first-customer list.
 - **Photos one at a time through the browser**, and a big photo on a weak signal is slow.
@@ -94,7 +95,7 @@ stores. Nothing built for the website is thrown away except the screens' web ski
 | 5 | Move my visit | Drawn and with the owner (`move-my-visit`); the build waits for his answer |
 | 6 | The van's count for its holder, on the web | `myStocktake` and `countMine` exist and are tested; the holder's screens are native only |
 | 7 | Add to the home screen: name, icon, opens without the browser's bars | Not built |
-| 8 | Start, finish, parts and photos held with no signal | Not built for these; built for counts |
+| 8 | Counts, start, finish, parts and photos held with no signal, on the website | Not built. Counts are held in the phone app's screens only |
 | 9 | The crew role lands on My day, not the office's menu | To check |
 
 Pieces 1, 2, 6, 7 and 9 are the mid-January version. Pieces 3 and 4 are what make it worth a

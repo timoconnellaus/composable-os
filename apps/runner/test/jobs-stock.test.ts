@@ -176,11 +176,13 @@ describe("a tradie with a van, a job and a stocktake", () => {
       office,
     );
     // The tradie writes what they used: two power points, with the part's code.
-    await run(
+    const used = await run<{ lineId: string; existing: boolean }>(
       "x.jobs.addMaterial",
       { jobId: job.jobId, description: "Double power point", quantity: 2, itemCode: "GPO-2" },
       tradie,
     );
+    expect(used.lineId).toBeTruthy();
+    expect(used.existing).toBe(false);
     // Not built (stage 105, "Not in this stage"): the van still says 10. The job's line and the
     // van's stock are not joined, so the number is wrong until the van is counted.
     expect(await held(outlet, van)).toBe(10);

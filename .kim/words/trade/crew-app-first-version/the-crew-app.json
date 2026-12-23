@@ -10,6 +10,12 @@
       "at": "2026-12-23T03:12:35.591Z",
       "note": "The notice moved from the top of the screen to above the buttons so it no longer covers Back; no words changed.",
       "unchanged": true
+    },
+    {
+      "hash": "a7c3ada39cea1d5a8a2111537bc54206beb31546c332f8ef3260c760e23645d2",
+      "at": "2026-12-23T03:22:18.193Z",
+      "note": "Script only: the new-time list and the refusal now follow the visit being moved; no words changed.",
+      "unchanged": true
     }
   ]
 }

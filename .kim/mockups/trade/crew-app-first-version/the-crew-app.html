@@ -99,9 +99,10 @@ const VAN = [
   { name:"LED downlight 9 W", n:15 },
   { name:"Smoke alarm 240 V", n:3 },
 ];
-const TIMES = ["Tue 3 Mar, 1:00 pm","Wed 4 Mar, 9:00 am","Wed 4 Mar, 1:00 pm","Thu 5 Mar, 9:00 am"];
+const NEW_TIMES = ["Wed 4 Mar, 9:00 am","Wed 4 Mar, 1:00 pm","Thu 5 Mar, 9:00 am"];
+const times = x => [`Tue 3 Mar, ${x.time}`, ...NEW_TIMES];
 const S = { view:"signin", sent:false, email:"", emailMsg:"", codeMsg:"", tab:"day", visit:null, sheet:null, pick:null, qty:1,
-  toast:null, newTime:TIMES[0], reason:"", moveMsg:"", refused:false, counting:false, counts:{}, countPart:null, moved:null, clock:["7:12 am","7:31 am","8:40 am"] };
+  toast:null, newTime:"", reason:"", moveMsg:"", refused:false, counting:false, counts:{}, countPart:null, moved:null, clock:["7:12 am","7:31 am","8:40 am"] };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const v = () => VISITS.find(x => x.id === S.visit);
 const today = () => VISITS.filter(x => x.state !== "moved");
@@ -145,7 +146,7 @@ function day(){
         ${stateLine(x)}
       </button>`).join("")}
     </div>
-    ${S.moved ? `<div class="muted">Lights out in the stairwell moved to ${S.moved}</div>` : ""}
+    ${S.moved ? `<div class="muted">${S.moved}</div>` : ""}
   </div>${tabs()}`;
 }
 
@@ -269,7 +270,7 @@ function sheet(){
       <div><div style="font-weight:600">${x.addr}</div><div class="muted">${x.what}</div><div class="muted">Booked for Tue 3 Mar, ${x.time}</div></div>
       ${S.refused ? `<div class="warn" role="alert" data-name="why the move was refused">Dale Nguyen has another visit then: Wed 4 Mar, 12:30 pm to 2:00 pm.</div>` : ""}
       <div class="field"><label for="newtime">New time</label>
-        <select id="newtime" data-name="new time field">${TIMES.map(t => `<option ${t === S.newTime ? "selected" : ""}>${t}</option>`).join("")}</select>
+        <select id="newtime" data-name="new time field">${times(x).map(t => `<option ${t === S.newTime ? "selected" : ""}>${t}</option>`).join("")}</select>
         ${S.moveMsg ? `<div class="msg">${S.moveMsg}</div>` : ""}</div>
       <div class="field"><label for="reason">Reason (optional)</label><input id="reason" value="${esc(S.reason)}" data-name="reason field"></div>
       <button class="btn" data-a="moved" data-name="move visit button">Move visit</button>`;
@@ -309,11 +310,12 @@ const A = {
   use(){ const p = VAN[S.pick], x = v(); x.parts.push({ name:p.name, n:S.qty, i:S.pick }); p.n -= S.qty; S.sheet = null; S.view = "parts";
     S.toast = { text:`${S.qty} ${p.name} used from Van 1`, undo:() => { x.parts.pop(); p.n += x._q; } }; x._q = S.qty; },
   shoot(){ const x = v(); x.photos.push(["7:48 am","7:55 am","8:21 am","8:30 am","8:33 am"][x.photos.length % 5]); },
-  move(){ S.sheet = "move"; S.newTime = TIMES[0]; S.reason = ""; S.moveMsg = ""; S.refused = false; },
+  move(){ S.sheet = "move"; S.newTime = times(v())[0]; S.reason = ""; S.moveMsg = ""; S.refused = false; },
   moved(){ S.newTime = val("newtime"); S.reason = val("reason"); S.moveMsg = ""; S.refused = false;
-    if (S.newTime === TIMES[0]) { S.moveMsg = "Choose a new time"; return; }
-    if (S.newTime === TIMES[2]) { S.refused = true; return; }
-    const x = v(), when = S.newTime; x.state = "moved"; S.moved = when; S.sheet = null; S.view = "day";
+    const x = v(), when = S.newTime;
+    if (when === times(x)[0]) { S.moveMsg = "Choose a new time"; return; }
+    if (when === NEW_TIMES[1] && x.crew.includes("Dale")) { S.refused = true; return; }
+    x.state = "moved"; S.moved = `${x.what} moved to ${when}`; S.sheet = null; S.view = "day";
     S.toast = { text:`Visit moved to ${when}`, undo:() => { x.state = "booked"; S.moved = null; } }; },
   "count-open"(){ S.counting = true; },
   "count-back"(){ S.counting = false; },
