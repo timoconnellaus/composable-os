@@ -625,7 +625,12 @@ export function readTradeFolder(files: Readonly<Record<string, string>>): TradeF
   const visits = rowsOf<VisitRow>("visits.csv", files, problems, (cell, problem, text, line) => {
     const date = cell("date");
     const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-    const real = day && new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) === date;
+    const stamp = day ? Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3])) : Number.NaN;
+    // A day the calendar has: 30 February and month 13 are not.
+    const real =
+      Number.isFinite(stamp) &&
+      Number(day?.[2]) <= 12 &&
+      new Date(stamp).toISOString().slice(0, 10) === date;
     if (date && !real) problem("date must be a day written like 2027-01-12");
     const start = cell("start");
     const clock = /^(\d{1,2}):(\d{2})$/.exec(start);

@@ -550,7 +550,9 @@ A visit's `date` and `start` are the business's own day and clock (its time zone
 - **A visit already booked** is booked as the Schedule books it, with the people named or the
   crew. One the host refuses (someone would be in two places, nobody on the crew works that day)
   is reported with its line, and its job waits in "Book a visit". A visit that starts before the
-  run is left out and reported.
+  run is left out and reported. The dry run says when one of its people is already on another
+  visit then; the write has the last word, since it also knows their other shifts. A visit that
+  was refused is tried again by a later run.
 - **A second run makes nothing twice.** A row the file changed updates its record. A field someone
   changed here since is a conflict: reported and left. A job the office has booked or moved on a
   stage is never changed by a later run, and a visit brought in is never changed: it is moved on

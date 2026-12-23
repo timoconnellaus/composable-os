@@ -860,7 +860,8 @@ const BEFORE: Record<string, Record<string, unknown>> = {
           final: true,
           from: ["booked", "on_the_way", "on_site"],
           to: "cancelled",
-          tools: ["cancelVisit", "bookVisit", "bookDays"],
+          // importVisit since stage 132: it cancels a visit it just made when its crew is refused.
+          tools: ["cancelVisit", "bookVisit", "bookDays", "importVisit"],
         },
       ],
     },

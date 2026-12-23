@@ -85,12 +85,12 @@ function refusalOf(error: unknown): { code: string; rule: string | null } {
 }
 
 /** A refusal in words, by its code and rule alone: the host's message may name someone. */
-function refusalWords(error: unknown): string {
+function refusalWords(error: unknown, visit = false): string {
   const { code, rule } = refusalOf(error);
   if (rule === "in_the_past") return "it starts before now";
   if (rule === "crew_not_working") return "nobody on the crew works that day";
   if (rule === "crew_empty") return "the crew has nobody on it";
-  if (code === "conflict") return "someone on it would be in two places at once";
+  if (visit && code === "conflict") return "someone on it would be in two places at once";
   if (code === "plan_limit") return "the plan's limit of people and organisations is reached";
   if (code === "forbidden") return "your account may not do this";
   if (code === "not_found") return "something it names is not there any more";
@@ -536,21 +536,21 @@ export async function runTradeImport(
         skipped("visits.csv", visit.line, "job", job ?? { id: null, ok: false, at: "jobs.csv" });
         continue;
       }
-      // Before the host is asked: a day already gone is left out whatever the zone.
-      if (Date.parse(`${visit.date}T${visit.start}:00Z`) < now() - 14 * 3_600_000) {
-        say(
-          "visits.csv",
-          visit.line,
-          "left",
-          "it starts before now, so it stays in the old system",
-        );
-        continue;
-      }
       const typeName = visit.workType ?? jobByKey.get(visit.jobKey)?.workType ?? "";
       const type = typeIds.get(typeName.toLowerCase());
       if (!job.id || !type) {
-        // A dry run of a visit whose job or type of work this run would make.
-        say("visits.csv", visit.line, "new", "checked against the schedule when it is written");
+        // A dry run of a visit whose job or type of work this run would make: the host cannot be
+        // asked. A day already gone is left out whatever the zone.
+        if (Date.parse(`${visit.date}T${visit.start}:00Z`) < now() - 14 * 3_600_000) {
+          say(
+            "visits.csv",
+            visit.line,
+            "left",
+            "it starts before now, so it stays in the old system",
+          );
+        } else {
+          say("visits.csv", visit.line, "new", "checked against the schedule when it is written");
+        }
         continue;
       }
       try {
@@ -590,7 +590,7 @@ export async function runTradeImport(
           );
         }
       } catch (error) {
-        const words = refusalWords(error);
+        const words = refusalWords(error, true);
         say(
           "visits.csv",
           visit.line,

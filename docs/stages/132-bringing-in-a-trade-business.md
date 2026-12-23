@@ -234,9 +234,9 @@ emails at `example.com`).
 
 Reused as it is: the import door's sign-in, host client and record writer
 (`packages/create-composable-os/src/import-door/`), `record.import` (keys, dry run, conflicts) for
-sites, visit types and parts, and the duplicate check. A row may name a row this run has not
-written yet: `record.import` leaves that check to the write (`checkReferences: false`), as the
-courses import relies on. A parts list can already come in
+sites, visit types and parts, and the duplicate check. A row names its parent by the id the parent's own write
+answered, so `record.import` checks every reference (`checkReferences: true`); in a dry run a
+parent the run would make has no id yet, and its rows are asked about without it. A parts list can already come in
 from a CSV file on the Parts page (the host's import for any pack's records); `parts.csv` here is
 the same list with a key, so a second run updates it.
 

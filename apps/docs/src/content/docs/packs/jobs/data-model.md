@@ -502,7 +502,8 @@ One booked time at a job's site, with its crew. Moving it moves everyone on it; 
         "tools": [
           "cancelVisit",
           "bookVisit",
-          "bookDays"
+          "bookDays",
+          "importVisit"
         ],
         "final": true
       }

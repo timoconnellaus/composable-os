@@ -791,12 +791,12 @@ export default defineExtension({
             tools: ["markMissed"],
             final: true,
           },
-          // bookVisit and bookDays cancel a visit they just made when its crew cannot all be on it.
+          // bookVisit, bookDays and importVisit cancel a visit they just made when its crew cannot all be on it.
           {
             from: VISIT_OPEN,
             to: "cancelled",
             by: ["host"],
-            tools: ["cancelVisit", "bookVisit", "bookDays"],
+            tools: ["cancelVisit", "bookVisit", "bookDays", "importVisit"],
             final: true,
           },
         ],

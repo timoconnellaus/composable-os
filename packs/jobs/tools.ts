@@ -554,9 +554,15 @@ export const importJob = defineTool({
     }
 
     const job = found;
+    // A visit that was cancelled is not a booking: the job is still as the import left it.
     const visits = await ctx.ops.call<Page>("record.list", {
       object: VISIT,
-      filter: { field: "job", op: "eq", value: job.id },
+      filter: {
+        and: [
+          { field: "job", op: "eq", value: job.id },
+          { field: "state", op: "in", value: [...VISIT_OPEN, "done", "missed"] },
+        ],
+      },
       limit: 1,
     });
     const order = await orderOf(job.id);
@@ -575,6 +581,9 @@ export const importJob = defineTool({
     // A job whose making stopped before its record of what was written (the call was cut off):
     // nobody can have worked on what never showed as brought in, so it is as the import left it.
     const written: Imported = importedOf(job) ?? { ...now, stage: text(job.values.stage) };
+    // How its type of work is priced today is not the other system's word: without a pricing of
+    // its own, a job whose type of work did not change keeps the pricing it was given.
+    if (!input.pricing && wanted.workType === written.workType) wanted.pricing = written.pricing;
     const changed = IMPORTED_FIELDS.filter((f) => wanted[f] !== written[f]);
     if (!changed.length && importedOf(job)) return answer("unchanged", job.id);
     // The office's from here: booked, or moved on a stage.
@@ -589,7 +598,8 @@ export const importJob = defineTool({
     const touching = changed.some((f) => (priceFields as readonly string[]).includes(f))
       ? [...new Set([...changed, ...priceFields])]
       : changed;
-    const edited = touching.filter((f) => now[f] !== written[f]);
+    // Changed here to what the file now says is no disagreement.
+    const edited = touching.filter((f) => now[f] !== written[f] && now[f] !== wanted[f]);
     if (edited.length) return answer("conflict", job.id, edited, "edited");
     if (input.dryRun) return answer(changed.length ? "updated" : "unchanged", job.id, changed);
 
@@ -1333,9 +1343,54 @@ export const importVisit = defineTool({
     }
     const plan = (await crewPlan(ctx, { ...input, zone }, [starts]))(starts);
     if (input.dryRun) {
+      // What the write would be refused for: one of them on another visit over that time. The
+      // host's own check on the write is the last word (it also knows their other shifts).
+      let ends = at.ends;
+      if (!ends) {
+        const type = await get(ctx, VISIT_TYPE, input.visitTypeId);
+        ends = new Date(
+          Date.parse(starts) + (num(type.values.defaultMinutes) ?? 60) * 60_000,
+        ).toISOString();
+      }
+      const busy = plan.crew.length
+        ? await ctx.ops.call<Page>("record.list", {
+            object: PLACE,
+            filter: {
+              and: [
+                { field: "staff", op: "in", value: plan.crew.map((member) => member.staffId) },
+                { field: "state", op: "eq", value: "booked" },
+                { field: "starts", op: "lt", value: ends },
+                { field: "ends", op: "gte", value: starts },
+              ],
+            },
+            limit: 20,
+          })
+        : { items: [] };
+      if (busy.items.some((p) => Date.parse(String(p.values.ends)) > Date.parse(starts))) {
+        throw new OpsCallError("conflict", "Someone on it has another visit then", {
+          rule: "busy",
+        });
+      }
       return { visitId: null, outcome: "created" as const, starts, notWorking: plan.notWorking };
     }
-    const booked = await bookOne(ctx, at, plan.crew, key);
+    let booked: Awaited<ReturnType<typeof bookOne>>;
+    try {
+      booked = await bookOne(ctx, at, plan.crew, key);
+    } catch (error) {
+      // Refused (someone in two places): the visit this call made was cancelled. It gives up the
+      // key, so a later run books it once the clash is gone, and its job is not taken as booked.
+      const left = await byKey(ctx, VISIT, key);
+      if (left && text(left.values.state) === "cancelled") {
+        await ctx.ops
+          .call("record.update", {
+            object: VISIT,
+            id: left.id,
+            values: { requestKey: `refused:${left.id}` },
+          })
+          .catch(() => undefined);
+      }
+      throw error;
+    }
     return {
       visitId: booked.visitId,
       outcome: booked.existing ? ("unchanged" as const) : ("created" as const),

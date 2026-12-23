@@ -592,10 +592,41 @@ describe("a job brought in from another system (stage 132)", () => {
     const other = await newJob("Beside it");
     const first = await visit({ ...input, key: unique("V-"), date: day(14) });
     expect(first.outcome).toBe("created");
-    const clash = await refusal(
-      visit({ ...input, key: unique("V-"), jobId: other.jobId, date: day(14), start: "10:00" }),
-    );
-    expect(clash.code).toBe("conflict");
+    const clashing = {
+      ...input,
+      key: unique("V-"),
+      jobId: other.jobId,
+      date: day(14),
+      start: "10:00",
+    };
+    // The dry run says so too, and the write is refused the same way.
+    expect((await refusal(visit({ ...clashing, dryRun: true }))).code).toBe("conflict");
+    expect((await refusal(visit(clashing))).code).toBe("conflict");
+    // A visit starting as the other ends is not a clash.
+    expect(await visit({ ...clashing, start: "11:00", dryRun: true })).toMatchObject({
+      outcome: "created",
+    });
+    // The refused visit gave up its key and does not count as a booking of its job: once the
+    // other visit is gone, the same row books, and the job can still be changed by its file.
+    expect(
+      (
+        await run<{ items: unknown[] }>(
+          "record.list",
+          {
+            object: VISIT,
+            filter: {
+              and: [
+                { field: "job", op: "eq", value: other.jobId },
+                { field: "state", op: "eq", value: "booked" },
+              ],
+            },
+          },
+          staff(admin),
+        )
+      ).items,
+    ).toEqual([]);
+    await run("x.jobs.cancelVisit", { visitId: first.visitId }, staff(member));
+    expect(await visit(clashing)).toMatchObject({ outcome: "created" });
     expect(
       (await refusal(visit({ ...input, key: unique("V-"), date: day(-2) }))).details,
     ).toMatchObject({ rule: "in_the_past" });

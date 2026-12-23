@@ -461,6 +461,8 @@ describe("each file's values", () => {
           "V-3,J-9,2031-03-04,09:00,,Power point,,",
           "V-4,,2031-03-04,09:00,,,,Van 1",
           "V-5,J-1,2031-03-04,9:05,,,,Van 1",
+          "V-6,J-1,2031-13-01,09:00,,,,Van 1",
+          "V-7,J-1,2031-02-32,09:00,,,,Van 1",
         ),
       }),
     ).toEqual([
@@ -473,6 +475,8 @@ describe("each file's values", () => {
       "visits.csv:4: job_key names a key jobs.csv does not have",
       "visits.csv:4: no staff_emails and no crew: a visit names who goes",
       "visits.csv:5: no job_key",
+      "visits.csv:7: date must be a day written like 2027-01-12",
+      "visits.csv:8: date must be a day written like 2027-01-12",
     ]);
     // Line 6 has nothing wrong: its job gives the type of work, and 9:05 is 09:05.
     const folder = readTradeFolder(
