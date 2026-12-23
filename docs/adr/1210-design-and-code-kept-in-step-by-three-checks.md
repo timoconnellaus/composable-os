@@ -101,3 +101,9 @@ result worn down by one pixel before it is counted; a variant fails over 5%. `in
 still says whether the sizes match and names the layers. The reason is in stage 95's spec ("The
 pictures"): both sides draw the same Inter, but a line of words sits a device pixel apart and
 Chrome's ink is heavier, which no font file changes. The gate no longer waits on one font file.
+
+## Amended 2026-12-23 (ADR 1770)
+
+A new shared part needs no library component: it is listed as `codeOnly` in
+`design/parts-checks.json` with the mock-up it was agreed in. The three checks still hold every
+part that has a library component.
