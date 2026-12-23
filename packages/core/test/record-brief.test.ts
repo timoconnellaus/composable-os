@@ -130,6 +130,8 @@ describe("record.brief", () => {
       object: "quote",
       id: quote.id,
       label: "Quote",
+      // Its number, which a draft does not have yet.
+      title: null,
       state: { value: "draft", label: "Draft" },
       total: quote.total,
       currency: quote.currency,

@@ -13,6 +13,7 @@ import { draftOf, PipelineEdit, templateDraft } from "../blocks/pipelines-setup/
 import { Sources } from "../blocks/pipelines-setup/sources.tsx";
 import {
   type BoardCard,
+  briefWords,
   type FollowUpPlan,
   PIPELINES_WORDS,
   type PipelinesHooks,
@@ -338,6 +339,30 @@ describe("the follow-ups that did not go", () => {
   });
 });
 
+describe("what a card's quote or invoice says", () => {
+  const facts = {
+    object: "quote",
+    id: "quo_1",
+    label: "Quote",
+    title: "Q-1",
+    state: { value: "sent", label: "Sent" },
+    total: 89000,
+    currency: "AUD",
+    tax: "GST",
+    sentAt: "2026-12-09T00:00:00Z",
+    acceptedAt: null,
+    validUntil: "2026-12-23",
+    dueOn: null,
+    about: null,
+  };
+  it("says how long it stands while it waits, and what became of it once it is settled", () => {
+    expect(briefWords(facts)).toMatch(/^Quote \$890\.00 including GST · sent .+ · valid until .+$/);
+    const declined = briefWords({ ...facts, state: { value: "declined", label: "Declined" } });
+    expect(declined).toMatch(/ · declined$/);
+    expect(declined).not.toContain("valid until");
+  });
+});
+
 describe("changing a pipeline", () => {
   const plan: FollowUpPlan = {
     key: "pipelines.step:stp_sent",
@@ -376,7 +401,7 @@ describe("changing a pipeline", () => {
     } as unknown as PipelinesHooks;
     return { pipelines, savePipeline, removeStep, savePlan };
   }
-  const edit = (pipelines: PipelinesHooks, draft = draftOf(PIPELINE)) => (
+  const edit = (pipelines: PipelinesHooks, draft = draftOf(PIPELINE), onSaved = () => {}) => (
     <PipelineEdit
       pipelines={pipelines}
       texts={{} as never}
@@ -385,7 +410,7 @@ describe("changing a pipeline", () => {
       taken={[]}
       onSteps={{ stp_ask: 1 }}
       onBack={() => {}}
-      onSaved={() => {}}
+      onSaved={onSaved}
     />
   );
   const tab = async (name: string) => {
@@ -475,9 +500,59 @@ describe("changing a pipeline", () => {
     await mount(edit(pipelines, draft));
     await press(button("Save pipeline"));
     expect(savePipeline.mock.calls[0]?.[0]).toMatchObject({ oneCardFor: "record" });
-    expect(said()).toContain("Only an admin");
+    expect(said()).toContain("The steps are saved. Only an admin can change the follow-ups.");
     await press(button("Save pipeline"));
     expect(savePipeline.mock.calls[1]?.[0]).toMatchObject({ id: "pip_quotes" });
     expect(refuse).toHaveBeenCalledTimes(2);
+  });
+
+  it("puts a step back when the host would not remove it, and reads the list again", async () => {
+    const { pipelines, savePipeline } = setUp();
+    const refuse = vi.fn(async (_: unknown) => {
+      throw { code: "conflict", message: "Move the cards on Followed up to another step first" };
+    });
+    const onSaved = vi.fn();
+    await mount(
+      edit(
+        { ...pipelines, useRemoveStep: () => ({ mutateAsync: refuse }) } as never,
+        undefined,
+        onSaved,
+      ),
+    );
+    await press(labelled("Remove Followed up"));
+    expect(labelled("Remove Followed up")).toBeNull();
+    await press(button("Save pipeline"));
+    expect(said()).toContain("Move the cards on Followed up to another step first");
+    expect(labelled("Remove Followed up")).not.toBeNull();
+    expect(savePipeline).not.toHaveBeenCalled();
+    expect(onSaved).toHaveBeenCalled();
+  });
+
+  it("holds the page still while a save is on its way, and sends a saved plan once", async () => {
+    const { pipelines, savePlan, savePipeline } = setUp();
+    let answer = () => {};
+    const slow = {
+      ...pipelines,
+      useSaveFollowUpPlan: () => ({
+        mutateAsync: async (input: never) => {
+          await new Promise<void>((done) => {
+            answer = done;
+          });
+          return savePlan(input);
+        },
+      }),
+    };
+    await mount(edit(slow as never));
+    await tab("Follow-ups");
+    await press(labelled("Stop when the customer replies"));
+    await press(button("Save pipeline"));
+    expect(labelled("Step 1")?.closest("fieldset")?.disabled).toBe(true);
+    await act(async () => answer());
+    expect(labelled("Step 1")?.closest("fieldset")?.disabled).toBe(false);
+    await tab("Steps");
+    await press(labelled("Move Followed up up"));
+    await press(button("Save pipeline"));
+    expect(savePipeline).toHaveBeenCalledTimes(2);
+    expect(savePlan).toHaveBeenCalledTimes(1);
   });
 });

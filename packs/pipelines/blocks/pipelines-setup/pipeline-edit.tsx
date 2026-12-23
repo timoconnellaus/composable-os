@@ -182,6 +182,23 @@ export function saveInput(draft: Draft): PipelineSaveInput {
   };
 }
 
+/** Why a save stopped, saying what was kept: the steps are saved before their follow-ups. */
+function refusedWords(at: "remove" | "steps" | "followUps", error: unknown): string {
+  const refusal = refusalOf(error);
+  const told =
+    (refusal?.code === "conflict" || refusal?.code === "invalid_input") && refusal.message
+      ? refusal.message
+      : null;
+  if (at === "followUps") {
+    return refusal?.code === "forbidden"
+      ? "The steps are saved. Only an admin can change the follow-ups."
+      : `The steps are saved, but not the follow-ups. ${told ?? "Try again soon."}`;
+  }
+  return refusal?.code === "forbidden"
+    ? "You can't change this pipeline. Ask an admin."
+    : (told ?? "The pipeline could not be saved. Try again soon.");
+}
+
 /** What the steps still need; the name is the Name field's own to ask for (ADR 1317). */
 const missing = (d: Draft) =>
   !d.steps.length
@@ -332,9 +349,11 @@ function RemoveStep({
   const saved = pipelines.useFollowUpPlan(row.id && !ending ? stepPlanKey(row.id) : null);
   const followUps = (plan ?? saved.data)?.items.length ?? 0;
   const said = [
-    ending ? "" : `${cards} ${cards === 1 ? "card is" : "cards are"} on this step.`,
+    ending || !cards ? "" : `${cards} ${cards === 1 ? "card is" : "cards are"} on this step.`,
     followUps ? `Its ${followUps} ${followUps === 1 ? "follow-up" : "follow-ups"} will stop.` : "",
-    targets.length ? "" : "Add another step and save the pipeline first, so its cards can move.",
+    targets.length
+      ? ""
+      : `Add another ${ending ? "ending" : "step"} and save the pipeline first, so its cards can move.`,
   ].filter(Boolean);
   return (
     <AlertDialog open onOpenChange={(open) => !open && onClose()}>
@@ -413,6 +432,10 @@ export function PipelineEdit({
   // that failed part of the way does not ask for one again.
   const [moveCardsTo, setMoveCardsTo] = useState<Record<string, string>>({});
   const gone = useRef(new Set<string>());
+  // The follow-ups the host already holds as they are here: not sent again with the next save.
+  const sent = useRef(new Set<PlanDraft>());
+  // Nothing on the page can change while a save is on its way.
+  const [saving, setSaving] = useState(false);
 
   const formId = useId();
   const change = (more: Partial<Draft>) => {
@@ -436,6 +459,20 @@ export function PipelineEdit({
         ? { ends: draft.ends.filter((s) => s.key !== row.key) }
         : { steps: draft.steps.filter((s) => s.key !== row.key) },
     );
+  };
+  /** A step the host would not remove is on the page again, where it was. */
+  const putBack = (id: string) => {
+    const back = (rows: Row[], were: Row[]) => {
+      const at = were.findIndex((s) => s.id === id);
+      const row = were[at];
+      return row ? [...rows.slice(0, at), row, ...rows.slice(at)] : rows;
+    };
+    setDraft((d) => ({
+      ...d,
+      steps: back(d.steps, savedAs.steps),
+      ends: back(d.ends, savedAs.ends),
+    }));
+    setMoveCardsTo(({ [id]: _, ...others }) => others);
   };
   const remove = (row: Row, ending: boolean) => {
     const sentHere = Object.values(moveCardsTo).includes(row.id ?? "");
@@ -466,42 +503,51 @@ export function PipelineEdit({
         };
       }
     }
+    setSaving(true);
+    // How far the save got, so a refusal says what was kept.
+    let at: "remove" | "steps" | "followUps" = "remove";
+    let current: string | undefined;
     try {
       // A step taken out is removed first, as the person's own act; the rest is then saved.
       const kept = new Set([...draft.steps, ...draft.ends].map((s) => s.id));
       for (const { id } of [...savedAs.steps, ...savedAs.ends]) {
         if (!id || kept.has(id) || gone.current.has(id)) continue;
+        current = id;
         const to = moveCardsTo[id];
         await removeStep.mutateAsync({ stepId: id, ...(to ? { moveCardsTo: to } : {}) });
         gone.current.add(id);
       }
-      const next = draftOf(await save.mutateAsync(saveInput(draft)));
-      // The follow-ups changed here, on the steps as the host now names them. Kept in the draft
-      // after they are saved: they are what the host holds.
-      const left = draft.steps.flatMap((row, i) => {
-        const plan = plans[row.key];
-        const step = next.steps[i];
-        return plan && step?.id ? [{ key: step.key, id: step.id, plan }] : [];
-      });
-      next.plans = Object.fromEntries(left.map(({ key, plan }) => [key, plan]));
+      at = "steps";
+      const held = draftOf(await save.mutateAsync(saveInput(draft)));
+      // The rows keep their keys, so the follow-ups changed here stay on their steps. They stay in
+      // the draft after they are saved: they are what the host holds.
+      const keyed = (rows: Row[], were: Row[]) =>
+        rows.map((row, i) => ({ ...row, key: were[i]?.key ?? row.key }));
+      const next: Draft = {
+        ...held,
+        steps: keyed(held.steps, draft.steps),
+        ends: keyed(held.ends, draft.ends),
+        plans,
+      };
       setDraft(next);
       setSavedAs(next);
       setMoveCardsTo({});
-      onSaved();
-      for (const { id, plan } of left) {
+      at = "followUps";
+      for (const { key, id } of next.steps) {
+        const plan = plans[key];
+        if (!plan || !id || sent.current.has(plan)) continue;
         await savePlan.mutateAsync({ key: stepPlanKey(id), ...plan });
+        sent.current.add(plan);
       }
       setDirty(false);
       setSaved(true);
     } catch (error) {
-      const refusal = refusalOf(error);
-      setRefused(
-        refusal?.code === "forbidden"
-          ? "Only an admin can change a pipeline and its follow-ups."
-          : (refusal?.code === "conflict" || refusal?.code === "invalid_input") && refusal.message
-            ? refusal.message
-            : "The pipeline could not be saved. Try again soon.",
-      );
+      if (at === "remove" && current) putBack(current);
+      setRefused(refusedWords(at, error));
+    } finally {
+      setSaving(false);
+      // Read again however far it got: a step may be gone and the rest not saved.
+      onSaved();
     }
   }
 
@@ -525,104 +571,106 @@ export function PipelineEdit({
           </Tabs>
         }
       />
-      {tab === "followUps" && (
-        <StepFollowUps
-          pipelines={pipelines}
-          texts={texts}
-          words={words}
-          perRecord={draft.oneCardFor === "record"}
-          steps={draft.steps}
-          ends={draft.ends.map((e) => e.name.trim()).filter(Boolean)}
-          staff={users}
-          drafts={draft.plans}
-          onPlan={(key, plan) => change({ plans: { ...draft.plans, [key]: plan } })}
-          onQuietDays={(key, quietDays) =>
-            change({ steps: draft.steps.map((s) => (s.key === key ? { ...s, quietDays } : s)) })
-          }
-        />
-      )}
-      {/* One form for both tabs: the name and the steps stay on the page, out of sight. */}
-      <div className={tab === "steps" ? "contents" : "hidden"}>
-        <div className="grid max-w-3xl gap-6 p-4 sm:p-6">
-          {/* The form holds the name alone: the rows below have buttons of their own. */}
-          <Form
-            id={formId}
-            className="max-w-sm"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (why) setRefused(why);
-              else if (suggested.length) setAsking(true);
-              else void onSave();
-            }}
-          >
-            <Field need="required" missing="Name the pipeline">
-              <FieldLabel>Name</FieldLabel>
-              <Input value={draft.name} onChange={(e) => change({ name: e.target.value })} />
-            </Field>
-          </Form>
-          <section className="grid gap-3">
-            <h2 className="text-sm font-medium">Steps</h2>
-            <Rows
-              rows={draft.steps}
-              ends={false}
-              moves={moves.data?.items ?? []}
-              words={words}
-              onChange={(steps) => change({ steps })}
-              onRemove={(row) => remove(row, false)}
-            />
-            <div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => change({ steps: [...draft.steps, fresh()] })}
-              >
-                <PlusIcon />
-                Add step
-              </Button>
-            </div>
-          </section>
-          <section className="grid gap-3">
-            <h2 className="text-sm font-medium">Where a card ends</h2>
-            <Rows
-              rows={draft.ends}
-              ends
-              moves={moves.data?.items ?? []}
-              words={words}
-              onChange={(ends) => change({ ends })}
-              onRemove={(row) => remove(row, true)}
-            />
-            <div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => change({ ends: [...draft.ends, fresh()] })}
-              >
-                <PlusIcon />
-                Add an ending
-              </Button>
-            </div>
-          </section>
-          <Field className="max-w-sm" need="optional">
-            <FieldLabel>New cards go to</FieldLabel>
-            <Select
-              none="Whoever adds them"
-              value={draft.newCardsGoTo}
-              onValueChange={(newCardsGoTo) => change({ newCardsGoTo })}
+      <fieldset disabled={saving} className="contents">
+        {tab === "followUps" && (
+          <StepFollowUps
+            pipelines={pipelines}
+            texts={texts}
+            words={words}
+            perRecord={draft.oneCardFor === "record"}
+            steps={draft.steps}
+            ends={draft.ends.map((e) => e.name.trim()).filter(Boolean)}
+            staff={users}
+            drafts={draft.plans}
+            onPlan={(key, plan) => change({ plans: { ...draft.plans, [key]: plan } })}
+            onQuietDays={(key, quietDays) =>
+              change({ steps: draft.steps.map((s) => (s.key === key ? { ...s, quietDays } : s)) })
+            }
+          />
+        )}
+        {/* One form for both tabs: the name and the steps stay on the page, out of sight. */}
+        <div className={tab === "steps" ? "contents" : "hidden"}>
+          <div className="grid max-w-3xl gap-6 p-4 sm:p-6">
+            {/* The form holds the name alone: the rows below have buttons of their own. */}
+            <Form
+              id={formId}
+              className="max-w-sm"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (why) setRefused(why);
+                else if (suggested.length) setAsking(true);
+                else void onSave();
+              }}
             >
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {users.map((u) => (
-                  <SelectItem key={u.id} value={u.id}>
-                    {u.name || "No name"}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
+              <Field need="required" missing="Name the pipeline">
+                <FieldLabel>Name</FieldLabel>
+                <Input value={draft.name} onChange={(e) => change({ name: e.target.value })} />
+              </Field>
+            </Form>
+            <section className="grid gap-3">
+              <h2 className="text-sm font-medium">Steps</h2>
+              <Rows
+                rows={draft.steps}
+                ends={false}
+                moves={moves.data?.items ?? []}
+                words={words}
+                onChange={(steps) => change({ steps })}
+                onRemove={(row) => remove(row, false)}
+              />
+              <div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => change({ steps: [...draft.steps, fresh()] })}
+                >
+                  <PlusIcon />
+                  Add step
+                </Button>
+              </div>
+            </section>
+            <section className="grid gap-3">
+              <h2 className="text-sm font-medium">Where a card ends</h2>
+              <Rows
+                rows={draft.ends}
+                ends
+                moves={moves.data?.items ?? []}
+                words={words}
+                onChange={(ends) => change({ ends })}
+                onRemove={(row) => remove(row, true)}
+              />
+              <div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => change({ ends: [...draft.ends, fresh()] })}
+                >
+                  <PlusIcon />
+                  Add an ending
+                </Button>
+              </div>
+            </section>
+            <Field className="max-w-sm" need="optional">
+              <FieldLabel>New cards go to</FieldLabel>
+              <Select
+                none="Whoever adds them"
+                value={draft.newCardsGoTo}
+                onValueChange={(newCardsGoTo) => change({ newCardsGoTo })}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {users.map((u) => (
+                    <SelectItem key={u.id} value={u.id}>
+                      {u.name || "No name"}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
         </div>
-      </div>
+      </fieldset>
       {refused && (
         <div className="px-4 pb-4 sm:px-6">
           <FieldError>{refused}</FieldError>
@@ -640,7 +688,7 @@ export function PipelineEdit({
           {dirty ? "Not saved" : saved ? "Saved" : ""}
         </span>
         <div className="ml-auto flex items-center gap-2">
-          <Button variant="outline" onClick={onBack}>
+          <Button variant="outline" disabled={saving} onClick={onBack}>
             Cancel
           </Button>
           <Button
@@ -648,7 +696,7 @@ export function PipelineEdit({
             form={formId}
             // What is missing is said on the Steps tab, so it is shown.
             onClick={() => (!draft.name.trim() || why) && setTab("steps")}
-            disabled={!dirty || save.isPending || savePlan.isPending || removeStep.isPending}
+            disabled={!dirty || saving}
           >
             Save pipeline
           </Button>
@@ -663,7 +711,7 @@ export function PipelineEdit({
           cards={removing.row.id ? (onSteps[removing.row.id] ?? 0) : 0}
           plan={draft.plans[removing.row.key]}
           targets={[...(removing.ending ? [] : draft.steps), ...draft.ends].filter(
-            (s) => s.id && s.key !== removing.row.key,
+            (s) => s.id && s.name.trim() && s.key !== removing.row.key,
           )}
           onClose={() => setRemoving(null)}
           onRemove={(to) => takeOut(removing.row, removing.ending, to)}

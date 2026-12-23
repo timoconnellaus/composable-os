@@ -329,9 +329,15 @@ export const waitWords = (after: number) =>
 export const briefTotal = (brief: RecordBrief | undefined) =>
   brief && brief.total !== null && brief.currency ? formatMinor(brief.total, brief.currency) : "";
 
+/** Where a quote or an invoice has got to, when its dates no longer say it. */
+const SETTLED = new Set(["declined", "withdrawn", "expired", "paid", "credited", "void"]);
+
 /** "Quote $890.00 including GST · sent Wed 9 Dec · valid until Wed 23 Dec". */
 export function briefWords(brief: RecordBrief): string {
   const day = (at: string) => formatDay(at, { weekday: "short", year: false });
+  const settled =
+    brief.state && SETTLED.has(brief.state.value) ? brief.state.label.toLowerCase() : null;
+  const waiting = !brief.acceptedAt && !settled;
   return [
     `${brief.label} ${briefTotal(brief)}${brief.tax ? ` including ${brief.tax}` : ""}`,
     brief.acceptedAt
@@ -339,8 +345,9 @@ export function briefWords(brief: RecordBrief): string {
       : brief.sentAt
         ? `sent ${day(brief.sentAt)}`
         : null,
-    !brief.acceptedAt && brief.validUntil ? `valid until ${day(brief.validUntil)}` : null,
-    !brief.acceptedAt && brief.dueOn ? `due ${day(brief.dueOn)}` : null,
+    settled,
+    waiting && brief.validUntil ? `valid until ${day(brief.validUntil)}` : null,
+    waiting && brief.dueOn ? `due ${day(brief.dueOn)}` : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -488,7 +495,10 @@ function allPipelinesHooks({ useQuery, useMutation }: React, api: PipelinesClien
       useQuery({ ...api.query("campaign.get", { id: id ?? "" }), enabled: !!id }),
     useSignals: () => useQuery(api.query("journey.signals", {})),
     useRecordBriefs: (records: { object: string; id: string }[]) =>
-      useQuery({ ...api.query("record.brief", { records }), enabled: records.length > 0 }),
+      useQuery({
+        ...api.query("record.brief", { records }),
+        enabled: records.length > 0,
+      }),
     useOffers: (personId: string | null) =>
       useQuery({
         ...api.query("contact.offers", { personIds: personId ? [personId] : [], stops: true }),
@@ -503,7 +513,12 @@ function allPipelinesHooks({ useQuery, useMutation }: React, api: PipelinesClien
     useStopFollowUps: () => useMutation(api.mutation("followUp.stopGroup")),
     useSendFollowUp: () => useMutation(api.mutation("followUp.send")),
     useFollowUpPlan: (key: string | null) =>
-      useQuery({ ...api.query("followUp.plan.get", { key: key ?? "" }), enabled: !!key }),
+      // Not kept once closed: a plan changed since is never shown, or saved over, as it was.
+      useQuery({
+        ...api.query("followUp.plan.get", { key: key ?? "" }),
+        enabled: !!key,
+        gcTime: 0,
+      }),
     useSaveFollowUpPlan: () => useMutation(api.mutation("followUp.plan.save")),
     useFollowUpPreview: (words: string, personId?: string) =>
       useQuery({

@@ -119,10 +119,20 @@ export function PipelinesBoard({
   // A board with a card for each record says what the record is; one for people says their note.
   const byRecord = board.data?.pipeline?.oneCardFor === "record";
   const about = byRecord
-    ? (board.data?.cards ?? []).flatMap((c) => (c.about ? [c.about] : []))
+    ? (board.data?.cards ?? [])
+        .flatMap((c) => (c.about ? [c.about] : []))
+        // In one order wherever the cards are, so moving a card does not read them again.
+        .sort((a, b) => a.id.localeCompare(b.id))
     : [];
-  const briefs = pipelines.useRecordBriefs(about.slice(0, BRIEFS_MAX));
-  const briefOf = new Map((briefs.data?.items ?? []).map((b) => [`${b.object}:${b.id}`, b]));
+  // A board holds up to three reads of them.
+  const briefs = [
+    pipelines.useRecordBriefs(about.slice(0, BRIEFS_MAX)),
+    pipelines.useRecordBriefs(about.slice(BRIEFS_MAX, 2 * BRIEFS_MAX)),
+    pipelines.useRecordBriefs(about.slice(2 * BRIEFS_MAX, 3 * BRIEFS_MAX)),
+  ];
+  const briefOf = new Map(
+    briefs.flatMap((read) => read.data?.items ?? []).map((b) => [`${b.object}:${b.id}`, b]),
+  );
 
   if (board.isPending) return <p aria-busy="true">Loading…</p>;
   if (board.error || !board.data) {
