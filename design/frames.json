@@ -158,16 +158,6 @@
       "view": "packs/programs/blocks/programs-native-history/correct-set-view.tsx#CorrectSetView",
       "fixture": "apps/screens/previews/frames/programs-correct-set.ts"
     },
-    "programs-done": {
-      "file": "design/apps/gym.figcraft",
-      "view": "packs/programs/blocks/programs-native-session/done-view.tsx#DoneView",
-      "fixture": "apps/screens/previews/frames/programs-done.ts"
-    },
-    "programs-exercise": {
-      "file": "design/apps/gym.figcraft",
-      "view": "packs/programs/blocks/programs-native-session/exercise-view.tsx#ExerciseView",
-      "fixture": "apps/screens/previews/frames/programs-exercise.ts"
-    },
     "programs-exercise-progress": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/programs/blocks/programs-native-progress/exercise-progress-view.tsx#ExerciseProgressView",
@@ -222,21 +212,6 @@
       "file": "design/apps/gym.figcraft",
       "view": "packs/programs/blocks/programs-native-session/set-view.tsx#SetView",
       "fixture": "apps/screens/previews/frames/programs-set.ts"
-    },
-    "programs-timed": {
-      "file": "design/apps/gym.figcraft",
-      "view": "packs/programs/blocks/programs-native-session/timed-view.tsx#TimedView",
-      "fixture": "apps/screens/previews/frames/programs-timed.ts"
-    },
-    "programs-timed-running": {
-      "file": "design/apps/gym.figcraft",
-      "view": "packs/programs/blocks/programs-native-session/timed-running-view.tsx#TimedRunningView",
-      "fixture": "apps/screens/previews/frames/programs-timed-running.ts"
-    },
-    "programs-training": {
-      "file": "design/apps/gym.figcraft",
-      "view": "packs/programs/blocks/programs-native-today/training-view.tsx#TrainingView",
-      "fixture": "apps/screens/previews/frames/programs-training.ts"
     },
     "programs-weeks": {
       "file": "design/apps/gym.figcraft",
@@ -1693,41 +1668,6 @@
       "state": "refused"
     },
     {
-      "id": "105374",
-      "screen": "programs-done",
-      "state": "main"
-    },
-    {
-      "id": "105367",
-      "screen": "programs-exercise",
-      "state": "main"
-    },
-    {
-      "id": "105368",
-      "screen": "programs-exercise",
-      "state": "rest"
-    },
-    {
-      "id": "106468",
-      "screen": "programs-exercise",
-      "state": "noSignal"
-    },
-    {
-      "id": "106469",
-      "screen": "programs-exercise",
-      "state": "notSaved"
-    },
-    {
-      "id": "106470",
-      "screen": "programs-exercise",
-      "state": "main"
-    },
-    {
-      "id": "106471",
-      "screen": "programs-exercise",
-      "state": "rest"
-    },
-    {
       "id": "106466",
       "screen": "programs-exercise-progress",
       "state": "main"
@@ -1811,31 +1751,6 @@
       "id": "105369",
       "screen": "programs-set",
       "state": "main"
-    },
-    {
-      "id": "105370",
-      "screen": "programs-timed",
-      "state": "main"
-    },
-    {
-      "id": "105371",
-      "screen": "programs-timed",
-      "state": "getReady"
-    },
-    {
-      "id": "105372",
-      "screen": "programs-timed-running",
-      "state": "main"
-    },
-    {
-      "id": "105365",
-      "screen": "programs-training",
-      "state": "main"
-    },
-    {
-      "id": "106467",
-      "screen": "programs-training",
-      "state": "empty"
     },
     {
       "id": "242757",

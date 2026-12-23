@@ -1,0 +1,360 @@
+// @vitest-environment happy-dom
+// The crew's day on the phone (stage 104), pressed as a tradie presses it, against the pack's own
+// tools on the SDK's test host: the day's visits, one opened, Start driving, the map button that
+// then appears, Start visit, and Finish visit with what was done. React Native is drawn with
+// plain elements (blocks/test/react-native-shim.tsx).
+import { createTestHost, type TestHost } from "@composable-os/sdk/testing";
+import { act, type ComponentProps, useCallback, useEffect, useState } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { AppShell } from "../../../blocks/native-app/app-shell.tsx";
+import { Text } from "../../../blocks/native-base/text.tsx";
+import { inputs, opened, Platform } from "../../../blocks/test/react-native-shim.tsx";
+import { crewTabs } from "../blocks/jobs-native-crew-app/crew-app.tsx";
+import type { MapsApp } from "../blocks/jobs-native-my-day/directions.ts";
+import { MyDayScreen } from "../blocks/jobs-native-my-day/my-day.tsx";
+import jobs from "../index.ts";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const SAM = { kind: "staff", userId: "usr_sam", name: "Sam" } as const;
+const JOB = "jobs.job";
+const SITE = "jobs.site";
+const VISIT = "jobs.visit";
+const PLACE = "jobs.assignment";
+
+let host: TestHost;
+let el: HTMLElement;
+let root: Root;
+
+function useTool<T>(name: string, input: unknown) {
+  const [state, setState] = useState<{ data?: T; error: unknown; isPending: boolean }>({
+    error: null,
+    isPending: true,
+  });
+  const key = JSON.stringify(input);
+  const refetch = useCallback(async () => {
+    try {
+      const data = await host.runTool<T>(name, JSON.parse(key), { caller: SAM });
+      setState({ data, error: null, isPending: false });
+    } catch (error) {
+      setState({ error, isPending: false });
+    }
+  }, [name, key]);
+  useEffect(() => {
+    void refetch();
+  }, [refetch]);
+  return { ...state, refetch };
+}
+const useAct = (name: string) => ({
+  isPending: false,
+  mutateAsync: (input: unknown) => host.runTool(name, input as never, { caller: SAM }),
+});
+const hooks = {
+  useMyVisits: (days = 1) => useTool("myVisits", { days }),
+  useMarkOnTheWay: () => useAct("markOnTheWay"),
+  useMarkOnSite: () => useAct("markOnSite"),
+  useMarkDone: () => useAct("markDone"),
+  useWriteWorkDone: () => useAct("writeWorkDone"),
+} as unknown as ComponentProps<typeof MyDayScreen>["jobs"];
+
+/** Today at an hour, in UTC: the visits carry that zone, so the day is the same anywhere. */
+const at = (hour: number) => {
+  const day = new Date().toISOString().slice(0, 10);
+  return `${day}T${String(hour).padStart(2, "0")}:00:00.000Z`;
+};
+
+beforeEach(() => {
+  opened.length = 0;
+  Platform.OS = "android";
+  host = createTestHost(jobs, {
+    records: {
+      [SITE]: [
+        {
+          id: "site_1",
+          name: "Unit 4, 88 Placeholder Parade",
+          line1: "Unit 4, 88 Placeholder Parade",
+          suburb: "Tarrow Bend",
+          gettingIn: "Unit 4 is up the back stairs.",
+        },
+        { id: "site_2", name: "Lot 14, Wattle Rise estate", line1: "Lot 14, Wattle Rise estate" },
+      ],
+      [JOB]: [
+        {
+          id: "job_1",
+          title: "Lights out in the stairwell",
+          site: "site_1",
+          workDone: "Found the fault at the switchboard.",
+        },
+        { id: "job_2", title: "Temporary power for a new build", site: "site_2" },
+      ],
+      [VISIT]: [
+        { id: "vis_1", job: "job_1", starts: at(1), ends: at(2), zone: "UTC", state: "booked" },
+        { id: "vis_2", job: "job_2", starts: at(3), ends: at(4), zone: "UTC", state: "booked" },
+      ],
+      [PLACE]: [
+        {
+          id: "pl_1",
+          visit: "vis_1",
+          staff: SAM.userId,
+          state: "booked",
+          starts: at(1),
+          ends: at(2),
+        },
+        {
+          id: "pl_2",
+          visit: "vis_2",
+          staff: SAM.userId,
+          state: "booked",
+          starts: at(3),
+          ends: at(4),
+        },
+      ],
+    },
+    operations: { "record.contacts": () => ({ contacts: [] }) },
+  });
+  el = document.createElement("div");
+  document.body.append(el);
+  root = createRoot(el);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  el.remove();
+});
+
+const settle = () =>
+  act(async () => {
+    for (let i = 0; i < 20; i++) await new Promise((done) => setTimeout(done, 0));
+  });
+async function press(words: string) {
+  const found = [...el.querySelectorAll<HTMLElement>("rn-pressable")].filter(
+    (node) => (node.textContent ?? "").includes(words) || node.dataset.label === words,
+  );
+  const target = found.at(-1);
+  if (!target) throw new Error(`nothing to press says "${words}": ${el.textContent}`);
+  await act(async () => target.click());
+  await settle();
+}
+const pressable = (words: string) =>
+  [...el.querySelectorAll<HTMLElement>("rn-pressable")].some(
+    (node) => (node.textContent ?? "").includes(words) || node.dataset.label === words,
+  );
+const draw = async (maps?: ComponentProps<typeof MyDayScreen>["maps"]) => {
+  await act(async () => root.render(<MyDayScreen jobs={hooks} maps={maps} />));
+  await settle();
+};
+const stateOf = (id: string) => host.records.get(VISIT)?.get(id)?.state;
+
+describe("the crew's day on the phone", () => {
+  it("lists the day's visits and takes one from Start driving to Finish visit", async () => {
+    await draw();
+    expect(el.textContent).toContain("2 visits today");
+    await press("88 Placeholder Parade");
+    expect(el.textContent).toContain("Visit 1 of 2");
+    expect(el.textContent).toContain("Getting in");
+    // Before driving the address is plain words: there is no way into maps.
+    expect(pressable("Open directions in maps")).toBe(false);
+    await press("Start driving");
+    expect(stateOf("vis_1")).toBe("on_the_way");
+    // Start driving stays in the app: nothing opens until the map button is pressed.
+    expect(opened).toEqual([]);
+    expect(el.textContent).toContain("On the way");
+    await press("Open directions in maps");
+    // The street address only: the unit stays in the app.
+    expect(opened).toEqual([
+      `geo:0,0?q=${encodeURIComponent("88 Placeholder Parade, Tarrow Bend")}`,
+    ]);
+    await press("Start visit");
+    expect(stateOf("vis_1")).toBe("on_site");
+    await press("Finish visit");
+    // What an earlier visit wrote is there to add to.
+    expect(el.textContent).toContain("Found the fault at the switchboard.");
+    await act(async () =>
+      inputs.get("What was done (optional)")?.(
+        "Found the fault at the switchboard. Replaced two fittings.",
+      ),
+    );
+    await press("Finish visit");
+    expect(stateOf("vis_1")).toBe("done");
+    expect(host.records.get(JOB)?.get("job_1")?.workDone).toBe(
+      "Found the fault at the switchboard. Replaced two fittings.",
+    );
+    // Back on the day, where the visit says it is done.
+    expect(el.textContent).toContain("2 visits today");
+    expect(el.textContent).toContain("Visit done");
+    await press("88 Placeholder Parade");
+    expect(el.textContent).toContain("What was done");
+  });
+
+  it("finishing with nothing typed leaves what was written on the job", async () => {
+    await draw();
+    await press("88 Placeholder Parade");
+    await press("Start driving");
+    await press("Start visit");
+    await press("Finish visit");
+    await press("Finish visit");
+    expect(stateOf("vis_1")).toBe("done");
+    expect(host.records.get(JOB)?.get("job_1")?.workDone).toBe(
+      "Found the fault at the switchboard.",
+    );
+  });
+
+  it("a site with no street address has no map button, and still starts", async () => {
+    await draw();
+    await press("Lot 14, Wattle Rise estate");
+    expect(el.textContent).toContain(
+      "No street address for this site yet, so there are no directions.",
+    );
+    await press("Start driving");
+    expect(stateOf("vis_2")).toBe("on_the_way");
+    expect(pressable("Open directions in maps")).toBe(false);
+  });
+
+  it("an iPhone asks which maps app once and keeps the answer", async () => {
+    Platform.OS = "ios";
+    let kept: MapsApp | null = null;
+    const maps = {
+      get: async () => kept,
+      set: async (app: MapsApp) => {
+        kept = app;
+      },
+    };
+    await draw(maps);
+    await press("88 Placeholder Parade");
+    await press("Start driving");
+    expect(opened).toEqual([]);
+    await press("Open directions in maps");
+    expect(el.textContent).toContain("Open directions in");
+    expect(el.textContent).toContain("You can change this in Account.");
+    expect(opened).toEqual([]);
+    await press("Google Maps");
+    expect(kept).toBe("google");
+    expect(opened).toHaveLength(1);
+    expect(opened[0]).toContain("google.com/maps/dir");
+    await press("Open directions in maps");
+    expect(opened).toHaveLength(2);
+    expect(opened[1]).toBe(opened[0]);
+  });
+
+  it("an iPhone with Apple Maps chosen opens Apple Maps", async () => {
+    Platform.OS = "ios";
+    await draw({ get: async () => "apple", set: async () => {} });
+    await press("88 Placeholder Parade");
+    await press("Start driving");
+    await press("Open directions in maps");
+    expect(opened).toEqual([
+      `https://maps.apple.com/?daddr=${encodeURIComponent("88 Placeholder Parade, Tarrow Bend")}`,
+    ]);
+  });
+
+  it("the crew app on the shell: My day, Van stock, and Account where an iPhone's maps app is changed", async () => {
+    Platform.OS = "ios";
+    const kept = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+    };
+    const session = {
+      signedIn: async () => true,
+      requestCode: async () => true,
+      signIn: async () => true,
+      signOut: async () => {},
+    };
+    await act(async () =>
+      root.render(
+        <AppShell
+          session={session}
+          email="sam@example.com"
+          onSignedOut={() => {}}
+          tabs={crewTabs({
+            jobs: hooks,
+            vanStock: <Text>Van 1</Text>,
+            storage,
+            business: "Kestrel Electrical",
+          })}
+        />,
+      ),
+    );
+    await settle();
+    expect(el.textContent).toContain("2 visits today");
+    await press("Van stock");
+    expect(el.textContent).toContain("Van 1");
+    await press("Account");
+    expect(el.textContent).toContain("Kestrel Electrical");
+    // The email the app kept from the last sign-in: this phone was already signed in.
+    expect(el.textContent).toContain("sam@example.com");
+    expect(el.textContent).toContain("Not chosen yet");
+    await press("Directions open in");
+    await press("Apple Maps");
+    expect(kept.get("jobs.crew.maps")).toBe("apple");
+    expect(el.textContent).not.toContain("Not chosen yet");
+    // The choice made in Account is the one the map button uses.
+    await press("My day");
+    await press("88 Placeholder Parade");
+    await press("Start driving");
+    await press("Open directions in maps");
+    expect(opened).toHaveLength(1);
+    expect(opened[0]).toContain("maps.apple.com");
+    // Back in Account the choice is still the one made.
+    await press("Account");
+    expect(el.textContent).toContain("Apple Maps");
+    expect(el.textContent).not.toContain("Not chosen yet");
+  });
+
+  it("without Stock there is no Van stock tab, and Android has no directions row", async () => {
+    Platform.OS = "android";
+    const session = {
+      signedIn: async () => true,
+      requestCode: async () => true,
+      signIn: async () => true,
+      signOut: async () => {},
+    };
+    const storage = { getItem: () => null, setItem: () => {} };
+    await act(async () =>
+      root.render(
+        <AppShell
+          session={session}
+          onSignedOut={() => {}}
+          tabs={crewTabs({ jobs: hooks, storage, business: "Kestrel Electrical" })}
+        />,
+      ),
+    );
+    await settle();
+    expect(el.textContent).toContain("My day");
+    expect(el.textContent).not.toContain("Van stock");
+    await press("Account");
+    expect(el.textContent).toContain("Kestrel Electrical");
+    expect(el.textContent).not.toContain("Directions open in");
+  });
+
+  it("a choice the phone could not keep is not shown as made", async () => {
+    Platform.OS = "ios";
+    const session = {
+      signedIn: async () => true,
+      requestCode: async () => true,
+      signIn: async () => true,
+      signOut: async () => {},
+    };
+    const storage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error("Storage is full");
+      },
+    };
+    await act(async () =>
+      root.render(
+        <AppShell
+          session={session}
+          onSignedOut={() => {}}
+          tabs={crewTabs({ jobs: hooks, storage })}
+        />,
+      ),
+    );
+    await settle();
+    await press("Account");
+    await press("Directions open in");
+    await press("Google Maps");
+    expect(el.textContent).toContain("Not chosen yet");
+    expect(el.textContent).toContain("We could not keep that on this phone. Try again.");
+  });
+});

@@ -54,6 +54,10 @@ product skill (`product-gym`, `product-tradies`). A change to `products/<id>/` u
   a binding ([`docs/screen-patterns.md`](docs/screen-patterns.md)). Primitives come from the shared parts
   ([`packages/ui/README.md`](packages/ui/README.md)), money and dates from the display helpers;
   `pnpm lint` refuses hand-written ones.
+- **Mockups.** Before drawing one, read [`.kim/design-rules/rules.md`](.kim/design-rules/rules.md) and
+  the list of corrections (`kim corrections`). Compare every new or redrawn mockup with all of them
+  (`kim compare <mockup>`); one that isn't compared is held back from the owner's screen. A
+  correction the owner gives goes on the list the same day (`kim correction add`).
 - **Words.** Every word a person reads (screens, messages, emails, sites) follows the wording rules
   in [`docs/ui-rules.md`](docs/ui-rules.md) (U6, U13, U38 to U42) and passes the `avoid-ai-writing`
   skill (`.claude/skills/avoid-ai-writing`) before it is shown to the owner.

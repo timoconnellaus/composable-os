@@ -304,6 +304,7 @@ Where work is done: a customer's home, a shop, a block of flats. Its address and
 | `region` | `text` | State or region |   |   |   |
 | `postcode` | `text` | Postcode |   |   |   |
 | `country` | `text` | Country |   |   |   |
+| `gettingIn` | `longText` | Getting in |   |   | How the crew finds the place and gets in (up the back stairs, the third lot on the left). No access codes: they are not kept here. |
 | `hazards` | `longText` | Hazards |   |   | What the crew must know to work safely (asbestos, a steep roof, a dog). No access codes: they are not kept here. |
 
 ### Relations

@@ -16,12 +16,15 @@
 // host's, and a set it refuses is shown with its reason.
 import { plural } from "@composable-os/client";
 import {
+  type DemoVideoProps,
+  demoKindOf,
+  demoVideoOf,
   describeDoneSets,
   describeSet,
   describeSets,
   exerciseKey,
   formatDay,
-  holdSeconds,
+  holdAt,
   type Item,
   type LogState,
   levelExercises,
@@ -38,24 +41,26 @@ import {
   type Session,
   type SessionExercise,
   type SetTarget,
-  secondsBetween,
   setRow,
   stillRunning,
   timed,
   unsaved,
   weighed,
 } from "@composable-os/pack-programs/client";
-import { useEffect, useState } from "react";
-import { AppState } from "react-native";
+import { t } from "@composable-os/pack-programs/messages";
+import { type ReactNode, useEffect, useState } from "react";
+import { AppState, Linking } from "react-native";
+import { restShare } from "../native-base/rest-bar.tsx";
 import { Screen } from "../native-base/screen.tsx";
+import { Stepper } from "../native-base/stepper.tsx";
 import { Text } from "../native-base/text.tsx";
+import { VideoStrip } from "../native-base/video-strip.tsx";
 import { DoneView, type DoneViewProps } from "./done-view.tsx";
 import { ExerciseView, type ExerciseViewProps } from "./exercise-view.tsx";
 import { FinishView, type FinishViewProps } from "./finish-view.tsx";
+import { HoldView } from "./hold-view.tsx";
 import { SessionView, type SessionViewProps } from "./session-view.tsx";
 import { SetView, type SetViewProps } from "./set-view.tsx";
-import { TimedRunningView } from "./timed-running-view.tsx";
-import { TimedView, type TimedViewProps } from "./timed-view.tsx";
 
 type Programs = Pick<ProgramsHooks, "useMarkSession" | "useSessionLog">;
 type Log = ReturnType<Programs["useSessionLog"]>["log"];
@@ -107,7 +112,21 @@ export function stepsOf(plan: Session | null, state: LogState): Step[] {
 const noop = () => {};
 
 /** A timed set's length in seconds, or 0. */
-const lengthOf = (t: SetTarget) => ("seconds" in t ? Number(t.seconds) || 0 : 0);
+const lengthOf = (t: SetTarget | undefined) => (t && "seconds" in t ? Number(t.seconds) || 0 : 0);
+
+/** Seconds to get ready before a timed set's clock starts. */
+const GET_READY = 3;
+
+/** The planned set a timed set under way is doing. */
+function holdTarget(
+  plan: Session | null,
+  log: Log,
+  hold: NonNullable<Running["hold"]>,
+): SetTarget | undefined {
+  return stepsOf(plan, log.getState()).find(
+    (s) => s.item === hold.item && s.exercise === hold.exercise,
+  )?.targets[hold.setNumber - 1];
+}
 
 const lastTime = (e: SessionExercise | undefined) =>
   e?.last.length ? `Last time ${describeDoneSets(e.last)}` : "";
@@ -189,6 +208,8 @@ export function SessionScreen({
   personId,
   onBack,
   onRestDone,
+  onHoldDone,
+  DemoVideo,
   defaultRest = 90,
 }: {
   programs: Programs;
@@ -197,6 +218,14 @@ export function SessionScreen({
   /** Back to where the session was opened from (the app's navigation). */
   onBack?: () => void;
   onRestDone?: () => void;
+  /** A timed set reached its length and stopped itself (the app's buzz, as `onRestDone`). */
+  onHoldDone?: () => void;
+  /**
+   * The app's own video player (for example `expo-video`), which plays an exercise's demo video
+   * in place; it calls `onError` when the video cannot be loaded, and the session carries on
+   * without it. With none given, a demo video opens in the browser.
+   */
+  DemoVideo?: (props: DemoVideoProps) => ReactNode;
   /** Seconds of rest after a set whose plan names none. */
   defaultRest?: number;
 }) {
@@ -212,7 +241,12 @@ export function SessionScreen({
   const setRestUntil = (until: number | null) =>
     log.setRunning({ ...log.getRunning(), restUntil: until });
   const setClock = (hold: Running["hold"]) => log.setRunning({ ...log.getRunning(), hold });
+  // The longest the rest in hand has been, for its bar: a rest given more time fills from there.
+  const [restLength, setRestLength] = useState(0);
   const [finished, setFinished] = useState(false);
+  // The exercise whose demo video is playing, and those whose video could not be loaded.
+  const [playing, setPlaying] = useState<string | null>(null);
+  const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
   const [said, setSaid] = useState<string | null>(null);
   const [startedAt] = useState(Date.now());
 
@@ -235,13 +269,23 @@ export function SessionScreen({
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the session arrives
   useEffect(() => {
     if (!loaded) return;
-    // A session already done has no clocks; a hold walked away from an hour ago is dropped.
-    log.setRunning(
-      loaded.session.state === "done" ? nothingRunning : stillRunning(log.getRunning(), Date.now()),
-    );
+    const plan = loaded.session.plan as unknown as Session | null;
+    // A session already done has no clocks.
+    if (loaded.session.state === "done") {
+      log.setRunning(nothingRunning);
+      return;
+    }
+    // A timed set that reached its length while the session was closed is logged at its length,
+    // before a hold walked away from an hour ago is dropped.
+    const before = log.getRunning();
+    if (before.hold) {
+      const length = lengthOf(holdTarget(plan, log, before.hold));
+      if (holdAt(before, Date.now(), length)?.over)
+        endHold(length, before.hold.from + length * 1000);
+    }
+    log.setRunning(stillRunning(log.getRunning(), Date.now()));
     const held = log.getRunning().hold;
     if (!held) return;
-    const plan = loaded.session.plan as unknown as Session | null;
     const step = stepsOf(plan, log.getState()).findIndex(
       (s) => s.item === held.item && s.exercise === held.exercise,
     );
@@ -263,6 +307,39 @@ export function SessionScreen({
     log.setRunning({ ...log.getRunning(), restUntil: null });
     if (rest === "ended") onRestDone?.();
   }, [rest, log, onRestDone]);
+  // A timed set ends: it is logged with the seconds held, and the rest after it begins from
+  // when it ended (`at`), so a rest that ran out while the phone was locked is over. It says
+  // whether a set was logged.
+  const endHold = (seconds: number, at = Date.now()): boolean => {
+    const hold = log.getRunning().hold;
+    if (!hold) return false;
+    const target = holdTarget(loaded?.session.plan as unknown as Session | null, log, hold);
+    log.dispatch({
+      type: "tick",
+      item: hold.item,
+      exercise: hold.exercise,
+      setNumber: hold.setNumber,
+      values: { seconds: String(seconds) },
+    });
+    const length = restAfter(target, defaultRest);
+    log.setRunning({ hold: null, restUntil: at + length * 1000 });
+    setRestLength(length);
+    setNow(Date.now());
+    return true;
+  };
+  // It stops itself at its length, also when that passed while the phone was locked: the set is
+  // logged at its length, never longer.
+  const holdLength = clock
+    ? lengthOf(holdTarget(loaded?.session.plan as unknown as Session | null, log, clock))
+    : 0;
+  const holdOver = isLoaded && Boolean(holdAt(running, now, holdLength)?.over);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the hold reaches its length
+  useEffect(() => {
+    if (!holdOver || !clock) return;
+    const ended = clock.from + holdLength * 1000;
+    // The buzz when the person watched it end, none when it ended while the phone was locked.
+    if (endHold(holdLength, ended) && Date.now() - ended < 2000) onHoldDone?.();
+  }, [holdOver]);
 
   if (detail.isPending)
     return (
@@ -288,7 +365,11 @@ export function SessionScreen({
   const progress = progressOf(state);
   const setsDone = `${progress.done} of ${progress.planned} sets done`;
   const nameOf = (id: string) => names.get(id)?.name ?? "Exercise";
-  const toSession = () => setAt({ on: "session" });
+  // Leaving an exercise stops its demo video.
+  const toSession = () => {
+    setPlaying(null);
+    setAt({ on: "session" });
+  };
 
   const finish = async (anyway: boolean) => {
     setSaid(null);
@@ -378,11 +459,15 @@ export function SessionScreen({
       ...(values ? { values } : {}),
     });
     setRestUntil(Date.now() + restAfter(target, defaultRest) * 1000);
+    setRestLength(restAfter(target, defaultRest));
     setNow(Date.now());
   };
   const following = steps[at.step + 1];
-  const onNext = () =>
-    following ? setAt({ on: "exercise", step: at.step + 1 }) : void finish(false);
+  const onNext = () => {
+    setPlaying(null);
+    if (following) setAt({ on: "exercise", step: at.step + 1 });
+    else toSession();
+  };
 
   if (at.on === "set") {
     const r = rows[at.setNumber - 1];
@@ -396,97 +481,159 @@ export function SessionScreen({
       );
   }
 
-  if (step.targets.every(timed)) {
-    const held = clock !== null && clock.item === step.item && clock.exercise === step.exercise;
-    const doing = nextSet ?? rows[rows.length - 1];
-    if (held && clock && doing)
-      return (
-        <TimedRunningView
-          exerciseName={nameOf(step.exercise)}
-          text={clockText(holdSeconds(running, now) ?? 0)}
-          n={clock.setNumber}
-          total={rows.length}
-          seconds={lengthOf(doing.target)}
-          sessionLine={sessionLine}
-          sessionBack={toSession}
-          stopPress={() => {
-            setClock(null);
-            tick(clock.setNumber, doing.target, {
-              seconds: String(secondsBetween(clock.from, Date.now())),
-            });
-          }}
-        />
-      );
+  const isTimed = step.targets.every(timed);
+  const hold = clock && clock.item === step.item && clock.exercise === step.exercise ? clock : null;
+  if (hold) {
+    const length = lengthOf(step.targets[hold.setNumber - 1]);
+    const { ready, held } = holdAt(running, now, length) ?? { ready: null, held: 0 };
     return (
-      <TimedView
-        {...timedProps(rows, nameOf(step.exercise), exercise, restLeft(running, now), {
-          onBack: toSession,
-          onStart:
-            doing && !doing.row.done
-              ? () => {
-                  setRestUntil(null);
-                  // A hold left running on another exercise was walked away from: this one
-                  // takes its place.
-                  setClock({
-                    item: step.item,
-                    exercise: step.exercise,
-                    setNumber: doing.setNumber,
-                    from: Date.now(),
-                  });
-                  setNow(Date.now());
-                }
-              : onNext,
-          onCancel: () => setRestUntil(null),
-        })}
-        sessionLine={sessionLine}
+      <HoldView
+        ready={ready}
+        held={held}
+        seconds={length}
+        clock={clockText(held)}
+        n={hold.setNumber}
+        total={rows.length}
+        // Called off while getting ready, or before a second was held: nothing is logged.
+        stopPress={() => (ready !== null || held < 1 ? setClock(null) : endHold(held))}
       />
     );
   }
 
   const waiting = unsaved(state);
   const refused = rows.find((r) => r.row.error);
-  const resting = restUntil !== null && Boolean(nextSet);
-  const props: ExerciseViewProps = {
-    rest: resting && !refused,
-    noSignal: Boolean(waiting && state.failure) && !refused,
-    notSaved: Boolean(refused),
-    exerciseName: nameOf(step.exercise),
-    exerciseName2: following ? nameOf(following.exercise) : "",
-    line: said ?? setsDone,
-    text: restUntil === null ? "" : clockText(restLeft(running, now) ?? 0),
-    n: (refused ?? nextSet)?.setNumber ?? rows.length,
-    total: rows.length,
-    count: waiting,
-    checkRows: [],
-    checkRows2: [],
-    sessionLine,
-    sessionBack: toSession,
-    nextPress: onNext,
-    skipTheRestPress: () => setRestUntil(null),
-    saveSetAgainPress: () => void log.flush(),
-  };
-  const checkRows = rows.map(({ target, setNumber, row }, i) => {
-    const shown = describeAmount(row.values, target, withLoad);
+  // The video plays on the exercise's own screen only: a set's screen or a hold in between ends it.
+  const video = demoVideoOf(exercise, failed, (id) => {
+    setFailed((before) => new Set([...before, id]));
+    setPlaying(null);
+  });
+  // A video file plays in place in the app's player; a page, or any video when the app gave no
+  // player, opens in the browser.
+  const inPlace = video && DemoVideo && demoKindOf(video.uri) === "file";
+  const demo = video ? (
+    <VideoStrip
+      label={t("gym.session.watchDemo")}
+      playing={Boolean(inPlace) && playing === step.exercise}
+      onPlay={() => {
+        if (inPlace) setPlaying(step.exercise);
+        // Nothing on the phone opens it: the strip stays, and the sets are as they were.
+        else Linking.openURL(video.uri).catch(() => undefined);
+      }}
+    >
+      {inPlace && DemoVideo ? <DemoVideo {...video} /> : null}
+    </VideoStrip>
+  ) : undefined;
+  const resting = nextSet ? restLeft(running, now) : null;
+  const count = isTimed ? "seconds" : "reps";
+  const sets: ExerciseViewProps["sets"] = rows.map(({ target, setNumber, row }) => {
+    const set = { item: step.item, exercise: step.exercise, setNumber };
+    const edit = (field: "reps" | "seconds" | "load") => (v: number) =>
+      log.dispatch({ type: "edit", ...set, field, text: String(v) });
+    if (nextSet?.setNumber !== setNumber || row.error)
+      return {
+        kind: "row",
+        setNumber,
+        title: describeAmount(row.values, target, withLoad),
+        detail: lastTime(exercise),
+        state: row.error ? "problem" : row.done ? "checked" : "waiting",
+        ...(row.error ? { problem: row.error } : {}),
+        // A done set is changed on its own screen; one the host refused is logged again with
+        // a press; one still to come waits its turn.
+        ...(row.done
+          ? {
+              onPress: () => {
+                setPlaying(null);
+                setAt({ on: "set", step: at.step, setNumber });
+              },
+            }
+          : row.error
+            ? { onPress: () => tick(setNumber, target) }
+            : {}),
+      };
     return {
-      id: String(setNumber),
-      quantity: String(setNumber),
-      title: shown,
-      detail: lastTime(exercise),
-      hasDetail: !row.error,
-      ...(row.error ? { mark: row.error } : {}),
-      state: (row.error ? "problem" : row.done ? "checked" : "waiting") as
-        | "problem"
-        | "checked"
-        | "waiting",
-      divider: i > 0,
-      // A set not done is ticked with the numbers shown; a done one is changed on its own screen.
-      onPress: () =>
-        row.done ? setAt({ on: "set", step: at.step, setNumber }) : tick(setNumber, target),
+      kind: "card",
+      setNumber,
+      line: lastTime(exercise),
+      fields: isTimed
+        ? []
+        : [
+            ...(withLoad
+              ? [
+                  {
+                    label: t("gym.session.weightKg"),
+                    control: (
+                      <Stepper
+                        label={t("gym.session.weightKg")}
+                        value={Number(row.values.load ?? 0) || 0}
+                        step={2.5}
+                        onChange={edit("load")}
+                      />
+                    ),
+                  },
+                ]
+              : []),
+            {
+              label: t("gym.session.reps"),
+              control: (
+                <Stepper
+                  label={t("gym.session.reps")}
+                  value={Number(row.values[count] ?? 0) || 0}
+                  onChange={edit(count)}
+                />
+              ),
+            },
+          ],
+      action: isTimed
+        ? {
+            label: t("gym.session.startHold"),
+            onPress: () => {
+              // The clock starts after the seconds to get ready; a rest still counting ends.
+              setPlaying(null);
+              log.setRunning({
+                restUntil: null,
+                hold: { ...set, from: Date.now() + GET_READY * 1000 },
+              });
+              setNow(Date.now());
+            },
+          }
+        : {
+            label: t("gym.session.logSet", { n: setNumber }),
+            onPress: () => tick(setNumber, target),
+          },
     };
   });
-  props.checkRows = checkRows.map(({ mark: _m, hasDetail: _h, ...r }) => r);
-  props.checkRows2 = checkRows;
-  return <ExerciseView {...props} />;
+  return (
+    <ExerciseView
+      exerciseName={nameOf(step.exercise)}
+      sessionLine={said ?? sessionLine}
+      sessionBack={toSession}
+      waiting={waiting && state.failure && !refused ? waiting : 0}
+      demo={demo}
+      sets={sets}
+      rest={
+        resting !== null && restUntil !== null && !refused
+          ? {
+              clock: clockText(resting),
+              share: restShare(resting, Math.max(restLength, resting)),
+              actions: [
+                {
+                  label: t("gym.session.moreRest"),
+                  onPress: () => {
+                    setRestUntil(restUntil + 15_000);
+                    setRestLength(Math.max(restLength, resting + 15));
+                    setNow(Date.now());
+                  },
+                },
+                { label: t("gym.session.skipRest"), onPress: () => setRestUntil(null) },
+              ],
+            }
+          : null
+      }
+      saveAgain={refused ? { setNumber: refused.setNumber, onPress: () => void log.flush() } : null}
+      nextName={following ? nameOf(following.exercise) : null}
+      nextPress={onNext}
+    />
+  );
 }
 
 /** A set's numbers as the row says them: "5 reps @ 67.5 kg". */
@@ -545,37 +692,6 @@ export function setProps(
   };
 }
 
-/** A timed exercise: its sets, the next one's length, and the rest before it. */
-function timedProps(
-  rows: { target: SetTarget; setNumber: number; row: ReturnType<typeof setRow> }[],
-  exerciseName: string,
-  exercise: SessionExercise | undefined,
-  restFor: number | null,
-  { onBack, onStart, onCancel }: { onBack: () => void; onStart: () => void; onCancel: () => void },
-): Omit<TimedViewProps, "sessionLine"> {
-  const next = rows.find((r) => !r.row.done);
-  return {
-    getReady: restFor !== null && Boolean(next),
-    exerciseName,
-    text: clockText(restFor ?? (next ? lengthOf(next.target) : 0)),
-    // Getting ready: the seconds left before the hold starts.
-    text2: String(restFor ?? 0),
-    n: next?.setNumber ?? rows.length,
-    total: rows.length,
-    countRows: rows.map(({ setNumber, row }, i) => ({
-      id: String(setNumber),
-      title: `Set ${setNumber}`,
-      detail: lastTime(exercise),
-      state: row.done ? "counted" : "waiting",
-      ...(row.done && row.values.seconds ? { count: `${row.values.seconds} s` } : {}),
-      divider: i > 0,
-    })),
-    sessionBack: onBack,
-    startPress: onStart,
-    cancelPress: onCancel,
-  };
-}
-
 /** What is not ticked yet, before finishing. */
 function finishProps(
   state: LogState,
@@ -603,7 +719,7 @@ function finishProps(
   };
 }
 
-/** The session done: its sets, the heaviest set and the longest hold. */
+/** The session done: its time and sets, the heaviest set and the longest hold. */
 function doneProps(
   { plan, session, state, names }: SessionData,
   setsDone: string,
@@ -622,16 +738,57 @@ function doneProps(
       if (seconds && (!longest || seconds > longest.seconds))
         longest = { seconds, exercise: step.exercise };
     }
-  const nameOf = (id: string) => (names.get(id)?.name ?? "exercise").toLowerCase();
+  // What it beat: the best of the last time the person did the exercise, when today's is more.
+  const before = (exercise: string, field: "load" | "seconds") =>
+    Math.max(0, ...(names.get(exercise)?.last ?? []).map((l) => l[field] ?? 0));
+  const best = (
+    id: string,
+    exercise: string,
+    key: "gym.session.heaviestSet" | "gym.session.longestHold",
+    amount: number,
+    was: number,
+    unit: string,
+  ) => {
+    const label = t(key, { exerciseName: (names.get(exercise)?.name ?? "exercise").toLowerCase() });
+    return {
+      id,
+      label:
+        was > 0 && amount > was
+          ? t("gym.session.upFrom", { label, before: `${was} ${unit}` })
+          : label,
+      value: `${amount} ${unit}`,
+    };
+  };
   return {
     sessionName: session.name ?? "Session",
-    value: setsDone.replace(/ sets done$/, ""),
-    label: heaviest ? `Heaviest set, ${nameOf(heaviest.exercise)}` : "",
-    value2: heaviest ? `${heaviest.load} kg` : "",
-    label2: longest ? `Longest hold, ${nameOf(longest.exercise)}` : "",
-    value3: longest ? `${longest.seconds} s` : "",
-    itemRows: [],
     minutes,
+    sets: setsDone.replace(/ sets done$/, ""),
+    bests: [
+      ...(heaviest
+        ? [
+            best(
+              "heaviest",
+              heaviest.exercise,
+              "gym.session.heaviestSet",
+              heaviest.load,
+              before(heaviest.exercise, "load"),
+              "kg",
+            ),
+          ]
+        : []),
+      ...(longest
+        ? [
+            best(
+              "longest",
+              longest.exercise,
+              "gym.session.longestHold",
+              longest.seconds,
+              before(longest.exercise, "seconds"),
+              "s",
+            ),
+          ]
+        : []),
+    ],
     trainingBack: onBack ?? noop,
   };
 }

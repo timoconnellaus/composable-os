@@ -3,11 +3,18 @@
   "pack": "jobs",
   "skin": "native",
   "screens": ["myDay"],
-  "operations": ["x.jobs.myVisits", "x.jobs.markOnTheWay", "x.jobs.markOnSite"],
-  "files": ["my-day.tsx", "LICENSE"],
-  "dependsOn": ["jobs-native-parts", "native-base"],
+  "operations": [
+    "x.jobs.myVisits",
+    "x.jobs.markOnTheWay",
+    "x.jobs.markOnSite",
+    "x.jobs.markDone",
+    "x.jobs.writeWorkDone"
+  ],
+  "files": ["my-day.tsx", "visit.tsx", "directions.ts", "reach.ts", "LICENSE"],
+  "dependsOn": ["native-base"],
   "packages": {
     "@composable-os/client": "*",
-    "@composable-os/pack-jobs": "*"
+    "@composable-os/pack-jobs": "*",
+    "lucide-react-native": "*"
   }
 }

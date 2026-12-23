@@ -316,3 +316,21 @@ describe("hooks", () => {
     });
   });
 });
+
+describe("the crew's day past midnight", () => {
+  it("keeps a visit from yesterday that is still under way, and no other", async () => {
+    const { myDayOf } = await import("../client/index.ts");
+    const day = myDayOf(
+      [
+        { id: "late", starts: "2031-06-02T23:00:00.000Z", ends: null, state: "on_site" },
+        { id: "old", starts: "2031-06-02T09:00:00.000Z", ends: null, state: "booked" },
+        { id: "done", starts: "2031-06-02T10:00:00.000Z", ends: null, state: "done" },
+        { id: "today", starts: "2031-06-03T08:00:00.000Z", ends: null, state: "booked" },
+      ],
+      "2031-06-03",
+      "UTC",
+    );
+    expect(day.visits.map((v) => v.id)).toEqual(["late", "today"]);
+    expect(day.current?.id).toBe("late");
+  });
+});

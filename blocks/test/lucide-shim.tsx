@@ -16,3 +16,8 @@ export const Minus = (_: IconProps) => createElement("rn-icon", { "data-icon": "
 export const Plus = (_: IconProps) => createElement("rn-icon", { "data-icon": "plus" });
 export const Search = (_: IconProps) => createElement("rn-icon", { "data-icon": "search" });
 export const X = (_: IconProps) => createElement("rn-icon", { "data-icon": "x" });
+export const MapPin = (_: IconProps) => createElement("rn-icon", { "data-icon": "map-pin" });
+export const CalendarDays = (_: IconProps) =>
+  createElement("rn-icon", { "data-icon": "calendar-days" });
+export const Truck = (_: IconProps) => createElement("rn-icon", { "data-icon": "truck" });
+export const UserRound = (_: IconProps) => createElement("rn-icon", { "data-icon": "user-round" });

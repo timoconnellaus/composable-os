@@ -22,7 +22,10 @@ html,body{margin:0;background:var(--muted);font-family:"Inter Variable",Inter,sy
 .card>*+*{border-top:1px solid var(--border)}
 .line{display:flex;justify-content:space-between;gap:12px;padding:9px 12px}
 .line b{font-weight:600}
-.warn{padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--muted);font-weight:600}
+/* Only an optional field is marked, in light grey (the owner, 22 Dec). */
+.opt{font-weight:400;color:var(--muted-foreground)}
+/* The shared warning box: orange (the owner, 22 Dec). */
+.warn{padding:10px 12px;border-radius:8px;border:1px solid var(--warning-border);background:var(--warning-bg);color:var(--warning-foreground);font-weight:600}
 .warn ul{margin:6px 0 0;padding-left:18px;font-weight:500}
 .field{display:flex;flex-direction:column;gap:6px}
 .field label{font-weight:600}
@@ -105,7 +108,7 @@ function render(){
   if (S.moved) { document.getElementById("app").innerHTML = `<div class="done" role="status" data-name="notice">Visit moved to ${S.moved}<button data-a="undo" data-name="undo">Undo</button></div>`; return; }
   document.getElementById("app").innerHTML = `<div class="body">
     <div class="top"><div><h1 class="h1">Move the visit at 88 Placeholder Parade</h1><div class="muted">${x.what} · ${x.who} · ${length(x.len)} · booked ${x.day}, ${at(x.start)}, ${first(crewOf(x))}</div></div><button class="x" data-a="cancel" data-name="close">Close</button></div>
-    <div class="field"><label for="reason">Reason (optional)</label><input id="reason" value="${S.reason}" data-name="reason field"></div>
+    <div class="field"><label for="reason">Reason <span class="opt">(optional)</span></label><input id="reason" value="${S.reason}" data-name="reason field"></div>
     <div class="sec"><h2 class="h2">Day</h2><div class="chips" role="radiogroup" aria-label="Day" data-name="day">${DAYS.map(d => `<button class="chip ${d[0] === day ? "on" : ""}" role="radio" aria-checked="${d[0] === day}" data-a="day" data-day="${d[0]}" data-name="${d[0]}">${d[0]}</button>`).join("")}</div></div>
     <div class="sec"><h2 class="h2">${first(crewOf(x))} on ${long(day)}</h2>
       ${busy.length ? `<div class="card" data-name="other visits that day">${busy.map(b => `<div class="line"><b>${span(b.start, b.start + b.len)}</b><span>${first(b.who)} · ${b.addr.split(", ").pop()}</span></div>`).join("")}</div>` : `<div class="muted">No other visits.</div>`}</div>

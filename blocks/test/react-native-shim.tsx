@@ -129,5 +129,28 @@ export const StyleSheet = {
   hairlineWidth: 1,
   flatten: <T,>(style: T): T => style,
 };
-export const Linking = { openURL: async (_url: string) => {} };
+/** Every link the screen asked the phone to open, in order. */
+export const opened: string[] = [];
+export const Linking = {
+  openURL: async (url: string) => {
+    opened.push(url);
+  },
+};
+/** The phone a test says it is: a browser unless it sets another. */
+export const Platform = { OS: "web" as string };
+/** The app coming to the front or leaving it: a test calls `appState.change("active")`. */
+const appStateHeard = new Set<(state: string) => void>();
+export const appState = {
+  change(state: string) {
+    for (const heard of appStateHeard) heard(state);
+  },
+};
+export const AppState = {
+  currentState: "active",
+  addEventListener(_event: "change", fn: (state: string) => void) {
+    appStateHeard.add(fn);
+    return { remove: () => void appStateHeard.delete(fn) };
+  },
+};
+export const Alert = { alert: (..._args: unknown[]) => {} };
 export const PanResponder = { create: () => ({ panHandlers: {} }) };

@@ -1,0 +1,8 @@
+{
+  "given": "2026-12-18 09:40",
+  "product": "gym",
+  "wrong": "The next program had to be set up somewhere else.",
+  "lesson": "When something with an end is running, such as a program, the next one can be queued from the end of it, in the planner.",
+  "status": "done",
+  "where": "class-plan.tsx on main."
+}

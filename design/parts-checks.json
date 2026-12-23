@@ -872,6 +872,7 @@
     "blocks/native-base/sheet.tsx#SheetPanel": "drawn inside Sheet (Native / Sheet's link)",
     "blocks/native-base/tab-bar.tsx#TabBarTab": "drawn inside TabBar (one tab; Native / Tab links to TabBar as an entry of its tabs)",
     "blocks/native-base/trend-line.tsx#TrendLine": "the gym file's part (design/apps/gym.figcraft), not the library's",
+    "blocks/native-base/done-mark.tsx#DoneMark": "agreed in the mock-up \"Gym members' app in two themes\" (ADR 1770)",
     "blocks/native-base/number-tile.tsx#NumberTile": "agreed in the mock-up \"Gym members' app in two themes\" (ADR 1770)",
     "blocks/native-base/number-tile.tsx#NumberTiles": "agreed in the mock-up \"Gym members' app in two themes\" (ADR 1770)",
     "blocks/native-base/rest-bar.tsx#RestBar": "agreed in the mock-up \"Gym members' app in two themes\" (ADR 1770)",

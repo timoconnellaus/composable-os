@@ -3,9 +3,11 @@
 import { describe, expect, it } from "vitest";
 import {
   createSessionLog,
+  demoKindOf,
   demoVideoOf,
   emptyLog,
   exerciseDone,
+  holdAt,
   holdSeconds,
   type LogAction,
   type LogExercise,
@@ -575,5 +577,59 @@ describe("an exercise's demo video", () => {
     expect(failed).toEqual(["rec_pike"]);
     expect(demoVideoOf(pike, new Set(failed), () => {})).toBeNull();
     expect(demoVideoOf({ ...pike, id: "rec_row" }, new Set(failed), () => {})).not.toBeNull();
+  });
+});
+
+describe("a timed set gets ready, runs and stops itself at its length", () => {
+  const T = 1_800_000_000_000;
+  const running = {
+    restUntil: null,
+    hold: { item: "B2", exercise: "rec_lsit", setNumber: 1, from: T + 3000 },
+  };
+
+  it("counts down the seconds to get ready, then runs", () => {
+    expect(holdAt(running, T, 10)).toEqual({ ready: 3, held: 0, over: false });
+    expect(holdAt(running, T + 2100, 10)).toEqual({ ready: 1, held: 0, over: false });
+    expect(holdAt(running, T + 3000, 10)).toEqual({ ready: null, held: 0, over: false });
+    expect(holdAt(running, T + 10_400, 10)).toEqual({ ready: null, held: 7, over: false });
+  });
+
+  it("is over at its length and never counts past it, however late it is read", () => {
+    expect(holdAt(running, T + 13_000, 10)).toEqual({ ready: null, held: 10, over: true });
+    // The phone was locked for ten minutes.
+    expect(holdAt(running, T + 600_000, 10)).toEqual({ ready: null, held: 10, over: true });
+  });
+
+  it("runs until stopped when the set has no length, and is nothing when none is under way", () => {
+    expect(holdAt(running, T + 45_000, 0)).toEqual({ ready: null, held: 42, over: false });
+    expect(holdAt(nothingRunning, T, 10)).toBeNull();
+  });
+});
+
+describe("how a demo video's address is shown", () => {
+  it("opens a YouTube or Vimeo page in the browser", () => {
+    for (const uri of [
+      "https://www.youtube.com/watch?v=abc",
+      "https://youtu.be/abc",
+      "https://m.youtube.com/watch?v=abc",
+      "https://vimeo.com/123",
+      "https://player.vimeo.com/video/123",
+      "HTTPS://YOUTU.BE/abc",
+      "https://someone@youtube.com/watch?v=abc",
+      "https://www.youtube.com:443/watch?v=abc",
+    ]) {
+      expect(demoKindOf(uri)).toBe("page");
+    }
+  });
+
+  it("plays anything else in place", () => {
+    for (const uri of [
+      "https://videos.example/pike.m3u8",
+      "https://cdn.example/pike.mp4?from=youtube.com",
+      "https://notyoutube.com/pike.mp4",
+      "https://videos.example/vimeo.com/pike.mp4",
+    ]) {
+      expect(demoKindOf(uri)).toBe("file");
+    }
   });
 });

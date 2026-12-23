@@ -21,7 +21,8 @@ decide them, show the result, and carry on.
 
 ## Before the first round
 
-1. **Read** [`docs/ui-rules.md`](../../docs/ui-rules.md),
+1. **Read** [`.kim/design-rules/rules.md`](../../.kim/design-rules/rules.md) and the owner's
+   corrections so far (`kim corrections`), [`docs/ui-rules.md`](../../docs/ui-rules.md),
    [`docs/screen-standards.md`](../../docs/screen-standards.md),
    [`docs/screen-patterns.md`](../../docs/screen-patterns.md),
    [`design/README.md`](../../design/README.md) and the product skill (`product-gym`,
@@ -46,9 +47,12 @@ decide them, show the result, and carry on.
    mockup each.
 2. **Check each mockup before showing it:** screenshot it at 1280 and at 390
    (`kim artifact screenshot`, `--width 390`) and look at it zoomed in. Text that wraps badly,
-   overlaps, cut-off rows or a hidden part fails the check; fix it first.
+   overlaps, cut-off rows or a hidden part fails the check; fix it first. Then
+   compare it with the design rules and every correction (`kim compare`), and tell the owner first
+   if it departs from one.
 3. **The owner's pushback is fixed at once,** in the same mockup, and screenshotted again before
-   you reply. Reply in one line saying what changed.
+   you reply. Reply in one line saying what changed. Put it on the list the same day, written as
+   what holds for every design (`kim correction add`), and merge that to `main`.
 4. **Delete the rejected options** (`kim question delete`, drop the artifacts) so the canvas holds
    only what is live.
 5. **Fold the choice into the running mockup:** one "screen so far" mockup that carries every

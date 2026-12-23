@@ -1,0 +1,8 @@
+{
+  "given": "2026-12-20 07:44",
+  "product": "gym",
+  "wrong": "Only a whole session could be added from another program.",
+  "lesson": "Blocks inside another program's session can be added on their own.",
+  "status": "done",
+  "where": "add-palette.tsx on main. The mockups add the whole session only."
+}

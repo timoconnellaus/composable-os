@@ -1,0 +1,8 @@
+{
+  "given": "2026-12-22 16:43",
+  "product": "every",
+  "wrong": "Recordings opened on a form that was already filled in.",
+  "lesson": "A recording starts from an empty form and shows it being filled in, with several lines adding up.",
+  "status": "open",
+  "where": "The two in trade/walkthrough/14 follow it. In 01, sending a quote, typing in a work order and adding a customer's job don't; in 06, the three invoice recordings don't."
+}

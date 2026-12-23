@@ -9,7 +9,7 @@
 .t-total { border-top: 1px solid var(--border); padding-top: 0.5rem; margin-top: 0.25rem; font-weight: 500; }
 .t-warn { display: flex; gap: 0.625rem; padding: 0.75rem 0.875rem; border: 1px solid var(--warning-border); background: var(--warning-bg); color: var(--warning-foreground); border-radius: calc(var(--radius) - 2px); font-size: 0.8125rem; }
 .t-warn b { display: block; font-weight: 500; font-size: 0.875rem; }
-.t-check { display: flex; align-items: flex-start; gap: 0.625rem; font-size: 0.875rem; line-height: 1.35; cursor: pointer; }
-.t-check > button { margin-top: 0.125rem; flex-shrink: 0; }
 .t-paid { display: flex; align-items: center; gap: 0.5rem; font-weight: 500; }
 .t-paid svg { width: 1.125rem; height: 1.125rem; }
+
+.t-pick-error { font-size: 0.875rem; color: var(--destructive); }

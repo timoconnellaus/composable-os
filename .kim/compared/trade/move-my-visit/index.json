@@ -1,0 +1,248 @@
+{
+  "checks": [
+    {
+      "hash": "15e5622fceaff4f7853974c300971d23ad4ef39c32f8f30f8a879520bc661d75",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    {
+      "hash": "15e5622fceaff4f7853974c300971d23ad4ef39c32f8f30f8a879520bc661d75",
+      "at": "2026-12-23T08:00:03.388Z"
+    }
+  ],
+  "answers": {
+    "rule-1": {
+      "is": "departs",
+      "how": "Compared with the whole list now. Picture 2 departs from the later correction on moving a visit: any time can be picked.",
+      "of": "25d659737f96",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "rule-2": {
+      "is": "departs",
+      "how": "The five pictures go from My day to the office's Schedule, clash included. They leave out picking the time, who can override a refusal, and where days off are set.",
+      "of": "0bced9316f0f",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "rule-3": {
+      "is": "met",
+      "how": "Vans, trades and visits in picture 5 are ordinary for any trade business, and the page says its names are made up.",
+      "of": "1d5f209c7fe5",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "rule-4": {
+      "is": "met",
+      "how": "Move visit sits on the visit under Start driving, and Undo is on the notice that says it moved.",
+      "of": "3c9c981589bd",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-17-one-row-per-class-time": {
+      "is": "not for this",
+      "how": "My day in picture 1 lists single booked visits; none of them repeats on several weekdays.",
+      "of": "78414dd992ee",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-18-side-panel-leaves-the-calendar": {
+      "is": "departs",
+      "how": "In picture 2 the sheet covers most of My day, so the day's other visits are hidden while choosing.",
+      "of": "167c82cd77df",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-18-add-a-class-in-its-stream": {
+      "is": "not for this",
+      "how": "Nothing is created inside a group here: a visit already belongs to its job.",
+      "of": "27f8bd779c14",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-18-warn-before-a-duplicate": {
+      "is": "not for this",
+      "how": "No library is saved to from these screens, so there is no copy to warn about.",
+      "of": "4ad879a348df",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-18-sessions-follow-the-class-days": {
+      "is": "not for this",
+      "how": "There is no course of numbered sessions; the days shown are real dates such as Wed 4 Mar.",
+      "of": "1f096dcb0642",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-18-new-block-is-not-a-library-block": {
+      "is": "not for this",
+      "how": "No blank block or template can be made from a visit.",
+      "of": "22fb8c94a8ef",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-18-add-a-session-like-a-block": {
+      "is": "not for this",
+      "how": "The gym builder's sessions and blocks aren't part of a tradie's visit.",
+      "of": "e12d3650dcbe",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-18-no-hover": {
+      "is": "met",
+      "how": "The four phone pictures use only visible buttons, and the office's picture shows who moved the visit without pointing at it.",
+      "of": "356a9bb534a3",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-18-add-several-without-reopening": {
+      "is": "not for this",
+      "how": "The pictures move a single visit; there is nothing to add several of.",
+      "of": "1de1e920f5df",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-18-command-palette-not-a-sheet": {
+      "is": "not for this",
+      "how": "Picture 2 changes a time; no library is opened in any picture.",
+      "of": "d27eb49c67eb",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-18-add-with-undo": {
+      "is": "met",
+      "how": "Picture 4 shows the visit already moved, with Undo on the notice and no question first.",
+      "of": "45394431fe11",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-18-queue-the-next-program": {
+      "is": "not for this",
+      "how": "A visit has a start and a finish but no run of programs that another follows.",
+      "of": "7195492e2c4c",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-20-same-session-every-day": {
+      "is": "not for this",
+      "how": "A class timetable is where one session is used every day; a visit happens once.",
+      "of": "85cbd67812e8",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-20-blocks-from-another-programs-session": {
+      "is": "not for this",
+      "how": "There are no programs here to borrow blocks from.",
+      "of": "fd404cdec67f",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-20-this-programs-days-first": {
+      "is": "not for this",
+      "how": "The date and time field is closed in every picture, so no list of choices is drawn.",
+      "of": "25c0f9986d63",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-22-boards-are-each-gyms-own": {
+      "is": "not for this",
+      "how": "No board, step or trigger is drawn; the visit is already booked.",
+      "of": "bf9b3131dfe9",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-22-all-trades-all-pricing": {
+      "is": "met",
+      "how": "Plumber and Gasfitter are labels on a van in picture 5, so any trade fits; no picture asks how the trade works or prices.",
+      "of": "31cbed043cb6",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-22-board-steps-carry-automations": {
+      "is": "not for this",
+      "how": "Automations sit on a board's steps, and no board is on these screens.",
+      "of": "6fd7a9b03872",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-22-one-shared-chat": {
+      "is": "not for this",
+      "how": "No text is written or read here; the customer is rung on the number shown.",
+      "of": "c64c23f39357",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-22-first-and-last-name": {
+      "is": "not for this",
+      "how": "People's names are only shown in the pictures; no picture has a box for one.",
+      "of": "e5f670e6523a",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-22-sessions-can-be-named": {
+      "is": "not for this",
+      "how": "A visit goes by its address and the work to do, so nobody gives it a name.",
+      "of": "e2eea605911f",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-22-rename-by-double-click": {
+      "is": "not for this",
+      "how": "No name on these screens can be changed.",
+      "of": "af3b99fc72ce",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-22-start-relative-to-a-date": {
+      "is": "not for this",
+      "how": "Relative start dates belong to programs; a visit is booked on a set date.",
+      "of": "843fe5dd1e0c",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-22-a-page-that-sells-is-rich": {
+      "is": "not for this",
+      "how": "Staff see these screens at work; nothing is being sold on them.",
+      "of": "4e377e056765",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-22-quiet-card-stands-out": {
+      "is": "not for this",
+      "how": "Cards that go quiet are leads on a CRM board, and every visit here has a time.",
+      "of": "a084a0aa6782",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-22-deposit-on-each-quote": {
+      "is": "not for this",
+      "how": "No quote, price or deposit appears anywhere on these screens.",
+      "of": "116bf13beb22",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-22-recordings-start-empty": {
+      "is": "not for this",
+      "how": "These are five still pictures with captions; the page has no recording.",
+      "of": "9b271fc64e68",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-22-hours-limit-is-a-warning": {
+      "is": "not for this",
+      "how": "Picture 3 refuses a clash between two visits; no picture reaches a limit on hours.",
+      "of": "504832bddea9",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-22-mark-only-optional-fields": {
+      "is": "met",
+      "how": "Reason (optional) in pictures 2 and 3 is the one marked field, in grey, and the button is active in both.",
+      "of": "079419f85eb5",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-22-hours-warning-orange-with-a-reason": {
+      "is": "not for this",
+      "how": "Picture 3 is a refusal the tradie can't override, which is why it is red and not orange.",
+      "of": "5928566ae79d",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-22-crm-boards-in-the-first-version": {
+      "is": "not for this",
+      "how": "This is the visit side of the product; its CRM is drawn in trade/crm.",
+      "of": "567947db87c5",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-22-consent-the-usual-way": {
+      "is": "not for this",
+      "how": "Nobody is asked to agree to anything, so there is no consent to set up.",
+      "of": "bf4d59689b3b",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-22-consent-yes-or-no": {
+      "is": "not for this",
+      "how": "Marketing isn't mentioned and no permission for it is collected.",
+      "of": "4fad2f6a7125",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-23-move-a-visit-to-times-that-work": {
+      "is": "departs",
+      "how": "Being replaced by crew-app-first-version, which offers only times that work. Pictures 2 and 3 let any time be picked and refuse a clash afterwards.",
+      "of": "f32f08a50271",
+      "at": "2026-12-23T07:53:42.175Z"
+    },
+    "2026-12-23-directions-from-the-map-icon": {
+      "is": "departs",
+      "how": "Picture 1 has Start driving first and no Directions button, but no picture shows the next screen with the map icon by the address.",
+      "of": "af8b1fa055fb",
+      "at": "2026-12-23T08:00:03.388Z"
+    }
+  }
+}

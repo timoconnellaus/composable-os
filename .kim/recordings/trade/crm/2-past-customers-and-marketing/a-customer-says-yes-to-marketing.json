@@ -1,6 +1,6 @@
 {
   "name": "A customer says yes to marketing",
-  "description": "Hannah Reid books on the website and ticks the box for service reminders and offers; the job it makes shows her yes, where and when she gave it, and the words she saw.",
+  "description": "Hannah Reid books on the website and answers Yes to service reminders and offers; the job it makes shows her yes, where and when she gave it, and the words she saw.",
   "steps": [
     {
       "wait": 2000
@@ -35,7 +35,7 @@
       "pause": 1200
     },
     {
-      "click": "css:[data-name='marketing box'] button",
+      "click": "css:[data-name='marketing yes']",
       "pause": 2500
     },
     {
@@ -51,16 +51,16 @@
     "seconds": 33.2,
     "w": 1920,
     "h": 1080,
-    "recordedAt": "2026-12-22T06:47:45.576Z",
-    "flow": "39ed71687e01e24d91dc42a4ff1e616f28b268f92ee0c5fbc8c3f9209e83e872",
+    "recordedAt": "2026-12-22T09:07:43.052Z",
+    "flow": "9727fed598b4590ddb6ac2ac9a24fe3b0901832b615781101a91ea7b3a802015",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/crm/2-past-customers-and-marketing.html": "6405eb37774419815348acf6e0b9650be01f87d5f83c5ae55027ccb4dea64470",
+      "mockups/trade/crm/2-past-customers-and-marketing.html": "483d5bf91c7fafdf2b5b79cd39c551f675af695066298414a3b5b107e626355e",
       "mockups/trade/crm/board-quiet.css": "869c5c406daff63f6ad32bd78d9b5630f5e60ca46f7bcbc4d0e615c221257f7d",
       "mockups/trade/crm/board.js": "b54e4dd69ebd6d1a6d1d5e59dcfd8f6efddffa442106b3afb8192055512f5998",
-      "mockups/trade/crm/consent.js": "945ca18c135ddb779ebf2ff1ea235cb445833f442e8490f3be8602db21a6df1c",
+      "mockups/trade/crm/consent.js": "b9f058cb809398e59f128e7ea38b2feffc8db4bc9228aeedd195cc0697b8e2c1",
       "mockups/trade/crm/crm.css": "7107f08a425e582144619dd92ebbd54cad91ba3b5565be510b273e6453aa9fbe",
       "mockups/trade/crm/crm.js": "6fddb0f44397127430153e72cfb602dd8d8c07a22ba89f016074f7d24685151c",
       "mockups/trade/crm/kit.js": "06d44ff019c90c1769498139a710aefde9e4b0bbd8294356c5ad070ca132fb47",
@@ -69,7 +69,7 @@
       "mockups/trade/crm/message-writer.css": "cb81e9de1727a0f9d88add45ff3ebda1959c5047dd73d3b744d534776a4ea350",
       "mockups/trade/crm/message-writer.js": "4617fdec6f7767f5a5c34e827425f46bb2a39b8e62f7b91097eceef317e61645",
       "mockups/trade/crm/messages.css": "16b869df2bd0b9157e624157792af3078b88c2c15d152dea7d47ee651d39ec10",
-      "mockups/trade/crm/trade.css": "33bb927981ce937fc4915acd10350b193fd157583c0cf0077fc6fd3cbb141fc6"
+      "mockups/trade/crm/trade.css": "06c0a34ac31f143c05261895a58cb7596c92ff20985513934dcace9d47dcc024"
     }
   }
 }

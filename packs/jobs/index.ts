@@ -642,6 +642,13 @@ export default defineExtension({
         region: { type: "text", label: "State or region" },
         postcode: { type: "text", label: "Postcode" },
         country: { type: "text", label: "Country" },
+        gettingIn: {
+          type: "longText",
+          label: "Getting in",
+          description:
+            "How the crew finds the place and gets in (up the back stairs, the third lot on the " +
+            "left). No access codes: they are not kept here.",
+        },
         hazards: {
           type: "longText",
           label: "Hazards",
