@@ -1,5 +1,5 @@
 // Today's classes for the front desk (stage 96 step 7): the day view split into still to run and
-// done, as the generated view draws them.
+// done, as the view draws them.
 import { describe, expect, it } from "vitest";
 import { deskGroups, ownerGroups } from "../blocks/bookings-today/today-groups.ts";
 

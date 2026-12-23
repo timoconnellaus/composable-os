@@ -96,6 +96,13 @@ interface FieldBase {
    */
   readOnly?: boolean;
   /**
+   * A number people call the record by (ADR 1870): "J-1001", "J-1002". On a read-only `text` field
+   * of your own object. The host gives each new record the next one, however it is made, and
+   * numbers the records that are there when the field is added. Never written, by anyone. A number
+   * may be left out where making a record failed. `from` is the first (1001 without one).
+   */
+  numbered?: { prefix?: string; from?: number };
+  /**
    * The value a new record gets when none is given (ADR 0246): a text, number, boolean, date or
    * select value of the field's type. Fields of your own objects only.
    */
@@ -612,6 +619,12 @@ export interface ObjectSpec {
    */
   byHand?: ByHandSpec;
   /**
+   * What a screen that did not make one of its records says about it in a line or two, besides its
+   * title and where it stands (`record.brief`, ADR 1870): a card on a board about a quote says the
+   * job's number and its next visit, naming no pack.
+   */
+  brief?: BriefSpec;
+  /**
    * The date its records are about, which a calendar lays them out by (ADR 1051): a class's
    * start, an event's, a shift's, with where each ends. Without it the object has no calendar:
    * a created date or any other date field never makes one.
@@ -632,6 +645,38 @@ export interface ObjectSpec {
    * host reads it only as a mark: nothing is inherited at run time.
    */
   archetype?: ArchetypeMark;
+}
+
+/** What a line or two about a record says besides its title (`record.brief`, ADR 1870). */
+export interface BriefSpec {
+  /** The text field people call it by ("J-1884"). */
+  number?: string;
+  /**
+   * Its next appointment: of the records of `object` whose relation `by` is it, in one of `states`
+   * and not over yet (by `ends`, else `starts`), the soonest. `zone` is the field with the
+   * time zone its times are said in; the organisation's when it is empty.
+   */
+  next?: {
+    object: string;
+    by: string;
+    starts: string;
+    ends?: string;
+    zone?: string;
+    states?: readonly string[];
+    /** Who goes: the records of `object` whose `by` is the appointment, `lead`'s first. */
+    who?: {
+      object: string;
+      by: string;
+      user: string;
+      lead?: string;
+      states?: readonly string[];
+    };
+  };
+  /**
+   * Relations to the record it is really about, the first that has one: work that is due says the
+   * next job, else the last. It is called by the field's own label.
+   */
+  about?: readonly string[];
 }
 
 /** Which archetype an object took, and the object's own name for each part it renamed (ADR 1140). */

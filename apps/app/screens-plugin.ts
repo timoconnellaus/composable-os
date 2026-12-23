@@ -358,8 +358,8 @@ export function resolveScreen(root: string, screen: DeclaredScreen): ResolvedScr
 }
 
 /**
- * Whether a block's file, or a file of the same block it imports (its generated view), draws a
- * `PageHeader`: one title per page, so the admin's page draws none around it.
+ * Whether a block's file, or a file of the same block it imports (its view), draws a `PageHeader`:
+ * one title per page, so the admin's page draws none around it.
  */
 export function drawsPageHeader(file: string): boolean {
   const dir = dirname(file);

@@ -2252,7 +2252,9 @@ _Avoid_: composer, chat box, SMS editor
 
 **Detail** (of a text)
 A value the host puts into a text for the person it goes to, written between braces:
-`{first name}`, `{business name}`, `{my first name}`. A detail with no value stops the text.
+`{first name}`, `{business name}`, `{my first name}`, and `{booking link}` (the page on the
+business's own site where a customer books, once the business has set it; ADR 1870). A detail with
+no value stops the text.
 _Avoid_: merge field, slot (a saved reply's), variable, placeholder
 
 **Message blank**
@@ -2262,6 +2264,18 @@ a **Detail**, its label between braces (`{day of the visit}`), offered by the **
 when the screen says which record the text is about, and filled by `text.send` as the person
 writing. A blank with nothing to fill it stops the text (ADR 1471).
 _Avoid_: merge field, slot, variable, placeholder, template tag
+
+**Record's brief**
+The few facts said about a record where another pack mentions it, such as on a pipeline's card: its
+title, its number, where it stands, its price, the next appointment and who goes, or the last
+record it came from and what was paid. The object's pack declares what counts (`brief`), and
+`record.brief` answers it as the reader may see it (ADR 1870).
+_Avoid_: summary, preview, card data
+
+**Numbered field**
+A field whose value the host gives as a record is made: the next number, after the field's own
+letters (`J-1001`). Nobody writes it, and one number is never given twice (ADR 1870).
+_Avoid_: auto-increment, serial, reference number
 
 **Saved message**
 A text the business keeps to start from, shared by everyone who sends texts. A **starter** is one
@@ -4293,25 +4307,10 @@ manifest), so the same source gives the same issues. `cos ext test <dir>` runs t
 tests and first refuses an extension with a tool or automation that no test names. In the
 repository: `pnpm cos ext check packs/<id>`.
 
-**Design library** (the **library**; a **library part**)
-`design/library.figcraft`: the one FigCraft file every screen was drawn from until 2026-12-23
-(design/README.md; since ADR 1770 a screen is built from its agreed mock-up, and a new shared
-part needs no library part).
-A **library part** is one of its component sets, or a component outside a set; its variants are
-its variant properties' values. Each names its **code part** through FigCraft's Code Connect
-(stage 95, ADR 1210).
-_Avoid_: Figma file, kit
-
-**Code part**
-The component a library part is drawn as in code, named `path#Export`: in `packages/ui` or
-`blocks/native-base` when general, in a pack when only that pack uses it (stage 95, ADR 1210). A
-library part with no code part is **design-only** (the phone's status bar, a map's tiles).
-
-**Parts checks**
-The three checks that the code draws what the library draws (stage 95, ADR 1210): **links**
-(`design/tools/parts-links.mjs`, in `pnpm lint`), **styles** (`parts-styles.mjs`) and
-**pictures** (`parts-pictures.mjs`). Each fails on anything it finds; a difference that is meant
-is recorded with its reason in `design/parts-checks.json` (a part's `intended`).
+**Agreed mock-up**
+The design a screen is built from (ADR 1770): a click-through or pictures drawn from the shared
+parts in the product's real theme, which the owner has passed. The view's file says which one.
+_Avoid_: frame, design file
 
 **Board** (the Pipelines pack; a **card**, a **step**, a **move**)
 A business's own pipeline (`pipelines.pipeline`): **steps** it names and orders, and one **card**

@@ -138,6 +138,7 @@ test("a quote sent from its job has a card, and the customer's yes makes the job
     const card = page.getByRole("dialog");
     await expect(card.getByText(work).first()).toBeVisible({ timeout: 30_000 });
     await expect(card.getByText("Quote sent").first()).toBeVisible();
+    await expect(card.getByText(/^Job J-\d+$/)).toBeVisible();
   });
 
   const { quoteIds } = await op<{ quoteIds: string[] }>(request, "x.jobs.jobQuote", { jobId });

@@ -1,7 +1,6 @@
-// A new online program (design/apps/gym.figcraft#334815 "New program, online", #341153 its
-// phone; stage 93 decision 36): its name, where it starts from, sessions a week, where it is done,
-// how the starting level is set, its weeks and phases, and how it is sold. Waits for online
-// programs and selling them as a course (stage 93, decisions 36 and 37): today an online
+// A new online program (stage 93 decision 36): its name, where it starts from, sessions a week,
+// where it is done, how the starting level is set, its weeks and phases, and how it is sold. Waits
+// for online programs and selling them as a course (stage 93, decisions 36 and 37): today an online
 // program's set-up is a row in the builder. Drawn from the parts the one-person page uses
 // (packs/programs/blocks/programs-builder/new-program.tsx), as that page draws them.
 import { t } from "@composable-os/pack-programs/messages";

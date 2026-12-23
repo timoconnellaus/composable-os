@@ -1,7 +1,7 @@
-// The sample data of the class program builder's frames (design/apps/gym.figcraft, Programs page,
-// "Class builder"): Handstands, a class program of eight weeks in Base, Deload, Build and Test
-// with three numbered sessions, as the frames draw it. Each state is the host's answers and where
-// the frame has the builder open (ClassBuilderShown), its own bar with Undo included.
+// The sample data of the class program builder's frames: Handstands, a class program of eight weeks
+// in Base, Deload, Build and Test with three numbered sessions, as the frames draw it. Each state
+// is the host's answers and where the frame has the builder open (ClassBuilderShown), its own bar
+// with Undo included.
 import type {
   Block,
   Item,

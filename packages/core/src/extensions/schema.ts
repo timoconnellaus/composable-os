@@ -51,6 +51,7 @@ import { setDeclaredUniqueKeys } from "../errors.ts";
 import { FIELD_TYPE_REGISTRY, formulaFilterType } from "../fields/field-types.ts";
 import { CORE_OBJECTS, setExtensionObjects } from "../fields/index.ts";
 import type {
+  BriefDefinition,
   ByHandDefinition,
   FieldDefinition,
   FieldType,
@@ -194,6 +195,8 @@ export interface ObjectDefinitionJson {
   replacedBy?: string | undefined;
   titleDefault?: { from: string[]; suffix?: string | undefined };
   byHand?: ByHandDefinition;
+  /** What a line or two about one says (`record.brief`, ADR 1870), as declared. */
+  brief?: BriefDefinition;
   calendar?: { date: string; end?: string | undefined };
   /** The archetype it took (stage 89, ADR 1140), as declared. */
   archetype?:
@@ -1504,6 +1507,7 @@ function registryField(field: FieldState, object: string): FieldDefinition {
     ...(def.addressFields ? { addressFields: { ...def.addressFields } } : {}),
     ...(def.zoneField ? { zoneField: def.zoneField } : {}),
     ...(def.snapshotOf ? { snapshotOf: def.snapshotOf } : {}),
+    ...(def.numbered ? { numbered: true } : {}),
     // A file field an agent may read on a test environment (ADR 0834, amended 2026-12-16).
     ...(field.type === "file" && def.agentReads ? { agentReads: def.agentReads } : {}),
     ...(field.type === "formula"
@@ -1780,6 +1784,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
         : {}),
       ...(object.definition.titleDefault ? { titleDefault: object.definition.titleDefault } : {}),
       ...(object.definition.byHand ? { byHand: object.definition.byHand } : {}),
+      ...(object.definition.brief ? { brief: object.definition.brief } : {}),
       ...(object.definition.calendar ? { calendar: object.definition.calendar } : {}),
       ...(object.definition.archetype ? { archetype: object.definition.archetype } : {}),
       ...(object.definition.parties ? { parties: object.definition.parties } : {}),

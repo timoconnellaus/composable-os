@@ -421,7 +421,7 @@ export function DataTable<Row extends { id: string }>({
       {...pointAt({ kind: "list", object: object.name, label: `${label} table` })}
     >
       {selectable && selectedCount > 0 && (
-        // The bar is packages/ui's SelectionBar (from the design library).
+        // The bar is packages/ui's SelectionBar.
         <SelectionBar
           className="shrink-0 flex-wrap max-sm:px-4"
           aria-label="Bulk actions"
@@ -508,8 +508,7 @@ export function DataTable<Row extends { id: string }>({
                     )}
                     style={column === 0 ? { left: firstLeft } : undefined}
                   >
-                    {/* The head is packages/ui's DataTableHead (from the design library): a button
-                        when the column sorts. */}
+                    {/* The head is packages/ui's DataTableHead: a button when the column sorts. */}
                     <DataTableHead
                       className={cn(
                         "max-w-full min-w-0",
@@ -698,9 +697,9 @@ function DataTableRowImpl<Row extends { id: string }>({
   onToggle,
   onOpen,
 }: DataTableRowProps<Row>) {
-  // The row and its cells are packages/ui's DataTableRow and DataTableCell (from the design
-  // library). This file gives them the record, where the row sits in the virtual list, and the
-  // columns that stay put when the table scrolls sideways.
+  // The row and its cells are packages/ui's DataTableRow and DataTableCell. This file gives them
+  // the record, where the row sits in the virtual list, and the columns that stay put when the
+  // table scrolls sideways.
   return (
     <DataTableRowPart
       ref={measure}

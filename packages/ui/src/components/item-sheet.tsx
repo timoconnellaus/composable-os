@@ -1,10 +1,8 @@
 // The sheet an item opens in: from the right on a desktop, from the bottom on a phone. Inside a
 // SideDock with room for both, it opens beside the page instead, which narrows.
 //
-// Written by hand from the generator's draft (design/library.figcraft#ItemSheet). Its two widths
-// differ by the side the sheet comes from, which is a prop of the sheet and not a class, so the
-// generator refuses the set (variant-mismatch); and a sheet is opened and closed, which a drawing
-// does not say.
+// Its two widths differ by the side the sheet comes from, which is a prop of the sheet and not a
+// class.
 import {
   Sheet,
   SheetContent,

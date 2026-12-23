@@ -49421,7 +49421,7 @@
     },
     {
       "name": "followUp.plan.save",
-      "description": "Saves the follow-ups of one step as a whole: at most eight, each a text or a task, due at once or 1 or 2 hours, 1, 2, 3 or 5 days or a week after a card arrives. A text's words may hold {first name}, {business name} and {my first name}, and the blanks a pack declares for the record that moves cards here (`journey.signals` lists them); the host adds the business's name first and the stop line last, and it must fit two texts. Cards already on the step keep what was lined up for them. `marketing` (true unless a person says otherwise): every text after the one that answers the enquiry is an offer and needs the person's yes to offers by text; false says the step's texts are about the person's own enquiry, quote or job, which need no yes (a STOP still stops them). Admins only, and only a person: these words go out with nobody pressing Send, and which texts are marketing is a legal matter.",
+      "description": "Saves the follow-ups of one step as a whole: at most eight, each a text or a task, due at once or 1 or 2 hours, 1, 2, 3 or 5 days or a week after a card arrives. A text's words may hold {first name}, {business name}, {my first name} and {booking link}, and the blanks a pack declares for the record that moves cards here (`journey.signals` lists them); the host adds the business's name first and the stop line last, and it must fit two texts. Cards already on the step keep what was lined up for them. `marketing` (true unless a person says otherwise): every text after the one that answers the enquiry is an offer and needs the person's yes to offers by text; false says the step's texts are about the person's own enquiry, quote or job, which need no yes (a STOP still stops them). Admins only, and only a person: these words go out with nobody pressing Send, and which texts are marketing is a legal matter.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -94617,7 +94617,7 @@
     },
     {
       "name": "record.brief",
-      "description": "What to say about records in a line or two: each one's title and where it stands (its state or stage), for a quote or an invoice its total with tax and its dates, and the title and standing of the record that a quote or an invoice is about (a job). A record that is gone, or that the caller may not read, is left out. Read-only.",
+      "description": "What to say about records in a line or two: each one's title and where it stands (its state or stage), its number and its next appointment when it has them, for a quote or an invoice its total with tax and its dates, and the same of the record it is about (the job a quote is for, the last job of work that is due), with what was paid for that one. A record that is gone, or that the caller may not read, is left out. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -94694,6 +94694,49 @@
                       "required": [
                         "value",
                         "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "next": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        },
+                        "startsAt": {
+                          "type": "string"
+                        },
+                        "zone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "who": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "startsAt",
+                        "zone",
+                        "who"
                       ],
                       "additionalProperties": false
                     },
@@ -94786,6 +94829,85 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "number": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "next": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "label": {
+                                  "type": "string"
+                                },
+                                "startsAt": {
+                                  "type": "string"
+                                },
+                                "zone": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "who": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "label",
+                                "startsAt",
+                                "zone",
+                                "who"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "as": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "paid": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "total": {
+                                  "type": "number"
+                                },
+                                "currency": {
+                                  "type": "string"
+                                },
+                                "at": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "total",
+                                "currency",
+                                "at"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -94793,7 +94915,11 @@
                         "id",
                         "label",
                         "title",
-                        "state"
+                        "state",
+                        "number",
+                        "next",
+                        "as",
+                        "paid"
                       ],
                       "additionalProperties": false
                     },
@@ -94809,6 +94935,8 @@
                 "label",
                 "title",
                 "state",
+                "number",
+                "next",
                 "total",
                 "currency",
                 "tax",
@@ -102076,6 +102204,13 @@
               "null"
             ]
           },
+          "bookingPage": {
+            "description": "The page on that site where a customer books, as a path: {booking link} in a text",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "replyTo": {
             "description": "The business's own reply address: routine email's Reply-To; none, no Reply-To",
             "type": [
@@ -102171,6 +102306,7 @@
           "retentionMonths",
           "receiptDailyCap",
           "siteOrigin",
+          "bookingPage",
           "replyTo",
           "textOnlyWithoutApp",
           "quietHours",
@@ -102412,7 +102548,7 @@
     },
     {
       "name": "routineMail.settings.update",
-      "description": "Turn a pack's routine email on (packs: { bookings: true }: its kinds then send without approval; off, each is an ordinary send the policy decides), turn one kind on or off (kinds: { 'bookings.reminder': false }: off sends nothing and queues nothing), or set the business's own site, the only place routine email links to (siteOrigin, an https origin; null removes the links), the business's own reply address routine email carries as its Reply-To (replyTo; null: none), the organisation's daily limit (orgDailyCap), the receipts' own daily limit (receiptDailyCap) or how long the log is kept (retentionMonths). Switch a kind's text or push on (channels: { 'bookings.reminder': { push: true } }, only channels the kind declares), whether a member reached by push is also texted (textOnlyWithoutApp), or quiet hours, when texts and pushes wait (quietHours: { start: '21:00', end: '07:00' }; the same start and end: none) and the time zone they are read in (quietZone, e.g. 'Europe/London'), or the name every text begins with (senderName, at most 30 characters). A text or push cannot be switched on until quietZone is set, nor a text until senderName is. Texts: the month's limit (textLimitMinor, in minor units of the business's currency; 0 sends none), what one segment costs (textSegmentPriceMinor, from the provider's price list), and the countries texts may go to (textCountries, ISO codes, the business's own first). Only what you pass changes. Admins only, and only a human can call it: AI assistants, MCP clients, automations and extensions are refused.",
+      "description": "Turn a pack's routine email on (packs: { bookings: true }: its kinds then send without approval; off, each is an ordinary send the policy decides), turn one kind on or off (kinds: { 'bookings.reminder': false }: off sends nothing and queues nothing), or set the business's own site, the only place routine email links to (siteOrigin, an https origin; null removes the links), the page on it where a customer books (bookingPage, a path such as /book: what {booking link} says in a text; null: none), the business's own reply address routine email carries as its Reply-To (replyTo; null: none), the organisation's daily limit (orgDailyCap), the receipts' own daily limit (receiptDailyCap) or how long the log is kept (retentionMonths). Switch a kind's text or push on (channels: { 'bookings.reminder': { push: true } }, only channels the kind declares), whether a member reached by push is also texted (textOnlyWithoutApp), or quiet hours, when texts and pushes wait (quietHours: { start: '21:00', end: '07:00' }; the same start and end: none) and the time zone they are read in (quietZone, e.g. 'Europe/London'), or the name every text begins with (senderName, at most 30 characters). A text or push cannot be switched on until quietZone is set, nor a text until senderName is. Texts: the month's limit (textLimitMinor, in minor units of the business's currency; 0 sends none), what one segment costs (textSegmentPriceMinor, from the provider's price list), and the countries texts may go to (textCountries, ISO codes, the business's own first). Only what you pass changes. Admins only, and only a human can call it: AI assistants, MCP clients, automations and extensions are refused.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -102446,6 +102582,17 @@
               {
                 "type": "string",
                 "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bookingPage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
               },
               {
                 "type": "null"
@@ -102601,6 +102748,12 @@
               "null"
             ]
           },
+          "bookingPage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "replyTo": {
             "type": [
               "string",
@@ -102709,6 +102862,7 @@
           "packs",
           "kinds",
           "siteOrigin",
+          "bookingPage",
           "replyTo",
           "orgDailyCap",
           "receiptDailyCap",
@@ -115351,7 +115505,8 @@
                   "enum": [
                     "first name",
                     "business name",
-                    "my first name"
+                    "my first name",
+                    "booking link"
                   ]
                 },
                 "value": {
@@ -115359,6 +115514,10 @@
                     "string",
                     "null"
                   ]
+                },
+                "group": {
+                  "description": "The heading it is offered under; none, with the names",
+                  "type": "string"
                 }
               },
               "required": [
@@ -115531,7 +115690,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 1000,
-            "description": "The message, plain text. Details: {first name}, {business name}, {my first name}"
+            "description": "The message, plain text. Details: {first name}, {business name}, {my first name}, {booking link}"
           },
           "readyWhen": {
             "anyOf": [
@@ -115644,7 +115803,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 1000,
-            "description": "The message, plain text. Details: {first name}, {business name}, {my first name}"
+            "description": "The message, plain text. Details: {first name}, {business name}, {my first name}, {booking link}"
           },
           "readyWhen": {
             "anyOf": [
@@ -115695,7 +115854,7 @@
     },
     {
       "name": "text.send",
-      "description": "Sends one text to one person from the business's number, as the staff member calling. words may hold the details {first name}, {business name} and {my first name}, filled by the host, and with about the blanks its pack declares for that record. The host checks the number can be texted, that it has not replied STOP, that the person has not turned texts off, that it is at most two texts long, quiet hours, and the day's and the month's limits; a refusal says which (code) and sends nothing. In quiet hours it is refused with the time it may go: pass when 'after_quiet_hours' to send it then. No business name or STOP line is added. People only. Returns the text.",
+      "description": "Sends one text to one person from the business's number, as the staff member calling. words may hold the details {first name}, {business name}, {my first name} and {booking link} (the page where a customer books, when the business has set one), filled by the host, and with about the blanks its pack declares for that record. The host checks the number can be texted, that it has not replied STOP, that the person has not turned texts off, that it is at most two texts long, quiet hours, and the day's and the month's limits; a refusal says which (code) and sends nothing. In quiet hours it is refused with the time it may go: pass when 'after_quiet_hours' to send it then. No business name or STOP line is added. People only. Returns the text.",
       "risk": "outbound",
       "audiences": [
         "staff"
@@ -116184,7 +116343,8 @@
                           "enum": [
                             "first name",
                             "business name",
-                            "my first name"
+                            "my first name",
+                            "booking link"
                           ]
                         },
                         "value": {
@@ -116192,6 +116352,10 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "group": {
+                          "description": "The heading it is offered under; none, with the names",
+                          "type": "string"
                         }
                       },
                       "required": [

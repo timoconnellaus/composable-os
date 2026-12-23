@@ -91,8 +91,12 @@ customer's record is made from one. What the form must ask is under "For the pro
 
 Service reminders (same step): a type of work with months in Due again after comes due that long
 after its job is paid. Jobs records it (`jobs.service`), and the Past customers board, one card for
-each customer, moves the card to Service due and texts only those who said yes to marketing. Each service that comes due sends its own reminder, though the card is on
-Service due already; a customer has at most one noted a week, and one marked Not needed sends none. What
+each customer, moves the card to Service due and texts only those who said yes to marketing. Each service that
+comes due sends its own reminder, though the card is on Service due already; a customer has at most
+one noted a week, and one marked Not needed sends none. The reminder ends with the page where they
+book (`{booking link}`, set in Settings, Routine email). A card says the job: its number (`J-1001`
+up), the visit coming up and who goes, or the last job and what was paid; the board reads that from
+what Jobs declares ([ADR 1870](../../docs/adr/1870-an-objects-number-and-its-few-facts.md)). What
 the setup must hold is under "For the product definition" in stage 104.
 
 Texts (stage 98, ADR 1320; the design agreed by the owner on 2026-12-22 as HTML mock-ups,
@@ -104,11 +108,11 @@ opened from the bookmark menu in the chat). Its moments (`JOBS_TEXT_MOMENTS`) an
 (`JOBS_TEXT_STARTERS`, `packs/jobs/client/texts.ts`) are written for every trade: none names a
 plumber or an electrician. A trades product's setup makes each starter with `text.saved.starter`.
 Not built yet: the chat inside the work order, moving a visit and the technician's day (their
-views are generated from the design file and still show the fixed draft), and a technician
+views still show the fixed draft), and a technician
 reading a customer's chat (only admins and members read texts).
 
 Settings (2026-12-11, `docs/design/decisions.md`): each slice has one set-up page made of
-sentences (the Set-up page pattern, `SettingSentence`), drawn in `design/apps/trade.figcraft`
+sentences (the Set-up page pattern, `SettingSentence`), drawn
 at desk and phone widths, light and dark. Jobs settings and Stock settings are drawn and wait for
 their packs (`apps/screens/waiting/`). Team settings is built: Rostering's `rostering-settings`
 block, last in the Team menu, its sentences saved through `extensionSettings.update` and its

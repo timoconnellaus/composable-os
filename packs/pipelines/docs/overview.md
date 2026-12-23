@@ -46,7 +46,9 @@ words a business starts with come from its product's setup, and the business cha
 - On a pipeline with a card for each record, what happens to a record moves that record's card
   only. Cards arrive by themselves; none is added by hand. A record that takes another's place (a
   revised quote) takes its card too, which starts over. The card says what the record is about (the
-  job a quote prices) and its amount, which the host answers for any record (`record.brief`).
+  job a quote prices) and its amount, which the host answers for any record (`record.brief`). Open,
+  it also says the record's number, the appointment coming up and who goes, or the last record it
+  came from and what was paid, where the pack that keeps the record declares them (ADR 1870).
 - A pipeline is saved whole: its steps, what moves a card to each and its follow-ups under one
   button. Taking out a step that has cards asks which step they move to first.
 - A new person is added with their card in one write, after the host's duplicate check: an email
@@ -57,7 +59,9 @@ words a business starts with come from its product's setup, and the business cha
   1370). The pack only tells the host which card reached which step, and that a card ended.
 - A step's text can hold a detail of the record that brought the card there (the type of service
   that is due), where the pack that keeps the record offers one. The host fills it as the text is
-  sent. With nothing to fill it, the text is not sent and Follow-ups says why.
+  sent. It can also hold the page where a customer books (`{booking link}`), once the business has
+  set it in Settings, Routine email. With nothing to fill a detail, the text is not sent and
+  Follow-ups says why.
 - A card only moves forward by itself. Something that happens to a person moves their open card
   to the next step that names it. It starts a card only on a pipeline whose first step names it,
   and brings back a card that ended only to that first step. Where a later step waits for only

@@ -1,5 +1,9 @@
 # Tokens for the code
 
+**These files are the source now (ADR 1830).** They were first exported from the FigCraft library;
+edit `tokens.css` by hand, then run `node design/tools/native-brands.mjs`, which writes the phone's
+brands from it. The rest of this page records the export.
+
 The library's variables, exported from `design/library.figcraft` for the code to read. The staff app
 (`apps/app/src/styles.css`) and the frames check's page (`apps/screens/frames/frames.css`) load
 `tokens.css` over packages/ui's own theme, and wear a product's theme by `data-brand` on `<html>`

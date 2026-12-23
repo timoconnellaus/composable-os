@@ -31,6 +31,11 @@ export const routineMailSettingsSchema = z.object({
   /** The business's own site (`https://gym.example`): the only place a routine email links to. */
   siteOrigin: z.string().max(200).nullable().default(null),
   /**
+   * The page on that site where a customer books (`/book`, ADR 1870): what `{booking link}` in a
+   * text says, after the site's address.
+   */
+  bookingPage: z.string().max(100).nullable().default(null),
+  /**
    * The business's own reply address (`hello@gym.example`), a human admin's (stage 66 step 9):
    * routine email carries it as its Reply-To and still goes on its own, because the gatekeeper
    * takes a Reply-To on routine mail only when it is this, which the host gives it, never the
@@ -98,6 +103,7 @@ const DEFAULT_SETTINGS: RoutineMailSettings = {
   packs: {},
   kinds: {},
   siteOrigin: null,
+  bookingPage: null,
   replyTo: null,
   orgDailyCap: ROUTINE_ORG_DAILY_CAP,
   retentionMonths: ROUTINE_LOG_MONTHS,
@@ -167,6 +173,27 @@ export function siteOriginOf(value: string | null | undefined): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * A page on the business's own site as a path (`/book`), or null: typed as the path, or as the
+ * page's whole address on that site.
+ */
+export function bookingPageOf(value: string, siteOrigin: string | null): string | null {
+  const typed = value.trim();
+  const path =
+    siteOrigin && typed.toLowerCase().startsWith(`${siteOrigin}/`)
+      ? typed.slice(siteOrigin.length)
+      : typed;
+  return path.length <= 100 && /^\/[a-z0-9][a-z0-9/_-]*$/i.test(path) ? path : null;
+}
+
+/** The booking page's address as a text says it (`gym.example/book`), or null when not set up. */
+export function bookingLinkOf(
+  settings: Pick<RoutineMailSettings, "siteOrigin" | "bookingPage">,
+): string | null {
+  const site = siteOriginOf(settings.siteOrigin);
+  return site && settings.bookingPage ? `${new URL(site).host}${settings.bookingPage}` : null;
 }
 
 /** A reply address routine email may carry: one plain address, lowercase, or null. */

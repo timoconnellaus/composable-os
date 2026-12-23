@@ -180,8 +180,9 @@ No fields.
 | `items[].version` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `items[].updatedAt` | string | yes |   |   |
 | `details` | array of object | yes |   | The details a message may hold, with the business's name and the caller's first name for a sample (the person's first name has no value here) |
-| `details[].key` | `"first name"`, `"business name"`, `"my first name"` | yes |   |   |
+| `details[].key` | `"first name"`, `"business name"`, `"my first name"`, `"booking link"` | yes |   |   |
 | `details[].value` | string or null | yes |   |   |
+| `details[].group` | string |   |   | The heading it is offered under; none, with the names |
 
 ## text.saved.remove
 
@@ -256,7 +257,7 @@ Saves a message for texts, for everyone who sends them: without id a new one, wi
 | --- | --- | --- | --- | --- |
 | `id` | string (starts_with) |   | max length 64, pattern `^svr_.*` | Saved message id (svr_…) |
 | `name` | string | yes | min length 1, max length 120 | Its name |
-| `words` | string | yes | min length 1, max length 1000 | The message, plain text. Details: {first name}, {business name}, {my first name} |
+| `words` | string | yes | min length 1, max length 1000 | The message, plain text. Details: {first name}, {business name}, {my first name}, {booking link} |
 | `readyWhen` | string or null |   |   | The moment a screen starts the box with it, such as visit.running_late |
 | `version` | integer |   | ≥ 0, ≤ 9007199254740991 | The version you read |
 
@@ -291,7 +292,7 @@ A saved message the product ships, made once under its key: a second call with t
 | --- | --- | --- | --- | --- |
 | `key` | string | yes | min length 1, max length 80, pattern `^[a-z][a-z0-9_.:-]*$` | Unique for ever, such as jobs:running_late |
 | `name` | string | yes | min length 1, max length 120 | Its name |
-| `words` | string | yes | min length 1, max length 1000 | The message, plain text. Details: {first name}, {business name}, {my first name} |
+| `words` | string | yes | min length 1, max length 1000 | The message, plain text. Details: {first name}, {business name}, {my first name}, {booking link} |
 | `readyWhen` | string or null |   |   | The moment a screen starts the box with it, such as visit.running_late |
 
 ### Output
@@ -303,7 +304,7 @@ A saved message the product ships, made once under its key: a second call with t
 
 ## text.send
 
-Sends one text to one person from the business's number, as the staff member calling. words may hold the details {first name}, {business name} and {my first name}, filled by the host, and with about the blanks its pack declares for that record. The host checks the number can be texted, that it has not replied STOP, that the person has not turned texts off, that it is at most two texts long, quiet hours, and the day's and the month's limits; a refusal says which (code) and sends nothing. In quiet hours it is refused with the time it may go: pass when 'after_quiet_hours' to send it then. No business name or STOP line is added. People only. Returns the text.
+Sends one text to one person from the business's number, as the staff member calling. words may hold the details {first name}, {business name}, {my first name} and {booking link} (the page where a customer books, when the business has set one), filled by the host, and with about the blanks its pack declares for that record. The host checks the number can be texted, that it has not replied STOP, that the person has not turned texts off, that it is at most two texts long, quiet hours, and the day's and the month's limits; a refusal says which (code) and sends nothing. In quiet hours it is refused with the time it may go: pass when 'after_quiet_hours' to send it then. No business name or STOP line is added. People only. Returns the text.
 
 |  |  |
 | --- | --- |
@@ -399,8 +400,9 @@ Every text to and from one person, oldest first: the business's texts (each with
 | `writer.quietUntil` | string or null | yes |   | Inside quiet hours: when they end |
 | `writer.mayAnswerNow` | boolean | yes |   | The person texted in the last hour, so a text may go inside quiet hours |
 | `writer.details` | array of object | yes |   | The details a text may hold, written {first name}, with this person's values |
-| `writer.details[].key` | `"first name"`, `"business name"`, `"my first name"` | yes |   |   |
+| `writer.details[].key` | `"first name"`, `"business name"`, `"my first name"`, `"booking link"` | yes |   |   |
 | `writer.details[].value` | string or null | yes |   |   |
+| `writer.details[].group` | string |   |   | The heading it is offered under; none, with the names |
 
 ## text.unmatched
 

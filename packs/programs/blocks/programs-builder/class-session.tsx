@@ -1,12 +1,12 @@
-// The class program builder's session (stage 93 step 21, ADR 1300; gym.figcraft, Programs page,
-// "Class builder": the-session, a-card-open-its-column-menu, a-card-s-menu, block-its-kinds,
+// The class program builder's session (stage 93 step 21, ADR 1300; the mock-ups under "Class
+// builder": the-session, a-card-open-its-column-menu, a-card-s-menu, block-its-kinds,
 // adding-in-place, nothing-matches-create, the-picker, the-warm-up-folded and -open,
 // an-empty-session). One session's warm-up, blocks and cards: a card shows its whole set table,
 // never a summary to open (the owner, 2026-12-16); a library progression is tinted, linked and
-// shows its levels, a program's own is outlined; "+ Add exercise" searches where the card will go, with
-// the full picker a tap away; "+ Block" offers each kind. It holds no rules: every change is one
-// of the pack client's pure functions over the session, handed up with the words that name it for
-// undo, and the host's schema says what a layout may hold.
+// shows its levels, a program's own is outlined; "+ Add exercise" searches where the card will go,
+// with the full picker a tap away; "+ Block" offers each kind. It holds no rules: every change is
+// one of the pack client's pure functions over the session, handed up with the words that name it
+// for undo, and the host's schema says what a layout may hold.
 
 import {
   addBlock,
@@ -196,9 +196,9 @@ function useServices(): Services {
 }
 
 /**
- * Where the builder opens and what it has open when it does: what a frame of the design draws
- * (design/frames.json, the screen programs-class-builder). The app gives none, so the builder
- * opens at week 1, session 1, with nothing open; every field only sets where a part starts.
+ * Where the builder opens and what it has open when it does: what each mock-up of the class builder
+ * draws. The app gives none, so the builder opens at week 1, session 1, with nothing open; every
+ * field only sets where a part starts.
  */
 export interface ClassBuilderShown {
   place?: { week: number; session: number };

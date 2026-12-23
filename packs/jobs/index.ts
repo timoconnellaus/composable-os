@@ -583,6 +583,14 @@ export default defineExtension({
             "Website: a booking form made the job. Empty for a job the office took. Set by the host.",
           options: [{ value: "website", label: "Website" }],
         },
+        // What the office and the customer call it: the host numbers each job (ADR 1870).
+        number: {
+          type: "text",
+          label: "Job number",
+          readOnly: true,
+          numbered: { prefix: "J-", from: 1001 },
+          description: "Given to each new job in turn. Set by the host.",
+        },
         addressGiven: {
           type: "text",
           label: "Address given",
@@ -605,6 +613,7 @@ export default defineExtension({
         },
       },
       order: [
+        "number",
         "title",
         "customer",
         "organisation",
@@ -642,6 +651,25 @@ export default defineExtension({
         person: "customer",
         fields: ["title", "description", "addressGiven"],
         source: "source",
+      },
+      // A card on a board says its number, and its next visit with who goes (ADR 1870).
+      brief: {
+        number: "number",
+        next: {
+          object: VISIT,
+          by: "job",
+          starts: "starts",
+          ends: "ends",
+          zone: "zone",
+          states: ["booked", "on_the_way", "on_site"],
+          who: {
+            object: "jobs.assignment",
+            by: "visit",
+            user: "staff",
+            lead: "lead",
+            states: ["booked"],
+          },
+        },
       },
       unique: [{ fields: ["requestKey"] }],
       timelineLinks: ["organisation"],
@@ -1416,6 +1444,8 @@ export default defineExtension({
           readOnly: true,
         },
         job: { type: "relation", label: "Last job", to: "jobs.job", readOnly: true },
+        // Set with Booked: the job their next one is.
+        nextJob: { type: "relation", label: "Next job", to: "jobs.job", readOnly: true },
         dueOn: { type: "date", label: "Due", readOnly: true },
         state: {
           type: "select",
@@ -1429,6 +1459,7 @@ export default defineExtension({
         },
       },
       indexes: [["customer", "state"], ["state"]],
+      brief: { about: ["nextJob", "job"] },
       unique: [{ fields: ["job"] }],
       states: {
         field: "state",

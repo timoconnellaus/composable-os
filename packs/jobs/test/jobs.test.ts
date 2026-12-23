@@ -1326,16 +1326,16 @@ describe("work that is due again (test host)", () => {
       [VISIT]: [{ id: "vis_1", job: "job_2" }],
       ...due,
     };
-    const { host, calls } = hostWith(seed, () => ({ rows: [{ id: "srv_1" }] }));
+    const { host, calls } = hostWith(seed, () => ({ rows: [{ id: "srv_1", next_job: "job_2" }] }));
     const event = { record: { object: VISIT, id: "vis_1" } };
     const run = await host.runAutomation("serviceBooked", event);
     expect(run.error).toBeNull();
     expect(run.undeclared).toEqual([]);
     expect(run.value).toEqual({ booked: 1 });
     expect(calls[0]?.params).toEqual(["per_1"]);
-    expect(rowOf(host, SERVICE, "srv_1").state).toBe("booked");
+    expect(rowOf(host, SERVICE, "srv_1")).toMatchObject({ state: "booked", nextJob: "job_2" });
 
-    const raced = hostWith(seed, () => ({ rows: [{ id: "srv_1" }] }), {
+    const raced = hostWith(seed, () => ({ rows: [{ id: "srv_1", next_job: "job_2" }] }), {
       "record.update": () => {
         throw new ExtensionToolError("conflict", "Moved meanwhile", {});
       },

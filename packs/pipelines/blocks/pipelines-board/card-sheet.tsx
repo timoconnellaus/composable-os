@@ -8,8 +8,10 @@ import {
   capital,
   daysWords,
   type FollowUp,
+  nextWords,
   type PipelinesHooks,
   type PipelinesWords,
+  paidWords,
   type RecordBrief,
   type StaffUser,
 } from "@composable-os/pack-pipelines/client";
@@ -71,20 +73,27 @@ function Reach({
   );
 }
 
-/** The quote or invoice that put the card here, and the job it is for, with the way to open it. */
+/** The record that put the card here, or the job it is for, with the way to open it. */
 function AboutRecord({ brief, links }: { brief: RecordBrief; links?: ScreenLinks | undefined }) {
   const on = brief.about ?? brief;
+  const lines = [briefWords(brief), nextWords(on) || paidWords(brief)].filter(Boolean);
   return (
     <section
       className="grid gap-1.5 rounded-md border p-3 text-sm"
       data-cos="part:pipelines.card.record"
     >
       <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 text-muted-foreground">{on.label}</span>
+        <span className="min-w-0 flex-1 text-muted-foreground">
+          {[brief.about?.as ?? on.label, on.number].filter(Boolean).join(" ")}
+        </span>
         {on.state && <Badge variant="outline">{on.state.label}</Badge>}
       </div>
       {on.title && <span className="font-medium break-words">{on.title}</span>}
-      <span className="text-muted-foreground">{briefWords(brief)}</span>
+      {lines.map((line) => (
+        <span key={line} className="text-muted-foreground">
+          {line}
+        </span>
+      ))}
       {links && (
         <div>
           <Button asChild size="sm" variant="outline">
@@ -245,9 +254,12 @@ export function CardSheet({
   const next = at >= 0 ? (steps[at + 1] ?? ends.find((s) => s.type === "won")) : undefined;
   const list = coming.data?.items ?? [];
   const person = data?.card.person;
-  // A quote or an invoice: another kind of record is said by the card's own history.
+  // A quote, an invoice, or a record that is about another: any other kind is said by the card's
+  // own history.
   const brief = about
-    ? briefs.data?.items.find((b) => b.id === about.id && b.total !== null)
+    ? briefs.data?.items.find(
+        (b) => b.id === about.id && (b.total !== null || b.about !== null || b.number !== null),
+      )
     : null;
 
   return (
@@ -431,7 +443,7 @@ export function CardSheet({
             </div>
           )}
           {refused && <FieldError>{refused}</FieldError>}
-          {(list.length > 0 || data.card.replied) && (
+          {coming.data && (
             <section className="grid gap-2">
               <div className="flex items-center gap-2">
                 <h2 className="flex-1 text-sm font-medium">Coming up</h2>
@@ -455,6 +467,9 @@ export function CardSheet({
                 <p className="text-sm text-muted-foreground">
                   {first} replied, so the rest of this step's follow-ups stopped.
                 </p>
+              )}
+              {!list.length && !data.card.replied && (
+                <p className="text-sm text-muted-foreground">Nothing coming up</p>
               )}
               <ul className="grid gap-3">
                 {list.map((item) => (
