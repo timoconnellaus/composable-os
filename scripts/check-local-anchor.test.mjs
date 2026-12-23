@@ -1,13 +1,13 @@
 // scripts/check-local-anchor.mjs: a local date taken from now plus whole days is refused; and
 // atLocal (apps/runner/test/at-local.ts), which replaces it, is right at any hour and zone.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { atLocal } from "../apps/runner/test/at-local.ts";
 import { anchors, check } from "./check-local-anchor.mjs";
+import { scratchDir } from "./scratch-dir.mjs";
 
 const lines = (source) => anchors(source).map((a) => `${a.line} ${a.what}`);
 const calls = "const d = localDate(at);\n";
@@ -17,7 +17,7 @@ test("refuses minuteFrom anchored by DAY, and names the helper", () => {
     lines(`${calls}const at = minuteFrom(-4 * DAY);\nconst b = minuteFrom(-20 * DAY + HOUR);`),
     ["2 minuteFrom(n * DAY)", "3 minuteFrom(n * DAY)"],
   );
-  const root = mkdtempSync(join(tmpdir(), "anchor-"));
+  const root = scratchDir("anchor-");
   writeFileSync(join(root, "a.test.ts"), `${calls}const at = minuteFrom(5 * DAY);\n`);
   assert.match(check(root)[0], /^a\.test\.ts:2: .*atLocal/);
 });
@@ -60,7 +60,7 @@ test("a file that only defines localDate is out of scope", () => {
 });
 
 test("walks test files only, skipping node_modules and dot-folders", () => {
-  const root = mkdtempSync(join(tmpdir(), "anchor-"));
+  const root = scratchDir("anchor-");
   const bad = `${calls}minuteFrom(DAY);\n`;
   for (const d of ["x", "node_modules", ".hidden"]) mkdirSync(join(root, d));
   writeFileSync(join(root, "x", "a.test.ts"), bad);
