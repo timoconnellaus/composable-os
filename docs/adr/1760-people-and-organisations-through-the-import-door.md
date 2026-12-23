@@ -22,9 +22,13 @@ key, `dryRun`, one answer a row. A person's door (`actors: ["human"]`, `records:
 a description, tags and the key of the organisation they belong to; an organisation row is a name,
 a description and tags.
 
-**A key seen before** updates its record while the record still holds what the import last wrote,
-field by field; a field someone changed since, or a record deleted or merged, is a `conflict` with
-the fields, and nothing is written. What the import wrote is kept in `core_import_key`, as
+**A key seen before** updates its record field by field. A field the source changed is written
+while it still holds what the import last wrote there; if someone changed that field here since,
+the row is a `conflict` with the fields and nothing of it is written. An edit to a field the source
+did not change stops nothing. A record deleted or merged is a `conflict`. An email or phone the
+person keeps stays as it is here (its label, which one is the main one), and the shown name follows
+the names only while both names and it are still what the import gave. Only the name the source
+changed is written. What the import wrote is kept in `core_import_key`, as
 `record.import` keeps it, under the object `person` or `organisation`. No migration.
 
 **A new key goes through the check for someone already on file** (ADR 0247), and the import never
@@ -32,7 +36,11 @@ decides a likeness by itself:
 
 - A person whose **email** belongs to someone on file is that person (`on_file`). The key is
   recorded against them, and nothing they have is changed, except that a phone is added when they
-  had none. An email is one person's on the host, so there is no other reading.
+  had none. An email is one person's on the host, so there is no other reading. They are not put
+  with the row's organisation. When the email is on a person another key already stands for (made by an
+  import, or taken up by one), the row is `invalid`: two customers of the source share an email,
+  and the import joins nobody. A dry run
+  cannot see that across two calls, so the command checks its files for it before it signs in.
 - Any other likeness (the same phone, the same name) is answered `possible_duplicate`, with the
   ids and the rules and no names, and nothing is written. The row answers it with `sameAs`: `new`,
   or the id of the one on file.
@@ -40,6 +48,7 @@ decides a likeness by itself:
 - A record an import made is never such a likeness. The source holds two customers of one name or
   one phone as two, and a dry run, which writes nothing, would otherwise answer differently from
   the run that follows it.
+- Only someone the caller may see is named, even by id, and only they are taken up.
 
 A key recorded against a record that was on file is marked in what the import wrote (`$onFile`),
 and no later run changes that record, whatever the file then says. Nobody is merged.

@@ -498,7 +498,7 @@ Get one person by id, with all emails, phones, tags, social profiles, owner, des
 
 ## person.import
 
-Import up to 25 people from an outside source, each with a key the source gives them (their id there). A key seen before updates its person, but only while they still hold what the import last wrote: one someone changed since is a conflict and left alone. A new key is checked against who is on file: the same email is that person (on_file: the key is recorded, nothing of theirs changes), any other likeness is answered possible_duplicate with ids and nothing is written until the row's sameAs says new or names the one on file. Nobody is merged, invited or sent anything. dryRun says what would happen and writes nothing. A person's door: cos jobs import runs it.
+Import up to 25 people from an outside source, each with a key the source gives them (their id there). A key seen before updates the fields the source changed; a field someone changed here since the import wrote it is a conflict and the row is left alone. A new key is checked against who is on file: the same email is that person (on_file: the key is recorded, nothing of theirs changes), any other likeness is answered possible_duplicate with ids and nothing is written until the row's sameAs says new or names the one on file. Nobody is merged, invited or sent anything. dryRun says what would happen and writes nothing. A person's door: cos jobs import runs it.
 
 |  |  |
 | --- | --- |
