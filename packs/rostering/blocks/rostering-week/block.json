@@ -13,6 +13,7 @@
   ],
   "files": ["week.tsx", "assign.tsx", "parts.tsx", "week-view.tsx", "LICENSE"],
   "dependsOn": [
+    "ui-alert",
     "ui-at-width",
     "ui-badge",
     "ui-button",
