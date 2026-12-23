@@ -589,4 +589,4 @@ Written for each step when it is started, in its Status bullet's words and its t
 
 - **Step 17** — not built — needs: step 1, step 8, one-screen setup on main — Setting a business up
 
-- **Step 18** — not built — needs: step 5, step 14, Pipelines for any product, the boards agreed — The CRM
+- **Step 18** — in progress — branch `tradies/crm-job-page` — The CRM. Built: a card for each quote and the general board, sheet and set-up (stage 103 steps 13 and 14); a customer's yes accepting the job (step 5); and the job's own page (`packs/jobs/blocks/jobs-job`): **Quote** (the lines, the total and its dates, Send quote, then Book a visit once it is accepted) and **Pipelines** (where the quote's card stands, who looks after it, Open card), both above the job's details (`record.order`, ADR 1000 as noted 2026-12-24). The Pipelines section is listed only where that pack is installed. A screen's write now reads the other open screens again, so the card shows as the quote goes. `apps/app/e2e/jobs-quote.spec.ts` walks it from the job to the customer's yes. Not built: service reminders for past customers, and marketing's Yes or No on the booking form shown on the job

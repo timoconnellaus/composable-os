@@ -13,6 +13,8 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | Screen | Label | Block | Suggested place | Opens | On a record |
 | --- | --- | --- | --- | --- | --- |
 | `schedule` | Schedule | [jobs-schedule](/reference/blocks/jobs-schedule/) (`Schedule`) | `jobs`, 3 | [bookVisit](/packs/jobs/tools/#bookvisit), [moveVisit](/packs/jobs/tools/#movevisit) |   |
+| `quote` | Quote | [jobs-job](/reference/blocks/jobs-job/) (`JobQuoteSection`) |   | [jobQuote](/packs/jobs/tools/#jobquote) | `jobs.job`, tab `overview` |
+| `pipelines` | Pipelines | [jobs-job](/reference/blocks/jobs-job/) (`JobPipelines`) |   | [jobQuote](/packs/jobs/tools/#jobquote) | `jobs.job`, tab `overview` |
 | `workOrders` | Work orders | [jobs-work-orders](/reference/blocks/jobs-work-orders/) (`WorkOrders`) | `jobs`, 5 | [jobSummary](/packs/jobs/tools/#jobsummary) |   |
 | `texts` | Texts | [jobs-texts](/reference/blocks/jobs-texts/) (`JobsTexts`) | `jobs`, 6 | [jobSummary](/packs/jobs/tools/#jobsummary) |   |
 | `savedMessages` | Saved messages | [jobs-texts](/reference/blocks/jobs-texts/) (`JobsSavedMessages`) | `jobs`, 90 | [jobSummary](/packs/jobs/tools/#jobsummary) |   |
@@ -20,6 +22,12 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 ## Blocks
 
 Each drawn with dummy data.
+
+### jobs-job
+
+Web. A job's quote, on the job's own page (stage 104 step 18): its lines with what each comes to, the total and its dates; sending it; and booking the first visit once its customer has accepted. [The block](/reference/blocks/jobs-job/).
+
+<img class="cos-screen" src="/screens/jobs-job.png" alt="jobs-job, drawn with dummy data" width="640" height="437" loading="lazy" decoding="async" />
 
 ### jobs-native-crew-app
 

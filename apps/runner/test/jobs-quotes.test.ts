@@ -297,7 +297,17 @@ describe("quotes for a job (stage 104 step 5)", () => {
         total: 266200,
         deposit: { kind: "percent", percent: 10, amount: 26620 },
         depositWarning: null,
+        // What the job's own page says of it: each line and the whole with tax.
+        items: [
+          { description: "Switchboard upgrade", quantity: 1, total: 203500 },
+          { description: "Ceiling fan install", quantity: 2, total: 62700 },
+        ],
+        currency: "AUD",
+        tax: "GST",
+        sentAt: null,
+        version: quote.version,
       },
+      quoteIds: [quote.id],
     });
     const asked = await run<Seen>(
       "x.jobs.jobQuote",

@@ -144,6 +144,7 @@ export default defineExtension({
       icon: "square-user",
       titleField: "name",
       titleDefault: { from: ["person"] },
+      live: ["pipeline"],
       description:
         "One person on one pipeline: the step they are on, who looks after them and the last " +
         "note. A person has one card on a pipeline, or one for each record where the pipeline " +

@@ -4,7 +4,14 @@
 // then builds this checkout's schema in the local Postgres from the baseline.
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { devPostgresUrl, devSchemaName } from "../apps/app/dev-database.ts";
@@ -376,14 +383,19 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
       readFileSync(join(root, "packs/stockkeeping", file), "utf8"),
     ]),
   );
+  // Every extension file a pack has, as the release bundles it: a file added to the pack is here
+  // without naming it.
+  const packSource = (id) =>
+    Object.fromEntries(
+      readdirSync(join(root, "packs", id))
+        .filter((file) => file.endsWith(".ts") && !file.endsWith(".config.ts"))
+        .map((file) => [file, readFileSync(join(root, "packs", id, file), "utf8")]),
+    );
   // And Jobs (stage 39), which requires nothing, the same way, for its e2e specs (the customer's
   // approval and sign-off on the business's phone).
-  const jobs = Object.fromEntries(
-    ["index.ts", "tools.ts", "pricing.ts", "settings.ts", "trades.ts"].map((file) => [
-      file,
-      readFileSync(join(root, "packs/jobs", file), "utf8"),
-    ]),
-  );
+  const jobs = packSource("jobs");
+  // And Pipelines (stage 103), the same way: a job's quote has a card there (stage 104 step 18).
+  const pipelines = packSource("pipelines");
   // Two ways to have a pack locally, which do not mix (a pack and an org extension may not share
   // an id, shipped-list.ts):
   // - The default: the packs of the dev host's product (the fixture host's fixture product, stage
@@ -411,6 +423,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
     "knowledge",
     "shop",
     "jobs",
+    "pipelines",
     "stockkeeping",
     "feedback",
   ];
@@ -481,6 +494,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
       { id: "stockkeeping", version: "0.1.0", optional: true, files: stockkeeping },
       { id: "feedback", version: "0.1.0", optional: true, files: feedback },
       { id: "jobs", version: "0.1.0", optional: true, files: jobs },
+      { id: "pipelines", version: "0.1.0", optional: true, files: pipelines },
     ].filter((extension) => asOrgExtension(extension.id)),
   });
   const hash = createHash("sha256").update(text).digest("hex");

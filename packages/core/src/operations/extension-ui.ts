@@ -258,12 +258,17 @@ export const viewRecordViews = defineOperation({
     const actions: RecordAction[] = [];
     // Record screens the caller may open (screens.mine's own gate), with the tab each names.
     const recordScreens = await recordScreensOn(input.object, ctx);
-    const screenTabs = new Map<string, string>();
+    const screenTabs = new Map<string, { tab: string; order: number }>();
     const manifests = await activeManifests(ctx);
     for (const { id, manifest } of manifests) {
       for (const [key, screen] of Object.entries(manifest.screens ?? {})) {
         if (screen.record?.object === input.object) {
-          screenTabs.set(`${id}.${key}`, screen.record.tab ?? `${id}.${key}`);
+          screenTabs.set(`${id}.${key}`, {
+            tab: screen.record.tab ?? `${id}.${key}`,
+            // A screen leads its tab, after only a core summary: it is the pack's own page for
+            // this record. One that names an order below 0 stands above the summary too.
+            order: screen.record.order ?? 1,
+          });
         }
       }
       for (const [name, tool] of Object.entries(manifest.tools ?? {})) {
@@ -311,20 +316,18 @@ export const viewRecordViews = defineOperation({
         })),
       ...recordScreens.flatMap((screen) => {
         const id = `${screen.pack}.${screen.key}`;
-        const tab = screenTabs.get(id);
-        if (!tab || !screen.record) return [];
+        const place = screenTabs.get(id);
+        if (!place || !screen.record) return [];
         return [
           {
             kind: "screen" as const,
             id,
             label: screen.label,
-            // A screen leads its tab, after only a core summary: it is the pack's own page for
-            // this record.
-            order: 1,
+            order: place.order,
             pack: screen.pack,
             key: screen.key,
             as: screen.record.as,
-            tab,
+            tab: place.tab,
           },
         ];
       }),

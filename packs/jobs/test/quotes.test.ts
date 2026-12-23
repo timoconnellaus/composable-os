@@ -92,7 +92,23 @@ function quoteStore() {
   const out = (q: FakeQuote) => {
     const netTotal = q.lines.reduce((sum, l) => sum + Math.round(l.quantity * l.unitPrice), 0);
     const taxTotal = Math.round(netTotal / 10);
-    return { ...q, netTotal, taxTotal, total: netTotal + taxTotal };
+    return {
+      ...q,
+      lines: q.lines.map((l) => {
+        const net = Math.round(l.quantity * l.unitPrice);
+        return {
+          ...l,
+          taxRate: { key: "gst", label: "GST", rate: 1000 },
+          total: Math.round(net * 1.1),
+        };
+      }),
+      currency: "AUD",
+      sentAt: q.state === "draft" ? null : "2031-06-03T02:00:00.000Z",
+      version: 3,
+      netTotal,
+      taxTotal,
+      total: netTotal + taxTotal,
+    };
   };
   const one = (id: unknown) => {
     const q = quotes.find((x) => x.id === id);
@@ -209,6 +225,7 @@ const refused = async (run: Promise<unknown>) => {
 
 interface Supplied {
   create: Record<string, unknown> & { lines: Record<string, unknown>[] };
+  lineTotals: number[];
   netTotal: number;
   current: { quoteId: string; state: string } | null;
   inStep: boolean | null;
@@ -393,6 +410,7 @@ describe("quotes for a job (stage 104 step 5)", () => {
           { description: "Ceiling fan install", quantity: 2, unit: "each", unitPrice: 28500 },
         ],
       },
+      lineTotals: [185000, 57000],
       netTotal: 242000,
       current: null,
       inStep: null,
@@ -456,7 +474,7 @@ describe("quotes for a job (stage 104 step 5)", () => {
       { description: "Labour", quantity: 1.5, unit: "hours", unitPrice: 11000, taxRate: "gst" },
       { description: "Parts", quantity: 1, unitPrice: 4000 },
     ]);
-    expect(supplied.netTotal).toBe(20500);
+    expect(supplied).toMatchObject({ lineTotals: [16500, 4000], netTotal: 20500 });
   });
 
   it("finds the job's quote again and says when it no longer says what the job's lines say", async () => {
@@ -510,6 +528,7 @@ describe("quotes for a job (stage 104 step 5)", () => {
       quote: null,
       depositToSet: null,
       jobAccepted: false,
+      quoteIds: [],
     });
     const { quoteId } = await draftFrom(made);
     const draft = await made.host.runTool<Seen>("jobQuote", { jobId: "job_1" });
@@ -520,7 +539,18 @@ describe("quotes for a job (stage 104 step 5)", () => {
         total: 266200,
         deposit: { kind: "percent", percent: 10, amount: 26620 },
         depositWarning: null,
+        // As the customer reads it: each line with its tax, which add up to the total.
+        items: [
+          { description: "Switchboard upgrade", quantity: 1, unit: null, total: 203500 },
+          { description: "Ceiling fan install", quantity: 2, unit: "each", total: 62700 },
+        ],
+        currency: "AUD",
+        tax: "GST",
+        sentAt: null,
+        acceptedAt: null,
+        version: 3,
       },
+      quoteIds: [quoteId],
     });
     // A deposit for this quote alone: what it would come to, the warning, and what to hand to
     // quote.update. Nothing is changed by asking.

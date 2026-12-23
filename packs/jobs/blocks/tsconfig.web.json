@@ -14,5 +14,5 @@
     "types": [],
     "rootDirs": [".", "../../../blocks"]
   },
-  "include": ["jobs-parts/*.tsx", "jobs-schedule/*.tsx"]
+  "include": ["jobs-job/*.tsx", "jobs-parts/*.tsx", "jobs-schedule/*.tsx"]
 }

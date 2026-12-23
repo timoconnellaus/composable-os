@@ -31,6 +31,7 @@ import type {
   cancelVisit,
   crewDays,
   enquire,
+  jobQuote,
   jobSummary,
   markDone,
   markOnSite,
@@ -39,6 +40,7 @@ import type {
   moveVisit,
   myJob,
   myVisits,
+  quoteFor,
   removeCrew,
   removeMaterial,
   removePhoto,
@@ -59,6 +61,11 @@ export interface ListedRecord {
   title?: string | null;
   values: Record<string, unknown>;
 }
+
+/** What a quote for a job says, before it is written (`x.jobs.quoteFor`). */
+export type QuoteForJob = z.output<(typeof quoteFor)["output"]>;
+/** A job's quote as it stands (`x.jobs.jobQuote`). */
+export type JobQuote = z.output<(typeof jobQuote)["output"]>;
 
 /** The operations this entry calls, as the generated client types them. */
 export type JobsOperations = {
@@ -91,6 +98,22 @@ export type JobsOperations = {
   };
   "settings.get": { kind: "query"; input: Record<string, never>; output: { baseCurrency: string } };
   "x.jobs.jobSummary": { kind: "query" } & Io<typeof jobSummary>;
+  "x.jobs.jobQuote": { kind: "query" } & Io<typeof jobQuote>;
+  "x.jobs.quoteFor": { kind: "query" } & Io<typeof quoteFor>;
+  /** Core's quote operations: a person writes and sends a quote as themselves, never a pack. */
+  "quote.create": {
+    kind: "mutation";
+    input: QuoteForJob["create"];
+    output: { id: string; version: number };
+  };
+  "quote.send": {
+    kind: "mutation";
+    input: { id: string; version: number };
+    output: {
+      id: string;
+      email?: { status: "sent" | "waiting" | "not_sent"; reason?: string | null };
+    };
+  };
   "x.jobs.enquire": { kind: "mutation" } & Io<typeof enquire>;
   "x.jobs.bookVisit": { kind: "mutation" } & Io<typeof bookVisit>;
   "x.jobs.bookDays": { kind: "mutation" } & Io<typeof bookDays>;
@@ -604,6 +627,10 @@ export const JOBS_HOOKS_CALL = {
   useJobStages: ["record.list"],
   useVisitTypes: ["record.list"],
   useJobSummary: ["x.jobs.jobSummary"],
+  useJobQuote: ["x.jobs.jobQuote"],
+  useQuoteFor: ["x.jobs.quoteFor"],
+  useCreateQuote: ["quote.create"],
+  useSendQuote: ["quote.send"],
   useEnquire: ["x.jobs.enquire"],
   useBookVisit: ["x.jobs.bookVisit"],
   useBookDays: ["x.jobs.bookDays"],
@@ -675,6 +702,20 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
         ...api.query("x.jobs.jobSummary", { jobId: jobId ?? "" }),
         enabled: Boolean(jobId),
       });
+    },
+    /** A job's quote as it stands, and every quote about the job. */
+    useJobQuote(jobId: string) {
+      return useQuery(api.query("x.jobs.jobQuote", { jobId }));
+    },
+    /** What a quote for the job would say, while it has none: the input of `quote.create`. */
+    useQuoteFor(jobId: string, enabled = true) {
+      return useQuery({ ...api.query("x.jobs.quoteFor", { jobId }), enabled });
+    },
+    useCreateQuote() {
+      return useMutation(api.mutation("quote.create"));
+    },
+    useSendQuote() {
+      return useMutation(api.mutation("quote.send"));
     },
     /** A new job, with its customer and site when they are new (the New job form). */
     useEnquire() {

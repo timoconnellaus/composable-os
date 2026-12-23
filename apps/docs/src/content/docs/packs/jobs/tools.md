@@ -1192,6 +1192,7 @@ What a quote for a job says, from its estimate lines, ready to hand to quote.cre
 | `create.lines[].unit` | string |   |   |   |
 | `create.lines[].unitPrice` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `create.lines[].taxRate` | string |   |   |   |
+| `lineTotals` | array of integer | yes |   | What each of create.lines comes to before tax, in minor units, in their order |
 | `netTotal` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | The lines' sum before tax, in minor units |
 | `current` | object or null | yes |   | The job's draft, else the quote its customer holds; null where it has neither |
 | `current.quoteId` | string | yes |   |   |
@@ -1200,7 +1201,7 @@ What a quote for a job says, from its estimate lines, ready to hand to quote.cre
 
 ### jobQuote
 
-A job's quote as it stands: the accepted one, else the draft being written, else the one the customer holds, else the newest. Its number, state, totals, valid-until and deposit, with a warning where the deposit is over the state's limit for home building work at this price, and whether the job is accepted. Give a deposit to see what it would come to on this quote and whether it is over the limit, with the value to hand to quote.update: nothing is changed here. Null where the job has no quote. Amounts are integers in minor units (cents). Read-only.
+A job's quote as it stands: the accepted one, else the draft being written, else the one the customer holds, else the newest. Its number, state, lines, totals, valid-until and deposit, with a warning where the deposit is over the state's limit for home building work at this price, and whether the job is accepted. Give a deposit to see what it would come to on this quote and whether it is over the limit, with the value to hand to quote.update: nothing is changed here. Null where the job has no quote. Amounts are integers in minor units (cents). Read-only.
 
 |  |  |
 | --- | --- |
@@ -1241,10 +1242,21 @@ A job's quote as it stands: the accepted one, else the draft being written, else
 | `quote.depositWarning.limitPercent` | number | yes |   |   |
 | `quote.depositWarning.limitAmount` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `quote.depositWarning.message` | string | yes |   |   |
+| `quote.items` | array of object | yes |   | The quote's lines as the customer reads them; they add up to the total |
+| `quote.items[].description` | string | yes |   |   |
+| `quote.items[].quantity` | number | yes |   |   |
+| `quote.items[].unit` | string or null | yes |   |   |
+| `quote.items[].total` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | What the line comes to with its tax, in minor units |
+| `quote.currency` | string | yes |   |   |
+| `quote.tax` | string or null | yes |   | What the tax in the total is called ("GST"); null where no line is taxed |
+| `quote.sentAt` | string or null | yes |   |   |
+| `quote.acceptedAt` | string or null | yes |   |   |
+| `quote.version` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | What quote.send asks for: the quote as it was read |
 | `depositToSet` | object or null | yes |   | The deposit asked about, as quote.update takes it; null where none was given |
 | `depositToSet.kind` | `"none"`, `"percent"`, `"amount"` | yes |   |   |
 | `depositToSet.value` | integer or null | yes |   |   |
 | `jobAccepted` | boolean | yes |   | True once the job holds its Accepted fact |
+| `quoteIds` | array of string | yes |   | Every quote about the job, newest first |
 
 ### clockIn
 

@@ -1,6 +1,7 @@
 // Dummy data the Jobs previews share: a plumbing business's day (Monday 2 March 2026), its crew's
 // places on visits as Rostering's week lists them (shifts of jobs.assignment).
 import type { JobsOperations } from "@composable-os/pack-jobs/client";
+import type { PipelinesOperations } from "@composable-os/pack-pipelines/client";
 import type { RosteringOperations } from "@composable-os/pack-rostering/client";
 import { type Answers, at, TIME_ZONE, TODAY } from "../../src/fake.ts";
 
@@ -196,4 +197,65 @@ export const jobsAnswers: Answers<JobsOperations> = {
           : visits,
     nextCursor: null,
   }),
+};
+
+/** A job's quote, sent this morning, and its card on the Quotes board. */
+export const jobQuote: JobsOperations["x.jobs.jobQuote"]["output"] = {
+  jobId: "job_1",
+  quote: {
+    quoteId: "qte_1",
+    number: "QUO-0214",
+    state: "sent",
+    items: [
+      {
+        description: "Electric hot water system, 250 litres",
+        quantity: 1,
+        unit: null,
+        total: 66_000,
+      },
+      { description: "Labour", quantity: 2, unit: "hours", total: 22_000 },
+    ],
+    currency: "AUD",
+    tax: "GST",
+    replaces: null,
+    lines: 2,
+    netTotal: 80_000,
+    taxTotal: 8_000,
+    total: 88_000,
+    deposit: { kind: "percent", percent: 10, amount: 8_800 },
+    depositWarning: null,
+    sentAt: at("09:10"),
+    validUntil: "2026-03-16",
+    acceptedAt: null,
+    version: 2,
+  },
+  quoteIds: ["qte_1"],
+  depositToSet: null,
+  jobAccepted: false,
+};
+
+/** What a quote for the job would say now: the one sent says the same. */
+export const jobQuoteFor: JobsOperations["x.jobs.quoteFor"]["output"] = {
+  jobId: "job_1",
+  create: { lines: [] } as never,
+  lineTotals: [],
+  netTotal: 80_000,
+  current: { quoteId: "qte_1", state: "sent" },
+  inStep: true,
+};
+
+export const jobCards: PipelinesOperations["x.pipelines.cardsAbout"]["output"] = {
+  items: [
+    {
+      id: "crd_1",
+      pipelineId: "pip_quotes",
+      pipeline: "Quotes",
+      step: "Quote sent",
+      status: "open",
+      stepSince: at("09:10"),
+      ownerId: "usr_tess",
+      about: { object: "quote", id: "qte_1" },
+    },
+  ],
+  now: at("10:00"),
 };

@@ -76,6 +76,12 @@ need:
 
 Whoever agrees a Tradies screen records the choice in this skill.
 
+A job's page (stage 104 step 18, from the CRM recordings the owner agreed on 2026-12-22): **Quote**
+and **Pipelines** stand above the job's details. Quote sends the quote and, once the customer
+accepts, books the visit; Pipelines says where the quote's card stands and opens it. Both are
+Jobs' `jobs-job` block. The Quotes board itself is the Pipelines pack's, with Tradies' own steps
+as setup: one card for each quote.
+
 Texts (stage 98, ADR 1320; the design agreed by the owner on 2026-12-22 as HTML mock-ups,
 `.kim/mockups/messages/3-tradies-texts.html`): texting a customer or a tenant is the shared
 message writer, a chat with the person's whole history, the same in every product. The Jobs pack

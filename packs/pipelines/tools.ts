@@ -491,6 +491,7 @@ export const cardsAbout = defineTool({
     "given (an object and an id), its card with the pipeline's and the step's name, since when " +
     "it is there and who looks after it. A record with no card is left out. Read-only.",
   risk: "read",
+  live: true,
   input: z.object({
     records: z
       .array(z.object({ object: z.string().min(1).max(100), id: z.string().min(1).max(100) }))
@@ -518,6 +519,8 @@ export const cardsAbout = defineTool({
     const now = new Date().toISOString();
     const list = (await pipelinesList(ctx)).filter((p) => oneCardFor(p) === "record");
     if (!list.length) return { items: [], now };
+    // A quote sent from its job makes its card a moment later: the answer is read again then.
+    for (const p of list) ctx.live.watch("pipelines.card", "pipeline", p.id);
     const wanted = new Map(input.records.map((r) => [recordKeyOf(r), r]));
     const found = await listAll(ctx, "pipelines.card", {
       and: [

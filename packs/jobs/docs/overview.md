@@ -184,6 +184,10 @@ roster as everyone's shifts.
 2. **Estimate and accept.** Someone with prices adds estimate lines with `addLine`; when the
    customer agrees, the office calls `recordAcceptance` with how they agreed and the lines they
    accepted, and the job may move to Accepted in the same call.
+   Or on the job's page: **Quote** shows the lines and the total, and Send quote writes the quote
+   and sends it as the person signed in. The customer's yes accepts the job, and Book a visit opens
+   the Schedule on that job. With the Pipelines pack installed, **Pipelines** beside it says where
+   the quote's card stands and opens it.
 3. **Book the work.** `bookVisit` with the job, visit type, start (the end defaults to the type's
    usual length) and crew; `assignCrew` and `removeCrew` change the crew; `moveVisit` moves it all;
    `cancelVisit` cancels it. `moveTimes` gives the times on a day a visit can move to: its whole

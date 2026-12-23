@@ -1722,6 +1722,28 @@ export default defineExtension({
       opens: ["bookVisit", "moveVisit"],
       uses: ["rostering"],
     },
+    // A job's quote on its own page (stage 104 step 18): its lines and total, sending it, and
+    // booking the first visit once it is accepted. Gated by reading what the job is priced at
+    // (jobs:prices); writing and sending the quote are core's, for whoever holds them.
+    quote: {
+      label: "Quote",
+      block: "jobs-job",
+      export: "JobQuoteSection",
+      width: "standard",
+      record: { object: "jobs.job", as: "jobId", tab: "overview", order: -20 },
+      opens: ["jobQuote"],
+    },
+    // Where the job's quote stands on the business's pipelines, with a link to its card. Listed
+    // only where Pipelines is installed (`uses`, ADR 1385).
+    pipelines: {
+      label: "Pipelines",
+      block: "jobs-job",
+      export: "JobPipelines",
+      width: "standard",
+      record: { object: "jobs.job", as: "jobId", tab: "overview", order: -10 },
+      opens: ["jobQuote"],
+      uses: ["pipelines"],
+    },
     workOrders: {
       label: "Work orders",
       block: "jobs-work-orders",

@@ -309,6 +309,7 @@ export const screenManifestSchema = z
         as: z.string().min(1).max(40),
         // Optional here as on a record tab: the check requires it (ADR 1000).
         tab: z.string().regex(TAB_KEY_RE, TAB_KEY_MESSAGE).optional(),
+        order: z.number().int().min(-100).max(10_000).optional(),
       })
       .strict()
       .optional(),

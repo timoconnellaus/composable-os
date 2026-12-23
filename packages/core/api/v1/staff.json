@@ -140983,7 +140983,7 @@
     },
     {
       "name": "x.jobs.jobQuote",
-      "description": "A job's quote as it stands: the accepted one, else the draft being written, else the one the customer holds, else the newest. Its number, state, totals, valid-until and deposit, with a warning where the deposit is over the state's limit for home building work at this price, and whether the job is accepted. Give a deposit to see what it would come to on this quote and whether it is over the limit, with the value to hand to quote.update: nothing is changed here. Null where the job has no quote. Amounts are integers in minor units (cents). Read-only. (Extension tool from Jobs 0.1.0.)",
+      "description": "A job's quote as it stands: the accepted one, else the draft being written, else the one the customer holds, else the newest. Its number, state, lines, totals, valid-until and deposit, with a warning where the deposit is over the state's limit for home building work at this price, and whether the job is accepted. Give a deposit to see what it would come to on this quote and whether it is over the limit, with the value to hand to quote.update: nothing is changed here. Null where the job has no quote. Amounts are integers in minor units (cents). Read-only. (Extension tool from Jobs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -141158,6 +141158,68 @@
                       }
                     ],
                     "description": "Set where the deposit is more than the state's limit for home building work at this price. For a person to read: the quote is still written"
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "description": {
+                          "type": "string"
+                        },
+                        "quantity": {
+                          "type": "number"
+                        },
+                        "unit": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "What the line comes to with its tax, in minor units"
+                        }
+                      },
+                      "required": [
+                        "description",
+                        "quantity",
+                        "unit",
+                        "total"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "The quote's lines as the customer reads them; they add up to the total"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "tax": {
+                    "description": "What the tax in the total is called (\"GST\"); null where no line is taxed",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sentAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "acceptedAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "What quote.send asks for: the quote as it was read"
                   }
                 },
                 "required": [
@@ -141171,7 +141233,13 @@
                   "total",
                   "validUntil",
                   "deposit",
-                  "depositWarning"
+                  "depositWarning",
+                  "items",
+                  "currency",
+                  "tax",
+                  "sentAt",
+                  "acceptedAt",
+                  "version"
                 ],
                 "additionalProperties": false
               },
@@ -141221,13 +141289,21 @@
           "jobAccepted": {
             "type": "boolean",
             "description": "True once the job holds its Accepted fact"
+          },
+          "quoteIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every quote about the job, newest first"
           }
         },
         "required": [
           "jobId",
           "quote",
           "depositToSet",
-          "jobAccepted"
+          "jobAccepted",
+          "quoteIds"
         ],
         "additionalProperties": false
       },
@@ -143335,6 +143411,15 @@
             "additionalProperties": false,
             "description": "The input of quote.create for this job"
           },
+          "lineTotals": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "description": "What each of create.lines comes to before tax, in minor units, in their order"
+          },
           "netTotal": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -143384,6 +143469,7 @@
         "required": [
           "jobId",
           "create",
+          "lineTotals",
           "netTotal",
           "current",
           "inStep"
@@ -147034,7 +147120,7 @@
     },
     {
       "name": "x.pipelines.board",
-      "description": "One pipeline's board: its steps and endings in order and every card on it, each with the person's name and contact details, the step, who looks after it, the last note, its source, when it reached the step, what moved it there, its next follow-up, whether the person replied, and for how many days it has been quiet (no contact for longer than its step allows). With no pipeline, the first. Cards that ended more than 30 days ago are left out. Read-only. (Extension tool from Pipelines 0.1.0.)",
+      "description": "One pipeline's board: its steps and endings in order and every card on it, each with the person's name and contact details, the step, who looks after it, the last note, its source, when it reached the step, what moved it there, its next follow-up, whether the person replied, and for how many days it has been quiet (no contact for longer than its step allows). Name a pipeline by its id, or by the id of a card on it: openCard then says which card. With neither, the first pipeline. Cards that ended more than 30 days ago are left out. Read-only. (Extension tool from Pipelines 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -147047,7 +147133,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "description": "A pipelines.pipeline id"
+            "description": "A pipelines.pipeline id, or a pipelines.card id for the board that card is on"
           }
         },
         "additionalProperties": {}
@@ -147381,6 +147467,12 @@
               "additionalProperties": false
             }
           },
+          "openCard": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "more": {
             "type": "boolean"
           },
@@ -147392,6 +147484,7 @@
           "pipelines",
           "pipeline",
           "cards",
+          "openCard",
           "more",
           "now"
         ],
@@ -147875,6 +147968,7 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.cardsAbout",
         "x.pipelines.moves",
         "x.pipelines.pipelines",
         "x.pipelines.sources",
@@ -147946,6 +148040,7 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.cardsAbout",
         "x.pipelines.moves",
         "x.pipelines.pipelines",
         "x.pipelines.sources",
@@ -148009,11 +148104,141 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.cardsAbout",
         "x.pipelines.moves",
         "x.pipelines.pipelines",
         "x.pipelines.sources",
         "x.pipelines.templates"
       ],
+      "pack": "pipelines"
+    },
+    {
+      "name": "x.pipelines.cardsAbout",
+      "description": "Where records stand on the pipelines that have a card for each record: for each record given (an object and an id), its card with the pipeline's and the step's name, since when it is there and who looks after it. A record with no card is left out. Read-only. (Extension tool from Pipelines 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "records": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                }
+              },
+              "required": [
+                "object",
+                "id"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "pipelineId": {
+                  "type": "string"
+                },
+                "pipeline": {
+                  "type": "string"
+                },
+                "step": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "won",
+                    "lost"
+                  ]
+                },
+                "stepSince": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ownerId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "about": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "id"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "pipelineId",
+                "pipeline",
+                "step",
+                "status",
+                "stepSince",
+                "ownerId",
+                "about"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "now": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "now"
+        ],
+        "additionalProperties": false
+      },
+      "live": true,
+      "invalidates": [],
       "pack": "pipelines"
     },
     {
@@ -148072,6 +148297,7 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.cardsAbout",
         "x.pipelines.moves",
         "x.pipelines.pipelines",
         "x.pipelines.sources",
@@ -148117,6 +148343,7 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.cardsAbout",
         "x.pipelines.moves",
         "x.pipelines.pipelines",
         "x.pipelines.sources",
@@ -148177,6 +148404,7 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.cardsAbout",
         "x.pipelines.moves",
         "x.pipelines.pipelines",
         "x.pipelines.sources",
@@ -148462,6 +148690,7 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.cardsAbout",
         "x.pipelines.moves",
         "x.pipelines.pipelines",
         "x.pipelines.sources",
@@ -148643,6 +148872,7 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.cardsAbout",
         "x.pipelines.moves",
         "x.pipelines.pipelines",
         "x.pipelines.sources",
@@ -148765,6 +148995,7 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.cardsAbout",
         "x.pipelines.moves",
         "x.pipelines.pipelines",
         "x.pipelines.sources",
