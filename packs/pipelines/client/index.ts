@@ -14,6 +14,7 @@ import type {
   card,
   cardAdd,
   cardMove,
+  cardsAbout,
   cardUpdate,
   contactLog,
   moveRemove,
@@ -192,6 +193,7 @@ export type PipelinesOperations = {
   "x.pipelines.pipelines": Tool<typeof pipelines, "query">;
   "x.pipelines.board": Tool<typeof board, "query">;
   "x.pipelines.card": Tool<typeof card, "query">;
+  "x.pipelines.cardsAbout": Tool<typeof cardsAbout, "query">;
   "x.pipelines.sources": Tool<typeof sources, "query">;
   "x.pipelines.cardAdd": Tool<typeof cardAdd, "mutation">;
   "x.pipelines.cardMove": Tool<typeof cardMove, "mutation">;
@@ -297,6 +299,8 @@ export type Board = PipelinesOperations["x.pipelines.board"]["output"];
 export type BoardCard = Board["cards"][number];
 export type BoardStep = NonNullable<Board["pipeline"]>["steps"][number];
 export type CardDetail = PipelinesOperations["x.pipelines.card"]["output"];
+/** Where a record stands on a pipeline that has a card for each one. */
+export type RecordCard = PipelinesOperations["x.pipelines.cardsAbout"]["output"]["items"][number];
 export type CardHistory = CardDetail["history"][number];
 export type PipelineSummary =
   PipelinesOperations["x.pipelines.pipelines"]["output"]["items"][number];
@@ -320,6 +324,14 @@ export function sinceWords(since: string | null, now: string): string {
   if (!since) return "";
   const days = Math.floor((Date.parse(now) - Date.parse(since)) / DAY_MS);
   return days <= 0 ? "Today" : daysWords(days);
+}
+
+/** Where a card is and since when: "Quote sent · since today", "Quote sent · for 2 days". */
+export function standsWords(step: string | null, since: string | null, now: string): string {
+  const words = sinceWords(since, now);
+  return [step, words && (words === "Today" ? "since today" : `for ${words}`)]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export const waitWords = (after: number) =>
@@ -427,6 +439,7 @@ export const PIPELINES_HOOKS_CALL = {
   usePipelines: ["x.pipelines.pipelines"],
   useBoard: ["x.pipelines.board"],
   useCard: ["x.pipelines.card"],
+  useCardsAbout: ["x.pipelines.cardsAbout"],
   useSources: ["x.pipelines.sources"],
   useStaff: ["user.list"],
   useAddCard: ["x.pipelines.cardAdd"],
@@ -465,10 +478,17 @@ type React = { useQuery: UseQuery; useMutation: UseMutation };
 function allPipelinesHooks({ useQuery, useMutation }: React, api: PipelinesClient) {
   return {
     usePipelines: () => useQuery(api.query("x.pipelines.pipelines", {})),
+    /** A pipeline's board by the pipeline's id, or by the id of a card on it. */
     useBoard: (pipelineId?: string) =>
       useQuery(api.query("x.pipelines.board", pipelineId ? { pipelineId } : {})),
     useCard: (cardId: string | null) =>
       useQuery({ ...api.query("x.pipelines.card", { cardId: cardId ?? "" }), enabled: !!cardId }),
+    /** The cards of records: a job's quotes. */
+    useCardsAbout: (records: { object: string; id: string }[]) =>
+      useQuery({
+        ...api.query("x.pipelines.cardsAbout", { records }),
+        enabled: records.length > 0,
+      }),
     useSources: () => useQuery(api.query("x.pipelines.sources", {})),
     useStaff: () => useQuery(api.query("user.list", { fields: ["id", "name"], limit: 200 })),
     useAddCard: () => useMutation(api.mutation("x.pipelines.cardAdd")),
