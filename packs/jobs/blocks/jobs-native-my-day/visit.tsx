@@ -3,12 +3,13 @@
 // from the shared phone parts (ADR 1770).
 //
 // One main button: Start driving (markOnTheWay), then Start visit (markOnSite), then Finish visit,
-// which asks what was done (writeWorkDone) and marks the visit done. Before driving the address
+// which marks the visit done and writes what was done on the job (writeWorkDone), starting from
+// what an earlier visit wrote, and goes back to the day. Before driving the address
 // is plain words; once on the way a map button beside it opens directions to the street address.
 import { formatClock } from "@composable-os/client";
 import type { JobsHooks } from "@composable-os/pack-jobs/client";
 import { MapPin } from "lucide-react-native";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
@@ -42,7 +43,7 @@ export interface CrewVisit {
   arrivalWindow: string | null;
   state: string | null;
   crewNotes: string | null;
-  job: { id: string; title: string | null; urgent: boolean } | null;
+  job: { id: string; title: string | null; urgent: boolean; workDone: string | null } | null;
   client: { as: "tenant" | "customer"; name: string | null; phone: string | null } | null;
   site: {
     name: string | null;
@@ -92,24 +93,31 @@ export function VisitScreen({
   const done = jobs.useMarkDone();
   const workDone = jobs.useWriteWorkDone();
   const [busy, setBusy] = useState(false);
+  // One press at a time: a second tap before the screen draws again sends nothing.
+  const running = useRef(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
+  const [finishRefusal, setFinishRefusal] = useState<string | null>(null);
   const [written, setWritten] = useState("");
   const [asking, setAsking] = useState(false);
 
-  const act = async (run: () => Promise<unknown>) => {
-    setRefusal(null);
+  const act = async (run: () => Promise<unknown>, refuse = setRefusal) => {
+    if (running.current) return false;
+    running.current = true;
+    refuse(null);
     setBusy(true);
+    let saved = false;
     try {
       await run();
-      await onChanged();
-      return true;
+      saved = true;
     } catch (error) {
-      setRefusal(whyNot(error));
-      return false;
-    } finally {
-      setBusy(false);
+      refuse(whyNot(error));
     }
+    // Saved or refused, the day is read again: a refusal often means the office changed it.
+    await Promise.resolve(onChanged()).catch(() => undefined);
+    running.current = false;
+    setBusy(false);
+    return saved;
   };
 
   const street = visit.site?.street ?? null;
@@ -130,15 +138,26 @@ export function VisitScreen({
     await open(app);
   };
 
+  const startFinish = () => {
+    setFinishRefusal(null);
+    // What is already written on the job is there to add to, never to lose.
+    setWritten(visit.job?.workDone ?? "");
+    setFinishing(true);
+  };
   const finish = async () => {
     const words = written.trim();
+    const job = visit.job;
     const saved = await act(async () => {
-      if (words && visit.job) {
-        await workDone.mutateAsync({ jobId: visit.job.id, workDone: words });
-      }
+      // The visit first: words are written only for a visit that did finish.
       await done.mutateAsync({ visitId: visit.id });
-    });
-    if (saved) setFinishing(false);
+      if (job && words && words !== (job.workDone ?? "").trim()) {
+        await workDone.mutateAsync({ jobId: job.id, workDone: words });
+      }
+    }, setFinishRefusal);
+    if (saved) {
+      setFinishing(false);
+      onBack();
+    }
   };
 
   const main =
@@ -153,7 +172,7 @@ export function VisitScreen({
             press: () => void act(() => onSite.mutateAsync({ visitId: visit.id })),
           }
         : visit.state === "on_site"
-          ? { label: "Finish visit", press: () => setFinishing(true) }
+          ? { label: "Finish visit", press: startFinish }
           : null;
 
   const address = visit.site?.address ?? visit.site?.name ?? "";
@@ -167,17 +186,19 @@ export function VisitScreen({
         onBack={onBack}
         title={address || (visit.job?.title ?? visit.title ?? "Visit")}
         line={`Visit ${n} of ${total} · ${formatClock(visit.starts, zone)}`}
+        beside={
+          street && moving ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open directions in maps"
+              onPress={() => void directions()}
+              style={styles.map}
+            >
+              <Icon icon={MapPin} tone="primary" />
+            </Pressable>
+          ) : null
+        }
       />
-      {street && moving ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Open directions in maps"
-          onPress={() => void directions()}
-          style={styles.map}
-        >
-          <Icon icon={MapPin} tone="primary" />
-        </Pressable>
-      ) : null}
       {address ? <Text size="body">{visit.job?.title ?? visit.title ?? ""}</Text> : null}
       {visit.job?.urgent ? (
         <Text tone="danger" weight="semibold">
@@ -186,9 +207,9 @@ export function VisitScreen({
       ) : null}
       {said ? <Text weight="semibold">{said}</Text> : null}
       {refusal ? <Text tone="danger">{refusal}</Text> : null}
-      {street ? null : (
+      {visit.site && !street ? (
         <Text tone="muted">No street address for this site yet, so there are no directions.</Text>
-      )}
+      ) : null}
       {visit.site?.gettingIn ? <Note title="Getting in" words={visit.site.gettingIn} /> : null}
       {visit.site?.hazards ? <Note title="Hazards" words={visit.site.hazards} /> : null}
       <View>
@@ -204,6 +225,9 @@ export function VisitScreen({
         ) : null}
       </View>
       {visit.crewNotes ? <Note title="Notes" words={visit.crewNotes} /> : null}
+      {visit.state === "done" && visit.job?.workDone ? (
+        <Note title="What was done" words={visit.job.workDone} />
+      ) : null}
       {main ? (
         <View style={styles.foot}>
           <Button label={main.label} size="large" busy={busy} onPress={main.press} />
@@ -218,12 +242,13 @@ export function VisitScreen({
           onChangeText={setWritten}
           multiline
         />
-        {refusal ? <Text tone="danger">{refusal}</Text> : null}
+        {finishRefusal ? <Text tone="danger">{finishRefusal}</Text> : null}
         <Button label="Finish visit" size="large" busy={busy} onPress={() => void finish()} />
         <Button label="Cancel" quiet onPress={() => setFinishing(false)} />
       </Sheet>
 
       <Sheet open={asking} title="Open directions in" onClose={() => setAsking(false)}>
+        {street ? <Text tone="muted">{street}</Text> : null}
         {MAPS_APPS.map((app) => (
           <Button key={app.key} label={app.label} quiet onPress={() => void choose(app.key)} />
         ))}
@@ -247,13 +272,12 @@ function Note({ title, words }: { title: string; words: string }) {
 
 const styles = StyleSheet.create({
   screen: { gap: theme.space.md, flexGrow: 1 },
-  // A thumb's width, beside the address it opens.
+  // A thumb's width, beside the address it opens directions to.
   map: {
     width: 48,
     height: 48,
     alignItems: "center",
     justifyContent: "center",
-    alignSelf: "flex-end",
     borderRadius: theme.radius,
     borderWidth: 1,
     borderColor: theme.color.border,

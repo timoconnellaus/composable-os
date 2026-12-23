@@ -43,6 +43,7 @@ Takes an enquiry: a new job at the first stage of its pipeline (Trades unless an
 | `site.postcode` | string |   | max length 20 |   |
 | `site.country` | string |   | max length 100 |   |
 | `site.hazards` | string |   | max length 2000 |   |
+| `site.gettingIn` | string |   | max length 2000 | How the crew finds the place and gets in; no access codes |
 | `pipelineId` | string |   | min length 1, max length 64 |   |
 | `billing` | `"fixed"`, `"time_and_materials"` |   |   |   |
 | `workTypeId` | string |   | min length 1, max length 64 | The type of work (a visit type): it gives the way the job is priced |
@@ -552,7 +553,7 @@ Takes a staff member off a visit: their crew place is cancelled, off the roster.
 
 ### myVisits
 
-The caller's own visits from today for the next days (7 by default, at most 14), soonest first: each visit's time, arrival window, state, notes for the crew, the job, the site's address (and its street address for directions), how to get in and its hazards, and the client's name and phone (the tenant, else the customer). No prices. Read-only.
+The caller's own visits from today for the next days (7 by default, at most 14), soonest first: each visit's time, arrival window, state, notes for the crew, the job, the site's address (and its street address for directions, without a unit, or none for a lot), how to get in and its hazards, and the client's name and phone (the tenant, else the customer). No prices. Read-only.
 
 |  |  |
 | --- | --- |
@@ -586,6 +587,7 @@ The caller's own visits from today for the next days (7 by default, at most 14),
 | `visits[].job.id` | string | yes |   |   |
 | `visits[].job.title` | string or null | yes |   |   |
 | `visits[].job.urgent` | boolean | yes |   |   |
+| `visits[].job.workDone` | string or null | yes |   | What has been written as done on the job so far |
 | `visits[].client` | object or null | yes |   | Who lets the crew in: the job's tenant, else its customer; name and phone only |
 | `visits[].client.as` | `"tenant"`, `"customer"` | yes |   |   |
 | `visits[].client.label` | string | yes |   |   |

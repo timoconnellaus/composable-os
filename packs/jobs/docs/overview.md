@@ -186,7 +186,8 @@ roster as everyone's shifts.
    extra work with `proposeVariation`. On the phone (`jobs-native-my-day`) the day lists the
    visits; a visit has one main button, Start driving, then Start visit, then Finish visit, which
    asks what was done. Once on the way, a map button opens directions to the site's street
-   address, without the unit; a site's Getting in note says how to find it.
+   address (no unit; a lot has none); a site's Getting in note says how to find it. Finish visit
+   starts from what the job already says was done.
 5. **Decide a variation.** Someone with prices prices its lines with `editLine`; on site the crew
    calls `startApproval` (the customer in front of them) and hands over the phone; or the office
    calls `approveVariation` or `declineVariation` with how the customer said so, or
