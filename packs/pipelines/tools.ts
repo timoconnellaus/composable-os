@@ -679,6 +679,10 @@ export async function followStep(
       about: text(pipeline.values.name) ?? "",
       ownerId: text(record.values.owner),
       record: { object: "pipelines.card", id: record.id },
+      subject:
+        text(record.values.aboutObject) && text(record.values.aboutId)
+          ? { object: text(record.values.aboutObject), id: text(record.values.aboutId) }
+          : null,
       enquiry: enquiry && round === 1,
     });
   } else {

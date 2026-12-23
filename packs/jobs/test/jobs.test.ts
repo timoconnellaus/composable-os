@@ -12,7 +12,9 @@ import {
 } from "@composable-os/sdk";
 import { createTestHost, ExtensionToolError } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
+import { addMonths, DUE_SQL } from "../automations.ts";
 import extension from "../index.ts";
+import { SERVICE } from "../tools.ts";
 
 const JOB = "jobs.job";
 const SITE = "jobs.site";
@@ -1274,5 +1276,81 @@ describe("the street address a maps app is given", () => {
     expect(streetLine("Shop 2B, 10 Sample Road")).toBe("10 Sample Road");
     expect(streetLine("Lot 14, Wattle Rise estate")).toBeNull();
     expect(streetLine(null)).toBeNull();
+  });
+});
+
+describe("work that is due again (test host)", () => {
+  const typed = (): Rows => ({
+    [VISIT_TYPE]: [
+      { id: "vt_1", name: "Electrical" },
+      { id: "vt_2", name: "Hot water service", dueAgainMonths: 12 },
+    ],
+  });
+
+  it("adds whole months, on the last day of a short one", () => {
+    expect(addMonths("2026-01-31T03:00:00.000Z", 1)).toBe("2026-02-28T03:00:00.000Z");
+    expect(addMonths("2028-02-29T00:00:00.000Z", 12)).toBe("2029-02-28T00:00:00.000Z");
+    expect(addMonths("2026-12-24T00:00:00.000Z", -12)).toBe("2025-12-24T00:00:00.000Z");
+    expect(addMonths("2026-11-30T00:00:00.000Z", 3)).toBe("2027-02-28T00:00:00.000Z");
+  });
+
+  it("notes a service for each paid job that came due, asking only about types with months", async () => {
+    const { host, calls } = hostWith(typed(), ({ sql }) => ({
+      rows:
+        sql === DUE_SQL
+          ? [{ id: "job_9", customer: "per_1", closed_at: "2025-12-20T02:00:00.000Z" }]
+          : [],
+    }));
+    const run = await host.runAutomation("servicesDue", {});
+    expect(run.error).toBeNull();
+    expect(run.undeclared).toEqual([]);
+    expect(run.value).toEqual({ due: 1, booked: 0 });
+    expect(calls.filter((c) => c.sql === DUE_SQL).map((c) => (c.params as string[])[0])).toEqual([
+      "vt_2",
+    ]);
+    expect(rowsOf(host, SERVICE)).toEqual([
+      expect.objectContaining({
+        title: "Hot water service due",
+        customer: "per_1",
+        workType: "vt_2",
+        job: "job_9",
+        dueOn: "2026-12-20",
+      }),
+    ]);
+  });
+
+  it("a visit booked marks that customer's services booked, and one marked already is no fault", async () => {
+    const due = { [SERVICE]: [{ id: "srv_1", state: "due", customer: "per_1" }] };
+    const seed: Rows = {
+      [JOB]: [{ id: "job_2", title: "Service", customer: "per_1" }],
+      [VISIT]: [{ id: "vis_1", job: "job_2" }],
+      ...due,
+    };
+    const { host, calls } = hostWith(seed, () => ({ rows: [{ id: "srv_1" }] }));
+    const event = { record: { object: VISIT, id: "vis_1" } };
+    const run = await host.runAutomation("serviceBooked", event);
+    expect(run.error).toBeNull();
+    expect(run.undeclared).toEqual([]);
+    expect(run.value).toEqual({ booked: 1 });
+    expect(calls[0]?.params).toEqual(["per_1"]);
+    expect(rowOf(host, SERVICE, "srv_1").state).toBe("booked");
+
+    const raced = hostWith(seed, () => ({ rows: [{ id: "srv_1" }] }), {
+      "record.update": () => {
+        throw new ExtensionToolError("conflict", "Moved meanwhile", {});
+      },
+    });
+    const again = await raced.host.runAutomation("serviceBooked", event);
+    expect(again.error).toBeNull();
+    expect(again.value).toEqual({ booked: 0 });
+  });
+
+  it("a service says what is due in its own words, and nobody writes them by hand", () => {
+    const { journeySignals, messageBlanks, objects } = hostWith().host.manifest;
+    expect(journeySignals?.serviceDue).toMatchObject({ object: "service", says: "title" });
+    expect(messageBlanks?.service?.blanks.type?.field).toBe("workType.name");
+    for (const field of ["title", "customer", "workType", "job", "dueOn"]) {
+      expect(objects.service?.fields[field]?.readOnly, field).toBe(true);
+    }
   });
 });

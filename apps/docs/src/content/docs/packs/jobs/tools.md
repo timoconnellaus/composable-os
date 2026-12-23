@@ -1682,6 +1682,24 @@ What is owed and not yet billed, as a CSV file for the accounting system: one ro
 | Trigger | fieldChanged on jobs.job, field acceptedAt |
 | Steps | `move` Move the job to its Accepted stage |
 
+### servicesDue
+
+**Note the work that is due again.** Every morning, for each type of work with months set in Due again after, notes the customers whose last one was paid that long ago and who have none booked since. A board can move them and send their reminder.
+
+|  |  |
+| --- | --- |
+| Trigger | schedule, 0 8 * * * |
+| Steps | `booked` Mark the ones booked since; `due` Note the ones that have come due |
+
+### serviceBooked
+
+**Mark work that was due as booked.** When a visit is booked for a customer whose work was due again, marks that work booked, so their card moves on and no more reminders go.
+
+|  |  |
+| --- | --- |
+| Trigger | record on jobs.visit (created) |
+| Steps | `booked` Mark the customer's service booked |
+
 ## Core operations it may call
 
 The operations its code may call through `ctx.ops`, as its manifest asks for them.

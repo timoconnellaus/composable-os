@@ -61,6 +61,7 @@ export const PHOTO = "jobs.photo";
 export const VARIATION = "jobs.variation";
 export const PRICE = "jobs.price";
 export const ORDER = "jobs.order";
+export const SERVICE = "jobs.service";
 export const CREW_TEAM = "jobs.crewteam";
 export const CREW_MEMBER = "jobs.crewmember";
 export const RATE = "jobs.rate";

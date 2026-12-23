@@ -331,12 +331,27 @@ to use them, and copy neither from a gym branch.
 
 What `products/tradies/product.ts` must say, in the private repository:
 
-- Packs: Jobs and Rostering. The theme is `Tradies`.
+- Packs: Jobs, Rostering and Pipelines. The theme is `Tradies`.
 - The Build link and Ask AI are off. Today stays.
 - Jobs settings holds Jobs' settings page and Saved messages; the price list is on that page.
 - With work ordered by other businesses on, the menu shows Work orders and Customer jobs; with it
   off, one list called Jobs. The tab under People is named for the kinds the business has.
 - Team shows Hours (`rostering/hours`), not Roster (`rostering/home` is left out).
+- The boards are set-up records, made with `x.pipelines.moveSave` and `x.pipelines.pipelineSave`:
+  - **Quotes**, a card for each record (`oneCardFor: "record"`). Steps: Quote sent (moved by
+    `quote.sent`; quiet after 3 days), Followed up (5 days), Wants changes. Endings: Accepted (won,
+    `quote.accepted`), Declined (lost, `quote.declined` and `quote.withdrawn`).
+  - **Past customers**, a card for each person. Steps: Job done, whose move counts `invoice.paid`
+    and `jobs.serviceDue`, so a customer with no card starts one when a service comes due; Service
+    due, whose own move counts `jobs.serviceDue`. Ending: Booked again (won, `jobs.serviceBooked`).
+  - The words: a person is a "customer", offers are "marketing", the answers are Yes and No, and
+    the question asks about texts.
+- The reminder is a text at once on Service due, marked as marketing, so only a customer who said
+  yes gets it. A person saves it (setup cannot, ADR 1370), and it names the work with a detail:
+  "Hi {first name}, your next service is due: {type of service}." The detail is the type of work's
+  name as the business wrote it, so it reads best after a colon.
+- Each type of work that comes round again has its months in Due again after (`dueAgainMonths` on
+  the visit type).
 
 Where the menu depends on a business's settings (the last two), the pack's screen decides from the
 settings it reads; a product definition is not stored per business (ADR 1000).
@@ -507,12 +522,18 @@ What follows was written before the order changed and still holds.
   covers each person's first minutes on site, by the business's number. `draftLabour` leaves
   them out at each person's own rate, and the call-out line says "Includes the first half hour
   for each tradie" (ADR 1383, amended).
-- **The CRM is the shared CRM pack**, not on `main` yet. When it is, the Tradies product sets up
-  its boards, words and templates as the gym does; nothing here builds a second one. The owner's
+- **The CRM is the shared CRM pack** (Pipelines). The Tradies product sets up its boards, words
+  and templates as the gym does; nothing here builds a second one. The owner's
   defaults: a card for each quote; service reminders only to people who said yes; no marketing
   question on the page where a customer accepts a quote; no review request yet. The marketing
   question is a Yes and a No button, neither chosen, from the shared part the gym's enquiry form
   uses; never a tick box.
+- **When a service is due** (step 18): the type's months after the job was paid. Nothing comes due
+  while the customer has another open job of that type at that place, or a later paid one. The first
+  run looks back 31 days, so filling in the months does not text years of customers at once. A
+  visit booked on a new job of that type marks the service booked.
+- **One reminder at a time for a customer:** a second service coming due while their card is
+  already on Service due sends no second text.
 - **For the owner to see as a mock-up:** one bar across the days of a job booked for whole days,
   on the week by crew. Nothing draws it yet; the week says "All day · day 2 of 5" on each day.
 - **A platform change sits on this branch and belongs on `main`:** a screen names the other
@@ -589,4 +610,4 @@ Written for each step when it is started, in its Status bullet's words and its t
 
 - **Step 17** — not built — needs: step 1, step 8, one-screen setup on main — Setting a business up
 
-- **Step 18** — in progress — branch `tradies/crm-job-page` — The CRM. Built: a card for each quote and the general board, sheet and set-up (stage 103 steps 13 and 14); a customer's yes accepting the job (step 5); and the job's own page (`packs/jobs/blocks/jobs-job`): **Quote** (the lines, the total and its dates, Send quote, then Book a visit once it is accepted) and **Pipelines** (where the quote's card stands, who looks after it, Open card), both above the job's details (`record.order`, ADR 1000 as noted 2026-12-24). The Pipelines section is listed only where that pack is installed. A screen's write now reads the other open screens again, so the card shows as the quote goes. `apps/app/e2e/jobs-quote.spec.ts` walks it from the job to the customer's yes. Not built: service reminders for past customers, and marketing's Yes or No on the booking form shown on the job
+- **Step 18** — in progress — branch `tradies/service-reminders` — The CRM. Built: a card for each quote and the general board, sheet and set-up (stage 103 steps 13 and 14); a customer's yes accepting the job (step 5); and the job's own page (`packs/jobs/blocks/jobs-job`): **Quote** (the lines, the total and its dates, Send quote, then Book a visit once it is accepted) and **Pipelines** (where the quote's card stands, who looks after it, Open card), both above the job's details (`record.order`, ADR 1000 as noted 2026-12-24). The Pipelines section is listed only where that pack is installed. A screen's write now reads the other open screens again, so the card shows as the quote goes. `apps/app/e2e/jobs-quote.spec.ts` walks it from the job to the customer's yes. Service reminders: each morning Jobs notes the work that is due again (`jobs.service`, a type of work's Due again after), which moves or starts the customer's card on a board and sends the step's text, naming the work, to those who said yes; Follow-ups says why the others got none (ADRs 1370 and 1471 as amended 2026-12-24, migration 2050, `apps/runner/test/jobs-service-reminders.test.ts`). Not built: marketing's Yes or No on the booking form shown on the job

@@ -14,4 +14,7 @@ This pack sends no routine mail.
 
 ## Journey signals
 
-This pack declares no journey signals.
+| Signal | Label | Object | State |
+| --- | --- | --- | --- |
+| `serviceDue` | Service due | `service` |   |
+| `serviceBooked` | Service booked | `service` |   |

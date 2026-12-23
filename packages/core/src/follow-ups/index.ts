@@ -22,10 +22,18 @@ import { TEXT_MAX_SEGMENTS, textSegments, wrapText } from "@composable-os/sdk";
 import { type ExpressionBuilder, type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { offersChoice, offersYesCounts } from "../contact/offers.ts";
+import { ConflictError, NotFoundError } from "../errors.ts";
 import { newId } from "../ids.ts";
 import type { IntegrationRuntime } from "../integrations/runtime.ts";
 import { invokeByName } from "../invoke.ts";
 import { loadRoutineMailSettings } from "../routine-mail/index.ts";
+import {
+  declaredBlankKeys,
+  fillTextBlanks,
+  mayHoldBlanks,
+  type TextBlank,
+  textBlanks,
+} from "../texts/blanks.ts";
 import { TEXT_BODY_MAX } from "../texts/history.ts";
 import {
   deliverText,
@@ -36,6 +44,7 @@ import {
 } from "../texts/send.ts";
 import { SYSTEM_USER } from "../users.ts";
 import { hasLiveGuardian } from "../visibility/guardians.ts";
+import { orgReader } from "../visibility/index.ts";
 
 type Db = Kysely<CoreDatabase>;
 
@@ -206,6 +215,11 @@ export interface FollowUpStart {
   ownerId?: string | null | undefined;
   record?: { object: string; id: string } | null | undefined;
   /**
+   * The record the words are about (a service come due): the blanks its pack declares are filled
+   * from it when a follow-up is due (ADR 1471), and only when it is the person's own.
+   */
+  subject?: { object: string; id: string } | null | undefined;
+  /**
    * The person made this enquiry themselves (a form they sent, a new person staff added as an
    * enquiry). Only then may the step's first text go without a yes. A card staff added for
    * someone on file, one made by another pack's event and one that came back are not.
@@ -368,6 +382,8 @@ export async function startFollowUps(
         about: input.about?.slice(0, 200) ?? null,
         record_object: input.record?.object ?? null,
         record_id: input.record?.id ?? null,
+        subject_object: input.subject?.object ?? null,
+        subject_id: input.subject?.id ?? null,
         // No yes is needed by the text that answers the enquiry, nor by any text of a step a
         // person marked as about the person's own matter.
         answers: item.id === answering || !plan.marketing ? 1 : 0,
@@ -533,8 +549,13 @@ type Row = {
   about: string | null;
   record_object: string | null;
   record_id: string | null;
+  subject_object: string | null;
+  subject_id: string | null;
   answers: number;
 };
+
+const subjectOf = (row: Row) =>
+  row.subject_object && row.subject_id ? { object: row.subject_object, id: row.subject_id } : null;
 
 export type FollowUpDecision =
   | {
@@ -561,6 +582,35 @@ async function ownerName(db: Db, userId: string | null): Promise<string | null> 
 }
 
 /**
+ * A follow-up's words with the blanks of the record they are about filled (ADR 1471), read by the
+ * host as itself: nobody is at the keyboard, and only the fields a shipped pack declared, of a
+ * record of this person's, go in. `missing` is the first blank with nothing to put in it.
+ */
+async function fillSubjectBlanks(
+  db: Db,
+  personId: string,
+  words: string,
+  subject: { object: string; id: string } | null,
+): Promise<{ words: string; missing: { key: string; why: string } | null }> {
+  if (!mayHoldBlanks(words)) return { words, missing: null };
+  const declared = await declaredBlankKeys(db);
+  const unfilled = fillTextBlanks(words, [], declared);
+  // Only the host's own details, or braces that are no blank: nothing to read a record for.
+  if (!unfilled.missing.length) return { words, missing: null };
+  let blanks: TextBlank[] = [];
+  if (subject) {
+    try {
+      blanks = await textBlanks(orgReader(db), personId, subject);
+    } catch (error) {
+      // Deleted since, or another person's: there is nothing to take the words from.
+      if (!(error instanceof NotFoundError || error instanceof ConflictError)) throw error;
+    }
+  }
+  const filled = fillTextBlanks(words, blanks, declared);
+  return { words: filled.words, missing: filled.missing[0] ?? null };
+}
+
+/**
  * Whether one follow-up text may go to its person now, and as what words. The one decision for a
  * text nobody pressed Send on: a campaign's text asks it too (`purpose: "news_and_offers"`).
  */
@@ -576,6 +626,8 @@ export async function followUpDecision(
      * still never goes to a person who said no or to a child.
      */
     offer?: boolean;
+    /** The record the words are about, whose blanks go in them. */
+    subject?: { object: string; id: string } | null;
   },
   now: string,
   settings?: FollowUpSettings,
@@ -598,7 +650,15 @@ export async function followUpDecision(
     };
   }
   const values = await textDetailValues(db, text.personId, await ownerName(db, text.ownerId));
-  const filled = fillText(text.words, { ...values, "business name": business });
+  const blanks = await fillSubjectBlanks(db, text.personId, text.words, text.subject ?? null);
+  if (blanks.missing) {
+    return {
+      send: false,
+      reason: "missing_detail",
+      detail: `nothing to put in {${blanks.missing.key}}: ${blanks.missing.why}`,
+    };
+  }
+  const filled = fillText(blanks.words, { ...values, "business name": business });
   if (filled.missing.length) {
     return {
       send: false,
@@ -890,6 +950,7 @@ async function asked(db: Db, row: Row) {
     answers,
     ownerId: row.owner_id,
     offer: answers && (await loadFollowUpPlan(db, row.plan_key)).marketing,
+    subject: subjectOf(row),
   };
 }
 
@@ -905,6 +966,8 @@ const ROW = [
   "about",
   "record_object",
   "record_id",
+  "subject_object",
+  "subject_id",
   "answers",
 ] as const;
 
@@ -935,7 +998,9 @@ export async function runFollowUpsDue(
   for (const row of due) {
     if (row.kind === "task") {
       const values = await textDetailValues(db, row.person_id, null);
-      const title = fillText(row.words, values).text || row.words;
+      // A task is for staff: a blank with nothing in it stays as written, and the task is made.
+      const { words } = await fillSubjectBlanks(db, row.person_id, row.words, subjectOf(row));
+      const title = fillText(words, values).text || row.words;
       const taskId = await makeTask(deps.db, {
         title,
         assigneeId: row.assignee_id ?? row.owner_id,

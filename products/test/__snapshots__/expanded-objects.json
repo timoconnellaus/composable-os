@@ -8096,6 +8096,14 @@
         ],
         "type": "select"
       },
+      "dueAgainMonths": {
+        "description": "For work a customer needs again (a yearly service): how long after the job is paid the next one is due. Empty: never.",
+        "label": "Due again after (months)",
+        "max": 120,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
       "doneBy": {
         "description": "Who does it, where it takes a licence or a ticket (Gasfitter). Words only: who is qualified for a visit type is kept with the roster.",
         "label": "Done by",
@@ -9351,6 +9359,98 @@
         "job"
       ],
       "suffix": "work order"
+    },
+    "titleField": "title",
+    "unique": [
+      {
+        "fields": [
+          "job"
+        ]
+      }
+    ]
+  },
+  "jobs.service": {
+    "description": "Work a customer had done that is due again (a yearly hot water service), counted from the job it was last done on. Booked once they have a new job of that type.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "readOnly": true,
+        "type": "text"
+      },
+      "customer": {
+        "label": "Customer",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "workType": {
+        "label": "Type of work",
+        "readOnly": true,
+        "to": "jobs.visittype",
+        "type": "relation"
+      },
+      "job": {
+        "label": "Last job",
+        "readOnly": true,
+        "to": "jobs.job",
+        "type": "relation"
+      },
+      "dueOn": {
+        "label": "Due",
+        "readOnly": true,
+        "type": "date"
+      },
+      "state": {
+        "default": "due",
+        "label": "State",
+        "options": [
+          {
+            "color": "orange",
+            "label": "Due",
+            "value": "due"
+          },
+          {
+            "color": "green",
+            "label": "Booked",
+            "value": "booked"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "calendar-sync",
+    "indexes": [
+      [
+        "customer",
+        "state"
+      ],
+      [
+        "state"
+      ]
+    ],
+    "label": "Service due",
+    "navigation": "none",
+    "plural": "Services due",
+    "states": {
+      "create": {
+        "requires": [
+          "customer",
+          "workType",
+          "job"
+        ]
+      },
+      "field": "state",
+      "initial": "due",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "final": true,
+          "from": "due",
+          "to": "booked"
+        }
+      ]
     },
     "titleField": "title",
     "unique": [

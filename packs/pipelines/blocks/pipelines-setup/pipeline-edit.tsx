@@ -44,6 +44,7 @@ type Hooks = Pick<
   PipelinesHooks,
   | "useStaff"
   | "useMoves"
+  | "useSignals"
   | "useSavePipeline"
   | "useRemoveStep"
   | "useFollowUpPlan"
@@ -416,6 +417,7 @@ export function PipelineEdit({
 }) {
   const staff = pipelines.useStaff();
   const moves = pipelines.useMoves();
+  const signals = pipelines.useSignals();
   const save = pipelines.useSavePipeline();
   const removeStep = pipelines.useRemoveStep();
   // A template's steps whose texts it suggests are not offers: a person says so, or they are.
@@ -591,6 +593,8 @@ export function PipelineEdit({
             words={words}
             perRecord={draft.oneCardFor === "record"}
             steps={draft.steps}
+            signals={signals.data?.items ?? []}
+            moves={moves.data?.items ?? []}
             ends={draft.ends.map((e) => e.name.trim()).filter(Boolean)}
             staff={users}
             drafts={draft.plans}

@@ -112,6 +112,7 @@ function objectSignals(manifest: ExtensionManifest, local: string): { signals?: 
       ...(signal.counted ? { counted: true } : {}),
       ...(signal.leaves ? { leaves: [...signal.leaves] } : {}),
       ...(signal.day ? { day: signal.day } : {}),
+      ...(signal.says ? { says: signal.says } : {}),
     }));
   return signals.length ? { signals } : {};
 }

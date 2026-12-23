@@ -10,7 +10,8 @@
 // business's (`pipelines.move`) that lists the signals counting as it. When one happens to a
 // person, their open card on that pipeline goes forward to the next step that names it, never
 // back. A person with no card there gets one only when the pipeline's first step names it, and a
-// card that ended comes back only to that first step. A pipeline may instead have a card for each
+// card that ended comes back only that way. They start on the first step, or on a later one that
+// waits for the same signal by a move of its own. A pipeline may instead have a card for each
 // record (each quote): then what happens by that record moves its own card and no other.
 import { type AutomationEvent, defineAutomation, type ExtensionContext } from "@composable-os/sdk";
 import {
@@ -91,8 +92,14 @@ export async function advance(
       if (restart) {
         target = steps.find((s) => s.type === "open" && waits(s)) ?? null;
       } else if (card?.values.status !== "open") {
-        // No card, or one that ended: only the pipeline's first step takes them.
-        if (first?.type === "open" && waits(first)) target = first;
+        // No card, or one that ended: only a signal the pipeline's first step waits for takes
+        // them in. Where a later step waits for the same thing by a move of its own (a service
+        // due on a board that starts at a finished job), that step says where they are.
+        if (first?.type === "open" && waits(first)) {
+          target =
+            steps.find((s) => s.type === "open" && s.movesOn !== first.movesOn && waits(s)) ??
+            first;
+        }
       } else {
         const at = steps.findIndex((s) => s.id === text(card?.values.step));
         target = steps.find((s, i) => i > at && waits(s)) ?? null;
@@ -246,7 +253,8 @@ export const signalled = defineAutomation({
       // Read only when a step waits for this signal: most signals move nothing.
       const waits = (await movesList(ctx)).some((move) => move.signals.includes(signal));
       if (!waits) return { moved: [] };
-      const why = await signalWords(ctx, signal);
+      // The record's own words where it has them ("Hot water service due"), else the signal's.
+      const why = text(event.signal?.words) ?? (await signalWords(ctx, signal));
       return { moved: await advance(ctx, personId, signal, why, by ?? null) };
     });
   },

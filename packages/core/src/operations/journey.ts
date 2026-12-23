@@ -21,6 +21,7 @@
 // Staff audience only: nothing here is open to customers or the public.
 
 import { flag, jsonColumn } from "@composable-os/db";
+import { type MessageBlanksManifest, messageBlankKey } from "@composable-os/sdk";
 import { sql } from "kysely";
 import { z } from "zod";
 import { ADJUDICATOR_PRINCIPAL } from "../adjudicator/review.ts";
@@ -1423,6 +1424,12 @@ export const journeySignalsList = defineOperation({
         label: z.string(),
         description: z.string().nullable(),
         pack: z.string().describe("The pack's name, or the platform's records it is about"),
+        blanks: z
+          .array(z.object({ key: z.string(), group: z.string() }))
+          .describe(
+            "What a message about its record may hold besides the host's own details, written " +
+              "{like this} (ADR 1471), each with the heading it is offered under",
+          ),
       }),
     ),
   }),
@@ -1432,7 +1439,7 @@ export const journeySignalsList = defineOperation({
   async handler(_input, ctx) {
     const rows = await ctx.db
       .selectFrom("core_extensions")
-      .select(["id", "manifest"])
+      .select(["id", "source", "manifest"])
       .where("status", "=", "active")
       .orderBy("id")
       .execute();
@@ -1440,14 +1447,24 @@ export const journeySignalsList = defineOperation({
     for (const row of rows) {
       const manifest = jsonColumn(row.manifest) as {
         label?: string | null;
-        journeySignals?: Record<string, { label: string; description?: string }>;
+        journeySignals?: Record<string, { label: string; description?: string; object: string }>;
+        messageBlanks?: MessageBlanksManifest;
+        objects?: Record<string, { label?: string }>;
       } | null;
       for (const [name, signal] of Object.entries(manifest?.journeySignals ?? {})) {
+        // Only a shipped pack's are filled (`declaredBlankKeys`), so only those are offered.
+        const declared =
+          row.source === "shipped" ? manifest?.messageBlanks?.[signal.object] : undefined;
+        const group = declared?.label ?? manifest?.objects?.[signal.object]?.label ?? signal.object;
         items.push({
           id: `${row.id}.${name}`,
           label: signal.label,
           description: signal.description ?? null,
           pack: extensionLabel(manifest?.label),
+          blanks: Object.values(declared?.blanks ?? {}).map((blank) => ({
+            key: messageBlankKey(blank.label),
+            group,
+          })),
         });
       }
     }
@@ -1460,6 +1477,7 @@ export const journeySignalsList = defineOperation({
           label: signal.label,
           description: signal.description ?? null,
           pack: object.plural ?? object.label,
+          blanks: [],
         });
       }
     }

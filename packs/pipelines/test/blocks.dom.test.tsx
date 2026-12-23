@@ -390,7 +390,24 @@ describe("changing a pipeline", () => {
     const removeStep = vi.fn(async (_: unknown) => ({ removed: true, moved: 1 }));
     const pipelines = {
       useStaff: () => answered({ items: [] }),
-      useMoves: () => answered({ items: [] }),
+      useMoves: () =>
+        answered({
+          items: [
+            { id: "mov_due", key: null, name: "when a service is due", signals: ["work.due"] },
+          ],
+        }),
+      useSignals: () =>
+        answered({
+          items: [
+            {
+              id: "work.due",
+              label: "Service due",
+              description: null,
+              pack: "work",
+              blanks: [{ key: "type of service", group: "The service due" }],
+            },
+          ],
+        }),
       useSavePipeline: () => sending(savePipeline as never),
       useRemoveStep: () => sending(removeStep as never),
       useSaveFollowUpPlan: () => sending(savePlan as never),
@@ -467,6 +484,22 @@ describe("changing a pipeline", () => {
     });
     expect(said()).toContain("Saved");
   });
+
+  for (const [step, movesOn] of [
+    ["offers what the record that brings cards to a step can put in its text", "mov_due"],
+    ["offers no other record's details on a step nothing brings cards to", null],
+  ] as const) {
+    it(step, async () => {
+      const { pipelines } = setUp();
+      const steps = PIPELINE.steps.map((s, i) => (i === 0 ? { ...s, movesOn } : s));
+      await mount(edit(pipelines, draftOf({ ...PIPELINE, steps })));
+      await tab("Follow-ups");
+      await press(button("Add follow-up"));
+      await press(labelled("Add a detail"));
+      expect(said()).toContain("First name");
+      expect(said().includes("Type of service")).toBe(movesOn !== null);
+    });
+  }
 
   it("never says a text on a board of records goes without a yes as an enquiry's does", async () => {
     const { pipelines } = setUp();

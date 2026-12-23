@@ -92,6 +92,8 @@ export interface Signal {
   description: string | null;
   /** The pack's name. */
   pack: string;
+  /** What a message about its record may hold, written `{like this}`, and its heading. */
+  blanks: { key: string; group: string }[];
 }
 
 /** A person's answer to offers by text, as the register holds it. */

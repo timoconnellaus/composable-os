@@ -159,6 +159,14 @@ describe("the declaration", () => {
     ).not.toEqual([]);
   });
 
+  it("a signal's own words are one of the record's text fields", () => {
+    const says = (field: string) =>
+      declare({ a: { label: "A", object: "member", person: "person", says: field } });
+    expect(says("title")).toEqual([]);
+    expect(says("person")).toEqual(["journeySignals.a.says"]);
+    expect(says("nope")).toEqual(["journeySignals.a.says"]);
+  });
+
   it("refuses a signal no declared move or create can make (the review of PR #371)", () => {
     // From and to the same state: a move never stays put.
     expect(
@@ -495,6 +503,34 @@ describe("a signal starts automations that wait for one (ADR 1370, amended)", ()
       after: { title: "M", person: null, state: "trial" },
     } as never);
     expect(guest?.signals).toBeUndefined();
+  });
+
+  it("the words of the record go with the signal to what it starts", () => {
+    const changes = [
+      {
+        object: MEMBER,
+        id: "rec_1",
+        action: "updated" as const,
+        diff: {},
+        signals: [{ id: `${ext}.converted`, person: "per_1", words: "Yearly plan" }],
+      },
+    ];
+    const [found] = recordTriggerSource.match(
+      {
+        v: 1,
+        kind: "record",
+        id: "aud_1:0",
+        at: "2026-12-22T00:00:00Z",
+        origin: origin(),
+        changes,
+      },
+      [waiting("a.any")],
+    );
+    expect(found?.signal).toEqual({
+      id: `${ext}.converted`,
+      record: { object: MEMBER, id: "rec_1" },
+      words: "Yearly plan",
+    });
   });
 
   it("matches by signal, with the Person as the trigger record; never a bulk write or an import", () => {

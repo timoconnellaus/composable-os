@@ -1,8 +1,11 @@
-// Jobs' automations (stage 104 step 18, ADR 1850). A customer accepting a job's quote is the host's
+// Jobs' automations (stage 104 step 18, ADR 1850): a job's stage once its quote is accepted, and
+// the work a customer is due to have done again. A customer accepting a job's quote is the host's
 // to record: it marks the job accepted and approves the quoted lines as they accept (`quoted`).
 // What that means for the job's stage is the business's own pipeline, so it is done here, after.
 import { defineAutomation, type ExtensionContext, OpsCallError } from "@composable-os/sdk";
-import { type HostRecord, JOB, num, STAGE, text } from "./tools.ts";
+import { type HostRecord, JOB, num, SERVICE, STAGE, text, VISIT, VISIT_TYPE } from "./tools.ts";
+
+const isConflict = (error: unknown) => error instanceof OpsCallError && error.code === "conflict";
 
 /**
  * Whether the host refused the move because the office moved the job a moment before, or because
@@ -82,4 +85,176 @@ export const quoteAccepted = defineAutomation({
   },
 });
 
-export const jobAutomations = { quoteAccepted };
+// --- Work that is due again ----------------------------------------------------------------------
+
+/** How far back the daily check looks for work that has come due: a late run misses nothing, and
+ * a type of work first given its months does not call back years of customers. */
+const DUE_WINDOW_DAYS = 31;
+/** Services made in one run for one type of work, oldest first; the rest wait for the next day. */
+export const DUE_BATCH = 100;
+
+/** `iso` moved by whole months, on the last day of a month too short for its day. */
+export function addMonths(iso: string, months: number): string {
+  const at = new Date(iso);
+  const day = at.getUTCDate();
+  at.setUTCDate(1);
+  at.setUTCMonth(at.getUTCMonth() + months);
+  const last = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 0)).getUTCDate();
+  at.setUTCDate(Math.min(day, last));
+  return at.toISOString();
+}
+
+/** Whether two jobs may be at the same place: a job with no site yet could be at any. */
+const SAME_PLACE = (a: string, b: string) =>
+  `(${a}.site IS NULL OR ${b}.site IS NULL OR ${a}.site = ${b}.site)`;
+
+/**
+ * Paid jobs of the type `?1` closed from `?2` to `?3`, for a customer with nothing of that type
+ * in hand or since, and no service made for the job already.
+ */
+export const DUE_SQL = `
+SELECT j.id AS id, j.customer AS customer, j.closed_at AS closed_at
+FROM rec_x_jobs_job j
+WHERE j.work_type = ?1 AND j.status = 'won' AND j.customer IS NOT NULL
+  AND j.closed_at >= ?2 AND j.closed_at < ?3
+  AND NOT EXISTS (SELECT 1 FROM rec_x_jobs_service s WHERE s.job = j.id)
+  AND NOT EXISTS (
+    SELECT 1 FROM rec_x_jobs_job n
+    WHERE n.customer = j.customer AND n.work_type = j.work_type AND n.id <> j.id
+      AND ${SAME_PLACE("n", "j")}
+      AND (n.status = 'open' OR (n.status = 'won' AND n.closed_at > j.closed_at)))
+ORDER BY j.closed_at, j.id
+LIMIT ${DUE_BATCH}`;
+
+/** Services still due whose customer has an open job of that type with a visit on it. */
+const BOOKED_SQL = `
+SELECT s.id AS id
+FROM rec_x_jobs_service s
+JOIN rec_x_jobs_job o ON o.id = s.job
+WHERE s.state = 'due' AND EXISTS (
+  SELECT 1 FROM rec_x_jobs_job n
+  JOIN rec_x_jobs_visit v ON v.job = n.id AND v.state NOT IN ('missed', 'cancelled')
+  WHERE n.customer = s.customer AND n.work_type = s.work_type AND n.id <> s.job
+    AND n.status = 'open' AND ${SAME_PLACE("n", "o")}`;
+
+/** Marks booked every service whose work is booked again: one customer's, or everyone's. */
+async function markBooked(ctx: ExtensionContext, customer: string | null): Promise<number> {
+  const { rows } = await ctx.ops.call<{ rows: { id: string }[] }>("query.sql", {
+    sql: `${BOOKED_SQL})${customer ? " AND s.customer = ?1" : ""} ORDER BY s.id LIMIT ${DUE_BATCH}`,
+    params: customer ? [customer] : [],
+    maxRows: DUE_BATCH,
+  });
+  let booked = 0;
+  for (const { id } of rows) {
+    try {
+      await ctx.ops.call("record.update", {
+        object: SERVICE,
+        id,
+        values: { state: "booked" },
+        from: "due",
+      });
+      booked += 1;
+    } catch (error) {
+      // Marked in the same moment by the visit's own run, or the daily one.
+      if (!isConflict(error)) throw error;
+    }
+  }
+  return booked;
+}
+
+export const servicesDue = defineAutomation({
+  label: "Note the work that is due again",
+  description:
+    "Every morning, for each type of work with months set in Due again after, notes the " +
+    "customers whose last one was paid that long ago and who have none booked since. A board " +
+    "can move them and send their reminder.",
+  trigger: { type: "schedule", cron: "0 8 * * *" },
+  steps: [
+    {
+      name: "booked",
+      label: "Mark the ones booked since",
+      reads: [SERVICE, JOB, VISIT],
+      calls: ["query.sql"],
+      writes: [{ object: SERVICE, action: "update" }],
+    },
+    {
+      name: "due",
+      label: "Note the ones that have come due",
+      reads: [VISIT_TYPE, JOB, SERVICE],
+      calls: ["query.sql"],
+      writes: [{ object: SERVICE, action: "create" }],
+    },
+  ],
+  async run(_event, step, ctx) {
+    const booked = await step.do("booked", () => markBooked(ctx, null));
+    return step.do("due", async () => {
+      const types = await ctx.ops.call<{ items: HostRecord[] }>("record.list", {
+        object: VISIT_TYPE,
+        filter: { field: "dueAgainMonths", op: "gte", value: 1 },
+        limit: 100,
+      });
+      const now = new Date();
+      const from = new Date(now.getTime() - DUE_WINDOW_DAYS * 86_400_000).toISOString();
+      let due = 0;
+      for (const type of types.items) {
+        const months = num(type.values.dueAgainMonths) ?? 0;
+        const name = text(type.values.name) ?? type.title;
+        const { rows } = await ctx.ops.call<{
+          rows: { id: string; customer: string; closed_at: string }[];
+        }>("query.sql", {
+          sql: DUE_SQL,
+          params: [type.id, addMonths(from, -months), addMonths(now.toISOString(), -months)],
+          maxRows: DUE_BATCH,
+        });
+        for (const job of rows) {
+          try {
+            await ctx.ops.call("record.create", {
+              object: SERVICE,
+              values: {
+                title: `${name} due`,
+                customer: job.customer,
+                workType: type.id,
+                job: job.id,
+                dueOn: addMonths(new Date(job.closed_at).toISOString(), months).slice(0, 10),
+              },
+            });
+            due += 1;
+          } catch (error) {
+            // One for a job: another run made it.
+            if (!isConflict(error)) throw error;
+          }
+        }
+      }
+      return { due, booked };
+    });
+  },
+});
+
+export const serviceBooked = defineAutomation({
+  label: "Mark work that was due as booked",
+  description:
+    "When a visit is booked for a customer whose work was due again, marks that work booked, " +
+    "so their card moves on and no more reminders go.",
+  trigger: { type: "record", object: VISIT, on: ["created"] },
+  rails: { debounceSeconds: 0 },
+  steps: [
+    {
+      name: "booked",
+      label: "Mark the customer's service booked",
+      reads: [JOB, SERVICE, VISIT],
+      calls: ["query.sql"],
+      writes: [{ object: SERVICE, action: "update" }],
+    },
+  ],
+  async run(event, step, ctx) {
+    const jobId = text(event.record?.data?.job);
+    if (!jobId) return { skipped: "no job" };
+    return step.do("booked", async () => {
+      const job = await ctx.ops.call<HostRecord>("record.get", { object: JOB, id: jobId });
+      const customer = text(job.values.customer);
+      return { booked: customer ? await markBooked(ctx, customer) : 0 };
+    });
+  },
+});
+
+export const jobAutomations = { quoteAccepted, servicesDue, serviceBooked };
