@@ -62,6 +62,7 @@ import {
   enquire,
   exportUnbilled,
   followQuote,
+  importJob,
   JOB,
   jobPrice,
   jobQuote,
@@ -545,6 +546,14 @@ export default defineExtension({
           readOnly: true,
           description: "Set by enquire: the same enquiry sent again finds this job.",
         },
+        importWritten: {
+          type: "longText",
+          label: "Import record",
+          readOnly: true,
+          description:
+            "Set by importJob: what an import last wrote on a job it brought in from another " +
+            "system, so its next run changes the job only while it is still as it left it.",
+        },
       },
       order: [
         "title",
@@ -572,6 +581,7 @@ export default defineExtension({
         "signedOffAt",
         "invoicedAt",
         "requestKey",
+        "importWritten",
       ],
       unique: [{ fields: ["requestKey"] }],
       timelineLinks: ["organisation"],
@@ -1538,6 +1548,7 @@ export default defineExtension({
   settings: { ...setup.settings, ...SETTINGS },
   tools: {
     enquire,
+    importJob,
     jobSummary,
     recordAcceptance,
     bookVisit,
