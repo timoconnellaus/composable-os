@@ -94,10 +94,10 @@ because each customer has its own secrets and its own database schema.
 
 Spec agreed (2026-12-23).
 
-- **Step 1** — built — PR #PENDING — The registry: a product's domains and their rules.
+- **Step 1** — built — PR #1094 — The registry: a product's domains and their rules.
 
-- **Step 2** — built — PR #PENDING — `cos`: the setting, the addresses, sharing and moving.
+- **Step 2** — built — PR #1094 — `cos`: the setting, the addresses, sharing and moving.
 
-- **Step 3** — built — PR #PENDING — Crossover tests under one product domain.
+- **Step 3** — built — PR #1094 — Crossover tests under one product domain.
 
-- **Step 4** — built — PR #PENDING — Docs and the runbook.
+- **Step 4** — built — PR #1094 — Docs and the runbook.
