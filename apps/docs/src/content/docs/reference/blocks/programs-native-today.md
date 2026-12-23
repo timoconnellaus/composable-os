@@ -4,7 +4,7 @@ description: "A member's training, for the mobile app (stage 41; its look stage 
 editUrl: false
 ---
 
-A member's training, for the mobile app (stage 41; its look stage 96 step 10): today's session said large (pressing it opens it, the app's navigation, `onOpen`), the rest of today's, the sessions still to come this week, and the way to their history and progress. The view is written by hand from the agreed mock-up (training-view.tsx; ADR 1770); this file holds its data: the host's reads (x.programs.today, the member's sessions through the seam, and x.programs.progress), nothing worked out here that the host decides. Sets logged in a session and not saved yet (no connection in the gym) are sent again when the app comes back or goes to the background (`useUnsavedSets`).
+A member's training, for the mobile app (stage 41; its look stage 96 step 10): today's session said large (pressing it opens it, the app's navigation, `onOpen`), the rest of today's, the sessions still to come this week, and the way to their history and progress. A session done or skipped is never the one said large: it is a row that says so, and still opens. The view is written by hand from the agreed mock-up (training-view.tsx; ADR 1770); this file holds its data: the host's reads (x.programs.today, the member's sessions through the seam, and x.programs.progress), nothing worked out here that the host decides. Sets logged in a session and not saved yet (no connection in the gym) are sent again when the app comes back or goes to the background (`useUnsavedSets`).
 
 <img class="cos-screen cos-screen-native" src="/screens/programs-native-today.png" alt="programs-native-today, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
