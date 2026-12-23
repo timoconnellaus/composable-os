@@ -1,6 +1,7 @@
 // A member's training, for the mobile app (stage 41; its look stage 96 step 10): today's session
 // said large (pressing it opens it, the app's navigation, `onOpen`), the rest of today's, the
-// sessions still to come this week, and the way to their history and progress. The view is
+// sessions still to come this week, and the way to their history and progress. A session done or
+// skipped is never the one said large: it is a row that says so, and still opens. The view is
 // written by hand from the agreed mock-up (training-view.tsx; ADR 1770); this file holds
 // its data: the host's reads (x.programs.today, the member's sessions through the seam, and
 // x.programs.progress), nothing worked out here that the host decides. Sets logged in a session
@@ -32,6 +33,10 @@ type Hooks = Pick<
   Partial<Pick<ProgramsHooks, "useStartsMine" | "useKeyDateSet">>;
 type StartHooks = Pick<ProgramsHooks, "useStartsMine" | "useKeyDateSet">;
 
+/** What a session's row says of it: done, skipped, or nothing while it is still to do. */
+const statusOf = (state: string | null) =>
+  state === "done" ? t("gym.training.done") : state === "skipped" ? t("gym.programs.skipped") : "";
+
 /** The view's props from the host's answers. */
 export function trainingProps(
   {
@@ -57,9 +62,8 @@ export function trainingProps(
   },
 ): TrainingViewProps {
   const sessions = today?.sessions ?? [];
-  // The one to do: the first not done yet, else the first.
-  const main: PlannedSession | undefined =
-    sessions.find((s) => s.state !== "done" && s.state !== "skipped") ?? sessions[0];
+  // The one to do: the first not done or skipped; none once they all are.
+  const main: PlannedSession | undefined = sessions.find((s) => !statusOf(s.state));
   const coming = (week ?? [])
     .filter((s) => s.date !== null && s.date > day)
     .sort((a, b) => String(a.date).localeCompare(String(b.date)));
@@ -81,7 +85,7 @@ export function trainingProps(
     })
     .slice(0, 3);
   return {
-    empty: !main && coming.length === 0,
+    empty: sessions.length === 0 && coming.length === 0,
     kicker: main
       ? ["Today", main.week !== null ? `week ${main.week}` : null].filter(Boolean).join(" · ")
       : "",
@@ -92,6 +96,7 @@ export function trainingProps(
           .filter(Boolean)
           .join(" · ")
       : "",
+    hasHero: Boolean(main),
     nativeHeroPress: main ? () => onOpen(main) : undefined,
     tiles: tally
       ? [
@@ -128,7 +133,7 @@ export function trainingProps(
         id: s.id,
         title: s.name ?? "Session",
         detail: [sessionNumberLine(s), s.programTitle, s.focus].filter(Boolean).join(" · "),
-        status: s.state === "done" ? "Done" : s.state === "skipped" ? "Skipped" : "",
+        status: statusOf(s.state),
         onPress: () => onOpen(s),
       })),
     itemRows2: coming.map((s, i) => ({
@@ -137,6 +142,7 @@ export function trainingProps(
         .filter(Boolean)
         .join(" · "),
       detail: [plural(s.setsPlanned, "set"), s.focus].filter(Boolean).join(" · "),
+      status: statusOf(s.state),
       divider: i > 0,
       onPress: () => onOpen(s),
     })),

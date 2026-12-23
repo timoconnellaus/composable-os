@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   listRead,
   lowerToday,
+  mobilityToday,
   progress,
   sessionGet,
   today,
@@ -108,6 +109,9 @@ describe("the Training tab", () => {
   it("opens the session, the history and the progress over the tabs, and back returns to today", async () => {
     await open();
     expect(tabsShown()).toBe(true);
+    // One of today's is done and one is not: the one that is not is said large.
+    expect(el.textContent).toContain("Today · week");
+    expect(el.textContent).toContain("Also today");
     for (const words of [lowerToday.name, "History", "Progress"]) {
       await press(words);
       expect(tabsShown(), words).toBe(false);
@@ -116,6 +120,43 @@ describe("the Training tab", () => {
     }
     // On today's session the phone answers it: out of the app.
     expect(await back()).toBe(false);
+  });
+
+  it("a finished session is a row that says Done, not the one to do", async () => {
+    // Nothing left to do: nothing is offered, and each row says how it went.
+    const states: Record<string, string> = {
+      [mobilityToday.id]: "skipped",
+      [lowerToday.id]: "done",
+    };
+    await open({
+      "x.programs.today": {
+        ...today,
+        sessions: today.sessions.map((s) => ({ ...s, state: states[s.id] ?? s.state })),
+      },
+    });
+    expect(el.textContent).not.toContain("Today · week");
+    expect(el.textContent).not.toContain("Also today");
+    const row = (words: string) =>
+      [...el.querySelectorAll("rn-pressable")].find((node) => node.textContent?.includes(words))
+        ?.textContent;
+    expect(row(lowerToday.name)).toMatch(/Done$/);
+    expect(row(mobilityToday.name)).toMatch(/Skipped$/);
+    // It still opens, to be looked at.
+    await press(lowerToday.name);
+    expect(tabsShown()).toBe(false);
+  });
+
+  it("with only a finished session this week, their numbers and history are still there", async () => {
+    await open({
+      "x.programs.today": {
+        ...today,
+        sessions: today.sessions.map((s) => ({ ...s, state: "done" })),
+      },
+      "my.list": { items: [], nextCursor: null },
+    });
+    expect(el.textContent).not.toContain("No sessions this week");
+    expect(el.textContent).toContain("Done");
+    expect(el.textContent).toContain("History");
   });
 
   it("a session that did not load still has a way back", async () => {
