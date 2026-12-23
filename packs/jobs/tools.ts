@@ -2179,13 +2179,17 @@ export const moveMyVisit = defineTool({
     } catch (error) {
       if (!(error instanceof OpsCallError) || error.code !== "conflict") throw error;
       const details = (error.details ?? {}) as { reason?: unknown; rule?: unknown };
-      if (details.reason === "not_in_position") {
+      if (details.reason === "not_in_position" || details.reason === "moved_meanwhile") {
         throw new OpsCallError("conflict", "Only a visit that has not started can be moved", {
           rule: "visit_not_booked",
         });
       }
       // Someone was booked elsewhere since the check: said without who, or what they are on.
-      throw notOffered("That time does not work for everyone on the visit");
+      if (details.rule === "double_booked") {
+        throw notOffered("That time does not work for everyone on the visit");
+      }
+      // Anything else the host holds: refused plainly, its details kept from the phone.
+      throw new OpsCallError("conflict", "The office moves this visit", { rule: "move_refused" });
     }
     return {
       visitId: moved.id,
