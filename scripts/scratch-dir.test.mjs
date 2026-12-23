@@ -2,17 +2,16 @@
 // interrupted, or killed while it waits on another program.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { after, test } from "node:test";
+import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
+import { scratchDir } from "./scratch-dir.mjs";
 
 const helper = new URL("./scratch-dir.mjs", import.meta.url).href;
 
 /** Where the programs the scripts start say how far they are: outside the folders under test. */
-const marks = mkdtempSync(join(tmpdir(), "scratch-dir-test-"));
-after(() => rmSync(marks, { recursive: true, force: true }));
+const marks = scratchDir("marks-");
 
 /** Waits, ten seconds at most, for what is asked. */
 async function until(what) {
@@ -93,7 +92,8 @@ test("a program that outlives a killed script and writes again leaves no folder"
   const program = [
     `touch "${started}"`,
     'while [ -e "$0" ]; do sleep 0.05; done',
-    `mkdir -p "$0/late" && touch "${wrote}"`,
+    'until mkdir -p "$0/late" 2>/dev/null; do sleep 0.05; done',
+    `touch "${wrote}"`,
   ].join("; ");
   const end = await run(
     `execFileSync("sh", ["-c", ${JSON.stringify(program)}, dirs[0]])`,
