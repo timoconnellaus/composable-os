@@ -5,7 +5,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   listRead,
   lowerToday,
@@ -31,6 +31,8 @@ let el: HTMLElement;
 let root: Root;
 beforeEach(() => {
   Platform.OS = "android";
+  // Noon at the gym on a Wednesday: the week is Monday 2 to Sunday 8 March.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-04T01:00:00Z") });
   el = document.createElement("div");
   document.body.append(el);
   root = createRoot(el);
@@ -38,6 +40,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   Platform.OS = "web";
+  vi.useRealTimers();
   el.remove();
 });
 
@@ -146,17 +149,65 @@ describe("the Training tab", () => {
     expect(tabsShown()).toBe(false);
   });
 
-  it("with only a finished session this week, their numbers and history are still there", async () => {
+  /** The member's sessions as the host lists them, on these dates. */
+  const listed = (...sessions: { id: string; name: string; date: string; state: string }[]) => ({
+    items: sessions.map(({ id, ...values }) => ({
+      object: "x.programs.session",
+      id,
+      title: values.name,
+      values,
+    })),
+    nextCursor: null,
+  });
+
+  it("a week whose sessions are all finished keeps the numbers and the history", async () => {
+    // Today's own is done, then only Monday's was.
+    for (const answers of [
+      {
+        "x.programs.today": {
+          ...today,
+          sessions: today.sessions.map((s) => ({ ...s, state: "done" })),
+        },
+        "my.list": listed(),
+      },
+      {
+        "x.programs.today": { ...today, sessions: [] },
+        "my.list": listed({ id: "ses_mon", name: "Monday", date: "2026-03-02", state: "done" }),
+      },
+    ]) {
+      act(() => root.unmount());
+      root = createRoot(el);
+      await open(answers);
+      expect(el.textContent).not.toContain("No sessions this week");
+      expect(el.textContent).toContain("History");
+    }
+  });
+
+  it("a session done before its suggested day is listed once, under today", async () => {
     await open({
       "x.programs.today": {
         ...today,
         sessions: today.sessions.map((s) => ({ ...s, state: "done" })),
       },
-      "my.list": { items: [], nextCursor: null },
+      "my.list": listed(
+        { id: lowerToday.id, name: lowerToday.name ?? "", date: "2026-03-06", state: "done" },
+        { id: "ses_sat", name: "Saturday's", date: "2026-03-07", state: "done" },
+      ),
     });
-    expect(el.textContent).not.toContain("No sessions this week");
-    expect(el.textContent).toContain("Done");
-    expect(el.textContent).toContain("History");
+    expect((el.textContent ?? "").split(lowerToday.name ?? "").length - 1).toBe(1);
+    // One later in the week that is done says so too.
+    const later = [...el.querySelectorAll("rn-pressable")].find((node) =>
+      node.textContent?.includes("Saturday's"),
+    );
+    expect(later?.textContent).toMatch(/Done$/);
+  });
+
+  it("no sessions at all this week says so", async () => {
+    await open({
+      "x.programs.today": { ...today, sessions: [] },
+      "my.list": listed({ id: "ses_old", name: "Old", date: "2026-02-27", state: "done" }),
+    });
+    expect(el.textContent).toContain("No sessions this week");
   });
 
   it("a session that did not load still has a way back", async () => {

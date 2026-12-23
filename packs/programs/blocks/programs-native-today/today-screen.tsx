@@ -64,8 +64,9 @@ export function trainingProps(
   const sessions = today?.sessions ?? [];
   // The one to do: the first not done or skipped; none once they all are.
   const main: PlannedSession | undefined = sessions.find((s) => !statusOf(s.state));
+  // An online program's session can be today's before its suggested day: listed once, under today.
   const coming = (week ?? [])
-    .filter((s) => s.date !== null && s.date > day)
+    .filter((s) => s.date !== null && s.date > day && !sessions.some((o) => o.id === s.id))
     .sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const done = (progress?.assignments ?? []).reduce((sum, a) => sum + a.done, 0);
   const tally = progress?.tally;
@@ -85,7 +86,9 @@ export function trainingProps(
     })
     .slice(0, 3);
   return {
-    empty: sessions.length === 0 && coming.length === 0,
+    // A week whose sessions are behind them still has their numbers and history.
+    empty:
+      sessions.length === 0 && !(week ?? []).some((s) => s.date !== null && s.date >= weekOf(day)),
     kicker: main
       ? ["Today", main.week !== null ? `week ${main.week}` : null].filter(Boolean).join(" · ")
       : "",
