@@ -185,7 +185,11 @@ export function ChromeShell({ chrome, children }: { chrome: Chrome; children: Re
         ) : undefined
       }
       page={
-        <div className="flex min-h-0 w-full flex-1 flex-col self-stretch overflow-hidden">
+        // data-shell-page: design/tools/screens-check.mjs tells the shell's faults from the page's by it.
+        <div
+          data-shell-page
+          className="flex min-h-0 w-full flex-1 flex-col self-stretch overflow-hidden"
+        >
           {children}
         </div>
       }

@@ -12,9 +12,10 @@
 // A screen's code draws its page alone; a staff screen's shell (the top bar, slices, sidebar and
 // tabs are the app's) is drawn around it from the shell's own parts, as the entry says.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative } from "node:path";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 import { openScreens, ROOT } from "./harness.mjs";
+import { readScreens, specOf, wanted } from "./screens.mjs";
 
 const OUT = join(ROOT, ".kim/mockups");
 const SHARED = join(OUT, "shared");
@@ -85,45 +86,8 @@ const TYPES = {
   "image/gif": "gif",
 };
 
-/** The entries drawn: all of them, or those whose name, folder or screen (its fixture's file) is asked for. */
-function wanted({ mockups }, filter) {
-  const names = (m) => [
-    m.name,
-    m.folder,
-    `${m.folder}/${m.name}`,
-    basename(m.fixture.split("#")[0]).replace(/(\.fixture)?\.\w+$/, ""),
-  ];
-  return mockups.filter((m) => !filter.length || names(m).some((name) => filter.includes(name)));
-}
-
-/**
- * The staff shell an entry is drawn in: one written out (`chrome`), or one of the list's `shells`
- * by name, at the entry's size, with what is open in it (`at`: the slice, the menu row, the tabs
- * and the tab).
- */
-function shellOf(m, shells) {
-  if (m.chrome || !m.shell) return m.chrome;
-  const shell = shells[m.shell];
-  if (!shell)
-    throw new Error(`design/mockups.json has no shell "${m.shell}" (${m.folder}/${m.name})`);
-  const at = m.at ?? {};
-  const mark = (rows, label) => rows.map((row) => ({ ...row, current: row.label === label }));
-  return {
-    ...shell,
-    width: m.width,
-    height: m.height,
-    slices: mark(shell.slices, at.slice),
-    sidebar: shell.sidebar && {
-      ...shell.sidebar,
-      menu: mark(shell.sidebar.menu, at.menu),
-      across: mark(shell.sidebar.across, at.menu),
-    },
-    tabs: at.tabs?.map((label) => ({ label, current: label === at.tab })),
-  };
-}
-
 async function main() {
-  const list = JSON.parse(readFileSync(join(ROOT, "design/mockups.json"), "utf8"));
+  const list = readScreens();
   const mockups = wanted(list, only);
   if (!mockups.length) {
     console.error(`design/mockups.json has nothing called ${only.join(", ")}`);
@@ -245,44 +209,19 @@ ${body}
 
   try {
     for (const m of mockups) {
-      const chrome = shellOf(m, list.shells);
-      // A staff screen is drawn in its shell, at the shell's size; any other at its page's.
-      const size = chrome ?? m;
-      const spec = {
-        view: m.view,
-        fixture: m.fixture,
-        width: size.width,
-        height: size.height,
-        page: m.page,
-        chrome,
-        pageMax: m.pageMax,
-        native: Boolean(m.native),
-        theme: m.theme ?? "light",
-        brand: m.brand ?? "Composable OS",
-        toast: m.toast,
-      };
-      const draw = () =>
-        harness.render(spec).catch((error) => ({ ok: false, error: String(error) }));
-      let result = await draw();
-      if (!result.ok) {
-        await harness.open();
-        result = await draw();
-      }
+      const spec = specOf(m, list.shells);
+      const result = await harness.draw(spec);
       if (!result.ok) {
         failed.push(`${m.folder}/${m.name}: ${String(result.error).split("\n")[0]}`);
         continue;
       }
-      await harness.page.evaluate(() => {
-        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-        getSelection()?.removeAllRanges();
-      });
       const shot = await harness.page.evaluate(snapshot);
       const folder = join(OUT, m.folder);
       await save(shot, {
         folder,
         path: join(folder, `${m.name}.html`),
         title: m.title,
-        size,
+        size: spec,
         meta: `${m.view} · ${m.fixture} · design/mockups.json`,
       });
     }
