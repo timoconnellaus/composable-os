@@ -901,5 +901,15 @@ export function demoVideoOf(
   return { uri, title: exercise.name ?? "Exercise", onError: () => onError(exercise.id) };
 }
 
+/**
+ * How a demo video's address is shown: a video `file` plays in place, in the app's own player; a
+ * `page` (a YouTube or Vimeo link, which no player can play) is opened in the browser.
+ */
+export function demoKindOf(uri: string): "file" | "page" {
+  const host = /^https?:\/\/([^/?#:]+)/i.exec(uri.trim())?.[1]?.toLowerCase() ?? "";
+  const page = ["youtube.com", "youtu.be", "youtube-nocookie.com", "vimeo.com"];
+  return page.some((site) => host === site || host.endsWith(`.${site}`)) ? "page" : "file";
+}
+
 /** The efforts a set offers to tap (RPE in halves, the hard end). */
 export const EFFORTS = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10] as const;

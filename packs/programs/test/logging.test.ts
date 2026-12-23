@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createSessionLog,
+  demoKindOf,
   demoVideoOf,
   emptyLog,
   exerciseDone,
@@ -602,5 +603,31 @@ describe("a timed set gets ready, runs and stops itself at its length", () => {
   it("runs until stopped when the set has no length, and is nothing when none is under way", () => {
     expect(holdAt(running, T + 45_000, 0)).toEqual({ ready: null, held: 42, over: false });
     expect(holdAt(nothingRunning, T, 10)).toBeNull();
+  });
+});
+
+describe("how a demo video's address is shown", () => {
+  it("opens a YouTube or Vimeo page in the browser", () => {
+    for (const uri of [
+      "https://www.youtube.com/watch?v=abc",
+      "https://youtu.be/abc",
+      "https://m.youtube.com/watch?v=abc",
+      "https://vimeo.com/123",
+      "https://player.vimeo.com/video/123",
+      "HTTPS://YOUTU.BE/abc",
+    ]) {
+      expect(demoKindOf(uri)).toBe("page");
+    }
+  });
+
+  it("plays anything else in place", () => {
+    for (const uri of [
+      "https://videos.example/pike.m3u8",
+      "https://cdn.example/pike.mp4?from=youtube.com",
+      "https://notyoutube.com/pike.mp4",
+      "https://videos.example/vimeo.com/pike.mp4",
+    ]) {
+      expect(demoKindOf(uri)).toBe("file");
+    }
   });
 });

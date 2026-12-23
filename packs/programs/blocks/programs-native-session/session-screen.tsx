@@ -16,6 +16,9 @@
 // host's, and a set it refuses is shown with its reason.
 import { plural } from "@composable-os/client";
 import {
+  type DemoVideoProps,
+  demoKindOf,
+  demoVideoOf,
   describeDoneSets,
   describeSet,
   describeSets,
@@ -45,12 +48,13 @@ import {
   weighed,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
-import { useEffect, useState } from "react";
-import { AppState } from "react-native";
+import { type ReactNode, useEffect, useState } from "react";
+import { AppState, Linking } from "react-native";
 import { restShare } from "../native-base/rest-bar.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Stepper } from "../native-base/stepper.tsx";
 import { Text } from "../native-base/text.tsx";
+import { VideoStrip } from "../native-base/video-strip.tsx";
 import { DoneView, type DoneViewProps } from "./done-view.tsx";
 import { ExerciseView, type ExerciseViewProps } from "./exercise-view.tsx";
 import { FinishView, type FinishViewProps } from "./finish-view.tsx";
@@ -205,6 +209,7 @@ export function SessionScreen({
   onBack,
   onRestDone,
   onHoldDone,
+  DemoVideo,
   defaultRest = 90,
 }: {
   programs: Programs;
@@ -215,6 +220,12 @@ export function SessionScreen({
   onRestDone?: () => void;
   /** A timed set reached its length and stopped itself (the app's buzz, as `onRestDone`). */
   onHoldDone?: () => void;
+  /**
+   * The app's own video player (for example `expo-video`), which plays an exercise's demo video
+   * in place; it calls `onError` when the video cannot be loaded, and the session carries on
+   * without it. With none given, a demo video opens in the browser.
+   */
+  DemoVideo?: (props: DemoVideoProps) => ReactNode;
   /** Seconds of rest after a set whose plan names none. */
   defaultRest?: number;
 }) {
@@ -233,6 +244,9 @@ export function SessionScreen({
   // The longest the rest in hand has been, for its bar: a rest given more time fills from there.
   const [restLength, setRestLength] = useState(0);
   const [finished, setFinished] = useState(false);
+  // The exercise whose demo video is playing, and those whose video could not be loaded.
+  const [playing, setPlaying] = useState<string | null>(null);
+  const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
   const [said, setSaid] = useState<string | null>(null);
   const [startedAt] = useState(Date.now());
 
@@ -337,7 +351,11 @@ export function SessionScreen({
   const progress = progressOf(state);
   const setsDone = `${progress.done} of ${progress.planned} sets done`;
   const nameOf = (id: string) => names.get(id)?.name ?? "Exercise";
-  const toSession = () => setAt({ on: "session" });
+  // Leaving an exercise stops its demo video.
+  const toSession = () => {
+    setPlaying(null);
+    setAt({ on: "session" });
+  };
 
   const finish = async (anyway: boolean) => {
     setSaid(null);
@@ -431,7 +449,11 @@ export function SessionScreen({
     setNow(Date.now());
   };
   const following = steps[at.step + 1];
-  const onNext = () => (following ? setAt({ on: "exercise", step: at.step + 1 }) : toSession());
+  const onNext = () => {
+    setPlaying(null);
+    if (following) setAt({ on: "exercise", step: at.step + 1 });
+    else toSession();
+  };
 
   if (at.on === "set") {
     const r = rows[at.setNumber - 1];
@@ -466,6 +488,22 @@ export function SessionScreen({
 
   const waiting = unsaved(state);
   const refused = rows.find((r) => r.row.error);
+  const video = demoVideoOf(exercise, failed, (id) => {
+    setFailed((before) => new Set([...before, id]));
+    setPlaying(null);
+  });
+  // A video file plays in place in the app's player; a page, or any video when the app gave no
+  // player, opens in the browser.
+  const inPlace = video && DemoVideo && demoKindOf(video.uri) === "file";
+  const demo = video ? (
+    <VideoStrip
+      label={t("gym.session.watchDemo")}
+      playing={Boolean(inPlace) && playing === step.exercise}
+      onPlay={() => (inPlace ? setPlaying(step.exercise) : void Linking.openURL(video.uri))}
+    >
+      {inPlace && DemoVideo ? <DemoVideo {...video} /> : null}
+    </VideoStrip>
+  ) : undefined;
   const resting = nextSet ? restLeft(running, now) : null;
   const count = isTimed ? "seconds" : "reps";
   const sets: ExerciseViewProps["sets"] = rows.map(({ target, setNumber, row }) => {
@@ -540,6 +578,7 @@ export function SessionScreen({
       sessionLine={said ?? sessionLine}
       sessionBack={toSession}
       waiting={waiting && state.failure && !refused ? waiting : 0}
+      demo={demo}
       sets={sets}
       rest={
         resting !== null && restUntil !== null && !refused

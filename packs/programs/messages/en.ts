@@ -1177,6 +1177,7 @@ export const WORDS: Record<string, string> = {
   "gym.session.minutes": "{minutes} min",
   "gym.session.sets": "sets",
   "gym.session.time": "time",
+  "gym.session.watchDemo": "Watch demo",
   "gym.session.upFrom": "{label}, up from {before}",
   "gym.session.holdSaid": "Hold, {held} of {seconds} seconds",
   "gym.session.holdSet": "Hold · set {n} of {total}",
