@@ -3,8 +3,7 @@
 // temporary folder, so they never touch the committed files (other lint tests may read them).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { before, test } from "node:test";
 import {
@@ -19,6 +18,7 @@ import {
   SNAPSHOT,
   SNAPSHOT_FIX,
 } from "./check-generated.mjs";
+import { scratchDir } from "./scratch-dir.mjs";
 
 // CI's quick check skips the generated-files check, and the Postgres core's contract test needs,
 // on a change that reaches neither core nor the products (COS_SKIP_GENERATED,
@@ -28,7 +28,9 @@ const needsSuites = skipped
   ? { skip: "COS_SKIP_GENERATED: the change reaches neither core nor the products" }
   : {};
 
-const work = mkdtempSync(join(tmpdir(), "check-generated-"));
+const work = scratchDir("check-generated-");
+// Vitest makes a temp folder of its own, and leaves it when it is killed: it goes with this one.
+process.env.TMPDIR = work;
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 
 // A fresh snapshot copy: the named fix, run against the copy.

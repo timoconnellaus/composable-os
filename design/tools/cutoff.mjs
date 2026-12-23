@@ -12,9 +12,9 @@
 // or top, and what a frame inside it clips (a list that scrolls, a map) is that frame's business.
 // Shapes are drawn to be clipped and are skipped.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { scratchDir } from "../../scripts/scratch-dir.mjs";
 
 const CLI = process.env.FIGCRAFT_CLI ?? "/Applications/FigCraft.app/Contents/MacOS/figcraft-cli";
 const root = new URL("..", import.meta.url).pathname;
@@ -30,7 +30,7 @@ const SHAPES = new Set([
   "ARROW",
   "BOOLEAN_OPERATION",
 ]);
-const scratch = mkdtempSync(join(tmpdir(), "cutoff-"));
+const scratch = scratchDir("cutoff-");
 
 function run(file, commands) {
   const script = join(scratch, "script.json");

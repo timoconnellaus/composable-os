@@ -13,9 +13,9 @@
 // Every screen is rendered before and after; the file is left as it was if a pixel differs by more
 // than --fuzz percent. It needs FigCraft installed.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { scratchDir } from "../../scripts/scratch-dir.mjs";
 
 const CLI = process.env.FIGCRAFT_CLI ?? "/Applications/FigCraft.app/Contents/MacOS/figcraft-cli";
 const args = process.argv.slice(2);
@@ -39,7 +39,7 @@ if (!file || !setName) {
   );
   process.exit(2);
 }
-const scratch = mkdtempSync(join(tmpdir(), "one-shell-"));
+const scratch = scratchDir("one-shell-");
 
 function run(target, steps) {
   if (steps.length === 0) return [];

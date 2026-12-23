@@ -22,9 +22,9 @@
 // Accepting a library update also drops a picture a screen put in a part's layer (a Photo's
 // picture), so --save records each layer's image fill and every run puts a lost one back.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { scratchDir } from "../../scripts/scratch-dir.mjs";
 import { CLI, filesFrom, load, productOf } from "./doc.mjs";
 
 const KEY = /^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9-]+)+$/;
@@ -35,7 +35,7 @@ const named = (name) => KEY.test(name ?? "") || FIELD.test(name ?? "") || KEYED.
 const COMPONENTS = "Components";
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
-const scratch = mkdtempSync(join(tmpdir(), "design-keys-"));
+const scratch = scratchDir("design-keys-");
 
 const recordOf = (file) => join(dirname(file), productOf(file), "keys.json");
 

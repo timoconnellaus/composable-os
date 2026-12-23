@@ -1,8 +1,7 @@
 // The block lint (stage 24, acceptance criterion 12): a fixture block with a price calculation
 // fails, a clean one passes, and so does every block the platform ships.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -16,6 +15,7 @@ import {
   lintSource,
   lintUnlisted,
 } from "./check-blocks.mjs";
+import { scratchDir } from "./scratch-dir.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -229,7 +229,7 @@ test("a native block's text names the theme's font (React Native has no default 
 
 // dependsOn is what cos add copies with a block (issue #577): it matches the block's imports.
 function blocksOf(files) {
-  const dir = mkdtempSync(join(tmpdir(), "blocks-"));
+  const dir = scratchDir("blocks-");
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, "blocks", path)), { recursive: true });
     writeFileSync(join(dir, "blocks", path), text);

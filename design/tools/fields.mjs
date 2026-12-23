@@ -17,9 +17,9 @@
 //   --chosen     every frame of the file in the stage 96 inventory (docs/stages/assets/96/screens.md)
 //   --write      name them in the file (FigCraft, in place); run again until it names nothing
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { scratchDir } from "../../scripts/scratch-dir.mjs";
 import { classifyText, DATA, KEY } from "./gen/core.mjs";
 import { generate } from "./gen/generate.mjs";
 import { children, componentOf, find, node, pageOf, ROOT, readDocument } from "./gen/read.mjs";
@@ -184,7 +184,7 @@ if (args.includes("--write") && list.length) {
       { command: "page.select", params: { id: String(pageId) } },
       { command: "command.batch", params: { onError: "continue", commands } },
     );
-  const script = join(mkdtempSync(join(tmpdir(), "design-fields-")), "script.json");
+  const script = join(scratchDir("design-fields-"), "script.json");
   writeFileSync(script, JSON.stringify(steps));
   const abs = resolve(ROOT, file);
   const done = spawnSync(CLI, ["run", script, "--in", abs, "--out", abs, "--in-place"], {

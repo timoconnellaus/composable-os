@@ -18,10 +18,10 @@
 // from run to run, so a difference is a change, not noise.
 //   node design/tools/pictures.mjs [--stale] [file ...]   (default: each product's file)
 import { execFile } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { promisify } from "node:util";
+import { scratchDir } from "../../scripts/scratch-dir.mjs";
 import { figcraft, filesFrom, load, productOf, report } from "./doc.mjs";
 
 const run = promisify(execFile);
@@ -139,7 +139,7 @@ async function lint(file) {
 
 /** Pictures that differ from a fresh render of their screen. */
 async function staleOnes(design, expected) {
-  const out = mkdtempSync(join(tmpdir(), "pictures-"));
+  const out = scratchDir("pictures-");
   const problems = [];
   const byPage = new Map();
   for (const item of expected)

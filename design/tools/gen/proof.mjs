@@ -7,10 +7,10 @@
 //
 // Needs the install (Vite and Playwright's Chromium) and FigCraft.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { scratchDir } from "../../../scripts/scratch-dir.mjs";
 import { build, camel, createContext } from "./core.mjs";
 import { generate } from "./generate.mjs";
 import { children, find, parseVariant, ROOT, readDocument } from "./read.mjs";
@@ -107,7 +107,7 @@ async function main() {
   const keep = process.argv.includes("--keep")
     ? process.argv[process.argv.indexOf("--keep") + 1]
     : null;
-  const scratch = keep ?? mkdtempSync(join(tmpdir(), "gen-proof-"));
+  const scratch = keep ?? scratchDir("gen-proof-");
   writeSampleWords();
   const require = createRequire(join(SCREENS, "package.json"));
   const { createServer } = await import(require.resolve("vite"));

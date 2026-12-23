@@ -14,9 +14,9 @@
 // group: the file is left as it was for that group, and the group is listed at the end.
 // It needs FigCraft installed. It leaves the library's components alone.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { scratchDir } from "../../scripts/scratch-dir.mjs";
 
 const CLI = process.env.FIGCRAFT_CLI ?? "/Applications/FigCraft.app/Contents/MacOS/figcraft-cli";
 const args = process.argv.slice(2);
@@ -38,7 +38,7 @@ if (!file) {
   );
   process.exit(2);
 }
-const scratch = mkdtempSync(join(tmpdir(), "componentize-"));
+const scratch = scratchDir("componentize-");
 
 /** Runs a script on the file in place. Returns each step's result; throws on a failed step. */
 function run(target, steps) {

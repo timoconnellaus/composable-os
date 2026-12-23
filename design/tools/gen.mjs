@@ -79,16 +79,9 @@
 //              file, once, for the step to edit into the operation's output shape. A list's rows
 //              (the instances of one part side by side) are mapped over an array prop.
 import { execFileSync } from "node:child_process";
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { scratchDir } from "../../scripts/scratch-dir.mjs";
 import { FAULTS } from "./gen/core.mjs";
 import { faultsOf } from "./gen/faults.mjs";
 import { fixtureModule, formatTsx, generate } from "./gen/generate.mjs";
@@ -250,7 +243,7 @@ if (flag("--check")) {
 function exportPictures(spec, result, path) {
   if (!result.pictures?.size) return;
   const cli = process.env.FIGCRAFT_CLI ?? "/Applications/FigCraft.app/Contents/MacOS/figcraft-cli";
-  const work = mkdtempSync(join(tmpdir(), "gen-pictures-"));
+  const work = scratchDir("gen-pictures-");
   const script = join(work, "export.json");
   writeFileSync(
     script,

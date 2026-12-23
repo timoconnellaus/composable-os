@@ -34,17 +34,10 @@
 // Fails when a phone's clock is not the story's now, unless the story gives that screen or its
 // page a time of its own ("now" and "scenes" in the story's block).
 import { execFileSync, spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 
 import { dirname, join, relative } from "node:path";
+import { scratchDir } from "../scripts/scratch-dir.mjs";
 
 // Overlaps first: design/tools/overlaps.mjs, which pnpm lint also runs. Its report is never hidden
 // behind another failure below.
@@ -81,7 +74,7 @@ for (const [tool, ...flags] of [
 
 const CLI = process.env.FIGCRAFT_CLI ?? "/Applications/FigCraft.app/Contents/MacOS/figcraft-cli";
 const root = new URL(".", import.meta.url).pathname;
-const scratch = mkdtempSync(join(tmpdir(), "design-check-"));
+const scratch = scratchDir("design-check-");
 
 // Kept until the owner removes them, and not checked: the old phone library, whose parts are in
 // library.figcraft now, and the old file for each flow, whose screens are in the product's one file.

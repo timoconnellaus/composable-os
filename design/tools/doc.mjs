@@ -4,14 +4,14 @@
 // Every file is copied to a temporary folder before it is read: other agents save the product
 // files while a lint runs, and a file being saved can be half written.
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
+import { scratchDir } from "../../scripts/scratch-dir.mjs";
 
 export const designRoot = new URL("..", import.meta.url).pathname;
 export const CLI =
   process.env.FIGCRAFT_CLI ?? "/Applications/FigCraft.app/Contents/MacOS/figcraft-cli";
-const scratch = mkdtempSync(join(tmpdir(), "design-lint-"));
+const scratch = scratchDir("design-lint-");
 let scripts = 0;
 
 /** The files a lint reads when it is given none: the library and each product's one file. */
