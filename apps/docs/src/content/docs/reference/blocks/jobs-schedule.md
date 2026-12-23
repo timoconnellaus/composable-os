@@ -15,8 +15,8 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [jobs](/packs/jobs/screens/) |
 | Add it | `cos add jobs-schedule` |
-| Files | `day.tsx`, `day-view.tsx`, `book.tsx`, `book-view.tsx`, `move.tsx`, `move-view.tsx`, `week.tsx`, `week-view.tsx`, `new-job.tsx`, `schedule.tsx`, `LICENSE` |
-| Depends on | [jobs-parts](/reference/blocks/jobs-parts/), [ui-address-field](/reference/blocks/ui-address-field/), [ui-alert](/reference/blocks/ui-alert/), [ui-at-width](/reference/blocks/ui-at-width/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-messages](/reference/blocks/ui-messages/), [ui-option-card](/reference/blocks/ui-option-card/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-party-card](/reference/blocks/ui-party-card/), [ui-places](/reference/blocks/ui-places/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-record](/reference/blocks/ui-record/), [ui-schedule](/reference/blocks/ui-schedule/), [ui-select](/reference/blocks/ui-select/), [ui-separator](/reference/blocks/ui-separator/), [ui-side-dock](/reference/blocks/ui-side-dock/), [ui-switch](/reference/blocks/ui-switch/), [ui-tabs](/reference/blocks/ui-tabs/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-timeline](/reference/blocks/ui-timeline/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-told-card](/reference/blocks/ui-told-card/), [ui-utils](/reference/blocks/ui-utils/), [ui-week](/reference/blocks/ui-week/) |
+| Files | `day.tsx`, `day-view.tsx`, `book.tsx`, `book-view.tsx`, `move.tsx`, `week.tsx`, `week-view.tsx`, `new-job.tsx`, `schedule.tsx`, `LICENSE` |
+| Depends on | [jobs-parts](/reference/blocks/jobs-parts/), [ui-address-field](/reference/blocks/ui-address-field/), [ui-alert](/reference/blocks/ui-alert/), [ui-at-width](/reference/blocks/ui-at-width/), [ui-button](/reference/blocks/ui-button/), [ui-checkbox](/reference/blocks/ui-checkbox/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-option-card](/reference/blocks/ui-option-card/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-party-card](/reference/blocks/ui-party-card/), [ui-places](/reference/blocks/ui-places/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-record](/reference/blocks/ui-record/), [ui-schedule](/reference/blocks/ui-schedule/), [ui-select](/reference/blocks/ui-select/), [ui-separator](/reference/blocks/ui-separator/), [ui-side-dock](/reference/blocks/ui-side-dock/), [ui-switch](/reference/blocks/ui-switch/), [ui-tabs](/reference/blocks/ui-tabs/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-timeline](/reference/blocks/ui-timeline/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-told-card](/reference/blocks/ui-told-card/), [ui-utils](/reference/blocks/ui-utils/), [ui-week](/reference/blocks/ui-week/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-jobs`, `@composable-os/pack-rostering` |
 
 ## Operations it calls
@@ -30,6 +30,7 @@ Through its hooks; the host decides what each caller may do.
 - [`x.jobs.jobSummary`](/packs/jobs/tools/#jobsummary)
 - [`x.jobs.bookVisit`](/packs/jobs/tools/#bookvisit)
 - [`x.jobs.moveVisit`](/packs/jobs/tools/#movevisit)
+- [`x.jobs.moveTimes`](/packs/jobs/tools/#movetimes)
 - [`x.jobs.cancelVisit`](/packs/jobs/tools/#cancelvisit)
 - [`x.jobs.assignCrew`](/packs/jobs/tools/#assigncrew)
 - [`x.jobs.assignCrewTeam`](/packs/jobs/tools/#assigncrewteam)
