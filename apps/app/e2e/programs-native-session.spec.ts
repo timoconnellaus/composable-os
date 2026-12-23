@@ -52,16 +52,17 @@ test("the training session writes its date as people read it", { tag: "@phone" }
 
   await scene(
     page,
-    "When an exercise is opened and a set ticked, then the rest timer starts, and the session still reads 2 Mar 2026",
+    "When an exercise is opened and a set logged, then the rest counts along the foot, on the session too, and the session still reads 2 Mar 2026",
     async () => {
       await page.getByRole("button", { name: /^Romanian deadlift/ }).click();
-      await page.getByRole("checkbox", { name: /^2 /, checked: false }).click();
+      await page.getByRole("button", { name: "Log set 2", exact: true }).click();
       await expect(page.getByRole("checkbox", { name: /^2 /, checked: true })).toBeVisible();
-      await expect(page.getByText("Rest. Set 3 of 3 is next.")).toBeVisible();
-      await expect(page.getByText(/^\d+:\d{2}$/)).toBeVisible();
-      await page.getByRole("button", { name: "Skip the rest" }).click();
-      await page.getByRole("button", { name: "Back to Session" }).click();
+      await expect(page.getByRole("timer", { name: /^Rest \d+:\d{2}$/ })).toBeVisible();
+      await page.getByRole("button", { name: "Back to Session", exact: true }).click();
       await expect(page.getByText("Strength Base · 8 weeks · 2 Mar 2026")).toBeVisible();
+      await expect(page.getByRole("timer", { name: /^Rest \d+:\d{2}$/ })).toBeVisible();
+      await page.getByRole("button", { name: "Skip rest", exact: true }).click();
+      await expect(page.getByRole("timer")).toHaveCount(0);
     },
   );
 
@@ -79,7 +80,7 @@ test("the training session writes its date as people read it", { tag: "@phone" }
       await page.getByRole("button", { name: "Save set 1" }).click();
       await expect(page.getByRole("heading", { name: "Romanian deadlift" })).toBeVisible();
       await expect(page.getByRole("checkbox", { name: /^1 /, checked: true })).toBeVisible();
-      await page.getByRole("button", { name: "Back to Session" }).click();
+      await page.getByRole("button", { name: "Back to Session", exact: true }).click();
     },
   );
 
@@ -93,6 +94,19 @@ test("the training session writes its date as people read it", { tag: "@phone" }
         .click();
       await expect(page.getByRole("checkbox", { name: /^1 /, checked: true })).toBeVisible();
       await expect(page.getByRole("checkbox", { checked: false })).toHaveCount(0);
+      await page.getByRole("button", { name: "Back to Session", exact: true }).click();
+    },
+  );
+
+  await scene(
+    page,
+    "When Finish session is pressed with sets not done, then it asks, and Keep going goes back",
+    async () => {
+      await page.getByRole("button", { name: "Finish session" }).click();
+      await expect(page.getByRole("heading", { name: "Finish?" })).toBeVisible();
+      await expect(page.getByText("Not done")).toBeVisible();
+      await page.getByRole("button", { name: "Keep going" }).click();
+      await expect(page.getByText("Lower body A").first()).toBeVisible();
     },
   );
 });

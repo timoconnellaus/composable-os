@@ -143,11 +143,6 @@
       "view": "packs/programs/blocks/programs-native-progress/exercise-progress-view.tsx#ExerciseProgressView",
       "fixture": "apps/screens/previews/frames/programs-exercise-progress.ts"
     },
-    "programs-finish": {
-      "file": "design/apps/gym.figcraft",
-      "view": "packs/programs/blocks/programs-native-session/finish-view.tsx#FinishView",
-      "fixture": "apps/screens/previews/frames/programs-finish.ts"
-    },
     "programs-history": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/programs/blocks/programs-native-history/history-view.tsx#HistoryView",
@@ -182,16 +177,6 @@
       "file": "design/apps/gym.figcraft",
       "view": "packs/programs/blocks/programs-native-progress/progress-view.tsx#ProgressView",
       "fixture": "apps/screens/previews/frames/programs-progress.ts"
-    },
-    "programs-session": {
-      "file": "design/apps/gym.figcraft",
-      "view": "packs/programs/blocks/programs-native-session/session-view.tsx#SessionView",
-      "fixture": "apps/screens/previews/frames/programs-session.ts"
-    },
-    "programs-set": {
-      "file": "design/apps/gym.figcraft",
-      "view": "packs/programs/blocks/programs-native-session/set-view.tsx#SetView",
-      "fixture": "apps/screens/previews/frames/programs-set.ts"
     },
     "programs-weeks": {
       "file": "design/apps/gym.figcraft",
@@ -1578,11 +1563,6 @@
       "state": "main"
     },
     {
-      "id": "105373",
-      "screen": "programs-finish",
-      "state": "main"
-    },
-    {
       "id": "106462",
       "screen": "programs-history",
       "state": "main"
@@ -1645,16 +1625,6 @@
     {
       "id": "106465",
       "screen": "programs-progress",
-      "state": "main"
-    },
-    {
-      "id": "105366",
-      "screen": "programs-session",
-      "state": "main"
-    },
-    {
-      "id": "105369",
-      "screen": "programs-set",
       "state": "main"
     },
     {
