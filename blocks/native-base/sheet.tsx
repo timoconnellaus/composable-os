@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Pressable,
@@ -27,7 +28,7 @@ export function SheetPanel({ title, children }: { title?: string; children: Reac
 
 /**
  * A sheet from the bottom of the screen, closed by its button, a tap outside it or Android's
- * back. The keyboard pushes it up, so a field in it and the buttons under the field stay in view;
+ * back, which puts the keyboard away first when it is up. The keyboard pushes the sheet up, so a field in it and the buttons under the field stay in view;
  * on a short screen what it holds scrolls. Closing it is not saving: the screen that opens it
  * keeps what was typed (its own state), so opening it again shows the words still there.
  */
@@ -42,8 +43,27 @@ export function Sheet({
   onClose: () => void;
   children: ReactNode;
 }) {
+  // Android's back with the keyboard up puts the keyboard away, as it does on any screen; the
+  // next one closes the sheet.
+  const typing = useRef(false);
+  useEffect(() => {
+    const shown = Keyboard.addListener("keyboardDidShow", () => {
+      typing.current = true;
+    });
+    const hidden = Keyboard.addListener("keyboardDidHide", () => {
+      typing.current = false;
+    });
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
+  const back = () => {
+    if (typing.current) Keyboard.dismiss();
+    else onClose();
+  };
   return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={open} transparent animationType="slide" onRequestClose={back}>
       <KeyboardAvoidingView behavior="padding" style={styles.over}>
         <Scrim onPress={onClose} />
         <View style={styles.hold}>

@@ -156,7 +156,12 @@ export function PhotosRow({
   const on = job.data ? `${here.length}${job.data.morePhotos ? "+" : ""}` : "";
   const more = owed > 0 ? `${owed} not sent` : kept.refused > 0 ? `${kept.refused} not added` : "";
   return (
-    <PickRow label="Photos" value={[on, more].filter(Boolean).join(" · ")} onPress={onPress} />
+    <PickRow
+      label="Photos"
+      hasDetail={false}
+      value={[on, more].filter(Boolean).join(" · ")}
+      onPress={onPress}
+    />
   );
 }
 

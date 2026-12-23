@@ -94,6 +94,11 @@ export const Text = (props: Props) => <Host name="text" props={props} />;
 export const ScrollView = (props: Props) => <Host name="scroll" props={props} />;
 export const SafeAreaView = (props: Props) => <Host name="safe-area" props={props} />;
 export const KeyboardAvoidingView = (props: Props) => <Host name="view" props={props} />;
+/** The phone's keyboard: never up in a test. */
+export const Keyboard = {
+  addListener: (_event: string, _heard: () => void) => ({ remove: () => {} }),
+  dismiss: () => {},
+};
 /** The phone's own bar: nothing is drawn for it. */
 export const StatusBar = (_props: Props) => null;
 export const Modal = (props: Props) =>

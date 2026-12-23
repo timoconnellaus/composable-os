@@ -86,6 +86,7 @@ export function PartsRow({
   return (
     <PickRow
       label="Parts"
+      hasDetail={false}
       value={
         job.data
           ? used.length

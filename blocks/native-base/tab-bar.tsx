@@ -1,5 +1,5 @@
 import { Pressable, SafeAreaView, StyleSheet, Text, View } from "react-native";
-import { Icon, type LucideIcon } from "./icon.tsx";
+import type { LucideIcon } from "./icon.tsx";
 import { theme } from "./theme.ts";
 
 export interface Tab<K extends string> {
@@ -53,7 +53,7 @@ export function TabBar<K extends string>({
 /** One tab of the bar (Native / Tab): its label, its icon above it when it has one. */
 export function TabBarTab({
   label,
-  icon,
+  icon: Glyph,
   current,
   onPress,
 }: {
@@ -72,8 +72,16 @@ export function TabBarTab({
       style={[styles.tab, selected ? styles.tabCurrent : null]}
       onPress={onPress}
     >
-      {icon ? (
-        <Icon icon={icon} size={24} tone={selected ? "chromeCurrent" : "chromeMuted"} />
+      {Glyph ? (
+        // Beside its label it says nothing more, so a screen reader skips it. Drawn here, not
+        // with Icon: its colours are the chrome's, which no other icon takes.
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Glyph
+            size={24}
+            strokeWidth={2}
+            color={selected ? theme.color.chromeCurrent : theme.color.chromeMuted}
+          />
+        </View>
       ) : null}
       <Text style={[styles.label, selected ? styles.current : null]}>{label}</Text>
     </Pressable>

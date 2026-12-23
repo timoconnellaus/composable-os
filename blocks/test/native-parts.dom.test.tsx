@@ -9,6 +9,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BackHeader } from "../native-base/back-header.tsx";
+import { brands } from "../native-base/brands.ts";
 import { Button } from "../native-base/button.tsx";
 import { ItemRow } from "../native-base/item-row.tsx";
 import { drawsOwnDivider } from "../native-base/list.tsx";
@@ -16,7 +17,6 @@ import { Row } from "../native-base/row.tsx";
 import { SearchField } from "../native-base/search-field.tsx";
 import { Stepper, stepperNext } from "../native-base/stepper.tsx";
 import { TabBar } from "../native-base/tab-bar.tsx";
-import { brands } from "../native-base/brands.ts";
 import { isDark, palettes, readsOn, theme } from "../native-base/theme.ts";
 import { adjustables } from "./react-native-shim.tsx";
 

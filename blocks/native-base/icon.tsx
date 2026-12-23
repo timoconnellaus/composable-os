@@ -18,8 +18,7 @@ export function Icon({
 }: {
   icon: LucideIcon;
   size?: number;
-  /** `chromeMuted` and `chromeCurrent` are for an icon on the app's chrome (the tab bar). */
-  tone?: "text" | "muted" | "primary" | "onPrimary" | "danger" | "chromeMuted" | "chromeCurrent";
+  tone?: "text" | "muted" | "primary" | "onPrimary" | "danger";
   /** What the icon says when nothing beside it does. */
   label?: string;
 }) {
@@ -36,11 +35,7 @@ export function Icon({
               ? theme.color.onPrimary
               : tone === "danger"
                 ? theme.color.danger
-                : tone === "chromeMuted"
-                  ? theme.color.chromeMuted
-                  : tone === "chromeCurrent"
-                    ? theme.color.chromeCurrent
-                    : theme.color.text
+                : theme.color.text
       }
     />
   );
