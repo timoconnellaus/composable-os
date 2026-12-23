@@ -50,7 +50,10 @@ not arrive.
 7. **A transfer never quietly leaves a place short.** `askTransfer` refuses more than the place has
    to give, counting what is already asked to leave it (`not_enough`). It refuses a transfer that
    leaves the place below a part's minimum (`below_minimum`) unless it is asked for `anyway`, which
-   the screen sends only when "Move anyway" is ticked. The transfer keeps that it was.
+   the screen sends only when "Move anyway" is ticked. The transfer keeps that it was. The
+   minimum is judged again as the transfer is sent, because the place may hold fewer by then:
+   `sendTransfer` refuses (`below_minimum`) unless the transfer was asked for anyway or the send
+   says `anyway`, which the Transfers screen sends only when "Send anyway" is ticked.
 8. **The suggestion is the screen's, the rule is the tool's.** "Move stock in" suggests the place
    that can spare most and as many as the short place needs or the other can spare, whichever is
    fewer (`packs/stockkeeping/minimums.ts`, shared by the tools and the screens). Both can be
@@ -62,11 +65,20 @@ not arrive.
   enough already on its way is not offered a second transfer.
 - A transfer asked for twice (a press sent again) is one transfer (`requestId`). A transfer left
   without its parts by a call that died is in no list and cannot be sent; asking again with the
-  same key finishes it.
+  same key finishes it. A key asks only for the parts and numbers it was made for: used again with
+  others, it is refused, so no transfer holds lines that were never judged.
 - An arrival left half made by a call that died moved nothing. The next receive or put-back takes
-  it over after a minute.
+  it over after a minute. Until then another call is refused (`ending`). Each call marks the
+  arrival it makes or takes over as its own and checks that just before the move, so two calls
+  never mix their numbers.
+- How a transfer ended is written on the transfer too (`outcome`). Once written, the transfer
+  stays ended whatever becomes of its arrival's record: nothing arrives twice. A transfer whose
+  arrival was made and whose outcome was never written is still shown as ended, and the next call
+  on it writes the outcome.
+- A place no longer in use neither gives nor gets a transfer (`not_in_use`).
 - Not built here: sending and receiving from the crew's phones (drawn in
   `.kim/mockups/trade/crew-app-transfer/`), a van's load list and "Vans to restock", a new
-  transfer of several parts made by hand, telling the sender what came short, and a count of open
-  transfers in the menu. Until the phone screens are built the office marks a transfer sent and
+  transfer of several parts made by hand, telling the sender what came short, the office
+  recording that fewer arrived than were sent (the tool takes it; the Transfers screen receives a
+  transfer in full), and a count of open transfers in the menu. Until the phone screens are built the office marks a transfer sent and
   received on the Transfers screen.

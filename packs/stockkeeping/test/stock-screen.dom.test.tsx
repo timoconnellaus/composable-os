@@ -310,6 +310,28 @@ describe("transfers", () => {
     expect(refetch).toHaveBeenCalled();
   });
 
+  it("needs the tick to send one that now leaves the place below its minimum", async () => {
+    const { stock, send } = desk([transfer()]);
+    send.mockRejectedValueOnce(
+      refused(
+        "below_minimum",
+        "Sending this leaves Warehouse with 7 of Ceramic disc cartridge 35 mm, below its minimum of 8",
+      ),
+    );
+    await mount(<Transfers stockkeeping={stock} />);
+    await press(OPEN);
+    await press("Mark transfer sent");
+    expect(said()).toContain(
+      "Sending this leaves Warehouse with 7 of Ceramic disc cartridge 35 mm, below its minimum of 8.",
+    );
+    await press("Mark transfer sent");
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(said()).toContain("Tick Send anyway, or cancel the transfer");
+    await act(async () => document.body.querySelector<HTMLElement>("[role=checkbox]")?.click());
+    await press("Mark transfer sent");
+    expect(send).toHaveBeenLastCalledWith({ transferId: "t1", anyway: true });
+  });
+
   it("cancels one not sent at once, and asks before putting a sent one back", async () => {
     const first = desk([transfer()]);
     await mount(<Transfers stockkeeping={first.stock} />);

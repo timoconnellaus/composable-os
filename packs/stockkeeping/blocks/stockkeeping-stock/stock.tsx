@@ -57,7 +57,9 @@ export function Stock({ stockkeeping: stock }: { stockkeeping: Stock }) {
   const cancel = stock.useCancelTransfer();
   const staff = stock.useStaff?.().data?.items;
 
-  if (list.error) return <FieldError>{refusalWords(list.error)}</FieldError>;
+  // A read that failed with nothing to show; one that failed behind a list leaves the list, and
+  // what was just asked for with its Undo, on screen.
+  if (list.error && !list.data) return <FieldError>{refusalWords(list.error)}</FieldError>;
   const data = list.data;
   const parts = data?.parts ?? [];
   const open = parts.find((part) => part.partId === openId) ?? null;
@@ -346,6 +348,8 @@ function PartSheet({
         setMinimumError(refusalWords(error));
         return;
       }
+      // Saved, whatever becomes of the number below: the list shows it.
+      onChanged();
     }
     if (number === now) {
       // Nothing to write; the list is read again in case the number moved meanwhile.

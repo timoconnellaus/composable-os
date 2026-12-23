@@ -445,6 +445,13 @@ export default defineExtension({
             { value: "cancelled", label: "Cancelled" },
           ],
         },
+        asked: {
+          type: "text",
+          label: "Asked for",
+          readOnly: true,
+          internal: true,
+          description: "The parts and numbers its key was made for: the key asks for nothing else.",
+        },
         ready: {
           type: "boolean",
           label: "Ready",
@@ -604,6 +611,13 @@ export default defineExtension({
         by: { type: "user", label: "By", readOnly: true },
         byName: { type: "text", label: "By (name)", readOnly: true },
         at: { type: "datetime", label: "When", readOnly: true },
+        token: {
+          type: "text",
+          label: "Made by call",
+          readOnly: true,
+          internal: true,
+          description: "The call making it: another call leaves it alone while it is new.",
+        },
       },
       indexes: [["transfer"], ["place", "at"]],
       // A sent transfer ends once: received or put back, never both.

@@ -653,6 +653,35 @@ describe("a transfer between places (ADR 1890)", () => {
     expect([await at(hose, warehouse), await at(hose, van)]).toEqual([5, 6]);
   });
 
+  it("judges the minimum again as it is sent, and a key asks only for what it was made for", async () => {
+    const { warehouse, van, hose } = await stocked();
+    await tool("setMinimum", { placeId: warehouse, partId: hose, minimum: 6 });
+    const line = (quantity: number) => ({
+      fromId: warehouse,
+      toId: van,
+      lines: [{ partId: hose, quantity }],
+    });
+    const requestId = unique("ask-");
+    const asked = await ask({ ...line(4), requestId });
+    expect((await ask({ ...line(4), requestId })).id).toBe(asked.id);
+    await expect(ask({ ...line(9), requestId })).rejects.toThrow(/another transfer/);
+    // Two were used from the warehouse since: sending the four now leaves it with 4.
+    await adjust(hose, warehouse, -2);
+    const below = await refusal(tool("sendTransfer", { transferId: asked.id }));
+    expect(below.details).toMatchObject({ rule: "below_minimum", left: 4, minimum: 6 });
+    expect([await at(hose, warehouse), await at(hose, van)]).toEqual([8, 6]);
+    const sent = await tool<Transfer>("sendTransfer", { transferId: asked.id, anyway: true });
+    expect(sent).toMatchObject({ state: "sent", belowMinimum: true });
+    expect(await at(hose, warehouse)).toBe(4);
+    // Received once, whatever is asked after.
+    await tool("receiveTransfer", { transferId: asked.id });
+    await tool("receiveTransfer", { transferId: asked.id });
+    expect(await at(hose, van)).toBe(10);
+    const late = await refusal(tool("cancelTransfer", { transferId: asked.id, putBack: true }));
+    expect(late.details).toMatchObject({ rule: "already_received" });
+    expect([await at(hose, warehouse), await at(hose, van)]).toEqual([4, 10]);
+  });
+
   it("is never sent or received by a record write, and an assistant's send waits", async () => {
     const { warehouse, van, hose } = await stocked();
     const asked = await ask({
@@ -670,14 +699,14 @@ describe("a transfer between places (ADR 1890)", () => {
           ),
         )
       ).code,
-    ).toBeDefined();
+    ).toBe("invalid_input");
     expect(await at(hose, warehouse)).toBe(10);
     const waiting = await run<{ status?: string }>(
       "x.stockkeeping.sendTransfer",
       { transferId: asked.id },
       assistant(admin),
     ).catch((error: { code?: string }) => ({ status: error.code }));
-    expect(waiting.status).not.toBe("ok");
+    expect(waiting.status).toBe("pending_approval");
     expect(await at(hose, warehouse)).toBe(10);
   });
 });

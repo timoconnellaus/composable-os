@@ -201,6 +201,7 @@ describe("asking for a transfer", () => {
       to: VAN,
       state: "asked",
       askedBy: JO.userId,
+      asked: `${HOSE}:2`,
       requestKey: "request-left",
     });
     const open = () =>
@@ -229,6 +230,21 @@ describe("asking for a transfer", () => {
     expect(await rule(ask(11))).toMatchObject({ rule: "not_enough", canGive: 10 });
     await ask(4);
     expect(await rule(ask(7))).toMatchObject({ rule: "not_enough", canGive: 6 });
+    expect(rows(TRANSFER)).toHaveLength(1);
+  });
+
+  it("refuses a key used for other parts or numbers, and a place no longer in use", async () => {
+    const first = await ask(2, { requestId: "request-same" });
+    // The same key never asks for anything that was not judged when it was made.
+    await expect(ask(9, { requestId: "request-same" })).rejects.toThrow(/another transfer/);
+    await expect(
+      ask(2, { requestId: "request-same", lines: [{ partId: TRAP, quantity: 2 }] }),
+    ).rejects.toThrow(/another transfer/);
+    expect(rows(TRANSFER_LINE)).toMatchObject([{ part: HOSE, quantity: 2 }]);
+    expect((await ask(2, { requestId: "request-same" })).id).toBe(first.id);
+    const van = host.records.get(PLACE)?.get(VAN);
+    if (van) van.inUse = false;
+    expect(await rule(ask(1))).toMatchObject({ rule: "not_in_use" });
     expect(rows(TRANSFER)).toHaveLength(1);
   });
 
@@ -264,6 +280,31 @@ describe("taking one back, sending and receiving", () => {
       { transferId, ...(putBack ? { putBack } : {}) },
       { caller: JO },
     );
+
+  it("judges the minimum again as it is sent", async () => {
+    await host.runTool(
+      "setMinimum",
+      { placeId: WAREHOUSE, partId: HOSE, minimum: 8 },
+      { caller: JO },
+    );
+    const asked = await ask(2);
+    expect(asked.belowMinimum).toBe(false);
+    // A part was used from the warehouse since: sending now leaves it with 7.
+    held.set(key(WAREHOUSE, HOSE), 9);
+    expect(await rule(send(asked.id))).toMatchObject({
+      rule: "below_minimum",
+      partId: HOSE,
+      left: 7,
+      minimum: 8,
+    });
+    expect(rows(TRANSFER)).toMatchObject([{ state: "asked" }]);
+    const sent = await host.runTool<Transfer>(
+      "sendTransfer",
+      { transferId: asked.id, anyway: true },
+      { caller: PAT },
+    );
+    expect(sent).toMatchObject({ state: "sent", belowMinimum: true });
+  });
 
   it("cancels one not sent, once, and it is no longer moving or sendable", async () => {
     const asked = await ask(2);
@@ -366,6 +407,52 @@ describe("taking one back, sending and receiving", () => {
     expect(rows(ARRIVAL_LINE)).toMatchObject([{ id: "rec_al", quantity: 3 }]);
   });
 
+  it("shows one that ended and was never marked among the ended, and marks it", async () => {
+    const asked = await ask(3);
+    leave(await send(asked.id));
+    // The call that received it died before it wrote how the transfer ended.
+    leftBehind(ARRIVAL, {
+      id: "rec_arr",
+      transfer: asked.id,
+      place: VAN,
+      kind: "received",
+      state: "arrived",
+      byName: "Jo",
+      at: "2026-03-02T10:00:00.000Z",
+    });
+    leftBehind(ARRIVAL_LINE, { id: "rec_al", arrival: "rec_arr", part: HOSE, quantity: 2 });
+    const lists = () =>
+      host.runTool<{ open: Transfer[]; ended: Transfer[] }>("transfers", {}, { caller: JO });
+    expect((await lists()).open).toEqual([]);
+    expect((await lists()).ended).toMatchObject([{ id: asked.id, state: "received", short: 1 }]);
+    expect(await rule(cancel(asked.id, true))).toMatchObject({ rule: "already_received" });
+    expect(rows(TRANSFER)).toMatchObject([
+      { outcome: "received", endedByName: "Jo", endedAt: "2026-03-02T10:00:00.000Z", short: 1 },
+    ]);
+    expect((await lists()).ended).toHaveLength(1);
+  });
+
+  it("stays ended when its arrival's record is gone: nothing arrives twice", async () => {
+    const asked = await ask(3);
+    leave(await send(asked.id));
+    const receive = () =>
+      host.runTool<Transfer>("receiveTransfer", { transferId: asked.id }, { caller: JO });
+    expect((await receive()).state).toBe("received");
+    host.records.get(ARRIVAL)?.clear();
+    host.records.get(ARRIVAL_LINE)?.clear();
+    expect((await receive()).state).toBe("received");
+    expect(rows(ARRIVAL)).toEqual([]);
+    expect(await rule(cancel(asked.id, true))).toMatchObject({ rule: "already_received" });
+    expect(rows(ARRIVAL)).toEqual([]);
+    const lists = await host.runTool<{ open: Transfer[]; ended: Transfer[] }>(
+      "transfers",
+      {},
+      { caller: JO },
+    );
+    expect(lists.open).toEqual([]);
+    expect(lists.ended.map((t) => t.state)).toEqual(["received"]);
+  });
+
   it("leaves an arrival someone is making this minute alone", async () => {
     const asked = await ask(3);
     leave(await send(asked.id));
@@ -378,5 +465,10 @@ describe("taking one back, sending and receiving", () => {
       at: new Date().toISOString(),
     });
     expect(await rule(cancel(asked.id, true))).toMatchObject({ rule: "ending" });
+    // Received instead, the same minute: left alone too, so two calls never mix their numbers.
+    expect(
+      await rule(host.runTool("receiveTransfer", { transferId: asked.id }, { caller: JO })),
+    ).toMatchObject({ rule: "ending" });
+    expect(rows(ARRIVAL_LINE)).toEqual([]);
   });
 });
