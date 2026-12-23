@@ -322,13 +322,18 @@ describe("export and import between schemas", { timeout: SLOW }, () => {
     await createClientSchema(connection, "gym-x", baseline(), { prefix });
     const source = clientDatabase(connection, "gym-x", { prefix });
     await source.batch([
+      raw("CREATE SEQUENCE x_widget_number_seq START WITH 1001"),
       raw(
-        'CREATE TABLE x_widget (id text COLLATE "C" PRIMARY KEY, n bigint NOT NULL DEFAULT 0, big bigint, flag boolean NOT NULL DEFAULT false, at timestamptz, data jsonb, f double precision, note text)',
+        "CREATE TABLE x_widget (id text COLLATE \"C\" PRIMARY KEY, n bigint NOT NULL DEFAULT 0, big bigint, flag boolean NOT NULL DEFAULT false, at timestamptz, data jsonb, f double precision, note text, number text COLLATE \"C\" DEFAULT ('W-' || nextval('x_widget_number_seq')))",
       ),
+      raw("ALTER SEQUENCE x_widget_number_seq OWNED BY x_widget.number"),
       raw("CREATE INDEX x_widget_n ON x_widget (n) WHERE flag"),
       raw(
         "INSERT INTO x_widget (id, n, big, flag, at, data, f, note) SELECT 'w' || lpad(i::text, 5, '0'), i, 9007199254740993 + i, i % 2 = 0, '2026-12-08T00:00:00Z'::timestamptz + i * interval '1 minute', jsonb_build_object('i', i, 'big', 12345678901234567890::numeric), 0.1 + 0.2 * i, 'it''s ' || chr(233) FROM generate_series(1, 2500) i",
       ),
+      // Two numbers whose records are gone, which are never given again (ADR 1870).
+      raw("INSERT INTO x_widget (id) VALUES ('gone-1'), ('gone-2')"),
+      raw("DELETE FROM x_widget WHERE id LIKE 'gone-%'"),
       raw(
         "UPDATE core_settings SET value = '\"changed\"' WHERE key = (SELECT min(key) FROM core_settings)",
       ),
@@ -395,6 +400,15 @@ describe("export and import between schemas", { timeout: SLOW }, () => {
         "SELECT to_regclass('x_widget_n') IS NOT NULL AS made, to_regclass('_cos_import') IS NULL AS gone",
       ),
     ).toEqual({ made: true, gone: true });
+    // The next number goes on from the last one given, not from the last record there.
+    expect(await one(target, "INSERT INTO x_widget (id) VALUES ('next') RETURNING number")).toEqual(
+      {
+        number: "W-3503",
+      },
+    );
+    expect(
+      await one(target, "SELECT pg_get_serial_sequence('x_widget', 'number') IS NOT NULL AS owned"),
+    ).toEqual({ owned: true });
     expect(await postgresLevel(target, version)).toMatchObject({
       schemaVersion: version,
       upToDate: true,
@@ -439,14 +453,20 @@ describe("export and import between schemas", { timeout: SLOW }, () => {
       /this code makes/,
     );
     expect(await schemaExists(clientSchemaName("gym-w", prefix))).toBe(false);
-    expect(
-      extensionTableProblem({
-        name: "x_bad",
-        columns: [{ name: "id", type: "text", notNull: true, default: "(SELECT 1)" }],
-        primaryKey: ["id"],
-        indexes: [],
-        foreignKeys: [],
-      }),
-    ).toMatch(/default/);
+    for (const text of [
+      "(SELECT 1)",
+      "('W-'::text || nextval('core_audit_id_seq'::regclass))",
+      "('W-'::text || pg_sleep(1))",
+    ]) {
+      expect(
+        extensionTableProblem({
+          name: "x_bad",
+          columns: [{ name: "id", type: "text", notNull: true, default: text }],
+          primaryKey: ["id"],
+          indexes: [],
+          foreignKeys: [],
+        }),
+      ).toMatch(/default/);
+    }
   });
 });

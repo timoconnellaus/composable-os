@@ -15,8 +15,10 @@ import {
   type BoardCard,
   briefWords,
   type FollowUpPlan,
+  nextWords,
   PIPELINES_WORDS,
   type PipelinesHooks,
+  paidWords,
   pipelinesWords,
 } from "../client/index.ts";
 
@@ -231,7 +233,18 @@ const BRIEF = {
     label: "Job",
     title: "Replace hot water system",
     state: { value: "s1", label: "Quote sent" },
+    number: "J-1884",
+    next: {
+      label: "Visit",
+      startsAt: "2026-03-08T21:00:00.000Z",
+      zone: "Australia/Sydney",
+      who: ["Dale Nguyen"],
+    },
+    as: null,
+    paid: null,
   },
+  number: null,
+  next: null,
 };
 
 describe("a board with a card for each quote", () => {
@@ -285,12 +298,32 @@ describe("a board with a card for each quote", () => {
       />,
     );
     expect(said()).toContain("Quote $890.00 including GST · sent");
+    expect(said()).toContain("Job J-1884");
+    expect(said()).toContain("Visit Mon 9 Mar, 8:00 am · Dale Nguyen");
+    expect(said()).toContain("Nothing coming up");
     const open = [...document.body.querySelectorAll("a")].find((a) => a.textContent === "Open job");
     expect(open?.getAttribute("href")).toBe("/x/jobs.job/job_1");
     expect(said()).toContain("Marketing");
     await press(button("Record answer"));
     expect(button("Yes")).toBeTruthy();
     expect(button("No")).toBeTruthy();
+  });
+});
+
+describe("a card for work that is due again", () => {
+  const facts = { object: "jobs.job", id: "job_1", label: "Job", number: "J-1204", next: null };
+  const about = {
+    ...facts,
+    title: "Replace hot water system",
+    state: { value: "s9", label: "Paid" },
+    as: "Last job",
+    paid: { total: 231000, currency: "AUD", at: "2025-12-09T02:00:00.000Z" },
+  };
+  it("says the last job and what was paid, then the next job's visit", () => {
+    const due = { ...BRIEF, label: "Service due", total: null, tax: null, about } as never;
+    expect(briefWords(due)).toBe("");
+    expect(paidWords(due)).toBe("$2,310.00 · paid Tue 9 Dec 2025");
+    expect(nextWords(about)).toBe("");
   });
 });
 
@@ -355,6 +388,8 @@ describe("what a card's quote or invoice says", () => {
     acceptedAt: null,
     validUntil: "2026-12-23",
     dueOn: null,
+    number: null,
+    next: null,
     about: null,
   };
   it("says how long it stands while it waits, and what became of it once it is settled", () => {

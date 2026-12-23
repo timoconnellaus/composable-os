@@ -50,6 +50,8 @@ export {
   stopHeldRoutineMessage,
 } from "./send.ts";
 export {
+  bookingLinkOf,
+  bookingPageOf,
   loadRoutineMailSettings,
   ROUTINE_LOG_MONTHS,
   ROUTINE_MAIL_SETTING,

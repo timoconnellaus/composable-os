@@ -21,7 +21,12 @@ import {
 export const MESSAGE_BLANKS_MAX = 24;
 
 /** The host's own details (stage 98, ADR 1320 decision 14): a blank may not take one's words. */
-export const HOST_TEXT_DETAILS = ["first name", "business name", "my first name"] as const;
+export const HOST_TEXT_DETAILS = [
+  "first name",
+  "business name",
+  "my first name",
+  "booking link",
+] as const;
 
 /** A blank: a field of the record, and the words a person picks it by. */
 export interface MessageBlankSpec

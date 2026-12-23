@@ -106,6 +106,17 @@ export const fieldManifestSchema = z.object({
   // amended 2026-11-30): the generic pages show it only in place of that field's value once the
   // user or record is gone, never beside it as a second row ("Marked by (name)").
   snapshotOf: z.string().max(40).optional(),
+  // A text field the host numbers (ADR 1870): each new record gets the next number after `prefix`.
+  numbered: z
+    .object({
+      prefix: z
+        .string()
+        .regex(/^[A-Z][A-Z0-9-]{0,9}$/)
+        .optional(),
+      from: z.number().int().min(1).max(1_000_000).optional(),
+    })
+    .strict()
+    .optional(),
   // The host's own bookkeeping (a key, a hash, an id it chose): never shown on the admin's
   // generic record pages, lists or forms (ADR 0023, amended 2026-11-30). Operations, MCP and a
   // pack's blocks still read it.

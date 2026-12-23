@@ -7622,8 +7622,42 @@
     "archetype": {
       "name": "staged"
     },
+    "brief": {
+      "next": {
+        "by": "job",
+        "ends": "ends",
+        "object": "jobs.visit",
+        "starts": "starts",
+        "states": [
+          "booked",
+          "on_the_way",
+          "on_site"
+        ],
+        "who": {
+          "by": "visit",
+          "lead": "lead",
+          "object": "jobs.assignment",
+          "states": [
+            "booked"
+          ],
+          "user": "staff"
+        },
+        "zone": "zone"
+      },
+      "number": "number"
+    },
     "description": "A piece of work for a customer, or an internal project, moving through the stages of its pipeline. Charged at a fixed price (the accepted estimate and approved variations) or by the time and materials used.",
     "fields": {
+      "number": {
+        "description": "Given to each new job in turn. Set by the host.",
+        "label": "Job number",
+        "numbered": {
+          "from": 1001,
+          "prefix": "J-"
+        },
+        "readOnly": true,
+        "type": "text"
+      },
       "title": {
         "label": "Title",
         "required": true,
@@ -9397,6 +9431,12 @@
     ]
   },
   "jobs.service": {
+    "brief": {
+      "about": [
+        "nextJob",
+        "job"
+      ]
+    },
     "description": "Work a customer had done that is due again (a yearly hot water service), counted from the job it was last done on. Booked once they have a visit for it, or have had it done since. Not needed when the office says so.",
     "fields": {
       "title": {
@@ -9418,6 +9458,12 @@
       },
       "job": {
         "label": "Last job",
+        "readOnly": true,
+        "to": "jobs.job",
+        "type": "relation"
+      },
+      "nextJob": {
+        "label": "Next job",
         "readOnly": true,
         "to": "jobs.job",
         "type": "relation"

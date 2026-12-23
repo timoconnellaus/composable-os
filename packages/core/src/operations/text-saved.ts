@@ -18,8 +18,8 @@ import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { newId } from "../ids.ts";
 import { MAX_SAVED_REPLY_TITLE } from "../inbox/saved-replies.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
-import { loadRoutineMailSettings } from "../routine-mail/index.ts";
-import { fillText, TEXT_DETAILS } from "../texts/send.ts";
+import { bookingLinkOf, loadRoutineMailSettings } from "../routine-mail/index.ts";
+import { fillText, textDetailList, textDetailSchema } from "../texts/send.ts";
 import { rowUserId } from "../users.ts";
 
 const TEXT_CHANNELS = JSON.stringify(["text"]);
@@ -33,7 +33,9 @@ const words = z
   .trim()
   .min(1)
   .max(1000)
-  .describe("The message, plain text. Details: {first name}, {business name}, {my first name}");
+  .describe(
+    "The message, plain text. Details: {first name}, {business name}, {my first name}, {booking link}",
+  );
 const readyWhen = z
   .string()
   .trim()
@@ -120,6 +122,7 @@ async function assertFits(ctx: HandlerContext, message: string): Promise<void> {
     "first name": NAME_AT_ITS_LONGEST,
     "my first name": NAME_AT_ITS_LONGEST,
     "business name": settings.senderName?.trim() || NAME_AT_ITS_LONGEST,
+    "booking link": bookingLinkOf(settings) ?? NAME_AT_ITS_LONGEST,
   });
   if (!counted.text) throw new ValidationError("The message is empty", { field: "words" });
   if (counted.segments > TEXT_MAX_SEGMENTS) {
@@ -140,7 +143,7 @@ export const textSavedList = defineOperation({
   output: z.object({
     items: z.array(savedTextSchema),
     details: z
-      .array(z.object({ key: z.enum(TEXT_DETAILS), value: z.string().nullable() }))
+      .array(textDetailSchema)
       .describe(
         "The details a message may hold, with the business's name and the caller's first name " +
           "for a sample (the person's first name has no value here)",
@@ -158,14 +161,14 @@ export const textSavedList = defineOperation({
       .limit(500)
       .execute()) as Row[];
     const settings = await loadRoutineMailSettings(ctx.db);
-    const values: Record<(typeof TEXT_DETAILS)[number], string | null> = {
-      "first name": null,
+    const values = {
       "business name": settings.senderName?.trim() || null,
       "my first name": ctx.user.name?.trim().split(/\s+/)[0] || null,
+      "booking link": bookingLinkOf(settings),
     };
     return {
       items: rows.map(toSaved),
-      details: TEXT_DETAILS.map((key) => ({ key, value: values[key] })),
+      details: textDetailList(values),
     };
   },
 });

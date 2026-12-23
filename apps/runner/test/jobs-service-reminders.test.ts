@@ -327,7 +327,10 @@ describe("work a customer needs again (stage 104 step 18)", () => {
       { extensionHost: shippedHost },
     );
     await runWorkflows(() => dispatch(booked.messages));
-    expect((await list("jobs.service", "customer", fiona))[0]?.values.state).toBe("booked");
+    expect((await list("jobs.service", "customer", fiona))[0]?.values).toMatchObject({
+      state: "booked",
+      nextJob: nextJob.jobId,
+    });
     expect((await cardOf(fiona))?.values).toMatchObject({
       step: steps["Booked again"],
       status: "won",

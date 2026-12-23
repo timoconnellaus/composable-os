@@ -112,7 +112,7 @@ const NEXT_SERVICE_DAYS = 7;
 const RUN_SLACK_MS = 3_600_000;
 /** A customer with more services due than the window has weeks is still in the middle of them
  * while the last was noted in this many days: the rest are noted however long that takes. */
-const STILL_NOTING_DAYS = 28;
+const STILL_NOTING_DAYS = NEXT_SERVICE_DAYS + DUE_WINDOW_DAYS;
 
 /** `iso` moved by whole months, on the last day of a month too short for its day. */
 export function addMonths(iso: string, months: number): string {
@@ -179,35 +179,39 @@ LIMIT ${DUE_BATCH}`;
 
 /**
  * Services still due whose customer has the work booked again (an open job with a visit on it, the
- * job or the visit of that type), or has had it done since without a visit here.
+ * job or the visit of that type), or has had it done since without a visit here; with that job, an
+ * open one before one already done.
  */
 const BOOKED_SQL = `
-SELECT s.id AS id
-FROM rec_x_jobs_service s
-JOIN rec_x_jobs_job o ON o.id = s.job
-WHERE s.state = 'due' AND EXISTS (
-  SELECT 1 FROM rec_x_jobs_job n
+SELECT s.id AS id, (
+  SELECT n.id FROM rec_x_jobs_job n
   WHERE n.customer = s.customer AND n.id <> s.job AND ${SAME_PLACE("n", "o")}
     AND ${IS_TYPE("n", "s.work_type")}
     AND ((n.status = 'won' AND n.closed_at > o.closed_at)
       OR (n.status = 'open' AND EXISTS (
         SELECT 1 FROM rec_x_jobs_visit v
-        WHERE v.job = n.id AND v.state NOT IN ('missed', 'cancelled')))))`;
+        WHERE v.job = n.id AND v.state NOT IN ('missed', 'cancelled'))))
+  ORDER BY (n.status = 'open') DESC, n.created_at DESC, n.id
+  LIMIT 1) AS next_job
+FROM rec_x_jobs_service s
+JOIN rec_x_jobs_job o ON o.id = s.job
+WHERE s.state = 'due'`;
 
 /** Marks booked every service whose work is booked again: one customer's, or everyone's. */
 async function markBooked(ctx: ExtensionContext, customer: string | null): Promise<number> {
-  const { rows } = await ctx.ops.call<{ rows: { id: string }[] }>("query.sql", {
-    sql: `${BOOKED_SQL}${customer ? " AND s.customer = ?1" : ""} ORDER BY s.id LIMIT ${DUE_BATCH}`,
+  const { rows } = await ctx.ops.call<{ rows: { id: string; next_job: string }[] }>("query.sql", {
+    sql: `SELECT id, next_job FROM (${BOOKED_SQL}${customer ? " AND s.customer = ?1" : ""}) b
+WHERE next_job IS NOT NULL ORDER BY id LIMIT ${DUE_BATCH}`,
     params: customer ? [customer] : [],
     maxRows: DUE_BATCH,
   });
   let booked = 0;
-  for (const { id } of rows) {
+  for (const { id, next_job: nextJob } of rows) {
     try {
       await ctx.ops.call("record.update", {
         object: SERVICE,
         id,
-        values: { state: "booked" },
+        values: { state: "booked", nextJob },
         from: "due",
       });
       booked += 1;
