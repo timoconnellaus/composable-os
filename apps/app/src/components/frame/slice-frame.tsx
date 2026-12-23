@@ -1,6 +1,5 @@
-// The staff app's frame (stage 86 Part C, ADR 1080): the library's slice shell, drawn by the
-// generated parts of design/library.figcraft (`SliceShell`, `TopBar`, `SliceLinks`, `SliceLink`,
-// `SliceSidebar`: packages/ui/src/components/slice-shell.tsx), as the gym design draws it.
+// The staff app's frame (stage 86 Part C, ADR 1080): packages/ui's slice shell (`SliceShell`,
+// `TopBar`, `SliceLinks`, `SliceLink`, `SliceSidebar`: packages/ui/src/components/slice-shell.tsx).
 //
 // - Across the top: the business's name, Today and the links to the person's slices in the
 //   product's order, then search, Build, Ask AI, notices and the account menu. The open slice's

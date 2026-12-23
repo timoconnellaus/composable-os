@@ -42,7 +42,7 @@ export const isRecordTabValue = (tab: unknown): tab is string =>
 
 /**
  * A titled block of a tab: one section's heading and what it holds. The part is packages/ui's
- * (RecordSection, from the design library); the section's id is its test id here.
+ * (RecordSection); the section's id is its test id here.
  */
 export function RecordSection({
   id,

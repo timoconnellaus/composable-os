@@ -1,0 +1,8 @@
+{
+  "given": "2026-12-24 07:43",
+  "product": "every",
+  "wrong": "An opened photo couldn't be downloaded, and there was no way to go to the next or previous photo without closing it.",
+  "lesson": "An opened photo has a Download button, and next and previous between the photos of the same record: arrow keys on a computer, a swipe on a phone.",
+  "status": "open",
+  "where": "Given on the office job photos drawing (trade/job-photos). The drawing and the Photos tab are being changed to have both."
+}

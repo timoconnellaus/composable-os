@@ -50,3 +50,8 @@ The owner took FigCraft out of the flow. Decision 1 now holds only for a view th
 its `@generated` markers: a PR that changes the screen removes them and writes the view by hand
 from the shared parts, to match the mock-up the owner agreed, and removes the screen from
 `design/frames.json`. Decisions 3 to 5 apply to no new screen.
+
+## Superseded 2026-12-23 (ADR 1830)
+
+The generator is deleted, no file carries `@generated` markers, and every view is edited by hand:
+[ADR 1830](1830-figcraft-is-retired-and-every-view-is-hand-owned.md).

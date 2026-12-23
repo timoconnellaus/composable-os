@@ -1,12 +1,11 @@
 import { cn } from "@composable-os/ui/lib/utils";
 import type * as React from "react";
 
-// Ours, from the design library (stage 95; design/README.md, Charts): how something is spread
-// over a handful of measures, as a shape on a web. Up to three shapes, as the gym's designs draw
-// them: `current` in the chart's colour with a tint inside, `earlier` as a line in the second
-// colour, and `intended` as a dashed line in the ink. The figures are also a table a screen
-// reader reads; the drawing itself is hidden from it. Written by hand: the generator refuses
-// drawing parts. No chart library: the web is three rings and a few lines.
+// Ours (stage 95; design/README.md, Charts): how something is spread over a handful of measures, as
+// a shape on a web. Up to three shapes, as the gym's designs draw them: `current` in the chart's
+// colour with a tint inside, `earlier` as a line in the second colour, and `intended` as a dashed
+// line in the ink. The figures are also a table a screen reader reads; the drawing itself is hidden
+// from it. No chart library: the web is three rings and a few lines.
 
 const WIDTH = 520;
 const HEIGHT = 300;
@@ -53,7 +52,7 @@ function radarGeometry(count: number) {
   const labels = angles.map((angle) => {
     const sin = Math.sin(angle);
     const anchor = Math.abs(sin) < 0.01 ? "middle" : sin > 0 ? "start" : "end";
-    // At whole pixels, as the design library places them (its two variants follow this one rule).
+    // At whole pixels, so the labels are sharp.
     return {
       x: Math.round(cx + LABEL_X * sin),
       y: Math.round(cy - LABEL_Y * Math.cos(angle)) + BASELINE,

@@ -1,7 +1,7 @@
 import { Skeleton } from "../ui-skeleton/skeleton.tsx";
 
-// The parts of a page's head (the design library's App shell page). PageCount moved here from the
-// app (stage 95): parts in packages/ui draw it too (ToCheck's count of what is left).
+// The parts of a page's head. PageCount moved here from the app (stage 95): parts in packages/ui
+// draw it too (ToCheck's count of what is left).
 
 /**
  * The live total next to a title: "6,000", "10,000+" when capped, a fixed-width skeleton while

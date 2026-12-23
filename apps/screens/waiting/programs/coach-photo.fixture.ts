@@ -1,6 +1,5 @@
-// The sample data of CoachPhotoView's frames (design/apps/gym.figcraft#193525), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of CoachPhotoView's mock-ups: each one's rows and data, in the operation's output
+// shape.
 import picture from "./assets/3925389d7a4e3c4b.png";
 import type { CoachPhotoViewProps } from "./coach-photo.tsx";
 

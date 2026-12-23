@@ -1,7 +1,6 @@
-// The sample program the builder's frames are drawn with (design/apps/gym.figcraft#152300 and its
-// states, #160450 the weeks): "Bodyweight, term 1", eight weeks in five phases, as the design's
-// story tells it. The document, the side panel and the phone's session are drawn by hand from it
-// (packs/programs/blocks/programs-builder/builder-parts.tsx).
+// The sample program the builder's frames are drawn with: "Bodyweight, term 1", eight weeks in five
+// phases, as the design's story tells it. The document, the side panel and the phone's session are
+// drawn by hand from it (packs/programs/blocks/programs-builder/builder-parts.tsx).
 import type {
   BankNames,
   Layout,

@@ -3,8 +3,6 @@
 // is no room for both, the panel is a sheet over the page, as before.
 //
 // `SideDock` goes around the page. Inside it, `DockPanel` and the ItemSheet open beside the page.
-//
-// By hand: the design library no longer draws new parts (2026-12-15).
 import { Button } from "@composable-os/ui/components/button";
 import {
   Sheet,

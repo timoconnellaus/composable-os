@@ -107,3 +107,8 @@ Chrome's ink is heavier, which no font file changes. The gate no longer waits on
 A new shared part needs no library component: it is listed as `codeOnly` in
 `design/parts-checks.json` with the mock-up it was agreed in. The three checks still hold every
 part that has a library component.
+
+## Superseded 2026-12-23 (ADR 1830)
+
+FigCraft is retired. The three checks are out of `pnpm lint` and a shared part is listed only in
+the code: [ADR 1830](1830-figcraft-is-retired-and-every-view-is-hand-owned.md).

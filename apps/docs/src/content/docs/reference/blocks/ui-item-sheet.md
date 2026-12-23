@@ -4,7 +4,7 @@ description: "The sheet an item opens in: from the right on a desktop, from the 
 editUrl: false
 ---
 
-The sheet an item opens in: from the right on a desktop, from the bottom on a phone. Inside a SideDock with room for both, it opens beside the page instead, which narrows. Written by hand from the generator's draft (design/library.figcraft#ItemSheet). Its two widths differ by the side the sheet comes from, which is a prop of the sheet and not a class, so the generator refuses the set (variant-mismatch); and a sheet is opened and closed, which a drawing does not say.
+The sheet an item opens in: from the right on a desktop, from the bottom on a phone. Inside a SideDock with room for both, it opens beside the page instead, which narrows. Its two widths differ by the side the sheet comes from, which is a prop of the sheet and not a class.
 
 <img class="cos-screen" src="/screens/ui-item-sheet.png" alt="ui-item-sheet, drawn with dummy data" width="640" height="528" loading="lazy" decoding="async" />
 
