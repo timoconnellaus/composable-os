@@ -43,6 +43,10 @@ would leave Tradies to write a second one.
    handed `open(key)`, for a way to another tab from inside one ("See classes" on a gym's
    Bookings with nothing booked). Android's back does what the way back on screen does
    (`BackHeader`), then goes to the first tab, then out of the app.
+9. **A screen opened from a tab can take the whole phone** (added 2026-12-23): it calls
+   `useWholeScreen` (`native-base`), and the shell hides the tab bar while it is drawn. The gym's
+   agreed screens do (a class, a session: each has its own button along the foot); the crew's keep
+   the tabs under a visit, as agreed there.
 
 ## Not decided here
 
