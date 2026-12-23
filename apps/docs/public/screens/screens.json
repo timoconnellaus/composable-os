@@ -39,7 +39,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "4f06c94e2d52de33"
+    "fingerprint": "29278bae2462e470"
   },
   "bookings-native-parts": {
     "skin": "native",
@@ -51,7 +51,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "c3d9eb821722227a"
+    "fingerprint": "93af5b576a1aff82"
   },
   "bookings-parts": {
     "skin": "web",
@@ -357,7 +357,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "5e4302b8db928f3f"
+    "fingerprint": "a6b35791af4d3d87"
   },
   "native-account-attention": {
     "skin": "native",
@@ -423,13 +423,13 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "e5c8d6a26430bb06"
+    "fingerprint": "dbe9f6adb2cd8b86"
   },
   "native-agreements-due": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "ac95e69df936a126"
+    "fingerprint": "4b796af7e5615090"
   },
   "native-app": {
     "skin": "native",
@@ -447,7 +447,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "74eeebc848a81d0e"
+    "fingerprint": "0f307b85487ea878"
   },
   "native-note-composer": {
     "skin": "native",
