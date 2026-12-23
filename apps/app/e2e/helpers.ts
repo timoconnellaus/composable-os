@@ -426,3 +426,10 @@ async function dispatchDrag(page: Page, source: Locator, target: Locator) {
   await column.dispose();
   expect(accepted, "the column accepts the dragged card").toBe(true);
 }
+
+/** A person's name in its two boxes, First name and Last name: the first word, then the rest. */
+export async function fillName(form: Locator, name: string) {
+  const [first = "", ...rest] = name.split(" ");
+  await form.getByLabel("First name").fill(first);
+  await form.getByLabel("Last name").fill(rest.join(" "));
+}

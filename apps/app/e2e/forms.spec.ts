@@ -115,7 +115,9 @@ test("a visitor fills in a public form on its own page", async ({ page, browser,
   expect(opened?.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
   await expect(guest.getByRole("heading", { name: form.title })).toBeVisible();
   const email = `${unique("visitor")}@visitors.test`.toLowerCase();
-  await guest.getByLabel("Your name").fill("Robin Visitor");
+  const name = guest.getByRole("group", { name: "Your name" });
+  await name.getByLabel("First name").fill("Robin");
+  await name.getByLabel(/^Last name/).fill("Visitor");
   await guest.getByRole("textbox", { name: /^Email/ }).fill(email);
   await guest.getByRole("radio", { name: "Evening" }).check();
   await guest.getByRole("radio", { name: "4 stars" }).check();
@@ -166,14 +168,14 @@ test("a visitor fills in a form on the business's website (the form block)", asy
   await expect(news.getByRole("radio")).toHaveCount(2);
   await expect(news.getByRole("radio", { checked: true })).toHaveCount(0);
   await expect(problems.getByRole("link", { name: /Keep me updated/ })).toHaveCount(0);
-  await expect(
-    problems.getByRole("link", { name: /Your name: Answer this question/ }),
-  ).toBeVisible();
-  await expect(guest.getByLabel("Your name")).toHaveAttribute("aria-invalid", "true");
-  await expect(guest.getByLabel("Your name")).toHaveAccessibleDescription("Answer this question");
+  await expect(problems.getByRole("link", { name: /Your name: Add a first name/ })).toBeVisible();
+  const name = guest.getByRole("group", { name: "Your name" });
+  await expect(name.getByLabel("First name")).toHaveAttribute("aria-invalid", "true");
+  await expect(name.getByLabel("First name")).toHaveAccessibleDescription("Add a first name");
 
   const email = `${unique("site")}@visitors.test`.toLowerCase();
-  await guest.getByLabel("Your name").fill("Sam Site");
+  await name.getByLabel("First name").fill("Sam");
+  await name.getByLabel(/^Last name/).fill("Site");
   await guest.getByRole("textbox", { name: /^Email/ }).fill(email);
   await guest.getByRole("radio", { name: "Morning" }).check();
   await guest

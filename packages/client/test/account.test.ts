@@ -15,6 +15,7 @@ import {
   birthdayMonths,
   birthdayProblem,
   createAccountHooks,
+  detailsForm,
   detailsInput,
   detailsProblems,
   formatMinor,
@@ -239,27 +240,70 @@ describe("details", () => {
 
   it("sends only what changed, an emptied field as null, and nothing when nothing did", () => {
     const same = {
-      displayName: "Fixture Person",
       givenName: "Fixture",
-      familyName: "",
+      familyName: "Person",
       primaryPhone: "0400 000 000",
     };
     expect(detailsInput(me, same)).toBeNull();
     expect(detailsInput(me, { ...same, primaryPhone: "  " })).toEqual({ primaryPhone: null });
-    expect(detailsInput(me, { ...same, displayName: " New Name ", familyName: "Person" })).toEqual({
-      displayName: "New Name",
+    expect(detailsInput(me, { ...same, givenName: " New " })).toEqual({
+      displayName: "New Person",
+      givenName: "New",
       familyName: "Person",
+    });
+    expect(detailsInput(me, { ...same, familyName: "" })).toEqual({
+      displayName: "Fixture",
+      familyName: null,
     });
   });
 
+  it("opens someone kept with one name in the two boxes, and saves nothing until it changes", () => {
+    const one = { ...me, displayName: "Fixture van Person", givenName: null };
+    expect(detailsForm(one)).toMatchObject({ givenName: "Fixture", familyName: "van Person" });
+    expect(detailsInput(one, detailsForm(one))).toBeNull();
+    // A name already known says where the name shown divides.
+    const known = { ...one, familyName: "Person" };
+    expect(detailsForm(known)).toMatchObject({ givenName: "Fixture van", familyName: "Person" });
+  });
+
+  it("never drops a word of the name shown", () => {
+    const other = { ...me, givenName: "Other" };
+    expect(detailsForm(other)).toMatchObject({ givenName: "Fixture", familyName: "Person" });
+    expect(detailsInput(other, { ...detailsForm(other), givenName: "New" })).toEqual({
+      displayName: "New Person",
+      givenName: "New",
+      familyName: "Person",
+    });
+    // A middle name stays on screen, and the first name the host has is not touched.
+    const middle = { ...me, displayName: "Fixture Van Person", familyName: "Person" };
+    expect(detailsForm(middle)).toMatchObject({ givenName: "Fixture Van", familyName: "Person" });
+    expect(detailsInput(middle, { ...detailsForm(middle), familyName: "Other" })).toEqual({
+      displayName: "Fixture Van Other",
+      familyName: "Other",
+    });
+  });
+
+  it("does not take an email address for a name", () => {
+    const unnamed = { ...me, displayName: "fixture@example.com", givenName: null };
+    expect(detailsForm(unnamed)).toMatchObject({ givenName: "", familyName: "" });
+    expect(detailsInput(unnamed, detailsForm(unnamed))).toBeNull();
+  });
+
   it("says what is missing before saving", () => {
-    const problems = detailsProblems({
-      displayName: " ",
-      givenName: "x".repeat(101),
-      familyName: "",
+    const problems = detailsProblems(me, {
+      givenName: " ",
+      familyName: "x".repeat(100),
       primaryPhone: "",
     });
-    expect(problems.map((p) => p.field)).toEqual(["displayName", "givenName"]);
+    expect(problems.map((p) => p.field)).toEqual(["givenName", "familyName"]);
+  });
+
+  it("lets someone kept with a last name alone change their phone", () => {
+    const last = { ...me, displayName: "Person", givenName: null, familyName: "Person" };
+    const form = { ...detailsForm(last), primaryPhone: "0400 000 001" };
+    expect(form).toMatchObject({ givenName: "", familyName: "Person" });
+    expect(detailsProblems(last, form)).toEqual([]);
+    expect(detailsInput(last, form)).toEqual({ primaryPhone: "0400 000 001" });
   });
 });
 

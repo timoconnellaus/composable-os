@@ -17,7 +17,7 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join, normalize, resolve } from "node:path";
 import { type APIRequestContext, expect, type Page, type Request, test } from "@playwright/test";
-import { open, unique } from "./helpers.ts";
+import { fillName, open, unique } from "./helpers.ts";
 import {
   addFakeResource,
   connectFake,
@@ -168,7 +168,7 @@ test("a customer signs in and changes their details on the browser-only build", 
     // One write through /api/v1: their name.
     const name = unique("Ada Static");
     const details = screen.getByRole("region", { name: "Your details" });
-    await details.getByLabel("Name", { exact: true }).fill(name);
+    await fillName(details, name);
     await details.getByRole("button", { name: "Save" }).click();
     await expect(details.getByRole("status")).toHaveText("Saved.");
     await expect(screen.getByText(name, { exact: true })).toBeVisible();

@@ -17,8 +17,10 @@
 import {
   type ClientHolding,
   forgetAfter,
+  joinName,
   type PackClient,
   packHooks,
+  splitName,
   type UseMutation,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
@@ -83,8 +85,25 @@ export function isAsked(item: QuestionItem): item is AskedItem {
 }
 
 /**
+ * Whether a question asks for the person's name: a short text answered into the Person's name. It is
+ * drawn as two boxes, First name and Last name, under the question's own words, and answered as one
+ * name, so the form's questions and its stored answers stay as they are.
+ */
+export function asksForName(item: QuestionItem): boolean {
+  return (
+    item.kind === "text" && !item.long && item.map?.to === "person" && item.map.field === "name"
+  );
+}
+
+/** A name question's two boxes, from what the screen holds. */
+export function nameParts(value: DraftValue | undefined): { firstName: string; lastName: string } {
+  if (Array.isArray(value)) return { firstName: value[0] ?? "", lastName: value[1] ?? "" };
+  return splitName(typeof value === "string" ? value : "");
+}
+
+/**
  * What a screen holds for each question while a person fills the form, by key: text, email,
- * phone, number and date as the text typed; a single choice as the option; a choice of several as
+ * phone, number and date as the text typed; a name as its two boxes, first then last; a single choice as the option; a choice of several as
  * the options; a rating as its number; yes/no as true, false or null (not answered); a tick box as
  * true or false.
  */
@@ -112,6 +131,12 @@ function answerOf(item: AskedItem, value: DraftValue | undefined): unknown {
     case "email":
     case "phone":
     case "date": {
+      if (asksForName(item) && Array.isArray(value)) {
+        const { firstName, lastName } = nameParts(value);
+        // A last name alone does not answer a required name: First name is the box it needs.
+        if (item.required && !firstName.trim()) return undefined;
+        return joinName(firstName, lastName).normalize("NFC") || undefined;
+      }
       if (typeof value !== "string") return undefined;
       // Typed text is trimmed at its ends; a long text keeps its lines, written as \n.
       const text = (item.kind === "text" && item.long ? value.replace(/\r\n?/g, "\n") : value)
@@ -169,7 +194,9 @@ export function answersFrom(questions: Questions, draft: Draft): Record<string, 
 
 /** Whether a question's answers are several controls under its words: a link to it goes to the first. */
 export function isGroup(item: QuestionItem): boolean {
-  return item.kind === "choice" || item.kind === "rating" || askedYesOrNo(item);
+  return (
+    item.kind === "choice" || item.kind === "rating" || askedYesOrNo(item) || asksForName(item)
+  );
 }
 
 /** The items to draw now: those with no "show only if", or whose condition holds. */
@@ -214,7 +241,8 @@ export function draftFromFields(questions: Questions, values: (name: string) => 
           : first !== "";
         break;
       default:
-        draft[item.key] = first;
+        // A name's two boxes are posted under one field name, first then last.
+        draft[item.key] = asksForName(item) && given.length > 1 ? given.slice(0, 2) : first;
     }
   }
   return draft;
@@ -236,6 +264,7 @@ export function issueWords(issue: AnswerIssue, item: QuestionItem | undefined): 
       if (item?.kind === "consent") return "Tick this box to send the form";
       if (item?.kind === "choice" || item?.kind === "rating" || item?.kind === "yesNo")
         return "Choose an answer";
+      if (item && asksForName(item)) return "Add a first name";
       return "Answer this question";
     case "type":
       switch (item?.kind) {

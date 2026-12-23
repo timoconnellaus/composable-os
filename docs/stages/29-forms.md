@@ -322,7 +322,8 @@ not, and its purpose: `contact`, `marketing`, `other`), and the non-questions `h
 `paragraph` (rich text). A `file` kind is added later with the trades work (decision 8). Each
 question may be required and may say **show only if** one earlier choice or yes/no has a value (one
 level, no loops). A question may **map** to the Person (`name`, `email`, `phone`) or to a field of
-the destination object listed in its `intake` declaration. No `health` kind, no signature, no
+the destination object listed in its `intake` declaration. A question mapped to the name is asked in
+two boxes, First name and Last name, and answered as one name (2026-12-23). No `health` kind, no signature, no
 payment. Limits: 60 items, 20 KB of answers, 5,000 characters in a long text, 3 links in any text.
 
 ### The `intake` behaviour

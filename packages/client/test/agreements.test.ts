@@ -202,12 +202,16 @@ describe("agreeing to one version", () => {
       "answer:q1",
       "answer:q2",
       "ticked",
-      "typedName",
+      "firstName",
       "signature",
     ]);
     const typed = version();
     expect(
-      agreeProblems(typed, { ticked: true, typedName: "  Fixture  ", answers: {} }, null),
+      agreeProblems(
+        typed,
+        { ticked: true, firstName: "  Fixture  ", lastName: "", answers: {} },
+        null,
+      ),
     ).toEqual([]);
   });
 
@@ -218,7 +222,8 @@ describe("agreeing to one version", () => {
     pad.end();
     const form = {
       ticked: true,
-      typedName: " Fixture Name ",
+      firstName: " Fixture ",
+      lastName: "Name ",
       answers: { q1: { yes: true, note: " a note " }, q2: { yes: false, note: "ignored" } },
     };
     expect(agreeInput(health, form, pad.signature())).toEqual({
