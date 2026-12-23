@@ -22,6 +22,11 @@
       "hash": "cdbeb046cf1c7efd63589dfb35c12c06ecc26a7be3aae59ac8467374500a0696",
       "at": "2026-12-23T20:59:50.329Z",
       "unchanged": "A message clears when the tick is made; nothing an answer rests on changed."
+    },
+    {
+      "hash": "3e0d0cceb6c7ee9c185266e44c2d74f732d381c86c0752d316a2a78dded9aa42",
+      "at": "2026-12-23T21:01:54.941Z",
+      "unchanged": "Layout only, the owner's fix of 24 Dec: buttons and columns stay in one place in both states."
     }
   ],
   "answers": {

@@ -22,12 +22,12 @@
     "seconds": 16,
     "w": 1920,
     "h": 1080,
-    "recordedAt": "2026-12-23T21:00:10.300Z",
+    "recordedAt": "2026-12-23T21:02:14.147Z",
     "flow": "baa500fca2198108f7f63680d08928797a8f853eff302590e712933eb9b16098",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/stock/move-stock-in-from-below-minimum.html": "cdbeb046cf1c7efd63589dfb35c12c06ecc26a7be3aae59ac8467374500a0696"
+      "mockups/trade/stock/move-stock-in-from-below-minimum.html": "3e0d0cceb6c7ee9c185266e44c2d74f732d381c86c0752d316a2a78dded9aa42"
     }
   }
 }

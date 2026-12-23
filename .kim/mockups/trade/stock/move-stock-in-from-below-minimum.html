@@ -25,16 +25,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{font-weight:600;height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--border);background:var(--background)}
 .chip.on{background:var(--foreground);color:var(--background);border-color:var(--foreground)}
-table{width:100%;border-collapse:collapse;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--card)}
+table{width:100%;table-layout:fixed;border-collapse:collapse;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--card)}
 th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--border);vertical-align:top}
 th{font-size:13px;font-weight:600;color:var(--muted-foreground)}
 tr:last-child td{border-bottom:0}
 td.num,th.num{text-align:right}
 .part{font-weight:600}
-.short{display:inline-block;font-weight:700;color:var(--warning-foreground);background:var(--warning-bg);border:1px solid var(--warning-border);border-radius:6px;padding:2px 8px}
+.short{display:block;width:fit-content;margin-left:auto;font-weight:700;color:var(--warning-foreground);background:var(--warning-bg);border:1px solid var(--warning-border);border-radius:6px;padding:2px 8px}
 .short small,.asked{display:block;font-size:12px;font-weight:500;white-space:nowrap}
 .asked{color:var(--muted-foreground)}
-.movein{margin-top:6px;height:32px;padding:0 7px;border-radius:8px;border:1px solid var(--border);background:var(--background);font-weight:600;font-size:12px;white-space:nowrap}
+.movein{display:block;margin-left:auto;margin-top:6px;height:32px;padding:0 7px;border-radius:8px;border:1px solid var(--border);background:var(--background);font-weight:600;font-size:12px;white-space:nowrap}
 .movein.on{background:var(--foreground);color:var(--background);border-color:var(--foreground)}
 .cards{display:none;flex-direction:column;gap:10px}
 .pcard{border:1px solid var(--border);border-radius:10px;background:var(--card);padding:12px;display:flex;flex-direction:column;gap:8px}
@@ -82,7 +82,8 @@ td.num,th.num{text-align:right}
   .list{padding:16px 16px 120px}
   table{display:none}
   .cards{display:flex}
-  .movein{height:44px;margin-top:0;font-size:13px;padding:0 10px}
+  .movein{height:44px;margin-top:0;margin-left:0;font-size:13px;padding:0 10px}
+  .short{margin-left:0}
   .chip{height:44px}
   .panel{position:fixed;inset:56px 0 0 0;width:auto;border-left:0;border-top:1px solid var(--border);border-radius:16px 16px 0 0;z-index:2}
   .step button,.step input,.btn{height:44px}
@@ -148,7 +149,7 @@ function stockView(){
   return `<div class="list">
     <h1 class="h1">Stock</h1>
     <div class="chips" role="radiogroup" aria-label="Show"><button class="chip" role="radio" aria-checked="false" data-name="all places">All places</button><button class="chip on" role="radio" aria-checked="true" data-name="below minimum">Below minimum · ${rows.length}</button></div>
-    <table data-name="parts below minimum"><thead><tr><th>Part</th><th>Unit</th>${PLACES.map(p => `<th class="num">${p.name}</th>`).join("")}<th class="num">All places</th></tr></thead>
+    <table data-name="parts below minimum"><colgroup><col style="width:22%"><col style="width:9%">${PLACES.map(() => `<col style="width:15%">`).join("")}<col style="width:9%"></colgroup><thead><tr><th>Part</th><th>Unit</th>${PLACES.map(p => `<th class="num">${p.name}</th>`).join("")}<th class="num">All places</th></tr></thead>
       <tbody>${rows.map(part => `<tr><td class="part">${esc(part.name)}</td><td>${part.unit}</td>${PLACES.map(p => `<td class="num">${cell(part, p)}</td>`).join("")}<td class="num">${PLACES.reduce((t, p) => t + part.on[p.id], 0)}</td></tr>`).join("")}</tbody></table>
     <div class="cards" data-name="parts below minimum, phone">${rows.map(part => `<div class="pcard"><div class="part">${esc(part.name)}</div>
       ${shortPlaces(part).map(p => { const w = askedWords(part, p.id); return `<div class="line"><span><span class="short">${p.name}: ${count(part.on[p.id]).toLowerCase()}, minimum ${part.min[p.id]}</span>${w ? `<span class="asked">${w}</span>` : ""}</span>${needs(part, p.id) > 0 ? `<button class="movein" data-a="open" data-part="${part.id}" data-to="${p.id}" data-name="move stock in, phone: ${part.name}, ${p.name}">Move stock in</button>` : ""}</div>`; }).join("")}

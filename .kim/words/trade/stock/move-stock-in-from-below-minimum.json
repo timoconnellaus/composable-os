@@ -26,6 +26,12 @@
       "at": "2026-12-23T20:59:49.178Z",
       "note": "The message now clears when Move anyway is ticked; no words changed.",
       "unchanged": true
+    },
+    {
+      "hash": "3e0d0cceb6c7ee9c185266e44c2d74f732d381c86c0752d316a2a78dded9aa42",
+      "at": "2026-12-23T21:01:54.192Z",
+      "note": "Layout only: the button stays under the number and the columns keep their widths; no words changed.",
+      "unchanged": true
     }
   ]
 }
