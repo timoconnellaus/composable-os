@@ -740,7 +740,12 @@ the jobs on which it has a booked crew place, a week either side). Every field d
 and, when `through` takes its times from another record (`staffed.timesFrom`), that record's start
 and end too; and `through`'s `states.follows` may move a record out of the live states, never into
 them. Under the limit nothing else runs, so read what the role needs through your tools from the
-records it reaches. See Jobs: `roles.crew` in `packs/jobs/index.ts`.
+records it reaches. A holder cannot change a deciding field, with one declared exception: `retime:
+{ tools, by, at, aheadDays }` on the reach of `through` or of the record its times follow lets the
+named tools (yours, `humanOnly`, a write, under a permission the role holds) move the window's
+times when the holder calls them as a person, to a time ahead of now and inside `aheadDays`,
+writing the holder to `by` and the time to `at` (read-only fields) in the same write (ADR 1840).
+The tool decides which times are allowed. See Jobs: `roles.crew` in `packs/jobs/index.ts`.
 
 A shipped pack may also declare **device roles** (`deviceRoles`, `DeviceRoleSpec` in
 `contract.ts`, ADR 0781) for the business's own enrolled device, signed in as nobody (a check-in

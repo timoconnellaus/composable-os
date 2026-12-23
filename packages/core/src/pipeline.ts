@@ -792,7 +792,7 @@ async function invokeOnce<O extends AnyOperation>(
   try {
     await holdRoleLooksAfter(ctx.db.query, roleLooksAfter, op.name, input);
     // And the reach through the records that name the account (ADR 0755), the same way.
-    await holdRoleMine(ctx.db.query, roleMine, op.name, input, Date.parse(now));
+    await holdRoleMine(ctx.db.query, roleMine, op.name, input, Date.parse(now), ctx.extension);
     // And what it makes or changes itself (ADR 1001).
     await holdRoleWrites(ctx.db.query, roleWrites, op.name, input);
   } catch (error) {

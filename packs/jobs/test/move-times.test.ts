@@ -2,7 +2,7 @@
 // whole crew can make, and a move says what it goes against. The host's own answer
 // (`staffing.fit`: who is working, and what else they have on) is given by the test.
 import { createTestHost } from "@composable-os/sdk/testing";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import extension from "../index.ts";
 
 const JOB = "jobs.job";
@@ -12,6 +12,14 @@ const PLACE = "jobs.assignment";
 
 const DAY = "2031-06-03";
 const at = (time: string, date = DAY) => `${date}T${time}:00.000Z`;
+/** A tradie's own move looks only a few weeks ahead: these tests set the day it is. */
+const twoDaysBefore = () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2031-06-01T08:00:00.000Z"));
+};
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 interface FitInput {
   from: string;
@@ -232,5 +240,71 @@ describe("the times a visit can move to", () => {
       movedBy: null,
       movedFromStarts: null,
     });
+  });
+  it("moveMyVisit moves a tradie's own booked visit only to an offered time, recorded as theirs", async () => {
+    twoDaysBefore();
+    const { host } = hostWith({ rosters: true });
+    const SAM = { kind: "staff" as const, userId: "usr_sam", name: "Sam Example" };
+    const mine = (startsAt: string) =>
+      host.runTool<{ starts: string; ends: string }>(
+        "moveMyVisit",
+        { visitId: "vis_1", starts: startsAt },
+        { caller: SAM },
+      );
+    const notOffered = { code: "conflict", details: { rule: "move_not_offered" } };
+    // The travel gap, outside hours, off the quarter hour, the small hours, gone by, where it is.
+    for (const time of ["07:30", "18:00", "11:10", "03:00"]) {
+      await expect(mine(at(time)), time).rejects.toMatchObject(notOffered);
+    }
+    await expect(mine("2020-01-01T09:00:00.000Z")).rejects.toMatchObject(notOffered);
+    await expect(mine(at("13:00"))).rejects.toMatchObject(notOffered);
+    expect(await mine(at("11:00"))).toEqual({
+      visitId: "vis_1",
+      starts: at("11:00"),
+      ends: at("12:30"),
+    });
+    expect(host.records.get(VISIT)?.get("vis_1")).toMatchObject({
+      movedVia: "phone",
+      movedBy: "usr_sam",
+      movedByName: "Sam Example",
+      movedFromStarts: at("13:00"),
+      movedFromEnds: at("14:30"),
+    });
+    // Back where it was: a tradie's move is recorded all the same.
+    await mine(at("13:00"));
+    expect(host.records.get(VISIT)?.get("vis_1")).toMatchObject({
+      movedBy: "usr_sam",
+      movedFromStarts: at("11:00"),
+    });
+    // A visit whose time has come stays where it is, marked or not.
+    vi.setSystemTime(new Date(at("13:30")));
+    await expect(mine(at("16:00"))).rejects.toMatchObject({
+      details: { rule: "visit_not_booked" },
+    });
+    vi.setSystemTime(new Date("2031-06-01T08:00:00.000Z"));
+    // A visit already started stays where it is.
+    host.records.get(VISIT)?.set("vis_1", {
+      ...(host.records.get(VISIT)?.get("vis_1") as Record<string, unknown>),
+      state: "on_the_way",
+    } as never);
+    await expect(mine(at("15:00"))).rejects.toMatchObject({
+      details: { rule: "visit_not_booked" },
+    });
+  });
+
+  it("moveMyVisit is refused where the time could not be checked, and an AI may not call it", async () => {
+    twoDaysBefore();
+    const { host } = hostWith({ fit: false });
+    const SAM = { kind: "staff" as const, userId: "usr_sam", name: "Sam Example" };
+    await expect(
+      host.runTool("moveMyVisit", { visitId: "vis_1", starts: at("11:00") }, { caller: SAM }),
+    ).rejects.toMatchObject({ details: { rule: "move_not_checked" } });
+    await expect(
+      host.runTool(
+        "moveMyVisit",
+        { visitId: "vis_1", starts: at("11:00") },
+        { caller: SAM, actor: "assistant" },
+      ),
+    ).rejects.toMatchObject({ code: "forbidden" });
   });
 });
