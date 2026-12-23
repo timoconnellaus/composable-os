@@ -42,6 +42,7 @@ import {
   labourWords,
   lineKey,
   minor,
+  ON_SITE_OVER,
   overDepositLimit,
   PRICING,
   type Pricing,
@@ -678,8 +679,8 @@ const visitOut = z.object({
 export const SUMMARY_LIMIT = 50;
 
 /**
- * The visits listed for a job with more than fit: those still to come, soonest first, then the
- * latest before them that were not cancelled, in the order they happen.
+ * The visits listed for a job with more than fit: the one its crew is on, those still to come,
+ * soonest first, then the latest before them that were not cancelled, in the order they happen.
  */
 async function visitsNearNow(ctx: ExtensionContext, jobId: string): Promise<HostRecord[]> {
   const now = new Date().toISOString();
@@ -690,7 +691,15 @@ async function visitsNearNow(ctx: ExtensionContext, jobId: string): Promise<Host
       sort: { field: "starts", direction },
       limit: SUMMARY_LIMIT,
     });
-  const [toCome, before] = await Promise.all([
+  const [there, toCome, before] = await Promise.all([
+    // A crew still on site past the visit's end is there now, unless it was left unmarked.
+    list(
+      [
+        { field: "state", op: "eq", value: "on_site" },
+        { field: "ends", op: "gte", value: new Date(Date.now() - ON_SITE_OVER).toISOString() },
+      ],
+      "desc",
+    ),
     list(
       [
         { field: "state", op: "in", value: ["booked", "on_the_way", "on_site"] },
@@ -706,7 +715,7 @@ async function visitsNearNow(ctx: ExtensionContext, jobId: string): Promise<Host
       "desc",
     ),
   ]);
-  const found = new Map([...toCome.items, ...before.items].map((v) => [v.id, v]));
+  const found = new Map([...there.items, ...toCome.items, ...before.items].map((v) => [v.id, v]));
   const at = (v: HostRecord) => Date.parse(text(v.values.starts) ?? "");
   return [...found.values()].slice(0, SUMMARY_LIMIT).sort((a, b) => at(a) - at(b));
 }
@@ -715,7 +724,7 @@ export const jobSummary = defineTool({
   description:
     "One job for the office: its stage, customer, site, billing basis, the facts the host keeps " +
     "(accepted, signed off, invoiced), its visits with their crew (where it has more than are " +
-    "listed, those still to come and the latest before them; always in date order), its variations " +
+    "listed, the one its crew is on, those still to come and as many before them as fit; always in date order), its variations " +
     "and how many lines it has of each kind and state. No prices: what is owed is unbilled's, for those who " +
     "see prices. Read-only.",
   input: z.object({ jobId: id }),

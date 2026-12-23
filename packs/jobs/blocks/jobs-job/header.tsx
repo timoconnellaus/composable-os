@@ -118,6 +118,10 @@ export function JobHeader({
   // The quote nobody can yet say went or not, and the calls whose answers were lost: each is sent
   // again as the same object, which keeps its key.
   const [unsure, setUnsure] = useState<string | null>(null);
+  // A quote said not to have gone, whose answer was lost: it may go yet, and then that is unsaid.
+  const [doubted, setDoubted] = useState<string | null>(null);
+  // The quote that ended, once a new one is written after it that the page has not read yet.
+  const [unread, setUnread] = useState<string | null>(null);
   const sending = useRef<Sending | null>(null);
   const writing = useRef<{ after: string | null; input: Supplied["create"] } | null>(null);
 
@@ -171,6 +175,7 @@ export function JobHeader({
 
   const wasSent = (email: Email | undefined) => {
     sending.current = null;
+    setDoubted(null);
     setUnsure(null);
     if (email?.status === "waiting") setSaid("Quote sent. Its email is waiting for approval.");
     else if (email?.status === "not_sent")
@@ -204,7 +209,8 @@ export function JobHeader({
       setUnsure(input.id);
       return;
     }
-    if (!lostAnswer(error)) sending.current = null;
+    if (lost || lostAnswer(error)) setDoubted(input.id);
+    else sending.current = null;
     setUnsure(null);
     setProblem(`The quote was not sent. ${whyNot(error)}`);
   }
@@ -215,6 +221,8 @@ export function JobHeader({
     setBusy(true);
     setSaid(null);
     setProblem(null);
+    setDoubted(null);
+    setUnread(null);
     const before = sending.current;
     let input: Sending | null = null;
     let settled = false;
@@ -288,6 +296,7 @@ export function JobHeader({
   /** A draft is on the job although no answer said so; someone else may have written it. */
   const foundWritten = () => {
     writing.current = null;
+    setUnread(null);
     setSaid("This job has a new quote. Check it before you send it.");
     void links?.refresh?.();
   };
@@ -301,8 +310,16 @@ export function JobHeader({
     // What became of the quote before no longer matters: it came to nothing.
     sending.current = null;
     setUnsure(null);
+    setDoubted(null);
     let lost = false;
     try {
+      // Written already, and not read since: that comes first, and its answer is waited for.
+      if (unread !== null) {
+        const now = await read().catch(() => undefined);
+        if (!now) return;
+        setUnread(null);
+        if (now.quote?.state === "draft") return foundWritten();
+      }
       const now = await read();
       if (now.quote?.state === "draft" && writing.current) return foundWritten();
       if (!same(now.quote, quote)) {
@@ -317,7 +334,10 @@ export function JobHeader({
       const made = await read().catch(() => undefined);
       if (made && made.quote?.state !== "draft")
         setProblem("The new quote was not written. Press New quote to try again.");
-      else setSaid("New quote written. Check it before you send it.");
+      else {
+        if (!made) setUnread(quote?.quoteId ?? null);
+        setSaid("New quote written. Check it before you send it.");
+      }
     } catch (error) {
       // A draft whose answer was lost is on the job all the same.
       const unanswered = lost || lostAnswer(error);
@@ -344,8 +364,17 @@ export function JobHeader({
     supplied.data?.sameCustomer !== false;
   const mayStart = ended && Boolean(supplied.data) && !refused;
   // The page may learn by itself that it went, once the connection is back.
-  const went = unsure !== null && hasGone(held.data, unsure);
+  const lost = unsure ?? doubted;
+  const went = lost !== null && hasGone(held.data, lost);
   const notKnown = unsure !== null && !went && !busy;
+  const notRead = unread !== null && quote?.quoteId === unread;
+  const wrong = notKnown
+    ? "The connection dropped, so we don't know if the quote was sent. Press Send quote again when you are back online. The customer won't get it twice."
+    : notRead && !busy
+      ? "The new quote is written, but we could not load it. Check your connection and press New quote to see it. It won't be written twice."
+      : went && doubted !== null
+        ? null
+        : problem;
   const visits = (job.data?.visits ?? []).filter((v) => v.state !== "cancelled");
   const toBook = ready && job.data?.status === "open" && !visits.length;
   return (
@@ -353,13 +382,7 @@ export function JobHeader({
       <p role="status" className="text-sm text-muted-foreground empty:-mr-3 md:max-w-72">
         {ended ? null : went ? EMAIL_NOT_KNOWN : said}
       </p>
-      {(notKnown || problem) && (
-        <FieldError className="md:max-w-72">
-          {notKnown
-            ? "The connection dropped, so we don't know if the quote was sent. Press Send quote again when you are back online. The customer won't get it twice."
-            : problem}
-        </FieldError>
-      )}
+      {wrong && <FieldError className="md:max-w-72">{wrong}</FieldError>}
       {maySend ? (
         <Button disabled={busy} onClick={() => void press()}>
           Send quote

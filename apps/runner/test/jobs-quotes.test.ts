@@ -328,7 +328,20 @@ describe("quotes for a job (stage 104 step 5)", () => {
         },
         staff(admin),
       );
-    for (let i = 0; i < 52; i++) await book(new Date(Date.UTC(2025, 0, 1 + i, 1)));
+    const { visitId } = await book(new Date(Date.UTC(2025, 0, 1, 1)));
+    // The same visit on each of the next 51 days, without booking each.
+    await rawSql.run(
+      `INSERT INTO x_jobs_visit
+       SELECT copy.* FROM x_jobs_visit v
+       CROSS JOIN generate_series(1, 51) AS n
+       CROSS JOIN LATERAL jsonb_populate_record(v, jsonb_build_object(
+         'id', v.id || '_' || n,
+         'starts', to_char(timestamp '2025-01-01 01:00' + n * interval '1 day', 'YYYY-MM-DD"T"HH24:MI:SS".000Z"'),
+         'ends', to_char(timestamp '2025-01-01 02:00' + n * interval '1 day', 'YYYY-MM-DD"T"HH24:MI:SS".000Z"')
+       )) AS copy
+       WHERE v.id = ?`,
+      visitId,
+    );
     const next = await book(new Date(Date.now() + 7 * 86_400_000));
     const summary = await run<{ visits: { id: string }[]; moreVisits: boolean }>(
       "x.jobs.jobSummary",

@@ -504,6 +504,40 @@ describe("a job's next step", () => {
     expect(said()).not.toContain("was not sent");
   });
 
+  it("a send said not to have gone that goes after all is no longer said to have failed", async () => {
+    const { at, draw, jobs, send } = line(QUOTE);
+    send.mockRejectedValue(dropped());
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    await draw();
+    expect(said()).toContain("The quote was not sent.");
+    // The host was still busy with the first call.
+    at.quote = { ...QUOTE, state: "sent", version: 4 } as Quote;
+    await jobs.useJobQuote("job_1").refetch();
+    await draw();
+    expect(said()).toBe(EMAIL_UNKNOWN);
+  });
+
+  it("a new quote that is written but cannot be read yet is said to be written", async () => {
+    const { at, create, draw, jobs } = line({ ...QUOTE, state: "declined" } as Quote);
+    create.mockImplementation(async () => {
+      at.quote = { ...QUOTE, quoteId: "qte_2" } as Quote;
+      at.up = false;
+      return {};
+    });
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
+    await press("New quote");
+    await draw();
+    expect(said()).toContain("The new quote is written, but we could not load it.");
+    await press("New quote");
+    expect(said()).toContain("The new quote is written, but we could not load it.");
+    at.up = true;
+    await press("New quote");
+    await draw();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(said()).toBe("This job has a new quote. Check it before you send it.Send quote");
+  });
+
   it("a quote someone else sent in between says so", async () => {
     const { at, jobs, send } = line(QUOTE);
     send.mockImplementationOnce(async () => {

@@ -23,7 +23,7 @@ import {
   type UseQuery,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
-import { type Pricing, pricingOf, urgentFirst } from "../pricing.ts";
+import { ON_SITE_OVER, type Pricing, pricingOf, urgentFirst } from "../pricing.ts";
 import type {
   addMaterial,
   addPhoto,
@@ -640,8 +640,6 @@ export function visitAt(
 
 /** How many visits a job's overview lists; its Visits tab has them all. */
 const VISIT_LINES = 5;
-/** How long past its end a visit still counts as happening while its crew is on site. */
-const ON_SITE_OVER = 12 * 60 * 60_000;
 const VISIT_ENDED: Readonly<Record<string, string>> = { done: "done", missed: "missed" };
 
 /**

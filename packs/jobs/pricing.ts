@@ -315,3 +315,6 @@ export function lineKey(description: unknown, quantity: unknown, unitPriceMinor:
   const q = Math.round((Number(quantity) || 0) * 1000);
   return `${String(description ?? "").trim()}\u0000${q}\u0000${unitPriceMinor}`;
 }
+
+/** How long past its end a visit still counts as happening while its crew is on site. */
+export const ON_SITE_OVER = 12 * 60 * 60_000;
