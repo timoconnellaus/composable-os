@@ -456,7 +456,8 @@ export interface MyVisit {
 const OPEN_FOR_CREW = new Set(["booked", "on_the_way", "on_site"]);
 
 /**
- * The crew's day: their visits that start on `date` in `zone`, in order; the one they are on or
+ * The crew's day: their visits that start on `date` in `zone` (and any from before still under
+ * way), in order; the one they are on or
  * going to next (the first not finished); and how many are done.
  */
 export function myDayOf<V extends MyVisit>(
@@ -464,8 +465,15 @@ export function myDayOf<V extends MyVisit>(
   date: string,
   zone: string,
 ): { visits: V[]; current: V | null; done: number } {
+  // A visit started on an earlier day and still under way (a late call-out past midnight) stays
+  // on the day until it is finished.
+  const underWay = (v: V) => v.state === "on_the_way" || v.state === "on_site";
   const today = visits
-    .filter((v) => v.starts !== null && dateIn(v.starts, zone) === date)
+    .filter(
+      (v) =>
+        v.starts !== null &&
+        (dateIn(v.starts, zone) === date || (underWay(v) && dateIn(v.starts, zone) < date)),
+    )
     .sort((a, b) => (a.starts ?? "").localeCompare(b.starts ?? ""));
   return {
     visits: today,

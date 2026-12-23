@@ -9,6 +9,7 @@ import { dateIn, formatClock, formatDay, viewerTimeZone } from "@composable-os/c
 import { type JobsHooks, myDayOf } from "@composable-os/pack-jobs/client";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { Button } from "../native-base/button.tsx";
 import { List } from "../native-base/list.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -31,8 +32,14 @@ export function MyDayScreen({ jobs, maps }: { jobs: Hooks; maps?: MapsChoice }) 
   const visits = jobs.useMyVisits(1);
   const [openId, setOpenId] = useState<string | null>(null);
   if (visits.isPending) return <Text tone="muted">Loading your day…</Text>;
-  if (visits.error || !visits.data) {
-    return <Text tone="danger">We could not load your day. Try again.</Text>;
+  // A read that fails while the day is on screen leaves it there: only a day never read says so.
+  if (!visits.data) {
+    return (
+      <View style={styles.screen}>
+        <Text tone="danger">We could not load your day.</Text>
+        <Button label="Try again" quiet onPress={() => void visits.refetch?.()} />
+      </View>
+    );
   }
   const items = visits.data.visits as readonly CrewVisit[];
   const zone = items.find((v) => v.zone)?.zone ?? viewerTimeZone();

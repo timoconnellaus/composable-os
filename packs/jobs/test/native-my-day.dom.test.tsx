@@ -69,16 +69,20 @@ beforeEach(() => {
       [SITE]: [
         {
           id: "site_1",
-          name: "88 Placeholder Parade",
-          line1: "88 Placeholder Parade",
-          line2: "Unit 4",
+          name: "Unit 4, 88 Placeholder Parade",
+          line1: "Unit 4, 88 Placeholder Parade",
           suburb: "Tarrow Bend",
           gettingIn: "Unit 4 is up the back stairs.",
         },
-        { id: "site_2", name: "Lot 14, Wattle Rise estate" },
+        { id: "site_2", name: "Lot 14, Wattle Rise estate", line1: "Lot 14, Wattle Rise estate" },
       ],
       [JOB]: [
-        { id: "job_1", title: "Lights out in the stairwell", site: "site_1" },
+        {
+          id: "job_1",
+          title: "Lights out in the stairwell",
+          site: "site_1",
+          workDone: "Found the fault at the switchboard.",
+        },
         { id: "job_2", title: "Temporary power for a new build", site: "site_2" },
       ],
       [VISIT]: [
@@ -159,12 +163,36 @@ describe("the crew's day on the phone", () => {
     await press("Start visit");
     expect(stateOf("vis_1")).toBe("on_site");
     await press("Finish visit");
-    await act(async () => inputs.get("What was done (optional)")?.("Replaced two fittings."));
+    // What an earlier visit wrote is there to add to.
+    expect(el.textContent).toContain("Found the fault at the switchboard.");
+    await act(async () =>
+      inputs.get("What was done (optional)")?.(
+        "Found the fault at the switchboard. Replaced two fittings.",
+      ),
+    );
     await press("Finish visit");
     expect(stateOf("vis_1")).toBe("done");
-    expect(host.records.get(JOB)?.get("job_1")?.workDone).toBe("Replaced two fittings.");
-    await press("Back to My day");
+    expect(host.records.get(JOB)?.get("job_1")?.workDone).toBe(
+      "Found the fault at the switchboard. Replaced two fittings.",
+    );
+    // Back on the day, where the visit says it is done.
+    expect(el.textContent).toContain("2 visits today");
     expect(el.textContent).toContain("Visit done");
+    await press("88 Placeholder Parade");
+    expect(el.textContent).toContain("What was done");
+  });
+
+  it("finishing with nothing typed leaves what was written on the job", async () => {
+    await draw();
+    await press("88 Placeholder Parade");
+    await press("Start driving");
+    await press("Start visit");
+    await press("Finish visit");
+    await press("Finish visit");
+    expect(stateOf("vis_1")).toBe("done");
+    expect(host.records.get(JOB)?.get("job_1")?.workDone).toBe(
+      "Found the fault at the switchboard.",
+    );
   });
 
   it("a site with no street address has no map button, and still starts", async () => {
@@ -200,5 +228,17 @@ describe("the crew's day on the phone", () => {
     expect(opened[0]).toContain("google.com/maps/dir");
     await press("Open directions in maps");
     expect(opened).toHaveLength(2);
+    expect(opened[1]).toBe(opened[0]);
+  });
+
+  it("an iPhone with Apple Maps chosen opens Apple Maps", async () => {
+    Platform.OS = "ios";
+    await draw({ get: async () => "apple", set: async () => {} });
+    await press("88 Placeholder Parade");
+    await press("Start driving");
+    await press("Open directions in maps");
+    expect(opened).toEqual([
+      `https://maps.apple.com/?daddr=${encodeURIComponent("88 Placeholder Parade, Tarrow Bend")}`,
+    ]);
   });
 });
