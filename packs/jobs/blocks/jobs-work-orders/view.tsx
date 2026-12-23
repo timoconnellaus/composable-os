@@ -379,7 +379,7 @@ export function WorkOrdersView({
                       hasFact2
                       hasFact3
                       hasLine
-                      hasName
+                      hasName={!!workRow.name}
                       line={workRow.line}
                       name={workRow.name}
                       strongFact2={false}
@@ -417,7 +417,7 @@ export function WorkOrdersView({
                       hasFact2
                       hasFact3
                       hasLine
-                      hasName
+                      hasName={!!workRow.name}
                       line={workRow.line}
                       name={workRow.name}
                       strongFact2={false}
@@ -456,7 +456,7 @@ export function WorkOrdersView({
                       hasFact2
                       hasFact3
                       hasLine
-                      hasName
+                      hasName={!!workRow.name}
                       line={workRow.line}
                       name={workRow.name}
                       strongFact2={false}
@@ -495,7 +495,7 @@ export function WorkOrdersView({
                       hasFact2
                       hasFact3
                       hasLine
-                      hasName
+                      hasName={!!workRow.name}
                       line={workRow.line}
                       name={workRow.name}
                       strongFact2={false}
@@ -532,7 +532,7 @@ export function WorkOrdersView({
                       hasFact2
                       hasFact3
                       hasLine
-                      hasName
+                      hasName={!!workRow.name}
                       line={workRow.line}
                       name={workRow.name}
                       strongFact2={false}

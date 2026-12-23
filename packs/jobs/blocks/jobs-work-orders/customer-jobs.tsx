@@ -2,8 +2,8 @@
 // stage, from the host's answer (record.list on jobs, their stages and the work orders, through
 // the Jobs pack's hooks). A job with a work order (jobs.order, ADR 1382) is on the Work orders
 // list, not here. Each row says how the job is priced until money is on it; an urgent job is first
-// in its group. The view is generated from the design (customer-jobs-view.tsx): its row has no
-// place for "Urgent" in red yet, and New customer job waits for the new job form.
+// in its group. The row has no place for "Urgent" in red yet, and New customer job waits for the
+// new job form.
 import type { JobsHooks, WorkOrderGroup } from "@composable-os/pack-jobs/client";
 import { ordersByJob, pricingWords, workOrderGroups } from "@composable-os/pack-jobs/client";
 import { FieldError } from "../ui-field/field.tsx";
