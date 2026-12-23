@@ -8513,6 +8513,92 @@
       "title": "title"
     }
   },
+  "jobs.photo": {
+    "description": "A photo taken on a visit, kept on its job: the picture, who took it and when. Added by the pack's tool from the phone; read by the office with the job.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "readOnly": true,
+        "type": "text"
+      },
+      "job": {
+        "label": "Job",
+        "readOnly": true,
+        "to": "jobs.job",
+        "type": "relation"
+      },
+      "visit": {
+        "label": "Visit",
+        "readOnly": true,
+        "to": "jobs.visit",
+        "type": "relation"
+      },
+      "picture": {
+        "label": "Picture",
+        "readOnly": true,
+        "type": "file"
+      },
+      "takenBy": {
+        "label": "Taken by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "takenByName": {
+        "label": "Taken by (name)",
+        "readOnly": true,
+        "type": "text"
+      },
+      "takenAt": {
+        "label": "Taken",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "state": {
+        "default": "kept",
+        "label": "State",
+        "options": [
+          {
+            "label": "Kept",
+            "value": "kept"
+          },
+          {
+            "color": "gray",
+            "label": "Removed",
+            "value": "removed"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "requestKey": {
+        "internal": true,
+        "label": "Request key",
+        "readOnly": true,
+        "type": "text"
+      }
+    },
+    "icon": "camera",
+    "indexes": [
+      [
+        "job",
+        "takenAt"
+      ],
+      [
+        "visit"
+      ]
+    ],
+    "label": "Job photo",
+    "navigation": "none",
+    "plural": "Job photos",
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "requestKey"
+        ]
+      }
+    ]
+  },
   "jobs.line": {
     "billable": {
       "billTo": {

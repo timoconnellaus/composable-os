@@ -297,6 +297,7 @@ export function toManifest(extension: Extension): ExtensionManifest {
           read: [...role.read],
           ...(role.today ? { today: { ...role.today } } : {}),
           ...(role.people ? { people: role.people } : {}),
+          ...(role.uploads ? { uploads: true as const } : {}),
           ...(role.writes ? { writes: JSON.parse(JSON.stringify(role.writes)) } : {}),
           ...(role.looksAfter ? { looksAfter: { ...role.looksAfter } } : {}),
           // Plain data: copied so the manifest shares nothing with the definition.

@@ -15,6 +15,7 @@ import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 import type { MapsChoice } from "./directions.ts";
 import type { PartsOnAVisit } from "./parts.tsx";
+import type { PhotosOnAVisit } from "./photos.tsx";
 import { type CrewVisit, stateWords, VisitScreen } from "./visit.tsx";
 
 export { reach } from "./reach.ts";
@@ -33,10 +34,12 @@ export function MyDayScreen({
   jobs,
   maps,
   parts,
+  photos,
 }: {
   jobs: Hooks;
   maps?: MapsChoice | undefined;
   parts?: PartsOnAVisit | undefined;
+  photos?: PhotosOnAVisit | undefined;
 }) {
   const visits = jobs.useMyVisits(1);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -65,6 +68,7 @@ export function MyDayScreen({
         zone={zone}
         maps={maps}
         parts={parts}
+        photos={photos}
         onBack={() => setOpenId(null)}
         onChanged={() => visits.refetch?.()}
       />

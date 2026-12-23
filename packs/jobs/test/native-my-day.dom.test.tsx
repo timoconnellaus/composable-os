@@ -15,6 +15,7 @@ import { crewTabs } from "../blocks/jobs-native-crew-app/crew-app.tsx";
 import type { MapsApp } from "../blocks/jobs-native-my-day/directions.ts";
 import { MyDayScreen } from "../blocks/jobs-native-my-day/my-day.tsx";
 import type { AddPart, PartsOnAVisit } from "../blocks/jobs-native-my-day/parts.tsx";
+import type { PhotosOnAVisit, PickedPhoto } from "../blocks/jobs-native-my-day/photos.tsx";
 import jobs from "../index.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -280,6 +281,128 @@ describe("parts used on a visit", () => {
     await act(async () => root.render(<MyDayScreen jobs={hooks} />));
     await settle();
     expect(pressable("Parts used")).toBe(false);
+  });
+});
+
+describe("photos on a visit", () => {
+  const PHOTO = "jobs.photo";
+  const photosHooks = {
+    useMyJob: (jobId: string | null) => useTool("myJob", { jobId }),
+    useAddPhoto: () => useAct("addPhoto"),
+  } as unknown as PhotosOnAVisit["jobs"];
+  // The phone's camera and photos, stood in for: each picture is sent as the app would send it,
+  // and the host's waiting file is the test host's.
+  let n = 0;
+  const shot = (): PickedPhoto => ({ uri: `file:///photo-${++n}.jpg`, name: `photo-${n}.jpg` });
+  const sent: string[] = [];
+  const camera = {
+    take: async () => shot(),
+    choose: async () => [shot(), shot()],
+    upload: async (photo: PickedPhoto) => {
+      if (signal.unsent > 0) {
+        signal.unsent -= 1;
+        throw offline();
+      }
+      sent.push(photo.name);
+      return host.upload({ by: SAM.userId });
+    },
+  };
+  const photos = () =>
+    [...(host.records.get(PHOTO)?.values() ?? [])].map((p) => [p.visit, p.takenBy, p.state]);
+  const open = async (given: PhotosOnAVisit) => {
+    await act(async () => root.render(<MyDayScreen jobs={hooks} photos={given} />));
+    await settle();
+    await press("88 Placeholder Parade");
+    await press("Photos");
+  };
+  beforeEach(() => {
+    n = 0;
+    sent.length = 0;
+    signal.unsent = 0;
+    signal.lost = 0;
+  });
+
+  it("takes a photo and chooses two, each on this visit with its time", async () => {
+    await open({ jobs: photosHooks, ...camera });
+    expect(el.textContent).toContain("Lights out in the stairwell");
+    expect(el.textContent).toContain("No photos on this visit yet");
+    await press("Take a photo");
+    expect(photos()).toEqual([["vis_1", SAM.userId, "kept"]]);
+    expect(el.textContent).not.toContain("No photos on this visit yet");
+    // The one just taken is shown from the phone.
+    expect(el.querySelectorAll('[data-label^="Photo, "]')).toHaveLength(1);
+    await press("Choose from your photos");
+    expect(photos()).toHaveLength(3);
+    expect(sent).toEqual(["photo-1.jpg", "photo-2.jpg", "photo-3.jpg"]);
+    // The visit's row counts them.
+    await press("Visit");
+    expect(el.textContent).toContain("Photos3");
+  });
+
+  it("keeps a photo that did not send, and sends it once on Try again", async () => {
+    await open({ jobs: photosHooks, ...camera });
+    signal.unsent = 1;
+    await press("Take a photo");
+    expect(photos()).toEqual([]);
+    expect(el.textContent).toContain("1 photo not sent yet");
+    // Still owed after leaving the screen and coming back.
+    await press("Visit");
+    await press("Photos");
+    expect(el.textContent).toContain("1 photo not sent yet");
+    // The picture reaches the host, and the answer about the visit is lost.
+    signal.lost = 1;
+    await press("Try again");
+    expect(photos()).toHaveLength(1);
+    expect(el.textContent).toContain("1 photo not sent yet");
+    // The same picture and the same key: still one photo, and it is not sent twice.
+    await press("Try again");
+    expect(photos()).toHaveLength(1);
+    expect(sent).toEqual(["photo-1.jpg"]);
+    expect(el.textContent).not.toContain("not sent yet");
+  });
+
+  it("says when the host turns a photo down, and does not keep asking", async () => {
+    await open({
+      // A tool's refusal reaches the phone as the host hands it on: inside its own error.
+      jobs: {
+        ...photosHooks,
+        useAddPhoto: () => ({
+          mutateAsync: (input: unknown) =>
+            host.runTool("addPhoto", input as never, { caller: SAM }).catch((error) => {
+              throw Object.assign(new Error(error.message), {
+                code: "extension_error",
+                details: { code: error.code },
+              });
+            }),
+        }),
+      } as unknown as PhotosOnAVisit["jobs"],
+      ...camera,
+      // Someone else's upload: the host refuses to put it on the visit.
+      upload: async () => host.upload({ by: "usr_other" }),
+    });
+    await press("Take a photo");
+    expect(photos()).toEqual([]);
+    expect(el.textContent).toContain("A photo was not added.");
+    expect(el.textContent).not.toContain("not sent yet");
+  });
+
+  it("lists a workmate's photo by time and name, and adds none without a camera", async () => {
+    const dale = { ...SAM, userId: "usr_dale", name: "Dale" };
+    host.records
+      .get(PLACE)
+      ?.set("pl_9", { id: "pl_9", visit: "vis_1", staff: dale.userId, state: "booked" });
+    await host.runTool(
+      "addPhoto",
+      { visitId: "vis_1", fileId: host.upload({ by: dale.userId }) },
+      { caller: dale },
+    );
+    await open({ jobs: photosHooks });
+    expect(el.textContent).toContain("Dale");
+    expect(pressable("Take a photo")).toBe(false);
+    expect(pressable("Choose from your photos")).toBe(false);
+    await act(async () => root.render(<MyDayScreen jobs={hooks} />));
+    await settle();
+    expect(pressable("Photos")).toBe(false);
   });
 });
 

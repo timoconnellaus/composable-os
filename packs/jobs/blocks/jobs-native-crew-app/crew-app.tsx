@@ -16,6 +16,7 @@ import {
 } from "../jobs-native-my-day/directions.ts";
 import { MyDayScreen } from "../jobs-native-my-day/my-day.tsx";
 import type { AddPart, PartsHooks } from "../jobs-native-my-day/parts.tsx";
+import type { PhotosHooks, PhotosOnAVisit } from "../jobs-native-my-day/photos.tsx";
 import type { AppTab } from "../native-app/app-shell.tsx";
 import { StaffAccount } from "../native-app/staff-account.tsx";
 import { Button } from "../native-base/button.tsx";
@@ -51,6 +52,7 @@ type CrewTab = "day" | "stock" | "account";
 export function crewTabs({
   jobs,
   addPart,
+  camera,
   vanStock,
   storage,
   business,
@@ -59,9 +61,15 @@ export function crewTabs({
   /** With the parts hooks too, a visit shows the parts used on its job. */
   jobs: Parameters<typeof MyDayScreen>[0]["jobs"] &
     Pick<JobsHooks, "useMyVisits"> &
-    Partial<PartsHooks>;
+    Partial<PartsHooks> &
+    Partial<PhotosHooks>;
   /** The Stock pack's picker of a part from the van (`UsePartScreen`), when the business has Stock. */
   addPart?: AddPart;
+  /**
+   * The phone's camera and photos, and the way a picture is sent to the host (the typed client's
+   * `createFileUpload`). Without it a visit lists its photos and adds none.
+   */
+  camera?: Pick<PhotosOnAVisit, "take" | "choose" | "upload">;
   /** The Stock pack's screen for what the caller holds, when the business has Stock. */
   vanStock?: ReactNode;
   /** Where this phone keeps its maps app. Without it an iPhone asks each time. */
@@ -75,12 +83,15 @@ export function crewTabs({
     useMyJob && useAddMaterial && useRemoveMaterial
       ? { jobs: { useMyJob, useAddMaterial, useRemoveMaterial }, addPart }
       : undefined;
+  const { useAddPhoto } = jobs;
+  const photos =
+    useMyJob && useAddPhoto ? { jobs: { useMyJob, useAddPhoto }, ...camera } : undefined;
   return [
     {
       key: "day",
       label: "My day",
       icon: CalendarDays,
-      render: () => <MyDayScreen jobs={jobs} maps={maps} parts={parts} />,
+      render: () => <MyDayScreen jobs={jobs} maps={maps} parts={parts} photos={photos} />,
     },
     ...(vanStock
       ? [

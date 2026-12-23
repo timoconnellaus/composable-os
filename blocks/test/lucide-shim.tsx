@@ -21,3 +21,4 @@ export const CalendarDays = (_: IconProps) =>
   createElement("rn-icon", { "data-icon": "calendar-days" });
 export const Truck = (_: IconProps) => createElement("rn-icon", { "data-icon": "truck" });
 export const UserRound = (_: IconProps) => createElement("rn-icon", { "data-icon": "user-round" });
+export const Image = (_: IconProps) => createElement("rn-icon", { "data-icon": "image" });
