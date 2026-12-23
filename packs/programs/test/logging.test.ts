@@ -252,6 +252,24 @@ describe("the queue", () => {
     ]);
   });
 
+  it("a refused set ticked again is sent again, with the numbers it had", () => {
+    let s = run(loaded(), edit(1, "reps", "4"), tick(1), { type: "begin" });
+    s = logReducer(s, {
+      type: "failed",
+      token: s.inFlight?.token ?? 0,
+      message: "The session is not open yet",
+      retry: false,
+    });
+    expect(drain(s).sent).toEqual([]);
+    const { state, sent } = drain(run(s, tick(1)));
+    expect(sent).toEqual([
+      expect.objectContaining({ setNumber: 1, actual: { reps: 4, load: 100 } }),
+    ]);
+    expect(state.sets[setKey("A1", "rec_squat", 1)]).toMatchObject({ done: true, refused: false });
+    // Saved, a tick on it does nothing.
+    expect(run(state, tick(1))).toBe(state);
+  });
+
   it("answers arriving out of order never undo a newer change", () => {
     // An answer for a save that is no longer out is ignored.
     let s = run(loaded(), tick(1), { type: "begin" });

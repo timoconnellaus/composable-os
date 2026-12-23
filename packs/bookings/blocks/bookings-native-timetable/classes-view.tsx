@@ -3,7 +3,7 @@
 // foot what just happened with its Undo. Written by hand from the shared phone parts, to match
 // the mock-up the owner agreed ("Gym members' app in two themes"; ADR 1770). It holds no state:
 // timetable-screen.tsx and bookings-screen.tsx give it its data.
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Fragment } from "react";
 import { StyleSheet, View } from "react-native";
 import { EmptyState } from "../native-base/empty-state.tsx";
@@ -43,6 +43,8 @@ export interface ClassesViewNotice {
 
 export interface ClassesViewProps {
   title: string;
+  /** Over the days, under what was refused: who is being booked for. */
+  above?: ReactNode;
   days: ClassesViewDay[];
   /** What the host refused, or what could not be done, over the list. */
   problem?: string | null;
@@ -51,12 +53,13 @@ export interface ClassesViewProps {
   empty?: { title: string; action: ComponentProps<typeof EmptyState>["action"] };
 }
 
-export function ClassesView({ title, days, problem, notice, empty }: ClassesViewProps) {
+export function ClassesView({ title, above, days, problem, notice, empty }: ClassesViewProps) {
   return (
     <View style={styles.root}>
       <View style={styles.page}>
         <Screen title={title}>
           {problem ? <Banner tone="attention" message={problem} /> : null}
+          {above}
           {days.length === 0 && empty ? (
             <EmptyState title={empty.title} action={empty.action} />
           ) : null}

@@ -343,20 +343,22 @@ export function SessionScreen({
     if (endHold(holdLength, ended) && Date.now() - ended < 2000) onHoldDone?.();
   }, [holdOver]);
 
-  if (detail.isPending)
-    return (
-      <Screen title="Session">
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading…
-        </Text>
-      </Screen>
-    );
   if (!detail.data)
     return (
-      <Screen title="Session">
-        <Text tone="danger" accessibilityRole="alert">
-          We could not load this session. Check the connection and try again.
-        </Text>
+      // A way back from here too: an app's tab has no other.
+      <Screen {...(onBack ? {} : { title: "Session" })}>
+        {onBack ? (
+          <BackHeader back={t("gym.training.training")} onBack={onBack} title="Session" />
+        ) : null}
+        {detail.isPending ? (
+          <Text tone="muted" accessibilityRole="progressbar">
+            Loading…
+          </Text>
+        ) : (
+          <Text tone="danger" accessibilityRole="alert">
+            We could not load this session. Check the connection and try again.
+          </Text>
+        )}
       </Screen>
     );
   const { session, exercises } = detail.data;

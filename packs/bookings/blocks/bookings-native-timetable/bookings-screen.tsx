@@ -2,7 +2,7 @@
 // drawn by ClassesView; a booking opens on its own page (ClassView) to cancel it. Both views are
 // written by hand to match the mock-up the owner agreed (ADR 1770). Whether a cancel is in time is
 // the host's answer, asked first and confirmed on the page, with what it costs.
-// Not designed yet, so the old way stays around the views: loading and a failed load. Not built:
+// Not designed yet, so the old way stays: loading and a failed load. Not built:
 // a place that came free and why the gym cancelled a class (the host does not say yet).
 import { dateIn, formatDay, todayIn } from "@composable-os/client";
 import type { BookingsHooks, MyBooking } from "@composable-os/pack-bookings/client";
@@ -18,6 +18,7 @@ import {
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
+import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { ClassView, type ClassViewAction, type ClassViewFact } from "./class-view.tsx";
 import { ClassesView, type ClassesViewDay, type ClassesViewRow } from "./classes-view.tsx";
@@ -245,14 +246,22 @@ export function BookingsScreen({
     };
   }
 
+  if (!mine.data)
+    return (
+      <Screen title={t("gym.app.titleBookings")}>
+        {mine.error ? (
+          <Text tone="danger" accessibilityRole="alert">
+            We could not load your bookings.
+          </Text>
+        ) : (
+          <Text tone="muted" accessibilityRole="progressbar">
+            Loading your bookings…
+          </Text>
+        )}
+      </Screen>
+    );
   return (
     <View style={{ flex: 1 }}>
-      {mine.isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading your bookings…
-        </Text>
-      ) : null}
-      {mine.error ? <Text accessibilityRole="alert">We could not load your bookings.</Text> : null}
       {opened ? (
         <ClassView
           back={t("gym.bookings.bookings")}
@@ -267,7 +276,7 @@ export function BookingsScreen({
           problem={problem?.bookingId === opened.id ? problem.text : null}
           {...footOf(opened)}
         />
-      ) : mine.data ? (
+      ) : (
         <ClassesView
           title={t("gym.app.titleBookings")}
           days={bookingDays(mine.data.bookings, (b) => {
@@ -285,7 +294,7 @@ export function BookingsScreen({
               : null,
           }}
         />
-      ) : null}
+      )}
     </View>
   );
 }

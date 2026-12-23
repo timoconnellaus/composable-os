@@ -13,8 +13,8 @@
 // too: when "Book class" is refused with it, the documents are shown over the screen (the
 // native-agree block's step), agreed to one by one, and the booking is tried again.
 //
-// Not designed yet, so the old screen's way stays around the views: booking for a child, the
-// agreements step, loading and a failed load. Not built: a class the membership does not cover
+// Not designed yet, so the old screen's way stays: booking for a child, the agreements step,
+// loading and a failed load. Not built: a class the membership does not cover
 // (the host says so only when a booking is refused) and classes kept while there is no signal.
 import {
   type AgreementsHooks,
@@ -51,6 +51,7 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { AgreementStepModal } from "../native-agree/agreement-step.tsx";
 import { Button } from "../native-base/button.tsx";
+import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { ClassView, type ClassViewAction, type ClassViewFact } from "./class-view.tsx";
 import { ClassesView, type ClassesViewDay } from "./classes-view.tsx";
@@ -429,36 +430,50 @@ export function TimetableScreen({
     };
   }
 
+  // Who is booked for: the member, or a child linked to them. Not designed yet (ADR 0540).
+  const chooser =
+    people.length > 1 ? (
+      <View>
+        <Text>Booking for</Text>
+        {people.map((person) => (
+          <Button
+            key={person.personId}
+            label={person.self ? "Me" : person.name}
+            quiet={(chosen?.personId ?? null) !== (person.self ? null : person.personId)}
+            onPress={() => {
+              setPersonId(person.self ? null : person.personId);
+              clear();
+            }}
+          />
+        ))}
+      </View>
+    ) : null;
+
+  if (!timetable.data)
+    return (
+      <Screen title={t("gym.app.titleClasses")}>
+        {timetable.error ? (
+          <Text tone="danger" accessibilityRole="alert">
+            We could not load the timetable.
+          </Text>
+        ) : (
+          <Loading />
+        )}
+      </Screen>
+    );
+  // The member's own classes are marked in the list, so it waits for them: a class they have
+  // booked is never shown as one still to book.
+  if (mine.isPending && !opened)
+    return (
+      <Screen title={t("gym.app.titleClasses")}>
+        {chooser}
+        <Loading />
+      </Screen>
+    );
+
   const undo = notice?.undo;
   return (
     <View style={{ flex: 1 }}>
-      {/* Not designed yet: booking for a child (ADR 0540). */}
-      {people.length > 1 && !opened ? (
-        <View>
-          <Text>Booking for</Text>
-          {people.map((person) => (
-            <Button
-              key={person.personId}
-              label={person.self ? "Me" : person.name}
-              quiet={(chosen?.personId ?? null) !== (person.self ? null : person.personId)}
-              onPress={() => {
-                setPersonId(person.self ? null : person.personId);
-                clear();
-              }}
-            />
-          ))}
-        </View>
-      ) : null}
-      {timetable.isPending ? (
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading the timetable…
-        </Text>
-      ) : null}
-      {timetable.error ? (
-        <Text accessibilityRole="alert">We could not load the timetable.</Text>
-      ) : mine.error ? (
-        <Text accessibilityRole="alert">We could not load your bookings.</Text>
-      ) : null}
       {due && agreements ? (
         // On a screen of its own, over the list: a signature is never drawn inside a scroll.
         <AgreementStepModal
@@ -490,14 +505,15 @@ export function TimetableScreen({
           problem={problem?.classId === opened.id ? problem.text : null}
           {...footOf(opened)}
         />
-      ) : timetable.data ? (
+      ) : (
         <ClassesView
           title={t("gym.app.titleClasses")}
+          above={chooser}
           days={classDays(classes, mine.data?.bookings, (klass) => {
             setOpenId(klass.id);
             clear();
           })}
-          problem={problem?.text}
+          problem={problem?.text ?? (mine.data ? null : "We could not load your bookings.")}
           notice={
             notice
               ? {
@@ -509,7 +525,15 @@ export function TimetableScreen({
               : null
           }
         />
-      ) : null}
+      )}
     </View>
+  );
+}
+
+function Loading() {
+  return (
+    <Text tone="muted" accessibilityRole="progressbar">
+      Loading the timetable…
+    </Text>
   );
 }
