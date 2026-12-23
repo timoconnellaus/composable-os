@@ -241,6 +241,7 @@ describe("a board with a card for each quote", () => {
         pipelines: [{ id: "pip_quotes", name: "Quotes" }],
         pipeline: PIPELINE,
         cards: [CARD],
+        openCard: null,
         more: false,
         now: "2026-03-03T09:00:00.000Z",
       }),

@@ -144,6 +144,7 @@ export default defineExtension({
       icon: "square-user",
       titleField: "name",
       titleDefault: { from: ["person"] },
+      live: ["pipeline"],
       description:
         "One person on one pipeline: the step they are on, who looks after them and the last " +
         "note. A person has one card on a pipeline, or one for each record where the pipeline " +
@@ -369,7 +370,8 @@ export default defineExtension({
     },
   },
   screens: {
-    // A pipeline's board: every card on its step, opened to its person (stage 103 step 4).
+    // A pipeline's board: every card on its step, opened to its person (stage 103 step 4). It is
+    // a card's own page too: a link to a card opens its board with the card open (ADR 1260).
     board: {
       label: "Pipelines",
       block: "pipelines-board",
@@ -377,6 +379,8 @@ export default defineExtension({
       width: "wide",
       place: { key: "people", order: 10 },
       opens: ["board", "cardMove"],
+      writes: ["pipelines.card"],
+      page: { object: "pipelines.card" },
     },
     // Reached from a board (no place of their own): a pipeline's set-up, the sources and how
     // messages go out; and what is lined up, sent and not sent (stage 103 step 5).

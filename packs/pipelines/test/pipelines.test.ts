@@ -942,6 +942,35 @@ describe("a card for each record (test host)", () => {
     });
   });
 
+  it("says where a quote's card is, live, and the board opens on it from its link", async () => {
+    const h = host(QUOTES);
+    await quote(h, "quote.sent", "qte_1");
+    await quote(h, "quote.sent", "qte_2");
+    const found = await h.test.runTool<{ items: Row[] }>("cardsAbout", {
+      records: [
+        { object: "quote", id: "qte_2" },
+        { object: "quote", id: "qte_9" },
+      ],
+    });
+    const card = cards(h).find((c) => c.aboutId === "qte_2") as Row;
+    expect(found.items).toMatchObject([
+      {
+        id: card.id,
+        pipelineId: "pip_q",
+        pipeline: "Quotes",
+        step: "Quote sent",
+        status: "open",
+        about: { object: "quote", id: "qte_2" },
+      },
+    ]);
+    type Opened = { pipeline: { id: string }; openCard: string | null };
+    expect(await h.test.runTool<Opened>("board", { pipelineId: card.id as string })).toMatchObject({
+      pipeline: { id: "pip_q" },
+      openCard: card.id,
+    });
+    expect((await h.test.runTool<Opened>("board", { pipelineId: "pip_q" })).openCard).toBeNull();
+  });
+
   it("a quote with no card is not started by its answer", async () => {
     const h = host(QUOTES);
     await quote(h, "quote.accepted", "qte_9");

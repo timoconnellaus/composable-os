@@ -12,7 +12,7 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 
 | Screen | Label | Block | Suggested place | Opens | On a record |
 | --- | --- | --- | --- | --- | --- |
-| `board` | Pipelines | [pipelines-board](/reference/blocks/pipelines-board/) (`PipelinesBoard`) | `people`, 10 | [board](/packs/pipelines/tools/#board), [cardMove](/packs/pipelines/tools/#cardmove) |   |
+| `board` | Pipelines | [pipelines-board](/reference/blocks/pipelines-board/) (`PipelinesBoard`) | `people`, 10 | [board](/packs/pipelines/tools/#board), [cardMove](/packs/pipelines/tools/#cardmove) writes `pipelines.card` |   |
 | `setup` | Pipeline settings | [pipelines-setup](/reference/blocks/pipelines-setup/) (`PipelinesSetup`) |   | [pipelines](/packs/pipelines/tools/#pipelines), [pipelineSave](/packs/pipelines/tools/#pipelinesave) |   |
 | `followUps` | Follow-ups | [pipelines-setup](/reference/blocks/pipelines-setup/) (`FollowUpsLog`) |   | [board](/packs/pipelines/tools/#board), [cardMove](/packs/pipelines/tools/#cardmove) |   |
 | `campaigns` | Campaigns | [pipelines-campaigns](/reference/blocks/pipelines-campaigns/) (`PipelinesCampaigns`) | `people`, 20 | [pipelines](/packs/pipelines/tools/#pipelines), [audience](/packs/pipelines/tools/#audience) |   |

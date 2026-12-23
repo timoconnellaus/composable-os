@@ -15,7 +15,7 @@ import {
   pipelinesWords,
   sinceWords,
 } from "@composable-os/pack-pipelines/client";
-import { type ComponentProps, type DragEvent, useMemo, useState } from "react";
+import { type ComponentProps, type DragEvent, useEffect, useMemo, useState } from "react";
 import { BoardCard, BoardColumn } from "../ui-board/board.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
@@ -92,7 +92,10 @@ export function PipelinesBoard({
   links?: ScreenLinks;
   /** The product's own words for this pack's screens (`pipelines.<key>`). */
   words?: Readonly<Record<string, string>>;
-  /** The pipeline shown (`?record=`); the first without one. */
+  /**
+   * The pipeline shown (`?record=`), or a card: its board with the card open. The first pipeline
+   * without one.
+   */
   recordId?: string;
 }) {
   const words = pipelinesWords(given);
@@ -110,6 +113,12 @@ export function PipelinesBoard({
     undo?: { cardId: string; stepId: string };
   } | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
+
+  // A link to a card opens the card, once: closed, it stays closed when the board is read again.
+  const asked = board.data?.openCard ?? null;
+  useEffect(() => {
+    if (asked) setOpen(asked);
+  }, [asked]);
 
   const names = useMemo(
     () => new Map((staff.data?.items ?? []).map((u) => [u.id, u.name ?? ""])),

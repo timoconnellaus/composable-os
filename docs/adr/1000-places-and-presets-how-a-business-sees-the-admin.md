@@ -181,3 +181,9 @@ go to Settings → Platform. Home becomes Today (ADR 0874's operations, which no
   command palette does not offer it. The gym leaves out Suggested contacts, so the Members row of
   the table above no longer holds it: a gym's People place holds Duplicates and Recent activity.
   Proposed, waiting for the owner's yes.
+
+## Note, 2026-12-24 (stage 104 step 18)
+- **A record screen may name its place in its tab.** `record.order` works as a record tab's does:
+  lower first, 1 when left out, so a screen still follows the host's own summary or details (0)
+  and leads the rest. Below 0 it stands above them. A job's quote does: its details are twenty-odd
+  rows, and a person opens the job to see and send the quote.

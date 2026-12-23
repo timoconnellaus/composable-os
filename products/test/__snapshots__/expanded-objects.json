@@ -12032,6 +12032,9 @@
       ]
     ],
     "label": "Card",
+    "live": [
+      "pipeline"
+    ],
     "owner": "owner",
     "plural": "Cards",
     "stages": {

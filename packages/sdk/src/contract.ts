@@ -1954,6 +1954,12 @@ export interface ScreenSpec {
     as: string;
     /** The tab of the record page it is a section of: a tab key, as `RecordViewSpec.tab`. */
     tab: string;
+    /**
+     * Its place among the tab's sections, lower first (1 when left out, after the host's own
+     * summary or details at 0). Below 0 (to -100) it stands above them: what the person came to
+     * the record for.
+     */
+    order?: number;
   };
   /**
    * The screen is the page of this object's records (ADR 1260): a link to one of them, from

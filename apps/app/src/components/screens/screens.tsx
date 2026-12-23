@@ -44,7 +44,7 @@ import { callOp } from "#/lib/operations";
 import { pointAt } from "#/lib/point";
 import { readCached } from "#/lib/query";
 import { recordHref } from "#/lib/schema";
-import { forgetScreen, staffClient } from "#/lib/staff-client";
+import { forgetScreen, refreshOtherScreens, staffClient } from "#/lib/staff-client";
 import { textsHooks } from "#/lib/texts";
 
 type MyScreens = CoreOutput<"screens.mine">["screens"];
@@ -386,7 +386,15 @@ function PackScreenView({
       void queryClient.invalidateQueries({ queryKey: MY_SCREENS_KEY });
     };
     const make = (of: Pick<Loaded, "createHooks" | "calls">) =>
-      of.createHooks(react, staffClient(of.calls as Record<string, HookCalls>, scope, refused));
+      of.createHooks(
+        react,
+        staffClient(
+          of.calls as Record<string, HookCalls>,
+          scope,
+          refused,
+          () => void refreshOtherScreens(queryClient, scope),
+        ),
+      );
     return {
       own: make(loaded),
       // The other packs the screen reads (`uses`, ADR 1385), over the same client and scope.
