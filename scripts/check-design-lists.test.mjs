@@ -1,16 +1,16 @@
 // An entry of design/mockups.json or design/parts.json names what exists
 // (scripts/check-design-lists.mjs), and the repository itself passes.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { exportsOf, problems, statesOf } from "./check-design-lists.mjs";
+import { scratchDir } from "./scratch-dir.mjs";
 
 /** A repository with one screen and one part, and the entries given over the right ones. */
 function repo({ mockup = {}, part = {} } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "design-lists-"));
+  const dir = scratchDir("design-lists-");
   const files = {
     "a/view.tsx": "export function View() { return null; }",
     "a/view.fixture.ts": "export const fixture = { main: {}, 'no-one': {} };",

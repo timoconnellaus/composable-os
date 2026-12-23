@@ -1,8 +1,7 @@
 // A page's width is one of three, named once (scripts/check-page-widths.mjs): a hand-written one
 // fails, the baseline only shrinks, and the repository itself passes.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -15,12 +14,13 @@ import {
   readBaseline,
   survey,
 } from "./check-page-widths.mjs";
+import { scratchDir } from "./scratch-dir.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** A repository of the files given. */
 function repo(files) {
-  const dir = mkdtempSync(join(tmpdir(), "page-widths-"));
+  const dir = scratchDir("page-widths-");
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), text);
