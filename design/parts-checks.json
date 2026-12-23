@@ -142,6 +142,11 @@
         }
       }
     },
+    "Badge": {
+      "undrawn": {
+        "variant": "warning (orange, for a warning a person can go past; the owner, 2026-12-22) is agreed in the mock-ups, not drawn in the library, which no longer draws new parts (2026-12-15); the others are drawn"
+      }
+    },
     "Native / Field": {
       "words": "in order",
       "undrawn": {

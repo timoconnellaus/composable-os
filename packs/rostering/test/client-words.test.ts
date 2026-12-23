@@ -10,6 +10,7 @@ import {
   awayWhen,
   basisLabel,
   type ChecklistTick,
+  canGoPast,
   checklistStateLabel,
   type MyPayPeriod,
   type Pattern,
@@ -23,6 +24,7 @@ import {
   shiftTime,
   tickLabel,
   warningLabel,
+  warningSetIn,
 } from "../client/index.ts";
 
 const ZONE = "Australia/Sydney";
@@ -45,6 +47,14 @@ describe("a warning on a shift", () => {
       "Nobody on it",
     ]);
     expect(new Set(words).size).toBe(codes.length);
+  });
+
+  it("can be gone past, except when nobody is on it, and names the screen that sets it", () => {
+    expect(canGoPast("unavailable")).toBe(true);
+    expect(canGoPast("uncovered")).toBe(false);
+    expect(warningSetIn("unavailable")).toBe("Set in “Time off”.");
+    expect(warningSetIn("not_qualified")).toBe("Set in “Who may do what”.");
+    expect(warningSetIn("client_busy")).toBeNull();
   });
 });
 
