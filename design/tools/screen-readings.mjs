@@ -96,11 +96,13 @@ export function readTargets(size) {
     const outer = el.parentElement?.closest(CONTROLS);
     if (outer && full(reach(outer))) continue;
     const small = [
-      at.width < size ? `${at.width} wide` : "",
+      // Its words set how wide it is, so the number is a detail: other words are not a new fault.
+      at.width < size ? "too narrow" : "",
       at.height < size ? `${at.height} high` : "",
     ];
     found.push({
       fault: `${el.getAttribute("role") ?? el.tagName.toLowerCase()} ${small.filter(Boolean).join(", ")}`,
+      detail: `${at.width} by ${at.height}`,
       name: nameOf(el),
       shared: window.__sharedPlace(el),
     });

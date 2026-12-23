@@ -30,7 +30,8 @@ async function serve({ scale, context: options = {}, timeout }) {
   });
   await server.listen();
   const base = `http://localhost:${server.httpServer?.address().port}`;
-  const browser = await chromium.launch();
+  // Linux rounds each letter to whole pixels unless told not to: a word is as wide in CI as on a Mac.
+  const browser = await chromium.launch({ args: ["--font-render-hinting=none"] });
   const newPage = async (more = {}) => {
     const context = await browser.newContext({
       viewport: { width: 1440, height: 1000 },

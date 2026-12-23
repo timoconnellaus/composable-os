@@ -163,33 +163,33 @@
   },
   "targets": {
     "a toast": {
-      "button 20 wide, 20 high": 1
+      "button too narrow, 20 high": 1
     },
     "apps/screens/waiting/bookings/class-page.tsx#ClassPageView": {
       "a 24 high": 1,
       "button 20 high": 5,
       "button 32 high": 2,
-      "button 36 wide, 36 high": 1
+      "button too narrow, 36 high": 1
     },
     "apps/screens/waiting/feedback/review.tsx#ReviewView": {
-      "button 32 wide, 32 high": 2,
-      "button 36 high": 1
+      "button 36 high": 1,
+      "button too narrow, 32 high": 2
     },
     "apps/screens/waiting/jobs/agency.tsx#AgencyView": {
-      "tab 37 wide": 1
+      "tab too narrow": 1
     },
     "apps/screens/waiting/jobs/invoice-over.tsx#InvoiceOverView": {
-      "tab 39 wide": 1
+      "tab too narrow": 1
     },
     "apps/screens/waiting/jobs/job-report.tsx#JobReportView": {
-      "checkbox 16 wide, 16 high": 3,
-      "tab 39 wide": 1
+      "checkbox too narrow, 16 high": 3,
+      "tab too narrow": 1
     },
     "apps/screens/waiting/jobs/work-order-over-limit.tsx#WorkOrderOverLimitView": {
-      "tab 39 wide": 1
+      "tab too narrow": 1
     },
     "apps/screens/waiting/jobs/work-order.tsx#WorkOrderView": {
-      "tab 39 wide": 1
+      "tab too narrow": 1
     },
     "apps/screens/waiting/programs/bank-progressions.tsx#BankProgressionsView": {
       "button 36 high": 3,
@@ -197,11 +197,10 @@
     },
     "apps/screens/waiting/programs/class-builder.tsx#ClassBuilderScreen": {
       "a 20 high": 1,
-      "button 10 wide, 24 high": 4,
       "button 24 high": 2,
       "button 32 high": 1,
-      "button 32 wide, 32 high": 2,
-      "button 43 wide, 24 high": 1,
+      "button too narrow, 24 high": 5,
+      "button too narrow, 32 high": 2,
       "input 36 high": 1
     },
     "apps/screens/waiting/programs/new-online-program.tsx#NewOnlineProgramView": {
@@ -227,14 +226,13 @@
       "button 20 high": 1,
       "button 24 high": 3,
       "button 30 high": 6,
-      "button 31 wide, 24 high": 3,
       "button 32 high": 3,
       "button 36 high": 1,
-      "button 39 wide, 24 high": 1
+      "button too narrow, 24 high": 3
     },
     "packs/programs/blocks/programs-builder/new-program.tsx#NewProgram": {
       "a 20 high": 1,
-      "button 36 wide": 3,
+      "button too narrow": 3,
       "combobox 36 high": 1
     },
     "packs/programs/blocks/programs-native-class-today/class-levels-view.tsx#ClassLevelsView": {
