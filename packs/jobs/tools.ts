@@ -4083,6 +4083,8 @@ interface HostQuoteLine {
   quantity: number;
   unit: string | null;
   unitPrice: number;
+  taxRate: { label: string } | null;
+  total: number;
 }
 interface HostQuote {
   id: string;
@@ -4095,7 +4097,11 @@ interface HostQuote {
   validUntil: string | null;
   deposit: { kind: "none" | "amount" | "percent"; value: number | null };
   replacesQuoteId: string | null;
+  currency: string;
+  sentAt: string | null;
   acceptedAt?: string | null;
+  version: number;
+  billTo: { personId: string | null; organisationId?: string | null };
 }
 interface QuoteRow {
   id: string;
@@ -4124,7 +4130,13 @@ async function quotesOf(ctx: ExtensionContext, jobId: string) {
   const accepted = of("accepted");
   const draft = of("draft");
   const sent = of("sent");
-  return { accepted, draft, sent, current: accepted ?? draft ?? sent ?? page.items[0] ?? null };
+  return {
+    ids: page.items.map((q) => q.id),
+    accepted,
+    draft,
+    sent,
+    current: accepted ?? draft ?? sent ?? page.items[0] ?? null,
+  };
 }
 
 /** A job's live estimate lines, oldest first, as many as one list holds: what a quote says. */
@@ -4187,6 +4199,24 @@ const quoteOut = z.object({
   validUntil: z.string().nullable(),
   deposit: depositOut,
   depositWarning: depositWarningOut,
+  items: z
+    .array(
+      z.object({
+        description: z.string(),
+        quantity: z.number(),
+        unit: z.string().nullable(),
+        total: z.number().int().describe("What the line comes to with its tax, in minor units"),
+      }),
+    )
+    .describe("The quote's lines as the customer reads them; they add up to the total"),
+  currency: z.string(),
+  tax: z
+    .string()
+    .nullable()
+    .describe('What the tax in the total is called ("GST"); null where no line is taxed'),
+  sentAt: z.string().nullable(),
+  acceptedAt: z.string().nullable(),
+  version: z.number().int().describe("What quote.send asks for: the quote as it was read"),
 });
 
 /** A quote as these tools answer it, with its deposit worked out and checked against the limit. */
@@ -4197,6 +4227,7 @@ function quoteOf(jobId: string, quote: HostQuote, state: unknown): z.infer<typeo
       : { kind: quote.deposit.kind, value: quote.deposit.value };
   const over = overDepositLimit(state, deposit, quote.total);
   const said = over ? depositLimit(state)?.words : null;
+  const taxes = new Set(quote.lines.flatMap((l) => l.taxRate?.label ?? []));
   return {
     jobId,
     quoteId: quote.id,
@@ -4223,6 +4254,17 @@ function quoteOf(jobId: string, quote: HostQuote, state: unknown): z.infer<typeo
             "Check this deposit before the quote is sent.",
         }
       : null,
+    items: quote.lines.map((l) => ({
+      description: l.description,
+      quantity: l.quantity,
+      unit: l.unit,
+      total: l.total,
+    })),
+    currency: quote.currency,
+    tax: taxes.size > 1 ? "tax" : ([...taxes][0] ?? null),
+    sentAt: quote.sentAt,
+    acceptedAt: quote.acceptedAt ?? null,
+    version: quote.version,
   };
 }
 
@@ -4279,7 +4321,8 @@ export const quoteFor = defineTool({
     "stands: whom it is for (the job's organisation with its customer as contact, else the " +
     "customer), the site, the job it is about, its title, each line's words, quantity and " +
     "price in minor units before tax, and the business's usual deposit. Also the job's draft " +
-    "or sent quote if it has one, and whether that quote still says what the job's lines say. " +
+    "or sent quote if it has one, whether that quote still says what the job's lines say, and " +
+    "whether it is to the job's customer. " +
     "This writes nothing and sends nothing: a person who may write quotes makes the draft " +
     "with quote.create, changes it with the quote operations, and sends it. Refused for a job " +
     "charged by the hour, one the customer has accepted, one with no estimate lines, a line " +
@@ -4309,6 +4352,9 @@ export const quoteFor = defineTool({
         ),
       })
       .describe("The input of quote.create for this job"),
+    lineTotals: z
+      .array(z.number().int())
+      .describe("What each of create.lines comes to before tax, in minor units, in their order"),
     netTotal: z.number().int().describe("The lines' sum before tax, in minor units"),
     current: z
       .object({ quoteId: z.string(), state: z.enum(QUOTE_STATES) })
@@ -4318,6 +4364,10 @@ export const quoteFor = defineTool({
       .boolean()
       .nullable()
       .describe("Whether the current quote's lines are the job's lines; null with no quote"),
+    sameCustomer: z
+      .boolean()
+      .nullable()
+      .describe("Whether the current quote is to the job's customer; null with no quote"),
   }),
   risk: "read",
   permission: PRICES,
@@ -4390,6 +4440,11 @@ export const quoteFor = defineTool({
           );
         })
       : null;
+    const sameCustomer = current
+      ? current.billTo.personId === customer &&
+        (current.billTo.organisationId ?? null) === (organisation ?? null)
+      : null;
+    const lineTotals = wanted.map((l) => minor((l.quantity * l.unitPrice) / 100));
     return {
       jobId: job.id,
       create: {
@@ -4401,9 +4456,11 @@ export const quoteFor = defineTool({
         deposit: depositFromSettings(await settingsOf(ctx)),
         lines: wanted,
       },
-      netTotal: wanted.reduce((sum, l) => sum + minor((l.quantity * l.unitPrice) / 100), 0),
+      lineTotals,
+      netTotal: lineTotals.reduce((sum, t) => sum + t, 0),
       current: current ? { quoteId: current.id, state: current.state } : null,
       inStep,
+      sameCustomer,
     };
   },
 });
@@ -4411,7 +4468,7 @@ export const quoteFor = defineTool({
 export const jobQuote = defineTool({
   description:
     "A job's quote as it stands: the accepted one, else the draft being written, else the one " +
-    "the customer holds, else the newest. Its number, state, totals, valid-until and deposit, " +
+    "the customer holds, else the newest. Its number, state, lines, totals, valid-until and deposit, " +
     "with a warning where the deposit is over the state's limit for home building work at " +
     "this price, and whether the job is accepted. Give a deposit to see what it would come to on this quote and whether it is over " +
     "the limit, with the value to hand to quote.update: nothing is changed here. Null where " +
@@ -4425,17 +4482,18 @@ export const jobQuote = defineTool({
       .nullable()
       .describe("The deposit asked about, as quote.update takes it; null where none was given"),
     jobAccepted: z.boolean().describe("True once the job holds its Accepted fact"),
+    quoteIds: z.array(z.string()).describe("Every quote about the job, newest first"),
   }),
   risk: "read",
   permission: PRICES,
   async handler(input, ctx) {
     staffOf(ctx);
     const job = await get(ctx, JOB, input.jobId);
-    const { current } = await quotesOf(ctx, job.id);
+    const { current, ids: quoteIds } = await quotesOf(ctx, job.id);
     const jobAccepted = text(job.values.acceptedAt) !== null;
     const asked = input.deposit ? depositAs(input.deposit.kind, input.deposit.value) : null;
     if (!current) {
-      return { jobId: job.id, quote: null, depositToSet: asked, jobAccepted };
+      return { jobId: job.id, quote: null, depositToSet: asked, jobAccepted, quoteIds };
     }
     const quote = await ctx.ops.call<HostQuote>("quote.get", { id: current.id });
     const { jobId: _job, ...out } = quoteOf(
@@ -4448,6 +4506,7 @@ export const jobQuote = defineTool({
       quote: out,
       depositToSet: asked,
       jobAccepted,
+      quoteIds,
     };
   },
 });

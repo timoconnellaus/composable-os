@@ -3,7 +3,7 @@
 // the page opened, missed a task added before that read came back).
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
-import { invalidateOps } from "../src/lib/query.ts";
+import { invalidateAfterWrite, invalidateOps } from "../src/lib/query.ts";
 
 describe("invalidateOps", () => {
   it("refetches a first load that was in flight when the write landed", async () => {
@@ -45,5 +45,21 @@ describe("invalidateOps", () => {
     await invalidateOps(client, "task.");
     expect(calls).toBe(before);
     unsubscribe();
+  });
+});
+
+describe("invalidateAfterWrite", () => {
+  it("reads the packs' open screens again: a job's quote after its customer is changed", async () => {
+    const client = new QueryClient();
+    let calls = 0;
+    const stop = new QueryObserver<number>(client, {
+      queryKey: ["screen", "jobs/quote", "x.jobs.quoteFor", { jobId: "job_1" }],
+      queryFn: async () => ++calls,
+      staleTime: Number.POSITIVE_INFINITY,
+    }).subscribe(() => {});
+    await vi.waitFor(() => expect(calls).toBe(1));
+    await invalidateAfterWrite(client, "record.update");
+    expect(calls).toBe(2);
+    stop();
   });
 });

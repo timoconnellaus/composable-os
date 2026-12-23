@@ -336,7 +336,7 @@ export function CardSheet({
               <span>No contact by staff and no reply in that time.</span>
             </p>
           )}
-          <div className="grid gap-2">
+          <div className="grid grid-cols-1 gap-2">
             {person.mobile && (
               <Reach label="Mobile" value={person.mobile}>
                 <Button

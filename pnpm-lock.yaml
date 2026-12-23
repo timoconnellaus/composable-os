@@ -1985,6 +1985,9 @@ importers:
       '@composable-os/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@composable-os/pack-pipelines':
+        specifier: workspace:*
+        version: link:../pipelines
       '@composable-os/pack-rostering':
         specifier: workspace:*
         version: link:../rostering

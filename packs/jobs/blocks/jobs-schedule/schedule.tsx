@@ -9,7 +9,7 @@
 import { dateIn, formatDay } from "@composable-os/client";
 import { type JobsHooks, visitWhen, workingDaysFrom } from "@composable-os/pack-jobs/client";
 import type { RosteringHooks } from "@composable-os/pack-rostering/client";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Alert, AlertAction, AlertTitle } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
@@ -103,6 +103,7 @@ export function Schedule({
   rostering,
   links,
   addresses,
+  recordId,
 }: {
   jobs: Jobs;
   rostering: Rostering;
@@ -110,12 +111,14 @@ export function Schedule({
   links?: { record: (object: string, id: string) => string; go: (href: string) => void };
   /** The host's rules and lookup for an address, for the New job form. */
   addresses?: Addresses;
+  /** The job a visit is being booked for (`?record=`, from the job's own page). */
+  recordId?: string;
 }) {
   const me = rostering.useMe();
   const waiting = jobs.useVisitsToArrange();
-  const [choosing, setChoosing] = useState(false);
+  const [choosing, setChoosing] = useState(Boolean(recordId));
   const bookFormId = useId();
-  const [jobId, setJobId] = useState<string | null>(null);
+  const [jobId, setJobId] = useState<string | null>(recordId ?? null);
   const [day, setDay] = useState<string | null>(null);
   const [booking, setBooking] = useState<{ jobId: string; date: string } | null>(null);
   const [done, setDone] = useState<Done | null>(null);
@@ -125,6 +128,7 @@ export function Schedule({
   // The job just typed in: listed first in "Book a visit" until it is booked, wherever it falls
   // in the jobs that are waiting (the newest is last, and a long list is cut).
   const [added, setAdded] = useState<WaitingJob | null>(null);
+  const [arrived, setArrived] = useState(false);
   // The week is read again after a booking, a move or an undo: it opens on that visit's week.
   const [shown, setShown] = useState<{ from?: string; turn: number }>({ turn: 0 });
 
@@ -133,6 +137,17 @@ export function Schedule({
   const days = today ? workingDaysFrom(today, DAYS_AHEAD, zone) : [];
   const date = day ?? days[0]?.date ?? today;
   const listed = waitingJobs(waiting.data?.toArrange ?? []);
+  // A job come from its own page is listed first until it is booked, as one just typed in is.
+  const from = jobs.useJobSummary(recordId && !arrived ? recordId : null);
+  useEffect(() => {
+    if (!recordId || arrived || !from.data) return;
+    setArrived(true);
+    setAdded({
+      jobId: recordId,
+      title: from.data.title ?? "Job",
+      line: from.data.site?.name ?? from.data.site?.address ?? "",
+    });
+  }, [recordId, arrived, from.data]);
   const list = added ? [added, ...listed.filter((j) => j.jobId !== added.jobId)] : listed;
   const chosen = list.find((j) => j.jobId === jobId) ?? null;
 

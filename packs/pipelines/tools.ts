@@ -402,16 +402,24 @@ export const board = defineTool({
     "person's name and contact details, the step, who looks after it, the last note, its source, " +
     "when it reached the step, what moved it there, its next follow-up, whether the person " +
     "replied, and for how many days it has been quiet (no contact for longer than its step " +
-    "allows). With no pipeline, the first. Cards that ended more than 30 days ago are left out. " +
-    "Read-only.",
+    "allows). Name a pipeline by its id, or by the id of a card on it: openCard then says which " +
+    "card. With neither, the first pipeline. Cards that ended more than 30 days ago are left " +
+    "out. Read-only.",
   risk: "read",
   input: z.object({
-    pipelineId: z.string().min(1).max(100).optional().describe("A pipelines.pipeline id"),
+    pipelineId: z
+      .string()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe("A pipelines.pipeline id, or a pipelines.card id for the board that card is on"),
   }),
   output: z.object({
     pipelines: z.array(z.object({ id: z.string(), name: z.string() })),
     pipeline: pipelineSchema.nullable(),
     cards: z.array(boardCardSchema),
+    /** The card the board was asked for by, even one that ended too long ago to be in `cards`. */
+    openCard: z.string().nullable(),
     /** There are more cards than a board reads. */
     more: z.boolean(),
     now: z.string(),
@@ -419,11 +427,23 @@ export const board = defineTool({
   async handler(input, ctx) {
     const list = await pipelinesList(ctx);
     const names = list.map((p) => ({ id: p.id, name: text(p.values.name) ?? "" }));
-    const chosen = input.pipelineId ? list.find((p) => p.id === input.pipelineId) : list[0];
+    let openCard: string | null = null;
+    let chosen = input.pipelineId ? list.find((p) => p.id === input.pipelineId) : list[0];
+    if (!chosen && input.pipelineId) {
+      const found = await listAll(
+        ctx,
+        "pipelines.card",
+        { field: "id", op: "eq", value: input.pipelineId },
+        1,
+      );
+      const asked = found.items[0];
+      chosen = list.find((p) => p.id === text(asked?.values.pipeline));
+      openCard = chosen && asked ? asked.id : null;
+    }
     const now = new Date().toISOString();
     if (!chosen) {
       if (input.pipelineId) throw new OpsCallError("not_found", "No such pipeline");
-      return { pipelines: names, pipeline: null, cards: [], more: false, now };
+      return { pipelines: names, pipeline: null, cards: [], openCard, more: false, now };
     }
     const steps = await stepsOf(ctx, chosen.id);
     const recent = new Date(Date.parse(now) - 30 * DAY_MS).toISOString();
@@ -458,9 +478,81 @@ export const board = defineTool({
         steps,
       },
       cards: await onBoard(ctx, cards, steps, now),
+      openCard,
       more: found.more,
       now,
     };
+  },
+});
+
+export const cardsAbout = defineTool({
+  description:
+    "Where records stand on the pipelines that have a card for each record: for each record " +
+    "given (an object and an id), its card with the pipeline's and the step's name, since when " +
+    "it is there and who looks after it. A record with no card is left out. Read-only.",
+  risk: "read",
+  live: true,
+  input: z.object({
+    records: z
+      .array(z.object({ object: z.string().min(1).max(100), id: z.string().min(1).max(100) }))
+      .min(1)
+      .max(50),
+  }),
+  output: z.object({
+    /** In the pipelines' order, the card that moved last first within one. */
+    items: z.array(
+      z.object({
+        id: z.string(),
+        pipelineId: z.string(),
+        pipeline: z.string(),
+        step: z.string().nullable(),
+        status: z.enum(["open", "won", "lost"]),
+        /** When the card reached its step. */
+        stepSince: z.string().nullable(),
+        ownerId: z.string().nullable(),
+        about: z.object({ object: z.string(), id: z.string() }),
+      }),
+    ),
+    now: z.string(),
+  }),
+  async handler(input, ctx) {
+    const now = new Date().toISOString();
+    const list = (await pipelinesList(ctx)).filter((p) => oneCardFor(p) === "record");
+    if (!list.length) return { items: [], now };
+    // A quote sent from its job makes its card a moment later: the answer is read again then.
+    for (const p of list) ctx.live.watch("pipelines.card", "pipeline", p.id);
+    const wanted = new Map(input.records.map((r) => [recordKeyOf(r), r]));
+    const found = await listAll(ctx, "pipelines.card", {
+      and: [
+        { field: "pipeline", op: "in", value: list.map((p) => p.id) },
+        { field: "recordKey", op: "in", value: [...wanted.keys()] },
+      ],
+    });
+    const stepIds = [...new Set(found.items.flatMap((c) => text(c.values.step) ?? []))];
+    const steps = stepIds.length
+      ? await listAll(ctx, "pipelines.step", { field: "id", op: "in", value: stepIds }, PAGE)
+      : { items: [] };
+    const stepNames = new Map(steps.items.map((s) => [s.id, text(s.values.name)]));
+    const items = list.flatMap((pipeline) =>
+      found.items
+        .filter((c) => c.values.pipeline === pipeline.id)
+        .flatMap((c) => {
+          const about = wanted.get(text(c.values.recordKey) ?? "");
+          if (!about) return [];
+          return {
+            id: c.id,
+            pipelineId: pipeline.id,
+            pipeline: text(pipeline.values.name) ?? "",
+            step: stepNames.get(text(c.values.step) ?? "") ?? null,
+            status: stepType(c.values.status),
+            stepSince: text(c.values.stepSince) ?? c.createdAt ?? null,
+            ownerId: text(c.values.owner),
+            about,
+          };
+        })
+        .sort((a, b) => (b.stepSince ?? "").localeCompare(a.stepSince ?? "")),
+    );
+    return { items, now };
   },
 });
 
@@ -1624,6 +1716,7 @@ export const pipelineTools = {
   pipelines,
   board,
   card,
+  cardsAbout,
   cardAdd,
   cardMove,
   cardUpdate,
