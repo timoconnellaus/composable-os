@@ -413,6 +413,12 @@
     "height": 844,
     "fingerprint": "0372c0e07d50871e"
   },
+  "native-app": {
+    "skin": "native",
+    "width": 390,
+    "height": 844,
+    "fingerprint": "cd42f5cbe9c8866d"
+  },
   "native-base": {
     "skin": "native",
     "width": 390,

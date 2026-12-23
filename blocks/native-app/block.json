@@ -1,0 +1,9 @@
+{
+  "name": "native-app",
+  "pack": null,
+  "skin": "native",
+  "operations": [],
+  "files": ["app-shell.tsx", "staff-account.tsx", "LICENSE"],
+  "dependsOn": ["native-base", "native-sign-in"],
+  "packages": {}
+}
