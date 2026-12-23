@@ -270,8 +270,8 @@ Platform work it needed (ADR 0405: never a workaround in the command):
 | 4 | `--apply`, a second run, conflicts, a customer already on file and `same_as`, visits already booked | 3 |
 | 5 | `docs/importing.md`, the skill `import-trade-business`, and the docs site's pages | 4 |
 
-Step 2 is built: it reads files and calls nothing. The command (step 3) is not there yet, so
-nothing runs it outside its tests.
+All five steps are built (Status, below). The command has run against the real host in its tests
+and never against a deployed one.
 
 ## Acceptance
 
@@ -315,10 +315,16 @@ Choices of this plan the owner has not seen, each with what is built:
 Spec agreed (2026-12-23). Each build step changes its own line here (CONTRIBUTING.md, Working in
 parallel).
 
-- **Step 1** — in progress — branch `tradies-import-platform` — Built: `person.import` and
-  `organisation.import` (ADR 1760, `packages/core/src/operations/people-import.ts`, tested on a
-  real Postgres in `packages/core/test/people-import.test.ts`): no migration. Not built: the job
-  written by key in the Jobs pack
+- **Step 1** — built — branches `tradies-import-platform` (PR #1057), `tradies-import-jobs` —
+  `person.import` and `organisation.import` (ADR 1760,
+  `packages/core/src/operations/people-import.ts`, tested on a real Postgres in
+  `packages/core/test/people-import.test.ts`): no migration. In the Jobs pack, `importJob` (a job
+  by key, field by field; a job the office has booked or moved on a stage is left) and
+  `importVisit` (a visit already booked for later, by key, on the business's own day and clock;
+  never changed by a later run), tested on the real host in `apps/runner/test/jobs.test.ts`.
+  Deviation: a job or a visit written by these tools is made by an ordinary write, so its events
+  are not marked as imported (platform item 5 above, not built); nothing sends on a new job or a
+  booked visit today
 - **Step 2** — built — PR #1055 — The folder's reader and checker
   (`packages/create-composable-os/src/jobs-import/`: `format.ts` reads and checks the six files,
   `disk.ts` reads them off the disk), the made-up folder and its tests
@@ -328,6 +334,14 @@ parallel).
   tags on a customer, and text longer than its column holds; it counts the files it does not read
   and never names them, and names a header's column by its place, so a problem never repeats a
   customer's details; a key is told apart by its case, a work type's name is not
-- **Step 3** — not built — needs: steps 1, 2
-- **Step 4** — not built — needs: step 3
-- **Step 5** — not built — needs: step 4
+- **Step 3** — built — branch `tradies-import-jobs` — `cos jobs import` (`jobs-import/engine.ts`,
+  `run.ts`): the checks before writing (who may run it, staff and crews set up, types of work),
+  the dry run of every row and the report by file and line. The folder gained `visits.csv`,
+  `same_as` on a business, and an email on one customer row only
+- **Step 4** — built — branch `tradies-import-jobs` — `--apply`, a second run, conflicts, a
+  customer already on file and `same_as`, visits already booked, tested on the real host with the
+  Jobs and Stock packs (`apps/runner/test/jobs-import.test.ts`). Not run against a deployed host.
+  Not tested: a member of staff without `jobs:manage` (a crew account is)
+- **Step 5** — built — branch `tradies-import-jobs` — "A trade business" in `docs/importing.md`,
+  the skill `skills/import-trade-business`, the CLI reference; the marketing page does not name
+  the command until it has run against a live host (`apps/marketing/SITE.md`)

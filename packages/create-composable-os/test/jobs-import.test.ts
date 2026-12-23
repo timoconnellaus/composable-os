@@ -32,6 +32,45 @@ const problemsOf = (changes: Record<string, string | undefined>) =>
   tradeProblemLines(readTradeFolder(withFiles(changes)).problems);
 const lines = (...rows: string[]) => rows.join("\n");
 
+describe("the command line", () => {
+  const io = () => {
+    const lines: string[] = [];
+    return {
+      lines,
+      io: {
+        out: (line: string) => lines.push(line),
+        err: (line: string) => lines.push(line),
+        ask: async () => "",
+        interactive: false,
+      },
+    };
+  };
+  const HOST = { host: "https://admin.example.com" };
+
+  it("is a wrong command line without a folder, a host, or with something that is not a folder", async () => {
+    const { jobsImport } = await import("../src/jobs-import/run.ts");
+    expect(await jobsImport([], HOST, io().io)).toBe(2);
+    expect(await jobsImport([FOLDER], {}, io().io)).toBe(2);
+    expect(await jobsImport([join(FOLDER, "jobs.csv")], HOST, io().io)).toBe(2);
+  });
+
+  it("stops on a problem in the folder before anyone signs in, and names no cell", async () => {
+    const { jobsImport } = await import("../src/jobs-import/run.ts");
+    const dir = mkdtempSync(join(tmpdir(), "trade-"));
+    try {
+      writeFileSync(join(dir, "customers.csv"), "key,first_name,mobile\nC-1,Mira,\n");
+      const said = io();
+      expect(await jobsImport([dir], HOST, said.io)).toBe(1);
+      expect(said.lines).toEqual([
+        "Nothing was sent: 1 problem(s) in the folder.",
+        "  customers.csv:2: no mobile and no email: a customer needs one of them",
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("the made-up folder", () => {
   it("reads with nothing wrong", () => {
     const folder = readTradeFolder(made());

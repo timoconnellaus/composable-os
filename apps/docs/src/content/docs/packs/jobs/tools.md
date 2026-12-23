@@ -106,7 +106,7 @@ Brings in one open job from another system, named by the key that system gives i
 
 ### importVisit
 
-Brings in one visit another system had already booked for a later time, named by the key that system gives it (stage 132): booked as bookVisit books, with the people named or a crew, and refused the same way (someone in two places, a crew with nobody working that day). A key seen before is never booked twice and never changed: `unchanged` when the visit is still at that time, `left` when it has since been moved, cancelled or done here, or the other system's time is now another. dryRun says what would happen, with who of the crew does not work that day, and writes nothing. It sends nothing to anyone. An assistant's booking waits for a person.
+Brings in one visit another system had already booked for a later time, named by the key that system gives it (stage 132): booked as bookVisit books, with the people named or a crew, and refused the same way (someone in two places, a crew with nobody working that day). A key seen before is never booked twice and never changed: `unchanged` when the visit is still at that time, `left` when it has since been moved, cancelled or done here, or the other system's time is now another. The day and the time are the business's own (its time zone). dryRun says what would happen, with who of the crew does not work that day, and writes nothing. It sends nothing to anyone. An assistant's booking waits for a person.
 
 |  |  |
 | --- | --- |
@@ -122,8 +122,9 @@ Brings in one visit another system had already booked for a later time, named by
 | `key` | string | yes | pattern `^[A-Za-z0-9._:-]{1,200}$` | The visit's key in the other system |
 | `jobId` | string | yes | min length 1, max length 64 |   |
 | `visitTypeId` | string | yes | min length 1, max length 64 |   |
-| `starts` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` |   |
-| `ends` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` |   |
+| `date` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The day, in the business's time zone |
+| `start` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$` | The start on the business's clock: 07:30 |
+| `minutes` | integer |   | ≥ 15, ≤ 1440 | How long; the usual length of its type of work when left out |
 | `arrivalWindow` | string |   | max length 100 |   |
 | `crewNotes` | string |   | max length 2000 |   |
 | `crew` | array of object |   | at most 10, default `[]` |   |
@@ -138,6 +139,7 @@ Brings in one visit another system had already booked for a later time, named by
 | --- | --- | --- | --- | --- |
 | `visitId` | string or null | yes |   |   |
 | `outcome` | `"created"`, `"unchanged"`, `"left"` | yes |   |   |
+| `starts` | string | yes |   | The instant the day and time are |
 | `notWorking` | array of string | yes |   | The crew's people who do not work that day |
 
 ### jobSummary
