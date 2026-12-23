@@ -5,15 +5,15 @@
 // day (My day); it has no end-to-end harness, so the journey runs on the operations the app calls,
 // with the crew's own session. All text is fixture text.
 import { expect, type Page, test } from "@playwright/test";
-import { open, staffAccount, unique, watchRefusals } from "./helpers.ts";
+import { installShipped, open, staffAccount, unique, watchRefusals } from "./helpers.ts";
 
-async function op<T>(page: Page, name: string, input: unknown, ok = true): Promise<T> {
+async function op<T>(page: Page, name: string, input: unknown): Promise<T> {
   const response = await page.request.post(`/api/v1/op/${name}`, {
     data: input,
     headers: { "idempotency-key": crypto.randomUUID() },
   });
   const body = (await response.json()) as { data?: T; error?: unknown };
-  if (ok) expect(response.status(), `${name}: ${JSON.stringify(body).slice(0, 300)}`).toBe(200);
+  expect(response.status(), `${name}: ${JSON.stringify(body).slice(0, 300)}`).toBe(200);
   return body.data as T;
 }
 
@@ -32,9 +32,7 @@ test("a crew member sees today's visit and marks it on the way, on site and done
 }) => {
   test.setTimeout(120_000);
   // Rostering too: the office's Schedule reads who works when.
-  for (const id of ["rostering", "jobs"]) {
-    await op(page, "extension.install", { id, shipped: true }, false);
-  }
+  for (const id of ["rostering", "jobs"]) await installShipped(page.request, id);
   const crew = await staffAccount(browser, page, baseURL ?? "", unique("Crew "), {
     packRole: "jobs.crew",
   });
