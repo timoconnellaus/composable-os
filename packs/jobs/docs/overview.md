@@ -183,7 +183,8 @@ roster as everyone's shifts.
    `cancelVisit` cancels it. `moveTimes` gives the times on a day a visit can move to: its whole
    crew free, inside their usual hours, nobody away, and the travel gap (the setting
    `travelGapMinutes`, 30 to start) clear either side of a visit at another site. `moveVisit`
-   says what a move goes against, and with `onlyIfClear` refuses it instead.
+   says what a move goes against, and with `onlyIfClear` refuses it instead. A moved visit keeps
+   its last move, written with the move: who moved it, when, and when it was to start and end.
 4. **A day on site.** The crew reads `myVisits` and `myJob`, marks the visit with `markOnTheWay`,
    `markOnSite` and `markDone` (or `markMissed`), records materials with `addMaterial` (taking
    back their own draft with `removeMaterial`) and proposes extra work with `proposeVariation`.
