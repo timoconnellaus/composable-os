@@ -1,6 +1,6 @@
 {
   "name": "Use a part and take photos",
-  "description": "On site, Sam uses two power points from the van and adds two photos to the visit.",
+  "description": "On site, Sam finds two parts in the van by name and uses them without leaving the list, then adds two photos to the visit.",
   "before": [
     {
       "type": "sam@example.com",
@@ -36,6 +36,11 @@
       "pause": 1200
     },
     {
+      "type": "power",
+      "into": "Search Van 1",
+      "pause": 1000
+    },
+    {
       "click": "css:[data-name='Double power point 10 A']",
       "pause": 900
     },
@@ -45,7 +50,24 @@
     },
     {
       "click": "Use 2 on this job",
-      "pause": 2200
+      "pause": 1800
+    },
+    {
+      "type": "safety",
+      "into": "Search Van 1",
+      "pause": 1000
+    },
+    {
+      "click": "css:[data-name='Safety switch 20 A']",
+      "pause": 900
+    },
+    {
+      "click": "Use 1 on this job",
+      "pause": 1800
+    },
+    {
+      "click": "css:[data-name='back to parts used']",
+      "pause": 1500
     },
     {
       "click": "css:[data-name='back to the visit']",
@@ -69,15 +91,15 @@
     }
   ],
   "video": {
-    "seconds": 22.6,
+    "seconds": 32.8,
     "w": 554,
     "h": 1080,
-    "recordedAt": "2026-12-23T08:16:13.358Z",
-    "flow": "cf5be7a28a748eb0eae97ea8d3692b58738644088f2a7c39d877ffc1803f904f",
+    "recordedAt": "2026-12-23T09:47:31.882Z",
+    "flow": "52f70a66fb19fd20949cb42302f109b52c7088109f86773f10e23dae1a5cf182",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/crew-app-first-version/the-crew-app.html": "65682dd807c38fd3bafd435a91a10fe063c3a3880709b364c204c00fe94ca48f"
+      "mockups/trade/crew-app-first-version/the-crew-app.html": "4dede7f9c6fc2ca5f154bcd75cb59d3d6bcd25640e0d0cdc5e90bc3062d9b1cc"
     }
   }
 }

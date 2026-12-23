@@ -779,6 +779,45 @@ describe("lines", () => {
     expect(again).toEqual({ lineId: out.lineId, existing: true });
   });
 
+  it("removeMaterial takes back the caller's own draft material, and no one else's", async () => {
+    const { host } = hostWith(base());
+    const add = (requestId: string, caller = CREW) =>
+      host.runTool<{ lineId: string }>(
+        "addMaterial",
+        { jobId: "job_1", description: "Double power point", quantity: 2, requestId },
+        { caller },
+      );
+    const mine = await add("req-mat-0002");
+    const job = await host.runTool<{
+      materials: { id: string; mine: boolean; state: string | null }[];
+    }>("myJob", { jobId: "job_1" }, { caller: CREW });
+    expect(job.materials).toEqual([
+      expect.objectContaining({ id: mine.lineId, mine: true, state: "draft" }),
+    ]);
+    await host.runTool("removeMaterial", { lineId: mine.lineId }, { caller: CREW });
+    expect(rowOf(host, LINE, mine.lineId)).toMatchObject({ state: "void", voidReason: "voided" });
+    // Sent again, nothing changes.
+    await host.runTool("removeMaterial", { lineId: mine.lineId }, { caller: CREW });
+    // Taken back, it is no longer among the job's materials.
+    const after = await host.runTool<{ materials: unknown[]; moreMaterials: boolean }>(
+      "myJob",
+      { jobId: "job_1" },
+      { caller: CREW },
+    );
+    expect(after).toMatchObject({ materials: [], moreMaterials: false });
+    // Someone else's, and one the office has approved, stay.
+    const theirs = await add("req-mat-0003", { ...CREW, userId: "usr_other", name: "Dale" });
+    await expect(
+      host.runTool("removeMaterial", { lineId: theirs.lineId }, { caller: CREW }),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    const approved = await add("req-mat-0004");
+    rowOf(host, LINE, approved.lineId).state = "approved";
+    await expect(
+      host.runTool("removeMaterial", { lineId: approved.lineId }, { caller: CREW }),
+    ).rejects.toMatchObject({ code: "conflict", details: { rule: "material_not_draft" } });
+    expect(rowOf(host, LINE, approved.lineId).state).toBe("approved");
+  });
+
   it("addLine adds a priced draft; editLine replaces a draft by a corrected copy, once", async () => {
     const { host } = hostWith(base());
     const made = await host.runTool<{ lineId: string }>("addLine", {

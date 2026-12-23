@@ -517,6 +517,60 @@ Enters how many of one part you counted in the stocktake of a place you hold (yo
 | `line.firstCountedByName` | string or null | yes |   | Who counted it first, when someone else counted it again |
 | `kept` | `"this"`, `"same"`, `"later"` | yes |   | this: the count was kept. same: it was sent before. later: a later count of the part was already kept, so this one was not |
 
+### useMine
+
+Takes some of one part off a stock place you hold (your van) because you used it: the host takes it off the place as the use is made. usedOn says what it was used on, in words (a job's address). Refused for a place you do not hold, and for more than the place has. Safe to send twice (requestId): a use already made is answered as it was made, so read quantity, which is what came off the place. A person's own act.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `stockkeeping:use` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `placeId` | string | yes | min length 1, max length 64 |   |
+| `partId` | string | yes | min length 1, max length 64 |   |
+| `quantity` | integer | yes | ≥ 1, ≤ 100000 | Whole units, one or more |
+| `usedOn` | string |   | max length 200 |   |
+| `requestId` | string | yes | min length 8, max length 64 | A key made once for this use where it was pressed: sent again, nothing changes |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `useId` | string | yes |   |   |
+| `quantity` | number | yes |   | How many came off the place: the first call's, if this one asked for another |
+| `onHand` | number | yes |   | What the place has of the part now |
+| `putBackUntil` | string | yes |   | Until when putBackMine takes it back (ISO) |
+
+### putBackMine
+
+Puts back a part you took off your place by mistake, within 10 minutes of using it: the host adds it to the place again, by a ledger row of its own. Once for a use; sent again, nothing changes. Refused for a use that is not yours, and once you no longer hold the place. A person's own act.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `stockkeeping:use` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `useId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `putBackId` | string | yes |   |   |
+| `onHand` | number | yes |   | What the place has of the part now |
+
 ## Automations
 
 None.
