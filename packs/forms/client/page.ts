@@ -29,6 +29,7 @@ import { PERSONAL_LINK_PARAM, PERSONAL_LINK_PATH } from "@composable-os/sdk";
 import {
   answersFrom,
   askedYesOrNo,
+  asksForName,
   checkDraft,
   type Draft,
   draftFromFields,
@@ -39,6 +40,7 @@ import {
   HONEYPOT_FIELD,
   isAsked,
   isGroup,
+  nameParts,
   type OpenedForm,
   type QuestionItem,
   type Questions,
@@ -265,6 +267,7 @@ textarea { min-height: 8rem; resize: vertical; }
 .option { display: flex; align-items: flex-start; gap: 0.5rem; min-height: 2.75rem; padding: 0.5rem 0; }
 .option input { width: 1.25rem; height: 1.25rem; margin: 0.125rem 0 0; flex: none; }
 .scale { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.name { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
 .scale .option { border: 1px solid var(--line); border-radius: 0.375rem; padding: 0.5rem 0.75rem; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 button { min-height: 2.75rem; padding: 0.5rem 1.25rem; font: inherit; font-weight: 600;
@@ -360,7 +363,7 @@ function helpAndError(item: { key: string; help?: string }, error: string | unde
   );
 }
 
-const AUTOCOMPLETE: Record<string, string> = { name: "name", email: "email", phone: "tel" };
+const AUTOCOMPLETE: Record<string, string> = { email: "email", phone: "tel" };
 
 /** One item of the form, with what was typed (drawn back after a refusal) and its error. */
 function itemHtml(
@@ -446,6 +449,19 @@ function itemHtml(
         true,
       );
     default: {
+      if (asksForName(item)) {
+        // One name asked in two boxes, posted under one field name and joined for the answer.
+        const { firstName, lastName } = nameParts(value);
+        const max = item.kind === "text" ? (item.max ?? 200) : 200;
+        const box = (at: 0 | 1, words: string, auto: string, text: string) =>
+          `<div><label for="${input}-${at}">${words}</label><input type="text" maxlength="${max}" id="${input}-${at}" name="${field}"${at === 0 ? `${native}${invalid}${described(item, error)}` : ""} autocomplete="${auto}" value="${esc(text)}"></div>`;
+        const last = item.required
+          ? `Last name <span class="req">${OPTIONAL_WORDS}</span>`
+          : "Last name";
+        return group(
+          `<div class="name">${box(0, "First name", "given-name", firstName)}${box(1, last, "family-name", lastName)}</div>`,
+        );
+      }
       const text = typeof value === "string" ? value : "";
       const auto = item.map?.to === "person" ? AUTOCOMPLETE[item.map.field] : undefined;
       const common = `id="${input}" name="${field}"${native}${invalid}${described(item, error)}${auto ? ` autocomplete="${auto}"` : ""}`;
@@ -475,7 +491,7 @@ function itemHtml(
  * posted fields into the same answers again. Used only when the link cannot be opened again on a
  * send (it was used: a reload after the send), to ask the host for its stored reply.
  */
-type Skeleton = { k: string; t: string; m?: 1; l?: 1; s?: [string, string] }[];
+type Skeleton = { k: string; t: string; m?: 1; l?: 1; n?: 1; s?: [string, string] }[];
 
 function skeletonOf(questions: Questions): Skeleton {
   return questions.items.map((item) => ({
@@ -484,6 +500,7 @@ function skeletonOf(questions: Questions): Skeleton {
     t: askedYesOrNo(item) ? "yesNo" : item.kind,
     ...(item.kind === "choice" && item.multiple ? { m: 1 as const } : {}),
     ...(item.kind === "text" && item.long ? { l: 1 as const } : {}),
+    ...(asksForName(item) ? { n: 1 as const } : {}),
     ...(item.showIf ? { s: [item.showIf.question, item.showIf.is] as [string, string] } : {}),
   }));
 }
@@ -494,7 +511,14 @@ function questionsOfSkeleton(text: string | null): Questions | null {
     const parsed: unknown = JSON.parse(text ?? "");
     if (!Array.isArray(parsed) || parsed.length > 60) return null;
     const items = parsed.map((raw) => {
-      const r = raw as { k?: unknown; t?: unknown; m?: unknown; l?: unknown; s?: unknown };
+      const r = raw as {
+        k?: unknown;
+        t?: unknown;
+        m?: unknown;
+        l?: unknown;
+        n?: unknown;
+        s?: unknown;
+      };
       if (typeof r.k !== "string" || typeof r.t !== "string") throw new Error("not a skeleton");
       const show =
         Array.isArray(r.s) && typeof r.s[0] === "string" && typeof r.s[1] === "string"
@@ -507,6 +531,7 @@ function questionsOfSkeleton(text: string | null): Questions | null {
         options: [],
         ...(r.m ? { multiple: true } : {}),
         ...(r.l ? { long: true } : {}),
+        ...(r.n ? { map: { to: "person", field: "name" } } : {}),
         ...show,
       };
     });

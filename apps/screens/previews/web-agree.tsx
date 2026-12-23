@@ -14,4 +14,7 @@ export default function Preview() {
 }
 
 /** The member has typed their name; the signature is still to draw. */
-export const fill = [["Your full name", "Jordan Lee"]] as const;
+export const fill = [
+  ["First name", "Jordan"],
+  ["Last name", "Lee"],
+] as const;

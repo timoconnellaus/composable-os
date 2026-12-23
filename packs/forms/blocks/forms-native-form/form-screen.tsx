@@ -12,10 +12,12 @@
 // types stays in this screen's state and nowhere else.
 import {
   askedYesOrNo,
+  asksForName,
   type DraftValue,
   type Filler,
   type FormsHooks,
   isAsked,
+  nameParts,
   type OpenedForm,
   type QuestionItem,
   ratingLabel,
@@ -25,7 +27,7 @@ import {
 import { type ComponentType, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
-import { Field, OPTIONAL } from "../native-base/field.tsx";
+import { Field, fieldLabel, OPTIONAL } from "../native-base/field.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -165,6 +167,43 @@ export function NativeQuestion({
             />
           ))}
         </View>
+      </View>
+    );
+  }
+  if (asksForName(item)) {
+    // One name asked in two boxes under the question's own words, answered as one name.
+    const { firstName, lastName } = nameParts(value);
+    const max = item.kind === "text" ? (item.max ?? 200) : 200;
+    return (
+      <View style={styles.question}>
+        <Text style={styles.label}>
+          {item.label}
+          {required}
+        </Text>
+        {item.help ? <Text tone="muted">{item.help}</Text> : null}
+        <Field
+          label="First name"
+          // Heard with the question: its words are drawn apart from the boxes.
+          accessibilityLabel={fieldLabel(`${item.label}, First name`, need, error)}
+          {...(item.required
+            ? { need: "required" as const, missing: error ?? "" }
+            : { need: undefined })}
+          error={error ?? null}
+          value={firstName}
+          autoComplete="given-name"
+          autoCapitalize="words"
+          maxLength={max}
+          onChangeText={(v) => onChange([v, lastName])}
+        />
+        <Field
+          label="Last name"
+          {...(item.required ? { need: "optional" as const } : {})}
+          value={lastName}
+          autoComplete="family-name"
+          autoCapitalize="words"
+          maxLength={max}
+          onChangeText={(v) => onChange([firstName, v])}
+        />
       </View>
     );
   }

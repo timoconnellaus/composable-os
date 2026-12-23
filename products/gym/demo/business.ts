@@ -633,8 +633,20 @@ export function websiteSteps(o: DemoOptions): DemoStep[] {
             thanks: "Thanks, we will get back to you within a day.",
             questions: {
               items: [
-                { kind: "text", key: "name", label: "Your name", required: true },
-                { kind: "email", key: "email", label: "Email", required: true },
+                {
+                  kind: "text",
+                  key: "name",
+                  label: "Your name",
+                  required: true,
+                  map: { to: "person", field: "name" },
+                },
+                {
+                  kind: "email",
+                  key: "email",
+                  label: "Email",
+                  required: true,
+                  map: { to: "person", field: "email" },
+                },
                 {
                   kind: "choice",
                   key: "about",

@@ -202,6 +202,49 @@ describe("a form's own page", () => {
     });
   });
 
+  it("asks for a name in two boxes and sends it as one name", async () => {
+    const named = form({
+      questions: {
+        items: [
+          {
+            kind: "text",
+            key: "name",
+            label: "Your name",
+            required: true,
+            map: { to: "person", field: "name" },
+          },
+          { kind: "email", key: "email", label: "Email", required: true },
+        ],
+      },
+    });
+    const { api, calls } = client(named);
+    const page = await (await get("/f/ask-about-a-trial", api)).text();
+    expect(page).toContain("<legend>Your name</legend>");
+    expect(page).toContain('<label for="f-name-0">First name</label>');
+    expect(page).toContain('<label for="f-name-1">Last name <span class="req">');
+    expect(page).toMatch(/id="f-name-0" name="a.name" required [^>]*autocomplete="given-name"/);
+    expect(page).toMatch(/id="f-name-1" name="a.name" autocomplete="family-name"/);
+    // Only a last name: the first is asked for, and what was typed is kept in its own box.
+    const refused = await post(
+      "/f/ask-about-a-trial",
+      [...hidden(page), ["a.name", ""], ["a.name", "Lovelace"], ["a.email", "ada@example.com"]],
+      api,
+    );
+    expect(refused.status).toBe(422);
+    const again = await refused.text();
+    expect(again).toContain('<a href="#f-name-0">Your name: Add a first name</a>');
+    expect(again).toMatch(/id="f-name-0"[^>]* aria-invalid="true"[^>]* value=""/);
+    expect(again).toMatch(/id="f-name-1"[^>]* value="Lovelace"/);
+    await post(
+      "/f/ask-about-a-trial",
+      [...hidden(page), ["a.name", "Ada "], ["a.name", "Lovelace"], ["a.email", "ada@example.com"]],
+      api,
+    );
+    expect(calls.at(-1)?.input).toMatchObject({
+      answers: { name: "Ada Lovelace", email: "ada@example.com" },
+    });
+  });
+
   it("shows the host's refusal, with the answers kept, rather than thanks", async () => {
     const { api } = client(form(), async () => {
       throw Object.assign(new Error("The spam check did not pass: try again"), {
@@ -485,7 +528,15 @@ describe("the review of PR #461", () => {
   });
 
   it("a reload after a link's send shows the thanks: the host's stored reply answers", async () => {
-    const linked = form({ turnstile: false, shown: null });
+    // With a name in two boxes, which the replay must join as the first send did.
+    const items = form().questions.items.map((item) =>
+      item.key === "name" ? { ...item, map: { to: "person", field: "name" } } : item,
+    );
+    const linked = form({
+      turnstile: false,
+      shown: null,
+      questions: { items } as unknown as OpenedForm["questions"],
+    });
     const sent: { input: unknown; key: string | undefined }[] = [];
     let used = false;
     const api: FormPageClient = {
@@ -508,9 +559,11 @@ describe("the review of PR #461", () => {
     const fields: [string, string][] = [
       ...hidden(page),
       ["a.name", "Ada"],
+      ["a.name", "Lovelace"],
       ["a.email", "ada@example.com"],
     ];
     expect((await post("/form", fields, api)).status).toBe(200);
+    expect(sent[0]?.input).toMatchObject({ answers: { name: "Ada Lovelace" } });
     const again = await post("/form", fields, api);
     expect(again.status).toBe(200);
     expect(await again.text()).toContain("Your answers were sent");

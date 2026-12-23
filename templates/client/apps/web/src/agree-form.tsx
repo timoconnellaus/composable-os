@@ -146,14 +146,25 @@ export function AgreeForm({
         />{" "}
         {version.tickLabel}
       </label>
-      <label style={{ display: "grid" }}>
-        Your full name
-        <input
-          autoComplete="name"
-          value={form.typedName}
-          onChange={(e) => setForm({ ...form, typedName: e.target.value })}
-        />
-      </label>
+      <fieldset style={{ display: "grid", gap: 8 }}>
+        <legend>Your full name</legend>
+        <label style={{ display: "grid" }}>
+          First name
+          <input
+            autoComplete="given-name"
+            value={form.firstName}
+            onChange={(e) => setForm({ ...form, firstName: e.target.value })}
+          />
+        </label>
+        <label style={{ display: "grid" }}>
+          Last name (optional)
+          <input
+            autoComplete="family-name"
+            value={form.lastName}
+            onChange={(e) => setForm({ ...form, lastName: e.target.value })}
+          />
+        </label>
+      </fieldset>
       {version.how === "drawn" ? (
         <div style={{ display: "grid", gap: 4 }}>
           <span>Draw your signature in the box</span>
