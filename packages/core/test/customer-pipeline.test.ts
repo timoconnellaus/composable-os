@@ -111,6 +111,10 @@ describe("default closed (criterion 1)", () => {
       "invoice.view",
       // Stage 44 step 2 (ADR 0642): a customer's own agreements and their live dependants'.
       "me.agreements.accept",
+      // ADR 1890: a child asks a parent, or the gym, and sees whether they were asked.
+      "me.agreements.ask",
+      "me.agreements.askGym",
+      "me.agreements.asked",
       "me.agreements.due",
       "me.agreements.get",
       "me.agreements.list",
@@ -559,6 +563,10 @@ describe("the closed handler context (ADR 0413)", () => {
       // Stage 44 step 2 (ADR 0642): acceptances are core tables, not records: the host reads and
       // writes them for the caller's own Person and live dependants only.
       "me.agreements.accept",
+      // ADR 1890: the host reads the caller's guardians and queues its own email to them.
+      "me.agreements.ask",
+      "me.agreements.asked",
+      "me.agreements.askGym",
       "me.agreements.due",
       "me.agreements.get",
       "me.agreements.list",
