@@ -502,6 +502,7 @@ export function SessionScreen({
 
   const waiting = unsaved(state);
   const refused = rows.find((r) => r.row.error);
+  // The video plays on the exercise's own screen only: a set's screen or a hold in between ends it.
   const video = demoVideoOf(exercise, failed, (id) => {
     setFailed((before) => new Set([...before, id]));
     setPlaying(null);
@@ -513,7 +514,11 @@ export function SessionScreen({
     <VideoStrip
       label={t("gym.session.watchDemo")}
       playing={Boolean(inPlace) && playing === step.exercise}
-      onPlay={() => (inPlace ? setPlaying(step.exercise) : void Linking.openURL(video.uri))}
+      onPlay={() => {
+        if (inPlace) setPlaying(step.exercise);
+        // Nothing on the phone opens it: the strip stays, and the sets are as they were.
+        else Linking.openURL(video.uri).catch(() => undefined);
+      }}
     >
       {inPlace && DemoVideo ? <DemoVideo {...video} /> : null}
     </VideoStrip>
@@ -535,7 +540,12 @@ export function SessionScreen({
         // A done set is changed on its own screen; one the host refused is logged again with
         // a press; one still to come waits its turn.
         ...(row.done
-          ? { onPress: () => setAt({ on: "set", step: at.step, setNumber }) }
+          ? {
+              onPress: () => {
+                setPlaying(null);
+                setAt({ on: "set", step: at.step, setNumber });
+              },
+            }
           : row.error
             ? { onPress: () => tick(setNumber, target) }
             : {}),
@@ -578,6 +588,7 @@ export function SessionScreen({
             label: t("gym.session.startHold"),
             onPress: () => {
               // The clock starts after the seconds to get ready; a rest still counting ends.
+              setPlaying(null);
               log.setRunning({
                 restUntil: null,
                 hold: { ...set, from: Date.now() + GET_READY * 1000 },

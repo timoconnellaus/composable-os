@@ -4284,7 +4284,9 @@ tests and first refuses an extension with a tool or automation that no test name
 repository: `pnpm cos ext check packs/<id>`.
 
 **Design library** (the **library**; a **library part**)
-`design/library.figcraft`: the one FigCraft file every screen is drawn from (design/README.md).
+`design/library.figcraft`: the one FigCraft file every screen was drawn from until 2026-12-23
+(design/README.md; since ADR 1770 a screen is built from its agreed mock-up, and a new shared
+part needs no library part).
 A **library part** is one of its component sets, or a component outside a set; its variants are
 its variant properties' values. Each names its **code part** through FigCraft's Code Connect
 (stage 95, ADR 1210).

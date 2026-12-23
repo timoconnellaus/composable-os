@@ -43,3 +43,10 @@ page, and it cannot be wired to data.
 - Until stage 94's words files exist, screens are generated with `--literal` and regenerated with
   keys after.
 - The slices' frame (stage 86 step 1) is checked once against the shells' frames, not per screen.
+
+## Amended 2026-12-23 (ADR 1770)
+
+The owner took FigCraft out of the flow. Decision 1 now holds only for a view that still carries
+its `@generated` markers: a PR that changes the screen removes them and writes the view by hand
+from the shared parts, to match the mock-up the owner agreed, and removes the screen from
+`design/frames.json`. Decisions 3 to 5 apply to no new screen.
