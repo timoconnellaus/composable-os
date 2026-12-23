@@ -1,0 +1,244 @@
+{
+  "checks": [
+    {
+      "hash": "0fe4487623d8d5bfbb2b8bb51ce007c7d11e29e1fcac9ead6ff4b98e7c2ec1a5",
+      "at": "2026-12-23T14:34:49.849Z"
+    }
+  ],
+  "answers": {
+    "rule-1": {
+      "is": "met",
+      "how": "Compared with the whole list on 24 Dec 2026 before it goes on the review list. No correction has been given on this drawing yet.",
+      "of": "25d659737f96",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "rule-2": {
+      "is": "met",
+      "how": "This is the start of the walk-through: the tab before the crew has taken a photo. The next states are in the same folder.",
+      "of": "0bced9316f0f",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "rule-3": {
+      "is": "met",
+      "how": "Photos sit on the job under each visit with who took them and when, the usual way in job systems for trades. Nothing is specific to one business or one trade.",
+      "of": "1d5f209c7fe5",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "rule-4": {
+      "is": "met",
+      "how": "The empty tab says only No photos yet. No Add button, because the office does not add photos.",
+      "of": "3c9c981589bd",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-17-one-row-per-class-time": {
+      "is": "not for this",
+      "how": "The job's Photos tab lists the photos of each visit; none of them repeats on several weekdays.",
+      "of": "78414dd992ee",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-18-side-panel-leaves-the-calendar": {
+      "is": "not for this",
+      "how": "Nothing opens beside the list in this state, so no panel can cover it.",
+      "of": "167c82cd77df",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-18-add-a-class-in-its-stream": {
+      "is": "not for this",
+      "how": "Nothing is created inside a group here: The job's Photos tab only shows the photos of each visit.",
+      "of": "27f8bd779c14",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-18-warn-before-a-duplicate": {
+      "is": "not for this",
+      "how": "No library is saved to from the job's Photos tab, so there is no copy to warn about.",
+      "of": "4ad879a348df",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-18-sessions-follow-the-class-days": {
+      "is": "not for this",
+      "how": "There is no course of numbered sessions on the job's Photos tab; any days shown are real dates.",
+      "of": "1f096dcb0642",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-18-new-block-is-not-a-library-block": {
+      "is": "not for this",
+      "how": "No blank block or template can be made from the job's Photos tab.",
+      "of": "22fb8c94a8ef",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-18-add-a-session-like-a-block": {
+      "is": "not for this",
+      "how": "The gym builder's sessions and blocks aren't part of the job's Photos tab.",
+      "of": "e12d3650dcbe",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-18-no-hover": {
+      "is": "met",
+      "how": "Nothing to press in this state.",
+      "of": "356a9bb534a3",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-18-add-several-without-reopening": {
+      "is": "not for this",
+      "how": "The job's Photos tab has no picker to add from, so nothing is reopened.",
+      "of": "1de1e920f5df",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-18-command-palette-not-a-sheet": {
+      "is": "not for this",
+      "how": "The job's Photos tab adds nothing from a library, so it needs neither a palette nor a sheet for that.",
+      "of": "d27eb49c67eb",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-18-add-with-undo": {
+      "is": "not for this",
+      "how": "The office adds and removes nothing here; photos come from the crew's phones.",
+      "of": "45394431fe11",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-18-queue-the-next-program": {
+      "is": "not for this",
+      "how": "The photos of each visit have no end date and nothing follows them in a planner.",
+      "of": "7195492e2c4c",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-20-same-session-every-day": {
+      "is": "not for this",
+      "how": "A class's daily session is a gym idea; the job's Photos tab has no classes.",
+      "of": "85cbd67812e8",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-20-blocks-from-another-programs-session": {
+      "is": "not for this",
+      "how": "Training programs and their blocks don't appear on the job's Photos tab.",
+      "of": "fd404cdec67f",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-20-this-programs-days-first": {
+      "is": "not for this",
+      "how": "The job's Photos tab edits nothing through a list of choices, so there is no order of choices to set.",
+      "of": "25c0f9986d63",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-22-boards-are-each-gyms-own": {
+      "is": "not for this",
+      "how": "No contacts, boards, steps or triggers are shown on the job's Photos tab.",
+      "of": "bf9b3131dfe9",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-22-all-trades-all-pricing": {
+      "is": "met",
+      "how": "A photo of a visit works the same for any trade; nothing depends on the kind of work or how it is priced.",
+      "of": "31cbed043cb6",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-22-board-steps-carry-automations": {
+      "is": "not for this",
+      "how": "The job's Photos tab is not a board and has no steps to carry an automation.",
+      "of": "6fd7a9b03872",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-22-one-shared-chat": {
+      "is": "not for this",
+      "how": "Nobody is texted from the job's Photos tab, so the shared chat part isn't used.",
+      "of": "c64c23f39357",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-22-first-and-last-name": {
+      "is": "not for this",
+      "how": "People's names are shown on the job's Photos tab, never typed, so there are no name boxes.",
+      "of": "e5f670e6523a",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-22-sessions-can-be-named": {
+      "is": "not for this",
+      "how": "The photos of each visit are not something the office gives a name of its own.",
+      "of": "e2eea605911f",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-22-rename-by-double-click": {
+      "is": "not for this",
+      "how": "Nothing on the job's Photos tab can be renamed from here.",
+      "of": "af3b99fc72ce",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-22-start-relative-to-a-date": {
+      "is": "not for this",
+      "how": "Nothing on the job's Photos tab has a start that depends on a person's first day or a date.",
+      "of": "843fe5dd1e0c",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-22-a-page-that-sells-is-rich": {
+      "is": "not for this",
+      "how": "The job's Photos tab is a staff screen for the office; it sells nothing to a customer.",
+      "of": "4e377e056765",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-22-quiet-card-stands-out": {
+      "is": "not for this",
+      "how": "The job's Photos tab has no cards waiting on someone that could go quiet.",
+      "of": "a084a0aa6782",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-22-deposit-on-each-quote": {
+      "is": "not for this",
+      "how": "No price, deposit or other money default is shown on the job's Photos tab.",
+      "of": "116bf13beb22",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-22-recordings-start-empty": {
+      "is": "not for this",
+      "how": "The job's Photos tab is a still screen with no form to fill in, so it has no recording.",
+      "of": "9b271fc64e68",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-22-hours-limit-is-a-warning": {
+      "is": "not for this",
+      "how": "Staff hours and their limit are not part of the job's Photos tab.",
+      "of": "504832bddea9",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-22-mark-only-optional-fields": {
+      "is": "not for this",
+      "how": "The job's Photos tab has no fields to fill in, optional or otherwise.",
+      "of": "079419f85eb5",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-22-hours-warning-orange-with-a-reason": {
+      "is": "not for this",
+      "how": "The job's Photos tab raises no warning the office can override.",
+      "of": "5928566ae79d",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-22-crm-boards-in-the-first-version": {
+      "is": "not for this",
+      "how": "The CRM's boards are a different part of the product from the job's Photos tab.",
+      "of": "567947db87c5",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-22-consent-the-usual-way": {
+      "is": "not for this",
+      "how": "Nobody is asked to agree to anything on the job's Photos tab.",
+      "of": "bf4d59689b3b",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-22-consent-yes-or-no": {
+      "is": "not for this",
+      "how": "Marketing consent is asked where a person is added, not on the job's Photos tab.",
+      "of": "4fad2f6a7125",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-23-move-a-visit-to-times-that-work": {
+      "is": "not for this",
+      "how": "No booking is moved from the job's Photos tab; a visit is moved from the schedule or the job's Visits tab.",
+      "of": "f32f08a50271",
+      "at": "2026-12-23T14:34:49.849Z"
+    },
+    "2026-12-23-directions-from-the-map-icon": {
+      "is": "not for this",
+      "how": "The job's Photos tab is the office's screen; driving and directions are in the crew app.",
+      "of": "af8b1fa055fb",
+      "at": "2026-12-23T14:34:49.849Z"
+    }
+  }
+}
