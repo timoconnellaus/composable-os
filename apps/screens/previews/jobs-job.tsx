@@ -46,9 +46,7 @@ export default function Preview() {
     <div className="grid gap-8">
       <RecordSection
         label="Customer"
-        content={
-          <JobCustomer jobs={jobs} pipelines={pipelines} jobId="job_1" words={tradeWords} />
-        }
+        content={<JobCustomer jobs={jobs} pipelines={pipelines} jobId="job_1" words={tradeWords} />}
       />
       <RecordSection
         label="Quote"

@@ -142,7 +142,7 @@ Declared as `calendarEntry: CalendarEntrySpec` on an object. Declared by: [`book
 
 The public-write door (see IntakeSpec, ADR 0720): a form the public answers, the submission the host makes from the answers, or another pack's record a form may also make. Only the host's `intake.submit` creates a submission; nothing else opens a write to the public.
 
-Declared as `intake: IntakeSpec` on an object. Declared by: [`forms.form`](/packs/forms/data-model/), [`forms.submission`](/packs/forms/data-model/).
+Declared as `intake: IntakeSpec` on an object. Declared by: [`forms.form`](/packs/forms/data-model/), [`forms.submission`](/packs/forms/data-model/), [`jobs.job`](/packs/jobs/data-model/).
 
 ## checklists
 

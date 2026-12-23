@@ -106,6 +106,12 @@ roster as everyone's shifts.
   the next stage that needs it. Where the customer says yes another way, the office records it with
   `recordAcceptance`: a person's own act, recorded as the office's, approving exactly the estimate
   lines the customer accepted.
+- **A booking form on the website makes a job.** A form in the Forms pack can name a job as what it
+  makes. The customer is the person who sent it, found or made from their email; the job is named
+  after the form, comes from the website, and keeps the description and the address they typed
+  (**Address given**). Its site is the customer's own at that address, or a new one. With no email
+  there is no customer and no job; the form's answers are kept either way. With Pipelines
+  installed, the job's page shows what the customer answered about offers, where and when.
 - **A crew follows its people's hours.** Booking a crew (`bookVisit`, `bookDays` with
   `crewTeamId`) puts on its people who work that day, by the hours the host keeps for each
   (`staffing.hours.list`): someone with usual hours and none that day is left off, and the answer

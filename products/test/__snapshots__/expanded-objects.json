@@ -6694,7 +6694,7 @@
         "type": "boolean"
       },
       "destination": {
-        "description": "A record of another pack each answer also makes, named as <pack>.<object>. Only an installed pack whose record takes a form's answers can be named (none yet); never on an anonymous form.",
+        "description": "A record of another pack each answer also makes, named as <pack>.<object>. Only an installed pack whose record takes a form's answers can be named (a job: jobs.job); never on an anonymous form.",
         "label": "Also make",
         "type": "text"
       },
@@ -7842,6 +7842,23 @@
         "readOnly": true,
         "type": "datetime"
       },
+      "source": {
+        "description": "Website: a booking form made the job. Empty for a job the office took. Set by the host.",
+        "label": "Came from",
+        "options": [
+          {
+            "label": "Website",
+            "value": "website"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "addressGiven": {
+        "description": "The address the customer typed on the booking form. The job's site is made from it.",
+        "label": "Address given",
+        "type": "text"
+      },
       "requestKey": {
         "description": "Set by enquire: the same enquiry sent again finds this job.",
         "label": "Request key",
@@ -7882,6 +7899,16 @@
         "status"
       ]
     ],
+    "intake": {
+      "fields": [
+        "title",
+        "description",
+        "addressGiven"
+      ],
+      "person": "customer",
+      "role": "destination",
+      "source": "source"
+    },
     "label": "Job",
     "owner": "owner",
     "parties": {

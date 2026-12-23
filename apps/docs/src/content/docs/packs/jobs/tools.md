@@ -1700,6 +1700,15 @@ What is owed and not yet billed, as a CSV file for the accounting system: one ro
 | Trigger | record on jobs.visit (created) |
 | Steps | `booked` Mark the customer's service booked |
 
+### bookingSite
+
+**Make the site for a website booking.** When a booking form on the website makes a job, makes the job's site from the address the customer typed, or uses the site they already have there.
+
+|  |  |
+| --- | --- |
+| Trigger | record on jobs.job (created) |
+| Steps | `site` Give the job its site |
+
 ## Core operations it may call
 
 The operations its code may call through `ctx.ops`, as its manifest asks for them.

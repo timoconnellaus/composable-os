@@ -34,7 +34,7 @@ Questions the business asks, published as versions: an enquiry, a sign-up, a sur
 | `thanks` | `longText` | Thank-you words |   |   | Shown once the answers are sent. |
 | `answeredBy` | `select` | Who may answer |   | one of `public`, `customers`, `links`, `staff`; default `"public"` | Read from the version published: a change counts once it is published. |
 | `anonymous` | `boolean` | Anonymous |   |   | Keeps no link to whoever answers: no person, no account, no receipt and no record made elsewhere. It cannot ask for an email that fills in a person. |
-| `destination` | `text` | Also make |   |   | A record of another pack each answer also makes, named as &lt;pack&gt;.&lt;object&gt;. Only an installed pack whose record takes a form's answers can be named (none yet); never on an anonymous form. |
+| `destination` | `text` | Also make |   |   | A record of another pack each answer also makes, named as &lt;pack&gt;.&lt;object&gt;. Only an installed pack whose record takes a form's answers can be named (a job: jobs.job); never on an anonymous form. |
 | `notify` | `user` | Who is told |   |   | Told of each answer. Left empty, the admins. |
 | `receipt` | `boolean` | Send a receipt |   | default `true` | The sender gets a short email saying the answers arrived, with nothing they typed in it. Never on an anonymous form. |
 | `lowRating` | `number` | Tell at a rating of |   | min 0; max 10 | A first rating answer at or under this tells the answers' owner (or the admins). Left empty, no notice. |
