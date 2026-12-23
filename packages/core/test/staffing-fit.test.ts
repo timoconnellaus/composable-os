@@ -87,7 +87,7 @@ interface Fit {
     notWorking?: { account: string; reason: string }[];
   }[];
 }
-const fit = (user: ActingUser, input: Record<string, unknown>, actor?: string) =>
+const askFit = (user: ActingUser, input: Record<string, unknown>, actor?: string) =>
   invoke("staffing.fit", input as never, tool(user, actor)) as Promise<Fit>;
 
 const at = (day: number, time: string) => `2026-06-0${day}T${time}:00.000Z`;
@@ -159,7 +159,7 @@ beforeAll(async () => {
 describe("staffing.fit", () => {
   it("answers the group's shifts in the window, in order, and leaves out the ones being moved", async () => {
     const day = { accounts: [sam.id, dale.id], from: at(1, "00:00"), to: at(2, "00:00") };
-    const all = await fit(admin, day);
+    const all = await askFit(admin, day);
     expect(all.truncated).toBe(false);
     expect(all.shifts).toEqual([
       { account: sam.id, object: SHIFT, id: samNine, starts: at(1, "09:00"), ends: at(1, "10:00") },
@@ -171,12 +171,12 @@ describe("staffing.fit", () => {
         ends: at(1, "14:00"),
       },
     ]);
-    const without = await fit(admin, { ...day, exclude: [{ object: SHIFT, id: samNine }] });
+    const without = await askFit(admin, { ...day, exclude: [{ object: SHIFT, id: samNine }] });
     expect(without.shifts.map((s) => s.id)).toEqual([daleNoon]);
   });
 
   it("says whether everyone is working at each candidate, and why not to a person who rosters", async () => {
-    const answer = await fit(admin, {
+    const answer = await askFit(admin, {
       accounts: [sam.id, dale.id],
       from: at(1, "00:00"),
       to: at(3, "00:00"),
@@ -199,7 +199,7 @@ describe("staffing.fit", () => {
   });
 
   it("someone with no usual hours works at any time", async () => {
-    const answer = await fit(admin, {
+    const answer = await askFit(admin, {
       accounts: [dale.id],
       from: at(1, "00:00"),
       to: at(2, "00:00"),
@@ -209,7 +209,7 @@ describe("staffing.fit", () => {
   });
 
   it("tells someone on the crew only that a time does not work, never who is away", async () => {
-    const answer = await fit(sam, {
+    const answer = await askFit(sam, {
       accounts: [sam.id, dale.id],
       from: at(2, "00:00"),
       to: at(3, "00:00"),
@@ -221,7 +221,7 @@ describe("staffing.fit", () => {
   });
 
   it("tells an assistant acting for someone who rosters no reasons either", async () => {
-    const answer = await fit(
+    const answer = await askFit(
       admin,
       {
         accounts: [dale.id],
@@ -240,16 +240,32 @@ describe("staffing.fit", () => {
 
   it("refuses someone who does not roster asking about a group they are not in", async () => {
     await expect(
-      fit(sam, { accounts: [dale.id, other.id], from: at(1, "00:00"), to: at(2, "00:00") }),
+      askFit(sam, { accounts: [dale.id, other.id], from: at(1, "00:00"), to: at(2, "00:00") }),
     ).rejects.toMatchObject({ code: "forbidden" });
+  });
+
+  it("someone who does not roster asks only about the days around now", async () => {
+    const far = { accounts: [sam.id, dale.id], from: "2026-09-01T00:00:00.000Z" };
+    await expect(askFit(sam, { ...far, to: "2026-09-02T00:00:00.000Z" })).rejects.toMatchObject({
+      code: "forbidden",
+      details: { rule: "fit_window" },
+    });
+    await expect(
+      askFit(sam, {
+        accounts: [sam.id],
+        from: "2026-05-01T00:00:00.000Z",
+        to: "2026-05-02T00:00:00.000Z",
+      }),
+    ).rejects.toMatchObject({ code: "forbidden", details: { rule: "fit_window" } });
+    expect((await askFit(admin, { ...far, to: "2026-09-02T00:00:00.000Z" })).shifts).toEqual([]);
   });
 
   it("refuses a window over a week, and a candidate outside the window", async () => {
     await expect(
-      fit(admin, { accounts: [sam.id], from: at(1, "00:00"), to: "2026-06-09T00:00:00.000Z" }),
+      askFit(admin, { accounts: [sam.id], from: at(1, "00:00"), to: "2026-06-09T00:00:00.000Z" }),
     ).rejects.toMatchObject({ code: "invalid_input" });
     await expect(
-      fit(admin, {
+      askFit(admin, {
         accounts: [sam.id],
         from: at(1, "00:00"),
         to: at(2, "00:00"),
@@ -259,7 +275,7 @@ describe("staffing.fit", () => {
   });
 
   it("names the people it asked about", async () => {
-    const answer = await fit(admin, {
+    const answer = await askFit(admin, {
       accounts: [sam.id],
       from: at(1, "00:00"),
       to: at(2, "00:00"),

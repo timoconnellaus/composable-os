@@ -222,6 +222,37 @@ describe("the times a visit can move to", () => {
     expect(await refused(times(DAY1, outsider))).toBeTruthy();
   });
 
+  it("a tradie is not answered about a day months ahead", async () => {
+    expect(await refused(times(dayOn(120), sam))).toBeTruthy();
+    expect((await times(dayOn(120), admin)).times.length).toBeGreaterThan(0);
+  });
+
+  it("a visit with nobody on it still moves, checked or not", async () => {
+    const job = await jobAt("Check the smoke alarms", `${unique("")} Sample Road`);
+    const empty = (
+      await run<{ visitId: string }>(
+        "x.jobs.bookVisit",
+        {
+          jobId: job.jobId,
+          visitTypeId: type,
+          starts: at(DAY3, "09:00"),
+          ends: at(DAY3, "10:00"),
+          zone: "UTC",
+        },
+        admin,
+      )
+    ).visitId;
+    const offered = await run<Times>("x.jobs.moveTimes", { visitId: empty, date: DAY3 }, admin);
+    expect(offered.crew).toEqual([]);
+    expect(offered.times.length).toBeGreaterThan(0);
+    const moved = await run<{ starts: string }>(
+      "x.jobs.moveVisit",
+      { visitId: empty, starts: at(DAY3, "11:00"), onlyIfClear: true },
+      admin,
+    );
+    expect(moved.starts).toBe(at(DAY3, "11:00"));
+  });
+
   it("moveVisit with onlyIfClear refuses the travel gap and leave, naming each; without it the office moves anyway", async () => {
     const move = (startsAt: string, onlyIfClear?: boolean) =>
       run<{ warnings: { code: string; account: string | null }[] }>(

@@ -34,6 +34,8 @@ type AnyDb = Kysely<any>;
 export const FIT_MAX_ACCOUNTS = 12;
 export const FIT_MAX_CANDIDATES = 64;
 export const FIT_MAX_DAYS = 7;
+/** How far ahead someone who does not roster may ask, in days. */
+export const FIT_OWN_DAYS_AHEAD = 21;
 const FIT_MAX_SHIFTS = 500;
 const DAY = 86_400;
 
@@ -52,7 +54,9 @@ export const staffingFit = defineOperation({
     "inside their usual hours and not away. Someone with no usual hours works at any time; hours " +
     "for some kinds of work only are not usual hours. A person who rosters is also told who is " +
     "not working and why (outside_hours, away). Anyone else, and an assistant, gets the answer " +
-    "alone and must be one of the accounts. It does not compare a candidate with the shifts: " +
+    "alone, must be one of the accounts, and asks from yesterday to " +
+    `${FIT_OWN_DAYS_AHEAD} days ahead only. A record with nobody on it answers every time as ` +
+    "working. It does not compare a candidate with the shifts: " +
     `the caller does. At most ${FIT_MAX_ACCOUNTS} accounts, ${FIT_MAX_CANDIDATES} candidates and ` +
     `${FIT_MAX_DAYS} days. Read-only.`,
   input: z.object({
@@ -142,7 +146,7 @@ export const staffingFit = defineOperation({
         accounts = [...new Set([...accounts, ...claims.map((c) => c.account_id)])];
       }
     }
-    if (!accounts.length) {
+    if (!accounts.length && !input.together) {
       throw new ValidationError(
         "Nobody to ask about: give accounts, or a record with people on it",
         {
@@ -151,19 +155,20 @@ export const staffingFit = defineOperation({
         },
       );
     }
+    const rosters = await mayRoster(ctx);
+    if (!rosters && accounts.length > 0 && !accounts.includes(actingAccount(ctx))) {
+      throw new ForbiddenError("Only someone who rosters asks about a group they are not in.", {
+        rule: "fit_own_group",
+      });
+    }
     if (accounts.length > FIT_MAX_ACCOUNTS) {
       throw new ValidationError(`At most ${FIT_MAX_ACCOUNTS} people a call`, {
         field: "accounts",
         rule: "fit_people",
       });
     }
-    const rosters = await mayRoster(ctx);
-    if (!rosters && !accounts.includes(actingAccount(ctx))) {
-      throw new ForbiddenError("Only someone who rosters asks about a group they are not in.", {
-        rule: "fit_own_group",
-      });
-    }
-    for (const account of accounts) await requireAccount(ctx, account);
+    // Someone named is checked; someone already on the record's shifts stands, active or not.
+    for (const account of input.accounts ?? []) await requireAccount(ctx, account);
     const from = seconds(input.from);
     const to = seconds(input.to);
     if (!(to > from)) throw new ValidationError("to must be after from", { field: "to" });
@@ -172,6 +177,14 @@ export const staffingFit = defineOperation({
         field: "to",
         rule: "fit_range",
       });
+    }
+    // Someone who does not roster asks about the days around now, not any week of the year.
+    const nowS = Math.floor(Date.parse(ctx.now) / 1000);
+    if (!rosters && (from < nowS - DAY || to > nowS + FIT_OWN_DAYS_AHEAD * DAY)) {
+      throw new ForbiddenError(
+        `Only someone who rosters asks more than ${FIT_OWN_DAYS_AHEAD} days ahead, or about the past.`,
+        { rule: "fit_window" },
+      );
     }
     const candidates = input.candidates.map((c) => ({
       starts: seconds(c.starts),
@@ -187,6 +200,22 @@ export const staffingFit = defineOperation({
     }
 
     // The roster: every live claim of these accounts in the window, without its margins.
+    if (!accounts.length) {
+      // A record with nobody on it: nothing stands against any time.
+      return {
+        people: [],
+        shifts: [],
+        truncated: false,
+        candidates: candidates.map((c) => ({
+          starts: iso(c.starts),
+          ends: iso(c.ends),
+          working: true,
+          ...(rosters && ctx.extension?.tool?.calledBy?.actor === "human"
+            ? { notWorking: [] }
+            : {}),
+        })),
+      };
+    }
     const held = await ctx.db
       .selectFrom("core_staff_time")
       .select([

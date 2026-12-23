@@ -408,7 +408,7 @@ The times a visit can move to on a day (the business's own date), for its whole 
 
 ### moveVisit
 
-Moves a visit to another time. Its whole crew moves with it in the same write; if anyone would then be in two places at once, nothing moves and the refusal names them. Answers each crew member's warnings, with who would be outside their usual hours, and whose other visit at another site is inside the travel gap (outside_hours, travel_gap, not_working). With onlyIfClear, any of those, or someone away, refuses the move instead (move_not_clear), naming each: the caller shows them and asks again without it to move anyway. The end keeps the visit's length unless given. An assistant's move waits for a person.
+Moves a visit to another time. Its whole crew moves with it in the same write; if anyone would then be in two places at once, nothing moves and the refusal names them. Answers each crew member's warnings, with who would be outside their usual hours, and whose other visit at another site is inside the travel gap (outside_hours, travel_gap, not_working). With onlyIfClear, any of those, or someone away, refuses the move instead (move_not_clear), naming each: the caller shows them and asks again without it to move anyway. Where the caller is not told (someone who neither rosters nor is on the visit) onlyIfClear refuses as move_not_checked, and without it the move goes ahead unchecked. The end keeps the visit's length unless given. An assistant's move waits for a person.
 
 |  |  |
 | --- | --- |

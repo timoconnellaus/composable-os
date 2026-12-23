@@ -184,12 +184,14 @@ describe("the times a visit can move to", () => {
     ]);
   });
 
-  it("moveVisit still moves for someone the host will not answer", async () => {
+  it("moveVisit for someone the host will not answer: onlyIfClear refuses, a plain move goes ahead", async () => {
     const { host } = hostWith({ fit: false });
+    await expect(
+      host.runTool("moveVisit", { visitId: "vis_1", starts: at("07:30"), onlyIfClear: true }),
+    ).rejects.toMatchObject({ code: "conflict", details: { rule: "move_not_checked" } });
     const moved = await host.runTool<{ starts: string; warnings: unknown[] }>("moveVisit", {
       visitId: "vis_1",
       starts: at("07:30"),
-      onlyIfClear: true,
     });
     expect(moved.starts).toBe(at("07:30"));
     expect(moved.warnings).toEqual([]);

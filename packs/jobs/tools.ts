@@ -1606,7 +1606,14 @@ async function fitOf(
       candidates: candidates.map((c) => ({ starts: iso(c.starts), ends: iso(c.ends) })),
     });
   } catch (error) {
-    if (error instanceof OpsCallError && error.code === "forbidden") return null;
+    // Not answered: the caller may not ask, or the visit is past what the host reads at once
+    // (more people or days than a call takes). The write itself still decides.
+    if (
+      error instanceof OpsCallError &&
+      (error.code === "forbidden" || error.code === "invalid_input" || error.code === "not_found")
+    ) {
+      return null;
+    }
     throw error;
   }
 }
@@ -1748,7 +1755,21 @@ export const moveTimes = defineTool({
     const iso = (ms: number) => new Date(ms).toISOString();
     const at = (date: string, time: string) => Date.parse(instantOn(date, time, zone));
 
-    const day = async (date: string) => {
+    const empty = {
+      visitId: visit.id,
+      date: input.date,
+      zone,
+      minutes: Math.round(length / 60_000),
+      travelGapMinutes: Math.round(gap / 60_000),
+      crew: [],
+      others: [],
+      times: [],
+      next: null,
+    };
+    // A whole-day visit moves by its day, not to a time of day.
+    if (visit.values.wholeDay === true || length > 16 * 3_600_000) return empty;
+
+    const day = async (date: string, first: boolean) => {
       const candidates: { starts: number; ends: number }[] = [];
       const last = at(date, MOVE_DAY.last);
       for (
@@ -1765,6 +1786,8 @@ export const moveTimes = defineTool({
         at(dateAfter(date, 1), "00:00"),
         candidates,
       );
+      // A later day the host will not answer for this caller ends the look ahead.
+      if (!fit && !first) return null;
       if (!fit) {
         throw new OpsCallError(
           "forbidden",
@@ -1788,7 +1811,8 @@ export const moveTimes = defineTool({
           const stands = against(c, busy, siteId, gap);
           return !stands.clash.length && !stands.near.length;
         });
-      const told = fit.candidates.every((c) => c.notWorking !== undefined);
+      const told =
+        fit.candidates.length > 0 && fit.candidates.every((c) => c.notWorking !== undefined);
       const notWorking = told
         ? fit.people.flatMap((p) => {
             const reasons = fit.candidates.map(
@@ -1808,12 +1832,15 @@ export const moveTimes = defineTool({
       return { fit, busy, times, notWorking };
     };
 
-    const asked = await day(input.date);
+    const asked = await day(input.date, true);
+    if (!asked) return empty;
     let next: string | null = null;
     if (!asked.times.length) {
       for (let on = 1; on <= MOVE_LOOK_AHEAD_DAYS && next === null; on += 1) {
         const date = dateAfter(input.date, on);
-        if ((await day(date)).times.length) next = date;
+        const later = await day(date, false);
+        if (!later) break;
+        if (later.times.length) next = date;
       }
     }
     return {
@@ -1841,18 +1868,19 @@ export const moveTimes = defineTool({
 /**
  * What a move to a time would go against, short of anyone being in two places (the host refuses
  * that itself): someone outside their usual hours or away, or a visit at another site inside the
- * travel gap. Empty when the caller may not ask, or for a whole-day visit.
+ * travel gap. Null when it could not be checked: the host does not answer this caller, or the
+ * visit is more than it reads at once. Empty for a whole-day visit.
  */
 async function moveCautions(
   ctx: ExtensionContext,
   visit: HostRecord,
   starts: number,
   ends: number,
-): Promise<z.infer<typeof warningOut>[]> {
+): Promise<z.infer<typeof warningOut>[] | null> {
   if (visit.values.wholeDay === true) return [];
   const gap = await travelGapOf(ctx);
   const fit = await fitOf(ctx, visit.id, starts - gap, ends + gap, [{ starts, ends }]);
-  if (!fit) return [];
+  if (!fit) return null;
   const name = (account: string) =>
     fit.people.find((p) => p.account === account)?.name ?? "Someone on the visit";
   const out: z.infer<typeof warningOut>[] = [];
@@ -1900,7 +1928,8 @@ export const moveVisit = defineTool({
     "visit at another site is inside the travel gap (outside_hours, travel_gap, not_working). " +
     "With onlyIfClear, any of those, or someone away, refuses the move instead " +
     "(move_not_clear), naming each: the caller shows them and asks again without it to move " +
-    "anyway. The end keeps the visit's length unless given. An assistant's move waits for a " +
+    "anyway. Where the caller is not told (someone who neither rosters nor is on the visit) " +
+    "onlyIfClear refuses as move_not_checked, and without it the move goes ahead unchecked. The end keeps the visit's length unless given. An assistant's move waits for a " +
     "person.",
   input: z.object({
     visitId: id,
@@ -1934,7 +1963,13 @@ export const moveVisit = defineTool({
         Date.parse(input.starts) + (Number.isFinite(length) ? length : 3_600_000),
       ).toISOString();
     }
-    const cautions = await moveCautions(ctx, visit, Date.parse(input.starts), Date.parse(ends));
+    const checked = await moveCautions(ctx, visit, Date.parse(input.starts), Date.parse(ends));
+    if (input.onlyIfClear && checked === null) {
+      throw new OpsCallError("conflict", "That time could not be checked for the visit's crew", {
+        rule: "move_not_checked",
+      });
+    }
+    const cautions = checked ?? [];
     if (input.onlyIfClear && cautions.length) {
       throw new OpsCallError("conflict", "That time does not work for everyone on the visit", {
         rule: "move_not_clear",
