@@ -10,7 +10,9 @@ export interface Tab<K extends string> {
 }
 
 /**
- * A bar of tabs along the bottom of the app. Each tab is at least 48 high (Apple asks 44pt,
+ * A bar of tabs along the bottom of the app, drawn on the app's chrome in the chrome's own
+ * colours (theme.ts: the background's until a brand gives the bar its own, so a brand's line for
+ * the open tab is always read on the ground it was chosen for). Each tab is at least 48 high (Apple asks 44pt,
  * Android 48dp), with its icon above its label when it has one. The space the phone keeps under
  * the bar (the home indicator, Android's navigation bar) is left clear: give `inset` from the
  * app's safe-area insets (`useSafeAreaInsets().bottom`), or React Native's SafeAreaView keeps it
@@ -70,7 +72,9 @@ export function TabBarTab({
       style={[styles.tab, selected ? styles.tabCurrent : null]}
       onPress={onPress}
     >
-      {icon ? <Icon icon={icon} size={24} tone={selected ? "primary" : "muted"} /> : null}
+      {icon ? (
+        <Icon icon={icon} size={24} tone={selected ? "chromeCurrent" : "chromeMuted"} />
+      ) : null}
       <Text style={[styles.label, selected ? styles.current : null]}>{label}</Text>
     </Pressable>
   );
@@ -81,8 +85,8 @@ const styles = StyleSheet.create({
     // The bar spans its place, whatever the view that holds it aligns to.
     alignSelf: "stretch",
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: theme.color.border,
-    backgroundColor: theme.color.background,
+    borderTopColor: theme.color.chromeBorder,
+    backgroundColor: theme.color.chrome,
   },
   tabs: { flexDirection: "row" },
   tab: {
@@ -98,6 +102,10 @@ const styles = StyleSheet.create({
   },
   /** The tab shown: a line over it in the chrome's own colour, which a brand's bar may change. */
   tabCurrent: { borderTopColor: theme.color.chromeCurrent },
-  label: { fontSize: theme.font.small, color: theme.color.muted, fontFamily: theme.font.family },
+  label: {
+    fontSize: theme.font.small,
+    color: theme.color.chromeMuted,
+    fontFamily: theme.font.family,
+  },
   current: { color: theme.color.chromeCurrent, fontFamily: theme.font.family, fontWeight: "600" },
 });

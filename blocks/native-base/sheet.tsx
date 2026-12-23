@@ -1,5 +1,13 @@
 import type { ReactNode } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { theme } from "./theme.ts";
 
 /** What dims the screen behind a sheet; a tap on it closes the sheet. */
@@ -17,7 +25,12 @@ export function SheetPanel({ title, children }: { title?: string; children: Reac
   );
 }
 
-/** A sheet from the bottom of the screen, closed by its button or a tap outside it. */
+/**
+ * A sheet from the bottom of the screen, closed by its button, a tap outside it or Android's
+ * back. The keyboard pushes it up, so a field in it and the buttons under the field stay in view;
+ * on a short screen what it holds scrolls. Closing it is not saving: the screen that opens it
+ * keeps what was typed (its own state), so opening it again shows the words still there.
+ */
 export function Sheet({
   open,
   title,
@@ -31,14 +44,24 @@ export function Sheet({
 }) {
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
-      <Scrim onPress={onClose} />
-      <SheetPanel title={title}>{children}</SheetPanel>
+      <KeyboardAvoidingView behavior="padding" style={styles.over}>
+        <Scrim onPress={onClose} />
+        <View style={styles.hold}>
+          <ScrollView bounces={false} keyboardShouldPersistTaps="handled">
+            <SheetPanel title={title}>{children}</SheetPanel>
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  scrim: { flex: 1, backgroundColor: theme.color.scrim },
+  over: { flex: 1 },
+  // At least a strip of the screen behind stays, to press to close.
+  scrim: { flex: 1, minHeight: theme.target, backgroundColor: theme.color.scrim },
+  // The sheet is as tall as what it holds, and no taller than the room above the keyboard.
+  hold: { flexShrink: 1, backgroundColor: theme.color.scrim },
   sheet: {
     backgroundColor: theme.color.background,
     padding: theme.space.lg,

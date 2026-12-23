@@ -16,7 +16,8 @@ import { Row } from "../native-base/row.tsx";
 import { SearchField } from "../native-base/search-field.tsx";
 import { Stepper, stepperNext } from "../native-base/stepper.tsx";
 import { TabBar } from "../native-base/tab-bar.tsx";
-import { isDark, palettes, theme } from "../native-base/theme.ts";
+import { brands } from "../native-base/brands.ts";
+import { isDark, palettes, readsOn, theme } from "../native-base/theme.ts";
 import { adjustables } from "./react-native-shim.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -71,6 +72,25 @@ describe("TabBar", () => {
     expect(host.querySelector("rn-safe-area")).not.toBeNull();
     draw(<TabBar tabs={[{ key: "a", label: "A" }]} current="a" onChange={() => {}} inset={34} />);
     expect(host.querySelector("rn-safe-area")).toBeNull();
+  });
+});
+
+describe("the tab bar's colours", () => {
+  it("every brand's open tab and its other tabs read on that brand's bar, light and dark", () => {
+    for (const [name, modes] of Object.entries(brands)) {
+      for (const [mode, look] of Object.entries(modes)) {
+        expect(readsOn(look.chromeCurrent, look.chrome), `${name} ${mode} open tab`).toBe(true);
+        expect(readsOn(look.chromeMuted, look.chrome), `${name} ${mode} other tabs`).toBe(true);
+      }
+    }
+  });
+});
+
+describe("Button", () => {
+  it("is still named by its words while busy, when the spinner has none", () => {
+    draw(<Button label="Finish visit" busy onPress={() => {}} />);
+    expect(byLabel("Finish visit").dataset.role).toBe("button");
+    expect(byLabel("Finish visit").textContent).toBe("");
   });
 });
 

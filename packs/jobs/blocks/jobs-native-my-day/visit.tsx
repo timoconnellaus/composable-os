@@ -157,8 +157,9 @@ export function VisitScreen({
 
   const startFinish = () => {
     setFinishRefusal(null);
-    // What is already written on the job is there to add to, never to lose.
-    setWritten(visit.job?.workDone ?? "");
+    // What is already written on the job is there to add to, never to lose; and what was typed
+    // before the sheet was closed (Cancel, a tap outside, Android's back) is still there.
+    setWritten((typed) => typed || (visit.job?.workDone ?? ""));
     setFinishing(true);
   };
   const finish = async () => {
