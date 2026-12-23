@@ -1,0 +1,37 @@
+{
+  "name": "Nowhere has enough",
+  "description": "The Warehouse is short of tempering valves and every van is at its own minimum: nothing is suggested, and taking one from a van needs Move anyway.",
+  "steps": [
+    {
+      "wait": 800
+    },
+    {
+      "click": "css:[data-name='move stock in: Tempering valve 15 mm, Warehouse']",
+      "pause": 3200
+    },
+    {
+      "click": "css:[data-name='ask for transfer button']",
+      "pause": 2000
+    },
+    {
+      "click": "css:[data-name='take from Van 1']",
+      "pause": 3000
+    },
+    {
+      "click": "css:[data-name='cancel']",
+      "pause": 1500
+    }
+  ],
+  "video": {
+    "seconds": 17.4,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-23T20:52:58.711Z",
+    "flow": "f5fc88eedce0b2e484ea12c519771eb210ff08c6e71ec2edaa2b901e52a5d0a7",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/stock/move-stock-in-from-below-minimum.html": "c4c6784185b651348e7208793c02b84d5bbf07fa216f7b44c756c5bc167c2640"
+    }
+  }
+}

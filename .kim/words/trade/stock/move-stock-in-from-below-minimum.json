@@ -1,0 +1,20 @@
+{
+  "checks": [
+    {
+      "hash": "f993da6d36d3ee66781ae8f8affcb65f6a2d4530568d444781e606be08b23d95",
+      "at": "2026-12-23T20:47:15.995Z",
+      "note": "New drawing. Read every label, message and notice in each state. Kept the words the transfer drawings already use (asked, to send, Transfer asked for). Changed '2 asked for' to '2 asked' so both places read the same."
+    },
+    {
+      "hash": "58da88eb71df9604e96b24630aa72abc4abd6cac64b368867866f0ac1865f6bd",
+      "at": "2026-12-23T20:50:22.885Z",
+      "note": "Only spacing and sizes changed, so the table keeps every column beside the panel; no words changed.",
+      "unchanged": true
+    },
+    {
+      "hash": "c4c6784185b651348e7208793c02b84d5bbf07fa216f7b44c756c5bc167c2640",
+      "at": "2026-12-23T20:52:18.251Z",
+      "note": "Read every state again. Changed 'Move stock to Warehouse' and 'Warehouse will have 4' to 'the Warehouse', as the notice already says it."
+    }
+  ]
+}

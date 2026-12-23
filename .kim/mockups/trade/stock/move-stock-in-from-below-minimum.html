@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en" data-brand="Tradies">
+<head>
+<meta charset="utf-8">
+<title>Stock below minimum: move stock in</title>
+<meta name="kim-frame" content="1280x800">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../shared/css/a58bb3260c40fd39.css">
+<style>
+html,body{margin:0;background:var(--background);color:var(--foreground);font-family:"Inter Variable",Inter,system-ui,sans-serif;font-size:14px;line-height:20px}
+*{box-sizing:border-box}
+button{font:inherit;color:inherit;cursor:pointer}
+.app{display:flex;min-height:800px}
+.side{width:200px;flex:none;border-right:1px solid var(--border);padding:16px 10px;display:flex;flex-direction:column;gap:2px;background:var(--card)}
+.side .co{font-weight:700;padding:6px 10px 14px}
+.nav{background:none;border:0;text-align:left;padding:8px 10px;border-radius:8px;font-weight:500;display:flex;justify-content:space-between}
+.nav.on{background:var(--muted);font-weight:700}
+.nav[disabled]{cursor:default;color:var(--muted-foreground)}
+.count{font-weight:600;color:var(--muted-foreground)}
+.main{flex:1;min-width:0;display:flex}
+.list{flex:1;min-width:0;padding:20px 16px 96px;display:flex;flex-direction:column;gap:16px}
+.h1{font-size:22px;line-height:28px;font-weight:700;margin:0}
+.h2{font-size:14px;font-weight:700;margin:0}
+.muted{color:var(--muted-foreground);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-weight:600;height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--border);background:var(--background)}
+.chip.on{background:var(--foreground);color:var(--background);border-color:var(--foreground)}
+table{width:100%;border-collapse:collapse;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--card)}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--border);vertical-align:top}
+th{font-size:13px;font-weight:600;color:var(--muted-foreground)}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right}
+.part{font-weight:600}
+.short{display:inline-block;font-weight:700;color:var(--warning-foreground);background:var(--warning-bg);border:1px solid var(--warning-border);border-radius:6px;padding:2px 8px}
+.short small,.asked{display:block;font-size:12px;font-weight:500;white-space:nowrap}
+.asked{color:var(--muted-foreground)}
+.movein{margin-top:6px;height:32px;padding:0 7px;border-radius:8px;border:1px solid var(--border);background:var(--background);font-weight:600;font-size:12px;white-space:nowrap}
+.movein.on{background:var(--foreground);color:var(--background);border-color:var(--foreground)}
+.cards{display:none;flex-direction:column;gap:10px}
+.pcard{border:1px solid var(--border);border-radius:10px;background:var(--card);padding:12px;display:flex;flex-direction:column;gap:8px}
+.pcard .line{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.panel{width:380px;flex:none;border-left:1px solid var(--border);background:var(--background);display:flex;flex-direction:column}
+.pbody{flex:1;padding:20px;display:flex;flex-direction:column;gap:18px;overflow:auto}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.x{background:none;border:0;font-weight:600}
+.sec{display:flex;flex-direction:column;gap:8px}
+.opt{display:flex;flex-direction:column;gap:2px;text-align:left;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card)}
+.opt.on{border-color:var(--foreground);box-shadow:inset 0 0 0 1px var(--foreground)}
+.opt .row{display:flex;justify-content:space-between;gap:12px;font-weight:600}
+.opt .sub{font-size:13px;color:var(--muted-foreground)}
+.opt .sub.low{color:var(--warning-foreground);font-weight:600}
+.step{display:flex;gap:8px;align-items:center}
+.step button{width:40px;height:40px;border-radius:8px;border:1px solid var(--border);background:var(--background);font-size:18px;font-weight:600}
+.step input{font:inherit;color:var(--foreground);background:var(--background);border:1px solid var(--border);border-radius:8px;height:40px;width:72px;text-align:center}
+.field label{font-weight:700;display:block;margin-bottom:8px}
+/* The shared warning box: orange (the owner, 22 Dec). */
+.warn{padding:10px 12px;border-radius:8px;border:1px solid var(--warning-border);background:var(--warning-bg);color:var(--warning-foreground);font-weight:600}
+.check{display:flex;gap:8px;align-items:center;font-weight:600}
+.check input{width:18px;height:18px}
+.msg{color:var(--destructive,#b42318);font-size:13px;font-weight:600}
+.card{border:1px solid var(--border);border-radius:10px;background:var(--card)}
+.card>*+*{border-top:1px solid var(--border)}
+.cline{display:flex;justify-content:space-between;gap:12px;padding:9px 12px}
+.cline b{font-weight:600}
+.foot{padding:14px 20px;border-top:1px solid var(--border);display:flex;gap:10px;justify-content:flex-end}
+.btn{font-weight:700;height:40px;padding:0 16px;border-radius:8px;border:0;background:var(--primary);color:var(--primary-foreground)}
+.btn.quiet{background:transparent;color:var(--foreground);border:1px solid var(--border)}
+.link{background:none;border:0;padding:0;font-weight:600;text-decoration:underline;align-self:flex-start}
+.done{position:fixed;left:216px;bottom:20px;max-width:560px;padding:12px 14px;border-radius:10px;background:var(--foreground);color:var(--background);display:flex;gap:16px;align-items:center;justify-content:space-between}
+.done b{font-weight:600;display:block}
+.done span{font-size:13px;opacity:.8}
+.done button{background:none;border:0;font-weight:700;text-decoration:underline;color:inherit}
+.tcard{border:1px solid var(--border);border-radius:10px;background:var(--card);padding:12px;display:flex;justify-content:space-between;gap:16px}
+.tcard b{display:block;font-weight:700}
+.tcard .r{text-align:right}
+.phonebar{display:none}
+@media (max-width:700px){
+  .app{min-height:100vh;flex-direction:column}
+  .side{display:none}
+  .phonebar{display:flex;gap:8px;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--card)}
+  .main{flex-direction:column}
+  .list{padding:16px 16px 120px}
+  table{display:none}
+  .cards{display:flex}
+  .movein{height:44px;margin-top:0;font-size:13px;padding:0 10px}
+  .chip{height:44px}
+  .panel{position:fixed;inset:56px 0 0 0;width:auto;border-left:0;border-top:1px solid var(--border);border-radius:16px 16px 0 0;z-index:2}
+  .step button,.step input,.btn{height:44px}
+  .step button{width:44px}
+  .foot .btn{flex:1}
+  .done{left:16px;right:16px;bottom:16px}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app" data-name="stock page"></div>
+<script>
+const PLACES = [
+  { id:"w", name:"Warehouse", the:"the Warehouse", who:"Pat Marsh" },
+  { id:"v1", name:"Van 1", the:"Van 1", who:"Sam Okafor" },
+  { id:"v2", name:"Van 2", the:"Van 2", who:"Dale Nguyen and Liam Kelly" },
+  { id:"v3", name:"Van 3", the:"Van 3", who:"Priya Shah" },
+];
+const P = id => PLACES.find(p => p.id === id);
+// On hand and minimum for each place. Every name and number is made up.
+const PARTS = [
+  { id:"cart", name:"Ceramic disc cartridge 35 mm", unit:"each", on:{ w:14, v1:3, v2:0, v3:2 }, min:{ w:8, v1:2, v2:2, v3:2 } },
+  { id:"tube", name:"Copper tube 15 mm, 3 m", unit:"length", on:{ w:24, v1:4, v2:3, v3:1 }, min:{ w:10, v1:2, v2:2, v3:2 } },
+  { id:"hose", name:"Flexi hose 450 mm", unit:"each", on:{ w:8, v1:5, v2:1, v3:4 }, min:{ w:20, v1:4, v2:4, v3:4 } },
+  { id:"trap", name:"PVC trap 50 mm", unit:"each", on:{ w:16, v1:0, v2:3, v3:2 }, min:{ w:8, v1:2, v2:2, v3:2 } },
+  { id:"valve", name:"Tempering valve 15 mm", unit:"each", on:{ w:3, v1:1, v2:1, v3:1 }, min:{ w:4, v1:1, v2:1, v3:1 } },
+];
+// Transfers asked for and not received yet. The first was there before this screen opened.
+const ASKED = [{ part:"Basin mixer, chrome", from:"v2", to:"v3", n:1, by:"Priya Shah", at:"today 7:50 am", old:true }];
+const S = { view:"stock", open:null, from:null, n:1, anyway:false, msg:"", done:null };
+
+const count = n => (n === 0 ? "None" : String(n));
+const askedIn = (part, place) => ASKED.filter(a => a.id === part.id && a.to === place).reduce((t, a) => t + a.n, 0);
+const askedOut = (part, place) => ASKED.filter(a => a.id === part.id && a.from === place).reduce((t, a) => t + a.n, 0);
+// How many a place is short, counting what is already on its way.
+const needs = (part, place) => Math.max(0, part.min[place] - part.on[place] - askedIn(part, place));
+// How many a place can give without going below its own minimum.
+const has = (part, place) => part.on[place] - askedOut(part, place);
+const spare = (part, place) => Math.max(0, has(part, place) - part.min[place]);
+const sources = (part, to) => PLACES.filter(p => p.id !== to && has(part, p.id) > 0).sort((a, b) => spare(part, b.id) - spare(part, a.id));
+const shortPlaces = part => PLACES.filter(p => part.on[p.id] < part.min[p.id]);
+const below = () => PARTS.filter(part => shortPlaces(part).length);
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+function cell(part, p){
+  const on = part.on[p.id], inn = askedIn(part, p.id), out = askedOut(part, p.id);
+  const isShort = on < part.min[p.id];
+  const open = S.open && S.open.part === part.id && S.open.to === p.id;
+  let h = isShort ? `<span class="short">${count(on)}<small>minimum ${part.min[p.id]}</small></span>` : `${count(on)}`;
+  if (inn) h += `<span class="asked">${inn} asked</span>`;
+  if (out) h += `<span class="asked">${out} asked</span>`;
+  if (isShort && needs(part, p.id) > 0) h += `<button class="movein ${open ? "on" : ""}" data-a="open" data-part="${part.id}" data-to="${p.id}" data-name="move stock in: ${part.name}, ${p.name}">Move stock in</button>`;
+  return h;
+}
+
+function stockView(){
+  const rows = below();
+  return `<div class="list">
+    <h1 class="h1">Stock</h1>
+    <div class="chips" role="radiogroup" aria-label="Show"><button class="chip" role="radio" aria-checked="false" data-name="all places">All places</button><button class="chip on" role="radio" aria-checked="true" data-name="below minimum">Below minimum · ${rows.length}</button></div>
+    <table data-name="parts below minimum"><thead><tr><th>Part</th><th>Unit</th>${PLACES.map(p => `<th class="num">${p.name}</th>`).join("")}<th class="num">All places</th></tr></thead>
+      <tbody>${rows.map(part => `<tr><td class="part">${esc(part.name)}</td><td>${part.unit}</td>${PLACES.map(p => `<td class="num">${cell(part, p)}</td>`).join("")}<td class="num">${PLACES.reduce((t, p) => t + part.on[p.id], 0)}</td></tr>`).join("")}</tbody></table>
+    <div class="cards" data-name="parts below minimum, phone">${rows.map(part => `<div class="pcard"><div class="part">${esc(part.name)}</div>
+      ${shortPlaces(part).map(p => { const inn = askedIn(part, p.id); return `<div class="line"><span><span class="short">${p.name}: ${count(part.on[p.id]).toLowerCase()}, minimum ${part.min[p.id]}</span>${inn ? `<span class="asked">${inn} asked</span>` : ""}</span>${needs(part, p.id) > 0 ? `<button class="movein" data-a="open" data-part="${part.id}" data-to="${p.id}" data-name="move stock in, phone: ${part.name}, ${p.name}">Move stock in</button>` : ""}</div>`; }).join("")}
+      <div class="muted">${PLACES.map(p => `${p.name}: ${count(part.on[p.id]).toLowerCase()}`).join(" · ")}</div></div>`).join("")}</div>
+  </div>`;
+}
+
+function panel(){
+  const part = PARTS.find(x => x.id === S.open.part), to = P(S.open.to);
+  const need = needs(part, to.id), from = S.from ? P(S.from) : null, list = sources(part, to.id);
+  const canSpare = list.some(p => spare(part, p.id) > 0);
+  const left = from ? has(part, from.id) - S.n : 0;
+  const breaks = from && left < part.min[from.id];
+  const after = part.on[to.id] + askedIn(part, to.id) + S.n;
+  return `<aside class="panel" data-name="move stock panel"><div class="pbody">
+    <div class="top"><div><h1 class="h1" style="font-size:20px;line-height:26px">Move stock to ${to.the}</h1><div class="muted">${esc(part.name)} · ${cap(to.the)} has ${count(part.on[to.id]).toLowerCase()}, minimum ${part.min[to.id]}</div></div><button class="x" data-a="close" data-name="close">Close</button></div>
+    ${list.length === 0 ? `<div class="warn" data-name="no other place has any">No other place has any.</div>` : `
+    <div class="sec"><h2 class="h2">Take from</h2>
+      ${canSpare ? "" : `<div class="warn" data-name="nowhere can spare any">Every other place is at or below its own minimum.</div>`}
+      <div class="sec" role="radiogroup" aria-label="Take from" data-name="take from">${list.map(p => { const sp = spare(part, p.id); return `<button class="opt ${S.from === p.id ? "on" : ""}" role="radio" aria-checked="${S.from === p.id}" data-a="from" data-from="${p.id}" data-name="take from ${p.name}"><span class="row"><span>${p.name}</span><span>${has(part, p.id)} on hand</span></span><span class="sub ${sp ? "" : "low"}">${sp ? `Can spare ${sp} · minimum ${part.min[p.id]}` : has(part, p.id) < part.min[p.id] ? `Below its minimum of ${part.min[p.id]}` : `At its minimum of ${part.min[p.id]}`}</span></button>`; }).join("")}</div></div>
+    <div class="field"><label for="n">How many</label><div class="step"><button data-a="less" aria-label="One fewer" data-name="one fewer">−</button><input id="n" inputmode="numeric" value="${S.n}" data-name="how many field"><button data-a="more" aria-label="One more" data-name="one more">+</button></div>
+      <div class="muted" style="margin-top:8px" data-name="what that leaves">${after >= part.min[to.id] ? `${cap(to.the)} will have ${after}.` : `${cap(to.the)} will have ${after}, still ${part.min[to.id] - after} below its minimum.`}</div></div>
+    ${breaks ? `<div class="warn" role="alert" data-name="leaves the other place short">This leaves ${from.the} with ${count(left).toLowerCase()}, below its minimum of ${part.min[from.id]}.</div>
+      <label class="check"><input type="checkbox" id="anyway" ${S.anyway ? "checked" : ""} data-name="move anyway"> Move anyway</label>` : ""}
+    ${S.msg ? `<div class="msg" role="alert">${S.msg}</div>` : ""}
+    ${from ? `<div class="sec"><h2 class="h2">Who does it</h2><div class="card"><div class="cline"><b>${from.who}</b><span>Sends it from ${from.the}</span></div><div class="cline"><b>${to.who}</b><span>${to.who.includes(" and ") ? "Receive" : "Receives"} it in ${to.the}</span></div></div></div>` : ""}`}
+    <button class="link" data-name="open the part">Open ${esc(part.name)}</button>
+  </div>
+  <div class="foot"><button class="btn quiet" data-a="close" data-name="cancel">Cancel</button>${list.length ? `<button class="btn" data-a="ask" data-name="ask for transfer button">Ask for transfer</button>` : ""}</div></aside>`;
+}
+
+function transfersView(){
+  const open = ASKED;
+  return `<div class="list"><h1 class="h1">Transfers</h1>
+    <h2 class="h2">Transfers not received yet · ${open.length}</h2>
+    ${open.map(a => `<div class="tcard" data-name="transfer ${P(a.from).name} to ${P(a.to).name}"><div><b>${P(a.from).name} to ${P(a.to).name}</b>${a.n} ${esc(a.part)}</div><div class="r muted">Asked for by ${a.by}, ${a.at}<br>${P(a.from).who} to send</div></div>`).join("")}
+  </div>`;
+}
+
+function render(){
+  const openN = ASKED.length;
+  document.getElementById("app").innerHTML = `
+    <nav class="side" aria-label="Stock"><div class="co">Marsh Plumbing &amp; Gas</div>
+      <button class="nav" disabled>Home</button>
+      <button class="nav ${S.view === "stock" ? "on" : ""}" data-a="view" data-view="stock" data-name="stock in the menu">Stock</button>
+      <button class="nav ${S.view === "transfers" ? "on" : ""}" data-a="view" data-view="transfers" data-name="transfers in the menu">Transfers <span class="count">${openN}</span></button>
+      <button class="nav" disabled>Stocktakes</button><button class="nav" disabled>Stock settings</button></nav>
+    <div class="phonebar"><button class="chip ${S.view === "stock" ? "on" : ""}" data-a="view" data-view="stock" data-name="stock tab, phone">Stock</button><button class="chip ${S.view === "transfers" ? "on" : ""}" data-a="view" data-view="transfers" data-name="transfers tab, phone">Transfers · ${openN}</button></div>
+    <div class="main">${S.view === "stock" ? stockView() : transfersView()}${S.view === "stock" && S.open ? panel() : ""}</div>
+    ${S.done ? `<div class="done" role="status" data-name="notice"><div><b>Transfer asked for: ${S.done.n} ${esc(S.done.part)} from ${P(S.done.from).the} to ${P(S.done.to).the}</b><span>${P(S.done.from).who} to send</span></div><button data-a="undo" data-name="undo">Undo</button></div>` : ""}`;
+}
+
+function suggest(part, to){
+  const best = sources(part, to)[0];
+  if (!best || spare(part, best.id) === 0) return { from:null, n:Math.max(1, needs(part, to)) };
+  return { from:best.id, n:Math.max(1, Math.min(needs(part, to), spare(part, best.id))) };
+}
+const keep = () => { const el = document.getElementById("n"); if (el) { const v = parseInt(el.value, 10); S.n = Number.isFinite(v) && v > 0 ? v : 1; } const a = document.getElementById("anyway"); S.anyway = !!(a && a.checked); };
+const A = {
+  view(el){ S.view = el.dataset.view; S.open = null; },
+  open(el){ const part = PARTS.find(x => x.id === el.dataset.part); S.open = { part:part.id, to:el.dataset.to }; Object.assign(S, suggest(part, el.dataset.to), { anyway:false, msg:"" }); },
+  close(){ S.open = null; S.msg = ""; },
+  from(el){ S.from = el.dataset.from; S.anyway = false; S.msg = ""; },
+  less(){ S.n = Math.max(1, S.n - 1); S.anyway = false; S.msg = ""; },
+  more(){ S.n += 1; S.anyway = false; S.msg = ""; },
+  undo(){ const i = ASKED.indexOf(S.done); if (i >= 0) ASKED.splice(i, 1); S.done = null; },
+  ask(){ const part = PARTS.find(x => x.id === S.open.part); S.msg = "";
+    if (!S.from) { S.msg = "Choose where to take it from"; return; }
+    const got = has(part, S.from);
+    if (S.n > got) { S.msg = `${cap(P(S.from).the)} has ${got}. Move ${got} or fewer`; return; }
+    if (got - S.n < part.min[S.from] && !S.anyway) { S.msg = "Tick Move anyway, or move fewer"; return; }
+    const a = { id:part.id, part:part.name, from:S.from, to:S.open.to, n:S.n, by:"Jo Marsh", at:"today 9:14 am" };
+    ASKED.push(a); S.done = a; S.open = null; },
+};
+document.getElementById("app").addEventListener("click", e => { const el = e.target.closest("[data-a]"); if (!el) return; keep(); A[el.dataset.a](el); render(); });
+document.getElementById("app").addEventListener("change", e => { if (e.target.id === "n" || e.target.id === "anyway") { const was = S.n; keep(); if (e.target.id === "n" && S.n !== was) S.anyway = false; S.msg = ""; render(); } });
+render();
+</script>
+</body>
+</html>
