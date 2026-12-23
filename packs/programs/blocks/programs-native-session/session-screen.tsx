@@ -669,7 +669,7 @@ function finishProps(
   };
 }
 
-/** The session done: its sets, the heaviest set and the longest hold. */
+/** The session done: its time and sets, the heaviest set and the longest hold. */
 function doneProps(
   { plan, session, state, names }: SessionData,
   setsDone: string,
@@ -688,16 +688,57 @@ function doneProps(
       if (seconds && (!longest || seconds > longest.seconds))
         longest = { seconds, exercise: step.exercise };
     }
-  const nameOf = (id: string) => (names.get(id)?.name ?? "exercise").toLowerCase();
+  // What it beat: the best of the last time the person did the exercise, when today's is more.
+  const before = (exercise: string, field: "load" | "seconds") =>
+    Math.max(0, ...(names.get(exercise)?.last ?? []).map((l) => l[field] ?? 0));
+  const best = (
+    id: string,
+    exercise: string,
+    key: "gym.session.heaviestSet" | "gym.session.longestHold",
+    amount: number,
+    was: number,
+    unit: string,
+  ) => {
+    const label = t(key, { exerciseName: (names.get(exercise)?.name ?? "exercise").toLowerCase() });
+    return {
+      id,
+      label:
+        was > 0 && amount > was
+          ? t("gym.session.upFrom", { label, before: `${was} ${unit}` })
+          : label,
+      value: `${amount} ${unit}`,
+    };
+  };
   return {
     sessionName: session.name ?? "Session",
-    value: setsDone.replace(/ sets done$/, ""),
-    label: heaviest ? `Heaviest set, ${nameOf(heaviest.exercise)}` : "",
-    value2: heaviest ? `${heaviest.load} kg` : "",
-    label2: longest ? `Longest hold, ${nameOf(longest.exercise)}` : "",
-    value3: longest ? `${longest.seconds} s` : "",
-    itemRows: [],
     minutes,
+    sets: setsDone.replace(/ sets done$/, ""),
+    bests: [
+      ...(heaviest
+        ? [
+            best(
+              "heaviest",
+              heaviest.exercise,
+              "gym.session.heaviestSet",
+              heaviest.load,
+              before(heaviest.exercise, "load"),
+              "kg",
+            ),
+          ]
+        : []),
+      ...(longest
+        ? [
+            best(
+              "longest",
+              longest.exercise,
+              "gym.session.longestHold",
+              longest.seconds,
+              before(longest.exercise, "seconds"),
+              "s",
+            ),
+          ]
+        : []),
+    ],
     trainingBack: onBack ?? noop,
   };
 }
