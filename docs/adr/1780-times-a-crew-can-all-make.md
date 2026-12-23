@@ -70,3 +70,39 @@ work the answer out itself, and must not be handed the reasons.
   here: `moveVisit` stays the office's.
 - A day's offer is one `staffing.fit` call; finding the next day with a time is up to fourteen
   more, each bounded.
+
+## Amended 2026-12-24: the office's sheet, as the owner agreed it
+
+The owner agreed the drawing of the office's Move sheet on 2026-12-24
+(`.kim/mockups/trade/move-a-visit/times-that-work.html`), and it is built
+(`packs/jobs/blocks/jobs-schedule/move.tsx`, written by hand: ADR 1770). Three things changed to
+build it:
+
+- **`moveTimes` judges a time of the caller's own.** With `check` (a start), it also answers
+  what that time goes against: who would be in two places (`clash`), whose visit at another
+  site is inside the travel gap (`near`), and who is not working (`notWorking`, to someone who
+  rosters; otherwise only `working`). The sheet shows this as the time is chosen, so the rule
+  stays the host's and the screen holds none. It also answers the job's title and who is rung
+  about the move (the tenant, else the customer: name and phone).
+- **The sheet does not ask twice.** It sends `onlyIfClear` for a time that was offered or that
+  goes against nothing, and leaves it off only once the person has read what the time goes
+  against and ticked "Move anyway". A clash has no tick: the sheet will not send it, and the
+  host refuses it whatever is sent.
+- **A reason is kept.** `moveVisit` takes a `reason` and keeps it on the visit (`movedReason`)
+  with who moved it; putting the visit back clears it with the rest.
+- **Nothing is sent unjudged.** While the host has not answered for a time the office chose, or
+  its answer failed, the sheet sends nothing. A time the host answered for but could not judge
+  is shown as not checked, and moves only with the tick. So is a time chosen by someone the
+  host does not judge times for (`move_times_reader`: they schedule, but neither roster nor
+  are on the visit): the plain move the Consequences above describe now takes that tick.
+- **A whole-day visit moves by its day.** It keeps its hours, so the sheet offers days, not
+  times, and the host judges each day at those hours (`wholeDay`, with `checked` always given).
+  Only someone away counts against it: its hours are the job's, not a person's, and it stays on
+  its site, so usual hours and the travel gap are left out. `moveVisit` judges it the same way
+  (before this it judged a whole-day visit not at all).
+- **A move clears the arrival window.** The window the customer was told was for the old time,
+  so `moveVisit` and a tradie's own move clear it unless a new one is given with the move. The
+  sheet's Undo gives the old one back.
+- **A move back with a reason is a move.** Putting a visit back where it came from wipes the
+  record of the move only when no reason is given (the Schedule's Undo); with one, it is kept
+  as a move of its own.

@@ -768,6 +768,7 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         readOnly: true,
         type: "select",
       },
+      movedReason: { label: "Reason for the move", readOnly: true, type: "text" },
       movedFromStarts: { label: "Was to start", readOnly: true, type: "datetime" },
       movedFromEnds: { label: "Was to end", readOnly: true, type: "datetime" },
       state: {
