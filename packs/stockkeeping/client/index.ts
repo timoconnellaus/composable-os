@@ -30,12 +30,14 @@ import type {
   myStockAt,
   myStocktake,
   places,
+  putBackMine,
   startStocktake,
   stockAt,
   stockList,
   stocktake,
   stocktakes,
   undoFinish,
+  useMine,
 } from "../tools.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
@@ -88,6 +90,8 @@ export type StockOperations = {
   "x.stockkeeping.myStockAt": { kind: "query" } & Io<typeof myStockAt>;
   "x.stockkeeping.myStocktake": { kind: "query" } & Io<typeof myStocktake>;
   "x.stockkeeping.countMine": { kind: "mutation" } & Io<typeof countMine>;
+  "x.stockkeeping.useMine": { kind: "mutation" } & Io<typeof useMine>;
+  "x.stockkeeping.putBackMine": { kind: "mutation" } & Io<typeof putBackMine>;
 };
 
 type Name = keyof StockOperations & string;
@@ -531,6 +535,8 @@ export const STOCK_HOOKS_CALL = {
   useMyStockAt: ["x.stockkeeping.myStockAt"],
   useMyStocktake: ["x.stockkeeping.myStocktake"],
   useCountMine: ["x.stockkeeping.countMine"],
+  useUseMine: ["x.stockkeeping.useMine"],
+  usePutBackMine: ["x.stockkeeping.putBackMine"],
 } as const;
 
 /**
@@ -620,6 +626,14 @@ function allStockHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, 
     useCountMine() {
       return useMutation(api.mutation("x.stockkeeping.countMine"));
     },
+    /** Take a part off a place I hold as I use it. Send `requestId` from `newCountId()`. */
+    useUseMine() {
+      return useMutation(api.mutation("x.stockkeeping.useMine"));
+    },
+    /** Put back a part I took by mistake, while it can be. */
+    usePutBackMine() {
+      return useMutation(api.mutation("x.stockkeeping.putBackMine"));
+    },
   };
 }
 
@@ -633,6 +647,11 @@ export type StockScreenHooks = Pick<
 >;
 export type StockChangeHooks = Pick<StockHooks, "useOpeningStock" | "useCorrectStock">;
 export type StartStocktakeHooks = Pick<StockHooks, "usePlaces" | "useStartStocktake">;
+/** Using a part from the van: the places I hold, what one has, the use and its undo. */
+export type UsePartHooks = Pick<
+  StockHooks,
+  "useMyPlaces" | "useMyStockAt" | "useUseMine" | "usePutBackMine"
+>;
 export type MyStockHooks = Pick<
   StockHooks,
   "useMyPlaces" | "useMyStockAt" | "useMyStocktake" | "useCountMine"
