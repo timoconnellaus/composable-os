@@ -39,6 +39,7 @@ export function TimerDial({
   return (
     <View accessible accessibilityRole="timer" accessibilityLabel={label} style={styles.dial}>
       <Svg width={SIZE} height={SIZE} style={styles.ring}>
+        {/* The ring starts at the top and runs clockwise. */}
         <Circle
           cx={SIZE / 2}
           cy={SIZE / 2}
@@ -57,6 +58,7 @@ export function TimerDial({
           strokeLinecap="round"
           strokeDasharray={length}
           strokeDashoffset={offset}
+          transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}
         />
       </Svg>
       <Text style={styles.value}>{value}</Text>
@@ -67,8 +69,7 @@ export function TimerDial({
 
 const styles = StyleSheet.create({
   dial: { width: SIZE, height: SIZE, alignItems: "center", justifyContent: "center" },
-  /** The ring starts at the top and runs clockwise. */
-  ring: { position: "absolute", left: 0, top: 0, transform: [{ rotate: "-90deg" }] },
+  ring: { position: "absolute", left: 0, top: 0 },
   value: {
     fontFamily: theme.font.family,
     fontSize: 64,
