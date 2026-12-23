@@ -555,4 +555,32 @@ describe("changing a pipeline", () => {
     expect(savePipeline).toHaveBeenCalledTimes(2);
     expect(savePlan).toHaveBeenCalledTimes(1);
   });
+
+  it("puts a refused step after the ones before it that stay, and says one was removed", async () => {
+    const { pipelines } = setUp();
+    const four = draftOf(PIPELINE);
+    const row = four.steps[0];
+    if (!row) throw new Error("no step");
+    four.steps = ["A", "B", "C", "D"].map((name) => ({
+      ...row,
+      key: name,
+      id: `stp_${name}`,
+      name,
+    }));
+    const refuse = vi.fn(async ({ stepId }: { stepId: string }) => {
+      if (stepId === "stp_B") throw { code: "conflict", message: "Say where the cards go" };
+      return {};
+    });
+    await mount(
+      edit({ ...pipelines, useRemoveStep: () => ({ mutateAsync: refuse }) } as never, four),
+    );
+    await press(labelled("Remove A"));
+    await press(labelled("Remove B"));
+    await press(button("Save pipeline"));
+    const names = [...document.body.querySelectorAll<HTMLInputElement>("input")].map(
+      (i) => i.value,
+    );
+    expect(names.filter((n) => /^[A-D]$/.test(n))).toEqual(["B", "C", "D"]);
+    expect(said()).toContain("A step is removed. Say where the cards go");
+  });
 });

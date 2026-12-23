@@ -121,7 +121,7 @@ export function PipelinesSetup({
         texts={texts}
         words={words}
         draft={view.draft}
-        taken={(list.data?.items ?? []).map((p) => p.name)}
+        taken={(list.data?.items ?? []).filter((p) => p.id !== view.draft.id).map((p) => p.name)}
         onBack={() => setView({ kind: "list" })}
         onSteps={Object.assign({}, ...(list.data?.items ?? []).map((p) => p.onSteps))}
         onSaved={() => void list.refetch?.()}

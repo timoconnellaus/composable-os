@@ -465,7 +465,11 @@ export function PipelineEdit({
     const back = (rows: Row[], were: Row[]) => {
       const at = were.findIndex((s) => s.id === id);
       const row = were[at];
-      return row ? [...rows.slice(0, at), row, ...rows.slice(at)] : rows;
+      if (!row) return rows;
+      // After the nearest step before it that is still on the page: others may be out as well.
+      const before = were.slice(0, at).map((s) => s.id);
+      const after = rows.findLastIndex((s) => s.id && before.includes(s.id)) + 1;
+      return [...rows.slice(0, after), row, ...rows.slice(after)];
     };
     setDraft((d) => ({
       ...d,
@@ -507,6 +511,7 @@ export function PipelineEdit({
     // How far the save got, so a refusal says what was kept.
     let at: "remove" | "steps" | "followUps" = "remove";
     let current: string | undefined;
+    let removed = false;
     try {
       // A step taken out is removed first, as the person's own act; the rest is then saved.
       const kept = new Set([...draft.steps, ...draft.ends].map((s) => s.id));
@@ -514,8 +519,14 @@ export function PipelineEdit({
         if (!id || kept.has(id) || gone.current.has(id)) continue;
         current = id;
         const to = moveCardsTo[id];
-        await removeStep.mutateAsync({ stepId: id, ...(to ? { moveCardsTo: to } : {}) });
+        try {
+          await removeStep.mutateAsync({ stepId: id, ...(to ? { moveCardsTo: to } : {}) });
+        } catch (error) {
+          // Already gone: an earlier answer was lost on its way back.
+          if (refusalOf(error)?.code !== "not_found") throw error;
+        }
         gone.current.add(id);
+        removed = true;
       }
       at = "steps";
       const held = draftOf(await save.mutateAsync(saveInput(draft)));
@@ -543,7 +554,8 @@ export function PipelineEdit({
       setSaved(true);
     } catch (error) {
       if (at === "remove" && current) putBack(current);
-      setRefused(refusedWords(at, error));
+      const words = refusedWords(at, error);
+      setRefused(removed && at !== "followUps" ? `A step is removed. ${words}` : words);
     } finally {
       setSaving(false);
       // Read again however far it got: a step may be gone and the rest not saved.
@@ -557,7 +569,7 @@ export function PipelineEdit({
       <PageHeader
         title={savedAs.id ? savedAs.name : draft.name.trim() || "New pipeline"}
         back={
-          <PageBack onClick={onBack}>
+          <PageBack onClick={() => !saving && onBack()} aria-disabled={saving}>
             <PageBackMark />
             {words.title}
           </PageBack>
