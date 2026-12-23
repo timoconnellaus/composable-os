@@ -62,17 +62,20 @@ export function Assign({
   const headingId = useId();
   const reasonId = useId();
   useForgetOnLeave(() => setReason(""));
+  const data = candidates.data;
+  const listed = new Set(data?.people.map((p) => p.account));
   const busy = assign.isPending || follow.isPending || offer.isPending || notWorked.isPending;
 
   async function act(
-    what: () => Promise<{ warnings?: { message: string }[] } | unknown>,
+    what: () => Promise<{ warnings?: RosterShift["warnings"] } | unknown>,
     said: string,
   ) {
     setRefusal(null);
     setDone(null);
     try {
-      const answer = (await what()) as { warnings?: { message: string }[] } | undefined;
-      const warnings = answer?.warnings ?? [];
+      const answer = (await what()) as { warnings?: RosterShift["warnings"] } | undefined;
+      // A listed person's own row says their warnings, so only the rest are said here.
+      const warnings = (answer?.warnings ?? []).filter((w) => !w.account || !listed.has(w.account));
       setDone(
         warnings.length
           ? `${said} With warnings: ${warnings.map((w) => w.message).join(" ")}`
@@ -106,10 +109,6 @@ export function Assign({
     setReason("");
   }
 
-  const data = candidates.data;
-  const onRow = new Set<string>(
-    data?.people.find((p) => p.account === data.current.account)?.warnings.map((w) => w.code),
-  );
   const groups = data
     ? [
         { title: "Could take it", people: data.people.filter((p) => p.eligible) },
@@ -195,9 +194,16 @@ export function Assign({
               ) : null}
             </div>
           ) : null}
-          {/* What the person on it is warned of. Their own row says the rest, so it isn't said twice. */}
+          {/* The person on it, when they are not in the list below: a listed person's row says it.
+              `shift` is as it was when opened, so a warning about someone since taken off is left out. */}
           {(shift.warnings ?? [])
-            .filter((w) => canGoPast(w.code) && !onRow.has(w.code))
+            .filter(
+              (w) =>
+                canGoPast(w.code) &&
+                w.account !== null &&
+                w.account === data.current.account &&
+                !listed.has(w.account),
+            )
             .map((w) => (
               <Alert key={`${w.code}:${w.account ?? ""}`} variant="warning" role="note">
                 <AlertDescription>
