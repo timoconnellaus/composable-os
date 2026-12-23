@@ -1219,6 +1219,34 @@ export const bookVisit = defineTool({
   },
 });
 
+/** A zone's wall clock at an instant, read as if it were UTC. */
+function wallClock(ms: number, zone: string): number {
+  const parts: Record<string, number> = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: zone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(new Date(ms))
+      .map((part) => [part.type, Number(part.value)]),
+  );
+  const of = (k: string) => parts[k] ?? 0;
+  return Date.UTC(of("year"), of("month") - 1, of("day"), of("hour"), of("minute"));
+}
+
+/** The instant a time on the clock (`07:30`) of a local date is in a zone. */
+function instantOn(date: string, time: string, zone: string): string {
+  const wanted = Date.parse(`${date}T${time}:00Z`);
+  let at = wanted;
+  // Twice: the zone's offset at the first guess, then at the instant that gives.
+  for (let i = 0; i < 2; i += 1) at = wanted - (wallClock(at, zone) - at);
+  return new Date(at).toISOString();
+}
+
 export const importVisit = defineTool({
   description:
     "Brings in one visit another system had already booked for a later time, named by the key " +
@@ -1226,7 +1254,8 @@ export const importVisit = defineTool({
     "crew, and refused the same way (someone in two places, a crew with nobody working that " +
     "day). A key seen before is never booked twice and never changed: `unchanged` when the " +
     "visit is still at that time, `left` when it has since been moved, cancelled or done here, " +
-    "or the other system's time is now another. dryRun says what would happen, with who of " +
+    "or the other system's time is now another. The day and the time are the business's own " +
+    "(its time zone). dryRun says what would happen, with who of " +
     "the crew does not work that day, and writes nothing. It sends nothing to anyone. An " +
     "assistant's booking waits for a person.",
   input: z.object({
@@ -1236,8 +1265,21 @@ export const importVisit = defineTool({
       .describe("The visit's key in the other system"),
     jobId: id,
     visitTypeId: id,
-    starts: instant,
-    ends: instant.optional(),
+    date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .describe("The day, in the business's time zone"),
+    start: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+      .describe("The start on the business's clock: 07:30"),
+    minutes: z
+      .number()
+      .int()
+      .min(15)
+      .max(1440)
+      .optional()
+      .describe("How long; the usual length of its type of work when left out"),
     arrivalWindow: z.string().trim().max(100).optional(),
     crewNotes: z.string().trim().max(2000).optional(),
     crew: z.array(crewIn).max(10).default([]),
@@ -1247,6 +1289,7 @@ export const importVisit = defineTool({
   output: z.object({
     visitId: z.string().nullable(),
     outcome: z.enum(["created", "unchanged", "left"]),
+    starts: z.string().describe("The instant the day and time are"),
     notWorking: z.array(z.string()).describe("The crew's people who do not work that day"),
   }),
   risk: "write",
@@ -1254,36 +1297,49 @@ export const importVisit = defineTool({
   personApproves: true,
   async handler(input, ctx) {
     staffOf(ctx);
-    endsAfterStart(input.starts, input.ends);
+    const { zone } = await ctx.ops.call<{ zone: string }>("staffing.me", {});
+    const starts = instantOn(input.date, input.start, zone);
+    const at = {
+      jobId: input.jobId,
+      visitTypeId: input.visitTypeId,
+      starts,
+      ...(input.minutes
+        ? { ends: new Date(Date.parse(starts) + input.minutes * 60_000).toISOString() }
+        : {}),
+      ...(input.arrivalWindow ? { arrivalWindow: input.arrivalWindow } : {}),
+      ...(input.crewNotes ? { crewNotes: input.crewNotes } : {}),
+    };
     const key = `import:${input.key}`;
     // In any state: a visit cancelled or done here is not booked again.
     const found = await byKey(ctx, VISIT, key);
     if (found) {
       const same =
-        Date.parse(String(found.values.starts)) === Date.parse(input.starts) &&
+        Date.parse(String(found.values.starts)) === Date.parse(starts) &&
         (VISIT_OPEN as readonly string[]).includes(text(found.values.state) ?? "booked");
       return {
         visitId: found.id,
         outcome: same ? ("unchanged" as const) : ("left" as const),
+        starts,
         notWorking: [],
       };
     }
     if (!input.crew.length && !input.crewTeamId) {
       throw new OpsCallError("invalid_input", "Name who goes, or a crew");
     }
-    if (Date.parse(input.starts) <= Date.now()) {
+    if (Date.parse(starts) <= Date.now()) {
       throw new OpsCallError("invalid_input", "A visit brought in starts later than now", {
         rule: "in_the_past",
       });
     }
-    const plan = (await crewPlan(ctx, input, [input.starts]))(input.starts);
+    const plan = (await crewPlan(ctx, { ...input, zone }, [starts]))(starts);
     if (input.dryRun) {
-      return { visitId: null, outcome: "created" as const, notWorking: plan.notWorking };
+      return { visitId: null, outcome: "created" as const, starts, notWorking: plan.notWorking };
     }
-    const booked = await bookOne(ctx, input, plan.crew, key);
+    const booked = await bookOne(ctx, at, plan.crew, key);
     return {
       visitId: booked.visitId,
       outcome: booked.existing ? ("unchanged" as const) : ("created" as const),
+      starts,
       notWorking: plan.notWorking,
     };
   },

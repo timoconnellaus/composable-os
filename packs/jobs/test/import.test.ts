@@ -52,12 +52,14 @@ describe("bringing in a job and a visit by key (stage 132)", () => {
     const h = host();
     expect(h.manifest.tools.importVisit?.personApproves).toBe(true);
     expect(h.manifest.tools.importVisit?.permission).toBe(h.manifest.tools.bookVisit?.permission);
-    type Out = { visitId: string | null; outcome: string };
+    type Out = { visitId: string | null; outcome: string; starts: string };
     const row = {
       key: "V-1",
       jobId: "job_1",
       visitTypeId: "vt_1",
-      starts: "2099-06-02T00:00:00.000Z",
+      date: "2099-06-02",
+      start: "07:30",
+      minutes: 90,
       crew: [{ staffId: "usr_sam" }],
     };
     expect(await h.runTool<Out>("importVisit", { ...row, dryRun: true })).toMatchObject({
@@ -67,16 +69,22 @@ describe("bringing in a job and a visit by key (stage 132)", () => {
     expect(rows(h, VISIT)).toHaveLength(0);
     const made = await h.runTool<Out>("importVisit", row);
     expect(made.outcome).toBe("created");
+    // 7:30 am in Sydney on 2 June is 9:30 pm the day before in UTC; 90 minutes long.
+    expect(rows(h, VISIT)[0]).toMatchObject({
+      starts: "2099-06-01T21:30:00.000Z",
+      ends: "2099-06-01T23:00:00.000Z",
+    });
     expect(await h.runTool<Out>("importVisit", row)).toMatchObject({
       outcome: "unchanged",
       visitId: made.visitId,
     });
-    expect(
-      await h.runTool<Out>("importVisit", { ...row, starts: "2099-06-03T00:00:00.000Z" }),
-    ).toMatchObject({ outcome: "left", visitId: made.visitId });
+    expect(await h.runTool<Out>("importVisit", { ...row, date: "2099-06-03" })).toMatchObject({
+      outcome: "left",
+      visitId: made.visitId,
+    });
     expect(rows(h, VISIT)).toHaveLength(1);
     await expect(
-      h.runTool("importVisit", { ...row, key: "V-2", starts: "2020-06-02T00:00:00.000Z" }),
+      h.runTool("importVisit", { ...row, key: "V-2", date: "2020-06-02" }),
     ).rejects.toThrow(/later than now/);
     await expect(h.runTool("importVisit", { ...row, key: "V-3", crew: [] })).rejects.toThrow(
       /who goes/,

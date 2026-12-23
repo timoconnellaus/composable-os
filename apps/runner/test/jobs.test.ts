@@ -539,65 +539,65 @@ describe("a job brought in from another system (stage 132)", () => {
   });
 
   it("books a visit already booked for later once, and never changes it afterwards", async () => {
-    type Visit = { visitId: string | null; outcome: string; notWorking: string[] };
+    type Visit = { visitId: string | null; outcome: string; starts: string; notWorking: string[] };
     const visit = (input: Record<string, unknown>) =>
       run<Visit>("x.jobs.importVisit", input, staff(member));
     const job = await newJob("Brought in with a visit");
+    const day = (days: number) => at(days, 12).slice(0, 10);
     const input = {
       key: unique("V-"),
       jobId: job.jobId,
       visitTypeId: visitType,
-      starts: at(12, 1),
-      ends: at(12, 3),
+      date: day(12),
+      start: "09:00",
+      minutes: 120,
       crewNotes: "Key under the mat",
       crew: [{ staffId: crewA.id }],
     };
-    expect(await visit({ ...input, dryRun: true })).toMatchObject({
-      outcome: "created",
-      visitId: null,
-    });
+    const dry = await visit({ ...input, dryRun: true });
+    expect(dry).toMatchObject({ outcome: "created", visitId: null });
     const made = await visit(input);
-    expect(made.outcome).toBe("created");
-    expect((await get(VISIT, made.visitId as string)).values).toMatchObject({
-      job: job.jobId,
-      starts: at(12, 1),
-      state: "booked",
-    });
+    expect(made).toMatchObject({ outcome: "created", starts: dry.starts });
+    // 9 am on that day on the business's clock, two hours long.
+    expect(Math.abs(Date.parse(made.starts) - Date.parse(`${input.date}T09:00:00Z`))).toBeLessThan(
+      15 * 3_600_000,
+    );
+    const booked = (await get(VISIT, made.visitId as string)).values;
+    expect(booked).toMatchObject({ job: job.jobId, starts: made.starts, state: "booked" });
+    expect(Date.parse(String(booked.ends)) - Date.parse(made.starts)).toBe(120 * 60_000);
     expect(await visit(input)).toMatchObject({ outcome: "unchanged", visitId: made.visitId });
-    // Another time in the other system: the visit here is not moved.
-    expect(await visit({ ...input, starts: at(13, 1), ends: at(13, 3) })).toMatchObject({
+    // Another day in the other system: the visit here is not moved.
+    expect(await visit({ ...input, date: day(13) })).toMatchObject({
       outcome: "left",
       visitId: made.visitId,
     });
     // Moved here by the office: left, and still where the office put it.
+    const moved = new Date(Date.parse(made.starts) + 3 * 3_600_000).toISOString();
     await run(
       "x.jobs.moveVisit",
-      { visitId: made.visitId, starts: at(12, 4), ends: at(12, 6) },
+      {
+        visitId: made.visitId,
+        starts: moved,
+        ends: new Date(Date.parse(moved) + 7_200_000).toISOString(),
+      },
       staff(member),
     );
     expect(await visit(input)).toMatchObject({ outcome: "left", visitId: made.visitId });
-    expect((await get(VISIT, made.visitId as string)).values.starts).toBe(at(12, 4));
+    expect((await get(VISIT, made.visitId as string)).values.starts).toBe(moved);
     // Cancelled here: not booked again.
     await run("x.jobs.cancelVisit", { visitId: made.visitId }, staff(member));
     expect(await visit(input)).toMatchObject({ outcome: "left", visitId: made.visitId });
 
     // Someone in two places is refused as any booking is, a past visit and one with no crew too.
     const other = await newJob("Beside it");
-    const first = await visit({ ...input, key: unique("V-"), starts: at(14, 1), ends: at(14, 3) });
+    const first = await visit({ ...input, key: unique("V-"), date: day(14) });
     expect(first.outcome).toBe("created");
     const clash = await refusal(
-      visit({
-        ...input,
-        key: unique("V-"),
-        jobId: other.jobId,
-        starts: at(14, 2),
-        ends: at(14, 4),
-      }),
+      visit({ ...input, key: unique("V-"), jobId: other.jobId, date: day(14), start: "10:00" }),
     );
     expect(clash.code).toBe("conflict");
     expect(
-      (await refusal(visit({ ...input, key: unique("V-"), starts: at(-2, 1), ends: at(-2, 3) })))
-        .details,
+      (await refusal(visit({ ...input, key: unique("V-"), date: day(-2) }))).details,
     ).toMatchObject({ rule: "in_the_past" });
     expect((await refusal(visit({ ...input, key: unique("V-"), crew: [] }))).code).toBe(
       "invalid_input",
