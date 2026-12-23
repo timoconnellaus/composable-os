@@ -31,7 +31,7 @@ import {
 import { useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { Field, FieldDescription, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { PageBackMark } from "../ui-page-layout/page-layout.tsx";
 import { MoneyLine, Paper, PaperHead, PaperText } from "../ui-paper/paper.tsx";
@@ -422,14 +422,19 @@ function RecordPayment({
   const tooMuch = amount !== null && amount > owed;
   const part = amount !== null && amount < owed;
   const cash = (minor: number) => money(minor, sheet.currency, locale);
-  const problem =
-    amount === null
+  const problem = !typed.trim()
+    ? null
+    : amount === null
       ? "Type the amount received, such as 250.00."
       : tooMuch
         ? `That is more than the ${cash(owed)} owed.`
         : null;
   const save = async () => {
-    if (amount === null || tooMuch) return;
+    if (amount === null || tooMuch) {
+      // The field already says what is wrong with it.
+      document.getElementById(`${id}-amount`)?.focus();
+      return;
+    }
     try {
       await paying.mutateAsync({
         invoiceId: sheet.id,
@@ -458,7 +463,7 @@ function RecordPayment({
           </SheetDescription>
         </SheetHeader>
         <SheetBody>
-          <form
+          <Form
             id={`${id}-form`}
             className="grid gap-4"
             onSubmit={(event) => {
@@ -466,16 +471,17 @@ function RecordPayment({
               void save();
             }}
           >
-            <Field>
+            <Field need="required" missing="Add the amount received">
               <FieldLabel htmlFor={`${id}-amount`}>Amount received</FieldLabel>
               <Input
                 id={`${id}-amount`}
                 inputMode="decimal"
                 value={typed}
                 aria-invalid={problem ? true : undefined}
+                aria-describedby={problem ? `${id}-problem` : undefined}
                 onChange={(event) => setTyped(event.target.value)}
               />
-              {problem ? <FieldError>{problem}</FieldError> : null}
+              {problem ? <FieldError id={`${id}-problem`}>{problem}</FieldError> : null}
               {part && !problem ? (
                 <FieldDescription>
                   This is less than what is owed. The rest stays owed on the invoice.
@@ -507,7 +513,7 @@ function RecordPayment({
                 onChange={(event) => event.target.value && setReceivedOn(event.target.value)}
               />
             </Field>
-            <Field>
+            <Field need="optional">
               <FieldLabel htmlFor={`${id}-reference`}>Reference</FieldLabel>
               <Input
                 id={`${id}-reference`}
@@ -515,24 +521,18 @@ function RecordPayment({
                 maxLength={200}
                 onChange={(event) => setReference(event.target.value)}
               />
-              <FieldDescription>
-                A bank reference or a cheque number, if there is one.
-              </FieldDescription>
+              <FieldDescription>A bank reference or a cheque number.</FieldDescription>
             </Field>
             {paying.error ? (
               <FieldError data-refusal>{refusalWords(paying.error)}</FieldError>
             ) : null}
-          </form>
+          </Form>
         </SheetBody>
         <SheetFooter>
           <Button type="button" variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button
-            type="submit"
-            form={`${id}-form`}
-            disabled={paying.isPending || amount === null || tooMuch}
-          >
+          <Button type="submit" form={`${id}-form`} disabled={paying.isPending}>
             {amount !== null && !tooMuch ? `Record ${cash(amount)}` : "Record the payment"}
           </Button>
         </SheetFooter>

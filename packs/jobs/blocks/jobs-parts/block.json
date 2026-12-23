@@ -14,6 +14,7 @@
     "invoice-party.tsx",
     "letterhead.tsx",
     "parts-filter.tsx",
+    "person-name.tsx",
     "report-facts-phone.tsx",
     "report-facts.tsx",
     "report-photos.tsx",

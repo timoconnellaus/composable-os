@@ -393,7 +393,7 @@ const writeQuote = editor({
   save: "Save quote",
   customer: card(
     "Customer and job",
-    `<div class="qi-grid">${field("Customer", select("Marcus Bell"), { required: true })}${field("Site", input("9 Holden Street, Ashfield NSW 2131"))}${field("Work", input("Replace the hot water unit"), { required: true })}${field("Customer's reference", input("", { placeholder: "Their order or job number" }))}</div>`,
+    `<div class="qi-grid">${field("Customer", select("Marcus Bell"))}${field("Site", input("9 Holden Street, Ashfield NSW 2131"), { optional: true })}${field("Work", input("Replace the hot water unit"))}${field("Customer's reference", input("", { placeholder: "Their order or job number" }), { optional: true })}</div>`,
   ),
   lines: [
     ["315 L electric hot water unit, supplied", "1", "each", "$1,480.00", "$1,480.00"],
@@ -425,7 +425,7 @@ const changeInvoice = editor({
   save: "Save invoice",
   customer: card(
     "Customer and job",
-    `<div class="qi-grid">${field("Customer", select("Corner Bakehouse"), { required: true })}${field("Contact", select("Leo Marchetti"))}${field("Site", input("301 King Street, Newtown NSW 2042"))}${field("Customer's reference", input("PO 2291"))}</div>`,
+    `<div class="qi-grid">${field("Customer", select("Corner Bakehouse"))}${field("Contact", select("Leo Marchetti"), { optional: true })}${field("Site", input("301 King Street, Newtown NSW 2042"), { optional: true })}${field("Customer's reference", input("PO 2291"), { optional: true })}</div>`,
   ),
   lines: [
       ["1,000 L grease trap, supplied", "1", "each", "$2,150.00", "$2,150.00"],
@@ -603,7 +603,7 @@ const customersQuote = publicPage({
     bathroomQuote("Q‑0042 · 2 December 2026") +
     card(
       "Accept this quote",
-      `<span class="text-sm text-muted-foreground">A deposit of $2,046.00 is due when you accept. The rest is invoiced when the work is done.</span>${checkbox('I agree to the <a class="qi-link">quote terms of Marsh Plumbing &amp; Gas</a>', true)}${field("Your full name", input("Grace Tan"))}${actions(button("Decline"), button("Accept quote", { variant: "default" }))}`,
+      `<span class="text-sm text-muted-foreground">A deposit of $2,046.00 is due when you accept. The rest is invoiced when the work is done.</span>${checkbox('I agree to the <a class="qi-link">quote terms of Marsh Plumbing &amp; Gas</a>', true)}<div class="flex gap-3 items-start self-stretch">${field("First name", input("Grace"))}${field("Last name", input("Tan"), { optional: true })}</div>${actions(button("Decline"), button("Accept quote", { variant: "default" }))}`,
     ),
 });
 
