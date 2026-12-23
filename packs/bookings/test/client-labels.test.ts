@@ -2,7 +2,14 @@
 // 8): from the host's bookedAt and cancelBy, in the class's zone.
 import { formatClock } from "@composable-os/client";
 import { describe, expect, it } from "vitest";
-import { bookedAtLabel, cancelByLabel, lengthAndCoach, takenLabel } from "../client/index.ts";
+import {
+  bookedAtLabel,
+  cancelByLabel,
+  lengthAndCoach,
+  placesOf,
+  startsLabel,
+  takenLabel,
+} from "../client/index.ts";
 
 describe("booking labels", () => {
   it("says when a booking was made, by its day near today", () => {
@@ -42,5 +49,27 @@ describe("how full a class is, for staff", () => {
     expect(lengthAndCoach(klass, "Tess Walker", "Mobility")).toBe("Mobility · 1 h · Tess Walker");
     expect(lengthAndCoach(klass, "Tess Walker", null)).toBe("1 h · Tess Walker");
     expect(lengthAndCoach(klass, null)).toBe("1 h");
+  });
+});
+
+describe("when a class starts, in a sentence", () => {
+  it("says today in lower case, and another day with its date", () => {
+    const now = new Date().toISOString();
+    expect(startsLabel({ startsAt: now, timeZone: "UTC" })).toBe(
+      `today ${formatClock(now, "UTC")}`,
+    );
+    expect(startsLabel({ startsAt: "2026-01-08T06:00:00.000Z", timeZone: "UTC" })).toBe(
+      "Thu 8 Jan, 6:00 am",
+    );
+    expect(startsLabel({ startsAt: null, timeZone: "UTC" })).toBe("");
+  });
+});
+
+describe("a class's places left, beside their label", () => {
+  it("says how many of how many, none of them, or the host's words without the numbers", () => {
+    expect(placesOf({ status: "available", available: 5, places: 14 })).toBe("5 of 14");
+    expect(placesOf({ status: "sold_out", available: 0, places: 14 })).toBe("None of 14");
+    expect(placesOf({ status: "sold_out", available: 0 })).toBe("Full");
+    expect(placesOf({ status: "available", available: 5 })).toBe("5 places left");
   });
 });

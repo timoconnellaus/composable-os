@@ -231,6 +231,14 @@ export function placesOfLabel(places: TimetableClass["places"]): string {
   return `${left} of ${places.places} ${left === 1 && places.places === 1 ? "place" : "places"} left`;
 }
 
+/** A class's places left as a value beside its label: "5 of 14", "None of 14" ("Full"). */
+export function placesOf(places: TimetableClass["places"]): string {
+  if (places.places == null) return placesLabel(places);
+  if (places.status === "sold_out") return `None of ${places.places}`;
+  if (places.available == null) return placesLabel(places);
+  return `${places.available} of ${places.places}`;
+}
+
 /**
  * Until when a place booked now is cancelled in time, as the host said (`cancelBy`): "Cancel for
  * free until 2:30 pm today", "… until Thu 10 Dec, 2:00 am"; "A cancel now is late" once it has
@@ -316,6 +324,19 @@ export function nearDay(iso: string, zone: string | null, locale?: string): stri
   if (date === addDays(today, 1)) return "Tomorrow";
   if (date === addDays(today, -1)) return "Yesterday";
   return formatDay(date, { weekday: "short", year: false, locale });
+}
+
+/** When a class starts, as a sentence says it: "today 6:30 pm", "Thu 10 Dec, 6:00 am". */
+export function startsLabel(
+  klass: { startsAt: string | null; timeZone: string | null },
+  locale?: string,
+): string {
+  if (!klass.startsAt) return "";
+  const day = nearDay(klass.startsAt, klass.timeZone, locale);
+  const clock = formatClock(klass.startsAt, klass.timeZone);
+  return day === "Today" || day === "Tomorrow"
+    ? `${day.toLowerCase()} ${clock}`
+    : `${day}, ${clock}`;
 }
 
 /** When a booking was made, in its class's zone: "Today, 2:06 pm", "Mon 7 Dec, 9:15 am". */

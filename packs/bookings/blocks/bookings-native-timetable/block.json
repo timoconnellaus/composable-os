@@ -17,8 +17,6 @@
     "bookings-screen.tsx",
     "classes-view.tsx",
     "class-view.tsx",
-    "bookings-view.tsx",
-    "booking-view.tsx",
     "LICENSE"
   ],
   "dependsOn": ["native-agree", "native-base"],
