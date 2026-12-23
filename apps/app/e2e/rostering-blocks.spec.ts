@@ -186,7 +186,10 @@ test("a rosterer builds a week and puts someone on a shift", { tag: "@phone" }, 
     // Uncovered: marked, and warned about (a rosterer's read).
     await expect(card).toHaveAttribute("data-uncovered", "true");
     await expect(card).toHaveAccessibleName(new RegExp(`${dutyName}.*Nobody on it`));
-    await expect(card.locator('[data-warning="uncovered"]')).toBeVisible();
+    await expect(card.locator('[data-warning="uncovered"]')).toHaveAttribute(
+      "data-variant",
+      "destructive",
+    );
     await expectNoHorizontalScroll(page);
     // From the shift: the people who could take it first, then put Ann on it.
     await card.click();
@@ -314,13 +317,29 @@ test("a person marks time away; the rosterer sees the warning and a colleague do
     await expect(form.getByLabel(/^Note/)).toHaveValue("");
     // The rosterer's week warns about it.
     await mount(page, block("rostering-week", "RosterWeek", { from: day }));
-    await expect(page.locator(`[data-shift="${id}"] [data-warning="unavailable"]`)).toBeVisible();
+    // It can be gone past, so it is orange.
+    await expect(page.locator(`[data-shift="${id}"] [data-warning="unavailable"]`)).toHaveAttribute(
+      "data-variant",
+      "warning",
+    );
+    // The open shift says why, and where that is set.
+    await page.locator(`[data-shift="${id}"]`).click();
+    const why = page.getByText(`${ann.name} said they are not available then. Set in “Time off”.`);
+    await expect(why).toHaveCount(1);
     // Ben's week shows the shift and nothing of Ann's time off: no warning at all.
     await mount(ben.page, block("rostering-week", "RosterWeek", { from: day }));
     const seen = ben.page.locator(`[data-shift="${id}"]`);
     await expect(seen).toContainText(ann.name);
     await expect(ben.page.locator("[data-warning]")).toHaveCount(0);
     await expect(ben.page.getByText("Away")).toHaveCount(0);
+    // Taken off and put back, Ann's reason stays on her own row and is said nowhere else.
+    const panel = page.getByRole("complementary");
+    await panel.getByRole("button", { name: `Take ${ann.name} off it` }).click();
+    await expect(panel.getByText("On it now: nobody")).toBeVisible();
+    await expect(why).toHaveCount(1);
+    await panel.getByRole("button", { name: `Put ${ann.name} on it` }).click();
+    await expect(panel.getByText(`On it now: ${ann.name}`)).toBeVisible();
+    await expect(page.getByText(`${ann.name} said they are not available then.`)).toHaveCount(1);
     // Nor can he ask for it.
     const refused = await op<{ status: number }>(
       ben.page.request,

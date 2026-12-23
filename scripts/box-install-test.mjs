@@ -13,7 +13,8 @@
 //
 // Needs Linux on arm64 (the image's platform), Docker, systemd, sudo without a password, the AWS
 // CLI, and GITHUB_TOKEN able to read the image's package. Without one of them it says what is
-// missing and exits 0: the test is skipped, not passed.
+// missing: the test is skipped (exit 0) on a developer's machine, and fails in GitHub Actions, where
+// a green run is read as an install that worked.
 import { spawn, spawnSync } from "node:child_process";
 import { createServer, request as httpRequest } from "node:http";
 import { arch, platform } from "node:os";
@@ -42,8 +43,11 @@ const missing = [
   process.env.GITHUB_TOKEN ? null : "GITHUB_TOKEN (to read the image's package)",
 ].filter(Boolean);
 if (missing.length) {
-  console.log(`::notice::The install test on a box was skipped: no ${missing.join(", no ")}`);
-  process.exit(0);
+  const ci = process.env.GITHUB_ACTIONS === "true";
+  console.log(
+    `::${ci ? "error" : "notice"}::The install test on a box did not run: no ${missing.join(", no ")}`,
+  );
+  process.exit(ci ? 1 : 0);
 }
 
 const name = `${values.host}-staging`;
@@ -247,9 +251,10 @@ function startFakeAws() {
   });
 }
 
-function cos(args, port) {
+// Not spawnSync: the fake AWS that `cos` calls is served by this process, which must go on answering.
+async function cos(args, port) {
   console.log(`$ cos ${args.join(" ")}`);
-  const run = spawnSync("node", ["packages/create-composable-os/dist/cli.js", ...args], {
+  const child = spawn("node", ["packages/create-composable-os/dist/cli.js", ...args], {
     stdio: "inherit",
     env: {
       ...process.env,
@@ -261,7 +266,11 @@ function cos(args, port) {
       AWS_REGION: deployment.region,
     },
   });
-  if (run.status !== 0) throw new Error(`cos ${args[0]} ${args[1]} failed (${run.status})`);
+  const status = await new Promise((resolve, reject) => {
+    child.on("error", reject);
+    child.on("close", resolve);
+  });
+  if (status !== 0) throw new Error(`cos ${args[0]} ${args[1]} failed (${status})`);
 }
 
 async function main() {
@@ -271,7 +280,7 @@ async function main() {
   const common = ["--env", "staging", "--host", values.host, "--version", version];
   const from = ["--bundle-dir", bundleDir, "--unverified"];
   try {
-    cos(
+    await cos(
       [
         "fleet",
         "install",
@@ -289,7 +298,7 @@ async function main() {
     // No payments setting anywhere: none was made, and the fleet runs.
     const names = [...parameters.keys()].join(" ");
     if (/STRIPE/i.test(names)) throw new Error(`a payments setting was made: ${names}`);
-    cos(["fleet", "upgrade", ...common, ...from, "--again"], port);
+    await cos(["fleet", "upgrade", ...common, ...from, "--again"], port);
     record = JSON.parse(parameters.get(`/${name}/release`));
     if (record.previous?.version !== version)
       throw new Error("the upgrade recorded no previous release");
