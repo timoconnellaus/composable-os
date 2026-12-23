@@ -12,7 +12,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import {
   Select,
   SelectContent,
@@ -145,8 +145,14 @@ function AddCarer({
   }
 
   return (
-    <div className="grid gap-2 rounded-md border p-2 text-sm">
-      <Field className="grid gap-1">
+    <Form
+      className="grid gap-2 rounded-md border p-2 text-sm"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      <Field className="grid gap-1" need="required" missing="Choose a staff account">
         <FieldLabel htmlFor="carer-user">
           <span className="text-muted-foreground">Staff account</span>
         </FieldLabel>
@@ -164,13 +170,13 @@ function AddCarer({
         </Select>
       </Field>
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={onDone}>
+        <Button type="button" variant="ghost" size="sm" onClick={onDone}>
           Cancel
         </Button>
-        <Button size="sm" disabled={!userId || set.isPending} onClick={save}>
+        <Button type="submit" size="sm" disabled={set.isPending}>
           Add
         </Button>
       </div>
-    </div>
+    </Form>
   );
 }

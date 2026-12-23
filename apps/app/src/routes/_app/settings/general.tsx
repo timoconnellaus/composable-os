@@ -9,7 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import { FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { CountryPicker } from "@composable-os/ui/components/place-inputs";
 import {
@@ -224,23 +224,32 @@ function AssistantNameCard({ isAdmin }: { isAdmin: boolean }) {
           chosen for the assistant role in Settings → AI.
         </CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-1.5">
-        <FieldLabel htmlFor="assistant-name">Name</FieldLabel>
-        <div className="flex flex-wrap gap-2">
-          <Input
-            id="assistant-name"
-            value={value}
-            maxLength={40}
-            onChange={(event) => setName(event.target.value)}
-            disabled={!isAdmin}
-            className="w-full sm:w-72"
-          />
-          {isAdmin && name !== null && name.trim() !== current && (
-            <Button onClick={onSave} disabled={!name.trim() || update.isPending}>
-              Save
-            </Button>
-          )}
-        </div>
+      <CardContent>
+        <Form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void onSave();
+          }}
+        >
+          <Field className="grid gap-1.5" need="required" missing="Add a name">
+            <FieldLabel htmlFor="assistant-name">Name</FieldLabel>
+            <div className="flex flex-wrap gap-2">
+              <Input
+                id="assistant-name"
+                value={value}
+                maxLength={40}
+                onChange={(event) => setName(event.target.value)}
+                disabled={!isAdmin}
+                className="w-full sm:w-72"
+              />
+              {isAdmin && name !== null && name.trim() !== current && (
+                <Button type="submit" disabled={update.isPending}>
+                  Save
+                </Button>
+              )}
+            </div>
+          </Field>
+        </Form>
       </CardContent>
     </Card>
   );

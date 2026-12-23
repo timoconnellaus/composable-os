@@ -3,7 +3,6 @@
 // answers with `open: { object, id }`, the app goes to that record.
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -12,7 +11,7 @@ import {
   AlertDialogTitle,
 } from "@composable-os/ui/components/alert-dialog";
 import { Button } from "@composable-os/ui/components/button";
-import { Field, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldLabel, Form } from "@composable-os/ui/components/field";
 import {
   Select,
   SelectContent,
@@ -23,7 +22,7 @@ import {
 import { named } from "@composable-os/ui/lib/cos-name";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 import { OperationCallError } from "#/lib/operations";
 import { errorMessage, invalidateAfterWrite, useOp } from "#/lib/query";
@@ -40,6 +39,7 @@ function ActionButton({ action, id }: { action: RecordAction; id: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState<string | undefined>();
+  const formId = useId();
   const [running, setRunning] = useState(false);
   const asks = Boolean(action.confirm || action.ask);
 
@@ -81,34 +81,36 @@ function ActionButton({ action, id }: { action: RecordAction; id: string }) {
               <AlertDialogTitle>{action.label}</AlertDialogTitle>
               {action.confirm && <AlertDialogDescription>{action.confirm}</AlertDialogDescription>}
             </AlertDialogHeader>
-            {action.ask && (
-              <Field className="grid gap-1.5">
-                <FieldLabel htmlFor={`action-${action.id}`}>{action.ask.label}</FieldLabel>
-                <Select value={choice ?? ""} onValueChange={setChoice}>
-                  <SelectTrigger id={`action-${action.id}`} className="w-full">
-                    <SelectValue placeholder="Choose…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {action.ask.options.map((o) => (
-                      <SelectItem key={o.value} value={o.value}>
-                        {o.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            )}
+            <Form
+              id={formId}
+              onSubmit={(event) => {
+                event.preventDefault();
+                void run();
+              }}
+            >
+              {action.ask && (
+                <Field className="grid gap-1.5" need="required" missing="Choose one">
+                  <FieldLabel htmlFor={`action-${action.id}`}>{action.ask.label}</FieldLabel>
+                  <Select value={choice ?? ""} onValueChange={setChoice}>
+                    <SelectTrigger id={`action-${action.id}`} className="w-full">
+                      <SelectValue placeholder="Choose…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {action.ask.options.map((o) => (
+                        <SelectItem key={o.value} value={o.value}>
+                          {o.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              )}
+            </Form>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                disabled={running || Boolean(action.ask && !choice)}
-                onClick={(event) => {
-                  event.preventDefault();
-                  void run();
-                }}
-              >
+              <Button type="submit" form={formId} disabled={running}>
                 {action.label}
-              </AlertDialogAction>
+              </Button>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
