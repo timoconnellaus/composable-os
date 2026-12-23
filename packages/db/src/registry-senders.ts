@@ -15,10 +15,12 @@
 import {
   type ClientId,
   canonicalSenderDomain,
+  productSenderProblem,
   sameDomainTree,
   validateClientId,
 } from "./registry.ts";
 import type { RegistryStatements } from "./registry-statements.ts";
+import { readProductDomains } from "./registry-writes.ts";
 
 /** One of a client's sender domains, as the registry holds it. */
 export interface SenderDomainRecord {
@@ -171,7 +173,8 @@ export async function listSenderDomains(
  * Adds `domain` to `client`'s sender domains, unverified. Refused, before anything is written,
  * when another client holds it or a domain of its tree (one under or over it); the registry's
  * triggers refuse the same, so two operators writing at once cannot both win. Refused too: a
- * shared suffix, a shared mail domain, and the fleet's own domain (`senderDomainRefusal`).
+ * shared suffix, a shared mail domain, and the fleet's own domain (`senderDomainRefusal`),
+ * and a name under a product's domain that is not the client's own there (ADR 1810).
  */
 export async function addSenderDomain(
   registry: RegistryStatements,
@@ -183,6 +186,12 @@ export async function addSenderDomain(
   const name = checkedDomain(domain);
   const refused = senderDomainRefusal(name, options);
   if (refused) throw new RangeError(`Not a sender domain of ${id}: ${refused}`);
+  const misplaced = productSenderProblem(
+    name,
+    id,
+    (await readProductDomains(registry)).map((d) => d.domain),
+  );
+  if (misplaced) throw new RangeError(`Not a sender domain of ${id}: ${misplaced}`);
   for (const other of await listSenderDomains(registry)) {
     if (other.client === id && other.domain === name) return;
     if (other.client !== id && sameDomainTree(other.domain, name)) {

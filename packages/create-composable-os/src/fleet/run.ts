@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import type { Migration } from "@composable-os/db";
 import { splitPostgresStatements } from "@composable-os/db/postgres-files";
 import { type ClientId, firstAdminEmail } from "@composable-os/db/registry";
-import { readClient } from "@composable-os/db/registry-writes";
+import { readClient, readProductDomains } from "@composable-os/db/registry-writes";
 import type { ReleaseBundle } from "@composable-os/release";
 import { CliError, type Deps, type Flags, parseArgs, str } from "../main.ts";
 import { releasePostgresMigrations } from "../postgres-deployment.ts";
@@ -28,6 +28,7 @@ import {
   withAwsContext,
 } from "./aws-clients.ts";
 import {
+  type AddInput,
   addClient,
   exportClient,
   type FleetContext,
@@ -36,12 +37,14 @@ import {
   importClient,
   listClientsCommand,
   pauseClient,
+  plannedClient,
   previewHostnameCommand,
   removeClient,
   removeSecret,
   resumeClient,
   setSecret,
 } from "./clients.ts";
+import { productDomainCommand } from "./product-domains.ts";
 import {
   addSettingsProblems,
   firstAdminCommand,
@@ -94,6 +97,11 @@ export const FLEET_USAGE = `cos fleet: a host of many clients on AWS (stage 70, 
                  and the door only with the run's token; the host role invokes its own
                  functions only and reads, changes or creates none; the conformance suite through
                  the client's function. PASS or FAIL each; exits 1 on any failure
+  cos fleet product-domain list | set <product> <domain> | remove <domain>   [--env <e>]
+                 the domain a product's customers share (ADR 1810): each new client of the
+                 product gets <id>.<domain>, and <id>-desk.<domain> for its TV. set makes it the
+                 product's current one and prints how to move each client to it; the one before
+                 stays until removed, which is refused while a client is still on it
 cos client: the clients of a fleet (each takes --env <live|staging>, default live). Each reaches
   the registry and the operator process through SSM on the box, with the same release flags as
   the deploy (the release the fleet runs). Not on AWS: export --out, import.
@@ -106,7 +114,9 @@ cos client: the clients of a fleet (each takes --env <live|staging>, default liv
                  <id>.<mail domain> added verified (a fleet whose deployment names its mail).
                  --staff-hostname on the client's own domain (admin.<its domain>): added
                  unverified, its DNS records printed, <id>-admin.<domain> its address until it
-                 is verified; --desk then gives desk.<its domain>; no first admin until then
+                 is verified; --desk then gives desk.<its domain>; no first admin until then.
+                 With no --staff-hostname, a client of a product with a domain gets
+                 <id>.<product domain> in the same way (--desk: <id>-desk.<product domain>)
   cos client hostname add|verify|remove <id> <hostname> [--surface web|staff|desk] | hostname list <id>
                  a hostname on the client's own domain: its web hostname (the front rules in
                  the web process), or a staff or desk hostname (its address once verified): a
@@ -188,6 +198,26 @@ interface FirstAdminPlan {
   source: SetupTokenSource;
 }
 
+/** What `cos client add` was given, as `addClient` takes it. */
+function addInputOf(id: string, flags: Flags): AddInput {
+  return {
+    id: id,
+    ...(str(flags, "tier") ? { tier: str(flags, "tier") as "standard" | "bespoke" } : {}),
+    ...(str(flags, "repository") ? { repository: str(flags, "repository") as string } : {}),
+    ...(str(flags, "location") ? { locationHint: str(flags, "location") as string } : {}),
+    ...(str(flags, "staff-hostname")
+      ? { staffHostname: str(flags, "staff-hostname") as string }
+      : {}),
+    ...(str(flags, "web-hostname") ? { webHostname: str(flags, "web-hostname") as string } : {}),
+    ...(flags.desk ? { desk: true } : {}),
+    ...(str(flags, "desk-hostname") ? { deskHostname: str(flags, "desk-hostname") as string } : {}),
+    ...(str(flags, "preview-hostname")
+      ? { previewHostname: str(flags, "preview-hostname") as string }
+      : {}),
+    settings: settingsOf(flags),
+  };
+}
+
 /**
  * `cos client add`'s own flags, before anything is written: `--product` (`COS_PRODUCT`) and each
  * `--add` (`COS_ADDITIONS`; stage 81), `--name` as the client's `COS_CLIENT_NAME` (`--label` read
@@ -195,12 +225,12 @@ interface FirstAdminPlan {
  * (`--admin-token-sha256`, or `--print-link` at a terminal), and each setting as `cos client
  * setting` checks it (the hostnames it is added with; packs against the release's catalogue).
  */
-function prepareAdd(
+async function prepareAdd(
   ctx: FleetContext,
   id: string | undefined,
   flags: Flags,
   deps: Deps,
-): FirstAdminPlan | null {
+): Promise<FirstAdminPlan | null> {
   const given = (flags.setting as string[] | undefined) ?? [];
   // The client's own name: --name (--label, its name before stage 81 step 3, still read once).
   const label = str(flags, "label");
@@ -218,23 +248,18 @@ function prepareAdd(
   const adds = (flags.add as string[] | undefined) ?? [];
   if (adds.length) given.push(`COS_ADDITIONS=${adds.join(",")}`);
   flags.setting = given;
-  // The hostnames cos-app will serve for it: its staff hostname (on its own domain, with the
-  // fleet's one beside it until that is verified, stage 67 step 13) and a desk hostname named.
-  const appHostnames = [
-    ...new Set([
-      str(flags, "staff-hostname") ?? `${id}-admin.${ctx.fleet.domain}`,
-      `${id}-admin.${ctx.fleet.domain}`,
-      ...(str(flags, "desk-hostname") ? [str(flags, "desk-hostname") as string] : []),
-    ]),
-  ];
-  const ownHostnames = [
-    ...appHostnames,
-    ...(str(flags, "web-hostname") ? [str(flags, "web-hostname") as string] : []),
-  ];
+  // The hostnames it will be added with (`plannedClient`): those cos-app will serve for it (a staff
+  // hostname on its own or its product's domain has the fleet's one beside it until it is
+  // verified), and its web hostname.
+  const domains = await readProductDomains(ctx.registry);
+  const planned = plannedClient(ctx, addInputOf(id ?? "", flags), domains).hostnames;
+  const ownHostnames = planned.map((h) => h.hostname);
+  const appHostnames = planned.filter((h) => h.surface !== "web").map((h) => h.hostname);
   const problems = addSettingsProblems(settingsOf(flags), ctx.packs, {
     ownHostnames,
     appHostnames,
     fleetDomain: fleetDomainOf(ctx),
+    productDomains: domains.map((d) => d.domain),
   });
   if (problems.length) throw new CliError(problems.join("; "));
   const admin = str(flags, "admin");
@@ -288,29 +313,10 @@ export async function clientCommand(
   aws: AwsFleet,
 ): Promise<number> {
   // `--label` and `--admin` (stage 66 step 9), and every setting checked, before anything.
-  const firstAdmin = command === "add" ? prepareAdd(ctx, positional[0], flags, deps) : null;
+  const firstAdmin = command === "add" ? await prepareAdd(ctx, positional[0], flags, deps) : null;
   switch (command) {
     case "add":
-      return addClient(ctx, {
-        id: positional[0] as string,
-        ...(str(flags, "tier") ? { tier: str(flags, "tier") as "standard" | "bespoke" } : {}),
-        ...(str(flags, "repository") ? { repository: str(flags, "repository") as string } : {}),
-        ...(str(flags, "location") ? { locationHint: str(flags, "location") as string } : {}),
-        ...(str(flags, "staff-hostname")
-          ? { staffHostname: str(flags, "staff-hostname") as string }
-          : {}),
-        ...(str(flags, "web-hostname")
-          ? { webHostname: str(flags, "web-hostname") as string }
-          : {}),
-        ...(flags.desk ? { desk: true } : {}),
-        ...(str(flags, "desk-hostname")
-          ? { deskHostname: str(flags, "desk-hostname") as string }
-          : {}),
-        ...(str(flags, "preview-hostname")
-          ? { previewHostname: str(flags, "preview-hostname") as string }
-          : {}),
-        settings: settingsOf(flags),
-      })
+      return addClient(ctx, addInputOf(positional[0] as string, flags))
         .then(async (code) => {
           // Its sandbox function and its sender on the fleet's mail domain.
           if (code === 0 && !ctx.dryRun) await afterAwsAdd(ctx, aws, positional[0] as string);
@@ -477,8 +483,10 @@ export async function runClientCommand(argv: string[], deps: Deps): Promise<numb
 export async function runFleetCommand(argv: string[], deps: Deps): Promise<number> {
   const [command, ...rest] = argv;
   let flags: Flags;
+  let positional: string[] = [];
   try {
-    ({ flags } = parseArgs(["fleet", ...rest]));
+    if (command === "product-domain") ({ positional, flags } = clientArgs(argv));
+    else ({ flags } = parseArgs(["fleet", ...rest]));
   } catch (error) {
     deps.io.err((error as Error).message);
     return 2;
@@ -493,6 +501,12 @@ export async function runFleetCommand(argv: string[], deps: Deps): Promise<numbe
     if (command === "rollback") return await fleetRollbackAws(flags, deps);
     if (command === "status") return await fleetStatusAws(flags, deps);
     if (command === "check") return await fleetCheckAws(flags, deps);
+    if (command === "product-domain") {
+      const [verb, first, second] = positional;
+      return await withAwsContext("fleet product-domain", flags, deps, (ctx, aws) =>
+        productDomainCommand(ctx, verb, first, second, { mailDomain: aws.mailDomain ?? null }),
+      );
+    }
     deps.io.err(FLEET_USAGE);
     return 2;
   } catch (error) {

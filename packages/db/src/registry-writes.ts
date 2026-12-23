@@ -16,12 +16,15 @@ import {
   type ClientStatus,
   type ClientTier,
   canonicalHostname,
+  canonicalSenderDomain,
   clientIdProblem,
   HOSTNAME_SURFACES,
   type HostnameSurface,
   isClientSetting,
   operatorSettingProblem,
+  type ProductDomain,
   parseFirstAdmin,
+  productHostnameProblem,
   validateClientId,
 } from "./registry.ts";
 import type { RegistryStatements } from "./registry-statements.ts";
@@ -72,6 +75,8 @@ export function newClientProblems(
     fleetDomain?: string | null;
     /** The products a client may name: the release's (`SettingContext.products`). */
     products?: readonly string[];
+    /** The products' domains (`readProductDomains`). */
+    productDomains?: readonly string[];
   } = {},
 ): string[] {
   const problems: string[] = [];
@@ -104,6 +109,13 @@ export function newClientProblems(
     if (!HOSTNAME_SURFACES.includes(surface)) {
       problems.push(`${hostname}: the surface is ${HOSTNAME_SURFACES.join(", ")}`);
     }
+    const misplaced = productHostnameProblem(
+      hostname,
+      client.id,
+      surface,
+      deployment.productDomains ?? [],
+    );
+    if (misplaced) problems.push(`${hostname}: ${misplaced}`);
     if (callback && hostname === callback) {
       problems.push(`${hostname} is the deployment's callback hostname, no client's`);
     }
@@ -125,11 +137,70 @@ export function newClientProblems(
       ownHostnames,
       appHostnames,
       fleetDomain: deployment.fleetDomain ?? null,
+      productDomains: deployment.productDomains ?? [],
       ...(deployment.products ? { products: deployment.products } : {}),
     });
     if (problem) problems.push(problem);
   }
   return problems;
+}
+
+// --- Products' domains (stage 133, ADR 1810) ------------------------------------------------
+
+/**
+ * Every product's domains, the current one of each first. None on a registry made before stage 133
+ * and not upgraded since: a newer `cos` still reads it.
+ */
+export async function readProductDomains(registry: RegistryStatements): Promise<ProductDomain[]> {
+  const made = await registry
+    .prepare("SELECT to_regclass('registry_product_domains') IS NOT NULL AS made")
+    .first<{ made: boolean | number }>();
+  if (!made || Number(made.made) !== 1) return [];
+  const { results } = await registry
+    .prepare(
+      "SELECT domain, product, is_current FROM registry_product_domains ORDER BY product, is_current DESC, domain",
+    )
+    .all<{ domain: string; product: string; is_current: boolean | number }>();
+  return results.map((row) => ({
+    domain: row.domain,
+    product: row.product,
+    current: Number(row.is_current) === 1,
+  }));
+}
+
+/**
+ * Makes `domain` the product's current domain, declaring it when it is new. The one before stays,
+ * with its rules, until `removeProductDomain`. The registry refuses one its rows contradict.
+ */
+export async function setProductDomain(
+  registry: RegistryStatements,
+  product: string,
+  domain: string,
+): Promise<void> {
+  if (canonicalSenderDomain(domain) !== domain) throw new RangeError(`${domain} is not a domain`);
+  await registry.batch([
+    registry
+      .prepare(
+        "UPDATE registry_product_domains SET is_current = FALSE WHERE product = ? AND is_current AND domain <> ?",
+      )
+      .bind(product, domain),
+    registry
+      .prepare(
+        "INSERT INTO registry_product_domains (domain, product, is_current) VALUES (?, ?, TRUE) ON CONFLICT (domain) DO UPDATE SET is_current = TRUE",
+      )
+      .bind(domain, product),
+  ]);
+}
+
+/** Removes a product's domain; the registry refuses while a client has a name under it. */
+export async function removeProductDomain(
+  registry: RegistryStatements,
+  domain: string,
+): Promise<void> {
+  await registry
+    .prepare("DELETE FROM registry_product_domains WHERE domain = ?")
+    .bind(domain)
+    .run();
 }
 
 /** A client's row as the operator reads it: the reader's record and its status. */
@@ -220,7 +291,10 @@ export async function addClientRows(
   /** The fleet's registrable domain: a setting that needs it is refused without it (S-R1). */
   deployment: { fleetDomain?: string | null; products?: readonly string[] } = {},
 ): Promise<void> {
-  const problems = newClientProblems(client, deployment);
+  const problems = newClientProblems(client, {
+    ...deployment,
+    productDomains: (await readProductDomains(registry)).map((d) => d.domain),
+  });
   if (problems.length) throw new RangeError(`Not a client to add: ${problems.join("; ")}`);
   const id = validateClientId(client.id);
   await registry.batch([
@@ -341,7 +415,10 @@ export async function setClientSetting(
   const problem = operatorSettingProblem(name, value, {
     ...(value === null
       ? { ownHostnames: [], appHostnames: [] }
-      : await hostnamesOf(registry, client)),
+      : {
+          ...(await hostnamesOf(registry, client)),
+          productDomains: (await readProductDomains(registry)).map((d) => d.domain),
+        }),
     fleetDomain: deployment.fleetDomain ?? null,
     ...(deployment.products ? { products: deployment.products } : {}),
   });
@@ -531,6 +608,13 @@ export async function addHostname(
     if (held.client === client) return;
     throw new RangeError(`${hostname} is ${held.client}'s`);
   }
+  const misplaced = productHostnameProblem(
+    hostname,
+    client,
+    surface,
+    (await readProductDomains(registry)).map((d) => d.domain),
+  );
+  if (misplaced) throw new RangeError(misplaced);
   await registry
     .prepare(
       "INSERT INTO registry_hostnames (hostname, client, surface, verified, is_primary) VALUES (?, ?, ?, FALSE, FALSE)",

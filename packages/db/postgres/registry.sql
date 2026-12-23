@@ -7,8 +7,9 @@
 -- every SQLite trigger of the registry to a port here, or to the trigger that replaces it.
 --
 -- Applied once, in one batch, by `prepareFleetDatabase` (src/postgres-fleet.ts) before the database
--- takes traffic. Nothing in a client's schema reaches it: a client's units set their path to their
--- own schema, never this one. Only the code that reads the registry today reads it.
+-- takes traffic; what follows the `registry:upgrade` line at the end, at every upgrade too.
+-- Nothing in a client's schema reaches it: a client's units set their path to their own schema,
+-- never this one. Only the code that reads the registry today reads it.
 --
 -- One statement per `;` at a line's end (`splitPostgresStatements`).
 
@@ -322,3 +323,124 @@ END;
 $$;
 
 CREATE TRIGGER registry_sender_domains_12_one_tree_update BEFORE UPDATE OF domain, client ON registry_sender_domains FOR EACH ROW EXECUTE FUNCTION registry_sender_domains_one_tree_update();
+
+-- registry:upgrade
+-- Everything after the line above runs again on a registry that is already made, at every upgrade
+-- (`prepareFleetDatabase`; stage 133, ADR 1810). So each statement here can run any number of times
+-- (IF NOT EXISTS, OR REPLACE), and only adds: the release before may still be running on it.
+
+-- The domains of the products (stage 133, ADR 1810): many clients of one product share one, each on
+-- its own name below it. One is the product's current domain; an older one stays, and stays
+-- protected, until every client has left it.
+CREATE TABLE IF NOT EXISTS registry_product_domains (
+  domain text COLLATE "C" PRIMARY KEY CHECK (length(domain) BETWEEN 1 AND 253 AND domain = lower(domain) AND domain ~ '.[.].' AND domain ~ '^[a-z0-9.-]+$' AND domain !~ '^[.]' AND domain !~ '[.]$' AND domain !~ '[.][.]' AND domain !~ '^-' AND domain !~ '-$' AND domain !~ '[.]-' AND domain !~ '-[.]' AND domain !~ '[.][0-9]{1,3}$'),
+  product text COLLATE "C" NOT NULL CHECK (length(product) BETWEEN 1 AND 40 AND product ~ '^[a-z][a-z0-9-]*$'),
+  is_current boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS registry_product_domains_current ON registry_product_domains (product) WHERE is_current;
+
+CREATE OR REPLACE TRIGGER registry_product_domains_stamp AFTER INSERT OR UPDATE OR DELETE ON registry_product_domains FOR EACH STATEMENT EXECUTE FUNCTION registry_stamp();
+
+-- The three tables' rules read each other's rows, so each takes one lock first: of two writes at
+-- once, the second sees the first.
+CREATE OR REPLACE FUNCTION registry_product_domains_lock() RETURNS void LANGUAGE sql AS $$
+  SELECT pg_advisory_xact_lock(hashtextextended('registry_product_domains', 0));
+$$;
+
+-- A hostname under a product's domain is its client's own name there and nothing else: `<id>` for
+-- staff, `<id>-desk` for the desk, never a web or preview hostname (ADR 0619, rule (a)).
+CREATE OR REPLACE FUNCTION registry_hostnames_product_domain() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM registry_product_domains_lock();
+  IF EXISTS (
+    SELECT 1 FROM registry_product_domains p
+    WHERE (NEW.hostname = p.domain OR right(NEW.hostname, length(p.domain) + 1) = '.' || p.domain)
+      AND NOT (NEW.surface = 'staff' AND NEW.hostname = NEW.client || '.' || p.domain)
+      AND NOT (NEW.surface = 'desk' AND NEW.hostname = NEW.client || '-desk.' || p.domain)
+  ) THEN
+    RAISE EXCEPTION 'a hostname under a product''s domain is its client''s own staff or desk name there';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER registry_hostnames_20_product_domain BEFORE INSERT OR UPDATE OF hostname, client, surface ON registry_hostnames FOR EACH ROW EXECUTE FUNCTION registry_hostnames_product_domain();
+
+-- A sender domain under a product's domain is its client's own name there or below it.
+CREATE OR REPLACE FUNCTION registry_sender_domains_product_domain() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM registry_product_domains_lock();
+  IF EXISTS (
+    SELECT 1 FROM registry_product_domains p
+    WHERE right(p.domain, length(NEW.domain) + 1) = '.' || NEW.domain
+      OR ((NEW.domain = p.domain OR right(NEW.domain, length(p.domain) + 1) = '.' || p.domain)
+        AND NEW.domain <> NEW.client || '.' || p.domain
+        AND right(NEW.domain, length(NEW.client || '.' || p.domain) + 1) <> '.' || NEW.client || '.' || p.domain)
+  ) THEN
+    RAISE EXCEPTION 'a sender domain under a product''s domain is its client''s own name there, or below it';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER registry_sender_domains_20_product_domain BEFORE INSERT OR UPDATE OF domain, client ON registry_sender_domains FOR EACH ROW EXECUTE FUNCTION registry_sender_domains_product_domain();
+
+-- Declaring one is refused while a row already there breaks those rules, and under or over another.
+CREATE OR REPLACE FUNCTION registry_product_domains_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM registry_product_domains_lock();
+  IF EXISTS (SELECT 1 FROM registry_product_domains p WHERE p.domain = NEW.domain AND p.product <> NEW.product) THEN
+    RAISE EXCEPTION 'that domain is another product''s';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM registry_product_domains p
+    WHERE right(NEW.domain, length(p.domain) + 1) = '.' || p.domain OR right(p.domain, length(NEW.domain) + 1) = '.' || NEW.domain
+  ) THEN
+    RAISE EXCEPTION 'a product''s domain under or over another is refused';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM registry_hostnames h
+    WHERE (h.hostname = NEW.domain OR right(h.hostname, length(NEW.domain) + 1) = '.' || NEW.domain)
+      AND NOT (h.surface = 'staff' AND h.hostname = h.client || '.' || NEW.domain)
+      AND NOT (h.surface = 'desk' AND h.hostname = h.client || '-desk.' || NEW.domain)
+  ) THEN
+    RAISE EXCEPTION 'a client has another hostname under that domain';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM registry_sender_domains s
+    WHERE right(NEW.domain, length(s.domain) + 1) = '.' || s.domain
+      OR ((s.domain = NEW.domain OR right(s.domain, length(NEW.domain) + 1) = '.' || NEW.domain)
+        AND s.domain <> s.client || '.' || NEW.domain
+        AND right(s.domain, length(s.client || '.' || NEW.domain) + 1) <> '.' || s.client || '.' || NEW.domain)
+  ) THEN
+    RAISE EXCEPTION 'a client has another sender domain under or over that domain';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER registry_product_domains_10_insert BEFORE INSERT ON registry_product_domains FOR EACH ROW EXECUTE FUNCTION registry_product_domains_insert();
+
+CREATE OR REPLACE FUNCTION registry_product_domains_fixed() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'a product''s domain is not renamed or given to another product: set the new one, then remove this one';
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER registry_product_domains_10_fixed BEFORE UPDATE OF domain, product ON registry_product_domains FOR EACH ROW WHEN (NEW.domain IS DISTINCT FROM OLD.domain OR NEW.product IS DISTINCT FROM OLD.product) EXECUTE FUNCTION registry_product_domains_fixed();
+
+-- Removing one in use would take its protection from clients still on it.
+CREATE OR REPLACE FUNCTION registry_product_domains_delete() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM registry_product_domains_lock();
+  IF EXISTS (SELECT 1 FROM registry_hostnames WHERE hostname = OLD.domain OR right(hostname, length(OLD.domain) + 1) = '.' || OLD.domain)
+    OR EXISTS (SELECT 1 FROM registry_sender_domains WHERE domain = OLD.domain OR right(domain, length(OLD.domain) + 1) = '.' || OLD.domain) THEN
+    RAISE EXCEPTION 'a product''s domain is not removed while a client has a hostname or sender domain under it';
+  END IF;
+  RETURN OLD;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER registry_product_domains_10_delete BEFORE DELETE ON registry_product_domains FOR EACH ROW EXECUTE FUNCTION registry_product_domains_delete();

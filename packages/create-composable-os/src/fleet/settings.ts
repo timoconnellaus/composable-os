@@ -38,6 +38,7 @@ import {
   listHostnames,
   readClient,
   readClientSettings,
+  readProductDomains,
   setClientProduct,
   setClientSetting,
   setFirstAdmin,
@@ -183,6 +184,7 @@ export async function settingCommand(
     ownHostnames,
     appHostnames,
     fleetDomain,
+    productDomains: (await readProductDomains(ctx.registry)).map((d) => d.domain),
     ...releaseProductContext(catalogue),
   });
   if (problem) throw new FleetError(problem);
