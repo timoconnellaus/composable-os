@@ -11,6 +11,7 @@ import {
   agreementBlockedWords,
   agreementRefusal,
   agreeProblems,
+  askedTime,
   boxPoint,
   createAgreementsHooks,
   type DuePerson,
@@ -21,6 +22,7 @@ import {
   forgetAfter,
   inkLength,
   NetworkError,
+  namesInWords,
   purchaseErrorWords,
   SIGNATURE_LIMITS,
   StrokeRecorder,
@@ -409,5 +411,21 @@ describe("hooks", () => {
     const hooks = createAgreementsHooks(react as never, publicOnly);
     expect(Object.keys(hooks)).toEqual(["useGuestVersions"]);
     expect(Object.keys(AGREEMENTS_HOOKS_CALL)).toContain("useAccept");
+  });
+});
+
+describe("who was asked, and when", () => {
+  it("puts names in a sentence", () => {
+    expect(namesInWords([])).toBe("");
+    expect(namesInWords(["Ann Lee"])).toBe("Ann Lee");
+    expect(namesInWords(["Ann Lee", "Bo Lee"])).toBe("Ann Lee and Bo Lee");
+    expect(namesInWords(["Ann Lee", "Bo Lee", "Cy Lee"], "or")).toBe("Ann Lee, Bo Lee or Cy Lee");
+  });
+
+  it("gives the time alone today, and the day before that, in the class's own zone", () => {
+    const now = new Date("2026-12-03T02:00:00Z");
+    const zone = "Australia/Sydney";
+    expect(askedTime("2026-12-02T23:10:00Z", zone, now)).toMatch(/^at 10:10\sam$/);
+    expect(askedTime("2026-12-01T23:10:00Z", zone, now)).toMatch(/^on Wed,? 2 Dec at 10:10\sam$/);
   });
 });

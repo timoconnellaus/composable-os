@@ -8238,6 +8238,18 @@
             "value": "0405 555 334"
           },
           "width": 342
+        },
+        {
+          "values": {
+            "pressable": "false",
+            "tick": "true"
+          },
+          "props": {
+            "tick": true,
+            "label": "Liability waiver",
+            "value": "Agreed"
+          },
+          "width": 342
         }
       ]
     },
