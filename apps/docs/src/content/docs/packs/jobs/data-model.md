@@ -1158,7 +1158,7 @@ What another business sent when it ordered a job (an agency, a strata manager, a
 
 ## Service due (`jobs.service`)
 
-Work a customer had done that is due again (a yearly hot water service), counted from the job it was last done on. Booked once they have a new job of that type.
+Work a customer had done that is due again (a yearly hot water service), counted from the job it was last done on. Booked once they have a visit for it, or have had it done since. Not needed when the office says so.
 
 |  |  |
 | --- | --- |
@@ -1177,7 +1177,7 @@ Work a customer had done that is due again (a yearly hot water service), counted
 | `workType` | `relation` | Type of work |   | to `jobs.visittype`; read-only |   |
 | `job` | `relation` | Last job |   | to `jobs.job`; read-only |   |
 | `dueOn` | `date` | Due |   | read-only |   |
-| `state` | `select` | State |   | one of `due`, `booked`; default `"due"` |   |
+| `state` | `select` | State |   | one of `due`, `booked`, `notNeeded`; default `"due"` |   |
 
 ### Relations
 
@@ -1213,6 +1213,14 @@ Work a customer had done that is due again (a yearly hot water service), counted
       {
         "from": "due",
         "to": "booked",
+        "by": [
+          "staff"
+        ],
+        "final": true
+      },
+      {
+        "from": "due",
+        "to": "notNeeded",
         "by": [
           "staff"
         ],

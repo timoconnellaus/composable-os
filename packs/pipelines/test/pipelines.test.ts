@@ -133,6 +133,8 @@ const SIGNAL_WORDS: Record<string, string> = {
   "memberships.passStarted": "Pass started",
   "memberships.ended": "Membership ended",
   "quotes.accepted": "Quote accepted",
+  "work.serviceDue": "Service due",
+  "work.serviceBooked": "Service booked",
 };
 const SOURCES: Row[] = [
   { id: "src_walkin", name: "Walk-in", how: "staff", start: "stp_new", position: 1 },
@@ -168,6 +170,8 @@ function host(extra: Record<string, Row[]> = {}, people: Row[] = [NOAH]) {
           label,
           description: null,
           pack: id.split(".")[0],
+          startsOver: id === "work.serviceDue",
+          sameRecord: id === "work.serviceBooked",
         })),
       }),
       "followUp.start": (input) => {
@@ -926,6 +930,42 @@ describe("a board whose first steps wait for the same thing (test host)", () => 
     });
   });
 
+  it("another service starts the step over for a card already on it; the same one told twice does not", async () => {
+    const h = host(PAST);
+    await tell(h, "work.serviceDue", "Hot water service due");
+    const due = (id: string) =>
+      h.test.runAutomation("signalled", {
+        record: { object: "person", id: "per_noah" },
+        signal: {
+          id: "work.serviceDue",
+          record: { object: "work.service", id },
+          words: "Gutter clean due",
+        },
+      });
+    expect((await due("srv_2")).error).toBeNull();
+    expect(cards(h)).toEqual([
+      expect.objectContaining({
+        step: "stp_due",
+        status: "open",
+        aboutId: "srv_2",
+        movedWhy: "Gutter clean due",
+      }),
+    ]);
+    const starts = () => h.followUps.filter((f) => f.operation === "start");
+    expect(starts()).toHaveLength(2);
+    expect(starts()[1]?.input).toMatchObject({ subject: { object: "work.service", id: "srv_2" } });
+    const group = starts()[1]?.input.group;
+    await due("srv_2");
+    expect(
+      new Set(
+        starts()
+          .slice(1)
+          .map((f) => f.input.group),
+      ),
+    ).toEqual(new Set([group]));
+    expect(cards(h)).toHaveLength(1);
+  });
+
   it("a paid job starts them on the first step; the service moves that card on; then it comes back", async () => {
     const h = host(PAST);
     await tell(h, "invoice.paid");
@@ -936,6 +976,21 @@ describe("a board whose first steps wait for the same thing (test host)", () => 
     expect(cards(h)).toEqual([expect.objectContaining({ step: "stp_again", status: "won" })]);
     await tell(h, "work.serviceDue");
     expect(cards(h)).toEqual([expect.objectContaining({ step: "stp_due", status: "open" })]);
+  });
+
+  it("a booking for one service leaves a card another service brought where it is", async () => {
+    const h = host(PAST);
+    await tell(h, "work.serviceDue", "Hot water service due");
+    const booked = (id: string) =>
+      h.test.runAutomation("signalled", {
+        record: { object: "person", id: "per_noah" },
+        signal: { id: "work.serviceBooked", record: { object: "work.service", id } },
+      });
+    expect((await booked("srv_2")).error).toBeNull();
+    expect(cards(h)).toEqual([expect.objectContaining({ step: "stp_due", status: "open" })]);
+    expect(h.followUps.filter((f) => f.operation === "stop")).toHaveLength(0);
+    await booked("srv_1");
+    expect(cards(h)).toEqual([expect.objectContaining({ step: "stp_again", status: "won" })]);
   });
 
   it("a card moved back by hand has no service behind it, so its texts name none", async () => {

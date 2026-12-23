@@ -533,12 +533,27 @@ What follows was written before the order changed and still holds.
   question on the page where a customer accepts a quote; no review request yet. The marketing
   question is a Yes and a No button, neither chosen, from the shared part the gym's enquiry form
   uses; never a tick box.
-- **When a service is due** (step 18): the type's months after the job was paid. Nothing comes due
-  while the customer has another open job of that type at that place, or a later paid one. The first
-  run looks back 31 days, so filling in the months does not text years of customers at once. A
-  visit booked on a new job of that type marks the service booked.
-- **One reminder at a time for a customer:** a second service coming due while their card is
-  already on Service due sends no second text.
+- **When a service is due** (step 18): the type's months after the job was paid. A job is of a
+  type by its own type of work or by a visit on it, as a job booked on the website has only the
+  visit's. Nothing comes due while the customer has another open job of that type at that place, a
+  later paid one, or a website booking made since that has neither a type nor a visit (it may be this
+  work, and the office has not read it). The first run looks back 31 days, so filling in the
+  months does not text years of customers at once. A visit booked for that type marks the service
+  booked, and so does a later paid job of it. A service put in the Trash comes back as **Not
+  needed**, so the next morning's check does not make it again, and a service marked Not needed
+  sends no reminder and makes no follow-up task. Limits: a visit cancelled after the
+  service was booked does not make it due again; a job with no site counts as at any of the
+  customer's; the due day is counted in UTC; a job notes one service, though it had visits of two
+  types; work held back for more than 31 days by a website booking left unread is not noted. A
+  customer with more services due than the 31 days have weeks has every one noted, the longest due
+  first, however long that takes. A card about a service marked Not needed stays on Service due
+  until staff move it or another service comes due.
+- **One card for a customer, a reminder for each service** (changed 2026-12-24): a second service
+  coming due while the card is already on Service due starts that step again for the new service,
+  and its reminder goes. What was still lined up for the first stops, so a customer has one service
+  noted a week: of two that come due together the second is noted seven days later. A reminder
+  still held then (quiet hours, the weekly limit) gives way to the next. Booking one service leaves
+  the card alone when it is there for the other.
 - **For the owner to see as a mock-up:** one bar across the days of a job booked for whole days,
   on the week by crew. Nothing draws it yet; the week says "All day · day 2 of 5" on each day.
 - **A platform change sits on this branch and belongs on `main`:** a screen names the other

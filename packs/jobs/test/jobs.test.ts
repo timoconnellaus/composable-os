@@ -1304,7 +1304,7 @@ describe("work that is due again (test host)", () => {
     const run = await host.runAutomation("servicesDue", {});
     expect(run.error).toBeNull();
     expect(run.undeclared).toEqual([]);
-    expect(run.value).toEqual({ due: 1, booked: 0 });
+    expect(run.value).toEqual({ due: 1, booked: 0, skipped: 0 });
     expect(calls.filter((c) => c.sql === DUE_SQL).map((c) => (c.params as string[])[0])).toEqual([
       "vt_2",
     ]);
@@ -1343,6 +1343,31 @@ describe("work that is due again (test host)", () => {
     const again = await raced.host.runAutomation("serviceBooked", event);
     expect(again.error).toBeNull();
     expect(again.value).toEqual({ booked: 0 });
+  });
+
+  it("keeps a deleted service as not needed, and leaves a booked one booked", async () => {
+    const kept = async (state: string) => {
+      const restored: unknown[] = [];
+      const { host } = hostWith({ [SERVICE]: [{ id: "srv_1", state }] }, undefined, {
+        "record.restore": (input) => restored.push(input),
+        ...(state === "due"
+          ? {}
+          : {
+              "record.update": () => {
+                throw new ExtensionToolError("conflict", "Moved meanwhile", {});
+              },
+            }),
+      });
+      const run = await host.runAutomation("serviceDeleted", {
+        record: { object: SERVICE, id: "srv_1" },
+      });
+      expect(run.error).toBeNull();
+      expect(run.undeclared).toEqual([]);
+      expect(restored).toEqual([{ object: SERVICE, id: "srv_1" }]);
+      return rowOf(host, SERVICE, "srv_1").state;
+    };
+    expect(await kept("due")).toBe("notNeeded");
+    expect(await kept("booked")).toBe("booked");
   });
 
   it("a service says what is due in its own words, and nobody writes them by hand", () => {
@@ -1479,6 +1504,11 @@ describe("which site a typed address is", () => {
     expect(isSiteTyped("Unit 2, 4 Sample Rd", flat)).toBe(true);
     expect(isSiteTyped("Unit 3, 4 Sample Rd", flat)).toBe(false);
     expect(isSiteTyped("beach house", { ...flat, name: "Beach House" })).toBe(true);
+  });
+
+  it("does not take a site's name for its address where the two are different places", () => {
+    expect(isSiteTyped("12 Sample Rd", { ...house, name: "12 Sample Rd" })).toBe(false);
+    expect(isSiteTyped("Shop 3", { ...house, name: "Shop 3" })).toBe(true);
   });
 
   it("finds what an earlier try made, even from words with nothing to compare", () => {

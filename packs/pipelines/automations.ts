@@ -43,6 +43,9 @@ export interface SignalRecord extends RecordRef {
  * Moves the person's cards on for a signal they had. Returns the cards it moved. `why` is what
  * the card's history says happened; `record` is what it happened by. On a pipeline with a card
  * for each record only that record's card moves, never another of the same person's.
+ * `startsOver` is the signal's own word that each record is a matter of its own: a person's card
+ * already on the step that waits for it starts that step again, for the new record. `sameRecord` is
+ * its word that it is only about its own record: a card another of them brought stays.
  */
 export async function advance(
   ctx: ExtensionContext,
@@ -50,6 +53,7 @@ export async function advance(
   signal: string,
   why: string,
   record: SignalRecord | null = null,
+  { startsOver = false, sameRecord = false }: { startsOver?: boolean; sameRecord?: boolean } = {},
 ): Promise<string[]> {
   const heard = (await movesList(ctx)).filter((move) => move.signals.includes(signal));
   if (!heard.length) return [];
@@ -107,14 +111,30 @@ export async function advance(
         }
       } else {
         const at = steps.findIndex((s) => s.id === text(card?.values.step));
-        target = steps.find((s, i) => i > at && waits(s)) ?? null;
+        // The hot water service booked while the card is about the gutter clean: not this card's.
+        const anothers =
+          sameRecord &&
+          !byRecord &&
+          !!record &&
+          text(card.values.aboutObject) === record.object &&
+          text(card.values.aboutId) !== record.id;
+        target = anothers ? null : (steps.find((s, i) => i > at && waits(s)) ?? null);
+        // A gutter clean due while the card still waits on the hot water service.
+        const here = steps[at];
+        if (!target && startsOver && !byRecord && record && here && waits(here)) {
+          if (text(card?.values.aboutId) !== record.id) {
+            target = here;
+            restart = true;
+          }
+        }
       }
       const step = target ? byId.get(target.id) : null;
       if (!step) {
         // Already on the step that waits for it: a try that put the card there and failed before
         // its follow-ups were lined up is finished here. Lined up already, nothing happens.
         const here = steps.find((s) => s.id === text(card?.values.step));
-        return card && byRecord && waits(here) ? { id: card.id, moved: false } : null;
+        const forThis = byRecord || (!!record && text(card?.values.aboutId) === record.id);
+        return card && forThis && waits(here) ? { id: card.id, moved: false } : null;
       }
       return placeCard(ctx, {
         existing: card,
@@ -223,13 +243,18 @@ export const cardRemoved = defineAutomation({
   },
 });
 
-/** What a signal is called by the pack that declares it: what the card's history says. */
-async function signalWords(ctx: ExtensionContext, signal: string): Promise<string> {
-  const declared = await ctx.ops.call<{ items: { id: string; label: string }[] }>(
-    "journey.signals",
-    {},
-  );
-  return declared.items.find((s) => s.id === signal)?.label ?? "Moved by itself";
+interface Declared {
+  id: string;
+  /** What the card's history says, when the record has no words of its own. */
+  label: string;
+  startsOver?: boolean;
+  sameRecord?: boolean;
+}
+
+/** A signal as the pack that makes it declares it. */
+async function declaredSignal(ctx: ExtensionContext, signal: string): Promise<Declared | null> {
+  const { items } = await ctx.ops.call<{ items: Declared[] }>("journey.signals", {});
+  return items.find((s) => s.id === signal) ?? null;
 }
 
 export const signalled = defineAutomation({
@@ -259,8 +284,14 @@ export const signalled = defineAutomation({
       const waits = (await movesList(ctx)).some((move) => move.signals.includes(signal));
       if (!waits) return { moved: [] };
       // The record's own words where it has them ("Hot water service due"), else the signal's.
-      const why = text(event.signal?.words) ?? (await signalWords(ctx, signal));
-      return { moved: await advance(ctx, personId, signal, why, by ?? null) };
+      const declared = await declaredSignal(ctx, signal);
+      const why = text(event.signal?.words) ?? declared?.label ?? "Moved by itself";
+      return {
+        moved: await advance(ctx, personId, signal, why, by ?? null, {
+          startsOver: declared?.startsOver === true,
+          sameRecord: declared?.sameRecord === true,
+        }),
+      };
     });
   },
 });

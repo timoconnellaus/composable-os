@@ -549,7 +549,10 @@ export async function submitIntake(
     for (const field of target.fields) {
       const value = answered[field.name];
       if (field.type === "text" && typeof value === "string") {
-        answered[field.name] = (value.trim() || value).slice(0, TEXT_FIELD_MAX);
+        // Never half an emoji: the cut may fall inside one, and the record could not be stored.
+        answered[field.name] = (value.trim() || value)
+          .slice(0, TEXT_FIELD_MAX)
+          .replace(/[\ud800-\udbff]$/, "");
       }
     }
     // A record no answer names is named after its form ("Book a plumber"): an optional question

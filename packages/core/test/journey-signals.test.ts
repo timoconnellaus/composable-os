@@ -164,6 +164,11 @@ describe("the declaration", () => {
       declare({ a: { label: "A", object: "member", person: "person", says: field } });
     expect(says("title")).toEqual([]);
     expect(says("person")).toEqual(["journeySignals.a.says"]);
+    expect(
+      declare({
+        a: { label: "A", object: "member", person: "person", startsOver: true, sameRecord: true },
+      }),
+    ).toEqual([]);
     expect(says("nope")).toEqual(["journeySignals.a.says"]);
   });
 

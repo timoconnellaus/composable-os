@@ -875,7 +875,10 @@ Mark a signal `counted: true` when a business would count it ("visits in the las
 host also keeps a tally per Person per day; `leaves: [...]` names the states whose entry from it
 takes one off (`attended` unticked back to `booked`). `says` names a text field of the object that
 says what happened in the record's own words ("Hot water service due"), shown on a card's history
-in place of the label. `day` names the date it is about, a date or
+in place of the label. `startsOver: true` says each record is a matter of its own (a gutter clean
+due after a hot water service): a person's card already on the step that waits for it starts that
+step again, with its follow-ups. `sameRecord: true` says it is only about its own record (that
+service booked): a card another record of the object brought is not moved. `day` names the date it is about, a date or
 datetime of the object or `relation.field` one hop on (`class.startsAt`): the tally counts on that
 day, not the day it was written; left out, the write's clock.
 A quote and an invoice are the host's, and so are their signals: `quote.sent`, `quote.accepted`,
@@ -893,7 +896,8 @@ the object's customer field, and `parties` the party roles who may also be sent 
 A staff member writes the blank in a text as its label in braces (`{day of the visit}`); a screen
 that opens the chat from a record passes `about` to the `PersonTexts` block, and the host fills
 it. A pipeline step's follow-up may hold the blanks of the record whose signal brings cards to that
-step. Never build a message's words in a tool or a block. A runtime extension declaring
+step. `over` names the states in which nothing more is sent by itself about a record (a service
+marked not needed). Never build a message's words in a tool or a block. A runtime extension declaring
 `messageBlanks` is refused.
 
 ### Measures (shipped packs only)

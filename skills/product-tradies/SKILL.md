@@ -91,7 +91,8 @@ customer's record is made from one. What the form must ask is under "For the pro
 
 Service reminders (same step): a type of work with months in Due again after comes due that long
 after its job is paid. Jobs records it (`jobs.service`), and the Past customers board, one card for
-each customer, moves the card to Service due and texts only those who said yes to marketing. What
+each customer, moves the card to Service due and texts only those who said yes to marketing. Each service that comes due sends its own reminder, though the card is on
+Service due already; a customer has at most one noted a week, and one marked Not needed sends none. What
 the setup must hold is under "For the product definition" in stage 104.
 
 Texts (stage 98, ADR 1320; the design agreed by the owner on 2026-12-22 as HTML mock-ups,
