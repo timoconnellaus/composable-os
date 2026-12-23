@@ -84,6 +84,17 @@ function group(records: readonly HostRecord[], field: string) {
   return by;
 }
 
+/** The staff accounts that hold each of `placeIds`, by place id. */
+export async function holdersOf(ctx: ExtensionContext, placeIds: readonly string[]) {
+  const by = new Map<string, string[]>();
+  for (const holder of placeIds.length ? await among(ctx, HOLDER, "place", placeIds) : []) {
+    const place = idOf(holder.values.place) ?? "";
+    const staff = idOf(holder.values.staff);
+    if (staff && !by.get(place)?.includes(staff)) by.set(place, [...(by.get(place) ?? []), staff]);
+  }
+  return by;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Minimums
 
@@ -305,14 +316,14 @@ async function describe(
   if (!transfers.length) return [];
   const ids = transfers.map((t) => t.id);
   const placeIds = transfers.flatMap((t) => [idOf(t.values.from) ?? "", idOf(t.values.to) ?? ""]);
-  const [lines, arrivals, places, holders] = await Promise.all([
+  const [lines, arrivals, places, holding] = await Promise.all([
     linesOf(ctx, transfers),
     endedOf(
       ctx,
       transfers.filter((t) => t.values.state === "sent").map((t) => t.id),
     ),
     byIds(ctx, PLACE, placeIds),
-    among(ctx, HOLDER, "place", placeIds),
+    holdersOf(ctx, placeIds),
   ]);
   const arrived = group(
     arrivals.size
@@ -339,10 +350,6 @@ async function describe(
       held.set(place, await levelsAt(ctx, place, wanted));
     }
   }
-  const holding = group(holders, "place");
-  const staffAt = (place: string) => [
-    ...new Set((holding.get(place) ?? []).flatMap((h) => idOf(h.values.staff) ?? [])),
-  ];
   return transfers.map((t) => {
     const v = t.values;
     const from = idOf(v.from) ?? "";
@@ -392,8 +399,8 @@ async function describe(
       sentAt: text(v.sentAt),
       endedByName: arrival ? text(arrival.values.byName) : text(v.cancelledByName),
       endedAt: arrival ? text(arrival.values.at) : text(v.cancelledAt),
-      sendBy: staffAt(from),
-      receiveBy: staffAt(to),
+      sendBy: holding.get(from) ?? [],
+      receiveBy: holding.get(to) ?? [],
       lines: own.sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "")),
     };
   });

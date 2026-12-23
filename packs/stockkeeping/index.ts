@@ -686,7 +686,15 @@ export default defineExtension({
       export: "Stock",
       width: "standard",
       place: { key: "stock", order: 5 },
-      opens: ["stockList"],
+      opens: ["stockList", "askTransfer"],
+    },
+    transfers: {
+      label: "Transfers",
+      block: "stockkeeping-transfers",
+      export: "Transfers",
+      width: "standard",
+      place: { key: "stock", order: 20 },
+      opens: ["transfers", "sendTransfer"],
     },
     stocktakes: {
       label: "Stocktakes",

@@ -117,6 +117,7 @@
         "packs/jobs/blocks/jobs-work-orders/**",
         "packs/stockkeeping/blocks/stockkeeping-stock/**",
         "packs/stockkeeping/blocks/stockkeeping-stocktakes/**",
+        "packs/stockkeeping/blocks/stockkeeping-transfers/**",
         "apps/screens/waiting/**",
         "blocks/test/form-fields.dom.test.tsx",
         "blocks/test/address-field.dom.test.tsx",

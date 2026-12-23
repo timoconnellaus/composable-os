@@ -52,7 +52,7 @@ import {
   USE,
   USED,
 } from "./host.ts";
-import { minimumsOf, movingOf } from "./transfers.ts";
+import { holdersOf, minimumsOf, movingOf } from "./transfers.ts";
 
 export {
   COUNT,
@@ -458,7 +458,13 @@ export const stockList = defineTool({
     "whose name contains it. The numbers held are the host's, from the stock ledger. Read-only.",
   input: z.object({ search: z.string().trim().min(2).max(80).optional() }),
   output: z.object({
-    places: z.array(z.object({ id: z.string(), name: z.string().nullable() })),
+    places: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string().nullable(),
+        holders: z.array(z.string()).describe("The staff accounts that hold the place"),
+      }),
+    ),
     parts: z.array(
       z.object({
         partId: z.string(),
@@ -507,13 +513,17 @@ export const stockList = defineTool({
       .slice(0, STOCK_LIST_PLACES)
       .map((p) => ({ id: p.id, name: text(p.values.name) }))
       .sort(byName);
-    const [levels, minimums, moving] = await Promise.all([
+    const [levels, minimums, moving, holding] = await Promise.all([
       Promise.all(sorted.map((place) => levelsAt(ctx, place.id))),
       minimumsOf(ctx),
       movingOf(ctx),
+      holdersOf(
+        ctx,
+        sorted.map((place) => place.id),
+      ),
     ]);
     return {
-      places: sorted,
+      places: sorted.map((place) => ({ ...place, holders: holding.get(place.id) ?? [] })),
       parts: found
         .slice(0, STOCK_LIST_MAX)
         .map((part) => {
