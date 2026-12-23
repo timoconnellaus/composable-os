@@ -65,6 +65,23 @@ html,body{margin:0;background:var(--background);font-family:"Inter Variable",Int
 .shot svg{width:44px;height:44px}
 .shot i{position:absolute;left:6px;bottom:4px;font-style:normal;font-size:11px;font-weight:600}
 .empty{padding:28px 12px;text-align:center;color:var(--muted-foreground)}
+.addr-row{display:flex;align-items:flex-start;gap:12px}
+.addr-row .h1{flex:1;min-width:0}
+.mapbtn{flex:none;width:48px;height:48px;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--foreground);display:grid;place-items:center;cursor:pointer}
+.mapbtn svg{width:24px;height:24px}
+.btn.small{height:44px;width:auto;padding:0 16px;display:inline-flex;align-items:center;gap:8px;align-self:flex-start}
+.btn.small svg{width:18px;height:18px}
+.vcard{display:flex;flex-direction:column}
+.vcard .btn.small{margin:0 12px 14px}
+.mapsapp{position:absolute;inset:0;z-index:8;background:#d7d9dc;color:#1c1d1f;display:flex;flex-direction:column}
+.mapsapp .bar{background:#f4f4f5;padding:10px 14px;font-weight:600;font-size:13px}
+.mapsapp .bar button{background:none;border:0;font:inherit;font-weight:600;color:#1c1d1f;cursor:pointer;padding:0}
+.mapsapp .mid{flex:1;display:grid;place-items:center;font-size:13px;color:#5b5d61;font-weight:600}
+.mapsapp .dest{background:#f4f4f5;padding:16px;display:flex;flex-direction:column;gap:4px}
+.mapsapp .dest b{font-size:18px;line-height:24px}
+.days,.times{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:inherit;font-weight:600;height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--border);background:var(--background);color:var(--foreground);cursor:pointer}
+.chip.on{background:var(--foreground);color:var(--background);border-color:var(--foreground)}
 .signin{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:24px 20px}
 .link{background:none;border:0;font:inherit;font-weight:600;text-decoration:underline;color:var(--foreground);cursor:pointer;padding:0;align-self:flex-start}
 </style>
@@ -78,16 +95,19 @@ const I = {
   day:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
   van:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 7h11v9H2zM13 10h5l3 3v3h-8z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>',
   account:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>',
+  dir:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
   photo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="9" r="1"/><path d="M10 14v3M14 14v3"/></svg>',
 };
 
 const VISITS = [
-  { id:1, time:"7:30 am", addr:"12 Example Street, Tarrow Bend", what:"Two power points in the garage", who:"Mira Tannock", phone:"0491 570 156",
+  { id:1, day:"Tue 3 Mar", start:450, len:60, time:"7:30 am", addr:"12 Example Street, Tarrow Bend", what:"Two power points in the garage", who:"Mira Tannock", phone:"0491 570 156",
     crew:"Sam Okafor", notes:"The switchboard is in the garage, behind the shelving. Park on the street.", state:"booked", parts:[], photos:[] },
-  { id:2, time:"10:00 am", addr:"4 Sample Road, Fig Hollow", what:"Safety check before sale", who:"Oskar Lind", phone:"0491 570 157",
+  { id:2, day:"Tue 3 Mar", start:600, len:60, time:"10:00 am", addr:"4 Sample Road, Fig Hollow", what:"Safety check before sale", who:"Oskar Lind", phone:"0491 570 157",
     crew:"Sam Okafor", notes:"The agent has the key. Ring Oskar when you are 10 minutes away.", state:"booked", parts:[], photos:[] },
-  { id:3, time:"1:00 pm", addr:"88 Placeholder Parade, Tarrow Bend", what:"Lights out in the stairwell", who:"Pell Quarrie", phone:"0491 570 158",
-    crew:"Sam Okafor, Dale Nguyen", notes:"Bring the tall ladder. Units 1 to 6 share the stairwell.", state:"booked", parts:[], photos:[] },
+  { id:3, day:"Tue 3 Mar", start:780, len:90, time:"1:00 pm", addr:"Unit 4, 88 Placeholder Parade, Tarrow Bend", map:"88 Placeholder Parade, Tarrow Bend", what:"Lights out in the stairwell", who:"Pell Quarrie", phone:"0491 570 158",
+    crew:"Sam Okafor, Dale Nguyen", access:"Unit 4 is up the back stairs. Press 4 at the gate.", notes:"Bring the tall ladder. Units 1 to 6 share the stairwell.", state:"booked", parts:[], photos:[] },
+  { id:4, day:"Tue 3 Mar", start:930, len:60, time:"3:30 pm", addr:"Lot 14, Wattle Rise estate", map:null, what:"Temporary power for a new build", who:"Ines Varga", phone:"0491 570 159",
+    crew:"Sam Okafor", access:"Off the end of Sample Road, Fig Hollow. Third lot on the left after the site office.", notes:"The builder's pole is at the front of the lot.", state:"booked", parts:[], photos:[] },
 ];
 const VAN = [
   { name:"Double power point 10 A", n:12 },
@@ -99,13 +119,49 @@ const VAN = [
   { name:"LED downlight 9 W", n:15 },
   { name:"Smoke alarm 240 V", n:3 },
 ];
-const NEW_TIMES = ["Wed 4 Mar, 9:00 am","Wed 4 Mar, 1:00 pm","Thu 5 Mar, 9:00 am"];
-const times = x => [`Tue 3 Mar, ${x.time}`, ...NEW_TIMES];
+// Moving a visit. The times offered are worked out here as the host would: everyone on the crew
+// free, inside usual hours (7:00 am to 5:00 pm, Monday to Friday), nobody away, and 30 minutes
+// clear either side of a visit at another site.
+const DAYS = [["Tue 3 Mar","Tuesday 3 March"],["Wed 4 Mar","Wednesday 4 March"],["Thu 5 Mar","Thursday 5 March"],["Fri 6 Mar","Friday 6 March"],["Mon 9 Mar","Monday 9 March"]];
+const OTHER = [
+  { day:"Tue 3 Mar", who:["Dale Nguyen"], start:480, len:90, addr:"5 Demo Court, Tarrow Bend" },
+  { day:"Wed 4 Mar", who:["Sam Okafor"], start:540, len:60, addr:"22 Mock Avenue, Fig Hollow" },
+  { day:"Wed 4 Mar", who:["Dale Nguyen"], start:750, len:90, addr:"5 Demo Court, Tarrow Bend" },
+];
+const AWAY = [{ who:"Dale Nguyen", day:"Thu 5 Mar" }];
+const OPEN = 420, CLOSE = 1020, GAP = 30;
+const clock = m => `${((Math.floor(m / 60) + 11) % 12) + 1}:${String(m % 60).padStart(2, "0")}`;
+const ampm = m => (m < 720 ? "am" : "pm");
+const at = m => `${clock(m)} ${ampm(m)}`;
+const span = (a, b) => (ampm(a) === ampm(b) ? `${clock(a)} to ${at(b)}` : `${at(a)} to ${at(b)}`);
+const crewOf = x => x.crew.split(", ");
+const first = names => names.map(n => n.split(" ")[0]).join(" and ");
+const length = m => (m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`);
+function others(x, day){
+  const mine = crewOf(x);
+  return [...VISITS.filter(y => y !== x && y.state !== "moved").map(y => ({ day:y.day, who:crewOf(y), start:y.start, len:y.len, addr:y.addr })), ...OTHER]
+    .filter(b => b.day === day && b.who.some(w => mine.includes(w)))
+    .map(b => ({ ...b, who:b.who.filter(w => mine.includes(w)) }))
+    .sort((a, b) => a.start - b.start);
+}
+function timesOn(x, day){
+  if (AWAY.some(a => a.day === day && crewOf(x).includes(a.who))) return [];
+  const busy = others(x, day), out = [];
+  for (let t = OPEN; t + x.len <= CLOSE; t += 30) {
+    if (day === x.day && t === x.start) continue;
+    const ok = busy.every(b => { const gap = b.addr === x.addr ? 0 : GAP; return t >= b.start + b.len + gap || t + x.len <= b.start - gap; });
+    if (ok) out.push(t);
+  }
+  return out;
+}
+const nextDayWith = (x, day) => DAYS.slice(DAYS.findIndex(d => d[0] === day) + 1).find(d => timesOn(x, d[0]).length);
 const S = { view:"signin", sent:false, email:"", emailMsg:"", codeMsg:"", tab:"day", visit:null, sheet:null, pick:null, qty:1,
-  toast:null, newTime:"", reason:"", moveMsg:"", refused:false, counting:false, counts:{}, countPart:null, moved:null, clock:["7:12 am","7:31 am","8:40 am"] };
+  maps:null, mapsFor:null, ask:null, toast:null, moveDay:"Tue 3 Mar", moveAt:null, reason:"", moveMsg:"", taken:false, justTaken:false, counting:false, counts:{}, countPart:null, moved:null, clock:["7:12 am","7:31 am","8:40 am"] };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const v = () => VISITS.find(x => x.id === S.visit);
-const today = () => VISITS.filter(x => x.state !== "moved");
+const today = () => VISITS.filter(x => x.state !== "moved" && x.day === "Tue 3 Mar").sort((a, b) => a.start - b.start);
+const mapAddr = x => x.map === null ? null : (x.map || x.addr);
+const next = () => today().find(x => x.state !== "done");
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 function signin(){
@@ -139,12 +195,12 @@ function day(){
   return `<div class="scroll">
     <div><div class="over">Tuesday 3 March</div><h1 class="h1">${head}</h1></div>
     <div class="card rows" data-name="today's visits">
-      ${list.map(x => `<button class="visit ${x.state === "done" ? "done" : ""}" data-a="open" data-id="${x.id}" data-name="visit ${x.id}">
+      ${list.map(x => `<div class="vcard"><button class="visit ${x.state === "done" ? "done" : ""}" data-a="open" data-id="${x.id}" data-name="visit ${x.id}">
         <span class="time">${x.time}</span>
         <span class="addr">${x.addr}</span>
         <span class="muted">${x.what} · ${x.who}</span>
         ${stateLine(x)}
-      </button>`).join("")}
+      </button></div>`).join("")}
     </div>
     ${S.moved ? `<div class="muted">${S.moved}</div>` : ""}
   </div>${tabs()}`;
@@ -158,10 +214,12 @@ function visit(){
     <button class="back" data-a="tab" data-tab="day" data-name="back to my day">${I.back}My day</button>
     <div style="display:flex;flex-direction:column;gap:6px">
       <div class="over">Visit ${n} of ${today().length} · ${x.time}</div>
-      <h1 class="h1">${x.addr}</h1>
+      <div class="addr-row"><h1 class="h1">${x.addr}</h1>${mapAddr(x) && (x.state === "on_the_way" || x.state === "on_site") ? `<button class="mapbtn" data-a="directions" data-id="${x.id}" aria-label="Open directions in maps" data-name="open directions in maps">${I.dir}</button>` : ""}</div>
       <div>${x.what}</div>
       ${stateLine(x)}
     </div>
+    ${mapAddr(x) ? "" : `<div class="warn" data-name="no address">No street address for this site yet, so there are no directions.</div>`}
+    ${x.access ? `<div class="note" data-name="getting in"><div class="over">Getting in</div>${x.access}</div>` : ""}
     <div class="card rows" data-name="visit details">
       <div class="kv"><span>Customer</span><b>${x.who}</b></div>
       <div class="kv"><span>Phone</span><a href="tel:${x.phone.replace(/ /g,"")}" data-name="call the customer">${x.phone}</a></div>
@@ -239,8 +297,35 @@ function account(){
       <div class="kv"><span>Email</span><b>${esc(S.email || "sam@example.com")}</b></div>
       <div class="kv"><span>Business</span><b>Kestrel Electrical</b></div>
     </div>
+    ${S.android ? "" : `<div class="card rows">
+      <button class="row" data-a="choose-maps" data-name="directions open in row"><span class="grow t">Directions open in</span><span>${S.maps || "Not chosen yet"}</span>${I.chev}</button>
+    </div>`}
     <button class="btn quiet" data-a="signout" data-name="sign out button">Sign out</button>
   </div>${tabs()}`;
+}
+
+function move(){
+  const x = v(), day = S.moveDay, long = DAYS.find(d => d[0] === day)[1];
+  const busy = others(x, day), free = timesOn(x, day), next = nextDayWith(x, day), who = first(crewOf(x));
+  return `<div class="scroll">
+    <button class="back" data-a="go" data-view="visit" data-name="back to the visit">${I.back}${x.addr.split(",").slice(0, x.map ? 2 : 1).join(",")}</button>
+    <div><h1 class="h1">Move visit</h1><div class="muted">${x.what} · ${length(x.len)} · booked ${x.day}, ${at(x.start)}</div></div>
+    <div class="days" role="radiogroup" aria-label="Day" data-name="day">${DAYS.map(d => `<button class="chip ${d[0] === day ? "on" : ""}" role="radio" aria-checked="${d[0] === day}" data-a="move-day" data-day="${d[0]}" data-name="${d[0]}">${d[0].replace(" Mar", "")}</button>`).join("")}</div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <h2 class="h2">${long}</h2>
+      ${busy.length ? `<div class="card rows" data-name="other visits that day">${busy.map(b => `<div class="row" style="cursor:default;padding:10px 12px"><span class="grow"><span class="t">${span(b.start, b.start + b.len)}</span><div class="muted">${first(b.who)} · ${b.addr.split(", ").pop()}</div></span></div>`).join("")}</div>`
+        : `<div class="muted">No other visits for ${who}.</div>`}
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <h2 class="h2">Times that work</h2>
+      ${S.justTaken ? `<div class="warn" role="alert" data-name="time just taken">Someone else just booked that time. Choose another.</div>` : ""}
+      ${free.length ? `<div class="times" role="radiogroup" aria-label="Times that work" data-name="times that work">${free.map(t => `<button class="chip ${S.moveAt === t ? "on" : ""}" role="radio" aria-checked="${S.moveAt === t}" data-a="move-at" data-t="${t}" data-name="${at(t)}">${at(t)}</button>`).join("")}</div>`
+        : `<div class="warn" data-name="no time works">No time works on ${long}.</div>${next ? `<button class="btn quiet" data-a="move-day" data-day="${next[0]}" data-name="go to the next day with a time">Go to ${next[1]}</button>` : ""}`}
+      ${S.moveMsg ? `<div class="field"><div class="msg">${S.moveMsg}</div></div>` : ""}
+    </div>
+    <div class="field"><label for="reason">Reason (optional)</label><input id="reason" value="${esc(S.reason)}" data-name="reason field"></div>
+    <div class="note" data-name="ring the customer">${x.who} won't get a text about this. Ring first: <a href="tel:${x.phone.replace(/ /g, "")}" style="color:inherit;font-weight:600">${x.phone}</a></div>
+  </div><div class="foot"><button class="btn" data-a="moved" data-name="move visit button">Move visit</button></div>${tabs()}`;
 }
 
 function tabs(){
@@ -261,19 +346,18 @@ function sheet(){
   }
   if (S.sheet === "finish") {
     body = `<div class="top"><h2 class="h2">Finish visit</h2><button class="x" data-a="close" data-name="cancel">Cancel</button></div>
-      <div class="muted">${x.addr} · ${plural(x.parts.length,"part","parts")}, ${plural(x.photos.length,"photo","photos")}</div>
+      <div class="muted">${x.addr.split(",")[0]} · ${plural(x.parts.length,"part","parts")}, ${plural(x.photos.length,"photo","photos")}</div>
       <div class="field"><label for="done">What was done (optional)</label><textarea id="done" data-name="what was done field"></textarea></div>
       <button class="btn" data-a="finished" data-name="finish visit button">Finish visit</button>`;
   }
-  if (S.sheet === "move") {
-    body = `<div class="top"><h2 class="h2">Move visit</h2><button class="x" data-a="close" data-name="cancel">Cancel</button></div>
-      <div><div style="font-weight:600">${x.addr}</div><div class="muted">${x.what}</div><div class="muted">Booked for Tue 3 Mar, ${x.time}</div></div>
-      ${S.refused ? `<div class="warn" role="alert" data-name="why the move was refused">Dale Nguyen has another visit then: Wed 4 Mar, 12:30 pm to 2:00 pm.</div>` : ""}
-      <div class="field"><label for="newtime">New time</label>
-        <select id="newtime" data-name="new time field">${times(x).map(t => `<option ${t === S.newTime ? "selected" : ""}>${t}</option>`).join("")}</select>
-        ${S.moveMsg ? `<div class="msg">${S.moveMsg}</div>` : ""}</div>
-      <div class="field"><label for="reason">Reason (optional)</label><input id="reason" value="${esc(S.reason)}" data-name="reason field"></div>
-      <button class="btn" data-a="moved" data-name="move visit button">Move visit</button>`;
+  if (S.sheet === "maps") {
+    const to = S.ask && S.ask.id ? mapAddr(VISITS.find(y => y.id === S.ask.id)) : null;
+    body = `<div class="top"><h2 class="h2">Open directions in</h2><button class="x" data-a="close" data-name="cancel">Cancel</button></div>
+      ${to ? `<div class="muted">${to}</div>` : ""}
+      <div class="card rows" data-name="maps apps">
+        ${["Google Maps","Apple Maps"].map(m => `<button class="row" data-a="maps" data-m="${m}" data-name="${m}"><span class="grow t">${m}</span>${S.maps === m ? `<span class="muted">Chosen</span>` : ""}${I.chev}</button>`).join("")}
+      </div>
+      ${to ? `<div class="muted">You can change this in Account.</div>` : ""}`;
   }
   if (S.sheet === "count") {
     const p = VAN[S.countPart];
@@ -286,9 +370,15 @@ function sheet(){
 }
 
 function render(){
-  const views = { signin, day, visit, parts, addpart, photos, stock, account };
+  const views = { signin, day, visit, parts, addpart, photos, stock, account, move };
   const toast = S.toast ? `<div class="toast" role="status" data-name="notice">${S.toast.text}${S.toast.undo ? `<button data-a="undo" data-name="undo">Undo</button>` : ""}</div>` : "";
-  document.getElementById("app").innerHTML = views[S.view]() + sheet() + toast;
+  const y = S.mapsFor && VISITS.find(z => z.id === S.mapsFor);
+  const maps = y ? `<div class="mapsapp" data-name="the maps app, a stand-in">
+      <div class="bar"><button data-a="maps-back" data-name="back to the app">‹ Kestrel Electrical</button></div>
+      <div class="mid">${S.android ? "The phone's maps app" : S.maps}</div>
+      <div class="dest"><span>Directions to</span><b>${mapAddr(y)}</b></div>
+    </div>` : "";
+  document.getElementById("app").innerHTML = views[S.view]() + sheet() + toast + maps;
 }
 
 const val = id => (document.getElementById(id)?.value ?? "").trim();
@@ -301,6 +391,10 @@ const A = {
   open(el){ S.visit = +el.dataset.id; S.view = "visit"; },
   go(el){ S.view = el.dataset.view; },
   drive(){ v().state = "on_the_way"; },
+  directions(el){ const id = +el.dataset.id; if (!S.maps && !S.android) { S.ask = { id }; S.sheet = "maps"; return; } S.mapsFor = id; },
+  "choose-maps"(){ S.ask = null; S.sheet = "maps"; },
+  maps(el){ S.maps = el.dataset.m; S.sheet = null; const a = S.ask; S.ask = null; if (a) A.directions({ dataset:{ id:a.id } }); },
+  "maps-back"(){ S.mapsFor = null; },
   start(){ const x = v(); x.state = "on_site"; x.started = ["7:42 am","10:04 am","1:02 pm"][x.id - 1]; },
   finish(){ S.sheet = "finish"; },
   finished(){ const x = v(); x.done = val("done"); x.state = "done"; x.finished = ["8:36 am","11:10 am","2:20 pm"][x.id - 1]; S.sheet = null; S.view = "day"; },
@@ -310,13 +404,17 @@ const A = {
   use(){ const p = VAN[S.pick], x = v(); x.parts.push({ name:p.name, n:S.qty, i:S.pick }); p.n -= S.qty; S.sheet = null; S.view = "parts";
     S.toast = { text:`${S.qty} ${p.name} used from Van 1`, undo:() => { x.parts.pop(); p.n += x._q; } }; x._q = S.qty; },
   shoot(){ const x = v(); x.photos.push(["7:48 am","7:55 am","8:21 am","8:30 am","8:33 am"][x.photos.length % 5]); },
-  move(){ S.sheet = "move"; S.newTime = times(v())[0]; S.reason = ""; S.moveMsg = ""; S.refused = false; },
-  moved(){ S.newTime = val("newtime"); S.reason = val("reason"); S.moveMsg = ""; S.refused = false;
-    const x = v(), when = S.newTime;
-    if (when === times(x)[0]) { S.moveMsg = "Choose a new time"; return; }
-    if (when === NEW_TIMES[1] && x.crew.includes("Dale")) { S.refused = true; return; }
-    x.state = "moved"; S.moved = `${x.what} moved to ${when}`; S.sheet = null; S.view = "day";
-    S.toast = { text:`Visit moved to ${when}`, undo:() => { x.state = "booked"; S.moved = null; } }; },
+  move(){ const x = v(); S.view = "move"; S.moveDay = x.day; S.moveAt = null; S.reason = ""; S.moveMsg = ""; S.justTaken = false; },
+  "move-day"(el){ S.reason = val("reason"); S.moveDay = el.dataset.day; S.moveAt = null; S.moveMsg = ""; S.justTaken = false; },
+  "move-at"(el){ S.reason = val("reason"); S.moveAt = +el.dataset.t; S.moveMsg = ""; },
+  moved(){ S.reason = val("reason"); S.moveMsg = ""; S.justTaken = false;
+    const x = v(), t = S.moveAt, day = S.moveDay;
+    if (t === null) { S.moveMsg = "Choose a time"; return; }
+    if (S.taken) { S.taken = false; S.justTaken = true; S.moveAt = null; OTHER.push({ day, who:[crewOf(x)[0]], start:t, len:x.len, addr:"9 Stand-in Street, Fig Hollow" }); return; }
+    const was = { day:x.day, start:x.start, time:x.time };
+    x.day = day; x.start = t; x.time = at(t); S.view = "day";
+    S.moved = day === "Tue 3 Mar" ? null : `${x.what} moved to ${day}, ${at(t)}`;
+    S.toast = { text:`Visit moved to ${day}, ${at(t)}`, undo:() => { Object.assign(x, was); S.moved = null; } }; },
   "count-open"(){ S.counting = true; },
   "count-back"(){ S.counting = false; },
   count(el){ S.countPart = +el.dataset.i; S.countMsg = ""; S.sheet = "count"; },
@@ -332,6 +430,10 @@ document.getElementById("app").addEventListener("click", e => {
   A[a](el);
   render();
 });
+// The drawing is an iPhone until "a" is pressed: an Android phone opens its own maps app and is never asked.
+// "b": someone else books the chosen time first, so the host refuses the save once.
+document.addEventListener("keydown", e => { if (e.key === "b" && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) S.taken = true; });
+document.addEventListener("keydown", e => { if (e.key === "a" && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { S.android = true; render(); } });
 render();
 </script>
 </body>

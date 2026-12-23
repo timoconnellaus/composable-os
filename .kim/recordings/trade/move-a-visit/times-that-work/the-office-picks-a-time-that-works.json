@@ -1,0 +1,33 @@
+{
+  "name": "The office picks a time that works",
+  "description": "The office picks Wednesday, sees Sam and Dale's other visits and moves the visit to a time that works for both.",
+  "steps": [
+    {
+      "wait": 1200
+    },
+    {
+      "click": "css:[data-name='Wed 4 Mar']",
+      "pause": 2500
+    },
+    {
+      "click": "css:[data-name='2:30 pm']",
+      "pause": 1200
+    },
+    {
+      "click": "css:[data-name='move visit button']",
+      "pause": 2800
+    }
+  ],
+  "video": {
+    "seconds": 13.1,
+    "w": 598,
+    "h": 1080,
+    "recordedAt": "2026-12-23T04:59:11.963Z",
+    "flow": "013a6d6dbc4b788275586be65cd6673d54a4c4e1074166f507e1bd0812466744",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/move-a-visit/times-that-work.html": "563dfc0984dab9696043677b50eff03605e82050627eaa90abad7f005cee40c0"
+    }
+  }
+}

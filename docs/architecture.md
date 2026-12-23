@@ -2414,7 +2414,10 @@ offer cut-off, the uncovered window; 60 minutes and 14 days otherwise). The oper
 tool's verified caller (`ctx.extension.tool.calledBy`, never the input or the extension's own
 account). `staffing.week` is the roster read across every staffed object: times, kinds, places,
 who is on each and its open offer, and for a rosterer its warnings; never a booking, a place count
-or a Person. A leave note reaches only a person, never an assistant or the audit log. Where a pack
+or a Person. `staffing.fit` (tool-only, [ADR 1780](adr/1780-times-a-crew-can-all-make.md)) answers,
+for some accounts or the people on a record's following shifts, their shifts in a window and
+whether everyone is working at each candidate time; the reasons go only to a person who rosters,
+and a role limited to its own records asks only by a record it reaches. A leave note reaches only a person, never an assistant or the audit log. Where a pack
 declares who rosters, a caller's write of who works a shift (a shift's person, a pattern's person,
 a coach profile's account), by any path, is a rosterer's (`assertRosterWrite`); an AI's such change
 (a restore from the Trash or of a version included), or its call of a restricted tool, is approved
