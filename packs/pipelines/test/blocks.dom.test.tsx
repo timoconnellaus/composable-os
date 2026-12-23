@@ -5,9 +5,19 @@
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { PipelinesBoard } from "../blocks/pipelines-board/board.tsx";
+import { CardSheet } from "../blocks/pipelines-board/card-sheet.tsx";
 import { EnquirySheet } from "../blocks/pipelines-board/enquiry-sheet.tsx";
+import { FollowUpsLog } from "../blocks/pipelines-setup/follow-ups-log.tsx";
+import { draftOf, PipelineEdit, templateDraft } from "../blocks/pipelines-setup/pipeline-edit.tsx";
 import { Sources } from "../blocks/pipelines-setup/sources.tsx";
-import { PIPELINES_WORDS, type PipelinesHooks } from "../client/index.ts";
+import {
+  type BoardCard,
+  type FollowUpPlan,
+  PIPELINES_WORDS,
+  type PipelinesHooks,
+  pipelinesWords,
+} from "../client/index.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -139,5 +149,335 @@ describe("adding an enquiry", () => {
     // The source is still missing, so nothing is added yet.
     await press(button("Add to New"));
     expect(add).not.toHaveBeenCalled();
+  });
+});
+
+/** A trade's own words over the pack's, as its product gives them. */
+const TRADE = pipelinesWords({
+  "pipelines.person": "customer",
+  "pipelines.people": "customers",
+  "pipelines.offers": "marketing",
+  "pipelines.yes": "Yes",
+  "pipelines.no": "No",
+});
+
+const QUOTES = {
+  id: "pip_quotes",
+  name: "Quotes",
+  newCardsGoTo: null,
+  oneCardFor: "record" as const,
+  steps: [
+    { id: "stp_sent", name: "Quote sent", type: "open", position: 1, movesOn: null, quietDays: 3 },
+    { id: "stp_up", name: "Followed up", type: "open", position: 2, movesOn: null, quietDays: 5 },
+    {
+      id: "stp_ask",
+      name: "Wants changes",
+      type: "open",
+      position: 3,
+      movesOn: null,
+      quietDays: 0,
+    },
+    { id: "stp_yes", name: "Accepted", type: "won", position: 101, movesOn: null, quietDays: 0 },
+    { id: "stp_no", name: "Declined", type: "lost", position: 102, movesOn: null, quietDays: 0 },
+  ] as const,
+};
+const PIPELINE = { ...QUOTES, steps: QUOTES.steps.map((s) => ({ ...s })) };
+
+const CARD: BoardCard = {
+  id: "crd_1",
+  person: {
+    id: "per_1",
+    name: "Ruby Chen",
+    firstName: "Ruby",
+    mobile: "0400 000 000",
+    email: null,
+    instagram: null,
+  },
+  pipelineId: "pip_quotes",
+  stepId: "stp_sent",
+  status: "open",
+  ownerId: null,
+  sourceId: null,
+  source: null,
+  note: null,
+  stepSince: "2026-03-01T09:00:00.000Z",
+  movedBy: "itself",
+  movedWhy: "Quote sent",
+  lastContactAt: null,
+  group: "pipelines.card:crd_1:1",
+  createdAt: "2026-03-01T09:00:00.000Z",
+  next: null,
+  replied: false,
+  quietDays: null,
+  about: { object: "quote", id: "quo_1" },
+};
+const BRIEF = {
+  object: "quote",
+  id: "quo_1",
+  label: "Quote",
+  title: null,
+  state: { value: "sent", label: "Sent" },
+  total: 89000,
+  currency: "AUD",
+  tax: "GST",
+  sentAt: "2026-03-01T09:00:00.000Z",
+  acceptedAt: null,
+  validUntil: "2026-03-15",
+  dueOn: null,
+  about: {
+    object: "jobs.job",
+    id: "job_1",
+    label: "Job",
+    title: "Replace hot water system",
+    state: { value: "s1", label: "Quote sent" },
+  },
+};
+
+describe("a board with a card for each quote", () => {
+  const board = {
+    useBoard: () =>
+      answered({
+        pipelines: [{ id: "pip_quotes", name: "Quotes" }],
+        pipeline: PIPELINE,
+        cards: [CARD],
+        more: false,
+        now: "2026-03-03T09:00:00.000Z",
+      }),
+    useStaff: () => answered({ items: [] }),
+    useMoveCard: () => sending(async () => ({})),
+    useRecordBriefs: (records: unknown[]) => answered({ items: records.length ? [BRIEF] : [] }),
+  } as unknown as PipelinesHooks;
+
+  it("says what the job is and what the quote comes to, and adds no card by hand", async () => {
+    await mount(<PipelinesBoard pipelines={board} texts={{} as never} />);
+    expect(said()).toContain("Replace hot water system");
+    expect(said()).toContain("$890.00 · 2 days");
+    expect(button("New enquiry")).toBeUndefined();
+  });
+
+  it("opens the job from the card", async () => {
+    const card = {
+      ...board,
+      useCard: () =>
+        answered({ card: CARD, pipeline: "Quotes", steps: PIPELINE.steps, history: [] }),
+      useFollowUps: () => answered({ items: [], more: false }),
+      useOffers: () => answered({ items: [] }),
+      useUpdateCard: () => sending(async () => ({})),
+      useLogContact: () => sending(async () => ({})),
+      useSkipFollowUp: () => sending(async () => ({})),
+      useStopFollowUps: () => sending(async () => ({})),
+      useSendFollowUp: () => sending(async () => ({})),
+      useRecordOffers: () => sending(async () => ({})),
+    } as unknown as PipelinesHooks;
+    await mount(
+      <CardSheet
+        words={TRADE}
+        pipelines={card}
+        texts={{} as never}
+        links={{ record: (o: string, id: string) => `/x/${o}/${id}`, screen: () => "" } as never}
+        cardId="crd_1"
+        staff={[]}
+        onClose={() => {}}
+        onChanged={() => {}}
+        onMoved={() => {}}
+      />,
+    );
+    expect(said()).toContain("Quote $890.00 including GST · sent");
+    const open = [...document.body.querySelectorAll("a")].find((a) => a.textContent === "Open job");
+    expect(open?.getAttribute("href")).toBe("/x/jobs.job/job_1");
+    expect(said()).toContain("Marketing");
+    await press(button("Record answer"));
+    expect(button("Yes")).toBeTruthy();
+    expect(button("No")).toBeTruthy();
+  });
+});
+
+describe("the follow-ups that did not go", () => {
+  it("says why in the business's own words", async () => {
+    const item = (id: string, reason: string, why: string) => ({
+      id,
+      kind: "text",
+      words: "Your yearly service is due",
+      personId: id,
+      personName: id,
+      label: "Service due",
+      settledAt: null,
+      held: false,
+      reason,
+      why,
+    });
+    const log = {
+      useFollowUps: () =>
+        answered({
+          items: [
+            item("a", "said_no", "Said no to offers by text"),
+            item("b", "no_consent", "Not asked about offers by text"),
+            item("c", "no_number", "No mobile number"),
+          ],
+          more: false,
+        }),
+      useSendFollowUp: () => sending(async () => ({})),
+      useSkipFollowUp: () => sending(async () => ({})),
+    } as unknown as PipelinesHooks;
+    await mount(
+      <FollowUpsLog
+        pipelines={log}
+        words={{ "pipelines.offers": "marketing", "pipelines.person": "customer" }}
+      />,
+    );
+    const tab = [...document.body.querySelectorAll('[role="tab"]')].find(
+      (t) => t.textContent === "Not sent",
+    );
+    await act(async () => {
+      tab?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    });
+    expect(said()).toContain("Customer");
+    expect(said()).toContain("Said no to marketing");
+    expect(said()).toContain("Not asked about marketing");
+    expect(said()).toContain("No mobile number");
+  });
+});
+
+describe("changing a pipeline", () => {
+  const plan: FollowUpPlan = {
+    key: "pipelines.step:stp_sent",
+    stopOnReply: true,
+    marketing: false,
+    updatedAt: null,
+    items: [{ id: "f1", after: 4320, kind: "text", words: "Any questions about the quote?" }],
+  };
+  function setUp(savePlan = vi.fn(async (_: unknown) => ({}))) {
+    const savePipeline = vi.fn(async (input: { steps: { id?: string; name: string }[] }) => ({
+      ...PIPELINE,
+      steps: [
+        ...input.steps.map((s, i) => ({
+          id: s.id ?? `stp_new_${i}`,
+          name: s.name,
+          type: "open" as const,
+          position: i + 1,
+          movesOn: null,
+          quietDays: 0,
+        })),
+        ...PIPELINE.steps.filter((s) => s.type !== "open"),
+      ],
+    }));
+    const removeStep = vi.fn(async (_: unknown) => ({ removed: true, moved: 1 }));
+    const pipelines = {
+      useStaff: () => answered({ items: [] }),
+      useMoves: () => answered({ items: [] }),
+      useSavePipeline: () => sending(savePipeline as never),
+      useRemoveStep: () => sending(removeStep as never),
+      useSaveFollowUpPlan: () => sending(savePlan as never),
+      useFollowUpPlan: (key: string | null) =>
+        key === "pipelines.step:stp_sent" || key === "pipelines.step:stp_ask"
+          ? answered(plan)
+          : answered({ ...plan, items: [] }),
+      useFollowUpPreview: () => answered(undefined),
+    } as unknown as PipelinesHooks;
+    return { pipelines, savePipeline, removeStep, savePlan };
+  }
+  const edit = (pipelines: PipelinesHooks, draft = draftOf(PIPELINE)) => (
+    <PipelineEdit
+      pipelines={pipelines}
+      texts={{} as never}
+      words={TRADE}
+      draft={draft}
+      taken={[]}
+      onSteps={{ stp_ask: 1 }}
+      onBack={() => {}}
+      onSaved={() => {}}
+    />
+  );
+  const tab = async (name: string) => {
+    const found = [...document.body.querySelectorAll('[role="tab"]')].find(
+      (t) => t.textContent === name,
+    );
+    await act(async () => {
+      found?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    });
+  };
+  const labelled = (label: string) => document.body.querySelector(`[aria-label="${label}"]`);
+
+  it("asks where a step's cards go before it is taken out, and moves them with the save", async () => {
+    const { pipelines, removeStep, savePipeline } = setUp();
+    await mount(edit(pipelines));
+    await press(labelled("Remove Wants changes"));
+    expect(said()).toContain("Remove Wants changes?");
+    expect(said()).toContain("1 card is on this step. Its 1 follow-up will stop.");
+    await press(button("Remove step"));
+    expect(removeStep).not.toHaveBeenCalled();
+    await press(button("Save pipeline"));
+    expect(removeStep).toHaveBeenCalledWith({ stepId: "stp_ask", moveCardsTo: "stp_sent" });
+    expect(savePipeline.mock.calls[0]?.[0].steps.map((s) => s.name)).toEqual([
+      "Quote sent",
+      "Followed up",
+    ]);
+  });
+
+  it("takes out a step with no cards at once", async () => {
+    const { pipelines, removeStep } = setUp();
+    await mount(edit(pipelines));
+    await press(labelled("Remove Followed up"));
+    expect(said()).not.toContain("Remove Followed up?");
+    await press(button("Save pipeline"));
+    expect(removeStep).toHaveBeenCalledWith({ stepId: "stp_up" });
+  });
+
+  it("holds a changed follow-up until the pipeline is saved, with the steps", async () => {
+    const { pipelines, savePlan, savePipeline } = setUp();
+    await mount(edit(pipelines));
+    await tab("Follow-ups");
+    expect(said()).toContain("Goes to every customer on this step");
+    await press(labelled("Stop when the customer replies"));
+    expect(savePlan).not.toHaveBeenCalled();
+    expect(said()).toContain("Not saved");
+    await press(button("Save pipeline"));
+    expect(savePipeline).toHaveBeenCalledTimes(1);
+    expect(savePlan).toHaveBeenCalledWith({
+      key: "pipelines.step:stp_sent",
+      items: plan.items,
+      stopOnReply: false,
+      marketing: false,
+    });
+    expect(said()).toContain("Saved");
+  });
+
+  it("never says a text on a board of records goes without a yes as an enquiry's does", async () => {
+    const { pipelines } = setUp();
+    const first = {
+      ...plan,
+      marketing: true,
+      items: [{ id: "f1", after: 0, kind: "text" as const, words: "Your quote is on its way" }],
+    };
+    await mount(edit({ ...pipelines, useFollowUpPlan: () => answered(first) } as never));
+    await tab("Follow-ups");
+    expect(said()).toContain("Text. Only to customers who said yes to marketing");
+    expect(said()).toContain("These texts are offers. They go only to customers who said yes.");
+    expect(said()).not.toContain("new enquiry");
+  });
+
+  it("does not make a second pipeline when only the follow-ups could not be saved", async () => {
+    const refuse = vi.fn(async (_: unknown) => {
+      throw { code: "forbidden", message: "" };
+    });
+    const { pipelines, savePipeline } = setUp(refuse as never);
+    const draft = templateDraft(
+      {
+        id: "tpl_1",
+        name: "Quotes",
+        oneCardFor: "record",
+        steps: [{ name: "Quote sent", followUps: [{ after: 1440, kind: "task", words: "Call" }] }],
+        ends: [{ name: "Accepted", type: "won" }],
+      } as never,
+      [],
+      [],
+    );
+    await mount(edit(pipelines, draft));
+    await press(button("Save pipeline"));
+    expect(savePipeline.mock.calls[0]?.[0]).toMatchObject({ oneCardFor: "record" });
+    expect(said()).toContain("Only an admin");
+    await press(button("Save pipeline"));
+    expect(savePipeline.mock.calls[1]?.[0]).toMatchObject({ id: "pip_quotes" });
+    expect(refuse).toHaveBeenCalledTimes(2);
   });
 });

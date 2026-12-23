@@ -5,7 +5,7 @@
 // It holds no rules. Which step a card may move to, whether a text may go and what a follow-up
 // waits for are the host's; this reads, sends what a person pressed and words what came back.
 import type { ClientHolding, PackClient, UseMutation, UseQuery } from "@composable-os/client";
-import { packHooks } from "@composable-os/client";
+import { formatDay, formatMinor, packHooks } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import { FOLLOW_UP_AFTER } from "../starters.ts";
 import type {
@@ -157,6 +157,31 @@ interface CampaignInput {
   leaveOut?: string[];
 }
 
+/** What a record is called and where it stands. */
+export interface RecordFacts {
+  object: string;
+  id: string;
+  /** What the object is called: "Job", "Quote". */
+  label: string;
+  title: string | null;
+  state: { value: string; label: string } | null;
+}
+
+/** The few facts a card says about the record that put it there (`record.brief`). */
+export interface RecordBrief extends RecordFacts {
+  /** A quote's or an invoice's total with tax, in the currency's smallest unit. */
+  total: number | null;
+  currency: string | null;
+  /** The tax in that total by name ("GST"); null for none. */
+  tax: string | null;
+  sentAt: string | null;
+  acceptedAt: string | null;
+  validUntil: string | null;
+  dueOn: string | null;
+  /** What it is for: the job a quote prices. */
+  about: RecordFacts | null;
+}
+
 export interface StaffUser {
   id: string;
   name?: string | null;
@@ -205,6 +230,11 @@ export type PipelinesOperations = {
     kind: "query";
     input: { fields?: string[]; limit?: number };
     output: { items: StaffUser[]; nextCursor: string | null };
+  };
+  "record.brief": {
+    kind: "query";
+    input: { records: { object: string; id: string }[] };
+    output: { items: RecordBrief[] };
   };
   "contact.offers": {
     kind: "query";
@@ -295,6 +325,38 @@ export function sinceWords(since: string | null, now: string): string {
 export const waitWords = (after: number) =>
   FOLLOW_UP_AFTER.find((w) => w.minutes === after)?.label ?? `After ${after} minutes`;
 
+/** "$2,480.00" for a quote or an invoice; nothing for a record without an amount. */
+export const briefTotal = (brief: RecordBrief | undefined) =>
+  brief && brief.total !== null && brief.currency ? formatMinor(brief.total, brief.currency) : "";
+
+/** "Quote $890.00 including GST · sent Wed 9 Dec · valid until Wed 23 Dec". */
+export function briefWords(brief: RecordBrief): string {
+  const day = (at: string) => formatDay(at, { weekday: "short", year: false });
+  return [
+    `${brief.label} ${briefTotal(brief)}${brief.tax ? ` including ${brief.tax}` : ""}`,
+    brief.acceptedAt
+      ? `accepted ${day(brief.acceptedAt)}`
+      : brief.sentAt
+        ? `sent ${day(brief.sentAt)}`
+        : null,
+    !brief.acceptedAt && brief.validUntil ? `valid until ${day(brief.validUntil)}` : null,
+    !brief.acceptedAt && brief.dueOn ? `due ${day(brief.dueOn)}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Why a follow-up did not go, with a refusal of offers said in the business's own words. */
+export const whyWords = (item: Pick<FollowUp, "reason" | "why">, words: PipelinesWords) =>
+  item.reason === "said_no"
+    ? `Said no to ${words.offers}`
+    : item.reason === "no_consent"
+      ? `Not asked about ${words.offers}`
+      : (item.why ?? "");
+
+/** A word that starts a line: "Marketing" from "marketing". */
+export const capital = (words: string) => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+
 /** What moves a card when nothing else is named. */
 export const BY_HAND = "when someone moves it";
 
@@ -377,6 +439,7 @@ export const PIPELINES_HOOKS_CALL = {
   useCampaigns: ["campaign.list"],
   useCampaign: ["campaign.get"],
   useSignals: ["journey.signals"],
+  useRecordBriefs: ["record.brief"],
   useOffers: ["contact.offers"],
   useRecordOffers: ["person.contact.record"],
   useFollowUps: ["followUp.list"],
@@ -424,6 +487,8 @@ function allPipelinesHooks({ useQuery, useMutation }: React, api: PipelinesClien
     useCampaign: (id: string | null) =>
       useQuery({ ...api.query("campaign.get", { id: id ?? "" }), enabled: !!id }),
     useSignals: () => useQuery(api.query("journey.signals", {})),
+    useRecordBriefs: (records: { object: string; id: string }[]) =>
+      useQuery({ ...api.query("record.brief", { records }), enabled: records.length > 0 }),
     useOffers: (personId: string | null) =>
       useQuery({
         ...api.query("contact.offers", { personIds: personId ? [personId] : [], stops: true }),

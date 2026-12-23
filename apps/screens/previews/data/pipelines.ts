@@ -149,6 +149,12 @@ export const pipelinesList: PipelineSummary[] = [
     oneCardFor: "person",
     steps,
     open: 10,
+    onSteps: {
+      stp_new: 3,
+      stp_contacted: 3,
+      stp_trial: 2,
+      stp_came: 2,
+    },
   },
 ];
 

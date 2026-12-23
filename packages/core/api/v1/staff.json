@@ -94552,6 +94552,220 @@
       ]
     },
     {
+      "name": "record.brief",
+      "description": "What to say about records in a line or two: each one's title and where it stands (its state or stage), for a quote or an invoice its total with tax and its dates, and the title and standing of the record that a quote or an invoice is about (a job). A record that is gone, or that the caller may not read, is left out. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "records": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9]*)?$",
+                  "description": "Object type: person, organisation, task or an extension object (<ext>.<object>)"
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "Record id, e.g. per_…"
+                }
+              },
+              "required": [
+                "object",
+                "id"
+              ]
+            }
+          }
+        },
+        "required": [
+          "records"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "state": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "value",
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "total": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "currency": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tax": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sentAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "acceptedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "validUntil": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "dueOn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "about": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "state": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "value",
+                                "label"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "label",
+                        "title",
+                        "state"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "label",
+                "title",
+                "state",
+                "total",
+                "currency",
+                "tax",
+                "sentAt",
+                "acceptedAt",
+                "validUntil",
+                "dueOn",
+                "about"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "record.cancelSchedule",
       "description": "Drop the scheduled publish of a record of a publishable object. What is live stays live. Not found when nothing is scheduled. A person with the publish permission does it at once. An AI assistant, MCP client, automation or extension may call it too: then it never happens at once, under any approval policy. It waits for a person with the publish permission to approve it (the result says it is pending), and is refused on approval if the record changed since it was asked for. The account it acts for must hold the publish permission to ask.",
       "risk": "write",
@@ -94595,6 +94809,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -95028,6 +95243,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -95096,6 +95312,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -95157,6 +95374,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -95525,6 +95743,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -95858,6 +96077,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -95930,6 +96150,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -96093,6 +96314,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -96242,6 +96464,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -96359,6 +96582,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -96585,6 +96809,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -96739,6 +96964,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -97135,6 +97361,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -97211,6 +97438,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -97387,6 +97615,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -97453,6 +97682,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -97547,6 +97777,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -148292,7 +148523,7 @@
     },
     {
       "name": "x.pipelines.pipelines",
-      "description": "Lists the business's pipelines in order, each with its steps and endings (what moves a card to each, and after how many days without contact a card there is quiet) and how many open cards it has. Read-only. (Extension tool from Pipelines 0.1.0.)",
+      "description": "Lists the business's pipelines in order, each with its steps and endings (what moves a card to each, and after how many days without contact a card there is quiet) and how many open cards it has, in all and on each step. Read-only. (Extension tool from Pipelines 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -148377,6 +148608,18 @@
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
+                },
+                "onSteps": {
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
                 }
               },
               "required": [
@@ -148385,7 +148628,8 @@
                 "newCardsGoTo",
                 "oneCardFor",
                 "steps",
-                "open"
+                "open",
+                "onSteps"
               ],
               "additionalProperties": false
             }

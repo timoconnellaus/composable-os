@@ -233,7 +233,9 @@ Working in parallel).
 
 - **Step 12** — built — PR #1049 — The six Pipelines screens follow the one rule for a form's fields (ADR 1317): only an optional field is marked, a required one carries its missing words inside a `Form`, and no button waits for a missing field. One way to reach a new enquiry is asked at Mobile. `packs/pipelines/test/blocks.dom.test.tsx` presses the source and enquiry forms
 
-- **Step 13** — built — PR #1107 — A card for each record, and a yes that sends what waited (ADR 1370 as amended 2026-12-24): `pipeline.oneCardFor`, a card's own record and the two uniqueness rules (`whenEmpty`, ADR 0502); the host's signals for a quote and an invoice (ADR 0802 as amended); a revised quote keeps its card; `stepRemove` with `moveCardsTo`; a text not sent for want of an answer goes when the person says yes (migration 2030). The screens for them are the next step
+- **Step 13** — built — PR #1107 — A card for each record, and a yes that sends what waited (ADR 1370 as amended 2026-12-24): `pipeline.oneCardFor`, a card's own record and the two uniqueness rules (`whenEmpty`, ADR 0502); the host's signals for a quote and an invoice (ADR 0802 as amended); a revised quote keeps its card; `stepRemove` with `moveCardsTo`; a text not sent for want of an answer goes when the person says yes (migration 2030). The screens for them are step 14
+
+- **Step 14** — built — PR #PRB — The screens for a card for each record: the board's card says the record's job and amount, the card sheet shows the record with a way to open the job (`record.brief`, any record's title, standing, amount and dates in one read), and nothing is added by hand. Set-up saves a pipeline's steps and follow-ups together, a follow-up's wait can be changed, and a step with cards asks where they go before it is taken out. A product says its own word for a person, for offers and for the two answers. Drawn in the trades recordings the owner agreed on 2026-12-22
 
 ## Deviations
 
