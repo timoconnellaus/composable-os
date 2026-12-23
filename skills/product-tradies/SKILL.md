@@ -83,7 +83,9 @@ job's details and history. The button beside the job's name is the next step: Se
 a visit once the customer accepts, or New quote after one that was declined, ran out or was
 withdrawn. All are Jobs' `jobs-job` block. The badge there is the job's
 stage. Only Overview was drawn; what the other tabs hold was not. The Quotes board itself is the Pipelines pack's, with Tradies' own steps
-as setup: one card for each quote.
+as setup: one card for each quote. An opened photo (the drawings the owner agreed on 2026-12-24) has
+Download and Previous and Next between the job's photos, which sit under each visit's day and who
+took them. The tab carries no count, and a downloaded file keeps the name the phone gave it.
 
 The booking form (same step, [ADR 1860](../../docs/adr/1860-a-booking-form-makes-a-job.md)): a form
 on the website makes a job, and the job's **Customer** section shows what they said about marketing,

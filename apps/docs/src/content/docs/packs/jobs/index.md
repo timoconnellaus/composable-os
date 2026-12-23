@@ -239,7 +239,11 @@ roster as everyone's shifts.
    part chosen from the van is recorded on the job as it comes off the van (ADR 1810). A visit's
    Photos takes a picture or chooses some from the phone, sends each to the host and puts it on
    the visit with `addPhoto` (`removePhoto` takes back one's own); the crew reads when a photo was
-   taken and by whom, and the office sees the picture (ADR 0834, amended 2026-12-23). On the phone (`jobs-native-my-day`) the day lists the
+   taken and by whom, and the office sees the picture (ADR 0834, amended 2026-12-23): the job's
+   page has a Photos tab (`jobPhotos`, the `jobs-job` block's `JobPhotos`) with the photos under
+   each visit's day and who took them; one opens with when it was taken, by whom and on which
+   visit, a Download button, and Previous and Next between the job's photos (the arrow keys on a
+   computer, a swipe on a phone). On the phone (`jobs-native-my-day`) the day lists the
    visits; a visit has one main button, Start driving, then Start visit, then Finish visit, which
    asks what was done. Once on the way, a map button opens directions to the site's street
    address (no unit; a lot has none); a site's Getting in note says how to find it. Finish visit
@@ -269,7 +273,7 @@ crew places, lines and variations are made by the tools; the default pipeline se
 trade settings; the price list's fields on a visit type and the fixed price record; a work order's number and spending limit
 beside its job; crews and
 their members, and a job booked for whole days (one visit a day, one bar); and the
-tools `enquire`, `jobSummary`, `recordAcceptance`, `bookVisit`, `bookDays`, `visitsToArrange`, `moveTimes`, `moveVisit`, `moveMyVisit`,
+tools `enquire`, `jobSummary`, `jobPhotos`, `recordAcceptance`, `bookVisit`, `bookDays`, `visitsToArrange`, `moveTimes`, `moveVisit`, `moveMyVisit`,
 `cancelVisit`, `assignCrew`, `removeCrew`, `myVisits`, `myJob`, `markOnTheWay`, `markOnSite`,
 `markDone`, `markMissed`, `addMaterial`, `removeMaterial`, `addPhoto`, `removePhoto`, `addLine`, `editLine`, `approveLine`, `voidLine`,
 `proposeVariation`, `approveVariation`, `declineVariation`, `withdrawVariation`, `writeWorkDone`,
@@ -287,7 +291,7 @@ booked) and `serviceDeleted` (one put in the Trash is kept as not needed), the j
 
 Not in the code yet: Start and Finish on the phone, a job's time on a screen; the customer's
 private link and approving or signing off in My account; access notes; notices to the customer
-and staff; photos and files; the office's other screens (a work order, properties, agencies, job
+and staff; files other than photos; the office's other screens (a work order, properties, agencies, job
 reports, invoices, Jobs settings: generated and waiting on their wiring), and the crew and My
 account screens.
 

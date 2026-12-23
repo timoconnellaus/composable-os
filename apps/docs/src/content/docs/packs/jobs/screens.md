@@ -17,7 +17,7 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | `quote` | Quote | [jobs-job](/reference/blocks/jobs-job/) (`JobQuoteSection`) |   | [jobQuote](/packs/jobs/tools/#jobquote) | `jobs.job`, tab `overview` |
 | `pipelines` | Pipelines | [jobs-job](/reference/blocks/jobs-job/) (`JobPipelines`) |   | [jobQuote](/packs/jobs/tools/#jobquote) | `jobs.job`, tab `overview` |
 | `visits` | Visits | [jobs-job](/reference/blocks/jobs-job/) (`JobVisits`) |   | [jobSummary](/packs/jobs/tools/#jobsummary) | `jobs.job`, tab `overview` |
-| `photos` | Photos | [jobs-job](/reference/blocks/jobs-job/) (`JobPhotos`) |   | [jobSummary](/packs/jobs/tools/#jobsummary) | `jobs.job`, tab `photos` |
+| `photos` | Photos | [jobs-job](/reference/blocks/jobs-job/) (`JobPhotos`) |   | [jobPhotos](/packs/jobs/tools/#jobphotos) | `jobs.job`, tab `photos` |
 | `invoices` | Invoices | [jobs-job](/reference/blocks/jobs-job/) (`JobInvoices`) |   | [jobQuote](/packs/jobs/tools/#jobquote) | `jobs.job`, tab `invoice` |
 | `header` | Next step | [jobs-job](/reference/blocks/jobs-job/) (`JobHeader`) |   | [jobQuote](/packs/jobs/tools/#jobquote) | `jobs.job`, in the page's header |
 | `workOrders` | Work orders | [jobs-work-orders](/reference/blocks/jobs-work-orders/) (`WorkOrders`) | `jobs`, 5 | [jobSummary](/packs/jobs/tools/#jobsummary) |   |
@@ -32,7 +32,7 @@ Each drawn with dummy data.
 
 Web. What to do next with a job, in its page's header beside its name (ADR 1880): send its quote, write a new one after a quote that was declined, ran out or was withdrawn, or book its first visit once there is no quote to wait for. [The block](/reference/blocks/jobs-job/).
 
-<img class="cos-screen" src="/screens/jobs-job.png" alt="jobs-job, drawn with dummy data" width="640" height="1191" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/jobs-job.png" alt="jobs-job, drawn with dummy data" width="640" height="1205" loading="lazy" decoding="async" />
 
 ### jobs-native-crew-app
 

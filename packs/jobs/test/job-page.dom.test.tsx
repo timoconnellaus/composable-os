@@ -1,12 +1,7 @@
 // @vitest-environment happy-dom
 // A job's own page (stage 104 step 18): its next step in the header (sending its quote, booking the
 // first visit), its customer, quote, visits, invoices and photos, and its card on the pipelines.
-import {
-  type JobQuote,
-  type JobsHooks,
-  jobPhotoOf,
-  visitLines,
-} from "@composable-os/pack-jobs/client";
+import { type JobQuote, type JobsHooks, visitLines } from "@composable-os/pack-jobs/client";
 import type { PipelinesHooks } from "@composable-os/pack-pipelines/client";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -14,7 +9,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { JobCustomer } from "../blocks/jobs-job/customer.tsx";
 import { JobHeader } from "../blocks/jobs-job/header.tsx";
 import { JobInvoices } from "../blocks/jobs-job/invoices.tsx";
-import { JobPhotos } from "../blocks/jobs-job/photos.tsx";
 import { JobPipelines } from "../blocks/jobs-job/pipelines.tsx";
 import { JobQuoteSection, quoteDates } from "../blocks/jobs-job/quote.tsx";
 import { JobVisits } from "../blocks/jobs-job/visits.tsx";
@@ -851,37 +845,6 @@ describe("a job's visits", () => {
     } as unknown as JobsHooks;
     await mount(<JobVisits jobs={jobs} jobId="job_1" />);
     expect(said()).toBe("No visits booked");
-  });
-});
-
-describe("a job's photos", () => {
-  const photo = {
-    id: "pho_1",
-    title: "Photo",
-    values: {
-      picture: "file 1",
-      takenAt: "2026-03-02T09:10:00.000Z",
-      takenByName: "Dale Nguyen",
-      timeIs: "sent",
-    },
-  } as never;
-
-  it("each says who took it and when, and opens at its full size", async () => {
-    expect(jobPhotoOf(photo).words).toMatch(/^Dale Nguyen · sent Mon,? 2 Mar/);
-    const jobs = {
-      useJobPhotos: () => answered({ items: [photo], nextCursor: null }),
-    } as unknown as JobsHooks;
-    await mount(<JobPhotos jobs={jobs} jobId="job_1" />);
-    expect(box.querySelector("a")?.getAttribute("href")).toMatch(/\/file%201$/);
-    expect(said()).toContain("Dale Nguyen");
-  });
-
-  it("says a job has none", async () => {
-    const jobs = {
-      useJobPhotos: () => answered({ items: [], nextCursor: null }),
-    } as unknown as JobsHooks;
-    await mount(<JobPhotos jobs={jobs} jobId="job_1" />);
-    expect(said()).toBe("No photos yet");
   });
 });
 

@@ -138698,6 +138698,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -138778,6 +138779,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -138857,6 +138859,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -138951,6 +138954,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -139084,6 +139088,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -139165,6 +139170,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -139255,6 +139261,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -139362,6 +139369,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -139584,6 +139592,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -139787,6 +139796,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -139846,6 +139856,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -139908,6 +139919,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -139955,6 +139967,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -140142,6 +140155,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -140302,6 +140316,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -140502,6 +140517,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -140763,6 +140779,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -140957,6 +140974,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -141101,6 +141119,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -141112,6 +141131,145 @@
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.jobPhotos",
+      "description": "A job's photos for the office, newest first: each one's picture (a record file's id; the host serves it at /api/files/<id> to whoever may read the photo), when it was taken and by whom, and the times of the visit it was taken on. Not those taken off a visit. The newest 100. Read-only. (Extension tool from Jobs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "title": {
+            "description": "The job's title",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "zone": {
+            "type": "string",
+            "description": "The business's time zone, for a visit that names none"
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "picture": {
+                  "description": "The record file's id; null when it is gone",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "takenAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sent": {
+                  "type": "boolean",
+                  "description": "takenAt is when it was sent: the picture did not say when it was taken"
+                },
+                "takenByName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "visit": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "starts": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "ends": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "zone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "starts",
+                        "ends",
+                        "zone"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "picture",
+                "takenAt",
+                "sent",
+                "takenByName",
+                "visit"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "more": {
+            "type": "boolean",
+            "description": "More photos than the newest 100 shown"
+          }
+        },
+        "required": [
+          "jobId",
+          "title",
+          "zone",
+          "photos",
+          "more"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "jobs"
     },
     {
@@ -142171,6 +142329,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -142230,6 +142389,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -142289,6 +142449,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -142348,6 +142509,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -142424,6 +142586,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -142978,6 +143141,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -143708,6 +143872,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -143825,6 +143990,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -144140,6 +144306,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -144194,6 +144361,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -144244,6 +144412,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -144294,6 +144463,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -144395,6 +144565,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -144455,6 +144626,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -144511,6 +144683,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -144950,6 +145123,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -145024,6 +145198,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -145087,6 +145262,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",

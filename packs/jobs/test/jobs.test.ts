@@ -871,6 +871,63 @@ describe("photos on a visit", () => {
     );
   });
 
+  it("jobPhotos gives the office the job's photos, newest first, with each picture and its visit", async () => {
+    const { host } = hostWith(
+      {
+        ...rows(),
+        [VISIT]: [
+          {
+            id: "vis_1",
+            job: "job_1",
+            state: "on_site",
+            starts: "2031-06-03T07:30:00.000Z",
+            ends: "2031-06-03T08:30:00.000Z",
+            zone: "UTC",
+          },
+        ],
+      },
+      undefined,
+      { "settings.timezone": () => ({ timezone: "Australia/Sydney" }) },
+    );
+    const hourAgo = new Date(Date.now() - 3_600_000).toISOString();
+    const first = host.upload({ by: "usr_crew" });
+    const second = host.upload({ by: "usr_crew" });
+    const third = host.upload({ by: "usr_crew" });
+    const add = (fileId: string, takenAt?: string) =>
+      host.runTool<{ photoId: string }>(
+        "addPhoto",
+        { visitId: "vis_1", fileId, ...(takenAt ? { takenAt } : {}) },
+        { caller: CREW },
+      );
+    // The later one is added first: the order is when each was taken, not when it arrived.
+    const late = await add(second);
+    const early = await add(first, hourAgo);
+    const gone = await add(third);
+    await host.runTool("removePhoto", { photoId: gone.photoId }, { caller: CREW });
+    const answer = await host.runTool<{
+      title: string | null;
+      photos: {
+        id: string;
+        picture: string | null;
+        sent: boolean;
+        takenByName: string | null;
+        visit: { id: string; starts: string | null; ends: string | null } | null;
+      }[];
+      more: boolean;
+    }>("jobPhotos", { jobId: "job_1" });
+    expect(answer.more).toBe(false);
+    expect(answer.photos).toMatchObject([
+      { id: late.photoId, picture: second, sent: true, takenByName: "Ari Crew" },
+      { id: early.photoId, picture: first, sent: false },
+    ]);
+    expect(answer.photos[0]?.visit).toEqual({
+      id: "vis_1",
+      starts: "2031-06-03T07:30:00.000Z",
+      ends: "2031-06-03T08:30:00.000Z",
+      zone: "UTC",
+    });
+  });
+
   it("addPhoto refuses a picture someone else uploaded", async () => {
     const { host } = hostWith(rows());
     const theirs = host.upload({ by: "usr_other" });

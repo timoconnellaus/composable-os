@@ -34,6 +34,7 @@ import type {
   cancelVisit,
   crewDays,
   enquire,
+  jobPhotos,
   jobQuote,
   jobSummary,
   markDone,
@@ -116,6 +117,7 @@ export type JobsOperations = {
     output: { items: { id: string; name?: string | null }[]; nextCursor: string | null };
   };
   "x.jobs.jobSummary": { kind: "query" } & Io<typeof jobSummary>;
+  "x.jobs.jobPhotos": { kind: "query" } & Io<typeof jobPhotos>;
   "x.jobs.jobQuote": { kind: "query" } & Io<typeof jobQuote>;
   "x.jobs.quoteFor": { kind: "query" } & Io<typeof quoteFor>;
   /** Core's quote operations: a person writes and sends a quote as themselves, never a pack. */
@@ -172,6 +174,7 @@ export type VisitsToArrange = Out<"x.jobs.visitsToArrange">;
 export type MoveVisitInput = In<"x.jobs.moveVisit">;
 export type MoveVisitAnswer = Out<"x.jobs.moveVisit">;
 export type JobSummary = Out<"x.jobs.jobSummary">;
+export type JobPhotos = Out<"x.jobs.jobPhotos">;
 
 /** The visit object's name on the host. */
 export const VISIT_OBJECT = "jobs.visit";
@@ -681,34 +684,6 @@ export function visitLines(
   return { lines, more: job.moreVisits ? "And more" : rest ? `And ${rest} more` : null };
 }
 
-/** The job photo object's name on the host, and how many a job's page shows. */
-export const PHOTO_OBJECT = "jobs.photo";
-export const PHOTOS_SHOWN = 100;
-
-/** A photo as a job's page shows it: its file's id, and who took it and when. */
-export interface JobPhoto {
-  id: string;
-  picture: string | null;
-  words: string;
-}
-
-/** A photo record read into what the page shows: "Sam Lee · Mon 14 Dec, 9:10 am". */
-export function jobPhotoOf(record: ListedRecord): JobPhoto {
-  const v = record.values;
-  const at =
-    typeof v.takenAt === "string"
-      ? formatDayTime(v.takenAt, { weekday: "short", year: false })
-      : "";
-  // A picture that did not say when it was taken has the time it was sent.
-  const when = at && v.timeIs === "sent" ? `sent ${at}` : at;
-  const by = typeof v.takenByName === "string" ? v.takenByName : "";
-  return {
-    id: record.id,
-    picture: typeof v.picture === "string" && v.picture ? v.picture : null,
-    words: [by, when].filter(Boolean).join(" · "),
-  };
-}
-
 /** How many invoices a job's page shows. */
 export const INVOICES_SHOWN = 100;
 
@@ -763,7 +738,7 @@ export const JOBS_HOOKS_CALL = {
   useJobSummary: ["x.jobs.jobSummary"],
   useContacts: ["record.contacts"],
   useStaff: ["user.list"],
-  useJobPhotos: ["record.list"],
+  useJobPhotos: ["x.jobs.jobPhotos"],
   useJobInvoices: ["record.list"],
   useJobQuote: ["x.jobs.jobQuote"],
   useQuoteFor: ["x.jobs.quoteFor"],
@@ -850,21 +825,9 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
     useStaff() {
       return useQuery(api.query("user.list", { fields: ["id", "name"], limit: 200 }));
     },
-    /** The photos kept on a job, newest first. */
+    /** A job's photos for the office, newest first, each with its visit's times. */
     useJobPhotos(jobId: string) {
-      return useQuery(
-        api.query("record.list", {
-          object: PHOTO_OBJECT,
-          filter: {
-            and: [
-              { field: "job", op: "eq", value: jobId },
-              { field: "state", op: "neq", value: "removed" },
-            ],
-          },
-          sort: { field: "takenAt", direction: "desc" },
-          limit: PHOTOS_SHOWN,
-        }),
-      );
+      return useQuery(api.query("x.jobs.jobPhotos", { jobId }));
     },
     /** The invoices about a job, newest first. */
     useJobInvoices(jobId: string) {

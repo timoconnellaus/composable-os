@@ -346,21 +346,27 @@ const jobLists: Record<string, { id: string; values: Record<string, unknown> }[]
       },
     },
   ],
-  "jobs.photo": [
-    {
-      id: "pho_2",
-      values: { picture: "after", takenAt: at("10:40"), takenByName: "Sam Okafor" },
-    },
-    {
-      id: "pho_1",
-      values: { picture: "before", takenAt: at("08:05"), takenByName: "Sam Okafor" },
-    },
-  ],
 };
 export const jobRecords = ((input: { object: string }) => ({
   items: jobLists[input.object] ?? [],
   nextCursor: null,
 })) as never;
+
+/** The job's photos, as the host answers them: two from the morning's visit. */
+export const jobPhotos = {
+  jobId: "job_1",
+  title: "Hot water system",
+  zone: "Australia/Sydney",
+  more: false,
+  photos: ["after", "before"].map((picture, i) => ({
+    id: `pho_${2 - i}`,
+    picture,
+    takenAt: at(i === 0 ? "10:40" : "08:05"),
+    sent: false,
+    takenByName: "Sam Okafor",
+    visit: { id: "vis_1", starts: at("08:00"), ends: at("11:00"), zone: "Australia/Sydney" },
+  })),
+} as never;
 
 /** A plain drawing of a tank on a wall, in place of a photo. */
 export const jobPicture = (id: string) =>
