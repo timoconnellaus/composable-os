@@ -3,6 +3,6 @@
   "product": "gym",
   "wrong": "The side panel covered the calendar, or squashed it.",
   "lesson": "A side panel never covers or squashes the thing it is about.",
-  "status": "open",
-  "where": "The calendar on main follows it. gym/classes-changes/timetable-add-a-class.html still puts a sheet over the calendar."
+  "status": "done",
+  "where": "The timetable's Add a class sits beside the calendar, and gym/classes-changes/timetable-add-a-class.html is drawn from it."
 }

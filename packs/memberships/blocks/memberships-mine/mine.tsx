@@ -37,7 +37,7 @@ import {
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import {
   Select,
   SelectContent,
@@ -154,8 +154,14 @@ export function MyMemberships({
           </div>
         ) : null}
         {choosing === sub.id ? (
-          <div className="grid max-w-sm gap-2">
-            <Field className="gap-2">
+          <Form
+            className="grid max-w-sm gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void onChange(sub);
+            }}
+          >
+            <Field need="required" missing="Choose a plan" className="gap-2">
               <FieldLabel htmlFor={`change-plan-${sub.id}`}>Move to</FieldLabel>
               <Select value={planId} onValueChange={setPlanId}>
                 <SelectTrigger id={`change-plan-${sub.id}`}>
@@ -177,14 +183,14 @@ export function MyMemberships({
               one starts when this month ends.
             </p>
             <div className="flex gap-2">
-              <Button disabled={busy || !planId} onClick={() => void onChange(sub)}>
+              <Button type="submit" disabled={busy}>
                 Change plan
               </Button>
-              <Button variant="outline" onClick={() => setChoosing(null)}>
+              <Button type="button" variant="outline" onClick={() => setChoosing(null)}>
                 Keep this plan
               </Button>
             </div>
-          </div>
+          </Form>
         ) : null}
       </>
     );

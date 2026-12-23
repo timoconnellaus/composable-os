@@ -40,7 +40,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { Popover, PopoverAnchor, PopoverContent } from "../ui-popover/popover.tsx";
 import {
@@ -422,9 +422,17 @@ function EditorFields({
   };
 
   return (
-    <div className="flex flex-col gap-3 p-2" data-testid="phase-editor">
+    <Form
+      className="flex flex-col gap-3 p-2"
+      data-testid="phase-editor"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void (deleting ? onDelete() : onSave());
+      }}
+    >
       <div className="flex items-center gap-1">
         <Button
+          type="button"
           variant="ghost"
           size="icon-sm"
           aria-label={t("gym.classBuilder.back")}
@@ -437,43 +445,53 @@ function EditorFields({
         </span>
       </div>
       <PhaseLabel name={name.trim() || phase?.name || ""} colour={colour} />
-      <Field className="gap-1.5">
-        <FieldLabel>{t("gym.programs.name")}</FieldLabel>
-        <Input value={name} onChange={(e) => setName(e.target.value)} />
-      </Field>
-      <Field className="gap-1.5">
-        <FieldLabel>{t("gym.classBuilder.phasePurpose")}</FieldLabel>
-        <Input value={purpose} onChange={(e) => setPurpose(e.target.value)} />
-      </Field>
-      <div className="flex flex-col gap-1.5">
-        <span className="text-sm leading-none font-medium text-foreground">
-          {t("gym.classBuilder.colour")}
-        </span>
-        <ToggleGroup
-          type="single"
-          value={colour}
-          onValueChange={(v) => v && setColour(v)}
-          spacing={2}
-          aria-label={t("gym.classBuilder.colour")}
-        >
-          {swatches.map((c) => (
-            <ToggleGroupItem
-              key={c}
-              value={c}
-              aria-label={colourName(c)}
-              className="h-7 w-11 min-w-11 rounded-md p-0 data-[state=on]:ring-2 data-[state=on]:ring-ring data-[state=on]:ring-inset"
-              style={phaseTint(c, 55)}
-            />
-          ))}
-        </ToggleGroup>
-      </div>
+      {/* While the phase is being deleted only its replacement is asked for, so Enter in its name
+          cannot delete it. */}
+      {!deleting && (
+        <>
+          <Field need="required" missing={t("gym.programs.nameNeeded")} className="gap-1.5">
+            <FieldLabel>{t("gym.programs.name")}</FieldLabel>
+            <Input value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <Field need="optional" className="gap-1.5">
+            <FieldLabel>{t("gym.classBuilder.phasePurpose")}</FieldLabel>
+            <Input value={purpose} onChange={(e) => setPurpose(e.target.value)} />
+          </Field>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm leading-none font-medium text-foreground">
+              {t("gym.classBuilder.colour")}
+            </span>
+            <ToggleGroup
+              type="single"
+              value={colour}
+              onValueChange={(v) => v && setColour(v)}
+              spacing={2}
+              aria-label={t("gym.classBuilder.colour")}
+            >
+              {swatches.map((c) => (
+                <ToggleGroupItem
+                  key={c}
+                  value={c}
+                  aria-label={colourName(c)}
+                  className="h-7 w-11 min-w-11 rounded-md p-0 data-[state=on]:ring-2 data-[state=on]:ring-ring data-[state=on]:ring-inset"
+                  style={phaseTint(c, 55)}
+                />
+              ))}
+            </ToggleGroup>
+          </div>
+        </>
+      )}
       {phaseId && (
         <p className="text-[13px] leading-[18px] text-muted-foreground">
           {t("gym.classBuilder.usedIn", { programs: programsWords(used) })}
         </p>
       )}
       {deleting && (
-        <Field className="gap-1.5">
+        <Field
+          need="required"
+          missing={t("gym.classBuilder.replacementNeeded")}
+          className="gap-1.5"
+        >
           <FieldLabel>{t("gym.classBuilder.replaceWith")}</FieldLabel>
           <Select value={replacement} onValueChange={setReplacement}>
             <SelectTrigger className="w-full">
@@ -492,22 +510,24 @@ function EditorFields({
       {fault && <FieldError>{fault}</FieldError>}
       <div className="flex items-center gap-2">
         {!deleting && (
-          <Button size="sm" disabled={busy || !name.trim()} onClick={onSave}>
+          <Button type="submit" size="sm" disabled={busy}>
             {t("gym.programs.save")}
           </Button>
         )}
         {phaseId && (
           <Button
+            key={deleting ? "delete" : "ask"}
+            type={deleting ? "submit" : "button"}
             size="sm"
             variant="destructive"
-            disabled={busy || (deleting && !replacement)}
-            onClick={onDelete}
+            disabled={busy}
+            {...(deleting ? { need: undefined } : { onClick: () => void onDelete() })}
           >
             {t(deleting ? "gym.classBuilder.deletePhase" : "gym.classBuilder.delete")}
           </Button>
         )}
       </div>
-    </div>
+    </Form>
   );
 }
 

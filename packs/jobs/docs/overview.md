@@ -115,6 +115,10 @@ roster as everyone's shifts.
 - **A visit's moves are its tools'.** On the way, on site, done and missed are marked by someone on
   the visit or the office, a person's own act; cancelling is the office's. No record write moves a
   visit, and a booked visit goes to the Trash only by a person who may use those tools.
+- **A tradie moves their own visit.** Someone on a booked visit moves it from the phone
+  (`moveMyVisit`), only to a time `moveTimes` offers within 21 days: everyone on it free, inside
+  usual hours, nobody away, the travel gap clear. There is no moving anyway; that is the
+  office's. The visit says who moved it and from when (ADR 1840).
 - **The crew sees only its own jobs.** A crew account (the **Crew** role) reaches the jobs, visits
   and crew places of its own booked crew places, from a week before the visit to a week after;
   any other job is not found. It reads no line, rate
@@ -183,7 +187,8 @@ roster as everyone's shifts.
    `cancelVisit` cancels it. `moveTimes` gives the times on a day a visit can move to: its whole
    crew free, inside their usual hours, nobody away, and the travel gap (the setting
    `travelGapMinutes`, 30 to start) clear either side of a visit at another site. `moveVisit`
-   says what a move goes against, and with `onlyIfClear` refuses it instead. A moved visit keeps
+   says what a move goes against, and with `onlyIfClear` refuses it instead. `moveMyVisit` is a
+   tradie's own move of a visit they are on, only to an offered time. A moved visit keeps
    its last move, written with the move: who moved it, when, and when it was to start and end. Put
    back where it was (the Schedule's Undo), it keeps none.
 4. **A day on site.** The crew reads `myVisits` and `myJob`, marks the visit with `markOnTheWay`,
@@ -223,7 +228,7 @@ crew places, lines and variations are made by the tools; the default pipeline se
 trade settings; the price list's fields on a visit type and the fixed price record; a work order's number and spending limit
 beside its job; crews and
 their members, and a job booked for whole days (one visit a day, one bar); and the
-tools `enquire`, `jobSummary`, `recordAcceptance`, `bookVisit`, `bookDays`, `visitsToArrange`, `moveTimes`, `moveVisit`,
+tools `enquire`, `jobSummary`, `recordAcceptance`, `bookVisit`, `bookDays`, `visitsToArrange`, `moveTimes`, `moveVisit`, `moveMyVisit`,
 `cancelVisit`, `assignCrew`, `removeCrew`, `myVisits`, `myJob`, `markOnTheWay`, `markOnSite`,
 `markDone`, `markMissed`, `addMaterial`, `removeMaterial`, `addPhoto`, `removePhoto`, `addLine`, `editLine`, `approveLine`, `voidLine`,
 `proposeVariation`, `approveVariation`, `declineVariation`, `withdrawVariation`, `writeWorkDone`,

@@ -1611,16 +1611,13 @@ interface Busy {
   address: string | null;
 }
 
-/** The time kept clear either side of a visit at another site (Jobs settings), in milliseconds. */
+/**
+ * The time kept clear either side of a visit at another site (Jobs settings), in milliseconds.
+ * A crew account's tools read it too (ADR 1840): the business's gap holds for a tradie's move.
+ */
 async function travelGapOf(ctx: ExtensionContext): Promise<number> {
-  try {
-    const minutes = num((await settingsOf(ctx)).travelGapMinutes);
-    return (minutes ?? 30) * 60_000;
-  } catch (error) {
-    // A crew account does not read settings: the default stands for it.
-    if (error instanceof OpsCallError && error.code === "forbidden") return 30 * 60_000;
-    throw error;
-  }
+  const minutes = num((await settingsOf(ctx)).travelGapMinutes);
+  return (minutes ?? 30) * 60_000;
 }
 
 /**
@@ -2036,13 +2033,13 @@ export const moveVisit = defineTool({
 
 /**
  * What a visit keeps of its last move, written with the move itself: who moved it, when, from
- * where (the owner, 2026-12-23: the office sees who moved what, from when to when). Every move
- * is the office's today; a tradie's own move from the phone is not built.
+ * where, and whether from the office or a tradie's phone (the owner, 2026-12-23: the office sees
+ * who moved what, from when to when).
  */
 function lastMove(
   ctx: ExtensionContext,
   visit: HostRecord,
-  via: "office",
+  via: "office" | "phone",
   starts: string,
   ends: string,
 ) {
@@ -2050,7 +2047,12 @@ function lastMove(
   // Sent again, or only the arrival window changed: the visit did not move.
   if (same(visit.values.starts, starts) && same(visit.values.ends, ends)) return {};
   // Put back where it was moved from (the Schedule's Undo): it is as if it never moved.
-  if (same(visit.values.movedFromStarts, starts) && same(visit.values.movedFromEnds, ends)) {
+  // A tradie's move is always recorded as theirs, this one included (ADR 1840).
+  if (
+    via === "office" &&
+    same(visit.values.movedFromStarts, starts) &&
+    same(visit.values.movedFromEnds, ends)
+  ) {
     return {
       movedAt: null,
       movedBy: null,
@@ -2070,6 +2072,132 @@ function lastMove(
     movedFromEnds: text(visit.values.ends),
   };
 }
+
+/** How far ahead a tradie may move their own visit: the host holds the same number (ADR 1840). */
+export const MY_MOVE_AHEAD_DAYS = 21;
+
+export const moveMyVisit = defineTool({
+  description:
+    "A tradie moves a visit they are on to another time, from the phone. Only a visit still " +
+    "booked (not started, done, missed or cancelled), and only to a time moveTimes would offer " +
+    "for that day: still to come, on the quarter hour, within the working day, everyone on the " +
+    "visit free, inside their usual hours, nobody away, and the travel gap clear " +
+    "(move_not_offered otherwise; move_not_checked when the host will not answer). There is no " +
+    "moving anyway: that is the office's (moveVisit). The whole crew moves with it, the visit " +
+    "keeps its length, and it keeps who moved it and from when, for the office. A person's own " +
+    "act.",
+  input: z.object({ visitId: id, starts: instant }),
+  output: z.object({
+    visitId: z.string(),
+    starts: z.string().nullable(),
+    ends: z.string().nullable(),
+  }),
+  risk: "write",
+  permission: CREW,
+  humanOnly: true,
+  async handler(input, ctx) {
+    staffOf(ctx);
+    // Under the crew role, the host answers not found for a visit the caller is not on.
+    const visit = await get(ctx, VISIT, input.visitId);
+    if ((text(visit.values.state) ?? "booked") !== "booked") {
+      throw new OpsCallError("conflict", "Only a visit that has not started can be moved", {
+        rule: "visit_not_booked",
+      });
+    }
+    const was = Date.parse(String(visit.values.starts));
+    const length = Date.parse(String(visit.values.ends)) - was;
+    // A visit whose time has come is the office's to sort out, marked or not.
+    if (!(was > Date.now())) {
+      throw new OpsCallError("conflict", "Only a visit that has not started can be moved", {
+        rule: "visit_not_booked",
+      });
+    }
+    if (visit.values.wholeDay === true || !(length > 0) || length > 16 * 3_600_000) {
+      throw new OpsCallError("conflict", "The office moves a visit booked for whole days", {
+        rule: "whole_day",
+      });
+    }
+    const starts = Date.parse(input.starts);
+    const ends = starts + length;
+    const now = Date.now();
+    const notOffered = (why: string) =>
+      new OpsCallError("conflict", why, { rule: "move_not_offered" });
+    if (!(starts > now)) throw notOffered("Choose a time still to come");
+    if (ends > now + MY_MOVE_AHEAD_DAYS * 86_400_000) {
+      throw notOffered(`Choose a time in the next ${MY_MOVE_AHEAD_DAYS} days`);
+    }
+    if (starts === was) throw notOffered("The visit is at that time already");
+    const zone =
+      text(visit.values.zone) ??
+      (await ctx.ops.call<{ timezone: string }>("settings.timezone", {})).timezone;
+    const date = localDateOf(new Date(starts).toISOString(), zone);
+    const at = (time: string) => Date.parse(instantOn(date, time, zone));
+    // The times offered step from the start of the working day by a quarter hour at the finest.
+    const first = at(MOVE_DAY.first);
+    if (starts < first || ends > at(MOVE_DAY.last) || (starts - first) % 900_000 !== 0) {
+      throw notOffered("That is not a time a visit is offered");
+    }
+    const job = await get(ctx, JOB, String(visit.values.job));
+    const gap = await travelGapOf(ctx);
+    // Everything the crew has on from a gap before to a gap after, whichever day it falls on.
+    const fit = await fitOf(ctx, visit.id, starts - gap, ends + gap, [{ starts, ends }]);
+    if (!fit || fit.truncated) {
+      throw new OpsCallError("conflict", "That time could not be checked for the visit's crew", {
+        rule: "move_not_checked",
+      });
+    }
+    const judged = fit.candidates[0];
+    const plain = !fit.people.some((p) => p.usualHours);
+    const stands = against({ starts, ends }, await busyOf(ctx, fit), text(job.values.site), gap);
+    if (
+      !judged?.working ||
+      (plain && (starts < at(MOVE_DAY.plainFirst) || ends > at(MOVE_DAY.plainLast))) ||
+      stands.clash.length ||
+      stands.near.length
+    ) {
+      throw notOffered("That time does not work for everyone on the visit");
+    }
+    let moved: HostRecord;
+    try {
+      moved = await ctx.ops.call<HostRecord>("record.update", {
+        object: VISIT,
+        id: visit.id,
+        // Still booked when the write lands: a visit someone has just set off for stays put.
+        while: "booked",
+        values: {
+          starts: new Date(starts).toISOString(),
+          ends: new Date(ends).toISOString(),
+          ...lastMove(
+            ctx,
+            visit,
+            "phone",
+            new Date(starts).toISOString(),
+            new Date(ends).toISOString(),
+          ),
+        },
+      });
+    } catch (error) {
+      if (!(error instanceof OpsCallError) || error.code !== "conflict") throw error;
+      const details = (error.details ?? {}) as { reason?: unknown; rule?: unknown };
+      if (details.reason === "not_in_position" || details.reason === "moved_meanwhile") {
+        throw new OpsCallError("conflict", "Only a visit that has not started can be moved", {
+          rule: "visit_not_booked",
+        });
+      }
+      // Someone was booked elsewhere since the check: said without who, or what they are on.
+      if (details.rule === "double_booked") {
+        throw notOffered("That time does not work for everyone on the visit");
+      }
+      // Anything else the host holds: refused plainly, its details kept from the phone.
+      throw new OpsCallError("conflict", "The office moves this visit", { rule: "move_refused" });
+    }
+    return {
+      visitId: moved.id,
+      starts: text(moved.values.starts),
+      ends: text(moved.values.ends),
+    };
+  },
+});
 
 /** Moves a visit from where it is now to `to` (ADR 0437): of two at once, one moves it. */
 async function moveVisitState(ctx: ExtensionContext, visitId: string, to: string) {

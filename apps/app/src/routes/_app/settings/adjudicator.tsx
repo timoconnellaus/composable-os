@@ -14,7 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
@@ -252,30 +252,40 @@ function AdminView() {
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3">
-          <Textarea
-            aria-label="Written policy"
-            value={policyText}
-            onChange={(e) => setPolicyText(e.target.value)}
-            rows={14}
-            maxLength={20_000}
-            placeholder={
-              "## AI may do these without a person\n- Create people and organisations.\n- Create tasks for any user.\n\n## Never\n- Delete more than 5 records at once.\n\n## Ask a person\n- Anything else."
-            }
-            className="font-mono text-sm"
-          />
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-muted-foreground">
-              {data.policy
-                ? `Version ${data.policy.version}, saved ${formatDateTime(data.policy.createdAt)}${data.policy.createdByName ? ` by ${data.policy.createdByName}` : ""}`
-                : "No policy yet."}
-            </p>
-            <Button
-              onClick={() => void savePolicy()}
-              disabled={!policyChanged || !policyText.trim() || setPolicy.isPending}
-            >
-              {setPolicy.isPending ? "Saving…" : "Save policy"}
-            </Button>
-          </div>
+          <Form
+            className="grid gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void savePolicy();
+            }}
+          >
+            <Field need="required" missing="Write the policy">
+              <Textarea
+                aria-label="Written policy"
+                value={policyText}
+                onChange={(e) => setPolicyText(e.target.value)}
+                rows={14}
+                maxLength={20_000}
+                placeholder={
+                  "## AI may do these without a person\n- Create people and organisations.\n- Create tasks for any user.\n\n## Never\n- Delete more than 5 records at once.\n\n## Ask a person\n- Anything else."
+                }
+                className="font-mono text-sm"
+              />
+            </Field>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">
+                {data.policy
+                  ? `Version ${data.policy.version}, saved ${formatDateTime(data.policy.createdAt)}${data.policy.createdByName ? ` by ${data.policy.createdByName}` : ""}`
+                  : "No policy yet."}
+              </p>
+              <Button
+                type="submit"
+                disabled={(data.policy !== null && !policyChanged) || setPolicy.isPending}
+              >
+                {setPolicy.isPending ? "Saving…" : "Save policy"}
+              </Button>
+            </div>
+          </Form>
           {data.rules.length > 0 && <PolicyRules data={data} />}
         </CardContent>
       </Card>

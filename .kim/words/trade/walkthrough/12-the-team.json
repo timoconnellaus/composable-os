@@ -1,0 +1,20 @@
+{
+  "checks": [
+    {
+      "hash": "0342cde2db03ec0c6599fc581da4fa0c5ffde7b481cf7e57aa2d6784de369317",
+      "at": "2026-12-23T12:07:37.431Z",
+      "note": "Added: Choose in the empty boxes, and Add exception on the button until a person is chosen, when it says Add exception and tell Pat. Read against the UI wording rules: sentence case, the button starts with a verb and says what happens. Words that were there before were not changed."
+    },
+    {
+      "hash": "0342cde2db03ec0c6599fc581da4fa0c5ffde7b481cf7e57aa2d6784de369317",
+      "at": "2026-12-23T12:07:52.432Z",
+      "note": "Added: Choose in the empty boxes, and Add exception on the button until a person is chosen, when it says Add exception and tell Pat. Read against the UI wording rules: sentence case, the button starts with a verb and says what happens. Words that were there before were not changed."
+    },
+    {
+      "hash": "35dcd0654cc5696affd4c699ec4c919710b28354e4722563a40a38d5165edd9c",
+      "at": "2026-12-23T12:39:56.018Z",
+      "note": "Only the markup of the form fields changed; every word is the same",
+      "unchanged": true
+    }
+  ]
+}

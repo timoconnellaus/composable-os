@@ -62,7 +62,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
-import { Field, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useIsMobile } from "../ui-hooks/use-mobile.ts";
 import { Input } from "../ui-input/input.tsx";
 import {
@@ -1048,27 +1048,33 @@ function ProgramDetails({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent data-testid="program-details">
-        <DialogHeader>
-          <DialogTitle>{t("gym.programs.nameAndPhase")}</DialogTitle>
-        </DialogHeader>
-        <Field>
-          <FieldLabel htmlFor="program-name">{t("gym.programs.programName")}</FieldLabel>
-          <Input id="program-name" value={name} onChange={(e) => setName(e.target.value)} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="week-phase">
-            {t("gym.programs.weekPhase", { n: week + 1 })}
-          </FieldLabel>
-          <Input id="week-phase" value={label} onChange={(e) => setLabel(e.target.value)} />
-        </Field>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t("gym.programs.cancel")}
-          </Button>
-          <Button disabled={!name.trim()} onClick={() => onSave(name, label.trim())}>
-            {t("gym.programs.save")}
-          </Button>
-        </DialogFooter>
+        <Form
+          className="contents"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSave(name, label.trim());
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{t("gym.programs.nameAndPhase")}</DialogTitle>
+          </DialogHeader>
+          <Field need="required" missing={t("gym.programs.online.newNameNeeded")}>
+            <FieldLabel htmlFor="program-name">{t("gym.programs.programName")}</FieldLabel>
+            <Input id="program-name" value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <Field need="optional">
+            <FieldLabel htmlFor="week-phase">
+              {t("gym.programs.weekPhase", { n: week + 1 })}
+            </FieldLabel>
+            <Input id="week-phase" value={label} onChange={(e) => setLabel(e.target.value)} />
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              {t("gym.programs.cancel")}
+            </Button>
+            <Button type="submit">{t("gym.programs.save")}</Button>
+          </DialogFooter>
+        </Form>
       </DialogContent>
     </Dialog>
   );

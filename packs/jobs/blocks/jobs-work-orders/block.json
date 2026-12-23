@@ -11,6 +11,7 @@
     "LICENSE"
   ],
   "dependsOn": [
+    "jobs-parts",
     "ui-at-width",
     "ui-button",
     "ui-empty-state",

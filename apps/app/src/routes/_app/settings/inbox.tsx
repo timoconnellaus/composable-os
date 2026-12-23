@@ -4,7 +4,7 @@
 // chat on or off (step 4), and reply targets with opening hours (step 5) join this page with them.
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
-import { Field, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
@@ -138,25 +138,24 @@ function CategoriesCard({ saved }: { saved: string[] }) {
             ))}
           </ul>
         )}
-        <form className="flex items-end gap-2" onSubmit={add}>
-          <Field className="grid flex-1 gap-1.5">
+        <Form onSubmit={add}>
+          <Field className="grid gap-1.5" need="required" missing="Name the category">
             <FieldLabel htmlFor="new-category">New category</FieldLabel>
-            <Input
-              id="new-category"
-              value={adding}
-              maxLength={40}
-              onChange={(e) => setAdding(e.target.value)}
-            />
+            <div className="flex gap-2">
+              <Input
+                id="new-category"
+                className="flex-1"
+                value={adding}
+                maxLength={40}
+                onChange={(e) => setAdding(e.target.value)}
+              />
+              <Button type="submit" variant="outline" disabled={draft.length >= MAX_CATEGORIES}>
+                <PlusIcon />
+                Add
+              </Button>
+            </div>
           </Field>
-          <Button
-            type="submit"
-            variant="outline"
-            disabled={!adding.trim() || draft.length >= MAX_CATEGORIES}
-          >
-            <PlusIcon />
-            Add
-          </Button>
-        </form>
+        </Form>
         <div className="flex justify-end gap-2">
           {dirty && (
             <Button variant="ghost" onClick={() => setDraft(saved)}>

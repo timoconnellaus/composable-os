@@ -3,6 +3,6 @@
   "product": "gym",
   "wrong": "Sessions were Day 1, 2 and 3 whatever days the class ran.",
   "lesson": "Sessions follow the class's own days. No fixed Day 1, 2, 3.",
-  "status": "open",
-  "where": "The class program builder on main names sessions by the class's days. gym/class-builder/a-new-program.html still says Session 1, 2."
+  "status": "done",
+  "where": "The class program builder names sessions by the class's days (#1089), and so does its list of changes, such as Friday deleted (#1098). The gym/class-builder mockups are drawn from it."
 }

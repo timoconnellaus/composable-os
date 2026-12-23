@@ -113,3 +113,10 @@ price. The crew role's reach on the job declares the job's customer and its tena
 (ADR 0755, amended 2026-12-10). `myVisits` answers each visit's `client`: the tenant, who lets the
 crew in, when the job has one, else the customer, by name and primary phone. Nothing else of either
 Person is in the crew's reach.
+
+## Amended 2026-12-24 (a tradie moves their own visit)
+
+The crew role's reach on a visit declares `retime` for `moveMyVisit`: someone on a booked visit
+moves it to an offered time within 21 days, and the visit says who moved it. No other write by a
+crew account changes a visit's time. See
+[ADR 1840](1840-a-role-held-to-its-own-records-moves-a-time-through-one-tool.md).

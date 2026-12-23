@@ -115,6 +115,7 @@ The reasons are written elsewhere; read them, do not copy them here.
 - [ADR 1380](../../docs/adr/1380-a-trades-settings-and-price-list-in-jobs.md): a trade's settings and price list in Jobs.
 - [ADR 1383](../../docs/adr/1383-how-a-job-is-priced-and-urgent.md): how a job is priced (call-out then by the hour, fixed price, quote first), and urgent.
 - [ADR 1780](../../docs/adr/1780-times-a-crew-can-all-make.md): a visit moves only to a time its whole crew can make; the office may go past hours, leave or the travel gap with a warning, a tradie may not.
+- [ADR 1840](../../docs/adr/1840-a-role-held-to-its-own-records-moves-a-time-through-one-tool.md): a tradie moves their own booked visit, only to an offered time within 21 days (`moveMyVisit`), and the visit says who moved it. The phone's Move screen waits for the owner's yes to the drawing.
 - [Stage 104](../../docs/stages/104-tradies-first-version.md): the first version, its 18 steps and what each reuses.
 
 ## Known gaps

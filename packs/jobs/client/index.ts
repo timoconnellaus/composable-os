@@ -35,6 +35,7 @@ import type {
   markDone,
   markOnSite,
   markOnTheWay,
+  moveMyVisit,
   moveVisit,
   myJob,
   myVisits,
@@ -96,6 +97,7 @@ export type JobsOperations = {
   "x.jobs.crewDays": { kind: "query" } & Io<typeof crewDays>;
   "x.jobs.visitsToArrange": { kind: "query" } & Io<typeof visitsToArrange>;
   "x.jobs.moveVisit": { kind: "mutation" } & Io<typeof moveVisit>;
+  "x.jobs.moveMyVisit": { kind: "mutation" } & Io<typeof moveMyVisit>;
   "x.jobs.cancelVisit": { kind: "mutation" } & Io<typeof cancelVisit>;
   "x.jobs.assignCrew": { kind: "mutation" } & Io<typeof assignCrew>;
   "x.jobs.assignCrewTeam": { kind: "mutation" } & Io<typeof assignCrewTeam>;
@@ -611,6 +613,7 @@ export const JOBS_HOOKS_CALL = {
   useCrews: ["record.list"],
   useCrewMembers: ["record.list"],
   useMoveVisit: ["x.jobs.moveVisit"],
+  useMoveMyVisit: ["x.jobs.moveMyVisit"],
   useCancelVisit: ["x.jobs.cancelVisit"],
   useAssignCrew: ["x.jobs.assignCrew"],
   useAssignCrewTeam: ["x.jobs.assignCrewTeam"],
@@ -720,6 +723,10 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
     /** Move a visit and its crew to another time. */
     useMoveVisit() {
       return useMutation(api.mutation("x.jobs.moveVisit"));
+    },
+    /** A tradie moves a visit they are on, to a time `moveTimes` offered. */
+    useMoveMyVisit() {
+      return useMutation(api.mutation("x.jobs.moveMyVisit"));
     },
     /** Cancel a visit that has not happened (a booking's undo). */
     useCancelVisit() {

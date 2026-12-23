@@ -201,8 +201,8 @@ export const textarea = (value, label = "") =>
   `<textarea data-slot="textarea" rows="3" class="${INPUT} qi-textarea"${label ? ` aria-label="${esc(label)}"` : ""}>${esc(value)}</textarea>`;
 
 /** A labelled field: its label, its control, and a line under it when there is something to say. */
-export const field = (label, control, { hint = "", required = false, extra = "" } = {}) =>
-  `<div role="group" data-slot="field" class="group/field flex w-full flex-col [&>*]:w-full [&>.sr-only]:w-auto min-w-0 flex-1 gap-1.5 ${extra}"><label data-slot="field-label" class="${LABEL}">${esc(label)}${required ? '<span class="text-destructive" aria-hidden="true">*</span>' : ""}</label>${control}${hint ? `<span class="text-xs text-muted-foreground">${esc(hint)}</span>` : ""}</div>`;
+export const field = (label, control, { hint = "", optional = false, extra = "" } = {}) =>
+  `<div role="group" data-slot="field" class="group/field flex w-full flex-col [&>*]:w-full [&>.sr-only]:w-auto min-w-0 flex-1 gap-1.5 ${extra}"><label data-slot="field-label" class="${LABEL}">${esc(label)}${optional ? '<span class="text-xs text-muted-foreground" style="font-weight:400">(optional)</span>' : ""}</label>${control}${hint ? `<span class="text-xs text-muted-foreground">${esc(hint)}</span>` : ""}</div>`;
 
 /** A Checkbox with its label. */
 export const checkbox = (label, checked) =>

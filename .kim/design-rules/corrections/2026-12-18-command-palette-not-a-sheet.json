@@ -3,6 +3,6 @@
   "product": "gym",
   "wrong": "Adding opened a sheet over the screen.",
   "lesson": "Adding from a library uses a command palette, not a sheet.",
-  "status": "open",
-  "where": "The class program builder's exercise picker on main is the Add box. gym/class-builder/the-picker.html still draws a dialog."
+  "status": "done",
+  "where": "The class program builder's exercise picker is the Add box (#1089), and gym/class-builder/the-picker.html is drawn from it."
 }
