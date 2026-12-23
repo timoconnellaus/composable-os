@@ -4,5 +4,5 @@
   "wrong": "A visit could be moved to any time, whatever else the crew had on.",
   "lesson": "Moving a booking takes the person's other jobs, days off, hours and travel into account, and offers only times that work. Choosing another time anyway is a separate, deliberate step.",
   "status": "open",
-  "where": "Drawn in trade/move-a-visit/times-that-work.html. The rule is in the host, and the crew app offers only times that work. The office has no screen for it, and trade/move-my-visit is the older drawing. Waiting for the owner: is times-that-work agreed, so that it can be built for the office?"
+  "where": "Drawn in trade/move-a-visit/times-that-work.html and in the crew app mockup. The rule is in the host; no screen for it is built yet, and trade/move-my-visit is the older drawing. Waiting for the owner: is times-that-work agreed, so that it can be built?"
 }
