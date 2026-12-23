@@ -459,49 +459,49 @@
     "skin": "web",
     "width": 1280,
     "height": 1709,
-    "fingerprint": "7a369abd88352302"
+    "fingerprint": "33a77aaff5e94b81"
   },
   "programs-builder": {
     "skin": "web",
     "width": 1280,
     "height": 1340,
-    "fingerprint": "9ac6482e9bc50eae"
+    "fingerprint": "5ce9a2636fa4efc8"
   },
   "programs-class-today": {
     "skin": "web",
     "width": 880,
     "height": 1230,
-    "fingerprint": "646d587722411080"
+    "fingerprint": "59ffc9a96d44dae4"
   },
   "programs-coach-client": {
     "skin": "web",
     "width": 880,
     "height": 919,
-    "fingerprint": "ff6e3d1bed682388"
+    "fingerprint": "fc9d4a9b899fe334"
   },
   "programs-history": {
     "skin": "web",
     "width": 880,
     "height": 1267,
-    "fingerprint": "7b1ce0c71e14d23d"
+    "fingerprint": "4f2a486926ebb4a5"
   },
   "programs-native-class-today": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "73d079a503797380"
+    "fingerprint": "256855bcbbce4814"
   },
   "programs-native-coach-client": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "5f6f5ec6c3420095"
+    "fingerprint": "8bbbaaa8038b2f3e"
   },
   "programs-native-history": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "9e6f96d3cfcfcb7d"
+    "fingerprint": "e2519039f4bb1339"
   },
   "programs-native-parts": {
     "skin": "native",
@@ -513,19 +513,19 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "171a96ffc2275fc0"
+    "fingerprint": "89d77ede8cc5f17d"
   },
   "programs-native-session": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "0eb7d244965751f9"
+    "fingerprint": "5f978e23b22d3fae"
   },
   "programs-native-today": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "b13322ed935f0266"
+    "fingerprint": "86dd71ab172d1448"
   },
   "programs-parts": {
     "skin": "web",
@@ -537,7 +537,7 @@
     "skin": "web",
     "width": 820,
     "height": 1256,
-    "fingerprint": "59ec7b971dfcbe17"
+    "fingerprint": "76fc644f0eb92d10"
   },
   "programs-screen-class": {
     "skin": "web",
@@ -549,13 +549,13 @@
     "skin": "web",
     "width": 820,
     "height": 1568,
-    "fingerprint": "6442302da638acf0"
+    "fingerprint": "ec2f2908d60d1828"
   },
   "programs-today": {
     "skin": "web",
     "width": 880,
     "height": 1708,
-    "fingerprint": "644465c8fd38faa3"
+    "fingerprint": "7a59c346807d7398"
   },
   "rostering-away": {
     "skin": "web",

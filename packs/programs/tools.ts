@@ -2024,12 +2024,45 @@ export const bankUsage = defineTool({
   },
 });
 
+/**
+ * What a person has trained, counted from their logged sets: a session is one session on one day
+ * (a weekly class is a new one each week), and a week runs Monday to Sunday. The weeks in a row
+ * end at this week, or at last week while this week has nothing logged yet.
+ */
+export function tallyOf(
+  sets: { session: string | null; date: string | null }[],
+  today: string,
+): { thisWeek: number; weeksInARow: number; sessions: number } {
+  const thisMonday = mondayOf(today);
+  const seen = new Set<string>();
+  const weeks = new Set<string>();
+  let thisWeek = 0;
+  for (const set of sets) {
+    if (!set.date) continue;
+    const key = `${set.session ?? ""}|${set.date}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const monday = mondayOf(set.date);
+    weeks.add(monday);
+    if (monday === thisMonday) thisWeek += 1;
+  }
+  let week = weeks.has(thisMonday) ? thisMonday : addDays(thisMonday, -7);
+  let weeksInARow = 0;
+  while (weeks.has(week)) {
+    weeksInARow += 1;
+    week = addDays(week, -7);
+  }
+  return { thisWeek, weeksInARow, sessions: seen.size };
+}
+
 export const progress = defineTool({
   description:
     "A person's training at a glance: for each exercise they logged, how many sets, the first " +
-    "and last date, and their bests; and for each of their assignments, sessions planned, done " +
-    "and skipped. Optionally only one assignment. A member reads their own; staff name the " +
-    "person. Worked out over at most 2,000 sets (`capped`). Read-only.",
+    "and last date, and their bests; for each of their assignments, sessions planned, done " +
+    "and skipped; and `tally`, the sessions they trained this week (Monday to Sunday, in the " +
+    "business's time zone), the weeks in a row they trained, and their sessions in all. " +
+    "Optionally only one assignment (the tally is always all their training). A member reads " +
+    "their own; staff name the person. Worked out over at most 2,000 sets (`capped`). Read-only.",
   input: z.object({ personId: personInput, assignmentId: id.optional() }),
   output: z.object({
     exercises: z.array(
@@ -2052,6 +2085,18 @@ export const progress = defineTool({
         planned: z.number(),
       }),
     ),
+    tally: z.object({
+      thisWeek: z.number().describe("Sessions trained this week, Monday to Sunday"),
+      weeksInARow: z
+        .number()
+        .describe("Weeks in a row with a session, up to this week or last week"),
+      sessions: z.number().describe("Sessions trained in all"),
+      capped: z
+        .boolean()
+        .describe(
+          "Counted over the latest 2,000 sets only: the weeks in a row and the total may be low",
+        ),
+    }),
     capped: z.boolean(),
   }),
   risk: "read",
@@ -2068,6 +2113,19 @@ export const progress = defineTool({
       and(person, only),
       { field: "date", direction: "asc" },
       SETS_READ_MAX,
+    );
+    // The tally is all the person's training. The read above serves it unless it was narrowed to
+    // one assignment or cut short; then the latest sets are read, so this week is always right.
+    const trained =
+      only || sets.capped
+        ? await all(ctx, LOG, and(person), { field: "date", direction: "desc" }, SETS_READ_MAX)
+        : sets;
+    const tally = tallyOf(
+      trained.items.map((set) => ({
+        session: text(set.values.session),
+        date: text(set.values.date),
+      })),
+      await gymToday(ctx),
     );
     const byExercise = new Map<string, RecordShape[]>();
     for (const set of sets.items) {
@@ -2127,6 +2185,7 @@ export const progress = defineTool({
         };
       }),
       assignments: summaries,
+      tally: { ...tally, capped: trained.capped },
       capped: sets.capped,
     };
   },

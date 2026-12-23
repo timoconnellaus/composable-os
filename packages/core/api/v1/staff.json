@@ -156904,7 +156904,7 @@
     },
     {
       "name": "x.programs.progress",
-      "description": "A person's training at a glance: for each exercise they logged, how many sets, the first and last date, and their bests; and for each of their assignments, sessions planned, done and skipped. Optionally only one assignment. A member reads their own; staff name the person. Worked out over at most 2,000 sets (`capped`). Read-only. (Extension tool from Programs 0.1.0.)",
+      "description": "A person's training at a glance: for each exercise they logged, how many sets, the first and last date, and their bests; for each of their assignments, sessions planned, done and skipped; and `tally`, the sessions they trained this week (Monday to Sunday, in the business's time zone), the weeks in a row they trained, and their sessions in all. Optionally only one assignment (the tally is always all their training). A member reads their own; staff name the person. Worked out over at most 2,000 sets (`capped`). Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -157041,6 +157041,34 @@
               "additionalProperties": false
             }
           },
+          "tally": {
+            "type": "object",
+            "properties": {
+              "thisWeek": {
+                "type": "number",
+                "description": "Sessions trained this week, Monday to Sunday"
+              },
+              "weeksInARow": {
+                "type": "number",
+                "description": "Weeks in a row with a session, up to this week or last week"
+              },
+              "sessions": {
+                "type": "number",
+                "description": "Sessions trained in all"
+              },
+              "capped": {
+                "type": "boolean",
+                "description": "Counted over the latest 2,000 sets only: the weeks in a row and the total may be low"
+              }
+            },
+            "required": [
+              "thisWeek",
+              "weeksInARow",
+              "sessions",
+              "capped"
+            ],
+            "additionalProperties": false
+          },
           "capped": {
             "type": "boolean"
           }
@@ -157048,6 +157076,7 @@
         "required": [
           "exercises",
           "assignments",
+          "tally",
           "capped"
         ],
         "additionalProperties": false
