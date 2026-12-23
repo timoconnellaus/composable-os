@@ -1,7 +1,7 @@
 // Jobs' automations (stage 104 step 18, ADR 1850). A customer accepting a job's quote is the host's
 // to record: it marks the job accepted and approves the quoted lines as they accept (`quoted`).
 // What that means for the job's stage is the business's own pipeline, so it is done here, after.
-import { defineAutomation, type ExtensionContext } from "@composable-os/sdk";
+import { defineAutomation, type ExtensionContext, OpsCallError } from "@composable-os/sdk";
 import { type HostRecord, JOB, num, STAGE, text } from "./tools.ts";
 
 /** The next stage of an open job's pipeline that a job enters only once it is accepted. */
@@ -15,7 +15,10 @@ async function acceptedStage(ctx: ExtensionContext, job: HostRecord): Promise<st
     limit: 100,
   });
   const position = (stage: HostRecord) => num(stage.values.position) ?? 0;
-  const now = page.items.find((s) => s.id === text(job.values.stage));
+  const at = text(job.values.stage);
+  const now = page.items.find((s) => s.id === at);
+  // In a stage since put in the Trash: how far along it is cannot be told, so the office moves it.
+  if (at && !now) return null;
   const next = page.items
     .filter((s) => position(s) > (now ? position(now) : 0))
     .sort((a, b) => position(a) - position(b))
@@ -49,7 +52,22 @@ export const quoteAccepted = defineAutomation({
       const job = await ctx.ops.call<HostRecord>("record.get", { object: JOB, id });
       const stage = await acceptedStage(ctx, job);
       if (!stage) return { moved: false };
-      await ctx.ops.call("record.update", { object: JOB, id, values: { stage } });
+      const from = text(job.values.stage);
+      try {
+        await ctx.ops.call("record.update", {
+          object: JOB,
+          id,
+          values: { stage },
+          ...(from ? { from } : {}),
+        });
+      } catch (error) {
+        // The office moved it a moment before, or the stage needs something else first (its site):
+        // the job is accepted all the same, and the move is theirs.
+        if (error instanceof OpsCallError && ["conflict", "invalid_input"].includes(error.code)) {
+          return { moved: false, reason: error.message };
+        }
+        throw error;
+      }
       return { moved: true };
     });
   },

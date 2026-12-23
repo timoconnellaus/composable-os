@@ -65,14 +65,12 @@ hears that its customer accepted.
   and the owner's to ask for.
 - Keeping a draft in step after the job's lines change is the caller's: `quoteFor` says the
   draft is out of step and supplies the lines again.
-- `followQuote` is called by a person or the assistant, or by a screen that shows the job. The
-  host does not call it when the customer accepts. Stage 39 step 9 asks for that to happen in
-  the acceptance's own batch, which needs the host to know what a pack wants done when a quote
-  about its record is accepted. That is platform work for whoever builds the customer's page
-  (stage 104 step 6); `followQuote` is then what the declaration replaces.
+- *Amended 2026-12-24:* the host records the acceptance on the job in the acceptance's own batch,
+  as stage 39 step 9 asked, from what the job declares
+  ([ADR 1850](1850-a-customer-accepting-a-quote-accepts-the-record-it-is-about.md)).
 - A job line is matched to a quote line by its words, quantity and price, because a quote line
   keeps no pointer to the job line it came from. A pointer would need a column on the quote
-  line, so a migration. Lines the accepted quote does not carry stay drafts and are counted.
+  line, so a migration. Lines the accepted quote does not carry stay drafts.
 - The quote's valid-until is left to the invoice settings' validity, counted from the day it is
   sent. Jobs' own `quoteValidDays` setting (ADR 1380) is read by nothing here; one of the two
   should go.

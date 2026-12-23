@@ -212,7 +212,7 @@ One job for the office: its stage, customer, site, billing basis, the facts the 
 
 ### recordAcceptance
 
-Records that the customer accepted the work, on their word or a paper estimate, before quotes are built: sets the job's Accepted fact as the office's (never the customer's), approves exactly the estimate lines named (what the customer accepted), and moves the job to a stage when one is named. A person's own act; the assistant cannot do it.
+Records that the customer accepted the work another way than on their quote's page, such as a phone call or a signed paper estimate: sets the job's Accepted fact as the office's (never the customer's), approves exactly the estimate lines named (what the customer accepted), and moves the job to a stage when one is named. A person's own act; the assistant cannot do it.
 
 |  |  |
 | --- | --- |

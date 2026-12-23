@@ -359,7 +359,7 @@ describe("quotes for a job (stage 104 step 5)", () => {
   }
 
   /** The customer accepts on their own page, by the link, and what follows from it runs. */
-  async function acceptByLink(quoteId: string, tokens: string[]) {
+  async function acceptByLink(quoteId: string, tokens: string[], using: typeof db = db) {
     const hash = (await rawSql.first(
       "SELECT token_hash FROM core_quote WHERE id = ?",
       quoteId,
@@ -373,7 +373,7 @@ describe("quotes for a job (stage 104 step 5)", () => {
       { quoteId, token, versionId: terms, typedName: "Casey Customer" },
       {
         principal: { kind: "public" },
-        db,
+        db: using,
         extensionHost: shippedHost,
         events,
       },
@@ -425,6 +425,141 @@ describe("quotes for a job (stage 104 step 5)", () => {
       quote: { state: "accepted" },
       jobAccepted: true,
     });
+  });
+
+  /** The database, with `meanwhile` done by someone else just before the first write commits. */
+  function racing(meanwhile: () => Promise<unknown>): typeof db {
+    let first = true;
+    return Object.create(db, {
+      batch: {
+        value: async (statements: Parameters<typeof db.batch>[0]) => {
+          if (first) {
+            first = false;
+            await meanwhile();
+          }
+          return db.batch(statements);
+        },
+      },
+    }) as typeof db;
+  }
+
+  it("a job in a stage since put in the Trash is accepted where it is", async () => {
+    const job = await quotedJob("Stage gone");
+    const { values } = await get(JOB, job.jobId);
+    const stage = await run<Rec>(
+      "record.create",
+      {
+        object: "jobs.stage",
+        values: {
+          name: unique("Waiting "),
+          pipeline: values.pipeline,
+          position: 1.5,
+          type: "open",
+        },
+      },
+      staff(admin),
+    );
+    await run(
+      "record.update",
+      { object: JOB, id: job.jobId, values: { stage: stage.id } },
+      staff(admin),
+    );
+    const { sent, tokens } = await sendQuote(await draftQuote(job.jobId));
+    await run("record.delete", { object: "jobs.stage", id: stage.id }, staff(admin));
+    await acceptByLink(sent.id, tokens);
+    const after = await get(JOB, job.jobId);
+    expect(after.values).toMatchObject({ acceptedBy: "quote", stage: stage.id });
+    for (const id of job.lines) expect((await get(LINE, id)).values.state).toBe("approved");
+  });
+
+  it("a line the office takes off at the same moment does not refuse the customer", async () => {
+    const job = await quotedJob("Changed meanwhile");
+    const { sent, tokens } = await sendQuote(await draftQuote(job.jobId));
+    const [kept, gone] = job.lines as [string, string];
+    await acceptByLink(
+      sent.id,
+      tokens,
+      racing(() => run("x.jobs.voidLine", { lineId: gone }, staff(office))),
+    );
+    expect((await get(JOB, job.jobId)).values.acceptedBy).toBe("quote");
+    expect((await get(LINE, kept)).values.state).toBe("approved");
+    expect((await get(LINE, gone)).values.state).toBe("void");
+  });
+
+  it("an acceptance the office records at the same moment is not written over", async () => {
+    const job = await quotedJob("Phoned meanwhile");
+    const { sent, tokens } = await sendQuote(await draftQuote(job.jobId));
+    await acceptByLink(
+      sent.id,
+      tokens,
+      racing(() =>
+        run(
+          "x.jobs.recordAcceptance",
+          { jobId: job.jobId, how: "Phone call", estimateLines: [] },
+          staff(admin),
+        ),
+      ),
+    );
+    expect((await get(JOB, job.jobId)).values).toMatchObject({
+      acceptedBy: "office",
+      acceptedHow: "Phone call",
+    });
+    expect(await run<Seen>("x.jobs.jobQuote", { jobId: job.jobId }, staff(office))).toMatchObject({
+      quote: { state: "accepted" },
+    });
+  });
+
+  it("a line approved already takes its line of the quote; one like it added later stays a draft", async () => {
+    const job = await quotedJob("Alike");
+    const [board] = job.lines as [string, string];
+    const { sent, tokens } = await sendQuote(await draftQuote(job.jobId));
+    // The office's own record of it stops half way: the line is approved, the job is not accepted.
+    await refusal(
+      run(
+        "x.jobs.recordAcceptance",
+        {
+          jobId: job.jobId,
+          how: "Phone call",
+          estimateLines: [board],
+          stageId: "rec_00000000000000000000000000",
+        },
+        staff(admin),
+      ),
+    );
+    expect((await get(LINE, board)).values.state).toBe("approved");
+    expect((await get(JOB, job.jobId)).values.acceptedAt ?? null).toBeNull();
+    const again = await run<{ lineId: string }>(
+      "x.jobs.addLine",
+      {
+        jobId: job.jobId,
+        kind: "estimate",
+        description: "Switchboard upgrade",
+        quantity: 1,
+        unitPrice: 1850,
+      },
+      staff(office),
+    );
+    await acceptByLink(sent.id, tokens);
+    expect((await get(LINE, board)).values.state).toBe("approved");
+    expect((await get(LINE, again.lineId)).values.state).toBe("draft");
+  });
+
+  it("a line the quote took money off stays for the office", async () => {
+    const job = await quotedJob("Money off");
+    const [board, fans] = job.lines as [string, string];
+    const supplied = await run<Supplied>("x.jobs.quoteFor", { jobId: job.jobId }, staff(office));
+    const [first, ...rest] = supplied.create.lines as Record<string, unknown>[];
+    const off = { kind: "amount", value: 10000, reason: "Returning customer" };
+    const quote = await run<Quote>(
+      "quote.create",
+      { ...supplied.create, lines: [{ ...first, discount: off }, ...rest] },
+      staff(office),
+    );
+    const { sent, tokens } = await sendQuote(quote);
+    await acceptByLink(sent.id, tokens);
+    expect((await get(JOB, job.jobId)).values.acceptedBy).toBe("quote");
+    expect((await get(LINE, board)).values.state).toBe("draft");
+    expect((await get(LINE, fans)).values.state).toBe("approved");
   });
 
   it("an acceptance the office recorded first stays as the office recorded it", async () => {

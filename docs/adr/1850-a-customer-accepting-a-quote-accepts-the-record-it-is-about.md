@@ -27,11 +27,15 @@ record is accepted.
 2. **`lines` names the lines the quote was written from**: another of the pack's objects, already
    `billable` to this one. A line that says what a line of the quote says (its words, quantity and
    price) moves to its `billable` state, so it can be invoiced. Each quote line approves one line at
-   most. A line added after the quote went out stays a draft.
+   most, and a line approved already takes its own first. A line added after the quote went out
+   stays a draft, and so does one the quote took money off: it would be billed at its full price,
+   so the office sees to it.
 3. **The host writes both in the acceptance's own batch**, as its own change: the customer reads no
    job. Either the quote is accepted and the job says so, or neither.
 4. **It never refuses the customer.** A record that is gone, or already accepted another way (the
-   office took a phone call), is left as it is.
+   office took a phone call), is left as it is. A job in a stage since put in the Trash is accepted
+   where it is. When the office changes the job or one of its lines at the same moment, the
+   acceptance reads again and runs on what is there (`readAgain`, up to three more times).
 5. **Nothing else is the host's to decide.** Moving the job to its Accepted stage is an automation
    of Jobs, since the stages are the business's own. A decline, a withdrawal and an expiry change
    nothing on the job.

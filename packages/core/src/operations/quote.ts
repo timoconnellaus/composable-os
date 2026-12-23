@@ -330,6 +330,8 @@ export const quoteAccept = defineOperation({
   hostInternal: true,
   mcp: { expose: false },
   publicLimit: { tier: "write", addressCounts: "invalid" },
+  // The office may be changing the job it is about at that moment (ADR 1850).
+  readAgain: true,
   // The token, the name typed and the signature never reach the audit log.
   redact: ["token", "typedName", "signature"],
   auditSummary: (output) => ({
