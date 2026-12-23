@@ -2867,7 +2867,8 @@ journey can start or stop on: a record of one of its objects created, or enterin
 it, the last time each Person had each signal (`core_person_signal`), with who stood behind that
 write and whether it was a bulk one; readable only as the Person is, in no view or export, gone
 with an erase (stage 53, ADR 0802). The host declares its own for a quote and an invoice
-(`quote.sent`, `quote.accepted`, `quote.declined`, `invoice.paid`).
+(`quote.sent`, `quote.accepted`, `quote.declined`, `quote.withdrawn`,
+`quote.expired`, `invoice.paid`).
 _Avoid_: event (Ticketing's), trigger (an automation's)
 
 ### Measure
