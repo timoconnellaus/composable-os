@@ -12,7 +12,7 @@ import {
 } from "@composable-os/sdk";
 import { createTestHost, ExtensionToolError } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
-import { addMonths, DUE_SQL } from "../automations.ts";
+import { addMonths, DUE_SQL, isSiteTyped } from "../automations.ts";
 import extension from "../index.ts";
 import { SERVICE } from "../tools.ts";
 
@@ -1352,5 +1352,136 @@ describe("work that is due again (test host)", () => {
     for (const field of ["title", "customer", "workType", "job", "dueOn"]) {
       expect(objects.service?.fields[field]?.readOnly, field).toBe(true);
     }
+  });
+});
+
+describe("a booking from the website", () => {
+  const booked = (sites: Rows[string] = [], job: Record<string, unknown> = {}): Rows => ({
+    [JOB]: [
+      {
+        id: "job_1",
+        title: "Book a plumber",
+        customer: "per_1",
+        source: "website",
+        addressGiven: " 4 Sample Rd, Newtown ",
+        ...job,
+      },
+    ],
+    [SITE]: sites,
+  });
+  const made = async (seed: Rows) => {
+    const { host } = hostWith(seed);
+    const run = await host.runAutomation("bookingSite", {
+      record: { object: JOB, id: "job_1" },
+    });
+    expect(run.error).toBeNull();
+    expect(run.undeclared).toEqual([]);
+    return { host, value: run.value };
+  };
+
+  it("makes the job's site from the address typed", async () => {
+    const { host, value } = await made(booked());
+    expect(value).toEqual({ made: true });
+    const [site] = rowsOf(host, SITE) as Record<string, unknown>[];
+    expect(site).toMatchObject({ line1: "4 Sample Rd, Newtown", customer: "per_1" });
+    expect(rowOf(host, JOB, "job_1").site).toBe(site?.id);
+  });
+
+  it("uses the site this customer already has there, and nobody else's", async () => {
+    const own = { id: "site_1", name: "Home", line1: "4 sample rd, newtown", customer: "per_1" };
+    const known = await made(booked([own]));
+    expect(known.value).toEqual({ made: false });
+    expect(rowOf(known.host, JOB, "job_1").site).toBe("site_1");
+    const other = await made(booked([{ ...own, customer: "per_2" }]));
+    expect(other.value).toEqual({ made: true });
+    expect(rowOf(other.host, JOB, "job_1").site).not.toBe("site_1");
+  });
+
+  it("knows a site the office made, its address in its parts, however the street is written", async () => {
+    const office = {
+      id: "site_1",
+      name: "Rental",
+      line1: "4 Sample Road",
+      suburb: "Newtown",
+      region: "NSW",
+      postcode: "2042",
+      customer: "per_1",
+    };
+    for (const addressGiven of [
+      "4 Sample Rd, Newtown",
+      "4 sample road newtown NSW 2042",
+      "4 Sample Rd",
+      "rental",
+    ]) {
+      const { host, value } = await made(booked([office], { addressGiven }));
+      expect(value, addressGiven).toEqual({ made: false });
+      expect(rowOf(host, JOB, "job_1").site, addressGiven).toBe("site_1");
+    }
+    // Another number, another suburb, or a flat at that address is another place.
+    for (const addressGiven of [
+      "14 Sample Rd, Newtown",
+      "4 Sample Rd, Enmore",
+      "2/4 Sample Rd, Newtown",
+    ]) {
+      const { host, value } = await made(booked([office], { addressGiven }));
+      expect(value, addressGiven).toEqual({ made: true });
+      expect(rowOf(host, JOB, "job_1").site, addressGiven).not.toBe("site_1");
+    }
+    const flat = await made(booked([{ ...office, line2: "Unit 2" }]));
+    expect(flat.value).toEqual({ made: true });
+  });
+
+  it("chooses no site where two of the customer's fit, and the one whose suburb was typed", async () => {
+    const two = [
+      { id: "site_1", name: "A", line1: "4 Sample Rd", suburb: "Newtown", customer: "per_1" },
+      { id: "site_2", name: "B", line1: "4 Sample Rd", suburb: "Enmore", customer: "per_1" },
+    ];
+    const unclear = await made(booked(two, { addressGiven: "4 Sample Rd" }));
+    expect(rowOf(unclear.host, JOB, "job_1").site ?? null).toBeNull();
+    expect(rowsOf(unclear.host, SITE)).toHaveLength(2);
+    const clear = await made(booked(two, { addressGiven: "4 Sample Rd, Enmore" }));
+    expect(rowOf(clear.host, JOB, "job_1").site).toBe("site_2");
+  });
+
+  it("leaves a site the office chose, and a booking with no address", async () => {
+    const chosen = await made(booked([], { site: "site_9" }));
+    expect(rowOf(chosen.host, JOB, "job_1").site).toBe("site_9");
+    const none = await made(booked([], { addressGiven: null }));
+    expect(rowsOf(none.host, SITE)).toEqual([]);
+  });
+});
+
+describe("which site a typed address is", () => {
+  const house = {
+    name: "4 Sample Rd",
+    line1: "4 Sample Rd",
+    line2: null,
+    suburb: "North Sydney",
+    region: "NSW",
+    postcode: "2060",
+    country: "AU",
+  };
+  const flat = { ...house, line2: "Unit 2" };
+
+  it.each(["4 Sample Rd", "4 sample road, North Sydney", "4 Sample Rd - North Sydney NSW 2060"])(
+    "is the house for %s",
+    (typed) => expect(isSiteTyped(typed, house)).toBe(true),
+  );
+
+  it.each(["4 Sample Rd, Sydney", "14 Sample Rd", "4 Sample Rd, Unit 2", "Sample Rd", "???"])(
+    "is not the house for %s",
+    (typed) => expect(isSiteTyped(typed, house)).toBe(false),
+  );
+
+  it("is a flat only where the flat was typed, though its site is named by its street line", () => {
+    expect(isSiteTyped("4 Sample Rd", flat)).toBe(false);
+    expect(isSiteTyped("4 Sample Rd, Unit 2, North Sydney", flat)).toBe(true);
+    expect(isSiteTyped("Unit 2, 4 Sample Rd", flat)).toBe(true);
+    expect(isSiteTyped("Unit 3, 4 Sample Rd", flat)).toBe(false);
+    expect(isSiteTyped("beach house", { ...flat, name: "Beach House" })).toBe(true);
+  });
+
+  it("finds what an earlier try made, even from words with nothing to compare", () => {
+    expect(isSiteTyped("???", { name: "???", line1: "???" })).toBe(true);
   });
 });

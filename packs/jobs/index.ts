@@ -573,6 +573,22 @@ export default defineExtension({
           readOnly: true,
           description: "When an invoice was issued for it. The Invoiced stage needs it.",
         },
+        // A booking made on a form on the website (stage 29's destination, `intake` below): where
+        // the job came from, and the address as it was typed, which `bookingSite` makes a site of.
+        source: {
+          type: "select",
+          label: "Came from",
+          readOnly: true,
+          description:
+            "Website: a booking form made the job. Empty for a job the office took. Set by the host.",
+          options: [{ value: "website", label: "Website" }],
+        },
+        addressGiven: {
+          type: "text",
+          label: "Address given",
+          description:
+            "The address the customer typed on the booking form. The job's site is made from it.",
+        },
         requestKey: {
           type: "text",
           label: "Request key",
@@ -613,9 +629,20 @@ export default defineExtension({
         "acceptedByName",
         "signedOffAt",
         "invoicedAt",
+        "source",
+        "addressGiven",
         "requestKey",
         "importWritten",
       ],
+      // A form on the website may also make a job (stage 29's destination, ADR 1860): for whoever
+      // answered, at its pipeline's first stage. These are all a form may fill: never a price, a
+      // stage or whose job it is.
+      intake: {
+        role: "destination",
+        person: "customer",
+        fields: ["title", "description", "addressGiven"],
+        source: "source",
+      },
       unique: [{ fields: ["requestKey"] }],
       timelineLinks: ["organisation"],
       // Besides the archetype's (board columns, a pipeline's open jobs).
@@ -1811,6 +1838,18 @@ export default defineExtension({
       place: { key: "jobs", order: 3 },
       opens: ["bookVisit", "moveVisit"],
       uses: ["rostering"],
+    },
+    // The job's customer on its page (stage 104 step 18): their answer to marketing, or the button
+    // that records it, in the Pipelines pack's own part. Listed only where Pipelines is installed
+    // (`uses`, ADR 1385).
+    customer: {
+      label: "Customer",
+      block: "jobs-job",
+      export: "JobCustomer",
+      width: "standard",
+      record: { object: "jobs.job", as: "jobId", tab: "overview", order: -30 },
+      opens: ["jobSummary"],
+      uses: ["pipelines"],
     },
     // A job's quote on its own page (stage 104 step 18): its lines and total, sending it, and
     // booking the first visit once it is accepted. Gated by reading what the job is priced at

@@ -6,6 +6,7 @@ import type { PipelinesHooks } from "@composable-os/pack-pipelines/client";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { JobCustomer } from "../blocks/jobs-job/customer.tsx";
 import { JobPipelines } from "../blocks/jobs-job/pipelines.tsx";
 import { JobQuoteSection, quoteDates } from "../blocks/jobs-job/quote.tsx";
 
@@ -93,6 +94,73 @@ function office(start: Quote | null, over: Record<string, unknown> = {}) {
   } as unknown as JobsHooks;
   return { jobs, create, send };
 }
+
+describe("a job's customer", () => {
+  const WORDS = "Can we text you service reminders and offers?";
+  const words = {
+    "pipelines.offers": "marketing",
+    "pipelines.person": "customer",
+    "pipelines.offersQuestion": WORDS,
+    "pipelines.yes": "Yes",
+  };
+  /** The register's answer for one customer, which recording one changes. */
+  function register(start: Record<string, unknown> | null) {
+    let held = start;
+    const record = vi.fn(async () => {
+      held = { answer: "yes", from: "Asked by Sam", at: "2026-03-02T01:00:00.000Z" };
+    });
+    return {
+      record,
+      pipelines: {
+        useOffers: () => ({
+          ...answered({ items: held ? [held] : [] }),
+          refetch: async () => ({}),
+        }),
+        useRecordOffers: () => ({ mutateAsync: record, isPending: false }),
+      } as unknown as PipelinesHooks,
+    };
+  }
+  const jobOf = (customer: string | null) =>
+    ({ useJobSummary: () => answered({ customer }) }) as unknown as JobsHooks;
+
+  it("shows the yes they gave when they booked: where, when and the words", async () => {
+    const { pipelines } = register({
+      answer: "yes",
+      from: "A form",
+      at: "2026-03-02T01:00:00.000Z",
+      wording: WORDS,
+    });
+    await mount(
+      <JobCustomer jobs={jobOf("per_1")} pipelines={pipelines} jobId="job_1" words={words} />,
+    );
+    expect(said()).toMatch(/MarketingYes · A form · Mon,? 2 Mar/);
+    expect(said()).toContain(`Shown: “${WORDS}”`);
+    expect(button("Record answer")).toBeUndefined();
+  });
+
+  it("records the answer of a customer who was never asked", async () => {
+    const { pipelines, record } = register(null);
+    await mount(
+      <JobCustomer jobs={jobOf("per_1")} pipelines={pipelines} jobId="job_1" words={words} />,
+    );
+    expect(said()).toContain("Not asked");
+    await press("Record answer");
+    expect(document.body.textContent).toContain(`Ask the customer: “${WORDS}”`);
+    const yes = [...document.body.querySelectorAll<HTMLElement>("[role=dialog] button")].find(
+      (b) => b.textContent === "Yes",
+    );
+    await act(async () => yes?.click());
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(record.mock.calls[0])).toContain(WORDS);
+  });
+
+  it("says a job has no customer yet", async () => {
+    await mount(
+      <JobCustomer jobs={jobOf(null)} pipelines={register(null).pipelines} jobId="job_1" />,
+    );
+    expect(said()).toBe("No customer yet");
+  });
+});
 
 describe("a job's quote", () => {
   it("is written from the job's prices and sent with one press", async () => {

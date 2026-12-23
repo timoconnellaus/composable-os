@@ -107,7 +107,7 @@ A piece of work for a customer, or an internal project, moving through the stage
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `jobs`, position 30 |
-| Behaviours | [`stages`](/reference/behaviours/#stages), [`workedOn`](/reference/behaviours/#workedon), [`quoted`](/reference/behaviours/#quoted), [`agreements`](/reference/behaviours/#agreements), [`parties`](/reference/behaviours/#parties), [`unique`](/reference/behaviours/#unique) |
+| Behaviours | [`stages`](/reference/behaviours/#stages), [`workedOn`](/reference/behaviours/#workedon), [`quoted`](/reference/behaviours/#quoted), [`agreements`](/reference/behaviours/#agreements), [`parties`](/reference/behaviours/#parties), [`intake`](/reference/behaviours/#intake), [`unique`](/reference/behaviours/#unique) |
 | Indexes | `stage`; `pipeline, status`; `status, updatedAt`; `customer`; `site`; `organisation`; `owner, status` |
 | Owner field | `owner` |
 
@@ -139,6 +139,8 @@ A piece of work for a customer, or an internal project, moving through the stage
 | `acceptedByName` | `text` | Acceptance recorded by |   | read-only |   |
 | `signedOffAt` | `datetime` | Signed off at |   | read-only | When the customer signed the work off. The Signed off stage needs it. |
 | `invoicedAt` | `datetime` | Invoiced at |   | read-only | When an invoice was issued for it. The Invoiced stage needs it. |
+| `source` | `select` | Came from |   | one of `website`; read-only | Website: a booking form made the job. Empty for a job the office took. Set by the host. |
+| `addressGiven` | `text` | Address given |   |   | The address the customer typed on the booking form. The job's site is made from it. |
 | `requestKey` | `text` | Request key |   | read-only | Set by enquire: the same enquiry sent again finds this job. |
 | `importWritten` | `longText` | Import record |   | read-only | Set by importJob: what an import last wrote on a job it brought in from another system, so its next run changes the job only while it is still as it left it. |
 
@@ -282,6 +284,16 @@ A piece of work for a customer, or an internal project, moving through the stage
         "label": "Tenant"
       }
     ]
+  },
+  "intake": {
+    "role": "destination",
+    "person": "customer",
+    "fields": [
+      "title",
+      "description",
+      "addressGiven"
+    ],
+    "source": "source"
   },
   "unique": [
     {

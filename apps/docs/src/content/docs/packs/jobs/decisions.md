@@ -32,5 +32,6 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 1382](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1382-a-work-order-is-a-record-of-its-own.md) | A work order is a record of its own |
 | [ADR 1383](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1383-how-a-job-is-priced-and-urgent.md) | How a job is priced, and urgent |
 | [ADR 1471](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1471-message-blanks-in-a-staff-members-text.md) | Message blanks a pack declares, filled by the host in a staff member's text |
+| [ADR 1860](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1860-a-booking-form-makes-a-job.md) | A booking form on the website makes a job |
 
 The specification is stage 39's, [39-jobs.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/39-jobs.md).

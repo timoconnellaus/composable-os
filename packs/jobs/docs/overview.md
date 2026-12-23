@@ -3,7 +3,7 @@ title: Jobs
 summary: Jobs and projects moving through pipelines of stages, with sites, visits booked with a crew who are never in two places at once, lines of what is quoted, added and used, variations, charge-out rates and a download of what is unbilled.
 stage: 39
 spec: docs/stages/39-jobs.md
-adrs: [0100, 0507, 0513, 0621, 0626, 0641, 0642, 0649, 0650, 0750, 0751, 0753, 0755, 0756, 0757, 0863, 1370, 1380, 1381, 1382, 1383, 1471]
+adrs: [0100, 0507, 0513, 0621, 0626, 0641, 0642, 0649, 0650, 0750, 0751, 0753, 0755, 0756, 0757, 0863, 1370, 1380, 1381, 1382, 1383, 1471, 1860]
 ---
 
 ## What it is for
@@ -102,6 +102,12 @@ roster as everyone's shifts.
   the next stage that needs it. Where the customer says yes another way, the office records it with
   `recordAcceptance`: a person's own act, recorded as the office's, approving exactly the estimate
   lines the customer accepted.
+- **A booking form on the website makes a job.** A form in the Forms pack can name a job as what it
+  makes. The customer is the person who sent it, found or made from their email; the job is named
+  after the form, comes from the website, and keeps the description and the address they typed
+  (**Address given**). Its site is the customer's own at that address, or a new one; where two of theirs fit, the office chooses. With no email
+  there is no customer and no job; the form's answers are kept either way. With Pipelines
+  installed, the job's page shows what the customer answered about offers, where and when.
 - **A crew follows its people's hours.** Booking a crew (`bookVisit`, `bookDays` with
   `crewTeamId`) puts on its people who work that day, by the hours the host keeps for each
   (`staffing.hours.list`): someone with usual hours and none that day is left off, and the answer

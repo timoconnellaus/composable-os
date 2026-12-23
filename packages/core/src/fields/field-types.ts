@@ -74,6 +74,8 @@ function isDatetime(value: string): boolean {
 }
 
 const nullable = (schema: z.ZodType) => schema.nullable();
+/** The most a `text` field holds, in characters. */
+export const TEXT_FIELD_MAX = 1000;
 const text = (max: number) => z.string().max(max);
 const identity = (value: unknown) => (value === undefined ? null : (value as StoredValue));
 const jsonArray = {
@@ -272,12 +274,12 @@ export const FIELD_TYPE_REGISTRY: Record<FieldTypeName, FieldTypeSpec> = {
   // A text holding a time of day as `HH:MM` (`timeOfDay`, COS-61: a recurring rule's start time)
   // takes only a real time, 00:00 to 23:59, from a form, the API, MCP or a CSV cell.
   text: {
-    ...textType(1000, "text", "text"),
+    ...textType(TEXT_FIELD_MAX, "text", "text"),
     schema: (field) =>
       nullable(
         field.format === "timeOfDay"
           ? z.string().refine((v) => v === "" || isClockTime(v), CLOCK_TIME_WORDS)
-          : text(1000),
+          : text(TEXT_FIELD_MAX),
       ),
     csv: {
       parse: (cell, field) => {

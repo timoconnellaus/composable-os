@@ -82,6 +82,11 @@ accepts, books the visit; Pipelines says where the quote's card stands and opens
 Jobs' `jobs-job` block. The Quotes board itself is the Pipelines pack's, with Tradies' own steps
 as setup: one card for each quote.
 
+The booking form (same step, [ADR 1860](../../docs/adr/1860-a-booking-form-makes-a-job.md)): a form
+on the website makes a job, and the job's **Customer** section shows what they said about marketing,
+where, when and the words they read. The form asks for an email, which the recording did not: a
+customer's record is made from one. What the form must ask is under "For the product definition".
+
 Service reminders (same step): a type of work with months in Due again after comes due that long
 after its job is paid. Jobs records it (`jobs.service`), and the Past customers board, one card for
 each customer, moves the card to Service due and texts only those who said yes to marketing. What
@@ -128,6 +133,7 @@ The reasons are written elsewhere; read them, do not copy them here.
 - [ADR 1780](../../docs/adr/1780-times-a-crew-can-all-make.md): a visit moves only to a time its whole crew can make; the office may go past hours, leave or the travel gap with a warning, a tradie may not.
 - [ADR 1840](../../docs/adr/1840-a-role-held-to-its-own-records-moves-a-time-through-one-tool.md): a tradie moves their own booked visit, only to an offered time within 21 days (`moveMyVisit`), and the visit says who moved it. The phone's Move screen waits for the owner's yes to the drawing.
 - [ADR 1850](../../docs/adr/1850-a-customer-accepting-a-quote-accepts-the-record-it-is-about.md): a customer accepting a job's quote accepts the job and approves the lines quoted; the job then moves to Accepted by itself.
+- [ADR 1860](../../docs/adr/1860-a-booking-form-makes-a-job.md): a booking form on the website makes a job, named after the form, with its site from the address typed.
 - [Stage 104](../../docs/stages/104-tradies-first-version.md): the first version, its 18 steps and what each reuses.
 
 ## Known gaps

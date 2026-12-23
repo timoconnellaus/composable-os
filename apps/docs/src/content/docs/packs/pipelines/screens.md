@@ -33,6 +33,12 @@ Web. Campaigns (stage 103 step 7, ADR 1370 decision 13): one text written once f
 
 <img class="cos-screen" src="/screens/pipelines-campaigns.png" alt="pipelines-campaigns, drawn with dummy data" width="1024" height="715" loading="lazy" decoding="async" />
 
+### pipelines-offers
+
+Web. A person's answer to offers by text (marketing, in a trade's words): yes or no with where it came from, when and the words they were shown, or not asked, with the button that records what they say. [The block](/reference/blocks/pipelines-offers/).
+
+<img class="cos-screen" src="/screens/pipelines-offers.png" alt="pipelines-offers, drawn with dummy data" width="560" height="142" loading="lazy" decoding="async" />
+
 ### pipelines-setup
 
 Web. Pipeline set-up (stage 103 step 5, ADR 1370): the business's pipelines, a new one from a template or blank, one pipeline's steps and the follow-ups on each, the sources people arrive from, what moves a card by itself and how messages go out. [The block](/reference/blocks/pipelines-setup/).

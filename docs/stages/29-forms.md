@@ -101,7 +101,9 @@ interview.
   link (`intake.link`, `x.forms.ask`, `forms:manage`), queued as its own slice now that the token
   is made only when its email goes (ADR 0723).
 
-- **Step 6** — not built — needs: step 2 — Leads as a destination.
+- **Step 6** — not built — needs: step 2 — Leads as a destination. The first destination is a job
+  (`jobs.job`, stage 104 step 18, [ADR 1860](../adr/1860-a-booking-form-makes-a-job.md)), which
+  uses what step 2 built and adds one rule: a record no question names is named after the form.
 
 - **Step 7** — not built — needs: step 3, step 4, step 5 — Erase, merge, retention (the reserved
   erase-completeness area). It must re-point a submission made by a personal link on merge and

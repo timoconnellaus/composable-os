@@ -4866,8 +4866,8 @@ _Avoid_: form fields (a form's questions are not fields of an object), survey sc
 The behaviour by which an object accepts records made by the public or customers through the
 host's one door, `intake.submit`: a **form** (what is answered: published questions, who may
 answer, when it is open), its **submission** (one set of answers to one version of a form, made only
-by the host, read only by staff) and a **destination** (another pack's record a form may also make,
-a Lead). Declared only by shipped packs. The one public write that is not a purchase.
+by the host, read only by staff) and a **destination** (another pack's record a form may also make:
+a job, named after the form where no answer names it). Declared only by shipped packs. The one public write that is not a purchase.
 _Avoid_: public create, form post
 
 ### Submitter

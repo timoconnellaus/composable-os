@@ -125,8 +125,8 @@ export default defineExtension({
           label: "Also make",
           description:
             "A record of another pack each answer also makes, named as <pack>.<object>. Only an " +
-            "installed pack whose record takes a form's answers can be named (none yet); never " +
-            "on an anonymous form.",
+            "installed pack whose record takes a form's answers can be named (a job: jobs.job); " +
+            "never on an anonymous form.",
         },
         notify: {
           type: "user",

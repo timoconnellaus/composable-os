@@ -153,7 +153,6 @@ low-rating notice, personal links (answered with `link`, or signed in with `link
 `submitLinked`), the receipt, the form page (`/f/<slug>` and `/form`, on the host's address and
 the business's site), the `forms-form` and `forms-native-form` blocks and the headless entry.
 
-Not in the code yet: sending a form by personal link by hand, a record of another pack (a
-lead) as a destination, deleting a person's submissions when they are erased (erase deletes their
+Not in the code yet: sending a form by personal link by hand, deleting a person's submissions when they are erased (erase deletes their
 personal links, and clears the Person and the answers it recognises, not free text) and
 retention, the builder and inbox screens and the dashboard, and file uploads.
