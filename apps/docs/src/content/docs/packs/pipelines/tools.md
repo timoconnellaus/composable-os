@@ -31,6 +31,7 @@ No fields.
 | `items[].id` | string | yes |   |   |
 | `items[].name` | string | yes |   |   |
 | `items[].newCardsGoTo` | string or null | yes |   |   |
+| `items[].oneCardFor` | `"person"`, `"record"` | yes |   |   |
 | `items[].steps` | array of object | yes |   |   |
 | `items[].steps[].id` | string | yes |   |   |
 | `items[].steps[].name` | string | yes |   |   |
@@ -66,6 +67,7 @@ One pipeline's board: its steps and endings in order and every card on it, each 
 | `pipeline.id` | string | yes |   |   |
 | `pipeline.name` | string | yes |   |   |
 | `pipeline.newCardsGoTo` | string or null | yes |   |   |
+| `pipeline.oneCardFor` | `"person"`, `"record"` | yes |   |   |
 | `pipeline.steps` | array of object | yes |   |   |
 | `pipeline.steps[].id` | string | yes |   |   |
 | `pipeline.steps[].name` | string | yes |   |   |
@@ -93,6 +95,9 @@ One pipeline's board: its steps and endings in order and every card on it, each 
 | `cards[].movedBy` | `"hand"`, `"itself"` | yes |   |   |
 | `cards[].movedWhy` | string or null | yes |   |   |
 | `cards[].lastContactAt` | string or null | yes |   |   |
+| `cards[].about` | object or null | yes |   |   |
+| `cards[].about.object` | string | yes |   |   |
+| `cards[].about.id` | string | yes |   |   |
 | `cards[].group` | string | yes |   |   |
 | `cards[].createdAt` | string or null | yes |   |   |
 | `cards[].next` | object or null | yes |   |   |
@@ -144,6 +149,9 @@ One card: the person and their contact details, the step, who looks after it, th
 | `card.movedBy` | `"hand"`, `"itself"` | yes |   |   |
 | `card.movedWhy` | string or null | yes |   |   |
 | `card.lastContactAt` | string or null | yes |   |   |
+| `card.about` | object or null | yes |   |   |
+| `card.about.object` | string | yes |   |   |
+| `card.about.id` | string | yes |   |   |
 | `card.group` | string | yes |   |   |
 | `card.createdAt` | string or null | yes |   |   |
 | `card.next` | object or null | yes |   |   |
@@ -305,6 +313,7 @@ Saves a pipeline as a whole: its name, its steps in order and where a card ends,
 | `ends[].movesOn` | string or null |   | default `null` | What moves a card here by itself (a move's id); null: when someone moves it |
 | `ends[].type` | `"won"`, `"lost"` |   | default `"lost"` |   |
 | `newCardsGoTo` | string or null |   |   |   |
+| `oneCardFor` | `"person"`, `"record"` |   |   | A new pipeline only: a card for each person, or for each record (a quote) |
 
 #### Output
 
@@ -313,6 +322,7 @@ Saves a pipeline as a whole: its name, its steps in order and where a card ends,
 | `id` | string | yes |   |   |
 | `name` | string | yes |   |   |
 | `newCardsGoTo` | string or null | yes |   |   |
+| `oneCardFor` | `"person"`, `"record"` | yes |   |   |
 | `steps` | array of object | yes |   |   |
 | `steps[].id` | string | yes |   |   |
 | `steps[].name` | string | yes |   |   |
@@ -323,7 +333,7 @@ Saves a pipeline as a whole: its name, its steps in order and where a card ends,
 
 ### stepRemove
 
-Removes a step or an ending from its pipeline. Refused while cards are on it: move them to another step first. Its follow-ups stop with it.
+Removes a step or an ending from its pipeline. Cards on it move to moveCardsTo, another step of that pipeline (for an ending, another ending); without it, refused while cards are on it. Its follow-ups stop with it.
 
 |  |  |
 | --- | --- |
@@ -337,12 +347,14 @@ Removes a step or an ending from its pipeline. Refused while cards are on it: mo
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `stepId` | string | yes | min length 1, max length 100 |   |
+| `moveCardsTo` | string |   | min length 1, max length 100 | The step its cards move to, when it has any |
 
 #### Output
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `removed` | boolean | yes |   |   |
+| `moved` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 
 ### sources
 
@@ -480,6 +492,7 @@ No fields.
 | `items` | array of object | yes |   |   |
 | `items[].id` | string | yes |   |   |
 | `items[].name` | string | yes |   |   |
+| `items[].oneCardFor` | `"person"`, `"record"` | yes | default `"person"` |   |
 | `items[].steps` | array of object | yes |   |   |
 | `items[].steps[].name` | string | yes |   |   |
 | `items[].steps[].move` | string |   |   |   |

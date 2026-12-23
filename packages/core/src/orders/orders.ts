@@ -969,6 +969,27 @@ function invoiceFollows(
     .where("id", "=", invoiceId);
 }
 
+/**
+ * An invoice's becoming paid is a change of the invoice's own (its `invoice.paid` signal), not
+ * only of its order. The order's version check holds the batch, so the state read here is the one
+ * `invoiceFollows` changes.
+ */
+async function recordInvoicePaid(ctx: HandlerContext, invoiceId: string): Promise<void> {
+  const invoice = await ctx.db
+    .selectFrom("core_invoice")
+    .select(["state", "kind", "person_id"])
+    .where("id", "=", invoiceId)
+    .executeTakeFirst();
+  if (!invoice || ["draft", "credited", "void", "paid"].includes(invoice.state)) return;
+  recordHostChange(ctx, {
+    object: "invoice",
+    id: invoiceId,
+    action: "update",
+    before: { state: invoice.state },
+    after: { state: "paid", kind: invoice.kind, personId: invoice.person_id },
+  });
+}
+
 async function writeOrderChange(
   ctx: HandlerContext,
   row: OrderRow,
@@ -1008,7 +1029,10 @@ async function writeOrderChange(
       .where("id", "=", row.id),
     ...outcome.history,
   );
-  if (row.invoice_id) ctx.write(invoiceFollows(ctx, row.invoice_id, row.state, to, options));
+  if (row.invoice_id) {
+    if (to === "paid" && row.state !== "paid") await recordInvoicePaid(ctx, row.invoice_id);
+    ctx.write(invoiceFollows(ctx, row.invoice_id, row.state, to, options));
+  }
   recordHostChange(ctx, {
     object: "order",
     id: row.id,

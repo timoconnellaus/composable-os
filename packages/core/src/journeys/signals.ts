@@ -28,6 +28,8 @@ export interface SignalRow {
   signal: string;
   object: string;
   record: string;
+  /** The record this one takes the place of (a revised quote's old one), of the same object. */
+  replaces?: string;
 }
 
 /** A relation's stored value (an id, or a record reference), or null. */
@@ -53,14 +55,19 @@ export function signalsOf(changes: readonly RecordChange[]): SignalRow[] {
     const before = change.action === "create" ? null : (change.before ?? null);
     if (change.action === "update" && !before) continue;
     for (const signal of object.signals) {
-      if (!journeySignalFires(signal, object.states?.field, before, change.after)) continue;
+      const stateField = signal.state ?? object.states?.field;
+      if (!journeySignalFires(signal, stateField, before, change.after)) continue;
+      if (signal.only && !signal.only.in.includes(String(change.after[signal.only.field])))
+        continue;
       const person = idOf(change.after[signal.person]);
       if (!person) continue;
+      const replaces = signal.replaces ? idOf(change.after[signal.replaces]) : null;
       rows.set(`${person}\u0000${signal.id}`, {
         person,
         signal: signal.id,
         object: change.object,
         record: change.id,
+        ...(replaces ? { replaces } : {}),
       });
     }
   }

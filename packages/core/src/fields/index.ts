@@ -64,6 +64,15 @@ export function listObjects(): ObjectDefinition[] {
   return [...core, ...ext];
 }
 
+/**
+ * Every object that says something happened to a Person: those listed, and the base records with
+ * their own operations (a quote accepted), which are not (ADR 0802).
+ */
+export function signallingObjects(): ObjectDefinition[] {
+  const base: ObjectDefinition[] = Object.values(BASE_OBJECTS);
+  return [...listObjects(), ...base].filter((o) => o.signals?.length);
+}
+
 export function isCoreObject(name: string): name is CoreObjectName {
   return Object.hasOwn(CORE_OBJECTS, name);
 }

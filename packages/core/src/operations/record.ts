@@ -272,7 +272,7 @@ export const recordRestore = defineOperation({
     // so plainly here, and held at commit by the rule's index.
     if (object.unique?.length) {
       const named = new Set([
-        ...object.unique.flatMap((r) => r.fields),
+        ...object.unique.flatMap((r) => [...r.fields, ...(r.whenEmpty ? [r.whenEmpty] : [])]),
         ...(object.states ? [object.states.field] : []),
       ]);
       const stored = await sql<Record<string, unknown>>`

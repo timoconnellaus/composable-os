@@ -160,3 +160,54 @@ describe("a rule gaining fold (ADR 0864)", () => {
     expect(twice).toBe("conflict");
   });
 });
+
+// Stage 104 step 18 (ADR 0502, amended): a rule may count only the records where another field is
+// empty, so one kind of card is once a person and another is once a quote.
+describe("a uniqueness rule for the records where another field is empty", () => {
+  const id = extId("whenempty");
+  const text = (label: string) => ({ type: "text" as const, label });
+  const cards = (whenEmpty: boolean) =>
+    manifest(id, {
+      objects: {
+        card: {
+          label: "Card",
+          plural: "Cards",
+          titleField: "title",
+          fields: { title: text("Title"), who: text("Who"), key: text("Key") },
+          unique: [
+            { fields: ["who"], ...(whenEmpty ? { whenEmpty: "key" } : {}) },
+            { fields: ["key"] },
+          ],
+        },
+      },
+    });
+
+  it("refuses two without it, lets several with it, and is not narrowed over a clash", async () => {
+    await reconcile(cards(true));
+    const admin = context(await createUser("admin"));
+    const create = (values: Record<string, unknown>) =>
+      invoke(
+        "record.create",
+        { object: `${id}.card`, values: { title: "Card", ...values } },
+        admin,
+      ) as Promise<{ id: string }>;
+    const plain = await create({ who: "a" });
+    await expect(create({ who: "a" })).rejects.toMatchObject({ code: "conflict" });
+    // Each for its own key: any number for the same one.
+    const keyed = await create({ who: "a", key: "q1" });
+    await create({ who: "a", key: "q2" });
+    await expect(create({ who: "b", key: "q2" })).rejects.toMatchObject({ code: "conflict" });
+    // Losing its key puts it back under the rule.
+    await expect(
+      invoke("record.update", { object: `${id}.card`, id: keyed.id, values: { key: null } }, admin),
+    ).rejects.toMatchObject({ code: "conflict" });
+    // Deleted, another takes the place; brought back, it is refused.
+    await invoke("record.delete", { object: `${id}.card`, id: plain.id }, admin);
+    await create({ who: "a" });
+    await expect(
+      invoke("record.restore", { object: `${id}.card`, id: plain.id }, admin),
+    ).rejects.toMatchObject({ code: "conflict" });
+    // Dropping the condition would break the rule for what is there.
+    expect((await plan(cards(false))).issues.map((i) => i.code)).toContain("unique_conflict");
+  });
+});

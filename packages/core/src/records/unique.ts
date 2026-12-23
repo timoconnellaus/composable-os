@@ -36,6 +36,8 @@ export function foldUniqueValues(
   return out;
 }
 
+const isEmpty = (value: unknown) => value === null || value === undefined || value === "";
+
 /** Refuses a write that would leave two live records alike under one of the object's rules. */
 export async function assertUnique(
   ctx: HandlerContext,
@@ -50,8 +52,11 @@ export async function assertUnique(
     if (rule.states && !(typeof state === "string" && rule.states.includes(state))) continue;
     const fields = rule.fields.map((name) => object.fields.find((f) => f.name === name));
     const values = rule.fields.map((name) => after[name]);
-    if (values.some((v) => v === null || v === undefined || v === "")) continue;
+    if (values.some(isEmpty)) continue;
     if (fields.some((f) => !f?.column)) continue;
+    // Counted only while another field is empty (a card that is not one record's own).
+    if (rule.whenEmpty !== undefined && !isEmpty(after[rule.whenEmpty])) continue;
+    const emptyColumn = object.fields.find((f) => f.name === rule.whenEmpty)?.column;
     // biome-ignore lint/suspicious/noExplicitAny: extension views are not in the typed schema.
     let query = (ctx.db as Kysely<any>)
       .selectFrom(visibleSource(ctx, object))
@@ -69,6 +74,7 @@ export async function assertUnique(
       ? object.fields.find((f) => f.name === stateField)?.column
       : undefined;
     if (rule.states && stateColumn) query = query.where(stateColumn, "in", [...rule.states]);
+    if (emptyColumn) query = query.where(emptyColumn, "is", null);
     const existing = (await query.limit(1).executeTakeFirst()) as { id: string } | undefined;
     if (!existing) continue;
     const labels = fields.map((f) => f?.label ?? "").join(" and ");

@@ -63024,7 +63024,7 @@
     },
     {
       "name": "journey.signals",
-      "description": "What installed packs say can happen to a person (their journey signals: “Class booked”, “Membership started”, “Quote accepted”): each one's id (<pack>.<name>), its words and the pack that declares it. What a journey starts on and what moves a card on a board are chosen from these. Read-only.",
+      "description": "What can happen to a person: what installed packs say (their journey signals: “Class booked”, “Membership started”) and what the platform's own quotes and invoices do (“Quote accepted”): each one's id, its words and the pack or records it comes from. What a journey starts on and what moves a card on a board are chosen from these. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -63057,7 +63057,7 @@
                 },
                 "pack": {
                   "type": "string",
-                  "description": "The pack's name"
+                  "description": "The pack's name, or the platform's records it is about"
                 }
               },
               "required": [
@@ -146988,6 +146988,13 @@
                       "null"
                     ]
                   },
+                  "oneCardFor": {
+                    "type": "string",
+                    "enum": [
+                      "person",
+                      "record"
+                    ]
+                  },
                   "steps": {
                     "type": "array",
                     "items": {
@@ -147036,6 +147043,7 @@
                   "id",
                   "name",
                   "newCardsGoTo",
+                  "oneCardFor",
                   "steps"
                 ],
                 "additionalProperties": false
@@ -147163,6 +147171,29 @@
                     "null"
                   ]
                 },
+                "about": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "group": {
                   "type": "string"
                 },
@@ -147237,6 +147268,7 @@
                 "movedBy",
                 "movedWhy",
                 "lastContactAt",
+                "about",
                 "group",
                 "createdAt",
                 "next",
@@ -147406,6 +147438,29 @@
                   "null"
                 ]
               },
+              "about": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "object",
+                      "id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "group": {
                 "type": "string"
               },
@@ -147480,6 +147535,7 @@
               "movedBy",
               "movedWhy",
               "lastContactAt",
+              "about",
               "group",
               "createdAt",
               "next",
@@ -148207,6 +148263,14 @@
                 "type": "null"
               }
             ]
+          },
+          "oneCardFor": {
+            "type": "string",
+            "enum": [
+              "person",
+              "record"
+            ],
+            "description": "A new pipeline only: a card for each person, or for each record (a quote)"
           }
         },
         "required": [
@@ -148229,6 +148293,13 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "oneCardFor": {
+            "type": "string",
+            "enum": [
+              "person",
+              "record"
             ]
           },
           "steps": {
@@ -148279,6 +148350,7 @@
           "id",
           "name",
           "newCardsGoTo",
+          "oneCardFor",
           "steps"
         ],
         "additionalProperties": false
@@ -148325,6 +148397,13 @@
                   "type": [
                     "string",
                     "null"
+                  ]
+                },
+                "oneCardFor": {
+                  "type": "string",
+                  "enum": [
+                    "person",
+                    "record"
                   ]
                 },
                 "steps": {
@@ -148380,6 +148459,7 @@
                 "id",
                 "name",
                 "newCardsGoTo",
+                "oneCardFor",
                 "steps",
                 "open"
               ],
@@ -148521,7 +148601,7 @@
     },
     {
       "name": "x.pipelines.stepRemove",
-      "description": "Removes a step or an ending from its pipeline. Refused while cards are on it: move them to another step first. Its follow-ups stop with it. (Extension tool from Pipelines 0.1.0.)",
+      "description": "Removes a step or an ending from its pipeline. Cards on it move to moveCardsTo, another step of that pipeline (for an ending, another ending); without it, refused while cards are on it. Its follow-ups stop with it. (Extension tool from Pipelines 0.1.0.)",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -148534,6 +148614,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100
+          },
+          "moveCardsTo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "The step its cards move to, when it has any"
           }
         },
         "required": [
@@ -148546,10 +148632,16 @@
         "properties": {
           "removed": {
             "type": "boolean"
+          },
+          "moved": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           }
         },
         "required": [
-          "removed"
+          "removed",
+          "moved"
         ],
         "additionalProperties": false
       },
@@ -148590,6 +148682,14 @@
                 },
                 "name": {
                   "type": "string"
+                },
+                "oneCardFor": {
+                  "default": "person",
+                  "type": "string",
+                  "enum": [
+                    "person",
+                    "record"
+                  ]
                 },
                 "steps": {
                   "type": "array",
@@ -148672,6 +148772,7 @@
               "required": [
                 "id",
                 "name",
+                "oneCardFor",
                 "steps",
                 "ends"
               ],

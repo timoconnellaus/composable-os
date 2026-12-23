@@ -77,6 +77,19 @@ export default defineExtension({
           label: "New cards go to",
           description: "Who looks after a new card. Empty: whoever adds it, or no one.",
         },
+        oneCardFor: {
+          type: "select",
+          label: "One card for",
+          default: "person",
+          options: [
+            { value: "person", label: "Each person" },
+            { value: "record", label: "Each record" },
+          ],
+          description:
+            "Each person: one card however often something happens to them. Each record: a card " +
+            "for every quote (or whatever its first step waits for), so one person may have " +
+            "several. Such cards are added by themselves, never by hand.",
+        },
       },
       indexes: [["position"]],
     },
@@ -133,8 +146,8 @@ export default defineExtension({
       titleDefault: { from: ["person"] },
       description:
         "One person on one pipeline: the step they are on, who looks after them and the last " +
-        "note. A person has one card on a pipeline; a card that ended and is moved back to a " +
-        "step is open again.",
+        "note. A person has one card on a pipeline, or one for each record where the pipeline " +
+        "says so; a card that ended and is moved back to a step is open again.",
       owner: "owner",
       fields: {
         name: {
@@ -167,6 +180,24 @@ export default defineExtension({
         owner: { type: "user", label: "Looked after by" },
         source: { type: "relation", label: "Source", to: "pipelines.source" },
         note: { type: "longText", label: "Last note" },
+        aboutObject: {
+          type: "text",
+          label: "About (kind)",
+          internal: true,
+          description: "The kind of record that last moved the card by itself.",
+        },
+        aboutId: {
+          type: "text",
+          label: "About",
+          internal: true,
+          description: "The record that last moved the card by itself.",
+        },
+        recordKey: {
+          type: "text",
+          label: "Card for",
+          internal: true,
+          description: "The one record this card is for, on a pipeline with a card for each.",
+        },
         closedAt: { type: "datetime", label: "Ended", readOnly: true },
         stepSince: {
           type: "datetime",
@@ -199,7 +230,8 @@ export default defineExtension({
           internal: true,
           min: 1,
           step: 1,
-          description: "Goes up each time a card that ended is opened again.",
+          description:
+            "Goes up each time a card that ended is opened again, or its record is replaced.",
         },
         followedStep: {
           type: "text",
@@ -215,8 +247,12 @@ export default defineExtension({
         closedDate: "closedAt",
         status: "status",
       },
-      // One card per person per pipeline, the database's rule (ADR 0502).
-      unique: [{ fields: ["person", "pipeline"] }],
+      // One card per person per pipeline, or per record where the pipeline has a card for each:
+      // the database's rules (ADR 0502).
+      unique: [
+        { fields: ["person", "pipeline"], whenEmpty: "recordKey" },
+        { fields: ["pipeline", "recordKey"] },
+      ],
       timelineLinks: ["person"],
       indexes: [["step"], ["pipeline", "status"], ["person"], ["owner", "status"]],
     },

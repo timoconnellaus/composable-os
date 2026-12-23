@@ -361,7 +361,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // those of the People it looks after), and `access.mine` asking it for a screen.
   "pack-role-writes.ts": [4, WHY.role],
   "operations/access-mine.ts": [2, WHY.role],
-  "orders/orders.ts": [2, WHY.host],
+  // An invoice's state, kind and customer as its order is paid, for the `invoice.paid` signal.
+  "orders/orders.ts": [3, WHY.host],
   "people-codes/identify.ts": [3, WHY.codes],
   // What holds a record out of the Trash (ADR 1340): the documents and published versions that
   // name it, whoever the caller is (what they cannot see still holds it); ids and where, and a

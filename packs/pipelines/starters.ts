@@ -50,6 +50,8 @@ export interface TemplateEnding {
 
 /** What a template holds: the steps in order, then where a card ends. */
 export interface TemplateOutline {
+  /** `record`: a card for each record its first step waits for (a quote). Left out, each person. */
+  oneCardFor?: "person" | "record";
   steps: readonly TemplateStep[];
   ends: readonly TemplateEnding[];
 }
@@ -62,6 +64,7 @@ export const TEMPLATE_SCHEMA: DocumentSchema = {
   root: {
     type: "object",
     fields: {
+      oneCardFor: { type: "choice", options: ["person", "record"], optional: true },
       steps: {
         type: "array",
         min: 1,

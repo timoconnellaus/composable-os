@@ -686,6 +686,21 @@ describe("paying an invoice online (criteria 6 and 7)", () => {
     expect(await held(ticket)).toEqual({ held: 0, taken: 2 });
   });
 
+  it("paid in full is the person's signal, once, and a part payment is not", async () => {
+    const invoice = await issued();
+    const paid = () =>
+      rawSql.all<{ signal: string; record_id: string }>(
+        "SELECT signal, record_id FROM core_person_signal WHERE signal = 'invoice.paid' AND record_id = ?",
+        invoice.id,
+      );
+    await allowParts(invoice.id);
+    await recordPayment(invoice.id, 100);
+    expect(await paid()).toEqual([]);
+    await recordPayment(invoice.id, invoice.total - 100);
+    expect((await run<Invoice>("invoice.get", { id: invoice.id }, staff())).state).toBe("paid");
+    expect(await paid()).toEqual([{ signal: "invoice.paid", record_id: invoice.id }]);
+  });
+
   it("part payments: refused online unless allowed on the invoice, then at least the minimum", async () => {
     const invoice = await issued();
     const id = invoice.orderId as string;

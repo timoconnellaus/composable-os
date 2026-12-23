@@ -200,3 +200,32 @@ A review of the build found seven faults. What changed, each with a test that fa
 - **A card moves only from where it was read** (`record.update`'s `from`); a move that lost the
   race reads again, so a signal never takes a card back over a move it did not see.
 
+## Amended 2026-12-24: a card for each record, and a yes that sends what waited
+
+The owner approved the trades boards on 2026-12-22 as eight recordings. A trade's Quotes board has
+one card per quote, not one per customer, and a reminder held for want of a yes goes once the
+customer gives it. Both are general, so any product may use them. Decision 2 is amended.
+
+- **A pipeline has a card for each person or for each record (amends decision 2).** A pipeline's
+  `oneCardFor` is `person` (as before, and what an existing pipeline is) or `record`. It is chosen
+  when the pipeline is made and does not change after. On a `record` pipeline a signal moves the
+  card of the record that made it (this quote) and no other of the same person's, so a customer
+  with two quotes has two cards. Two database rules hold it: one card per person and pipeline
+  while the card has no `recordKey`, and one per record and pipeline
+  ([ADR 0502](0502-declared-uniqueness.md), as amended the same day). Nobody adds a card by hand
+  on such a pipeline: a card with no record would have nothing behind it.
+- **A revised record keeps its card.** A signal may say which record it takes the place of (a
+  revised quote's old one). The old record's card becomes the new one's and starts over on the
+  step that waits for the signal, so a customer never has two cards for one piece of work. What
+  the earlier round had lined up stops there: starting a card's follow-ups stops every other
+  round's.
+- **A yes sends what waited for it.** A follow-up text refused only because nobody had asked the
+  person (`no_consent`) is marked `on_yes` (migration 2030). When the person says yes to offers by
+  text, on a form or to staff, the latest one of each card is due again and is checked afresh; the
+  older ones stay not sent. Moving the card on, ending it, a reply (where the step stops on one),
+  a no and a STOP clear the mark, so an old message never goes out of place. A person who said no is
+  not asked again by this: only "nobody asked" waits. It holds for every product, the gym's boards
+  included, and replaces stage 103's third question's answer.
+- **A step taken out may send its cards elsewhere.** `stepRemove` takes `moveCardsTo`, a step of
+  the same pipeline; the cards on it go there as one write each, their follow-ups with them. An
+  ending's cards go only to another ending.

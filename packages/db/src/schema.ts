@@ -2305,6 +2305,8 @@ export interface CoreFollowUpTable {
   task_id: Defaulted<string | null>;
   settled_at: Defaulted<string | null>;
   settled_by: Defaulted<string | null>;
+  /** 1: not sent only because nobody had asked; a yes makes it due again (migration 2030). */
+  on_yes: Defaulted<number>;
   created_at: string;
   updated_at: string;
 }
