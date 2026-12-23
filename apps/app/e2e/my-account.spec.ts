@@ -12,7 +12,7 @@
 // allows a reused one). The settings are put back after each test.
 import { createHash, randomBytes } from "node:crypto";
 import { type APIRequestContext, type Browser, expect, type Page, test } from "@playwright/test";
-import { choose, open, unique } from "./helpers.ts";
+import { choose, fillName, open, unique } from "./helpers.ts";
 import {
   addFakeResource,
   connectFake,
@@ -264,7 +264,7 @@ test("a member sees what needs their attention and deals with it", async ({
     await row.getByRole("button", { name: "Read and agree" }).click();
     const form = row.getByRole("form", { name: waiver.title });
     await form.getByRole("checkbox").check();
-    await form.getByLabel(/Your (full )?name/).fill("Fixture Member");
+    await fillName(form, "Fixture Member");
     await form.getByRole("button", { name: /^Agree/ }).click();
     await expect(agreements.getByRole("status")).toContainText("A copy is on its way to");
     // The host says it is dealt with: the item goes.
@@ -425,7 +425,7 @@ test("a parent sees their child's item and cancels the child's booking", async (
     await row.getByRole("button", { name: "Read and agree" }).click();
     const form = row.getByRole("form", { name: consent.title });
     await form.getByRole("checkbox").check();
-    await form.getByLabel(/Your (full )?name/).fill("Fixture Parent");
+    await fillName(form, "Fixture Parent");
     await form.getByRole("button", { name: /^Agree/ }).click();
     await expect(agreements.getByRole("status")).toContainText("A copy is on its way to");
 

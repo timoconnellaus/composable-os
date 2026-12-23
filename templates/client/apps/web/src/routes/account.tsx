@@ -237,10 +237,9 @@ function Details({ me, onSaved }: { me: AccountMe; onSaved: () => Promise<void> 
   );
   return (
     <form onSubmit={submit} style={{ display: "grid", gap: 8, maxWidth: 360 }}>
-      {field("displayName", "Name")}
       {field("givenName", "First name")}
-      {field("familyName", "Last name")}
-      {field("primaryPhone", "Phone")}
+      {field("familyName", "Last name (optional)")}
+      {field("primaryPhone", "Phone (optional)")}
       <p>{`You sign in with ${me.signInEmail}`}</p>
       <button type="submit">Save</button>
       {said ? <p role="status">{said}</p> : null}

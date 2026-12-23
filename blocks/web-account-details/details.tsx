@@ -43,7 +43,7 @@ type Hooks = Pick<AccountHooks, "useMe" | "useUpdateMe"> &
     Pick<AccountHooks, "useBirthday" | "useSetBirthday" | "useChangeEmail" | "useConfirmEmail">
   >;
 
-// Each field's need (screen standard E2): a name is all an account must have.
+// Each field's need (screen standard E2): a first name is all an account must have.
 const FIELDS: (
   | {
       key: keyof DetailsForm;
@@ -55,13 +55,12 @@ const FIELDS: (
   | { key: keyof DetailsForm; label: string; autoComplete: string; need: "optional" }
 )[] = [
   {
-    key: "displayName",
-    label: "Name",
-    autoComplete: "name",
+    key: "givenName",
+    label: "First name",
+    autoComplete: "given-name",
     need: "required",
-    missing: "Enter your name",
+    missing: "Add your first name",
   },
-  { key: "givenName", label: "First name", autoComplete: "given-name", need: "optional" },
   { key: "familyName", label: "Last name", autoComplete: "family-name", need: "optional" },
   { key: "primaryPhone", label: "Phone", autoComplete: "tel", need: "optional" },
 ];

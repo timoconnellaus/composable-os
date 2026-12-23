@@ -29,7 +29,7 @@ import {
 import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
@@ -183,23 +183,40 @@ export function Agree({
         </div>
         <FieldError id={`${fieldId("ticked")}-error`}>{problemOf("ticked")?.message}</FieldError>
       </div>
-      <Field className="gap-1">
-        <FieldLabel htmlFor={fieldId("typedName")}>
+      <FieldSet className="gap-3">
+        <FieldLegend variant="label" className="mb-0">
           {forName ? "Your name (as their parent or guardian)" : "Your full name"}
-        </FieldLabel>
-        <Input
-          id={fieldId("typedName")}
-          autoComplete="name"
-          maxLength={TYPED_NAME_MAX}
-          value={form.typedName}
-          aria-invalid={problemOf("typedName") ? true : undefined}
-          aria-describedby={problemOf("typedName") ? `${fieldId("typedName")}-error` : undefined}
-          onChange={(e) => update({ ...form, typedName: e.target.value })}
-        />
-        <FieldError id={`${fieldId("typedName")}-error`}>
-          {problemOf("typedName")?.message}
-        </FieldError>
-      </Field>
+        </FieldLegend>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field className="gap-1">
+            <FieldLabel htmlFor={fieldId("firstName")}>First name</FieldLabel>
+            <Input
+              id={fieldId("firstName")}
+              autoComplete="given-name"
+              maxLength={TYPED_NAME_MAX}
+              value={form.firstName}
+              aria-invalid={problemOf("firstName") ? true : undefined}
+              aria-describedby={
+                problemOf("firstName") ? `${fieldId("firstName")}-error` : undefined
+              }
+              onChange={(e) => update({ ...form, firstName: e.target.value })}
+            />
+            <FieldError id={`${fieldId("firstName")}-error`}>
+              {problemOf("firstName")?.message}
+            </FieldError>
+          </Field>
+          <Field className="gap-1" need="optional">
+            <FieldLabel htmlFor={fieldId("lastName")}>Last name</FieldLabel>
+            <Input
+              id={fieldId("lastName")}
+              autoComplete="family-name"
+              maxLength={TYPED_NAME_MAX}
+              value={form.lastName}
+              onChange={(e) => update({ ...form, lastName: e.target.value })}
+            />
+          </Field>
+        </div>
+      </FieldSet>
       {version.how === "drawn" ? (
         <SignaturePad
           id={fieldId("signature")}

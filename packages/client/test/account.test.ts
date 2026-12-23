@@ -15,6 +15,7 @@ import {
   birthdayMonths,
   birthdayProblem,
   createAccountHooks,
+  detailsForm,
   detailsInput,
   detailsProblems,
   formatMinor,
@@ -239,27 +240,44 @@ describe("details", () => {
 
   it("sends only what changed, an emptied field as null, and nothing when nothing did", () => {
     const same = {
-      displayName: "Fixture Person",
       givenName: "Fixture",
-      familyName: "",
+      familyName: "Person",
       primaryPhone: "0400 000 000",
     };
     expect(detailsInput(me, same)).toBeNull();
     expect(detailsInput(me, { ...same, primaryPhone: "  " })).toEqual({ primaryPhone: null });
-    expect(detailsInput(me, { ...same, displayName: " New Name ", familyName: "Person" })).toEqual({
-      displayName: "New Name",
+    expect(detailsInput(me, { ...same, givenName: " New " })).toEqual({
+      displayName: "New Person",
+      givenName: "New",
       familyName: "Person",
+    });
+    expect(detailsInput(me, { ...same, familyName: "" })).toEqual({
+      displayName: "Fixture",
+      givenName: "Fixture",
+      familyName: null,
+    });
+  });
+
+  it("opens someone kept with one name in the two boxes, and saves nothing until it changes", () => {
+    const one = { ...me, displayName: "Fixture van Person", givenName: null };
+    expect(detailsForm(one)).toMatchObject({ givenName: "Fixture", familyName: "van Person" });
+    expect(detailsInput(one, detailsForm(one))).toBeNull();
+    // What is already known is kept as it is, and only the rest comes from the name shown.
+    const known = { ...one, familyName: "Person" };
+    expect(detailsForm(known)).toMatchObject({ givenName: "Fixture van", familyName: "Person" });
+    expect(detailsForm({ ...me, givenName: "Other" })).toMatchObject({
+      givenName: "Other",
+      familyName: "",
     });
   });
 
   it("says what is missing before saving", () => {
     const problems = detailsProblems({
-      displayName: " ",
-      givenName: "x".repeat(101),
-      familyName: "",
+      givenName: " ",
+      familyName: "x".repeat(101),
       primaryPhone: "",
     });
-    expect(problems.map((p) => p.field)).toEqual(["displayName", "givenName"]);
+    expect(problems.map((p) => p.field)).toEqual(["givenName", "familyName"]);
   });
 });
 

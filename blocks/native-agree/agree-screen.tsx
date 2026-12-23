@@ -156,13 +156,24 @@ export function Agree({
         <Text style={[styles.body, styles.tickLabel]}>{version.tickLabel}</Text>
       </Pressable>
       {problemOf("ticked") ? <Text style={styles.error}>{problemOf("ticked")}</Text> : null}
+      <Text style={styles.body}>
+        {forName ? "Your name (as their parent or guardian)" : "Your full name"}
+      </Text>
       <Field
-        label={forName ? "Your name (as their parent or guardian)" : "Your full name"}
-        value={form.typedName}
-        autoComplete="name"
+        label="First name"
+        value={form.firstName}
+        autoComplete="given-name"
         maxLength={TYPED_NAME_MAX}
-        onChangeText={(typedName) => update({ ...form, typedName })}
-        error={problemOf("typedName")}
+        onChangeText={(firstName) => update({ ...form, firstName })}
+        error={problemOf("firstName")}
+      />
+      <Field
+        label="Last name"
+        need="optional"
+        value={form.lastName}
+        autoComplete="family-name"
+        maxLength={TYPED_NAME_MAX}
+        onChangeText={(lastName) => update({ ...form, lastName })}
       />
       {version.how === "drawn" ? (
         <SignaturePad

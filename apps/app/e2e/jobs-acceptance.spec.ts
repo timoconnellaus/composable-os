@@ -10,7 +10,7 @@
 // The desk origin is its own hostname (desk.localhost locally), with its own cookies and no staff
 // sign-in. The office's calls go through the staff API. All text is fixture text.
 import { type APIRequestContext, type Browser, expect, type Page, test } from "@playwright/test";
-import { unique } from "./helpers.ts";
+import { fillName, unique } from "./helpers.ts";
 import { scene } from "./scene.ts";
 
 const PORT = Number(process.env.E2E_PORT ?? 5179);
@@ -154,7 +154,7 @@ test("the customer approves a change on the business's phone, once", async ({ pa
   await scene(device.page, "The customer types their name and approves", async () => {
     const form = device.page.locator("form[data-agree]");
     await form.getByRole("checkbox").check();
-    await form.getByLabel("Your full name").fill(job.name);
+    await fillName(form, job.name);
     await form.getByRole("button", { name: "Approve" }).click();
     await expect(
       device.page.getByRole("heading", { name: "Approved: please hand the phone back" }),
@@ -203,7 +203,7 @@ test("a change repriced while shown is looked at again; a newer start ends the o
     async () => {
       const form = device.page.locator("form[data-agree]");
       await form.getByRole("checkbox").check();
-      await form.getByLabel("Your full name").fill(job.name);
+      await fillName(form, job.name);
       await form.getByRole("button", { name: "Approve" }).click();
       await expect(
         device.page.getByText("This changed since it was shown. Look again."),
@@ -291,7 +291,7 @@ test("the work is signed off on site by whoever is there for the customer", asyn
   await scene(device.page, "The tenant types their name and signs it off", async () => {
     const form = device.page.locator("form[data-agree]");
     await form.getByRole("checkbox").check();
-    await form.getByLabel("Your full name").fill("Terry Tenant");
+    await fillName(form, "Terry Tenant");
     await form.getByRole("button", { name: "Sign off" }).click();
     await expect(
       device.page.getByRole("heading", { name: "Signed off: please hand the phone back" }),

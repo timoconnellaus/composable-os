@@ -9,10 +9,14 @@ import Icon from "./Icon.astro";
 <form class="call" method="post" action="/api/signup" data-form aria-describedby="call-error">
   <input type="hidden" name="kind" value="sales" />
   <div>
-    <label class="sr" for="call-name">Your name</label>
-    <input id="call-name" name="name" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="next" placeholder="Your name" maxlength="200" />
+    <label class="sr" for="call-first-name">First name</label>
+    <input id="call-first-name" name="first_name" type="text" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" placeholder="First name" maxlength="100" />
   </div>
   <div>
+    <label class="sr" for="call-last-name">Last name</label>
+    <input id="call-last-name" name="last_name" type="text" autocomplete="family-name" autocapitalize="words" enterkeyhint="next" placeholder="Last name" maxlength="99" />
+  </div>
+  <div class="full">
     <label class="sr" for="call-email">Work email</label>
     <input
       id="call-email"
