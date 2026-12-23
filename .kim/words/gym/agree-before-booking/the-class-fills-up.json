@@ -1,0 +1,14 @@
+{
+  "checks": [
+    {
+      "hash": "a109d4258acaedbe686906a82483aa70ed60706e7188da75be07e8c33b37b0ab",
+      "at": "2026-12-23T10:09:41.917Z",
+      "note": "Read every word in every state. Shortened the notices and made each missed-field message say what to do; the rest needed no change."
+    },
+    {
+      "hash": "a109d4258acaedbe686906a82483aa70ed60706e7188da75be07e8c33b37b0ab",
+      "at": "2026-12-23T10:10:32.339Z",
+      "note": "Read every word in every state again. Took out a second way back on the under 18 page; no other words needed changing."
+    }
+  ]
+}

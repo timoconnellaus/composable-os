@@ -1,0 +1,81 @@
+{
+  "name": "Agree, then the class is booked",
+  "description": "A member books a class, signs the waiver, answers the health questions, and the class is booked.",
+  "steps": [
+    {
+      "wait": 1000
+    },
+    {
+      "click": "Book class",
+      "pause": 2500
+    },
+    {
+      "click": "css:[role=checkbox]",
+      "pause": 600
+    },
+    {
+      "type": "Hannah",
+      "into": "First name"
+    },
+    {
+      "type": "Okafor",
+      "into": "Last name"
+    },
+    {
+      "scroll": "down"
+    },
+    {
+      "drag": "css:canvas",
+      "by": [
+        110,
+        -30
+      ]
+    },
+    {
+      "wait": 900
+    },
+    {
+      "click": "css:.foot .btn",
+      "pause": 1200
+    },
+    {
+      "click": "css:[data-act=no][data-i=\"0\"]"
+    },
+    {
+      "click": "css:[data-act=yes][data-i=\"1\"]",
+      "pause": 600
+    },
+    {
+      "type": "Left wrist, no handstands yet",
+      "into": "css:textarea"
+    },
+    {
+      "click": "css:[data-act=no][data-i=\"2\"]"
+    },
+    {
+      "scroll": "down"
+    },
+    {
+      "click": "css:[role=checkbox]",
+      "pause": 700
+    },
+    {
+      "click": "css:.foot .btn",
+      "pause": 3500
+    }
+  ],
+  "video": {
+    "seconds": 33.7,
+    "w": 554,
+    "h": 1080,
+    "recordedAt": "2026-12-23T10:15:02.804Z",
+    "flow": "b009db7ce3e58066f48084c7fd6cd0a68999ddf6e031a5406581e27d3adc926b",
+    "files": {
+      "mockups/gym/agree-before-booking/agree-before-booking.html": "ec3ed5ea6748ad028ced679171238a13ab748b73eb9bab1972e7c162f509d089",
+      "mockups/gym/agree-before-booking/step.css": "68b167216f00f47c492d5ac5ca163ece55257d9ded1ad2eea0987409a06b0a71",
+      "mockups/gym/agree-before-booking/step.js": "85435e0ba0da4201eccce4556a22c0443ee12d58c34e620a50e02e26a4da921e",
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729"
+    }
+  }
+}
