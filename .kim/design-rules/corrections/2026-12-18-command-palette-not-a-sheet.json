@@ -3,6 +3,6 @@
   "product": "gym",
   "wrong": "Adding opened a sheet over the screen.",
   "lesson": "Adding from a library uses a command palette, not a sheet.",
-  "status": "done",
-  "where": "The class builder mockups and the palette on main."
+  "status": "open",
+  "where": "Blocks and sessions follow it on main. The exercise picker is still a dialog of its own, on main (builder-parts.tsx) and in gym/class-builder/the-picker.html."
 }

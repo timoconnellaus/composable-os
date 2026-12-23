@@ -4,5 +4,5 @@
   "wrong": "A board's steps were only columns.",
   "lesson": "A step on a board can carry automations.",
   "status": "done",
-  "where": "The gym CRM mockups and the boards on main."
+  "where": "The gym CRM mockups, which are still on their own branch, and the boards on main."
 }

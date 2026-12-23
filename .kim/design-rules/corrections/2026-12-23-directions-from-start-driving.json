@@ -4,7 +4,7 @@
   "wrong": "The crew's visit had no way to open directions, then had a Directions button before Start driving.",
   "lesson": "Start driving comes first. The next screen has a small map icon beside the address that opens directions in the phone's own maps app. There is no Directions button before Start driving.",
   "status": "open",
-  "where": "Drawn in trade/crew-app-first-version/the-crew-app.html, which the owner hasn't seen yet. The build in progress also opens maps when Start driving is pressed. The crew app on main has no directions.",
+  "where": "Drawn in trade/crew-app-first-version/the-crew-app.html and waiting to be agreed. The build in progress also opens maps when Start driving is pressed. trade/walkthrough/04 still has the older form, and the crew app on main has no directions.",
   "lostOnce": true,
   "replaces": "Start driving itself opens directions (2026-12-22)."
 }

@@ -12,8 +12,9 @@ corrections were lost between one agent's mockup and the next.
   [`docs/screen-standards.md`](../../docs/screen-standards.md). Those rules hold too, and the
   numbers below (U4) are theirs.
 
-In a correction, `done` means every current mockup and every built screen follows it. `open` means
-at least one doesn't, and `where` says which. This repo is public: write a correction without a
+In a correction, `done` means every current mockup and every built screen follows it; where a screen
+isn't built yet, `where` says so. `open` means at least one doesn't, and `where` says which.
+`not checked` means nobody has looked yet. This repo is public: write a correction without a
 customer's name, a person's name or anyone's words.
 
 ## 1. Never lose a correction
@@ -28,7 +29,7 @@ showing it.
 
 ## 2. Draw the whole job
 
-Start with nothing filled in and go through to the finished result. Show what comes just before the
+Start the walk-through before anything has been entered and go through to the finished result. Show what comes just before the
 screen and just after it.
 
 Cover what else the change affects: other jobs, other people, the schedule. Show what happens when
@@ -49,7 +50,7 @@ of them.
 
 Put Add, Rename and the like at the spot the person is looking at (U4, U30). Take few taps, and
 work on a phone, where there is no hover (U10). Similar actions work the same way (U21). The layout
-shows what something does, so nothing on the screen explains it (U34).
+shows what something does, so no words on the screen explain it.
 
 ## Taste
 

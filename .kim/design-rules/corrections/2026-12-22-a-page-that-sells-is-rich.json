@@ -4,5 +4,5 @@
   "wrong": "The page that sells a program was plain text.",
   "lesson": "A page that sells needs to be rich, with something such as a banner picture.",
   "status": "done",
-  "where": "The online program mockups and the sales page on main."
+  "where": "The online program mockups, which are still on their own branch, and the sales page on main."
 }
