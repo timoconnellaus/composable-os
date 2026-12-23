@@ -702,7 +702,7 @@ describe("a part used from a place you hold", () => {
     input: { placeId?: string; partId?: string; quantity?: number; requestId?: string } = {},
     caller: typeof SAM | typeof KIM = KIM,
   ) => {
-    const out = await host.runTool<{ useId: string; onHand: number }>(
+    const out = await host.runTool<{ useId: string; quantity: number; onHand: number }>(
       "useMine",
       {
         placeId: VAN,
@@ -737,6 +737,36 @@ describe("a part used from a place you hold", () => {
     });
   });
 
+  it("answers a press sent again with another number as the use that was made", async () => {
+    // The answer to "Use 2" was lost, and the press is sent again as 1: two came off the van.
+    const first = await use();
+    const again = await use({ quantity: 1 });
+    expect(again).toMatchObject({ useId: first.useId, quantity: 2, onHand: 4 });
+    expect(level(VAN, HOSE)).toBe(4);
+    expect(host.records.get(USED)?.get(first.useId)).toMatchObject({ quantity: 2 });
+  });
+
+  it("takes the number asked for now when the first try took nothing", async () => {
+    // The use was made and the host refused to take it: nothing came off the van.
+    const first = await use();
+    const row = host.records.get(USED)?.get(first.useId);
+    if (row) row.state = "taking";
+    moved.delete(first.useId);
+    move(VAN, HOSE, 2);
+    const again = await use({ quantity: 1 });
+    expect(again).toMatchObject({ useId: first.useId, quantity: 1 });
+    expect(level(VAN, HOSE)).toBe(5);
+    expect(host.records.get(USED)?.get(first.useId)).toMatchObject({ state: "used", quantity: 1 });
+    expect(host.records.get(USED)?.size).toBe(1);
+  });
+
+  it("refuses a key sent again for another part", async () => {
+    await use();
+    expect(await refusal(use({ partId: TAPE }))).toMatchObject({ code: "invalid_input" });
+    expect(level(VAN, HOSE)).toBe(4);
+    expect(host.records.get(USED)?.size).toBe(1);
+  });
+
   it("is refused for more than the van has, saying how many it has", async () => {
     expect(await refusal(use({ quantity: 7 }))).toMatchObject({
       code: "conflict",
@@ -762,6 +792,16 @@ describe("a part used from a place you hold", () => {
     expect((await putBack(useId)).putBackId).toBe(back.putBackId);
     expect(level(VAN, HOSE)).toBe(6);
     expect(host.records.get(PUTBACK)?.size).toBe(1);
+  });
+
+  it("is not put back by someone who no longer holds the van", async () => {
+    const { useId } = await use();
+    const holders = host.records.get("stockkeeping.holder");
+    for (const [holderId, row] of holders ?? []) {
+      if (row.place === VAN && row.staff === KIM.userId) holders?.delete(holderId);
+    }
+    expect(await refusal(putBack(useId))).toMatchObject({ code: "forbidden" });
+    expect(level(VAN, HOSE)).toBe(4);
   });
 
   it("is not put back after the time to undo has gone", async () => {

@@ -23,33 +23,45 @@ pack's block may not import another's.
    by the one who used it, for ten minutes (U20). It adds to the place as a row of kind
    `returned`. Nothing in the ledger is changed or removed. A declared `add` may now write
    `returned` as well as `received` (`packages/sdk/src/stock.ts`).
-3. **Both tools answer only for a place the caller holds** (`useMine`, `putBackMine`), and are a
-   person's own act. They carry a permission, `stockkeeping:use`, as every stock-moving tool
+3. **Both tools answer only for a place the caller holds** (`useMine`, `putBackMine`; someone
+   taken off the van can no longer put a part back on it), and are a person's own act. They carry a permission, `stockkeeping:use`, as every stock-moving tool
    must: admins and members hold it, and an admin ticks it for an account with another pack's
    role (it is grantable). The rule that moving stock needs the pack's permission is not
    loosened.
 4. **The press is sent with a key made on the phone**, so a press sent twice takes the part off
-   once.
+   once. The phone keeps the key for that part and place until the host has answered, through
+   the sheet closing and opening. A key sent again is answered as the use that was made: the
+   tool returns how many came off the place, and the phone shows and records that number, not
+   the one on the button. A use the host refused took nothing, so sent again it takes the number
+   asked for then. The same key for another part or place is refused.
 5. **The job's line is the Jobs pack's.** The phone's picker (`stockkeeping-native-use-part`)
    tells the screen that opened it what was used; the visit's Parts used screen records it as a
    material (`addMaterial`, keyed by the use) and, on Undo, takes that line back
-   (`removeMaterial`: the caller's own draft material, voided). The app joins the two blocks;
-   neither pack reads the other's records.
-6. **The picker stays open** after a part is used, with a search over the van's parts, so several
+   (`removeMaterial`: the caller's own draft material on a job they are on, voided). The app
+   joins the two blocks; neither pack reads the other's records.
+6. **Undo takes the part off the job first, then puts it back on the van.** If the job refuses
+   (the office has approved the line) the part stays used on both and the screen says why. Each
+   part used while the picker is open keeps its own Undo.
+7. **The picker stays open** after a part is used, with a search over the van's parts, so several
    parts are added without opening it again (the owner's corrections of 18 December).
 
 ## Not decided here
 
 - The two writes are not one batch: the part can be off the van with no line on the job if the
-  second call fails. The screen says so and the office sees the use in the part's history; a
-  retry is safe. Queuing both for a phone with no signal is piece 7.
+  second call fails. The picker and the Parts used screen then say the part is not on the job
+  yet, with Try again, which is safe to press (the use's id is the job's key). That is kept
+  while the screen is open, not through the app closing; the office sees the use in the part's
+  history either way. Queuing both for a phone with no signal is piece 7.
+- A use or a put-back that has moved stock can still be put in the Trash by an office account
+  with the right to write records, which frees its key (issue #1084). The crew role cannot.
 - A use is not tied to the job by a relation, only by words (`usedOn`). Costing a job from the
   parts taken for it would need the tie.
 - Parts taken at the warehouse by someone who holds no place.
 
 ## Consequences
 
-- A stocktake already allows for parts used after they were counted (stage 105), so a use during
-  a count ends at the right number.
+- A stocktake allows for parts used after they were counted (stage 105). The gap that stage
+  records stays: a use made in the moment Finish is pressed can be overwritten by the count, and
+  tradies using parts through the day make that likelier than it was.
 - A business turns it on for each tradie once: name them as the van's holder, and tick "Stock:
   take parts off a van or place they hold" on their account.

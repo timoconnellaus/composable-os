@@ -604,7 +604,7 @@ The caller's own visits from today for the next days (7 by default, at most 14),
 
 ### myJob
 
-A job as the crew sees it: its title and description, the site's address and hazards, its visits, the materials recorded on it and its variations. Quantities, never prices. Read-only.
+A job as the crew sees it: its title and description, the site's address and hazards, its visits, the materials recorded on it (not those taken back) and its variations. Quantities, never prices. Read-only.
 
 |  |  |
 | --- | --- |
@@ -654,6 +654,7 @@ A job as the crew sees it: its title and description, the site's address and haz
 | `variations[].id` | string | yes |   |   |
 | `variations[].title` | string or null | yes |   |   |
 | `variations[].state` | `"proposed"`, `"approved"`, `"declined"`, `"withdrawn"` or null | yes |   |   |
+| `moreMaterials` | boolean | yes |   | More materials than the newest 50 shown |
 | `truncated` | boolean | yes |   | More visits, materials or variations than shown (50 each) |
 
 ### markOnTheWay
@@ -773,7 +774,7 @@ Records a material used on a job: what, how many and in what unit (and a catalog
 | `jobId` | string | yes | min length 1, max length 64 |   |
 | `description` | string | yes | min length 1, max length 200 |   |
 | `quantity` | number | yes | ≥ 0, ≤ 1000000 |   |
-| `unit` | string |   | max length 20 |   |
+| `unit` | string |   | max length 60 |   |
 | `itemCode` | string |   | max length 100 |   |
 | `requestId` | string |   | min length 8, max length 64 | A key the caller makes once per action and sends again on a retry (a phone with poor signal): the same request finds what the first made instead of making it twice |
 

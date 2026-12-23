@@ -60,11 +60,18 @@ function useTool<T>(name: string, input: unknown, enabled = true) {
   }, [enabled, refetch]);
   return { ...state, refetch };
 }
+/** How many answers are lost on the way back: the host has acted, the phone hears nothing. */
+let lost = 0;
+const offline = () => Object.assign(new Error("Network request failed"), { name: "NetworkError" });
 const useAct = (name: string) => ({
   isPending: false,
   mutateAsync: async (input: unknown) => {
     const out = await host.runTool(name, input as never, { caller: KIM });
     moveStock();
+    if (lost > 0) {
+      lost -= 1;
+      throw offline();
+    }
     return out;
   },
 });
@@ -76,6 +83,7 @@ const hooks = {
 } as unknown as ComponentProps<typeof UsePartScreen>["stockkeeping"];
 
 beforeEach(() => {
+  lost = 0;
   held.clear();
   moved.clear();
   held.set(`${VAN}|${HOSE}`, 6);
@@ -115,10 +123,10 @@ const settle = () =>
   act(async () => {
     for (let i = 0; i < 20; i++) await new Promise((done) => setTimeout(done, 0));
   });
-async function press(words: string) {
+async function press(words: string, which: "last" | "first" = "last") {
   const target = [...el.querySelectorAll<HTMLElement>("rn-pressable")]
     .filter((node) => (node.textContent ?? "").includes(words) || node.dataset.label === words)
-    .at(-1);
+    .at(which === "last" ? -1 : 0);
   if (!target) throw new Error(`nothing to press says "${words}": ${el.textContent}`);
   await act(async () => target.click());
   await settle();
@@ -178,11 +186,92 @@ describe("using a part from the van on the phone", () => {
     expect(el.textContent).toContain("1 PTFE tape used from Van 2");
     expect(left).toBe(0);
 
-    await press("Undo");
+    // The newest is first, with its own Undo.
+    await press("Undo", "first");
     expect(held.get(`${VAN}|${TAPE}`)).toBe(2);
     expect(back).toEqual([expect.objectContaining({ name: "PTFE tape", quantity: 1 })]);
-    expect(el.textContent).not.toContain("used from Van 2");
+    expect(el.textContent).not.toContain("1 PTFE tape used from Van 2");
     expect(held.get(`${VAN}|${HOSE}`)).toBe(4);
+
+    // The first part keeps its own Undo.
+    expect(el.textContent).toContain("2 Flexi hose 450 mm used from Van 2");
+    await press("Undo");
+    expect(held.get(`${VAN}|${HOSE}`)).toBe(6);
+    expect(back).toHaveLength(2);
+    expect(el.textContent).not.toContain("used from Van 2");
+  });
+
+  it("takes a part once when the answer is lost, and says how many came off", async () => {
+    const used: UsedPart[] = [];
+    act(() =>
+      root.render(
+        <UsePartScreen
+          stockkeeping={hooks}
+          back="Parts used"
+          onBack={() => {}}
+          onUsed={async (part) => void used.push(part)}
+        />,
+      ),
+    );
+    await settle();
+    await press("Flexi hose 450 mm");
+    await press("Increase Flexi hose 450 mm");
+    lost = 1;
+    await press("Use 2");
+    expect(el.textContent).toContain("No signal. Try again when you have some.");
+    expect(held.get(`${VAN}|${HOSE}`)).toBe(4);
+    expect(used).toEqual([]);
+
+    // The sheet closed and the part pressed again: the same use, at the number it was sent with.
+    await press("Close");
+    await press("Flexi hose 450 mm");
+    expect(el.textContent).toContain("Use 2");
+    await press("Decrease Flexi hose 450 mm");
+    await press("Use 1");
+    expect(held.get(`${VAN}|${HOSE}`)).toBe(4);
+    expect(host.records.get(USED)?.size).toBe(1);
+    expect(el.textContent).toContain("2 Flexi hose 450 mm used from Van 2");
+    expect(used).toEqual([expect.objectContaining({ quantity: 2 })]);
+  });
+
+  it("keeps a part the job did not take, to send again, and still puts it back", async () => {
+    let refuse = true;
+    const told: string[] = [];
+    act(() =>
+      root.render(
+        <UsePartScreen
+          stockkeeping={hooks}
+          back="Parts used"
+          onBack={() => {}}
+          onUsed={async (part) => {
+            told.push(part.useId);
+            if (refuse) throw new Error("1 PTFE tape not on the job yet. No signal.");
+          }}
+          onPutBack={async () => {
+            if (refuse) throw new Error("The office has approved this material");
+          }}
+        />,
+      ),
+    );
+    await settle();
+    await press("PTFE tape");
+    await press("Use 1");
+    expect(held.get(`${VAN}|${TAPE}`)).toBe(1);
+    expect(el.textContent).toContain("1 PTFE tape not on the job yet. No signal.");
+    expect(el.textContent).toContain("1 PTFE tape used from Van 2");
+
+    // Undo that the job refuses leaves the part used, and says why.
+    await press("Undo");
+    expect(held.get(`${VAN}|${TAPE}`)).toBe(1);
+    expect(el.textContent).toContain("The office has approved this material");
+    expect(host.records.get(PUTBACK)?.size ?? 0).toBe(0);
+
+    refuse = false;
+    await press("Try again");
+    expect(told).toHaveLength(2);
+    expect(new Set(told).size).toBe(1);
+    expect(el.textContent).not.toContain("not on the job yet");
+    expect(held.get(`${VAN}|${TAPE}`)).toBe(1);
   });
 
   it("cannot use more than the van has", async () => {

@@ -798,6 +798,13 @@ describe("lines", () => {
     expect(rowOf(host, LINE, mine.lineId)).toMatchObject({ state: "void", voidReason: "voided" });
     // Sent again, nothing changes.
     await host.runTool("removeMaterial", { lineId: mine.lineId }, { caller: CREW });
+    // Taken back, it is no longer among the job's materials.
+    const after = await host.runTool<{ materials: unknown[]; moreMaterials: boolean }>(
+      "myJob",
+      { jobId: "job_1" },
+      { caller: CREW },
+    );
+    expect(after).toMatchObject({ materials: [], moreMaterials: false });
     // Someone else's, and one the office has approved, stay.
     const theirs = await add("req-mat-0003", { ...CREW, userId: "usr_other", name: "Dale" });
     await expect(

@@ -138201,7 +138201,7 @@
           },
           "unit": {
             "type": "string",
-            "maxLength": 20
+            "maxLength": 60
           },
           "itemCode": {
             "type": "string",
@@ -142089,7 +142089,7 @@
     },
     {
       "name": "x.jobs.myJob",
-      "description": "A job as the crew sees it: its title and description, the site's address and hazards, its visits, the materials recorded on it and its variations. Quantities, never prices. Read-only. (Extension tool from Jobs 0.1.0.)",
+      "description": "A job as the crew sees it: its title and description, the site's address and hazards, its visits, the materials recorded on it (not those taken back) and its variations. Quantities, never prices. Read-only. (Extension tool from Jobs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -142370,6 +142370,10 @@
               "additionalProperties": false
             }
           },
+          "moreMaterials": {
+            "type": "boolean",
+            "description": "More materials than the newest 50 shown"
+          },
           "truncated": {
             "type": "boolean",
             "description": "More visits, materials or variations than shown (50 each)"
@@ -142383,6 +142387,7 @@
           "visits",
           "materials",
           "variations",
+          "moreMaterials",
           "truncated"
         ],
         "additionalProperties": false
@@ -175182,7 +175187,7 @@
     },
     {
       "name": "x.stockkeeping.putBackMine",
-      "description": "Puts back a part you took off your place by mistake, within 10 minutes of using it: the host adds it to the place again, by a ledger row of its own. Once for a use; sent again, nothing changes. Refused for a use that is not yours. A person's own act. (Extension tool from Stock 0.1.0.)",
+      "description": "Puts back a part you took off your place by mistake, within 10 minutes of using it: the host adds it to the place again, by a ledger row of its own. Once for a use; sent again, nothing changes. Refused for a use that is not yours, and once you no longer hold the place. A person's own act. (Extension tool from Stock 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -176026,7 +176031,7 @@
     },
     {
       "name": "x.stockkeeping.useMine",
-      "description": "Takes some of one part off a stock place you hold (your van) because you used it: the host takes it off the place as the use is made. usedOn says what it was used on, in words (a job's address). Refused for a place you do not hold, and for more than the place has. Safe to send twice (requestId). A person's own act. (Extension tool from Stock 0.1.0.)",
+      "description": "Takes some of one part off a stock place you hold (your van) because you used it: the host takes it off the place as the use is made. usedOn says what it was used on, in words (a job's address). Refused for a place you do not hold, and for more than the place has. Safe to send twice (requestId): a use already made is answered as it was made, so read quantity, which is what came off the place. A person's own act. (Extension tool from Stock 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -176076,6 +176081,10 @@
           "useId": {
             "type": "string"
           },
+          "quantity": {
+            "type": "number",
+            "description": "How many came off the place: the first call's, if this one asked for another"
+          },
           "onHand": {
             "type": "number",
             "description": "What the place has of the part now"
@@ -176083,6 +176092,7 @@
         },
         "required": [
           "useId",
+          "quantity",
           "onHand"
         ],
         "additionalProperties": false

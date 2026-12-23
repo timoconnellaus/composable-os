@@ -447,8 +447,7 @@ describe("who can do what (AC 7, 10)", () => {
       "forbidden",
     );
     expect(await at(hose, warehouse)).toBe(10);
-    // A record write never takes stock: nobody makes a use by hand, and the tool's own is
-    // moved only by the tool.
+    // A record write never takes stock: nobody makes a use by hand.
     expect(
       (
         await refusal(
@@ -459,7 +458,7 @@ describe("who can do what (AC 7, 10)", () => {
           ),
         )
       ).code,
-    ).toBeDefined();
+    ).toBe("invalid_input");
     expect(await at(hose, van)).toBe(4);
 
     const back = await tool<{ putBackId: string; onHand: number }>(

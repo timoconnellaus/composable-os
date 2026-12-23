@@ -48,9 +48,23 @@ function useTool<T>(name: string, input: unknown) {
   }, [refetch]);
   return { ...state, refetch };
 }
+/** Calls that do not reach the host (`unsent`), and answers lost on the way back (`lost`). */
+const signal = { unsent: 0, lost: 0 };
+const offline = () => Object.assign(new Error("Network request failed"), { name: "NetworkError" });
 const useAct = (name: string) => ({
   isPending: false,
-  mutateAsync: (input: unknown) => host.runTool(name, input as never, { caller: SAM }),
+  mutateAsync: async (input: unknown) => {
+    if (signal.unsent > 0) {
+      signal.unsent -= 1;
+      throw offline();
+    }
+    const out = await host.runTool(name, input as never, { caller: SAM });
+    if (signal.lost > 0) {
+      signal.lost -= 1;
+      throw offline();
+    }
+    return out;
+  },
 });
 const hooks = {
   useMyVisits: (days = 1) => useTool("myVisits", { days }),
@@ -156,7 +170,7 @@ const LINE = "jobs.line";
 
 describe("parts used on a visit", () => {
   // The app's picker of a part from the van, stood in for by two buttons: the Stock pack's
-  // screen is tested in its own pack.
+  // screen is tested in its own pack, where a refusal from here is said on its screen.
   const picker: AddPart = ({ usedOn, on, back, onBack, onUsed, onPutBack }) => {
     const part = {
       useId: "use-key-0001",
@@ -168,7 +182,7 @@ describe("parts used on a visit", () => {
     return (
       <>
         <Text>{`From the van for ${usedOn}`}</Text>
-        <Button label={`Use 2 ${on}`} onPress={() => void onUsed(part)} />
+        <Button label={`Use 2 ${on}`} onPress={() => void onUsed(part).catch(() => undefined)} />
         <Button label="Undo" onPress={() => void onPutBack(part)} />
         <Button label={back} onPress={onBack} />
       </>
@@ -208,6 +222,44 @@ describe("parts used on a visit", () => {
     expect(lines()).toEqual([["Double power point 10 A", 2, "void"]]);
     await press("Parts used");
     expect(el.textContent).toContain("No parts used yet");
+  });
+
+  it("keeps a part the job did not get, to send again", async () => {
+    host.records.get(LINE)?.clear();
+    await act(async () =>
+      root.render(<MyDayScreen jobs={hooks} parts={{ jobs: partsHooks, addPart: picker }} />),
+    );
+    await settle();
+    await press("88 Placeholder Parade");
+    await press("Parts used");
+    await press("Add a part");
+    signal.unsent = 1;
+    await press("Use 2 on this job");
+    expect(lines()).toEqual([]);
+    // Left the picker: the part off the van is still owed to the job, and says so.
+    await press("Parts used");
+    expect(el.textContent).toContain("2 Double power point 10 A not on the job yet");
+    expect(el.textContent).not.toContain("No parts used yet");
+    await press("Try again");
+    expect(lines()).toEqual([["Double power point 10 A", 2, "draft"]]);
+    expect(el.textContent).not.toContain("not on the job yet");
+  });
+
+  it("takes back a part whose line the phone never heard of", async () => {
+    host.records.get(LINE)?.clear();
+    await act(async () =>
+      root.render(<MyDayScreen jobs={hooks} parts={{ jobs: partsHooks, addPart: picker }} />),
+    );
+    await settle();
+    await press("88 Placeholder Parade");
+    await press("Parts used");
+    await press("Add a part");
+    // The job made the line, and the answer was lost.
+    signal.lost = 1;
+    await press("Use 2 on this job");
+    expect(lines()).toEqual([["Double power point 10 A", 2, "draft"]]);
+    await press("Undo");
+    expect(lines()).toEqual([["Double power point 10 A", 2, "void"]]);
   });
 
   it("is read-only where the app has no picker, and absent without the hooks", async () => {

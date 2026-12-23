@@ -188,7 +188,7 @@ roster as everyone's shifts.
 4. **A day on site.** The crew reads `myVisits` and `myJob`, marks the visit with `markOnTheWay`,
    `markOnSite` and `markDone` (or `markMissed`), records materials with `addMaterial` (taking
    back their own draft with `removeMaterial`) and proposes extra work with `proposeVariation`.
-   A visit's Parts used lists the job's materials; where the app has the Stock pack's picker, a
+   A visit's Parts used lists the job's materials (the newest 50, without those taken back); where the app has the Stock pack's picker, a
    part chosen from the van is recorded on the job as it comes off the van (ADR 1800). On the phone (`jobs-native-my-day`) the day lists the
    visits; a visit has one main button, Start driving, then Start visit, then Finish visit, which
    asks what was done. Once on the way, a map button opens directions to the site's street

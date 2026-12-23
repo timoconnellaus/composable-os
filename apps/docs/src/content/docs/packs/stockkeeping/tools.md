@@ -519,7 +519,7 @@ Enters how many of one part you counted in the stocktake of a place you hold (yo
 
 ### useMine
 
-Takes some of one part off a stock place you hold (your van) because you used it: the host takes it off the place as the use is made. usedOn says what it was used on, in words (a job's address). Refused for a place you do not hold, and for more than the place has. Safe to send twice (requestId). A person's own act.
+Takes some of one part off a stock place you hold (your van) because you used it: the host takes it off the place as the use is made. usedOn says what it was used on, in words (a job's address). Refused for a place you do not hold, and for more than the place has. Safe to send twice (requestId): a use already made is answered as it was made, so read quantity, which is what came off the place. A person's own act.
 
 |  |  |
 | --- | --- |
@@ -543,11 +543,12 @@ Takes some of one part off a stock place you hold (your van) because you used it
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `useId` | string | yes |   |   |
+| `quantity` | number | yes |   | How many came off the place: the first call's, if this one asked for another |
 | `onHand` | number | yes |   | What the place has of the part now |
 
 ### putBackMine
 
-Puts back a part you took off your place by mistake, within 10 minutes of using it: the host adds it to the place again, by a ledger row of its own. Once for a use; sent again, nothing changes. Refused for a use that is not yours. A person's own act.
+Puts back a part you took off your place by mistake, within 10 minutes of using it: the host adds it to the place again, by a ledger row of its own. Once for a use; sent again, nothing changes. Refused for a use that is not yours, and once you no longer hold the place. A person's own act.
 
 |  |  |
 | --- | --- |

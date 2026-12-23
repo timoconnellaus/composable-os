@@ -9,6 +9,7 @@ import { View } from "react-native";
 import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
 import { EmptyState } from "../native-base/empty-state.tsx";
+import { Notice } from "../native-base/notice.tsx";
 import { PickRow } from "../native-base/pick-row.tsx";
 import { StockRow } from "../native-base/stock-row.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -42,8 +43,17 @@ export interface PartsOnAVisit {
   addPart?: AddPart | undefined;
 }
 
+const noSignal = (error: unknown) => (error as { name?: unknown } | null)?.name === "NetworkError";
 const whyNot = (error: unknown) =>
-  error instanceof Error && error.message ? error.message : "That did not save. Try again.";
+  noSignal(error)
+    ? "No signal. Try again when you have some."
+    : error instanceof Error && error.message
+      ? error.message
+      : "That did not save. Try again.";
+/** "2 Flexi hose 450 mm". */
+const partWords = (part: Pick<PickedPart, "quantity" | "name">) => `${part.quantity} ${part.name}`;
+/** A material's unit is at most this long on a job (addMaterial). */
+const UNIT_LENGTH = 60;
 
 /** The visit's "Parts used" row, with how many kinds of part are on the job. */
 export function PartsRow({
@@ -58,7 +68,11 @@ export function PartsRow({
   const job = parts.jobs.useMyJob(jobId);
   const used = (job.data?.materials ?? []).filter((m) => m.state !== "void");
   return (
-    <PickRow label="Parts used" value={job.data ? String(used.length) : ""} onPress={onPress} />
+    <PickRow
+      label="Parts used"
+      value={job.data ? `${used.length}${job.data.moreMaterials ? "+" : ""}` : ""}
+      onPress={onPress}
+    />
   );
 }
 
@@ -77,8 +91,40 @@ export function PartsUsedScreen({
   const add = parts.jobs.useAddMaterial();
   const remove = parts.jobs.useRemoveMaterial();
   const [adding, setAdding] = useState(false);
-  // The job's line for each part taken while the picker is open, so Undo takes back that line.
+  // The job's line for each part taken while this screen is open, so Undo takes back that line.
   const lines = useRef(new Map<string, string>());
+  // Parts off the van that the job does not have yet, shown here until it does.
+  const [waiting, setWaiting] = useState<PickedPart[]>([]);
+  const [failed, setFailed] = useState<string | null>(null);
+  // The use's own id is the key: the same part taken once is one line, however often sent.
+  const record = async (part: PickedPart) => {
+    const made = await add.mutateAsync({
+      jobId,
+      description: part.name,
+      quantity: part.quantity,
+      ...(part.unit ? { unit: part.unit.slice(0, UNIT_LENGTH) } : {}),
+      ...(part.code ? { itemCode: part.code } : {}),
+      requestId: part.useId,
+    });
+    lines.current.set(part.useId, made.lineId);
+    return made.lineId;
+  };
+  /** Puts the part on the job; one the job does not take waits on this screen. */
+  const send = async (part: PickedPart) => {
+    try {
+      await record(part);
+    } catch (error) {
+      setWaiting((all) => [...all.filter((p) => p.useId !== part.useId), part]);
+      throw error;
+    }
+    setWaiting((all) => all.filter((p) => p.useId !== part.useId));
+    setFailed(null);
+    void job.refetch?.();
+  };
+  const onUsed = (part: PickedPart) =>
+    send(part).catch((error) => {
+      throw new Error(`${partWords(part)} not on the job yet. ${whyNot(error)}`);
+    });
 
   if (adding && parts.addPart) {
     return parts.addPart({
@@ -89,24 +135,21 @@ export function PartsUsedScreen({
         setAdding(false);
         void job.refetch?.();
       },
-      onUsed: async (part) => {
-        // The use's own id is the key: the same part taken once is one line, however often sent.
-        const made = await add.mutateAsync({
-          jobId,
-          description: part.name,
-          quantity: part.quantity,
-          ...(part.unit ? { unit: part.unit } : {}),
-          ...(part.code ? { itemCode: part.code } : {}),
-          requestId: part.useId,
-        });
-        lines.current.set(part.useId, made.lineId);
-        void job.refetch?.();
-      },
+      onUsed,
       onPutBack: async (part) => {
-        const lineId = lines.current.get(part.useId);
-        if (!lineId) return;
-        await remove.mutateAsync({ lineId });
+        let lineId = lines.current.get(part.useId);
+        if (!lineId) {
+          // The answer that carried the line was lost: the same key finds it. A job that
+          // refuses the material has no line to take back.
+          try {
+            lineId = await record(part);
+          } catch (error) {
+            if (noSignal(error)) throw error;
+          }
+        }
+        if (lineId) await remove.mutateAsync({ lineId });
         lines.current.delete(part.useId);
+        setWaiting((all) => all.filter((p) => p.useId !== part.useId));
         void job.refetch?.();
       },
     });
@@ -122,7 +165,10 @@ export function PartsUsedScreen({
         </Text>
       ) : null}
       {job.error && !job.data ? <Text tone="danger">{whyNot(job.error)}</Text> : null}
-      {job.data && used.length === 0 ? <EmptyState title="No parts used yet" /> : null}
+      {job.data && used.length === 0 && waiting.length === 0 ? (
+        <EmptyState title="No parts used yet" />
+      ) : null}
+      {job.data?.moreMaterials ? <Text tone="muted">Showing the newest 50</Text> : null}
       <View>
         {used.map((line, i) => (
           <StockRow
@@ -138,6 +184,16 @@ export function PartsUsedScreen({
           />
         ))}
       </View>
+      {waiting.map((part) => (
+        <Notice
+          key={part.useId}
+          tone="failed"
+          message={`${partWords(part)} not on the job yet`}
+          action="Try again"
+          onAction={() => void send(part).catch((error) => setFailed(whyNot(error)))}
+        />
+      ))}
+      {failed ? <Text accessibilityRole="alert">{failed}</Text> : null}
       {parts.addPart ? <Button label="Add a part" onPress={() => setAdding(true)} /> : null}
     </>
   );
