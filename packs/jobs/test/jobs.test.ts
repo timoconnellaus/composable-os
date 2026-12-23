@@ -536,6 +536,37 @@ describe("jobSummary", () => {
     });
     expect(JSON.stringify(out)).not.toContain("unitPrice");
   });
+
+  it("finds the visits still to come on a job with more than it lists", async () => {
+    const DAY = 86_400_000;
+    const at = (days: number, hours = 0) =>
+      new Date(Date.now() + days * DAY + hours * 3_600_000).toISOString();
+    const visit = (id: string, days: number, state: string) => ({
+      id,
+      job: "job_1",
+      state,
+      starts: at(days),
+      ends: at(days, 1),
+    });
+    const { host } = hostWith({
+      ...base(),
+      [VISIT]: [
+        ...Array.from({ length: 70 }, (_, i) => visit(`old_${i + 1}`, -(i + 1), "done")),
+        visit("off", 1, "cancelled"),
+        visit("next", 2, "booked"),
+        visit("later", 9, "booked"),
+      ],
+    });
+    const out = await host.runTool<{ visits: { id: string }[]; moreVisits: boolean }>(
+      "jobSummary",
+      { jobId: "job_1" },
+    );
+    const ids = out.visits.map((v) => v.id);
+    expect(ids).toHaveLength(50);
+    expect(ids.slice(-3)).toEqual(["old_1", "next", "later"]);
+    expect(ids[0]).toBe("old_48");
+    expect(out.moreVisits).toBe(true);
+  });
 });
 
 describe("recordAcceptance", () => {

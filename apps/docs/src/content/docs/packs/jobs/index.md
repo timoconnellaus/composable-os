@@ -207,7 +207,10 @@ roster as everyone's shifts.
    accepted, and the job may move to Accepted in the same call.
    Or on the job's page: **Quote** shows the lines and the total, and Send quote, beside the job's
    name, writes the quote and sends it as the person signed in. The customer's yes accepts the job,
-   and the button becomes Book a visit, which opens the Schedule on that job. With the Pipelines
+   and the button becomes Book a visit, which opens the Schedule on that job. After a quote is
+   declined, runs out or is withdrawn, the button is New quote, which writes a draft from the job's
+   prices to check and send. If the connection drops while a quote is sending, the page says whether
+   it went, and pressing again never sends it twice. With the Pipelines
    pack installed, **Pipelines** says where the quote's card stands and opens it. The page's tabs
    are Overview, Visits, Quote, Invoice and Photos.
 3. **Book the work.** `bookVisit` with the job, visit type, start (the end defaults to the type's

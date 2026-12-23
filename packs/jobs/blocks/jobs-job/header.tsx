@@ -1,15 +1,19 @@
-// What to do next with a job, in its page's header beside its name (ADR 1880): send its quote, or
-// book its first visit once there is no quote to wait for. Nothing when neither is next.
+// What to do next with a job, in its page's header beside its name (ADR 1880): send its quote,
+// write a new one after a quote that was declined, ran out or was withdrawn, or book its first
+// visit once there is no quote to wait for. Nothing when none is next.
 //
 // The person signed in makes the draft and sends it with core's own operations, as themselves.
 // A deposit over the state's limit, or prices that have changed since the draft was written, is
 // said here before the quote goes, whichever tab is open, and is theirs to decide.
+//
+// When the connection drops, the same call is made again with the same key, which the host answers
+// without doing it twice; what is still not known is said, and the next press finds out first.
 import type { ScreenLinks } from "@composable-os/client";
 import type { JobQuote, JobsHooks } from "@composable-os/pack-jobs/client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
-import { whyNot } from "./quote.tsx";
+import { hasEnded, lostAnswer, whyNot } from "./quote.tsx";
 
 type Hooks = Pick<
   JobsHooks,
@@ -17,9 +21,44 @@ type Hooks = Pick<
 >;
 
 type Quote = NonNullable<JobQuote["quote"]>;
+type Supplied = NonNullable<ReturnType<Hooks["useQuoteFor"]>["data"]>;
+interface Sending {
+  id: string;
+  version: number;
+}
 
 /** Whether two answers from the host say the same. */
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/** Whether the host is still busy with the call it was sent before. */
+const stillRunning = (error: unknown) =>
+  (error as { details?: { reason?: string } } | null)?.details?.reason ===
+  "idempotency_key_in_flight";
+
+/** Makes a write, and once more when its answer was lost. */
+async function again<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    if (!lostAnswer(error)) throw error;
+    return await write();
+  }
+}
+
+/** Waits for a read, but not past the connection: a read waits for it to come back, unanswered. */
+function reach(reading: unknown): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const gone = () => {
+      window.removeEventListener("offline", gone);
+      reject(Object.assign(new Error("Offline"), { name: "NetworkError" }));
+    };
+    if (window.navigator.onLine === false) return gone();
+    window.addEventListener("offline", gone);
+    Promise.resolve(reading)
+      .then(resolve, reject)
+      .finally(() => window.removeEventListener("offline", gone));
+  });
+}
 
 /** Whether the host says the job is one that goes without a quote: by the hour, or nothing priced. */
 function goesUnquoted(error: unknown): boolean {
@@ -49,7 +88,8 @@ export function JobHeader({
   const held = jobs.useJobQuote(jobId);
   const quote = held.data?.quote ?? null;
   const draft = quote?.state === "draft";
-  const supplied = jobs.useQuoteFor(jobId, held.data !== undefined && (!quote || draft));
+  const ended = hasEnded(quote);
+  const supplied = jobs.useQuoteFor(jobId, held.data !== undefined && (!quote || draft || ended));
   const create = jobs.useCreateQuote();
   const send = jobs.useSendQuote();
   const ready = Boolean(held.data?.jobAccepted) || (!quote && goesUnquoted(supplied.error));
@@ -59,12 +99,17 @@ export function JobHeader({
   const [problem, setProblem] = useState<string | null>(null);
   // The draft, at its version, and what was said about it: the next press sends that one.
   const [warned, setWarned] = useState<string | null>(null);
+  // The quote nobody can yet say went or not, and the calls whose answers were lost: each is sent
+  // again as the same object, which keeps its key.
+  const [unsure, setUnsure] = useState<string | null>(null);
+  const sending = useRef<Sending | null>(null);
+  const writing = useRef<{ after: string | null; input: Supplied["create"] } | null>(null);
 
   // The page's own panels say what could not be loaded.
   if (!held.data) return null;
 
   const read = async () => {
-    const answer = ((await held.refetch?.()) ?? {}) as { data?: JobQuote; error?: unknown };
+    const answer = ((await reach(held.refetch?.())) ?? {}) as { data?: JobQuote; error?: unknown };
     if (answer.error || !answer.data)
       throw answer.error ?? new Error("We could not load the quote.");
     return answer.data.quote;
@@ -72,7 +117,10 @@ export function JobHeader({
 
   /** The job's prices and customer beside its draft, asked again: never the page's older answer. */
   const compare = async () => {
-    const answer = ((await supplied.refetch?.()) ?? {}) as Pick<typeof supplied, "data" | "error">;
+    const answer = ((await reach(supplied.refetch?.())) ?? {}) as Pick<
+      typeof supplied,
+      "data" | "error"
+    >;
     if (answer.error || !answer.data)
       throw answer.error ?? new Error("We could not load the job's prices.");
     return answer.data;
@@ -90,13 +138,54 @@ export function JobHeader({
     return same(now, quote) && same(says.create, supplied.data?.create) ? says : null;
   }
 
+  /**
+   * Writes the draft. One input is one draft: the host answers the same input, sent again after its
+   * answer was lost, with the draft it made the first time.
+   */
+  async function write(input: Supplied["create"]) {
+    const after = quote?.quoteId ?? null;
+    const last = writing.current;
+    const once = last?.after === after && same(last.input, input) ? last.input : { ...input };
+    writing.current = { after, input: once };
+    await again(() => create.mutateAsync(once));
+    writing.current = null;
+  }
+
+  const wasSent = () => {
+    sending.current = null;
+    setUnsure(null);
+    setSaid("Quote sent");
+  };
+
+  /** Says what became of a send that failed: the quote itself says whether it went. */
+  async function settle(input: Sending, error: unknown) {
+    const now = await read().catch(() => undefined);
+    if (now && now.quoteId === input.id && now.state !== "draft") return wasSent();
+    if (stillRunning(error) || (now === undefined && lostAnswer(error))) {
+      setUnsure(input.id);
+      return;
+    }
+    if (!lostAnswer(error)) sending.current = null;
+    setUnsure(null);
+    setProblem(`The quote was not sent. ${whyNot(error)}`);
+  }
+
   /** Writes the draft where there is none, and sends it, once anything to check has been said. */
   async function press() {
     if (busy) return;
     setBusy(true);
     setSaid(null);
     setProblem(null);
+    const before = sending.current;
+    let input: Sending | null = null;
+    let settled = false;
     try {
+      // The last send's answer never came: whether that quote went comes first.
+      if (before) {
+        const now = await read();
+        if (now?.quoteId === before.id && now.state !== "draft") return wasSent();
+        setUnsure(null);
+      }
       let says = await asShown();
       if (!says) {
         await links?.refresh?.();
@@ -105,7 +194,7 @@ export function JobHeader({
       }
       let toSend = quote;
       if (!toSend) {
-        await create.mutateAsync(says.create);
+        await write(says.create);
         toSend = await read();
         if (toSend?.state !== "draft") {
           setProblem("The quote was not sent. Try again.");
@@ -127,41 +216,101 @@ export function JobHeader({
         );
         return;
       }
-      const sent = await send.mutateAsync({ id: toSend.quoteId, version: toSend.version });
-      const email = sent.email;
-      setSaid(
-        email?.status === "waiting"
-          ? "Quote sent. Its email is waiting for approval."
-          : email?.status === "not_sent"
-            ? `Quote sent, but not by email. ${email.reason ?? ""}`.trim()
-            : "Quote sent",
-      );
+      const wanted: Sending = { id: toSend.quoteId, version: toSend.version };
+      // The very input whose answer was lost, so the host answers it rather than sending again.
+      const once = before && same(before, wanted) ? before : wanted;
+      input = once;
+      sending.current = once;
+      const { email } = await again(() => send.mutateAsync(once));
+      wasSent();
+      if (email?.status === "waiting") setSaid("Quote sent. Its email is waiting for approval.");
+      if (email?.status === "not_sent")
+        setSaid(`Quote sent, but not by email. ${email.reason ?? ""}`.trim());
     } catch (error) {
-      setProblem(whyNot(error));
+      if (input) {
+        await settle(input, error);
+        settled = true;
+      } else if (before && unsure) {
+        setUnsure(before.id);
+      } else {
+        setProblem(`The quote was not sent. ${whyNot(error)}`);
+      }
     } finally {
       // What was written is shown, whether or not it went, and the next press goes on from it.
-      await held.refetch?.();
+      if (!settled) await read().catch(() => null);
       setBusy(false);
     }
   }
 
+  const wasWritten = () => {
+    writing.current = null;
+    setSaid("New quote written. Check it before you send it.");
+  };
+
+  /** Writes a new draft from the job's prices, after a quote that came to nothing. */
+  async function startNew() {
+    if (busy) return;
+    setBusy(true);
+    setSaid(null);
+    setProblem(null);
+    try {
+      const now = await read();
+      if (now?.state === "draft" && writing.current) return wasWritten();
+      if (!same(now, quote)) {
+        await links?.refresh?.();
+        setProblem("This job has changed since you opened it. Check its quote first.");
+        return;
+      }
+      await write((await compare()).create);
+      wasWritten();
+    } catch (error) {
+      // A draft whose answer was lost is on the job all the same.
+      const now = lostAnswer(error) ? await read().catch(() => undefined) : null;
+      if (now?.state === "draft") wasWritten();
+      else if (now === undefined && writing.current)
+        setProblem(
+          "The connection dropped, so we don't know if the new quote was written. Press New quote again when you are back online. It won't be written twice.",
+        );
+      else setProblem(`The new quote was not written. ${whyNot(error)}`);
+    } finally {
+      await read().catch(() => null);
+      setBusy(false);
+    }
+  }
+
+  // A dropped connection takes no button away: only the host's own refusal does.
+  const refused = Boolean(supplied.error) && !lostAnswer(supplied.error);
   // A draft made out to somebody else is put right on the quote itself, never sent from here.
   const maySend =
     (!quote || draft) &&
     Boolean(supplied.data) &&
-    !supplied.error &&
+    !refused &&
     supplied.data?.sameCustomer !== false;
+  const mayStart = ended && Boolean(supplied.data) && !refused;
+  // The page may learn by itself that it went, once the connection is back.
+  const went = unsure !== null && quote?.quoteId === unsure && !draft;
+  const notKnown = unsure !== null && !went && !busy;
   const visits = (job.data?.visits ?? []).filter((v) => v.state !== "cancelled");
   const toBook = ready && job.data?.status === "open" && !visits.length;
   return (
     <div className="flex items-center gap-3 max-md:flex-wrap">
       <p role="status" className="text-sm text-muted-foreground empty:-mr-3 md:max-w-72">
-        {said}
+        {went ? "Quote sent" : said}
       </p>
-      {problem && <FieldError className="md:max-w-72">{problem}</FieldError>}
+      {(notKnown || problem) && (
+        <FieldError className="md:max-w-72">
+          {notKnown
+            ? "The connection dropped, so we don't know if the quote was sent. Press Send quote again when you are back online. The customer won't get it twice."
+            : problem}
+        </FieldError>
+      )}
       {maySend ? (
         <Button disabled={busy} onClick={() => void press()}>
           Send quote
+        </Button>
+      ) : mayStart ? (
+        <Button disabled={busy} onClick={() => void startNew()}>
+          New quote
         </Button>
       ) : (
         links &&

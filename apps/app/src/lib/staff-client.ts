@@ -121,6 +121,8 @@ export function staffClient<C>(
       };
     },
     mutation: (name: string) => ({
+      // Offline, a write fails at once and says so: never kept back and sent later by itself.
+      networkMode: "always" as const,
       mutationKey: [...screenKey(scope), name],
       mutationFn: (input: unknown) => {
         const holder = input !== null && typeof input === "object" ? input : null;

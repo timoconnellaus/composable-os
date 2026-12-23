@@ -141615,7 +141615,7 @@
     },
     {
       "name": "x.jobs.jobSummary",
-      "description": "One job for the office: its stage, customer, site, billing basis, the facts the host keeps (accepted, signed off, invoiced), its visits with their crew, its variations and how many lines it has of each kind and state. No prices: what is owed is unbilled's, for those who see prices. Read-only. (Extension tool from Jobs 0.1.0.)",
+      "description": "One job for the office: its stage, customer, site, billing basis, the facts the host keeps (accepted, signed off, invoiced), its visits with their crew (where it has more than are listed, those still to come first, then the latest before them), its variations and how many lines it has of each kind and state. No prices: what is owed is unbilled's, for those who see prices. Read-only. (Extension tool from Jobs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"

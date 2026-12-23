@@ -397,6 +397,178 @@ describe("a job's next step", () => {
     expect(button("Book a visit")).toBeUndefined();
   });
 
+  /** What the client throws when the host could not be reached. */
+  const dropped = () => Object.assign(new Error("Could not reach"), { name: "NetworkError" });
+  const UNKNOWN = "we don't know if the quote was sent";
+
+  it("a send whose answer is lost is asked again as the same call, and says it went", async () => {
+    const { jobs, send } = office(QUOTE);
+    send.mockRejectedValueOnce(dropped());
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    const inputs = (send.mock.calls as unknown[][]).map((c) => c[0]);
+    expect(inputs).toHaveLength(2);
+    // The same object keeps the same key, which the host answers without sending twice.
+    expect(inputs[1]).toBe(inputs[0]);
+    expect(box.querySelector("[role=status]")?.textContent).toBe("Quote sent");
+  });
+
+  it("a send that went although no answer came says so, from the quote itself", async () => {
+    const { jobs, send } = office(QUOTE);
+    const went = send.getMockImplementation();
+    send.mockImplementationOnce(async () => {
+      await went?.();
+      throw dropped();
+    });
+    send.mockRejectedValueOnce(dropped());
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    expect(box.querySelector("[role=status]")?.textContent).toBe("Quote sent");
+    expect(said()).not.toContain(UNKNOWN);
+  });
+
+  it("a send that did not go says so, keeps its button, and goes as the same call", async () => {
+    const { jobs, send } = office(QUOTE);
+    send.mockRejectedValueOnce(dropped()).mockRejectedValueOnce(dropped());
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    expect(said()).toContain("The quote was not sent. We could not connect.");
+    await press("Send quote");
+    const inputs = (send.mock.calls as unknown[][]).map((c) => c[0]);
+    expect(inputs).toHaveLength(3);
+    expect(inputs[2]).toBe(inputs[0]);
+    expect(box.querySelector("[role=status]")?.textContent).toBe("Quote sent");
+  });
+
+  /** A page whose connection can go: reads fail and keep their last answer, as the client does. */
+  function line(start: Quote | null) {
+    const at = { up: true, went: false, quote: start };
+    const answer = () => ({ quote: at.quote, quoteIds: [], jobAccepted: false });
+    let shown = answer();
+    const failed = () => (at.up ? null : dropped());
+    const made = office(start, {
+      useJobQuote: () => ({
+        data: shown,
+        isPending: false,
+        error: failed(),
+        refetch: async () => {
+          if (at.up) shown = answer();
+          return { data: shown, error: failed() };
+        },
+      }),
+      useQuoteFor: () => ({
+        data: SUPPLIED,
+        isPending: false,
+        error: failed(),
+        refetch: async () => ({ data: SUPPLIED, error: failed() }),
+      }),
+    });
+    const draw = () =>
+      act(async () => root?.render(<JobHeader jobs={made.jobs} jobId="job_1" links={links} />));
+    return { at, draw, ...made };
+  }
+
+  it("says when nobody can tell whether it went, and the next press never sends it twice", async () => {
+    const { at, draw, jobs, send } = line(QUOTE);
+    send.mockImplementation(async () => {
+      if (at.up) at.quote = { ...QUOTE, state: "sent", version: 4 } as Quote;
+      at.up = false;
+      throw dropped();
+    });
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    await draw();
+    expect(said()).toContain(UNKNOWN);
+    expect(button("Send quote")).toBeDefined();
+    // Still no connection: nothing is sent, and it is still said.
+    await press("Send quote");
+    expect(said()).toContain(UNKNOWN);
+    expect(send).toHaveBeenCalledTimes(2);
+    at.up = true;
+    await press("Send quote");
+    await draw();
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(box.querySelector("[role=status]")?.textContent).toBe("Quote sent");
+    expect(said()).not.toContain(UNKNOWN);
+    expect(button("Send quote")).toBeUndefined();
+  });
+
+  it("says it went once the page has read the quote again by itself", async () => {
+    const { at, draw, jobs, send } = line(QUOTE);
+    send.mockImplementation(async () => {
+      at.quote = { ...QUOTE, state: "sent", version: 4 } as Quote;
+      at.up = false;
+      throw dropped();
+    });
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    at.up = true;
+    await jobs.useJobQuote("job_1").refetch();
+    await draw();
+    expect(said()).toBe("Quote sent");
+  });
+
+  it("does not wait for ever on a read the browser holds back while offline", async () => {
+    const { jobs, send } = office(QUOTE);
+    const online = vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
+    (jobs as unknown as Record<string, unknown>).useJobQuote = () => ({
+      ...answered({ quote: QUOTE, quoteIds: [], jobAccepted: false }),
+      refetch: () => new Promise(() => {}),
+    });
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    online.mockRestore();
+    expect(send).not.toHaveBeenCalled();
+    expect(said()).toContain("The quote was not sent. We could not connect.");
+    expect(button("Send quote")?.hasAttribute("disabled")).toBe(false);
+  });
+
+  it.each(["declined", "expired", "withdrawn"])(
+    "after a quote is %s, a new one is written and nothing is sent",
+    async (state) => {
+      const { jobs, create, send } = office({ ...QUOTE, quoteId: "qte_0", state } as Quote);
+      await mount(<Page jobs={jobs} />);
+      expect(button("Send quote")).toBeUndefined();
+      await press("New quote");
+      await again(jobs);
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(create).toHaveBeenCalledWith(SUPPLIED.create);
+      expect(send).not.toHaveBeenCalled();
+      expect(said()).toContain("New quote written. Check it before you send it.");
+      expect(said()).toContain("Not sent yet");
+      expect(button("New quote")).toBeUndefined();
+      expect(button("Send quote")).toBeDefined();
+    },
+  );
+
+  it("a new quote whose answer is lost is written once", async () => {
+    const { jobs, create } = office({ ...QUOTE, quoteId: "qte_0", state: "declined" } as Quote);
+    const made = create.getMockImplementation();
+    create.mockImplementationOnce(async () => {
+      await made?.();
+      throw dropped();
+    });
+    create.mockRejectedValueOnce(dropped());
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
+    await press("New quote");
+    const inputs = (create.mock.calls as unknown[][]).map((c) => c[0]);
+    expect(inputs[1]).toBe(inputs[0]);
+    expect(said()).toContain("New quote written.");
+  });
+
+  it("offers no new quote when the host would refuse one, and says why", async () => {
+    const { jobs } = office({ ...QUOTE, state: "declined" } as Quote, {
+      useQuoteFor: () => ({
+        data: undefined,
+        isPending: false,
+        error: { message: "x", details: { rule: "lost" } },
+      }),
+    });
+    await mount(<Page jobs={jobs} />);
+    expect(button("New quote")).toBeUndefined();
+    expect(said()).toContain("This job is lost.");
+  });
+
   it("offers nothing while a sent quote waits for its answer", async () => {
     const { jobs } = office({ ...QUOTE, state: "sent" } as Quote);
     await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
@@ -460,6 +632,23 @@ describe("a job's visits", () => {
     expect(more).toBe("And 1 more");
     expect(read([visit("vis_1", { state: "done" })]).lines[0]?.words).toMatch(/ · done$/);
     expect(read([visit("vis_1")], true).more).toBe("And more");
+  });
+
+  it("starts at the next one when more are open than fit", () => {
+    const open = Array.from({ length: 9 }, (_, i) =>
+      visit(`vis_${i + 1}`, {
+        starts: `2026-03-0${i + 1}T08:00:00.000Z`,
+        ends: `2026-03-0${i + 1}T09:00:00.000Z`,
+      }),
+    );
+    const ids = (now: string) =>
+      visitLines({ visits: open, moreVisits: false } as never, names, Date.parse(now)).lines.map(
+        (l) => l.id,
+      );
+    expect(ids("2026-03-01T00:00:00Z")[0]).toBe("vis_1");
+    expect(ids("2026-03-03T08:30:00Z")[0]).toBe("vis_3");
+    // Near the end the list stays full, with the next one in it.
+    expect(ids("2026-03-08T00:00:00Z")).toEqual(["vis_5", "vis_6", "vis_7", "vis_8", "vis_9"]);
   });
 
   it("says a job has none", async () => {

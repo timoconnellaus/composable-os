@@ -644,15 +644,20 @@ const VISIT_ENDED: Readonly<Record<string, string>> = { done: "done", missed: "m
 
 /**
  * A job's visits as its overview says them: those to come ("Mon 14 Dec, 8:00 am · Sam Lee"), or
- * the last ones there were when none is, and how many more there are.
+ * the last ones there were when none is, and how many more there are. When more are open than fit,
+ * the list starts at the next one, past any whose time has gone without being marked.
  */
 export function visitLines(
   job: Pick<JobSummary, "visits" | "moreVisits">,
   names: ReadonlyMap<string, string>,
+  now: number = Date.now(),
 ): { lines: { id: string; words: string }[]; more: string | null } {
   const live = job.visits.filter((v) => v.state !== "cancelled");
   const open = live.filter((v) => (VISIT_OPEN_STATES as readonly unknown[]).includes(v.state));
-  const shown = open.length ? open.slice(0, VISIT_LINES) : live.slice(-VISIT_LINES);
+  const next = open.findIndex((v) => Date.parse(v.ends ?? v.starts ?? "") >= now);
+  const last = Math.max(0, open.length - VISIT_LINES);
+  const from = next === -1 ? last : Math.min(next, last);
+  const shown = open.length ? open.slice(from, from + VISIT_LINES) : live.slice(-VISIT_LINES);
   const lines = shown.map((visit) => {
     const crew = visit.crew
       .filter((c) => c.staff && c.state === "booked")

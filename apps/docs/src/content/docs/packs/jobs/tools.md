@@ -145,7 +145,7 @@ Brings in one visit another system had already booked for a later time, named by
 
 ### jobSummary
 
-One job for the office: its stage, customer, site, billing basis, the facts the host keeps (accepted, signed off, invoiced), its visits with their crew, its variations and how many lines it has of each kind and state. No prices: what is owed is unbilled's, for those who see prices. Read-only.
+One job for the office: its stage, customer, site, billing basis, the facts the host keeps (accepted, signed off, invoiced), its visits with their crew (where it has more than are listed, those still to come first, then the latest before them), its variations and how many lines it has of each kind and state. No prices: what is owed is unbilled's, for those who see prices. Read-only.
 
 |  |  |
 | --- | --- |

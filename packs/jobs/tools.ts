@@ -677,10 +677,45 @@ const visitOut = z.object({
 /** The most visits, variations and lines a job's answer lists. */
 export const SUMMARY_LIMIT = 50;
 
+/**
+ * The visits listed for a job with more than fit: those still to come, soonest first, then the
+ * latest before them that were not cancelled, in the order they happen.
+ */
+async function visitsNearNow(ctx: ExtensionContext, jobId: string): Promise<HostRecord[]> {
+  const now = new Date().toISOString();
+  const list = (when: readonly object[], direction: "asc" | "desc") =>
+    ctx.ops.call<Page>("record.list", {
+      object: VISIT,
+      filter: { and: [{ field: "job", op: "eq", value: jobId }, ...when] },
+      sort: { field: "starts", direction },
+      limit: SUMMARY_LIMIT,
+    });
+  const [toCome, before] = await Promise.all([
+    list(
+      [
+        { field: "state", op: "in", value: ["booked", "on_the_way", "on_site"] },
+        { field: "ends", op: "gte", value: now },
+      ],
+      "asc",
+    ),
+    list(
+      [
+        { field: "state", op: "neq", value: "cancelled" },
+        { field: "starts", op: "lt", value: now },
+      ],
+      "desc",
+    ),
+  ]);
+  const found = new Map([...toCome.items, ...before.items].map((v) => [v.id, v]));
+  const at = (v: HostRecord) => Date.parse(text(v.values.starts) ?? "");
+  return [...found.values()].slice(0, SUMMARY_LIMIT).sort((a, b) => at(a) - at(b));
+}
+
 export const jobSummary = defineTool({
   description:
     "One job for the office: its stage, customer, site, billing basis, the facts the host keeps " +
-    "(accepted, signed off, invoiced), its visits with their crew, its variations and how many " +
+    "(accepted, signed off, invoiced), its visits with their crew (where it has more than are " +
+    "listed, those still to come first, then the latest before them), its variations and how many " +
     "lines it has of each kind and state. No prices: what is owed is unbilled's, for those who " +
     "see prices. Read-only.",
   input: z.object({ jobId: id }),
@@ -746,7 +781,8 @@ export const jobSummary = defineTool({
         limit: 200,
       }),
     ]);
-    const shown = visits.items.slice(0, SUMMARY_LIMIT);
+    const moreVisits = visits.items.length > SUMMARY_LIMIT;
+    const shown = moreVisits ? await visitsNearNow(ctx, job.id) : visits.items;
     const crew = shown.length
       ? await ctx.ops.call<Page>("record.list", {
           object: PLACE,
@@ -789,7 +825,7 @@ export const jobSummary = defineTool({
             state: text(p.values.state),
           })),
       })),
-      moreVisits: visits.items.length > SUMMARY_LIMIT,
+      moreVisits,
       variations: variations.items.slice(0, SUMMARY_LIMIT).map((x) => ({
         id: x.id,
         title: text(x.values.title),
