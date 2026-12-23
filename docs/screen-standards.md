@@ -34,6 +34,9 @@ used).
   pattern and links its FigCraft frame, which the owner agreed before the build (amended
   2026-12-08: the frame takes the place of the workbench approval; the workbench is dropped). A
   screen no pattern fits is a hand-written block, designed as a FigCraft frame the same way.
+  (Amended 2026-12-23, ADR 1770: wherever this list says a screen's FigCraft frame, in the
+  line above this one, in this one and in the next, read the mock-up the owner agreed. No
+  frame is drawn for a new or changed screen.)
 - **Every screen passes the tailoring tests (U34)** and is built from a FigCraft frame the owner
   agreed (U33, amended 2026-12-08; [`design/README.md`](../design/README.md)). The frame is drawn
   from the shared parts' components, and the built screen is checked against it. Money, dates and clock times come from
