@@ -6,7 +6,7 @@ editUrl: false
 
 The work orders list (stage 96 step 2): the open jobs by stage, from the host's answer (record.list on jobs and their stages, through the Jobs pack's hooks). A row says the ordering business's spending limit and its own number when the job has a work order (jobs.order, stage 104 step 3), how the job is priced, and "Urgent" in red on an urgent one, which is first in its group (step 2). Taking a new work order waits on the sheet's choices (agency, property) being wired; until then the screen reads.
 
-<img class="cos-screen" src="/screens/jobs-work-orders.png" alt="jobs-work-orders, drawn with dummy data" width="1024" height="495" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/jobs-work-orders.png" alt="jobs-work-orders, drawn with dummy data" width="1024" height="447" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 

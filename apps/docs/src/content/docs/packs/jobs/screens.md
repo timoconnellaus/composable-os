@@ -61,4 +61,4 @@ Web. The office's texts with customers and tenants (stage 98 step 5, ADR 1320): 
 
 Web. The work orders list (stage 96 step 2): the open jobs by stage, from the host's answer (record.list on jobs and their stages, through the Jobs pack's hooks). [The block](/reference/blocks/jobs-work-orders/).
 
-<img class="cos-screen" src="/screens/jobs-work-orders.png" alt="jobs-work-orders, drawn with dummy data" width="1024" height="495" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/jobs-work-orders.png" alt="jobs-work-orders, drawn with dummy data" width="1024" height="447" loading="lazy" decoding="async" />

@@ -268,10 +268,12 @@ const tick = (user: ActingUser, id: string, step: number, extra: Record<string, 
 const complete = (user: ActingUser, id: string, extra: Record<string, unknown> = {}) =>
   tool("complete", { object: VISIT, id, ...extra }, asUser(user));
 const runsOf = (user: ActingUser) => {
-  const date = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(new Date());
+  // From yesterday: a visit begun ten minutes ago began yesterday just after midnight.
+  const day = (at: number) =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(new Date(at));
   return tool<{ runs: { record: string; object: string }[] }>(
     "runs",
-    { from: date, to: date },
+    { from: day(Date.now() - 86_400_000), to: day(Date.now()) },
     asUser(user),
   );
 };
