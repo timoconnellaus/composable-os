@@ -8,7 +8,6 @@
 import type { CoreDatabase } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { ConflictError, NotFoundError } from "../errors.ts";
-import { fieldStorage, objectTableOf } from "../extensions/schema.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -84,11 +83,15 @@ async function linesIn(
  * and the commit: an acceptance the office took on the phone is never written over.
  */
 function stillOpen(ctx: HandlerContext, object: ObjectDefinition, id: string, field: string): void {
-  const table = objectTableOf(object.name);
-  const column = fieldStorage(object.name, field)?.column;
-  if (!table || !column) return;
+  const column = columnOf(object, field);
+  if (!column) return;
+  const accepted = (ctx.db as AnyDb)
+    .selectFrom(visibleSource(orgReader(ctx.db), object))
+    .select(sql`1`.as("one"))
+    .where("id", "=", id)
+    .where(column, "is not", null);
   ctx.write(
-    sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', CAST(${object.name} AS text), CAST(${id} AS text), -1 WHERE EXISTS (SELECT 1 FROM ${sql.table(table)} WHERE id = ${id} AND ${sql.ref(column)} IS NOT NULL)`.compile(
+    sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', CAST(${object.name} AS text), CAST(${id} AS text), -1 WHERE EXISTS (${accepted})`.compile(
       ctx.db,
     ),
   );
