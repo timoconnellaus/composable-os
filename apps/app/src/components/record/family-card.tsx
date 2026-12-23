@@ -12,7 +12,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import {
   Select,
   SelectContent,
@@ -147,7 +147,13 @@ export function FamilyCard({
           </ul>
         )}
         {adding && (
-          <div className="grid gap-2 rounded-md border p-2 text-sm">
+          <Form
+            className="grid gap-2 rounded-md border p-2 text-sm"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void save();
+            }}
+          >
             <Field className="grid gap-1">
               <FieldLabel htmlFor="family-role">
                 <span className="text-muted-foreground">{personName} is</span>
@@ -165,23 +171,25 @@ export function FamilyCard({
                 </SelectContent>
               </Select>
             </Field>
-            <RecordPicker
-              object="person"
-              value={other}
-              onChange={setOther}
-              exclude={[personId]}
-              placeholder="Choose a person"
-              label="Family member"
-            />
+            <Field need="required" missing="Choose a person" empty={!other}>
+              <RecordPicker
+                object="person"
+                value={other}
+                onChange={setOther}
+                exclude={[personId]}
+                placeholder="Choose a person"
+                label="Family member"
+              />
+            </Field>
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={() => setAdding(false)}>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>
                 Cancel
               </Button>
-              <Button size="sm" disabled={!other || add.isPending} onClick={save}>
+              <Button type="submit" size="sm" disabled={add.isPending}>
                 Link
               </Button>
             </div>
-          </div>
+          </Form>
         )}
       </CardContent>
     </Card>

@@ -118,7 +118,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { Kbd } from "../ui-kbd/kbd.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui-popover/popover.tsx";
@@ -1483,7 +1483,6 @@ function NameDialog({
   }, [open, initial]);
   const save = async () => {
     const typed = name.trim();
-    if (!typed) return;
     const why = taken?.(typed) ?? null;
     if (why) {
       setProblem(why);
@@ -1502,32 +1501,43 @@ function NameDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md" data-testid="name-dialog">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
-        <Field data-invalid={problem ? true : undefined}>
-          <FieldLabel htmlFor="save-name">{t("gym.programs.name")}</FieldLabel>
-          <Input
-            id="save-name"
-            autoFocus
-            value={name}
-            aria-invalid={problem ? true : undefined}
-            onChange={(e) => {
-              setName(e.target.value);
-              setProblem(null);
-            }}
-            onKeyDown={(e) => e.key === "Enter" && void save()}
-          />
-          {problem ? <FieldError>{problem}</FieldError> : null}
-        </Field>
-        <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            {t("gym.programs.cancel")}
-          </Button>
-          <Button disabled={!name.trim() || pending} onClick={() => void save()}>
-            {t("gym.programs.save")}
-          </Button>
-        </DialogFooter>
+        <Form
+          className="contents"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+          </DialogHeader>
+          <Field
+            need="required"
+            missing={t("gym.programs.nameNeeded")}
+            data-invalid={problem ? true : undefined}
+          >
+            <FieldLabel htmlFor="save-name">{t("gym.programs.name")}</FieldLabel>
+            <Input
+              id="save-name"
+              autoFocus
+              value={name}
+              aria-invalid={problem ? true : undefined}
+              onChange={(e) => {
+                setName(e.target.value);
+                setProblem(null);
+              }}
+            />
+            {problem ? <FieldError>{problem}</FieldError> : null}
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+              {t("gym.programs.cancel")}
+            </Button>
+            <Button type="submit" disabled={pending}>
+              {t("gym.programs.save")}
+            </Button>
+          </DialogFooter>
+        </Form>
       </DialogContent>
     </Dialog>
   );

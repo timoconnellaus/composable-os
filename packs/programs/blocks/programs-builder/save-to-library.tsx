@@ -24,7 +24,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../ui-dialog/dialog.tsx";
-import { Field, FieldDescription, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { Pressable } from "../ui-pressable/pressable.tsx";
 import {
@@ -179,7 +179,7 @@ export function SaveToLibrary({
             {problem ? <FieldError>{problem}</FieldError> : null}
           </>
         ) : (
-          <form
+          <Form
             className="contents"
             onSubmit={(e) => {
               e.preventDefault();
@@ -192,7 +192,11 @@ export function SaveToLibrary({
                 {t("gym.programs.library.nameAndSave", { kind })}
               </DialogDescription>
             </DialogHeader>
-            <Field data-invalid={problem ? true : undefined}>
+            <Field
+              need="required"
+              missing={t("gym.programs.nameNeeded")}
+              data-invalid={problem ? true : undefined}
+            >
               <FieldLabel htmlFor="saved-name">{t("gym.programs.name")}</FieldLabel>
               <Input
                 id="saved-name"
@@ -217,11 +221,11 @@ export function SaveToLibrary({
               <Button type="button" variant="outline" onClick={onClose}>
                 {t("gym.programs.cancel")}
               </Button>
-              <Button type="submit" disabled={!typed || save.isPending}>
+              <Button type="submit" disabled={save.isPending}>
                 {t("gym.programs.save")}
               </Button>
             </DialogFooter>
-          </form>
+          </Form>
         )}
       </DialogContent>
     </Dialog>
