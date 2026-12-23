@@ -60,6 +60,12 @@ after the label), one inside `field` and one in a file of its own. Neither check
 Where a person is added, First name is required and Last name is optional (the owner,
 2026-12-22); the platform stores the two apart.
 
+2026-12-23: a person's name is asked for in two boxes wherever it is typed, also where one name is
+kept: account details, signing an agreement, checkout, the first account, the site's contact form
+and a form's question that maps to the Person's name. The two are joined with one space
+(`joinName`, `@composable-os/client`), so what is kept has not changed. The words around the two
+boxes say whose name it is ("Your full name").
+
 ## Consequences
 
 - Every product's forms follow the rule by using the shared parts; nothing is copied into a
