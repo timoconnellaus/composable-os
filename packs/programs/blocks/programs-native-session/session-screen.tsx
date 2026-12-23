@@ -255,13 +255,23 @@ export function SessionScreen({
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the session arrives
   useEffect(() => {
     if (!loaded) return;
-    // A session already done has no clocks; a hold walked away from an hour ago is dropped.
-    log.setRunning(
-      loaded.session.state === "done" ? nothingRunning : stillRunning(log.getRunning(), Date.now()),
-    );
+    const plan = loaded.session.plan as unknown as Session | null;
+    // A session already done has no clocks.
+    if (loaded.session.state === "done") {
+      log.setRunning(nothingRunning);
+      return;
+    }
+    // A timed set that reached its length while the session was closed is logged at its length,
+    // before a hold walked away from an hour ago is dropped.
+    const before = log.getRunning();
+    if (before.hold) {
+      const length = lengthOf(holdTarget(plan, log, before.hold));
+      if (holdAt(before, Date.now(), length)?.over)
+        endHold(length, before.hold.from + length * 1000);
+    }
+    log.setRunning(stillRunning(log.getRunning(), Date.now()));
     const held = log.getRunning().hold;
     if (!held) return;
-    const plan = loaded.session.plan as unknown as Session | null;
     const step = stepsOf(plan, log.getState()).findIndex(
       (s) => s.item === held.item && s.exercise === held.exercise,
     );
@@ -283,10 +293,12 @@ export function SessionScreen({
     log.setRunning({ ...log.getRunning(), restUntil: null });
     if (rest === "ended") onRestDone?.();
   }, [rest, log, onRestDone]);
-  // A timed set ends: it is logged with the seconds held, and the rest after it begins.
-  const endHold = (seconds: number) => {
+  // A timed set ends: it is logged with the seconds held, and the rest after it begins from
+  // when it ended (`at`), so a rest that ran out while the phone was locked is over. It says
+  // whether a set was logged.
+  const endHold = (seconds: number, at = Date.now()): boolean => {
     const hold = log.getRunning().hold;
-    if (!hold) return;
+    if (!hold) return false;
     const target = holdTarget(loaded?.session.plan as unknown as Session | null, log, hold);
     log.dispatch({
       type: "tick",
@@ -296,9 +308,10 @@ export function SessionScreen({
       values: { seconds: String(seconds) },
     });
     const length = restAfter(target, defaultRest);
-    log.setRunning({ hold: null, restUntil: Date.now() + length * 1000 });
+    log.setRunning({ hold: null, restUntil: at + length * 1000 });
     setRestLength(length);
     setNow(Date.now());
+    return true;
   };
   // It stops itself at its length, also when that passed while the phone was locked: the set is
   // logged at its length, never longer.
@@ -308,9 +321,10 @@ export function SessionScreen({
   const holdOver = isLoaded && Boolean(holdAt(running, now, holdLength)?.over);
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the hold reaches its length
   useEffect(() => {
-    if (!holdOver) return;
-    endHold(holdLength);
-    onHoldDone?.();
+    if (!holdOver || !clock) return;
+    const ended = clock.from + holdLength * 1000;
+    // The buzz when the person watched it end, none when it ended while the phone was locked.
+    if (endHold(holdLength, ended) && Date.now() - ended < 2000) onHoldDone?.();
   }, [holdOver]);
 
   if (detail.isPending)
@@ -480,8 +494,13 @@ export function SessionScreen({
         detail: lastTime(exercise),
         state: row.error ? "problem" : row.done ? "checked" : "waiting",
         ...(row.error ? { problem: row.error } : {}),
-        // A done set is changed on its own screen; one still to come waits its turn.
-        ...(row.done ? { onPress: () => setAt({ on: "set", step: at.step, setNumber }) } : {}),
+        // A done set is changed on its own screen; one the host refused is logged again with
+        // a press; one still to come waits its turn.
+        ...(row.done
+          ? { onPress: () => setAt({ on: "set", step: at.step, setNumber }) }
+          : row.error
+            ? { onPress: () => tick(setNumber, target) }
+            : {}),
       };
     return {
       kind: "card",
