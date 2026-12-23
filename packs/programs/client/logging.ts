@@ -641,6 +641,26 @@ export function holdSeconds(running: Running, now: number): number | null {
   return running.hold ? secondsBetween(running.hold.from, now) : null;
 }
 
+/**
+ * Where a timed set stands at `now`, or null when none is under way. It starts with seconds to
+ * get ready (its `from` is still ahead): `ready` counts them down and is null once the clock
+ * runs. `held` is the seconds held, never past the set's `length`, and `over` says it has reached
+ * its length: the set stops itself there, also when that passed while the phone was locked. A
+ * set with no length (0) runs until it is stopped.
+ */
+export function holdAt(
+  running: Running,
+  now: number,
+  length: number,
+): { ready: number | null; held: number; over: boolean } | null {
+  const hold = running.hold;
+  if (!hold) return null;
+  if (now < hold.from) return { ready: Math.ceil((hold.from - now) / 1000), held: 0, over: false };
+  const ran = Math.floor((now - hold.from) / 1000);
+  const over = length > 0 && now - hold.from >= length * 1000;
+  return { ready: null, held: length > 0 ? Math.min(ran, length) : ran, over };
+}
+
 // --- The store: one queue per session and person --------------------------------------------------
 
 /** Timers, as the platform has them (every one these run on has `setTimeout`). */
