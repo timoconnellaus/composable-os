@@ -6,18 +6,20 @@ them. Made-up names throughout.
 ## What is drawn
 
 One click-through, `.kim/mockups/trade/crew-app-first-version/the-crew-app.html`, in the Tradies
-theme at phone size. Nine recordings go with it:
+theme at phone size. Eleven recordings go with it:
 
 | Recording | What it shows |
 | --- | --- |
 | Sign in with a code | Email, a 6-digit code, then the day's four visits |
-| Start and finish a visit | On an iPhone: Start driving asks which maps app once and opens directions; then Start visit, and Finish visit with a line on what was done |
-| Get directions to a visit | On an iPhone: Directions on the next visit asks Google Maps or Apple Maps once; later, tapping a unit's address opens the street address straight away |
-| Directions on an Android phone | Nothing is asked: Directions opens the phone's own maps app |
+| Start and finish a visit | Start driving marks Sam on the way and stays in the app; then Start visit, and Finish visit with a line on what was done |
+| Get directions to a visit | On an iPhone: after Start driving, the map button by the address asks Google Maps or Apple Maps once and opens directions; a unit's visit sends only its street address |
+| Directions on an Android phone | Nothing is asked: the map button opens the phone's own maps app |
 | Change the maps app | On an iPhone, Account shows which app directions open in, and it is changed there |
-| A site with no address | No Directions button; Getting in says how to find the lot |
+| A site with no address | No map button after Start driving; Getting in says how to find the lot |
 | Use a part and take photos | Two power points taken from the van's list, with Undo; two photos on the visit |
-| Move the afternoon visit | 1:00 pm on Wednesday is refused because Dale is busy; 9:00 am goes through, with Undo |
+| Move the afternoon visit | Sam picks Wednesday, sees his and Dale's other visits that day, and chooses one of the times that work for both |
+| No time works that day | Thursday has no time that works, so Sam goes to the next day that has one |
+| Someone booked that time first | The save is refused, the time goes from the list and Sam picks another |
 | Count the van | The office has started a stocktake of Van 1; Sam counts two parts |
 
 The screens: Sign in · My day (a list of today's visits) · a visit (address, what the job is,
@@ -39,8 +41,13 @@ Added 2026-12-23 on the owner's review ("I don't see a way to open google maps /
 navigate"). It was already agreed in the walkthrough plan (flow 4, "Start driving opens
 directions") and had been left out of this drawing. This reuses that design.
 
-- **Where.** A Directions button on a visit and on the next visit in My day. Tapping the address
-  does the same. Start driving opens directions too, as agreed in the walkthrough.
+- **Where** (changed 2026-12-23 on the owner's second review: "They would press start driving
+  first and then on the next screen would be maps... It should just be a little map icon"). Before
+  driving, Start driving is the one main button and the address is plain text, so nobody opens
+  maps and forgets to press it. Start driving marks the visit on the way and stays in the app.
+  From then a map button sits beside the address (48 by 48, read out as "Open directions in
+  maps") and opens the maps app. Coming back lands on the same screen, where the next press is
+  Start visit. This replaces the walkthrough's "Start driving opens directions" for the crew app.
 - **Android.** The address is handed to the phone, which opens its default maps app (or shows
   its own list when no default is set). The app asks nothing and has no setting for it.
 - **iPhone.** In Australia a plain address link always opens Apple Maps; Apple lets people change
@@ -60,12 +67,34 @@ directions") and had been left out of this drawing. This reuses that design.
 - **A unit number or an access note.** Only the street address goes to the maps app (88
   Placeholder Parade, not Unit 4), because maps apps handle unit numbers unevenly. The unit stays
   in the address on the visit, and the site's access note shows under it as "Getting in".
-- **No address.** No Directions button and the address is not a link. The visit says "No street
+- **No address.** No map button. The visit says "No street
   address for this site yet, so there are no directions." with Getting in below. Start driving
   still marks the visit on the way. A pin on the site (walkthrough, flow 4) is later.
 - **What leaves the app.** The address only. No customer name, job or note.
 - Not in this drawing: Waze (in the walkthrough's list; one more row), and the on-the-way text
   that Start driving sends.
+
+## Moving a visit: only times that work
+
+Added 2026-12-23 on the owner's answer (yes to "should it only offer times when the whole crew is
+free?"). Drawn the same way for the crew (in the click-through) and for the office
+(`.kim/mockups/trade/move-a-visit/times-that-work.html`, recordings "The office picks a time
+that works", "The office moves it anyway", "Never two places at once").
+
+- Pick a day; see that day's other visits for the people on this visit; choose from the times
+  that work: everyone free, inside usual hours, nobody away, and 30 minutes clear either side of
+  a visit at another site.
+- When no time works that day the screen says so and offers the next day that has one. The
+  office is told why ("Dale Nguyen is away"). A tradie is not, because other staff are never told
+  that someone is away.
+- The host checks again on saving. If someone booked that time first, the move is refused and the
+  time goes from the list.
+- The office can choose another time and move anyway past hours, leave or the travel gap, after a
+  warning that names each one. Nobody is ever put in two places at once. A tradie has no override.
+- The travel gap is a Jobs setting, 30 minutes to start. Real driving times come later.
+- No text goes to the customer yet. Both screens say so and give the number to ring.
+
+The host side is planned in `.kim/plans/2026-12-23-tradies-move-times-host.md`.
 
 ## Reusing the gym members' app, not a second shell
 
@@ -135,7 +164,7 @@ stores. Nothing built for the website is thrown away except the screens' web ski
 | 7 | Add to the home screen: name, icon, opens without the browser's bars | Not built |
 | 8 | Counts, start, finish, parts and photos held with no signal, on the website | Not built. Counts are held in the phone app's screens only |
 | 9 | The crew role lands on My day, not the office's menu | To check |
-| 10 | Directions: the button, the address as a link, the iPhone's maps choice kept on the phone, Getting in on a visit | Not built on the web. The phone app's My day has Start driving; a site has an address and hazards (`myVisits`), and whether its access note reaches the crew is to check |
+| 10 | Directions: the map button once on the way, the iPhone's maps choice kept on the phone, Getting in on a visit | Not built on the web. The phone app's My day has Start driving; a site has an address and hazards (`myVisits`), and whether its access note reaches the crew is to check |
 
 Pieces 1, 2, 6, 7, 9 and 10 are the mid-January version. Pieces 3 and 4 are what make it worth a
 tradie's while; 3 is also what keeps the van's numbers right between stocktakes. Piece 8 can

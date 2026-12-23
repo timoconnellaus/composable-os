@@ -1,6 +1,6 @@
 {
   "name": "Move the afternoon visit",
-  "description": "Sam moves the 1:00 pm visit to Wednesday; 1:00 pm is refused because Dale is busy, 9:00 am goes through.",
+  "description": "Sam picks Wednesday, sees his and Dale's other visits that day, and chooses one of the times that work for both.",
   "before": [
     {
       "type": "sam@example.com",
@@ -20,45 +20,40 @@
   "steps": [
     {
       "click": "css:[data-name='visit 3']",
-      "pause": 1800
+      "pause": 1500
     },
     {
       "click": "Move visit",
+      "pause": 2200
+    },
+    {
+      "click": "css:[data-name='Wed 4 Mar']",
+      "pause": 2800
+    },
+    {
+      "click": "css:[data-name='10:30 am']",
       "pause": 1200
     },
     {
-      "select": "Wed 4 Mar, 1:00 pm",
-      "from": "New time",
-      "pause": 800
-    },
-    {
       "type": "Customer asked for Wednesday",
-      "into": "Reason (optional)"
+      "into": "Reason (optional)",
+      "pause": 1500
     },
     {
-      "click": "css:.sheet [data-name='move visit button']",
-      "pause": 2500
-    },
-    {
-      "select": "Wed 4 Mar, 9:00 am",
-      "from": "New time",
-      "pause": 800
-    },
-    {
-      "click": "css:.sheet [data-name='move visit button']",
+      "click": "css:[data-name='move visit button']",
       "pause": 3000
     }
   ],
   "video": {
-    "seconds": 19.7,
+    "seconds": 21.2,
     "w": 554,
     "h": 1080,
-    "recordedAt": "2026-12-23T03:56:47.120Z",
-    "flow": "fc7f82f8cb31e92b13f8e8f58c2a935b92da95e14b9fd8f48a940f812dd8faa3",
+    "recordedAt": "2026-12-23T04:55:35.196Z",
+    "flow": "634839377938e9a24f242a8f05f3a75f53292660b5423ff13d75315f32864702",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/crew-app-first-version/the-crew-app.html": "da563956bb751fff31f06569c0e5a1adce9413f5751611a542897d2f470feec5"
+      "mockups/trade/crew-app-first-version/the-crew-app.html": "fa07fec37817261d78725198b90ca444929596c820c3826ab3e5d80af7b049d5"
     }
   }
 }

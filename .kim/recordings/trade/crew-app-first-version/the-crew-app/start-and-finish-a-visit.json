@@ -1,6 +1,6 @@
 {
   "name": "Start and finish a visit",
-  "description": "On an iPhone: Start driving asks which maps app once, opens directions, then Start visit and Finish visit with a line on what was done.",
+  "description": "Start driving marks Sam on the way and stays in the app; then Start visit, and Finish visit with a line on what was done.",
   "before": [
     {
       "type": "sam@example.com",
@@ -24,19 +24,11 @@
     },
     {
       "click": "Start driving",
-      "pause": 1500
-    },
-    {
-      "click": "css:[data-name='Google Maps']",
       "pause": 2200
     },
     {
-      "click": "css:[data-name='back to the app']",
-      "pause": 1500
-    },
-    {
       "click": "Start visit",
-      "pause": 1300
+      "pause": 1500
     },
     {
       "click": "Finish visit",
@@ -53,15 +45,15 @@
     }
   ],
   "video": {
-    "seconds": 24.3,
+    "seconds": 19.9,
     "w": 554,
     "h": 1080,
-    "recordedAt": "2026-12-23T03:57:27.914Z",
-    "flow": "2f65fa964663e37bff696ad01d3091c5fc8fa1342240a32b1d891337438ba859",
+    "recordedAt": "2026-12-23T04:56:51.608Z",
+    "flow": "739d63afeebb9f1642d94e3a33acddd15b220eb1903337a8e47c516b89062aa4",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/crew-app-first-version/the-crew-app.html": "da563956bb751fff31f06569c0e5a1adce9413f5751611a542897d2f470feec5"
+      "mockups/trade/crew-app-first-version/the-crew-app.html": "fa07fec37817261d78725198b90ca444929596c820c3826ab3e5d80af7b049d5"
     }
   }
 }
