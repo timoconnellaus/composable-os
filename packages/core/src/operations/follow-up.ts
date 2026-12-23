@@ -98,8 +98,9 @@ export const followUpPlanSave = defineOperation({
   description:
     "Saves the follow-ups of one step as a whole: at most eight, each a text or a task, due at " +
     "once or 1 or 2 hours, 1, 2, 3 or 5 days or a week after a card arrives. A text's words may " +
-    "hold {first name}, {business name} and {my first name}; the host adds the business's name " +
-    "first and the stop line last, and it must fit two texts. Cards already on the step keep " +
+    "hold {first name}, {business name} and {my first name}, and the blanks a pack declares for " +
+    "the record that moves cards here (`journey.signals` lists them); the host adds the " +
+    "business's name first and the stop line last, and it must fit two texts. Cards already on the step keep " +
     "what was lined up for them. `marketing` (true unless a person says otherwise): every text " +
     "after the one that answers the enquiry is an offer and needs the person's yes to offers by " +
     "text; false says the step's texts are about the person's own enquiry, quote or job, which " +
@@ -213,6 +214,13 @@ export const followUpStart = defineOperation({
       about: z.string().max(200).nullish().describe("The pipeline's name"),
       ownerId: z.string().max(64).nullish().describe("Whoever looks after the card"),
       record: z.object({ object: z.string().max(81), id: z.string().max(100) }).nullish(),
+      subject: z
+        .object({ object: z.string().max(81), id: z.string().max(100) })
+        .nullish()
+        .describe(
+          "The person's record the words are about (a service come due): the blanks its pack " +
+            "declares are filled from it when a follow-up is due",
+        ),
       enquiry: z
         .boolean()
         .default(false)

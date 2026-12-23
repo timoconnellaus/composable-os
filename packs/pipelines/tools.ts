@@ -679,6 +679,14 @@ export async function followStep(
       about: text(pipeline.values.name) ?? "",
       ownerId: text(record.values.owner),
       record: { object: "pipelines.card", id: record.id },
+      // What the texts may name: the one record the card is for, or the one that just moved it. A
+      // card moved by hand still shows its last record, which may be a service booked since.
+      subject:
+        (text(record.values.recordKey) || movedBy(record.values.movedBy) === "itself") &&
+        text(record.values.aboutObject) &&
+        text(record.values.aboutId)
+          ? { object: text(record.values.aboutObject), id: text(record.values.aboutId) }
+          : null,
       enquiry: enquiry && round === 1,
     });
   } else {

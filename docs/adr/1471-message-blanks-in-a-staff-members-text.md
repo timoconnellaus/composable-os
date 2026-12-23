@@ -75,3 +75,17 @@ people (`text.preview`), which has no record and so offers no blank.
 - A pack that renames a label changes how the blank is written: a saved message holding the old
   words is then refused at send only if another pack still declares those words, otherwise the
   words go as typed. Stage 127's chips, which store the blank's name, remove this.
+
+## Amended 2026-12-24: a follow-up sent for a record
+
+A step's follow-up ([ADR 1370](1370-pipelines-follow-ups-and-campaigns.md)) may hold a record's blanks.
+`followUp.start` takes `subject`, the record the texts are about (a service that came due), and
+the host keeps it on each follow-up it lines up (migration 2050).
+
+- **Filled when the text is due, never when it is lined up**, through the same reader and checks as
+  `about` on `text.send`. The record must be the person's own.
+- **A blank with nothing to fill it is not sent**, and the Follow-ups list says which blank and why
+  (`missing_detail`). A card moved to the step by hand has no record behind it (unless it
+  is the card of one record, such as a quote), so a text that names one is not sent.
+- **`journey.signals` lists the blanks of each signal's record**, so the screen that writes a
+  step's text offers them. A preview shows the blank as written, since no record is chosen yet.

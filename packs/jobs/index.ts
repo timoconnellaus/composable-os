@@ -729,6 +729,17 @@ export default defineExtension({
             { value: "quote", label: "Quote first" },
           ],
         },
+        // Stage 104 step 18: what makes a customer's next one due (`servicesDue`).
+        dueAgainMonths: {
+          type: "number",
+          label: "Due again after (months)",
+          min: 1,
+          max: 120,
+          step: 1,
+          description:
+            "For work a customer needs again (a yearly service): how long after the job is paid " +
+            "the next one is due. Empty: never.",
+        },
         doneBy: {
           type: "text",
           label: "Done by",
@@ -1353,6 +1364,48 @@ export default defineExtension({
       },
       unique: [{ fields: ["job"] }],
     },
+    // A customer's next one of work that comes round again (stage 104 step 18): made by the daily
+    // check when its type's months have passed (`servicesDue`), so a board and its reminder can
+    // act on it. One for a job, and the crew does not read it.
+    service: {
+      label: "Service due",
+      plural: "Services due",
+      icon: "calendar-sync",
+      titleField: "title",
+      description:
+        "Work a customer had done that is due again (a yearly hot water service), counted from " +
+        "the job it was last done on. Booked once they have a new job of that type.",
+      navigation: "none",
+      fields: {
+        title: { type: "text", label: "Title", readOnly: true },
+        customer: { type: "relation", label: "Customer", to: "person", readOnly: true },
+        workType: {
+          type: "relation",
+          label: "Type of work",
+          to: "jobs.visittype",
+          readOnly: true,
+        },
+        job: { type: "relation", label: "Last job", to: "jobs.job", readOnly: true },
+        dueOn: { type: "date", label: "Due", readOnly: true },
+        state: {
+          type: "select",
+          label: "State",
+          default: "due",
+          options: [
+            { value: "due", label: "Due", color: "orange" },
+            { value: "booked", label: "Booked", color: "green" },
+          ],
+        },
+      },
+      indexes: [["customer", "state"], ["state"]],
+      unique: [{ fields: ["job"] }],
+      states: {
+        field: "state",
+        initial: "due",
+        create: { requires: ["customer", "workType", "job"] },
+        moves: [{ from: "due", to: "booked", by: ["staff"], final: true }],
+      },
+    },
     crewteam: {
       label: "Crew",
       plural: "Crews",
@@ -1717,6 +1770,32 @@ export default defineExtension({
     exportUnbilled,
   },
   automations: jobAutomations,
+  // What moves a customer's card by itself on a board (stage 104 step 18): each says what is due
+  // in its own words, which a text sent for it may hold too (`messageBlanks`).
+  journeySignals: {
+    serviceDue: {
+      label: "Service due",
+      description: "Work a customer had done is due again, by its visit type's months.",
+      object: "service",
+      person: "customer",
+      says: "title",
+    },
+    serviceBooked: {
+      label: "Service booked",
+      description: "A customer whose work was due again has a visit booked for it.",
+      object: "service",
+      person: "customer",
+      enters: ["booked"],
+      created: false,
+    },
+  },
+  messageBlanks: {
+    service: {
+      label: "The service due",
+      person: "customer",
+      blanks: { type: { label: "Type of service", field: "workType.name" } },
+    },
+  },
   // The Jobs office's screens (stage 96 step 2), generated from the trades designs: the work orders
   // list, the open jobs by stage. Gated by the office's read of a job (jobSummary, staff who manage
   // jobs); the host refuses anything else the screen asks.

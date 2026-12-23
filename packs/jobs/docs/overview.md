@@ -3,7 +3,7 @@ title: Jobs
 summary: Jobs and projects moving through pipelines of stages, with sites, visits booked with a crew who are never in two places at once, lines of what is quoted, added and used, variations, charge-out rates and a download of what is unbilled.
 stage: 39
 spec: docs/stages/39-jobs.md
-adrs: [0100, 0507, 0513, 0621, 0626, 0641, 0642, 0649, 0650, 0750, 0751, 0753, 0755, 0756, 0757, 0863, 1380, 1381, 1382, 1383]
+adrs: [0100, 0507, 0513, 0621, 0626, 0641, 0642, 0649, 0650, 0750, 0751, 0753, 0755, 0756, 0757, 0863, 1370, 1380, 1381, 1382, 1383, 1471]
 ---
 
 ## What it is for
@@ -77,6 +77,11 @@ roster as everyone's shifts.
   visits say so on the crew's day.
 - **Fixed price** (`jobs.price`): the price of a type of work charged at a fixed price, one for
   each visit type. A crew account does not read it.
+- **Service due** (`jobs.service`): work a customer had done that is due again. A type of work says
+  how many months after a job is paid the next one is due (**Due again after**), and a check each
+  morning notes the customers it has come round for, leaving out anyone with a newer job of that
+  type at that place. It is **booked** once a visit is booked on a new job of the type. A crew
+  account does not read it.
 - **Trade**: what the business does (plumbing and gas, electrical, painting and the rest), chosen
   in the settings. Each trade has a word for its people and a list of the types of work a new
   business of that trade starts with (`packs/jobs/trades.ts`).
@@ -248,6 +253,10 @@ caller's own time on a visit or a job, `jobTime` reads a job's time, and `draftL
 approved time into a draft labour line for each person at their rate, each entry on one line; the `variation` and `signoff`
 record points, their hold and copy, and the phone page on the desk address; its lines billable
 by stage 35's invoices; and the office's Work orders screen (stage 96): the open jobs by stage.
+
+Work that is due again: the automations `servicesDue` (each morning) and `serviceBooked` (a visit
+booked), the journey signals `serviceDue` and `serviceBooked` a board's moves can count, and the
+**Type of service** detail a follow-up's text can hold.
 
 Not in the code yet: Start and Finish on the phone, a job's time on a screen; the customer's
 private link and approving or signing off in My account; access notes; notices to the customer

@@ -875,6 +875,99 @@ describe("pipelines automations (test host)", () => {
   });
 });
 
+// A board that starts at a finished job and has a later step for the next service, which waits for
+// the same signal by a move of its own: a customer who was never on the board starts there.
+describe("a board whose first steps wait for the same thing (test host)", () => {
+  const PAST: Record<string, Row[]> = {
+    "pipelines.pipeline": [{ id: "pip_p", name: "Past customers", position: 1 }],
+    "pipelines.step": [
+      ["stp_done", "Job done", 1, "open", "mov_in"],
+      ["stp_due", "Service due", 2, "open", "mov_due"],
+      ["stp_again", "Booked again", 101, "won", "mov_booked"],
+    ].map(([id, name, position, type, movesOn]) => ({
+      id: id as string,
+      name,
+      pipeline: "pip_p",
+      position,
+      type,
+      movesOn,
+      quietDays: 0,
+    })),
+    "pipelines.move": [
+      ["mov_in", ["invoice.paid", "work.serviceDue"]],
+      ["mov_due", ["work.serviceDue"]],
+      ["mov_booked", ["work.serviceBooked"]],
+    ].map(([id, items], i) => ({
+      id: id as string,
+      key: id,
+      name: id,
+      signals: { items },
+      position: i + 1,
+    })),
+    "pipelines.source": [],
+  };
+  const tell = (h: ReturnType<typeof host>, id: string, words?: string) =>
+    h.test.runAutomation("signalled", {
+      record: { object: "person", id: "per_noah" },
+      signal: { id, record: { object: "work.service", id: "srv_1" }, ...(words ? { words } : {}) },
+    });
+
+  it("starts a customer with no card on the step the signal names, in the record's own words", async () => {
+    const h = host(PAST);
+    const run = await tell(h, "work.serviceDue", "Hot water service due");
+    expect(run.error).toBeNull();
+    expect(cards(h)).toEqual([
+      expect.objectContaining({ step: "stp_due", movedWhy: "Hot water service due" }),
+    ]);
+    // What the step's texts are about: the service, which their blanks are filled from.
+    expect(h.followUps.find((f) => f.operation === "start")?.input).toMatchObject({
+      subject: { object: "work.service", id: "srv_1" },
+      enquiry: false,
+    });
+  });
+
+  it("a paid job starts them on the first step; the service moves that card on; then it comes back", async () => {
+    const h = host(PAST);
+    await tell(h, "invoice.paid");
+    expect(cards(h)).toEqual([expect.objectContaining({ step: "stp_done", status: "open" })]);
+    await tell(h, "work.serviceDue");
+    expect(cards(h)).toEqual([expect.objectContaining({ step: "stp_due" })]);
+    await tell(h, "work.serviceBooked");
+    expect(cards(h)).toEqual([expect.objectContaining({ step: "stp_again", status: "won" })]);
+    await tell(h, "work.serviceDue");
+    expect(cards(h)).toEqual([expect.objectContaining({ step: "stp_due", status: "open" })]);
+  });
+
+  it("a card moved back by hand has no service behind it, so its texts name none", async () => {
+    const h = host(PAST);
+    await tell(h, "work.serviceDue");
+    await tell(h, "work.serviceBooked");
+    const [card] = cards(h);
+    await h.test.runTool("cardMove", { cardId: card?.id, stepId: "stp_due" });
+    const starts = h.followUps.filter((f) => f.operation === "start");
+    expect(starts).toHaveLength(2);
+    expect(starts[1]?.input).toMatchObject({ subject: null });
+  });
+
+  it("two steps that wait for the same things start a new person on the first", async () => {
+    const h = host({
+      ...PAST,
+      "pipelines.move": (PAST["pipelines.move"] ?? []).map((m) => ({
+        ...m,
+        signals: { items: ["work.serviceDue"] },
+      })),
+    });
+    await tell(h, "work.serviceDue");
+    expect(cards(h)).toEqual([expect.objectContaining({ step: "stp_done" })]);
+  });
+
+  it("a booking alone puts nobody on the board", async () => {
+    const h = host(PAST);
+    await tell(h, "work.serviceBooked");
+    expect(cards(h)).toEqual([]);
+  });
+});
+
 // A pipeline with a card for each quote: one customer may have several, and each quote moves its own.
 describe("a card for each record (test host)", () => {
   const QUOTES: Record<string, Row[]> = {

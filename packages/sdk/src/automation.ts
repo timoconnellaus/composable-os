@@ -391,8 +391,14 @@ export interface AutomationEvent {
   /**
    * signal: which signal the Person (the trigger record) had, and the record that made it.
    * `replaces` is the id of the record that one takes the place of (a revised quote's old one).
+   * `words` is what happened as the record itself says it ("Hot water service due"), where the
+   * signal names a field for it (`says`).
    */
-  signal?: { id: string; record: { object: string; id: string; replaces?: string } };
+  signal?: {
+    id: string;
+    record: { object: string; id: string; replaces?: string };
+    words?: string;
+  };
   /** True in test mode: writes are simulated, waits are skipped. */
   test: boolean;
 }

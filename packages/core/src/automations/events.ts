@@ -61,6 +61,7 @@ function signalled(change: RecordChange): Pick<RecordEventChange, "signals"> {
     id: row.signal,
     person: row.person,
     ...(row.replaces ? { replaces: row.replaces } : {}),
+    ...(row.words ? { words: row.words } : {}),
   }));
   return signals.length ? { signals } : {};
 }

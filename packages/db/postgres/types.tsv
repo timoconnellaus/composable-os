@@ -3165,6 +3165,8 @@ core_follow_up	settled_by	-	text	judgment	migration 1950 (stage 103 step 2): no 
 core_follow_up	created_at	-	timestamptz	judgment	migration 1950 (stage 103 step 2): no SQLite column
 core_follow_up	updated_at	-	timestamptz	judgment	migration 1950 (stage 103 step 2): no SQLite column
 core_follow_up	on_yes	-	bigint	judgment	migration 2030 (stage 104 step 18): no SQLite column
+core_follow_up	subject_object	-	text	judgment	migration 2050 (stage 104 step 18): no SQLite column
+core_follow_up	subject_id	-	text	judgment	migration 2050 (stage 104 step 18): no SQLite column
 core_campaign	seq	-	bigint identity	judgment	migration 1953 (stage 103 step 7): no SQLite column
 core_campaign	id	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column
 core_campaign	name	-	text	judgment	migration 1953 (stage 103 step 7): no SQLite column

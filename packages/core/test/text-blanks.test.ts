@@ -9,6 +9,7 @@
 //   - a text about one person's record never goes to another, except a party in a role the
 //     declaration names;
 //   - a text with no blank goes exactly as it did;
+//   - a follow-up's words are filled from the record that brought its card there, or not sent;
 //   - a runtime extension cannot declare blanks; a viewer and an AI caller are offered none.
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -18,6 +19,7 @@ import {
   type IntegrationRuntime,
   invoke,
   invokeByName,
+  runFollowUpsDue,
 } from "../src/index.ts";
 import { db as database, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
@@ -395,5 +397,102 @@ describe("filling", () => {
       { key: "gone", why: "it is empty" },
       { key: "other", why: "this text has nothing to take it from" },
     ]);
+  });
+});
+
+describe("a follow-up sent for a record (stage 104 step 18)", () => {
+  /** A step's one follow-up, reached for `personId` because of `record`. */
+  async function reached(
+    personId: string,
+    item: { kind: "text" | "task"; words: string },
+    record: { object: string; id: string } | null,
+  ) {
+    const key = `pipelines.step:${unique("s")}`;
+    const group = `pipelines.card:${unique("c")}:1`;
+    await invoke(
+      "followUp.plan.save",
+      { key, items: [{ id: "f1", after: 0, ...item }], stopOnReply: true, marketing: false },
+      context(admin),
+    );
+    await invoke(
+      "followUp.start",
+      { plan: key, group, personId, label: "Due", about: "Board", ownerId: null, subject: record },
+      context(admin, {
+        actor: "extension",
+        origin: { surface: "extension", extensionId: "pipelines" },
+        extension: {
+          id: "pipelines",
+          permissions: {
+            read: ["person"],
+            write: [],
+            operations: ["followUp.start"],
+            modules: ["ops"],
+          },
+        },
+      }),
+    );
+    await runFollowUpsDue(
+      { db: database, integrations },
+      new Date(Date.now() + 60_000).toISOString(),
+    );
+    const [row] = await rawSql.all<{
+      status: string;
+      reason: string | null;
+      detail: string | null;
+      task_id: string | null;
+    }>("SELECT status, reason, detail, task_id FROM core_follow_up WHERE group_key = ?", group);
+    return row;
+  }
+  const words = "Hi {first name}, about {what needs fixing}.";
+
+  beforeAll(() => invoke("followUp.settings.update", { sendOnOwn: true }, context(admin)));
+
+  it("fills the text from the record that brought the card there", async () => {
+    const amy = await person();
+    const { id } = await visit(amy.id);
+    expect(await reached(amy.id, { kind: "text", words }, about(id))).toMatchObject({
+      status: "sent",
+    });
+    expect((await bodies(amy.id))[0]?.body).toContain("Hi Amy, about Toilet cistern runs.");
+  });
+
+  it("does not send with nothing to put in, and says what was missing", async () => {
+    const amy = await person();
+    const empty = await visit(amy.id, { arrival: null });
+    const others = await visit((await person("Bea")).id);
+    handed.length = 0;
+    for (const [text, record] of [
+      ["See you {arrival window}.", about(empty.id)],
+      // Moved there by hand: no record brought the card.
+      [words, null],
+      // Another person's record never fills this one's text.
+      [words, about(others.id)],
+      [words, about("rec_gone")],
+    ] as const) {
+      const row = await reached(amy.id, { kind: "text", words: text }, record);
+      expect(row).toMatchObject({ status: "not_sent", reason: "missing_detail" });
+      expect(row?.detail).toMatch(/^nothing to put in \{(arrival window|what needs fixing)\}: /);
+    }
+    expect(handed).toHaveLength(0);
+    expect(await bodies(amy.id)).toEqual([]);
+  });
+
+  it("fills a task's words where it can, and makes the task all the same where it cannot", async () => {
+    const amy = await person();
+    const { id } = await visit(amy.id);
+    const titles = [];
+    for (const record of [about(id), null]) {
+      const row = await reached(
+        amy.id,
+        { kind: "task", words: "Ring {first name}: {what needs fixing}" },
+        record,
+      );
+      const task = await rawSql.all<{ title: string }>(
+        "SELECT title FROM core_task WHERE id = ?",
+        row?.task_id ?? "",
+      );
+      titles.push(task[0]?.title);
+    }
+    expect(titles).toEqual(["Ring Amy: Toilet cistern runs", "Ring Amy: {what needs fixing}"]);
   });
 });

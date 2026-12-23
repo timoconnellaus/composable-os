@@ -873,7 +873,9 @@ the last time each Person had each, in the write's batch, for every writer. A ru
 declaring `journeySignals` is refused. See Memberships, Bookings and Ticketing: `journeySignals`.
 Mark a signal `counted: true` when a business would count it ("visits in the last 2 weeks"): the
 host also keeps a tally per Person per day; `leaves: [...]` names the states whose entry from it
-takes one off (`attended` unticked back to `booked`). `day` names the date it is about, a date or
+takes one off (`attended` unticked back to `booked`). `says` names a text field of the object that
+says what happened in the record's own words ("Hot water service due"), shown on a card's history
+in place of the label. `day` names the date it is about, a date or
 datetime of the object or `relation.field` one hop on (`class.startsAt`): the tally counts on that
 day, not the day it was written; left out, the write's clock.
 A quote and an invoice are the host's, and so are their signals: `quote.sent`, `quote.accepted`,
@@ -890,7 +892,8 @@ a phone number or a link). `person` is the relation to the Person a record belon
 the object's customer field, and `parties` the party roles who may also be sent a message about it.
 A staff member writes the blank in a text as its label in braces (`{day of the visit}`); a screen
 that opens the chat from a record passes `about` to the `PersonTexts` block, and the host fills
-it. Never build a message's words in a tool or a block. A runtime extension declaring
+it. A pipeline step's follow-up may hold the blanks of the record whose signal brings cards to that
+step. Never build a message's words in a tool or a block. A runtime extension declaring
 `messageBlanks` is refused.
 
 ### Measures (shipped packs only)

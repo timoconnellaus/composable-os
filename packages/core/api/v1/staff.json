@@ -49413,7 +49413,7 @@
     },
     {
       "name": "followUp.plan.save",
-      "description": "Saves the follow-ups of one step as a whole: at most eight, each a text or a task, due at once or 1 or 2 hours, 1, 2, 3 or 5 days or a week after a card arrives. A text's words may hold {first name}, {business name} and {my first name}; the host adds the business's name first and the stop line last, and it must fit two texts. Cards already on the step keep what was lined up for them. `marketing` (true unless a person says otherwise): every text after the one that answers the enquiry is an offer and needs the person's yes to offers by text; false says the step's texts are about the person's own enquiry, quote or job, which need no yes (a STOP still stops them). Admins only, and only a person: these words go out with nobody pressing Send, and which texts are marketing is a legal matter.",
+      "description": "Saves the follow-ups of one step as a whole: at most eight, each a text or a task, due at once or 1 or 2 hours, 1, 2, 3 or 5 days or a week after a card arrives. A text's words may hold {first name}, {business name} and {my first name}, and the blanks a pack declares for the record that moves cards here (`journey.signals` lists them); the host adds the business's name first and the stop line last, and it must fit two texts. Cards already on the step keep what was lined up for them. `marketing` (true unless a person says otherwise): every text after the one that answers the enquiry is an offer and needs the person's yes to offers by text; false says the step's texts are about the person's own enquiry, quote or job, which need no yes (a STOP still stops them). Admins only, and only a person: these words go out with nobody pressing Send, and which texts are marketing is a legal matter.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -49917,6 +49917,31 @@
             ]
           },
           "record": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "maxLength": 81
+                  },
+                  "id": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subject": {
+            "description": "The person's record the words are about (a service come due): the blanks its pack declares are filled from it when a follow-up is due",
             "anyOf": [
               {
                 "type": "object",
@@ -63058,13 +63083,34 @@
                 "pack": {
                   "type": "string",
                   "description": "The pack's name, or the platform's records it is about"
+                },
+                "blanks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "group": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "group"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "What a message about its record may hold besides the host's own details, written {like this} (ADR 1471), each with the heading it is offered under"
                 }
               },
               "required": [
                 "id",
                 "label",
                 "description",
-                "pack"
+                "pack",
+                "blanks"
               ],
               "additionalProperties": false
             }

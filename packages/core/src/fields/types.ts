@@ -163,6 +163,8 @@ export interface ObjectSignal {
    * of (a revised quote's old one), handed on with the signal.
    */
   replaces?: string;
+  /** The text field saying what happened in the record's own words, handed on with the signal. */
+  says?: string;
   /** Base objects only: its words, as a pack's manifest gives them for its own. */
   label?: string;
   description?: string;

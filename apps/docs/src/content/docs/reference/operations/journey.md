@@ -500,6 +500,9 @@ No fields.
 | `items[].label` | string | yes |   |   |
 | `items[].description` | string or null | yes |   |   |
 | `items[].pack` | string | yes |   | The pack's name, or the platform's records it is about |
+| `items[].blanks` | array of object | yes |   | What a message about its record may hold besides the host's own details, written {like this} (ADR 1471), each with the heading it is offered under |
+| `items[].blanks[].key` | string | yes |   |   |
+| `items[].blanks[].group` | string | yes |   |   |
 
 ## journey.stop
 

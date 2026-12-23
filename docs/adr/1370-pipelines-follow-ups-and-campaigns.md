@@ -229,3 +229,22 @@ customer gives it. Both are general, so any product may use them. Decision 2 is 
 - **A step taken out may send its cards elsewhere.** `stepRemove` takes `moveCardsTo`, a step of
   the same pipeline; the cards on it go there as one write each, their follow-ups with them. An
   ending's cards go only to another ending.
+
+### The words a card and its text take from a record
+
+A trade's Past customers board has one card for each customer, and what comes due differs from
+one to the next: a hot water service for one, a gutter clean for another.
+
+- **A signal may say what happened in the record's own words.** `says` names a text field of the
+  signal's object ("Hot water service due"). A card's history shows it in place of the signal's
+  label; an empty field leaves the label.
+- **A step's text may hold a detail of the record that brought the card there**, by the blanks its
+  pack declares ([ADR 1471](1471-message-blanks-in-a-staff-members-text.md), as amended the same day). The
+  pipelines pack hands the record to `followUp.start` as `subject` and reads nothing from it. The
+  step's screen offers only the details of the signals its own move counts.
+- **Two steps may wait for the same thing.** A signal moves an open card to the next step that
+  names it. A person with no card, or with one that ended, starts only where the
+  first step names the signal; if a later step's move is narrower (it counts only some of
+  what the first step's counts), the card starts on that one. Two moves that count the same things
+  start on the first step. So a customer
+  whose service comes due is on Service due whether or not they had a card on Job done.

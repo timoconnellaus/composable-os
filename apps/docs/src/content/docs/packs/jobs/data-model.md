@@ -370,6 +370,7 @@ A kind of visit (a site visit, electrical work, a clean): how long it usually ta
 | `defaultMinutes` | `number` | Usual length (minutes) |   | default `60`; min 15; max 1440 |   |
 | `checklist` | `checklist` | Checklist |   | a person's to change | Ticked off by each person on a visit of this type (a safety check). |
 | `pricing` | `select` | Priced by |   | one of `callout`, `fixed`, `quote`; default `"callout"` | How a job of this type is priced unless the office changes it on the job: the call-out fee then the hourly rate, the type's fixed price, or a quote first. |
+| `dueAgainMonths` | `number` | Due again after (months) |   | min 1; max 120 | For work a customer needs again (a yearly service): how long after the job is paid the next one is due. Empty: never. |
 | `doneBy` | `text` | Done by |   |   | Who does it, where it takes a licence or a ticket (Gasfitter). Words only: who is qualified for a visit type is kept with the roster. |
 
 ### Behaviour declarations
@@ -1138,6 +1139,75 @@ What another business sent when it ordered a job (an agency, a strata manager, a
       ]
     }
   ]
+}
+```
+
+</details>
+
+## Service due (`jobs.service`)
+
+Work a customer had done that is due again (a yearly hot water service), counted from the job it was last done on. Booked once they have a new job of that type.
+
+|  |  |
+| --- | --- |
+| Plural | Services due |
+| Title field | `title` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
+| Indexes | `customer, state`; `state` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   | read-only |   |
+| `customer` | `relation` | Customer |   | to `person`; read-only |   |
+| `workType` | `relation` | Type of work |   | to `jobs.visittype`; read-only |   |
+| `job` | `relation` | Last job |   | to `jobs.job`; read-only |   |
+| `dueOn` | `date` | Due |   | read-only |   |
+| `state` | `select` | State |   | one of `due`, `booked`; default `"due"` |   |
+
+### Relations
+
+- `customer` → `person`
+- `workType` → `jobs.visittype`
+- `job` → `jobs.job`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "job"
+      ]
+    }
+  ],
+  "states": {
+    "field": "state",
+    "initial": "due",
+    "create": {
+      "requires": [
+        "customer",
+        "workType",
+        "job"
+      ]
+    },
+    "moves": [
+      {
+        "from": "due",
+        "to": "booked",
+        "by": [
+          "staff"
+        ],
+        "final": true
+      }
+    ]
+  }
 }
 ```
 

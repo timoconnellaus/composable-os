@@ -3,7 +3,7 @@ title: Pipelines
 summary: Boards a business names itself, with a card for each person that moves by hand or when something another pack records happens to them, the sources people arrive from, and follow-ups on each step.
 stage: 103
 spec: docs/stages/103-pipelines-follow-ups-and-campaigns.md
-adrs: [0100, 0502, 0802, 1020, 1370]
+adrs: [0100, 0502, 0802, 1020, 1370, 1471]
 ---
 
 ## What it is for
@@ -55,9 +55,13 @@ words a business starts with come from its product's setup, and the business cha
 - What a step sends is not in this pack. A step's follow-ups (texts and staff tasks) are the
   host's: a person saves them, the host sends them, and the host decides who may be texted (ADR
   1370). The pack only tells the host which card reached which step, and that a card ended.
+- A step's text can hold a detail of the record that brought the card there (the type of service
+  that is due), where the pack that keeps the record offers one. The host fills it as the text is
+  sent. With nothing to fill it, the text is not sent and Follow-ups says why.
 - A card only moves forward by itself. Something that happens to a person moves their open card
   to the next step that names it. It starts a card only on a pipeline whose first step names it,
-  and brings back a card that ended only to that first step.
+  and brings back a card that ended only to that first step. Where a later step waits for only
+  some of what the first one waits for, this among it, the card starts on that later step.
 - A card is quiet when its step's days have passed since the latest of: it reached the step, a
   staff member logged a call, an email or a message, a staff member sent a text, or the person
   replied. A follow-up the host sent by itself does not count. Nothing moves or is sent because a

@@ -82,6 +82,11 @@ accepts, books the visit; Pipelines says where the quote's card stands and opens
 Jobs' `jobs-job` block. The Quotes board itself is the Pipelines pack's, with Tradies' own steps
 as setup: one card for each quote.
 
+Service reminders (same step): a type of work with months in Due again after comes due that long
+after its job is paid. Jobs records it (`jobs.service`), and the Past customers board, one card for
+each customer, moves the card to Service due and texts only those who said yes to marketing. What
+the setup must hold is under "For the product definition" in stage 104.
+
 Texts (stage 98, ADR 1320; the design agreed by the owner on 2026-12-22 as HTML mock-ups,
 `.kim/mockups/messages/3-tradies-texts.html`): texting a customer or a tenant is the shared
 message writer, a chat with the person's whole history, the same in every product. The Jobs pack
