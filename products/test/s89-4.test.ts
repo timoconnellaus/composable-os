@@ -755,6 +755,21 @@ const BEFORE: Record<string, Record<string, unknown>> = {
         label: "Notes for the crew",
         type: "longText",
       },
+      // Added since (stage 104): the visit's last move.
+      movedAt: { label: "Last moved", readOnly: true, type: "datetime" },
+      movedBy: { label: "Moved by", readOnly: true, type: "user" },
+      movedByName: { label: "Moved by (name)", readOnly: true, type: "text" },
+      movedVia: {
+        label: "Moved from",
+        options: [
+          { label: "The office", value: "office" },
+          { label: "The phone app", value: "phone" },
+        ],
+        readOnly: true,
+        type: "select",
+      },
+      movedFromStarts: { label: "Was to start", readOnly: true, type: "datetime" },
+      movedFromEnds: { label: "Was to end", readOnly: true, type: "datetime" },
       state: {
         default: "booked",
         label: "State",
