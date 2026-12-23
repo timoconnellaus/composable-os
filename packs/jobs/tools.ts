@@ -71,7 +71,7 @@ export const CREW = "jobs:crew";
 export const PRICES = "jobs:prices";
 
 /** A record as record.get, record.create and record.update return it. */
-interface HostRecord {
+export interface HostRecord {
   id: string;
   title: string | null;
   values: Record<string, unknown>;
@@ -88,14 +88,14 @@ interface Page {
   nextCursor?: string | null;
 }
 
-const text = (value: unknown): string | null =>
+export const text = (value: unknown): string | null =>
   value === null || value === undefined || value === "" ? null : String(value);
 /** A user field's value as an id (it may be read as `{ id }`). */
 const idOf = (value: unknown): string | null =>
   value && typeof value === "object" && "id" in value
     ? text((value as { id: unknown }).id)
     : text(value);
-const num = (value: unknown): number | null =>
+export const num = (value: unknown): number | null =>
   value === null || value === undefined || value === "" ? null : Number(value);
 const id = z.string().min(1).max(64);
 const words = (max: number) => z.string().trim().min(1).max(max);
@@ -857,10 +857,11 @@ function siteOut(site: HostRecord) {
 
 export const recordAcceptance = defineTool({
   description:
-    "Records that the customer accepted the work, on their word or a paper estimate, before " +
-    "quotes are built: sets the job's Accepted fact as the office's (never the customer's), " +
+    "Records that the customer accepted the work another way than on their quote's page, such as a " +
+    "phone call or a signed paper estimate: sets the job's Accepted fact as the office's (never the customer's), " +
     "approves exactly the estimate lines named (what the customer accepted), and moves the job " +
-    "to a stage when one is named. A person's own act; the assistant cannot do it.",
+    "to a stage when one is named. Also approves, on a job accepted already, a line its quote's " +
+    "acceptance left as a draft (one with a discount). A person's own act; the assistant cannot do it.",
   input: z.object({
     jobId: id,
     how: words(500).describe("How the customer accepted: a signed paper estimate, a phone call"),
@@ -4067,7 +4068,8 @@ export const jobPrice = defineTool({
 // to (invoices:write is a person's, by an admin's grant), and that is the host's rule to keep.
 // So Jobs supplies. Its estimate lines are what is quoted; quoteFor answers them as the input of
 // quote.create, which the person who may write quotes then calls; the quote is found again by
-// what it is about; and followQuote brings the job in step once its customer has accepted.
+// what it is about; and the host marks the job accepted, and its quoted lines approved, when its
+// customer accepts (`quoted`, ADR 1850), which moves the job on (automations.ts).
 // Sending, revising and deciding a quote are core's operations. A deposit over the state's limit
 // for home building work is said, never refused (pricing.ts).
 
@@ -4411,8 +4413,7 @@ export const jobQuote = defineTool({
     "A job's quote as it stands: the accepted one, else the draft being written, else the one " +
     "the customer holds, else the newest. Its number, state, totals, valid-until and deposit, " +
     "with a warning where the deposit is over the state's limit for home building work at " +
-    "this price, and whether the job has caught up with an accepted quote (followQuote does " +
-    "that). Give a deposit to see what it would come to on this quote and whether it is over " +
+    "this price, and whether the job is accepted. Give a deposit to see what it would come to on this quote and whether it is over " +
     "the limit, with the value to hand to quote.update: nothing is changed here. Null where " +
     "the job has no quote. Amounts are integers in minor units (cents). Read-only.",
   input: z.object({ jobId: id, deposit: depositIn.optional() }),
@@ -4424,9 +4425,6 @@ export const jobQuote = defineTool({
       .nullable()
       .describe("The deposit asked about, as quote.update takes it; null where none was given"),
     jobAccepted: z.boolean().describe("True once the job holds its Accepted fact"),
-    toFollow: z
-      .boolean()
-      .describe("True when the customer accepted the quote and the job does not say so yet"),
   }),
   risk: "read",
   permission: PRICES,
@@ -4437,7 +4435,7 @@ export const jobQuote = defineTool({
     const jobAccepted = text(job.values.acceptedAt) !== null;
     const asked = input.deposit ? depositAs(input.deposit.kind, input.deposit.value) : null;
     if (!current) {
-      return { jobId: job.id, quote: null, depositToSet: asked, jobAccepted, toFollow: false };
+      return { jobId: job.id, quote: null, depositToSet: asked, jobAccepted };
     }
     const quote = await ctx.ops.call<HostQuote>("quote.get", { id: current.id });
     const { jobId: _job, ...out } = quoteOf(
@@ -4450,150 +4448,6 @@ export const jobQuote = defineTool({
       quote: out,
       depositToSet: asked,
       jobAccepted,
-      toFollow: quote.state === "accepted" && !jobAccepted,
-    };
-  },
-});
-
-/** The first stage after the job's own, in its pipeline, that a job enters only once accepted. */
-async function acceptedStage(ctx: ExtensionContext, job: HostRecord): Promise<string | null> {
-  const pipeline = text(job.values.pipeline);
-  if (!pipeline || text(job.values.status) !== "open") return null;
-  const page = await ctx.ops.call<Page>("record.list", {
-    object: STAGE,
-    filter: { field: "pipeline", op: "eq", value: pipeline },
-    sort: { field: "position", direction: "asc" },
-    limit: 100,
-  });
-  const at = num(page.items.find((s) => s.id === text(job.values.stage))?.values.position) ?? 0;
-  const inOrder = [...page.items].sort(
-    (a, b) => (num(a.values.position) ?? 0) - (num(b.values.position) ?? 0),
-  );
-  const next = inOrder.find(
-    (s) =>
-      (num(s.values.position) ?? 0) > at &&
-      Array.isArray(s.values.requiredFields) &&
-      s.values.requiredFields.includes("acceptedAt"),
-  );
-  return next && text(next.values.type) === "open" ? next.id : null;
-}
-
-export const followQuote = defineTool({
-  description:
-    "Brings a job in step with its quote once the customer has accepted it: sets the job's " +
-    "Accepted fact as the quote's (when the customer accepted, and the quote's number), " +
-    "approves the draft estimate lines the quote carries, and moves the job to the stage " +
-    "named, or to the next stage of its pipeline that needs the job accepted. It records what " +
-    "the customer did on the quote's own page and takes nobody's word, so it does nothing " +
-    "while the quote is not accepted, and nothing on a decline: whether a declined job is lost " +
-    "is the office's to say. Lines the accepted quote does not carry stay drafts and are " +
-    "counted, for the office to put right. Safe to send again.",
-  input: z.object({
-    jobId: id,
-    stageId: id.optional().describe("A stage to move the job to, in place of the usual one"),
-  }),
-  output: z.object({
-    jobId: z.string(),
-    quoteId: z.string().nullable(),
-    quoteState: z.enum(QUOTE_STATES).nullable(),
-    followed: z.boolean().describe("True when this call set the job's Accepted fact"),
-    acceptedAt: z.string().nullable(),
-    stage: z.string().nullable(),
-    notMoved: z.string().nullable().describe("Why the job stayed in its stage, where it did"),
-    approvedLines: z.array(z.string()),
-    linesNotOnQuote: z.number().int().describe("Draft estimate lines the quote does not carry"),
-  }),
-  risk: "write",
-  permission: MANAGE,
-  async handler(input, ctx) {
-    staffOf(ctx);
-    const job = await get(ctx, JOB, input.jobId);
-    const found = await quotesOf(ctx, job.id);
-    const had = text(job.values.acceptedAt);
-    const nothing = {
-      jobId: job.id,
-      quoteId: found.current?.id ?? null,
-      quoteState: (found.current?.state as QuoteState | undefined) ?? null,
-      followed: false,
-      acceptedAt: had,
-      stage: text(job.values.stage),
-      notMoved: null,
-      approvedLines: [],
-      linesNotOnQuote: 0,
-    };
-    // An acceptance the office recorded first stands as it is: the fact is set once.
-    if (!found.accepted || (had && text(job.values.acceptedBy) !== "quote")) return nothing;
-    const quote = await ctx.ops.call<HostQuote>("quote.get", { id: found.accepted.id });
-    // A job line is on the quote where its words, quantity and price are a quote line's, each
-    // quote line counted once.
-    const left = new Map<string, number>();
-    for (const l of quote.lines) {
-      const key = lineKey(l.description, l.quantity, l.unitPrice);
-      left.set(key, (left.get(key) ?? 0) + 1);
-    }
-    const approved: string[] = [];
-    let notOnQuote = 0;
-    for (const line of await estimateLines(ctx, job.id, ["draft", "approved"])) {
-      const key = lineKey(
-        line.values.description,
-        line.values.quantity,
-        minor(num(line.values.unitPrice) ?? 0),
-      );
-      const n = left.get(key) ?? 0;
-      if (n <= 0) {
-        if (line.values.state === "draft") notOnQuote += 1;
-        continue;
-      }
-      left.set(key, n - 1);
-      if (line.values.state === "draft") {
-        try {
-          await ctx.ops.call("record.update", {
-            object: LINE,
-            id: line.id,
-            from: "draft",
-            values: { state: "approved" },
-          });
-        } catch (error) {
-          if (!isConflict(error)) throw error;
-        }
-      }
-      approved.push(line.id);
-    }
-    let now = had
-      ? job
-      : await ctx.ops.call<HostRecord>("record.update", {
-          object: JOB,
-          id: job.id,
-          values: {
-            acceptedAt: quote.acceptedAt ?? new Date().toISOString(),
-            acceptedBy: "quote",
-            acceptedHow: quote.number ? `Quote ${quote.number}` : "Quote",
-          },
-        });
-    // The move is a second write, so that a stage the job cannot enter yet never loses the fact.
-    const to = input.stageId ?? (await acceptedStage(ctx, now));
-    let notMoved: string | null = null;
-    if (to && to !== text(now.values.stage)) {
-      try {
-        now = await ctx.ops.call<HostRecord>("record.update", {
-          object: JOB,
-          id: job.id,
-          values: { stage: to },
-        });
-      } catch (error) {
-        notMoved = error instanceof Error ? error.message : "The job could not enter that stage.";
-      }
-    }
-    return {
-      jobId: job.id,
-      quoteId: quote.id,
-      quoteState: quote.state,
-      followed: !had,
-      acceptedAt: text(now.values.acceptedAt),
-      stage: text(now.values.stage),
-      notMoved,
-      approvedLines: approved,
-      linesNotOnQuote: notOnQuote,
     };
   },
 });

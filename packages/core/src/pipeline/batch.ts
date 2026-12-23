@@ -5,6 +5,7 @@ import type { CrmDb } from "@composable-os/db";
 import { ruleCode } from "@composable-os/db/errors";
 import type { Compilable } from "kysely";
 import type { FieldDiff } from "../diff.ts";
+import { toOperationError } from "../errors.ts";
 import { getObject, isCoreObject } from "../fields/index.ts";
 import { commitTopics, isLiveTopic } from "../live/topics.ts";
 import type { AnyOperation, RecordChange, SystemActivityInput } from "../operation.ts";
@@ -130,6 +131,12 @@ export function timelineActivity(
  */
 export function isDealTaken(error: unknown): boolean {
   return ruleCode(error) === "core_discount_use_auto_limit";
+}
+
+/** A record the call moves, or judged a rule on, was moved by another write before it committed. */
+export function isMovedMeanwhile(error: unknown): boolean {
+  const { details } = toOperationError(error);
+  return (details as { reason?: unknown } | undefined)?.reason === "moved_meanwhile";
 }
 
 /** A recorded change as its marks need it: each field's value after it. */

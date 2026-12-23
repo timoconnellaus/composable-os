@@ -755,6 +755,12 @@ export interface OperationDefinition<
     input: z.output<In>,
     ctx: HandlerContext,
   ) => Promise<import("./errors.ts").OperationError | null>;
+  /**
+   * For a customer's or the public's call that also moves staff's records (a quote accepted moves
+   * its job's lines, ADR 1850): when one of them moved a moment before, nothing was written and
+   * the call runs again from the start, a few times, rather than asking the customer to.
+   */
+  readAgain?: true;
   mcp?: McpOptions;
   /**
    * A builder tool (stage 87, ADR 1090): how its change is labelled, worded and undone once live.

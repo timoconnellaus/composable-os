@@ -102,6 +102,12 @@ Its records are lines an invoice can take, once (see BillableSpec, ADR 0757): a 
 
 Declared as `billable: BillableSpec` on an object. Declared by: [`jobs.line`](/packs/jobs/data-model/).
 
+## quoted
+
+A quote about the record changes it when the customer accepts (see QuotedSpec, ADR 1850): a job. The host sets the accepted fact and approves the lines the quote carried, in the acceptance's own batch.
+
+Declared as `quoted: QuotedSpec` on an object. Declared by: [`jobs.job`](/packs/jobs/data-model/).
+
 ## team
 
 Who on the staff looks after the Person a record is about (see TeamSpec, ADR 0831): the accounts in its user fields while it is live. A pack role's `looksAfter` reaches records only for those People (ADR 0889). Only shipped extensions and an org's own may declare it.

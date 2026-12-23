@@ -57,7 +57,8 @@ business to confirm with its accountant.
 
 - **Platform code** in `packages/core/src/invoices/`: `drafts.ts` (drafts and their lines),
   `issue.ts` (an invoice issued as an order), `credit.ts` (credit notes and void), `billable.ts`
-  (lines taken from billable records), `quotes.ts`
+  (lines taken from billable records), `quoted.ts` (what accepting a quote changes on the record it
+  is about), `quotes.ts`
   (sending, the link, acceptance, the deposit invoice), `links.ts` (the customer's link to a
   quote and an invoice, and what its token opens), `schedule.ts` (expiry, each minute), `tax.ts`, `numbering.ts`, `events.ts`, `settings.ts`.
   Accepting a quote goes through the agreements code (`packages/core/src/agreements/accept.ts`).
@@ -120,7 +121,8 @@ business to confirm with its accountant.
 Stage 35's steps 1 to 6: the PDF writer, the records, numbering, settings and drafts, issuing as an
 order, recorded payments and their reversal, credit notes and void, and quotes: sending, accepting
 and declining by the link, withdrawing, revising, expiry and the deposit invoice. Stage 39 step 8: invoices made
-from billable records (a job's lines), each held once and given back on a void.
+from billable records (a job's lines), each held once and given back on a void. Stage 104 step 18:
+a customer accepting a quote about a job accepts the job and approves the lines quoted.
 
 Not in the code yet: the quote's and invoice's email and PDF attachment, reminders, the final
 invoice made from a quote, the customer's pages and My account, the Invoicing pack's price list and

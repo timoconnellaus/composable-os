@@ -878,6 +878,8 @@ datetime of the object or `relation.field` one hop on (`class.startsAt`): the ta
 day, not the day it was written; left out, the write's clock.
 A quote and an invoice are the host's, and so are their signals: `quote.sent`, `quote.accepted`,
 `quote.declined`, `quote.withdrawn`, `quote.expired` and `invoice.paid`. Never declare your own copy of one.
+An object a quote is about (a job) that has stages waiting on "accepted" declares `quoted`
+(ADR 1850): the host sets its accepted fact and approves the lines quoted when the customer accepts.
 
 A **shipped pack** may declare the blanks a message about one of its records can hold
 (`messageBlanks`, `MessageBlanksObjectSpec` in `message-blanks.ts`, ADR 1471): `messageBlanks: {

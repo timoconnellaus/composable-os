@@ -18,6 +18,7 @@ import { intakeManifestSchema } from "../intake.ts";
 import { agreeManifestSchema, locatedManifestSchema } from "../located.ts";
 import { occupiesManifestSchema } from "../occupies.ts";
 import { partiesManifestSchema } from "../parties.ts";
+import { quotedManifestSchema } from "../quoted.ts";
 import { recurringManifestSchema } from "../recurring.ts";
 import { sellableManifestSchema } from "../sellable.ts";
 import { staffedManifestSchema } from "../staffed.ts";
@@ -186,6 +187,7 @@ export const objectManifestSchema = z.object({
   staffed: staffedManifestSchema.optional(),
   workedOn: workedOnManifestSchema.optional(),
   billable: billableManifestSchema.optional(),
+  quoted: quotedManifestSchema.optional(),
   team: teamManifestSchema.optional(),
   occupies: occupiesManifestSchema.optional(),
   located: locatedManifestSchema.optional(),

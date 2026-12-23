@@ -36,6 +36,7 @@ import { checkRoleMine } from "../mine.ts";
 import { checkObjectOccupies } from "../occupies.ts";
 import { checkObjectParties } from "../parties.ts";
 import { declaredPath, mergeParts, partIssues } from "../parts.ts";
+import { checkObjectQuoted } from "../quoted.ts";
 import { checkObjectRecurring } from "../recurring.ts";
 import { checkRestrictedFields, isRestrictedField } from "../restricted-fields.ts";
 import { routineMailIssues } from "../routine-mail.ts";
@@ -600,6 +601,7 @@ function validateWhole(
     checkObjectStaffed(m, name, object, contract);
     checkObjectWorkedOn(m, name, object, contract);
     checkObjectBillable(m, name, object, contract);
+    checkObjectQuoted(m, name, object, contract);
     checkObjectTeam(m, name, object, contract);
     checkObjectOccupies(m, name, object, contract);
     checkObjectLocated(m, name, object, contract);

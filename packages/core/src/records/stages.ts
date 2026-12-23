@@ -285,8 +285,12 @@ export function stagesLifecycle(
           if (stageId) set(stages.field, stageId);
         }
       }
+      // The host writing a fact on a record it does not move (a quote accepted, ADR 1850) has no
+      // stage to judge: one put in the Trash, or moved to another group, is staff's to put right
+      // on their next move and never a reason to refuse what happened.
+      const stays = write.by === "host" && before !== null && !stageWritten && !groupChanged;
       if (!stageId) {
-        if (before === null && !group) return null;
+        if (stays || (before === null && !group)) return null;
         throw refuse(
           write,
           "no_stage",
@@ -307,6 +311,7 @@ export function stagesLifecycle(
       );
       const stage = loaded.get(stageId);
       if (!stage) {
+        if (stays) return null;
         throw new ValidationError(`${labelOf(stages.field)}: no live stage with id ${stageId}`, {
           field: stages.field,
         });
@@ -317,6 +322,7 @@ export function stagesLifecycle(
         const groupId = (after[group] as string | null | undefined) ?? null;
         if (groupId === null) set(group, stage.group);
         else if (groupId !== stage.group) {
+          if (stays) return null;
           throw refuse(
             write,
             "stage_not_in_group",

@@ -96,7 +96,9 @@ roster as everyone's shifts.
   off the sign-off and Invoiced an invoice ([stages](/reference/behaviours/#stages)). A person, the
   assistant, an MCP client or an import moving a job into one of them is refused, naming the
   missing fact, and nobody writes a fact on a form. The stages that wait on a fact are changed only
-  by an admin in person. Until quotes are built, the office records an acceptance with
+  by an admin in person. A customer accepting the job's quote accepts the job: the host sets the
+  fact and approves the lines quoted ([quoted](/reference/behaviours/#quoted)), and the job moves to
+  the next stage that needs it. Where the customer says yes another way, the office records it with
   `recordAcceptance`: a person's own act, recorded as the office's, approving exactly the estimate
   lines the customer accepted.
 - **A crew follows its people's hours.** Booking a crew (`bookVisit`, `bookDays` with
@@ -250,8 +252,8 @@ by stage 35's invoices; and the office's Work orders screen (stage 96): the open
 Not in the code yet: Start and Finish on the phone, a job's time on a screen; the customer's
 private link and approving or signing off in My account; access notes; notices to the customer
 and staff; photos and files; the office's other screens (a work order, properties, agencies, job
-reports, invoices, Jobs settings: generated and waiting on their wiring), the crew and My account
-screens; and quotes made from a job.
+reports, invoices, Jobs settings: generated and waiting on their wiring), and the crew and My
+account screens.
 
 
 ## Reference
