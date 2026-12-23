@@ -225,7 +225,7 @@
     "skin": "web",
     "width": 640,
     "height": 1191,
-    "fingerprint": "45262c68fe9d40c3"
+    "fingerprint": "b5aa9d70fc44d1d0"
   },
   "jobs-native-crew-app": {
     "skin": "native",
@@ -255,7 +255,7 @@
     "skin": "web",
     "width": 1280,
     "height": 923,
-    "fingerprint": "cc511929f3cc4e5d"
+    "fingerprint": "c2894c89275071bd"
   },
   "jobs-texts": {
     "skin": "web",
@@ -477,7 +477,7 @@
     "skin": "web",
     "width": 560,
     "height": 242,
-    "fingerprint": "5be865073b215b6c"
+    "fingerprint": "e2c8e1ddc10e292b"
   },
   "pipelines-setup": {
     "skin": "web",

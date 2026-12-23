@@ -6,7 +6,7 @@ editUrl: false
 
 What to do next with a job, in its page's header beside its name (ADR 1880): send its quote, or book its first visit once there is no quote to wait for. Nothing when neither is next. The person signed in makes the draft and sends it with core's own operations, as themselves. A deposit over the state's limit is said before the quote goes, and is theirs to decide.
 
-<img class="cos-screen" src="/screens/jobs-job.png" alt="jobs-job, drawn with dummy data" width="640" height="1066" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/jobs-job.png" alt="jobs-job, drawn with dummy data" width="640" height="1191" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 

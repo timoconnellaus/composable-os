@@ -122,11 +122,11 @@ export function JobHeader({
   const visits = (job.data?.visits ?? []).filter((v) => v.state !== "cancelled");
   const toBook = ready && job.data?.status === "open" && !visits.length;
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <p role="status" className="text-sm text-muted-foreground">
+    <div className="flex items-center gap-3 max-md:flex-wrap">
+      <p role="status" className="text-sm text-muted-foreground empty:-mr-3 md:max-w-72">
         {said}
       </p>
-      {problem && <FieldError>{problem}</FieldError>}
+      {problem && <FieldError className="md:max-w-72">{problem}</FieldError>}
       {maySend ? (
         <Button disabled={busy} onClick={() => void press()}>
           Send quote

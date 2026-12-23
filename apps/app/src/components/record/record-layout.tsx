@@ -144,7 +144,8 @@ export function RecordLayout({
         className="w-full max-md:shrink-0 max-md:overflow-visible md:h-full md:min-h-0"
         recordHeader={
           <RecordHeader
-            className={MAX}
+            // A long name is cut to the page, never the page widened to the name.
+            className={cn(MAX, "min-w-0")}
             data-testid="record-header"
             avatar={squareAvatar ? "square" : "round"}
             avatarChildren={

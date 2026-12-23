@@ -12,6 +12,7 @@
 
 import { OWN_HEADER, SCREEN_BLOCKS, SCREEN_WIDTHS, SCREENS } from "virtual:cos-screens";
 import type { HookCalls, ScreenLinks } from "@composable-os/client";
+import { FieldError } from "@composable-os/ui/components/field";
 import type { PageWidth } from "@composable-os/ui/components/page-layout";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { named } from "@composable-os/ui/lib/cos-name";
@@ -109,9 +110,7 @@ class ScreenBoundary extends Component<
     if (!this.state.failed) return this.props.children;
     if (this.props.inHeader) {
       return (
-        <p className="text-sm text-destructive">
-          {this.props.label} stopped working. Reload the page to try again.
-        </p>
+        <FieldError>{this.props.label} stopped working. Reload the page to try again.</FieldError>
       );
     }
     return (
@@ -417,9 +416,7 @@ function PackScreenView({
   const inHeader = screen.record?.at === "header";
   if (failed && inHeader) {
     return (
-      <p className="text-sm text-destructive">
-        {screen.label} could not be loaded. Reload the page to try again.
-      </p>
+      <FieldError>{screen.label} could not be loaded. Reload the page to try again.</FieldError>
     );
   }
   if (failed) {
