@@ -1,0 +1,9 @@
+{
+  "checks": [
+    {
+      "hash": "4f509a1531f706aedc2db850aa7ea0067a265f69ad911a37f7b4f16971fd19a0",
+      "at": "2026-12-23T02:58:52.149Z",
+      "note": "Checked every state (My day, the Move visit sheet, the refusal, the moved notice with Undo) against ux-writing and docs/ui-rules.md: nothing to change. Buttons are verb and object, the refusal says who is busy and when, the notice says where the visit went."
+    }
+  ]
+}
