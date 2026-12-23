@@ -5,15 +5,18 @@
 //
 // What is the host's and not this pack's (ADRs 0680, 0681, 1387): how many of a part a place
 // holds (a ledger nobody edits and a level for each place the database keeps), opening stock and
-// corrections (`stock.opening`, `stock.adjust`, a person's with stock:adjust), and that finishing
-// a stocktake sets the place to what was counted (`stockMoves`, `set`, in the batch of the move).
+// corrections (`stock.opening`, `stock.adjust`, a person's with stock:adjust), that finishing
+// a stocktake sets the place to what was counted (`stockMoves`, `set`, in the batch of the move),
+// and that a transfer's parts leave one place as it is sent and reach the other as it is received.
 // The pack's tools start a stocktake, keep the counts, say what differs and move the stocktake;
 // they never write a number of stock.
 //
 // Who does what:
 //   - parts, places and who holds a place are ordinary records: admins and members write them;
 //   - stockkeeping:count (every admin and member, and the stockroom role): starting a stocktake,
-//     counting, finishing it and undoing the finish, at any place;
+//     counting, finishing it and undoing the finish, at any place; setting a part's minimum at
+//     a place; and asking for, sending, receiving and cancelling a transfer between places
+//     (transfers.ts, ADR 1890);
 //   - a place's holder (a staff account named on it: a tradie and their van) reads that place's
 //     stock and counts it while a stocktake of it is open, through the tools every staff account
 //     may call (`myPlaces`, `myStockAt`, `myStocktake`, `countMine`), which answer only for a
@@ -42,6 +45,14 @@ import {
   undoFinish,
   useMine,
 } from "./tools.ts";
+import {
+  askTransfer,
+  cancelTransfer,
+  receiveTransfer,
+  sendTransfer,
+  setMinimum,
+  transfers,
+} from "./transfers.ts";
 
 export default defineExtension({
   id: "stockkeeping",
@@ -392,6 +403,260 @@ export default defineExtension({
         "countKey",
       ],
     },
+    minimum: {
+      label: "Minimum",
+      plural: "Minimums",
+      icon: "arrow-down-to-line",
+      titleField: "name",
+      description:
+        "The fewest of one part one place should hold. Set by the pack's tool; a place below " +
+        "it shows in the list of stock below minimum.",
+      navigation: "none",
+      fields: {
+        name: { type: "text", label: "Name", readOnly: true },
+        place: { type: "relation", label: "Place", to: "stockkeeping.place", readOnly: true },
+        part: { type: "relation", label: "Part", to: "stockkeeping.part", readOnly: true },
+        quantity: { type: "number", label: "Minimum", readOnly: true, min: 0 },
+      },
+      indexes: [["part"], ["place"]],
+      unique: [{ fields: ["place", "part"] }],
+      order: ["name", "place", "part", "quantity"],
+    },
+    transfer: {
+      label: "Transfer",
+      plural: "Transfers",
+      icon: "arrow-left-right",
+      titleField: "name",
+      description:
+        "Parts asked to go from one place to another. Made, sent, received and cancelled only " +
+        "by the pack's tools. Being sent takes its parts off the place they leave; they are " +
+        "added where they go when they are received.",
+      navigation: "none",
+      fields: {
+        name: { type: "text", label: "Name", readOnly: true },
+        from: { type: "relation", label: "From", to: "stockkeeping.place", readOnly: true },
+        to: { type: "relation", label: "To", to: "stockkeeping.place", readOnly: true },
+        state: {
+          type: "select",
+          label: "State",
+          options: [
+            { value: "asked", label: "Asked for" },
+            { value: "sent", label: "Sent" },
+            { value: "cancelled", label: "Cancelled" },
+          ],
+        },
+        ready: {
+          type: "boolean",
+          label: "Ready",
+          readOnly: true,
+          internal: true,
+          description: "Its parts are all written: one not ready was left by a call that died.",
+        },
+        parts: { type: "number", label: "Parts", readOnly: true, min: 0 },
+        items: { type: "number", label: "Items", readOnly: true, min: 0 },
+        belowMinimum: {
+          type: "boolean",
+          label: "Leaves the place below minimum",
+          readOnly: true,
+          description: "Asked for knowing it leaves the place it comes from below a minimum.",
+        },
+        askedBy: { type: "user", label: "Asked for by", readOnly: true },
+        askedByName: { type: "text", label: "Asked for by (name)", readOnly: true },
+        askedAt: { type: "datetime", label: "Asked for", readOnly: true },
+        sentBy: { type: "user", label: "Sent by", readOnly: true },
+        sentByName: { type: "text", label: "Sent by (name)", readOnly: true },
+        sentAt: { type: "datetime", label: "Sent", readOnly: true },
+        cancelledByName: { type: "text", label: "Cancelled by (name)", readOnly: true },
+        cancelledAt: { type: "datetime", label: "Cancelled", readOnly: true },
+        outcome: {
+          type: "select",
+          label: "Outcome",
+          readOnly: true,
+          description: "What became of a sent transfer: received where it went, or put back.",
+          options: [
+            { value: "received", label: "Received" },
+            { value: "returned", label: "Put back" },
+          ],
+        },
+        endedByName: { type: "text", label: "Received or put back by (name)", readOnly: true },
+        endedAt: { type: "datetime", label: "Received or put back", readOnly: true },
+        short: {
+          type: "number",
+          label: "Short",
+          readOnly: true,
+          min: 0,
+          description: "Items sent that did not arrive.",
+        },
+        requestKey: { type: "text", label: "Request key", readOnly: true, internal: true },
+      },
+      indexes: [
+        ["state", "askedAt"],
+        ["from", "state"],
+        ["to", "state"],
+        ["outcome", "endedAt"],
+      ],
+      // A press sent twice makes one.
+      unique: [{ fields: ["requestKey"] }],
+      states: {
+        field: "state",
+        initial: "asked",
+        create: { requires: ["from", "to"] },
+        moves: [
+          { from: "asked", to: "sent", by: ["host"], tools: ["sendTransfer"], final: true },
+          {
+            from: "asked",
+            to: "cancelled",
+            by: ["host"],
+            tools: ["cancelTransfer"],
+            final: true,
+          },
+        ],
+      },
+      order: [
+        "name",
+        "from",
+        "to",
+        "state",
+        "parts",
+        "items",
+        "belowMinimum",
+        "askedByName",
+        "askedAt",
+        "sentByName",
+        "sentAt",
+        "cancelledByName",
+        "cancelledAt",
+        "outcome",
+        "endedByName",
+        "endedAt",
+        "short",
+      ],
+    },
+    transferline: {
+      label: "Transfer part",
+      plural: "Transfer parts",
+      icon: "package",
+      titleField: "name",
+      description:
+        "One part of one transfer and how many of it. It comes off the place the transfer " +
+        "leaves when the transfer is sent.",
+      navigation: "none",
+      fields: {
+        name: { type: "text", label: "Name", readOnly: true },
+        transfer: {
+          type: "relation",
+          label: "Transfer",
+          to: "stockkeeping.transfer",
+          readOnly: true,
+        },
+        part: { type: "relation", label: "Part", to: "stockkeeping.part", readOnly: true },
+        quantity: { type: "number", label: "How many", readOnly: true, min: 1 },
+      },
+      indexes: [["transfer"], ["part"]],
+      unique: [{ fields: ["transfer", "part"] }],
+      stockMoves: {
+        move: "remove",
+        on: "part",
+        quantity: "quantity",
+        when: "sent",
+        through: "transfer",
+        place: "from",
+        kind: "moved_out",
+      },
+      order: ["name", "transfer", "part", "quantity"],
+    },
+    arrival: {
+      label: "Transfer arrival",
+      plural: "Transfer arrivals",
+      icon: "package-check",
+      titleField: "name",
+      description:
+        "Where a sent transfer's parts ended up, once for a transfer: received where it was " +
+        "going, or put back where it came from when it was cancelled. Made only by the pack's " +
+        "tools; arriving adds its parts to the place.",
+      navigation: "none",
+      fields: {
+        name: { type: "text", label: "Name", readOnly: true },
+        transfer: {
+          type: "relation",
+          label: "Transfer",
+          to: "stockkeeping.transfer",
+          readOnly: true,
+        },
+        place: { type: "relation", label: "Place", to: "stockkeeping.place", readOnly: true },
+        kind: {
+          type: "select",
+          label: "Kind",
+          readOnly: true,
+          options: [
+            { value: "received", label: "Received" },
+            { value: "returned", label: "Put back" },
+          ],
+        },
+        state: {
+          type: "select",
+          label: "State",
+          options: [
+            { value: "arriving", label: "Arriving" },
+            { value: "arrived", label: "Arrived" },
+          ],
+        },
+        by: { type: "user", label: "By", readOnly: true },
+        byName: { type: "text", label: "By (name)", readOnly: true },
+        at: { type: "datetime", label: "When", readOnly: true },
+      },
+      indexes: [["transfer"], ["place", "at"]],
+      // A sent transfer ends once: received or put back, never both.
+      unique: [{ fields: ["transfer"] }],
+      states: {
+        field: "state",
+        initial: "arriving",
+        create: { requires: ["transfer", "place", "kind"] },
+        moves: [
+          {
+            from: "arriving",
+            to: "arrived",
+            by: ["host"],
+            tools: ["receiveTransfer", "cancelTransfer"],
+            final: true,
+          },
+        ],
+      },
+      order: ["name", "transfer", "place", "kind", "state", "byName", "at"],
+    },
+    arrivalline: {
+      label: "Arrived part",
+      plural: "Arrived parts",
+      icon: "package-plus",
+      titleField: "name",
+      description:
+        "One part of one arrival and how many arrived. It is added to the arrival's place when " +
+        "the arrival is made.",
+      navigation: "none",
+      fields: {
+        name: { type: "text", label: "Name", readOnly: true },
+        arrival: {
+          type: "relation",
+          label: "Arrival",
+          to: "stockkeeping.arrival",
+          readOnly: true,
+        },
+        part: { type: "relation", label: "Part", to: "stockkeeping.part", readOnly: true },
+        quantity: { type: "number", label: "How many", readOnly: true, min: 1 },
+      },
+      indexes: [["arrival"], ["part"]],
+      unique: [{ fields: ["arrival", "part"] }],
+      stockMoves: {
+        move: "add",
+        on: "part",
+        quantity: "quantity",
+        when: "arrived",
+        through: "arrival",
+        place: "place",
+        kind: "moved_in",
+      },
+      order: ["name", "arrival", "part", "quantity"],
+    },
   },
   roles: {
     stockroom: {
@@ -405,6 +670,11 @@ export default defineExtension({
         "stockkeeping.place",
         "stockkeeping.stocktake",
         "stockkeeping.countline",
+        "stockkeeping.minimum",
+        "stockkeeping.transfer",
+        "stockkeeping.transferline",
+        "stockkeeping.arrival",
+        "stockkeeping.arrivalline",
       ],
     },
   },
@@ -451,5 +721,11 @@ export default defineExtension({
     countMine,
     useMine,
     putBackMine,
+    setMinimum,
+    transfers,
+    askTransfer,
+    sendTransfer,
+    receiveTransfer,
+    cancelTransfer,
   },
 });
