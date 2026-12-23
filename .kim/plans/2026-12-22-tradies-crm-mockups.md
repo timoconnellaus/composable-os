@@ -76,8 +76,8 @@ what moves a card is picked from a list (it is not a rule builder).
 
 Checked on 22 Dec against each app's own help pages and ACMA's guidance.
 
-**What is standard.** One yes to marketing, not two. It is asked with a box on the enquiry or
-booking form, or recorded by staff. Messages about a quote, a job, a visit or an invoice go to
+**What is standard.** One yes to marketing, not two. The apps checked ask it with a box on the
+enquiry or booking form, or staff record it (Tradies asks with buttons: see the rule below). Messages about a quote, a job, a visit or an invoice go to
 everyone and need no yes. Marketing email carries an unsubscribe link and a marketing text says
 "Reply STOP"; both work by themselves, and after a customer opts out staff cannot opt them back in.
 None of the six apps asks on the invoice or payment page, and none has separate choices for
@@ -88,8 +88,9 @@ and offers as two choices.
 
 **What is drawn.**
 
-- The booking form has one box, not ticked: "Send me service reminders and offers by text and
-  email", with "You can opt out at any time." The booking goes through either way.
+- The booking form asks one question, "Can we send you service reminders and offers by text and
+  email?", with a Yes and a No button and "You can opt out at any time." The booking goes through
+  either way.
 - The customer's record keeps the answer with where, when and the words shown.
 - Staff can record an answer given on the phone or in person ("Record answer").
 - A follow-up says what it is about: "Their quote or job" goes to every customer on the step; "A
@@ -97,10 +98,21 @@ and offers as two choices.
 - Follow-ups lists what was not sent and why: said no, not asked, or opted out.
 - A customer who opted out has no "Record answer" button. Only they can opt back in.
 
+**The rule for asking a customer (the owner, 22 Dec). Build it this way.**
+
+- Every form a customer fills in asks the marketing question as a question with two buttons, Yes
+  and No. Never a tick box.
+- Neither answer is chosen for the customer.
+- The question must be answered. It follows the forms rule: no "required" mark, the button stays
+  active, and a form sent without an answer goes to the question and says "Choose Yes or No".
+- The booking, enquiry or quote goes through whichever they pick. A No is kept as a no, with where,
+  when and the words shown, the same as a yes.
+- It is the same component and the same rule as the gym's enquiry form (the Pipelines pack's offers
+  question). Only the words differ, and they come from the product's words.
+- When staff record an answer given on the phone or in person, they get the same two buttons.
+
 **Where the gym's version is unusual, and this uses the usual way.**
 
-- The gym's form makes the person choose Yes or No before it sends. The usual way is a box that is
-  not ticked and can be left alone.
 - The gym's yes is for offers by text only. The usual way is one yes for marketing, text and email.
 - The gym has a setting to count accepted terms as a yes (off, needs legal advice). Not drawn here.
 
@@ -134,7 +146,7 @@ was found). ACMA's consent guide would not load.
 
 - Whether a service-due reminder to a customer from one job is marketing, and whether inferred
   consent can ever cover it.
-- The words shown with the box, and how long a yes lasts.
+- The words shown with the question, and how long a yes lasts.
 - Whether asking for a review after a job is marketing. Not researched, and not drawn.
 - Sender name on texts: "Reply STOP" does not work from a sender shown as a business name.
 - Phone calls to past customers about a service are telemarketing, with their own rules (the Do Not
@@ -160,5 +172,5 @@ drawn. Crews see no pipeline by default; that is a setting on each pipeline.
 1. On Quotes, is it a card for each quote, or one card for each customer?
 2. Service-due reminders are drawn as needing the marketing yes. The trade apps send them to
    everyone. Which way, once there is legal advice?
-3. Should the same box also be on the page where a customer accepts a quote?
+3. Should the same question also be on the page where a customer accepts a quote?
 4. Should the thanks text after a job ask for a review? It may count as marketing.
