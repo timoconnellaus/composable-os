@@ -3,14 +3,18 @@
     {
       "hash": "2742c2c93f18fc1feb1f032da2af119573370f10097e2a319cde5398c0776f64",
       "at": "2026-12-23T07:53:43.218Z"
+    },
+    {
+      "hash": "2742c2c93f18fc1feb1f032da2af119573370f10097e2a319cde5398c0776f64",
+      "at": "2026-12-23T08:00:04.636Z"
     }
   ],
   "answers": {
     "rule-1": {
-      "is": "met",
-      "how": "Compared with the whole list. It takes in the corrections on directions and on moving a visit; where it departs from others is said under each.",
+      "is": "departs",
+      "how": "Compared with the whole list. It departs from the agreed correction on directions: Start driving opens maps. Other departures are said under each.",
       "of": "25d659737f96",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:00:04.636Z"
     },
     "rule-2": {
       "is": "departs",
@@ -234,11 +238,11 @@
       "of": "f32f08a50271",
       "at": "2026-12-23T07:53:43.218Z"
     },
-    "2026-12-23-directions-from-start-driving": {
-      "is": "met",
-      "how": "Start driving opens directions in the maps app, the map icon then shows by the address to open them again, and no Directions button comes before it.",
-      "of": "b36bd9837479",
-      "at": "2026-12-23T07:53:43.218Z"
+    "2026-12-23-directions-from-the-map-icon": {
+      "is": "departs",
+      "how": "Pressing Start driving opens directions here, and it must not. That is being undone. The map icon by the address on the next screen is right, and no Directions button comes before it.",
+      "of": "af8b1fa055fb",
+      "at": "2026-12-23T08:00:04.636Z"
     }
   }
 }
