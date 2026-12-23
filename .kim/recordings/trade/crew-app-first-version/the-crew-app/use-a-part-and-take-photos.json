@@ -23,12 +23,6 @@
       "click": "Start driving"
     },
     {
-      "click": "css:[data-name='Apple Maps']"
-    },
-    {
-      "click": "css:[data-name='back to the app']"
-    },
-    {
       "click": "Start visit"
     }
   ],
@@ -75,15 +69,15 @@
     }
   ],
   "video": {
-    "seconds": 22.6,
+    "seconds": 22.7,
     "w": 554,
     "h": 1080,
-    "recordedAt": "2026-12-23T07:38:11.675Z",
-    "flow": "76c26e6bf19bdb3e935143fa1d4ec22e5488789b229ecf9267702a4b9d8bdc2e",
+    "recordedAt": "2026-12-23T04:57:17.732Z",
+    "flow": "cf5be7a28a748eb0eae97ea8d3692b58738644088f2a7c39d877ffc1803f904f",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/crew-app-first-version/the-crew-app.html": "2742c2c93f18fc1feb1f032da2af119573370f10097e2a319cde5398c0776f64"
+      "mockups/trade/crew-app-first-version/the-crew-app.html": "fa07fec37817261d78725198b90ca444929596c820c3826ab3e5d80af7b049d5"
     }
   }
 }

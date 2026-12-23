@@ -33,9 +33,9 @@
       "note": "Directions redrawn on the owner's review: Start driving is the one button before driving and stays in the app; a map button by the address (screen-reader label 'Open directions in maps') opens the maps app once on the way. The visible 'Directions' buttons are gone and the address is plain text. No other words changed."
     },
     {
-      "hash": "2742c2c93f18fc1feb1f032da2af119573370f10097e2a319cde5398c0776f64",
-      "at": "2026-12-23T07:34:21.092Z",
-      "note": "Only the script changed: Start driving now also opens directions. No word on any screen changed.",
+      "hash": "57de233d6c028306526d8a48456b24d005c07c36201bccb2c801e06c606fcc3f",
+      "at": "2026-12-23T08:03:41.008Z",
+      "note": "Start driving is back to staying in the app, as recorded before, and the warning box is the shared orange. No word changed.",
       "unchanged": true
     }
   ]

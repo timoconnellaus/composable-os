@@ -52,7 +52,8 @@ html,body{margin:0;background:var(--background);font-family:"Inter Variable",Int
 .field input,.field textarea,.field select{font:inherit;color:var(--foreground);background:var(--background);border:1px solid var(--border);border-radius:10px;padding:0 12px;height:48px;width:100%}
 .field textarea{height:88px;padding:10px 12px;resize:none}
 .field .msg{color:var(--destructive,#b42318);font-size:13px;font-weight:600}
-.warn{padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--muted);font-weight:600}
+/* The shared warning box: orange (the owner, 22 Dec). */
+.warn{padding:12px;border-radius:10px;border:1px solid var(--warning-border);background:var(--warning-bg);color:var(--warning-foreground);font-weight:600}
 .scrim{position:absolute;inset:0;background:rgba(0,0,0,.4);z-index:4}
 .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--background);border-radius:18px 18px 0 0;padding:18px 16px 20px;display:flex;flex-direction:column;gap:14px;z-index:5;box-shadow:0 -8px 30px rgba(0,0,0,.18)}
 .sheet .top{display:flex;justify-content:space-between;align-items:center}
@@ -390,8 +391,7 @@ const A = {
   tab(el){ S.tab = el.dataset.tab; S.view = S.tab; S.sheet = null; },
   open(el){ S.visit = +el.dataset.id; S.view = "visit"; },
   go(el){ S.view = el.dataset.view; },
-  // One press: the visit is on the way, and directions open in the maps app (the owner, 22 Dec).
-  drive(){ const x = v(); x.state = "on_the_way"; if (mapAddr(x)) A.directions({ dataset:{ id:x.id } }); },
+  drive(){ v().state = "on_the_way"; },
   directions(el){ const id = +el.dataset.id; if (!S.maps && !S.android) { S.ask = { id }; S.sheet = "maps"; return; } S.mapsFor = id; },
   "choose-maps"(){ S.ask = null; S.sheet = "maps"; },
   maps(el){ S.maps = el.dataset.m; S.sheet = null; const a = S.ask; S.ask = null; if (a) A.directions({ dataset:{ id:a.id } }); },
