@@ -284,6 +284,12 @@ test("a coach builds a class program and publishes it", async ({ page }) => {
   await builder.getByLabel("Program name").fill("Not kept");
   await builder.getByLabel("Program name").press("Escape");
   await expect(builder.getByRole("heading", { name: title })).toBeVisible();
+  // ⋯ → Program name opens the same field, with the focus in it.
+  await builder.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Program name" }).click();
+  await expect(builder.getByLabel("Program name")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(builder.getByRole("heading", { name: title })).toBeVisible();
   // Its first exercise found by typing in the Add box (stage 100), then its block made rounds.
   await builder.getByRole("button", { name: "Add", exact: true }).click();
   const palette = byName(builder, "part:programs.addPalette");

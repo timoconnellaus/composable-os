@@ -54,7 +54,9 @@ export function ClassBuilder({
   const assignments = programs.useProgramAssignments(programId);
   const runs = (assignments.data?.items ?? [])[0];
   const classTypes = programs.useClassTypes();
-  const classTypeId = typeof runs?.values.classType === "string" ? runs.values.classType : "";
+  // Not given to a class yet: the class it was written for, where it names one.
+  const madeFor = runs ? runs.values.classType : copy.program?.values.classType;
+  const classTypeId = typeof madeFor === "string" ? madeFor : "";
   const className = (classTypes.data?.items ?? []).find((c) => c.id === classTypeId)?.values.name;
   // The class's own days: which weekly class runs each session.
   const weekly = programs.useClassQueue({ classTypeId }).data?.series ?? [];

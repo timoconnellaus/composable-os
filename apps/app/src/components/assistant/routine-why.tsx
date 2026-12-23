@@ -4,7 +4,6 @@
 import { formatDay } from "@composable-os/client";
 import type { RoutineWhy } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
-import { cn } from "@composable-os/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
 import { CheckIcon, InfoIcon, PauseIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -16,11 +15,7 @@ export function WhyDot({ open, onToggle }: { open: boolean; onToggle: () => void
       variant="ghost"
       size="inline"
       type="button"
-      className={cn(
-        "rounded p-0.5 hover:text-foreground",
-        open && "opacity-100",
-        "h-auto font-normal",
-      )}
+      className="h-auto rounded p-0.5 font-normal hover:text-foreground"
       aria-label="Why did I get this?"
       aria-expanded={open}
       data-testid="routine-why-dot"

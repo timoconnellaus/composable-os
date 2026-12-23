@@ -651,12 +651,19 @@ export function SessionBody({
               .map((id) => lookup.exercise(id))
               .filter((e): e is ExerciseInfo => Boolean(e))}
             onAdd={(item, name, more) => {
-              const next = withCard(session, picker, item);
+              // The block the last one joined can be gone (an undo while the box stays open): the
+              // next one starts a block of its own.
+              const gone =
+                "block" in picker &&
+                typeof picker.block === "number" &&
+                !session.blocks[picker.block];
+              const to: AddTo = gone ? { block: "new" } : picker;
+              const next = withCard(session, to, item);
               onSession(next, changeWords.added(name));
               if (!more) setPicker(null);
               // The next one joins the block this one went into.
-              else if ("replace" in picker) setPicker({ block: picker.replace.block });
-              else if (picker.block === "new") setPicker({ block: next.blocks.length - 1 });
+              else if ("replace" in to) setPicker({ block: to.replace.block });
+              else if (to.block === "new") setPicker({ block: next.blocks.length - 1 });
             }}
             onClose={() => setPicker(null)}
           />
@@ -2489,11 +2496,21 @@ function ExercisePicker({
     else {
       if (make.isPending) return;
       const made = await make.mutateAsync(row.name);
+      // The box was closed while the exercise was being made: it is in the bank, and nothing is
+      // added over what has been written since.
+      if (!open.current) return;
       const info = { id: made.id, name: made.name, facts: "", type: null, measure: null };
       act.current.onAdd(cardOf(info), made.name, more);
     }
     if (more) setQuery("");
   };
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
   // Enter pressed before the results for what is typed were in: it adds the best of them when
   // they are, never a row left from the search before.
   const [early, setEarly] = useState<{ more: boolean } | null>(null);
@@ -2546,6 +2563,10 @@ function ExercisePicker({
         className="flex-wrap px-3 py-2"
         value={filter}
         onValueChange={(v) => v && setFilter(v)}
+        // The keys are the filter's here, not the list's: Enter on one chooses it and adds nothing.
+        onKeyDown={(e) => {
+          if (e.key !== "Escape") e.stopPropagation();
+        }}
         aria-label={t("gym.programs.builder.show")}
       >
         <ToggleGroupItem value="all">{t("gym.programs.builder.all")}</ToggleGroupItem>

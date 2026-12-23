@@ -313,6 +313,8 @@ export function ProgramPage({
   const [naming, setNaming] = useState<number | null>(start.naming ?? null);
   const [publishing, setPublishing] = useState(start.publishing ?? false);
   const [namingProgram, setNamingProgram] = useState(false);
+  // ⋯ → Program name opens the field once the menu has closed: an open menu keeps the focus.
+  const nameNext = useRef(false);
   const [said, setSaid] = useState<string | null>(null);
   /** Publish refused (a block with no exercises): shown where the status is until the next edit. */
   const [refused, setRefused] = useState<{ words: string; layout: Layout } | null>(null);
@@ -775,7 +777,17 @@ export function ProgramPage({
           <EllipsisIcon aria-hidden />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-80" data-testid="program-more">
+      <DropdownMenuContent
+        align="end"
+        className="w-80"
+        data-testid="program-more"
+        onCloseAutoFocus={(e) => {
+          if (!nameNext.current) return;
+          nameNext.current = false;
+          e.preventDefault();
+          setNamingProgram(true);
+        }}
+      >
         {edge.publish ? (
           <>
             <DropdownMenuLabel>{t("gym.programs.builder.versions")}</DropdownMenuLabel>
@@ -796,9 +808,15 @@ export function ProgramPage({
             <DropdownMenuSeparator />
           </>
         ) : null}
-        <DropdownMenuItem onSelect={() => setNamingProgram(true)}>
-          {t("gym.programs.programName")}
-        </DropdownMenuItem>
+        {isNew ? null : (
+          <DropdownMenuItem
+            onSelect={() => {
+              nameNext.current = true;
+            }}
+          >
+            {t("gym.programs.programName")}
+          </DropdownMenuItem>
+        )}
         {edge.menu}
         {session ? (
           <DropdownMenuSub>
@@ -1264,7 +1282,7 @@ export function ProgramPage({
         data-mode={mode}
       >
         <PageHeader
-          // A phone keeps the title on one line (The session, phone): cut short at its end.
+          // The title stays on one line, cut short at its end; its tooltip has all of it.
           title={
             isNew ? (
               heading
@@ -1848,7 +1866,11 @@ function ProgramName({
   if (!naming)
     return (
       // biome-ignore lint/a11y/noStaticElementInteractions: a double click is a shortcut; ⋯ → Program name does the same from the keyboard
-      <span className="block min-w-0 max-w-full truncate" onDoubleClick={() => onNaming(true)}>
+      <span
+        className="block min-w-0 max-w-full truncate"
+        title={name}
+        onDoubleClick={() => onNaming(true)}
+      >
         {name}
       </span>
     );
