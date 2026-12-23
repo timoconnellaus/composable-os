@@ -197,6 +197,16 @@ export const SETTINGS = {
     options: [...VISIT_WINDOWS],
     default: "120",
   },
+  travelGapMinutes: {
+    type: "number",
+    label: "Minutes between visits at different sites",
+    description:
+      "Kept clear either side of a visit when the times it can move to are worked out. Two " +
+      "visits at the same site need none.",
+    default: 30,
+    min: 0,
+    max: 240,
+  },
   textDayBefore: {
     type: "boolean",
     label: "Text the customer the day before a visit",

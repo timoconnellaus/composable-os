@@ -1,0 +1,66 @@
+{
+  "name": "Someone booked that time first",
+  "description": "The office books the same time a moment before Sam saves; the move is refused, the time goes from the list and Sam picks another.",
+  "before": [
+    {
+      "type": "sam@example.com",
+      "into": "Email"
+    },
+    {
+      "click": "Email me a code"
+    },
+    {
+      "type": "482913",
+      "into": "Code"
+    },
+    {
+      "click": "css:[data-name='sign in button']"
+    },
+    {
+      "click": "css:[data-name='visit 3']"
+    },
+    {
+      "click": "Move visit"
+    },
+    {
+      "press": "b"
+    }
+  ],
+  "steps": [
+    {
+      "wait": 600
+    },
+    {
+      "click": "css:[data-name='Wed 4 Mar']",
+      "pause": 1800
+    },
+    {
+      "click": "css:[data-name='2:30 pm']",
+      "pause": 1200
+    },
+    {
+      "click": "css:[data-name='move visit button']",
+      "pause": 3000
+    },
+    {
+      "click": "css:[data-name='10:30 am']",
+      "pause": 1200
+    },
+    {
+      "click": "css:[data-name='move visit button']",
+      "pause": 3000
+    }
+  ],
+  "video": {
+    "seconds": 17.3,
+    "w": 554,
+    "h": 1080,
+    "recordedAt": "2026-12-23T04:56:28.537Z",
+    "flow": "35589473ee563904d03581bd2b3e283e11cc64de3720fcfb73a7fa602d4cea79",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/crew-app-first-version/the-crew-app.html": "fa07fec37817261d78725198b90ca444929596c820c3826ab3e5d80af7b049d5"
+    }
+  }
+}

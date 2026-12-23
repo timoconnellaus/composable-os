@@ -1355,10 +1355,15 @@ export async function awayOver(
   starts: number,
   ends: number,
 ): Promise<{ id: string; kind: string } | null> {
+  return awayAmong(await awayRowsFrom(ctx, account, starts), starts, ends);
+}
+
+/** One account's time off that can still overlap a span starting at `starts` or later. */
+export async function awayRowsFrom(ctx: HandlerContext, account: string, starts: number) {
   // Only what can still overlap: one-off times ending after the shift starts, regular rules not
   // ended before its first local date (two days early, for any zone). Past leave is not read.
   const firstDate = addDaysToDate(iso(starts).slice(0, 10), -2);
-  const rows = await ctx.db
+  return ctx.db
     .selectFrom("core_staff_away")
     .selectAll()
     .where("account_id", "=", account)
@@ -1373,6 +1378,14 @@ export async function awayOver(
     )
     .limit(500)
     .execute();
+}
+
+/** The first of some time-off rows (`awayRowsFrom`) that overlaps a span, or null. */
+export function awayAmong(
+  rows: Awaited<ReturnType<typeof awayRowsFrom>>,
+  starts: number,
+  ends: number,
+): { id: string; kind: string } | null {
   for (const row of rows) {
     if (row.kind !== "regular") {
       const from = instantSeconds(row.starts_at);

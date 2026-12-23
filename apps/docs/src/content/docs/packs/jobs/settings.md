@@ -25,6 +25,7 @@ Settings are typed, edited in Settings → Extensions. They are about the place 
 | `approvalLateDays` | `number` | Days before an approval is marked late | `3` | min 1; max 30 | Counted from when the business that ordered the work was asked. |
 | `firstContact` | `select` | First ask for a time by | `"text"` | one of text, call, email, none | How the office first asks the customer or the person at the place for a time. With no contact, a new job goes straight to booking. |
 | `visitWindow` | `select` | A visit's window | `"120"` | one of 60, 120, 240, halfDay, exact, day | What the customer is told: a window of hours, half a day, a time or a day. |
+| `travelGapMinutes` | `number` | Minutes between visits at different sites | `30` | min 0; max 240 | Kept clear either side of a visit when the times it can move to are worked out. Two visits at the same site need none. |
 | `textDayBefore` | `boolean` | Text the customer the day before a visit | `true` | a person's to change |   |
 | `textOnTheWay` | `boolean` | Text the customer when the crew is on the way | `true` | a person's to change |   |
 | `textsNamePerson` | `boolean` | Texts name the person coming | `false` | a person's to change |   |

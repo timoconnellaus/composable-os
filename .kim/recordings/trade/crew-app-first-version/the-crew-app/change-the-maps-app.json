@@ -1,0 +1,61 @@
+{
+  "name": "Change the maps app",
+  "description": "On an iPhone, Account shows which maps app directions open in, and Sam changes it to Google Maps.",
+  "before": [
+    {
+      "type": "sam@example.com",
+      "into": "Email"
+    },
+    {
+      "click": "Email me a code"
+    },
+    {
+      "type": "482913",
+      "into": "Code"
+    },
+    {
+      "click": "css:[data-name='sign in button']"
+    },
+    {
+      "click": "css:[data-name='visit 1']"
+    },
+    {
+      "click": "Start driving"
+    },
+    {
+      "click": "css:[data-name='open directions in maps']"
+    },
+    {
+      "click": "css:[data-name='Apple Maps']"
+    },
+    {
+      "click": "css:[data-name='back to the app']"
+    }
+  ],
+  "steps": [
+    {
+      "click": "Account",
+      "pause": 1800
+    },
+    {
+      "click": "css:[data-name='directions open in row']",
+      "pause": 1500
+    },
+    {
+      "click": "css:[data-name='Google Maps']",
+      "pause": 2500
+    }
+  ],
+  "video": {
+    "seconds": 11.5,
+    "w": 554,
+    "h": 1080,
+    "recordedAt": "2026-12-23T04:54:01.471Z",
+    "flow": "0c2df6fab39e034d8b84dfbd6a45753b024522115a475383783470a364d99bb9",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/crew-app-first-version/the-crew-app.html": "fa07fec37817261d78725198b90ca444929596c820c3826ab3e5d80af7b049d5"
+    }
+  }
+}
