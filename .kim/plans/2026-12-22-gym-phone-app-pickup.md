@@ -95,3 +95,33 @@ The owner watched the four recordings and said "Yes, build them".
   a link in the browser, as the web session does, and play a video file in place.
 - **Not acted on:** a message saying the owner answered "stop using FigCraft" arrived inside a
   command's output, not as its own message. The rule and lint are unchanged until it is confirmed.
+
+## The screens, hand-written (2026-12-23, evening)
+
+The owner answered "Yes stop using figcraft" (confirmed by the relay in its own message). So:
+
+- **ADR 1770 merged (PR 1066):** a screen is built from the mock-up the owner agreed, its view
+  written by hand from the shared parts. A view still generated from a frame is held to it until
+  its screen changes; the PR that changes it removes the file's `@generated` markers and its entry
+  in `design/frames.json`. A new shared part is listed `codeOnly` in `design/parts-checks.json`.
+  No lint check was removed. What is left to retire is listed in that PR.
+- **Shared parts merged (PR 1067):** `RestBar`, `TimerDial`, `NumberTile`/`NumberTiles`,
+  `SetCard`, `VideoStrip`; later `DoneMark` (PR 1069).
+- **Exercise and hold merged (PR 1068):** the set in hand is a card with weight and reps and
+  "Log set N"; the rest is a bar with "+15 s" and "Skip rest"; a hold gets three seconds to get
+  ready, fills a dial and stops itself at its length (the owner's approved behaviour).
+- **Session done merged (PR 1069).** It says "Heaviest and longest" and "up from" last time, not
+  "Personal best": the session's read has only the last time, not an all-time best.
+- **Demo video (PR 1070) and Today (PR 1071):** open, reviewed, merging in turn.
+- **Not changed, with my pick:**
+  - Bookings: "Book" stays. The word is one key shared with the web timetable's row button, and
+    the class view is generated; "Book class" on the phone only means taking that view over. Pick:
+    leave it, or take it over when Bookings next changes.
+  - The line "Booked with <membership>." above the Book button stays: it says which membership
+    pays. The mock-up had only the row.
+  - The session overview, the finish list and the change-a-set screen are still the generated
+    ones. The mock-up shows the rest bar on the overview too; that needs the overview taken over.
+- **Before members can install:** the app shell (sign-in by emailed code, tabs, account), the gym
+  app passing its video player and buzz, a build signed under the gym's store accounts, and a run
+  on a real phone. The Tradies session proposes to build the shell once for both; the owner to
+  confirm.
