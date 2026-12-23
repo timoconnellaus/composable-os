@@ -1,7 +1,7 @@
 // Stage 104 step 5: quotes for a job, Jobs' side. The quote is core's (stage 35): these tests
 // stand core's quote operations in with a small store, and check what Jobs supplies for
 // quote.create, the deposit and its warning, and the job moving on once its customer has accepted. The same against the real host: apps/runner/test/jobs-quotes.test.ts.
-import { createTestHost } from "@composable-os/sdk/testing";
+import { createTestHost, ExtensionToolError } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
 import extension from "../index.ts";
 import {
@@ -176,13 +176,19 @@ function quoteStore() {
   };
 }
 
-function hostWith(settings: Record<string, unknown> = {}, rows: Rows = records()) {
+type Operations = NonNullable<Parameters<typeof createTestHost>[1]>["operations"];
+function hostWith(
+  settings: Record<string, unknown> = {},
+  rows: Rows = records(),
+  operations: Operations = {},
+) {
   const store = quoteStore();
   const host = createTestHost(extension, {
     records: rows,
     operations: {
       "extensionSettings.list": () => ({ items: [{ extension: "jobs", values: settings }] }),
       ...store.operations,
+      ...operations,
     },
   });
   return { host, store };
@@ -568,7 +574,7 @@ describe("quotes for a job (stage 104 step 5)", () => {
   });
 
   /** job_1 as the host leaves it once its quote is accepted, in `stage`. */
-  const accepted = (stage: string, more: Record<string, unknown> = {}) => {
+  const acceptedRows = (stage: string, more: Record<string, unknown> = {}): Rows => {
     const rows = records();
     const job = rows[JOB]?.[0];
     if (!job) throw new Error("no job");
@@ -579,8 +585,10 @@ describe("quotes for a job (stage 104 step 5)", () => {
       stage,
       ...more,
     });
-    return hostWith({}, rows).host;
+    return rows;
   };
+  const accepted = (stage: string, more: Record<string, unknown> = {}) =>
+    hostWith({}, acceptedRows(stage, more)).host;
 
   it("an accepted quote moves the job to the next stage that needs it accepted", async () => {
     const host = accepted("stg_sent");
@@ -609,5 +617,26 @@ describe("quotes for a job (stage 104 step 5)", () => {
       expect(run.value).toEqual({ moved: false });
       expect(row(host, JOB, "job_1").stage).toBe(stage);
     }
+  });
+
+  it("leaves the move to the office where the stage needs more, and fails on any other refusal", async () => {
+    const refusing = (code: string, details: Record<string, unknown>) => {
+      const { host } = hostWith({}, acceptedRows("stg_sent"), {
+        "record.update": () => {
+          throw new ExtensionToolError(code, "Refused", details);
+        },
+      });
+      return host.runAutomation("quoteAccepted", { record: { object: JOB, id: "job_1" } });
+    };
+    for (const [code, details] of [
+      ["invalid_input", { rule: "stage_required_fields", field: "site" }],
+      ["conflict", { reason: "not_in_position" }],
+      ["conflict", { reason: "moved_meanwhile" }],
+    ] as const) {
+      const run = await refusing(code, details);
+      expect(run.error).toBeNull();
+      expect(run.value).toEqual({ moved: false, reason: "Refused" });
+    }
+    expect((await refusing("invalid_input", { field: "stage" })).error).not.toBeNull();
   });
 });

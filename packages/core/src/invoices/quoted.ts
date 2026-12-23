@@ -7,7 +7,7 @@
 // through on what is there (`readAgain` on quote.accept).
 import type { CoreDatabase } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
-import { fieldStorage, objectTableOf } from "../extensions/schema.ts";
+import { ConflictError, NotFoundError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -83,14 +83,39 @@ async function linesIn(
  * and the commit: an acceptance the office took on the phone is never written over.
  */
 function stillOpen(ctx: HandlerContext, object: ObjectDefinition, id: string, field: string): void {
-  const table = objectTableOf(object.name);
-  const column = fieldStorage(object.name, field)?.column;
-  if (!table || !column) return;
+  const column = columnOf(object, field);
+  if (!column) return;
+  const accepted = (ctx.db as AnyDb)
+    .selectFrom(visibleSource(orgReader(ctx.db), object))
+    .select(sql`1`.as("one"))
+    .where("id", "=", id)
+    .where(column, "is not", null);
   ctx.write(
-    sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', CAST(${object.name} AS text), CAST(${id} AS text), -1 WHERE EXISTS (SELECT 1 FROM ${sql.table(table)} WHERE id = ${id} AND ${sql.ref(column)} IS NOT NULL)`.compile(
+    sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', CAST(${object.name} AS text), CAST(${id} AS text), -1 WHERE EXISTS (${accepted})`.compile(
       ctx.db,
     ),
   );
+}
+
+/**
+ * `write`, on a record read a moment before. Where the office has since moved it or put it in the
+ * Trash, a `moved_meanwhile` conflict: the acceptance reads again, as when that is found at the
+ * commit.
+ */
+async function unlessMoved(write: Promise<unknown>): Promise<void> {
+  try {
+    await write;
+  } catch (error) {
+    const left =
+      error instanceof ConflictError &&
+      (error.details as { reason?: unknown } | undefined)?.reason === "not_in_position";
+    if (left || error instanceof NotFoundError) {
+      throw new ConflictError("The record was changed while the quote was being accepted", {
+        reason: "moved_meanwhile",
+      });
+    }
+    throw error;
+  }
 }
 
 /** Queues what accepting `quote` changes on the record it is about, in the acceptance's batch. */
@@ -107,16 +132,18 @@ export async function acceptOnRecord(
   // The customer holds a link and reads no job: the host reads and writes it for them.
   const host = hostView(ctx);
   stillOpen(ctx, object, record.id, def.acceptedAt);
-  await updateRecord(
-    host,
-    object,
-    record.id,
-    {
-      [def.acceptedAt]: ctx.now,
-      ...(def.acceptedBy ? { [def.acceptedBy.field]: def.acceptedBy.value } : {}),
-      ...(def.acceptedHow ? { [def.acceptedHow]: `Quote ${quote.number ?? ""}`.trim() } : {}),
-    },
-    { by: "host" },
+  await unlessMoved(
+    updateRecord(
+      host,
+      object,
+      record.id,
+      {
+        [def.acceptedAt]: ctx.now,
+        ...(def.acceptedBy ? { [def.acceptedBy.field]: def.acceptedBy.value } : {}),
+        ...(def.acceptedHow ? { [def.acceptedHow]: `Quote ${quote.number ?? ""}`.trim() } : {}),
+      },
+      { by: "host" },
+    ),
   );
 
   const from = def.lines;
@@ -138,6 +165,8 @@ export async function acceptOnRecord(
   for (const each of found) if (each.values[field] === approved) carried(each);
   for (const each of found) {
     if (each.values[field] !== from.from || !carried(each)) continue;
-    await updateRecord(host, line, each.id, { [field]: approved }, { by: "host" });
+    await unlessMoved(
+      updateRecord(host, line, each.id, { [field]: approved }, { by: "host", from: from.from }),
+    );
   }
 }

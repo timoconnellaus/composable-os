@@ -860,7 +860,8 @@ export const recordAcceptance = defineTool({
     "Records that the customer accepted the work another way than on their quote's page, such as a " +
     "phone call or a signed paper estimate: sets the job's Accepted fact as the office's (never the customer's), " +
     "approves exactly the estimate lines named (what the customer accepted), and moves the job " +
-    "to a stage when one is named. A person's own act; the assistant cannot do it.",
+    "to a stage when one is named. Also approves, on a job accepted already, a line its quote's " +
+    "acceptance left as a draft (one with a discount). A person's own act; the assistant cannot do it.",
   input: z.object({
     jobId: id,
     how: words(500).describe("How the customer accepted: a signed paper estimate, a phone call"),

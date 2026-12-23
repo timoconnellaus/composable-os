@@ -546,8 +546,9 @@ export async function invokeOutside<O extends AnyOperation>(
     });
   }
   // Counted once the call is one this caller may make at all, and before any work is done for it.
-  // A tool's own calls are part of the one call that started the tool.
-  if (!ctx.tool) await checkOutsideRateLimit(ctx.rateLimit, principal, op.name);
+  // A tool's own calls are part of the one call that started the tool, and a run again after a race
+  // (`retried`) of the call that lost it.
+  if (!ctx.tool && !retried) await checkOutsideRateLimit(ctx.rateLimit, principal, op.name);
   // And on an operation open to the public (ADR 0940): per client address for floods (a
   // customer too; never an enrolled device, limited per device above and the desk origin per
   // address), and tightly per caller on what is costly or guessable. Inside a pack's tool only the
@@ -849,6 +850,10 @@ export async function invokeOutside<O extends AnyOperation>(
       writes.push(statement);
     });
   } catch (error) {
+    // Moved a moment before, seen while it was still reading: as at the commit below.
+    if (op.readAgain && retried < READ_AGAIN_TRIES && isMovedMeanwhile(error)) {
+      return invokeOutside(op, rawInput, ctx, retried + 1);
+    }
     return fail(error);
   }
 
