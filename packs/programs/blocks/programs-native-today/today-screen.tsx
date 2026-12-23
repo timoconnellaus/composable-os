@@ -1,7 +1,7 @@
 // A member's training, for the mobile app (stage 41; its look stage 96 step 10): today's session
 // said large (pressing it opens it, the app's navigation, `onOpen`), the rest of today's, the
 // sessions still to come this week, and the way to their history and progress. The view is
-// generated from the design (training-view.tsx, design/apps/gym.figcraft#105365); this file holds
+// written by hand from the agreed mock-up (training-view.tsx; ADR 1770); this file holds
 // its data: the host's reads (x.programs.today, the member's sessions through the seam, and
 // x.programs.progress), nothing worked out here that the host decides. Sets logged in a session
 // and not saved yet (no connection in the gym) are sent again when the app comes back or goes to
@@ -68,16 +68,15 @@ export function trainingProps(
   // The three exercises done most lately, each with its best: the heaviest, else the longest
   // hold, else the most reps.
   const bests = [...(progress?.exercises ?? [])]
-    .sort((a, b) => String(b.last).localeCompare(String(a.last)))
+    .sort((a, b) => (b.last ?? "").localeCompare(a.last ?? ""))
     .flatMap((e) => {
-      const value =
-        e.best.load !== null
-          ? `${e.best.load} kg`
-          : e.best.seconds !== null
-            ? `${e.best.seconds} s`
-            : e.best.reps !== null
-              ? plural(e.best.reps, "rep")
-              : null;
+      const value = e.best.load
+        ? `${e.best.load} kg`
+        : e.best.seconds
+          ? `${e.best.seconds} s`
+          : e.best.reps
+            ? plural(e.best.reps, "rep")
+            : null;
       return value && e.name ? [{ id: e.id, exerciseName: e.name, value }] : [];
     })
     .slice(0, 3);
