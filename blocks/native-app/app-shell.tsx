@@ -5,9 +5,9 @@
 // The app passes in its session (the template's `hostSession` or `staffSession`). Signing out is
 // the session's; the shell then forgets which tab was open and shows sign-in again, and the app
 // clears what it kept in memory (`onSignedOut`). A session the host ended (a removed account) is
-// noticed when the app comes back to the front or a tab is pressed.
+// noticed when the app comes back to the front or a tab is opened.
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { AppState, StyleSheet, View } from "react-native";
+import { AppState, BackHandler, Platform, StyleSheet, View } from "react-native";
 import type { LucideIcon } from "../native-base/icon.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { TabBar } from "../native-base/tab-bar.tsx";
@@ -22,11 +22,13 @@ export interface AppSession extends SignInActions {
 }
 
 /** What a tab's screen is handed. */
-export interface AppTabContext {
+export interface AppTabContext<K extends string = string> {
   /** The email this phone signed in with: seen at sign-in, or kept by the app (`email`). */
   email: string | null;
   /** Signs out of this phone. Rejects when the phone could not forget the account. */
   signOut: () => Promise<void>;
+  /** Opens another tab, for a way there from this one ("See classes" with nothing booked). */
+  open: (key: K) => void;
 }
 
 export interface AppTab<K extends string> {
@@ -34,7 +36,7 @@ export interface AppTab<K extends string> {
   label: string;
   icon?: LucideIcon;
   /** The tab's screen: drawn inside the shell's scrolling, padded screen. */
-  render: (context: AppTabContext) => ReactNode;
+  render: (context: AppTabContext<K>) => ReactNode;
   /** True for a block that draws its own `Screen`: the shell then adds none around it. */
   ownScreen?: boolean;
 }
@@ -114,6 +116,29 @@ export function AppShell<K extends string>({
     return () => watch.remove();
   }, [signedIn, look]);
 
+  const open = useCallback(
+    (key: K) => {
+      setCurrent(key);
+      look();
+    },
+    [look],
+  );
+
+  // Android's back, on a tab's own first screen: to the first tab, and from there out of the app
+  // (the phone's own answer). A screen opened from another hears it first (`BackHeader`): the
+  // last to ask is the first told, so this asks once, before any of them.
+  const elsewhere = useRef(false);
+  elsewhere.current = Boolean(signedIn) && current !== first;
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    const back = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (!elsewhere.current) return false;
+      setCurrent(first);
+      return true;
+    });
+    return () => back.remove();
+  }, [first]);
+
   if (signedIn === null) {
     return (
       <Screen>
@@ -143,7 +168,7 @@ export function AppShell<K extends string>({
     );
   }
   const tab = tabs.find((t) => t.key === current) ?? tabs[0];
-  const drawn = tab.render({ email: email ?? kept ?? null, signOut });
+  const drawn = tab.render({ email: email ?? kept ?? null, signOut, open });
   return (
     <View style={styles.app}>
       {/* Keyed by tab: each tab starts at its top, with its own state. */}
@@ -158,10 +183,7 @@ export function AppShell<K extends string>({
         <TabBar
           tabs={tabs.map(({ key, label, icon }) => ({ key, label, ...(icon ? { icon } : {}) }))}
           current={tab.key}
-          onChange={(key) => {
-            setCurrent(key);
-            look();
-          }}
+          onChange={open}
           {...(inset === undefined ? {} : { inset })}
         />
       ) : null}
