@@ -938,6 +938,29 @@ describe("a board whose first steps wait for the same thing (test host)", () => 
     expect(cards(h)).toEqual([expect.objectContaining({ step: "stp_due", status: "open" })]);
   });
 
+  it("a card moved back by hand has no service behind it, so its texts name none", async () => {
+    const h = host(PAST);
+    await tell(h, "work.serviceDue");
+    await tell(h, "work.serviceBooked");
+    const [card] = cards(h);
+    await h.test.runTool("cardMove", { cardId: card?.id, stepId: "stp_due" });
+    const starts = h.followUps.filter((f) => f.operation === "start");
+    expect(starts).toHaveLength(2);
+    expect(starts[1]?.input).toMatchObject({ subject: null });
+  });
+
+  it("two steps that wait for the same things start a new person on the first", async () => {
+    const h = host({
+      ...PAST,
+      "pipelines.move": (PAST["pipelines.move"] ?? []).map((m) => ({
+        ...m,
+        signals: { items: ["work.serviceDue"] },
+      })),
+    });
+    await tell(h, "work.serviceDue");
+    expect(cards(h)).toEqual([expect.objectContaining({ step: "stp_done" })]);
+  });
+
   it("a booking alone puts nobody on the board", async () => {
     const h = host(PAST);
     await tell(h, "work.serviceBooked");

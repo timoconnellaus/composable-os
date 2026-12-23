@@ -258,6 +258,10 @@ describe("work a customer needs again (stage 104 step 18)", () => {
     await job(early, hotWater, ago(11));
     const old = await customer("Old", "yes");
     await job(old, hotWater, ago(20));
+    // In the Trash, and first in line: the others' services are noted all the same.
+    const gone = await customer("Gone", "yes");
+    await job(gone, hotWater, ago(12, 9));
+    await run("person.delete", { id: gone });
 
     await daily();
     for (const p of [again, inHand, early, old]) {
@@ -331,5 +335,20 @@ describe("work a customer needs again (stage 104 step 18)", () => {
     });
     // Linda's stays: only Fiona's work is booked.
     expect((await cardOf(linda))?.values.step).toBe(steps["Service due"]);
+
+    // Fiona's card put back by hand: no service is behind it, so no text names the booked one.
+    const back = await withEvents(
+      admin,
+      "x.pipelines.cardMove",
+      { cardId: before.cardId, stepId: steps["Service due"] },
+      { extensionHost: shippedHost },
+    );
+    await runWorkflows(() => dispatch(back.messages));
+    await runFollowUpsDue({ db, integrations }, at());
+    expect(handed).toHaveLength(2);
+    expect((await followUps(fiona)).at(-1)).toMatchObject({
+      status: "not_sent",
+      reason: "missing_detail",
+    });
   }, 120_000);
 });
