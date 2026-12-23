@@ -1,0 +1,8 @@
+{
+  "given": "2026-12-24 07:43",
+  "product": "tradies",
+  "wrong": "The list of parts below minimum only showed what was short. Stock couldn't be moved in from there.",
+  "lesson": "A list that shows a shortage lets you fix it from the list: move stock in from a place that has enough, using the transfers that already exist.",
+  "status": "open",
+  "where": "Given on trade/stock/only-the-parts-below-minimum.html. Being drawn in trade/stock; not built."
+}
