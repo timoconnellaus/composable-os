@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [stockkeeping](/packs/stockkeeping/screens/) |
 | Add it | `cos add stockkeeping-transfers` |
 | Files | `transfers.tsx`, `LICENSE` |
-| Depends on | [ui-alert-dialog](/reference/blocks/ui-alert-dialog/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-queue](/reference/blocks/ui-queue/) |
+| Depends on | [ui-alert](/reference/blocks/ui-alert/), [ui-alert-dialog](/reference/blocks/ui-alert-dialog/), [ui-button](/reference/blocks/ui-button/), [ui-checkbox](/reference/blocks/ui-checkbox/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-queue](/reference/blocks/ui-queue/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-stockkeeping` |
 
 ## Operations it calls

@@ -177456,7 +177456,7 @@
     },
     {
       "name": "x.stockkeeping.sendTransfer",
-      "description": "Marks a transfer sent: its parts come off the place they leave, one ledger row for each, and they are on their way until the transfer is received. Refused when the place no longer has them all (`not_enough`). Sent again, nothing changes. A person's act: an assistant's call waits for one. (Extension tool from Stock 0.1.0.)",
+      "description": "Marks a transfer sent: its parts come off the place they leave, one ledger row for each, and they are on their way until the transfer is received. Refused when the place no longer has them all (`not_enough`). Refused when sending now leaves that place below a part's minimum (`below_minimum`: the stock moved since it was asked for), unless it was asked for anyway or anyway is true here. Sent again, nothing changes. A person's act: an assistant's call waits for one. (Extension tool from Stock 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -177469,6 +177469,10 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "anyway": {
+            "type": "boolean",
+            "description": "Send it although it now leaves the place it comes from below a minimum"
           }
         },
         "required": [

@@ -537,6 +537,7 @@ Parts asked to go from one place to another. Made, sent, received and cancelled 
 | `from` | `relation` | From |   | to `stockkeeping.place`; read-only |   |
 | `to` | `relation` | To |   | to `stockkeeping.place`; read-only |   |
 | `state` | `select` | State |   | one of `asked`, `sent`, `cancelled` |   |
+| `asked` | `text` | Asked for |   | read-only | The parts and numbers its key was made for: the key asks for nothing else. |
 | `ready` | `boolean` | Ready |   | read-only | Its parts are all written: one not ready was left by a call that died. |
 | `parts` | `number` | Parts |   | min 0; read-only |   |
 | `items` | `number` | Items |   | min 0; read-only |   |
@@ -692,6 +693,7 @@ Where a sent transfer's parts ended up, once for a transfer: received where it w
 | `by` | `user` | By |   | read-only |   |
 | `byName` | `text` | By (name) |   | read-only |   |
 | `at` | `datetime` | When |   | read-only |   |
+| `token` | `text` | Made by call |   | read-only | The call making it: another call leaves it alone while it is new. |
 
 ### Relations
 

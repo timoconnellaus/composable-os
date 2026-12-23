@@ -740,7 +740,7 @@ Asks for parts to be moved from one stock place to another. Moves no stock: the 
 
 ### sendTransfer
 
-Marks a transfer sent: its parts come off the place they leave, one ledger row for each, and they are on their way until the transfer is received. Refused when the place no longer has them all (`not_enough`). Sent again, nothing changes. A person's act: an assistant's call waits for one.
+Marks a transfer sent: its parts come off the place they leave, one ledger row for each, and they are on their way until the transfer is received. Refused when the place no longer has them all (`not_enough`). Refused when sending now leaves that place below a part's minimum (`below_minimum`: the stock moved since it was asked for), unless it was asked for anyway or anyway is true here. Sent again, nothing changes. A person's act: an assistant's call waits for one.
 
 |  |  |
 | --- | --- |
@@ -754,6 +754,7 @@ Marks a transfer sent: its parts come off the place they leave, one ledger row f
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `transferId` | string | yes | min length 1, max length 64 |   |
+| `anyway` | boolean |   |   | Send it although it now leaves the place it comes from below a minimum |
 
 #### Output
 

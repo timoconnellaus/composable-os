@@ -20063,6 +20063,13 @@
         ],
         "type": "select"
       },
+      "asked": {
+        "description": "The parts and numbers its key was made for: the key asks for nothing else.",
+        "internal": true,
+        "label": "Asked for",
+        "readOnly": true,
+        "type": "text"
+      },
       "ready": {
         "description": "Its parts are all written: one not ready was left by a call that died.",
         "internal": true,
@@ -20354,6 +20361,13 @@
         "label": "When",
         "readOnly": true,
         "type": "datetime"
+      },
+      "token": {
+        "description": "The call making it: another call leaves it alone while it is new.",
+        "internal": true,
+        "label": "Made by call",
+        "readOnly": true,
+        "type": "text"
       }
     },
     "icon": "package-check",
