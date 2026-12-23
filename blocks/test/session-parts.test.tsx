@@ -15,6 +15,7 @@ describe("restShare", () => {
     expect(restShare(165, 150)).toBe(1);
     expect(restShare(-3, 150)).toBe(0);
     expect(restShare(10, 0)).toBe(0);
+    expect(restShare(Number.NaN, 150)).toBe(0);
   });
 });
 
