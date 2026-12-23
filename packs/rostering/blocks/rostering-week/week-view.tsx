@@ -1,8 +1,13 @@
 import { formatClock, formatDay } from "@composable-os/client";
+import {
+  type DayOffReason,
+  usuallyOffWords,
+  weekdayOf,
+} from "@composable-os/pack-rostering/client";
 import { t } from "@composable-os/pack-rostering/messages";
 import { PlusIcon } from "lucide-react";
-import { type ComponentProps, Fragment, type ReactNode } from "react";
-import { Alert, AlertDescription, AlertTitle } from "../ui-alert/alert.tsx";
+import { type ComponentProps, Fragment, type ReactNode, useId } from "react";
+import { Alert, AlertDescription } from "../ui-alert/alert.tsx";
 import { AtWidth } from "../ui-at-width/at-width.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
@@ -169,7 +174,8 @@ export interface RosterWeekViewProps {
   toggleGroupItems: RosterWeekViewToggleGroupItem[];
   crewWeeks2: RosterWeekViewCrewWeek2[];
   person: string;
-  weekday: string;
+  /** Why the person does not usually work that day. */
+  reason: DayOffReason;
   toggleGroupItems2: RosterWeekViewToggleGroupItem2[];
   crewWeeks3: RosterWeekViewCrewWeek3[];
   description: string;
@@ -249,7 +255,7 @@ export function RosterWeekView({
   toggleGroupItems,
   crewWeeks2,
   person,
-  weekday,
+  reason,
   toggleGroupItems2,
   crewWeeks3,
   description,
@@ -294,6 +300,7 @@ export function RosterWeekView({
   whereOptions,
   itemSheetOnOpenChange,
 }: RosterWeekViewProps) {
+  const warningId = useId();
   return (
     <div className="flex flex-col items-start">
       <>
@@ -808,7 +815,11 @@ export function RosterWeekView({
                             defaultValue={formatDay(day6, { weekday: "short", year: false })}
                             {...daySelect}
                           >
-                            <SelectTrigger className="h-9 self-stretch" size="default">
+                            <SelectTrigger
+                              aria-describedby={warningId}
+                              className="h-9 self-stretch"
+                              size="default"
+                            >
                               <SelectValue>
                                 {daySelect?.value === undefined
                                   ? formatDay(day6, { weekday: "short", year: false })
@@ -817,14 +828,9 @@ export function RosterWeekView({
                             </SelectTrigger>
                             <SelectContent>{dayOptions}</SelectContent>
                           </Select>
-                          <Alert variant="warning">
-                            <AlertTitle>
-                              {t("trade.roster.warning.usuallyAtTafe", { person, weekday })}
-                            </AlertTitle>
+                          <Alert id={warningId} variant="warning">
                             <AlertDescription>
-                              {t("trade.roster.warning.thisDayOnly", {
-                                day: formatDay(day7, { weekday: "short", year: false }),
-                              })}
+                              {usuallyOffWords(person, weekdayOf(day6), reason)}
                             </AlertDescription>
                           </Alert>
                         </>
@@ -958,7 +964,11 @@ export function RosterWeekView({
                             defaultValue={formatDay(day4, { weekday: "short", year: false })}
                             {...daySelect}
                           >
-                            <SelectTrigger className="h-11 self-stretch" size="touch">
+                            <SelectTrigger
+                              aria-describedby={warningId}
+                              className="h-11 self-stretch"
+                              size="touch"
+                            >
                               <SelectValue>
                                 {daySelect?.value === undefined
                                   ? formatDay(day4, { weekday: "short", year: false })
@@ -967,14 +977,9 @@ export function RosterWeekView({
                             </SelectTrigger>
                             <SelectContent>{dayOptions}</SelectContent>
                           </Select>
-                          <Alert variant="warning">
-                            <AlertTitle>
-                              {t("trade.roster.warning.usuallyAtTafe", { person, weekday })}
-                            </AlertTitle>
+                          <Alert id={warningId} variant="warning">
                             <AlertDescription>
-                              {t("trade.roster.warning.thisDayOnly", {
-                                day: formatDay(day6, { weekday: "short", year: false }),
-                              })}
+                              {usuallyOffWords(person, weekdayOf(day4), reason)}
                             </AlertDescription>
                           </Alert>
                         </>

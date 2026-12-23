@@ -579,9 +579,17 @@ export function ProgramPage({
   const publishedLayout = current
     ? ((published.data?.values.layout as Layout | undefined) ?? null)
     : null;
+  /** What a session is called: the day it runs, or its number. */
+  const placeName = (i: number) => edge.tab?.(i)?.long ?? t("gym.programs.sessionN", { n: i + 1 });
   const changes = current
     ? [
-        ...publishChanges(publishedLayout, layout, lookup.name, (id) => phaseOf(id)?.name ?? id),
+        ...publishChanges(
+          publishedLayout,
+          layout,
+          lookup.name,
+          (id) => phaseOf(id)?.name ?? id,
+          placeName,
+        ),
         ...(published.data ? (edge.changes ?? []) : []),
       ]
     : [];
@@ -662,7 +670,6 @@ export function ProgramPage({
     layout.weeks.length === 1 &&
     (layout.weeks[0]?.sessions ?? []).every((s) => s.blocks.length === 0);
   // A named session keeps its number, or its day (stage 101): `Session 1 · Chest and shoulders`.
-  const placeName = (i: number) => edge.tab?.(i)?.long ?? t("gym.programs.sessionN", { n: i + 1 });
   const sessionName = session?.name
     ? `${placeName(sessionIndex)} · ${session.name}`
     : placeName(sessionIndex);
@@ -1091,7 +1098,10 @@ export function ProgramPage({
                 renameSession(layout, i, name),
                 pill.name && name.trim()
                   ? changeWords.renamed(pill.name, name.trim())
-                  : t("gym.programs.builder.sessionNamed", { n: pill.number, name: name.trim() }),
+                  : t("gym.programs.builder.sessionNamed", {
+                      session: placeName(i),
+                      name: name.trim(),
+                    }),
               );
           }}
           onDragStart={(e) =>
@@ -1110,7 +1120,7 @@ export function ProgramPage({
               </DropdownMenuItem>
               <DropdownMenuItem
                 onSelect={() => {
-                  edit(duplicateSession(layout, i), changeWords.sessionAdded(pills.length + 1));
+                  edit(duplicateSession(layout, i), changeWords.added(placeName(pills.length)));
                   setPlace({ week, session: pills.length });
                 }}
               >
@@ -1147,8 +1157,8 @@ export function ProgramPage({
                 variant="destructive"
                 disabled={pills.length <= 1}
                 onSelect={() => {
-                  edit(removeSession(layout, i), changeWords.sessionRemoved(pill.number));
-                  setToast(t("gym.programs.builder.sessionDeleted", { n: pill.number }));
+                  edit(removeSession(layout, i), changeWords.removed(placeName(i)));
+                  setToast(t("gym.programs.builder.sessionDeleted", { session: placeName(i) }));
                   setPlace({
                     week,
                     session: Math.max(0, Math.min(sessionIndex, pills.length - 2)),
@@ -1168,7 +1178,7 @@ export function ProgramPage({
           className="shrink-0 rounded-full"
           aria-label={t("gym.programs.builder.addASession")}
           onClick={() => {
-            edit(addSession(layout), changeWords.sessionAdded(pills.length + 1));
+            edit(addSession(layout), changeWords.added(placeName(pills.length)));
             setPlace({ week, session: pills.length });
             addingTo.current = true;
           }}

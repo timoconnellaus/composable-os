@@ -1,5 +1,6 @@
 // What a form in a click-through does when it is filled in: a select opens and takes a choice, a
-// switch turns on, one of a set of choices is picked, and an item added to a quote or an invoice
+// switch turns on, one of a set of choices is picked, a number
+// goes up or down, and an item added to a quote or an invoice
 // changes its totals. dom.mjs marks the parts (data-wt-*); build.mjs puts this in a page that has any.
 (() => {
   const near = (el, sel) => (el instanceof Element ? el.closest(sel) : null);
@@ -107,6 +108,12 @@
     if (trigger) return select(trigger);
     const button = near(e.target, "[data-wt-add]");
     if (button) return add(button);
+    const step = near(e.target, "[data-wt-step]");
+    if (step) {
+      const n = step.parentElement.querySelector("[data-wt-count]");
+      n.textContent = String(Math.max(1, Number(n.textContent) + Number(step.dataset.wtStep)));
+      return;
+    }
     const row = near(e.target, "[data-wt-radio]");
     if (row) return pick(row);
     const sw = near(e.target, "[data-wt-switch]");

@@ -1,7 +1,6 @@
 import { formatMinor } from "@composable-os/client";
 import { t } from "@composable-os/pack-jobs/messages";
 import { Button } from "@composable-os/ui/components/button";
-import { Field, FieldDescription, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { Item, ItemContent, ItemDescription, ItemTitle } from "@composable-os/ui/components/item";
 import { ItemSheet } from "@composable-os/ui/components/item-sheet";
@@ -16,7 +15,8 @@ import {
 } from "@composable-os/ui/components/select";
 import { Textarea } from "@composable-os/ui/components/textarea";
 import { PlusIcon } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type FormEvent, type ReactNode, useId } from "react";
+import { Field, FieldDescription, FieldLabel, Form } from "../../../../blocks/ui-field/field";
 import { PersonName } from "../../../../packs/jobs/blocks/jobs-parts/person-name";
 
 export interface WorkOrderFromEmailViewWorkRow {
@@ -91,7 +91,8 @@ export interface WorkOrderFromEmailViewProps {
   pageCount: ComponentProps<typeof PageCount>["value"];
   queueGroups: WorkOrderFromEmailViewQueueGroup[];
   description: string;
-  addPress?: Partial<ComponentProps<typeof Button>>;
+  /** Add was pressed and nothing the form needs is missing. */
+  onAdd?: () => void;
   notAWorkOrderPress?: Partial<ComponentProps<typeof Button>>;
   title13: string;
   agency: string;
@@ -126,7 +127,7 @@ export function WorkOrderFromEmailView({
   pageCount,
   queueGroups,
   description,
-  addPress,
+  onAdd,
   notAWorkOrderPress,
   title13,
   agency,
@@ -155,6 +156,11 @@ export function WorkOrderFromEmailView({
   propertyOptions,
   itemSheetOnOpenChange,
 }: WorkOrderFromEmailViewProps) {
+  const formId = useId();
+  const add = (event: FormEvent) => {
+    event.preventDefault();
+    onAdd?.();
+  };
   return (
     <div className="flex flex-col items-start">
       <PageHeader
@@ -215,7 +221,8 @@ export function WorkOrderFromEmailView({
               className="h-9 self-stretch w-auto"
               variant="default"
               size="default"
-              {...addPress}
+              type="submit"
+              form={formId}
             >
               {t("trade.workOrders.form.add")}
             </Button>
@@ -231,14 +238,19 @@ export function WorkOrderFromEmailView({
         }
       >
         {
-          <div className="flex flex-col gap-3 self-stretch">
+          <Form id={formId} className="flex flex-col gap-3 self-stretch" noValidate onSubmit={add}>
             <Item className="h-17.75 self-stretch" variant="muted" size="sm">
               <ItemContent>
                 <ItemTitle>{title13}</ItemTitle>
                 <ItemDescription>{itemChildren}</ItemDescription>
               </ItemContent>
             </Item>
-            <Field className="self-stretch gap-1.5" orientation="vertical">
+            <Field
+              className="self-stretch gap-1.5"
+              orientation="vertical"
+              need="required"
+              missing={t("trade.form.agency.missing")}
+            >
               {
                 <>
                   <FieldLabel>{t("trade.workOrders.form.agency")}</FieldLabel>
@@ -254,7 +266,7 @@ export function WorkOrderFromEmailView({
               }
             </Field>
             <div className="flex gap-3 items-start self-stretch">
-              <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
+              <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical" need="optional">
                 {
                   <>
                     <FieldLabel>{t("trade.workOrders.form.propertyManager")}</FieldLabel>
@@ -269,7 +281,7 @@ export function WorkOrderFromEmailView({
                   </>
                 }
               </Field>
-              <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
+              <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical" need="optional">
                 {
                   <>
                     <FieldLabel>{t("trade.workOrders.form.agencyNumber")}</FieldLabel>
@@ -282,7 +294,12 @@ export function WorkOrderFromEmailView({
                 }
               </Field>
             </div>
-            <Field className="self-stretch gap-1.5" orientation="vertical">
+            <Field
+              className="self-stretch gap-1.5"
+              orientation="vertical"
+              need="required"
+              missing={t("trade.form.property.missing")}
+            >
               {
                 <>
                   <FieldLabel>{t("trade.workOrders.form.property")}</FieldLabel>
@@ -297,7 +314,12 @@ export function WorkOrderFromEmailView({
                 </>
               }
             </Field>
-            <Field className="self-stretch gap-1.5" orientation="vertical">
+            <Field
+              className="self-stretch gap-1.5"
+              orientation="vertical"
+              need="required"
+              missing={t("trade.form.whatIsWrong.missing")}
+            >
               {
                 <>
                   <FieldLabel>{t("trade.workOrders.form.whatIsWrong")}</FieldLabel>
@@ -314,7 +336,12 @@ export function WorkOrderFromEmailView({
               firstInput={{ defaultValue: tenantFirstName, ...tenantFirstInput }}
               lastInput={{ defaultValue: tenantLastName, ...tenantLastInput }}
             />
-            <Field className="self-stretch gap-1.5" orientation="vertical">
+            <Field
+              className="self-stretch gap-1.5"
+              orientation="vertical"
+              need="required"
+              missing={t("trade.form.mobile.missing")}
+            >
               <FieldLabel>{t("trade.workOrders.form.tenantMobile")}</FieldLabel>
               <Input
                 className="h-9 self-stretch"
@@ -322,7 +349,7 @@ export function WorkOrderFromEmailView({
                 {...tenantMobileInput}
               />
             </Field>
-            <Field className="self-stretch gap-1.5" orientation="vertical">
+            <Field className="self-stretch gap-1.5" orientation="vertical" need="optional">
               {
                 <>
                   <FieldLabel>{t("trade.workOrders.form.spendingLimit")}</FieldLabel>
@@ -337,7 +364,7 @@ export function WorkOrderFromEmailView({
                 </>
               }
             </Field>
-          </div>
+          </Form>
         }
       </ItemSheet>
     </div>

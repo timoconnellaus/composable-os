@@ -2,7 +2,6 @@ import { t } from "@composable-os/pack-jobs/messages";
 import { AtWidth } from "@composable-os/ui/components/at-width";
 import { Button } from "@composable-os/ui/components/button";
 import { EmptyState } from "@composable-os/ui/components/empty-state";
-import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { ItemSheet } from "@composable-os/ui/components/item-sheet";
 import { PageCount } from "@composable-os/ui/components/page-header";
@@ -17,7 +16,8 @@ import {
 import { Textarea } from "@composable-os/ui/components/textarea";
 import { Toggle } from "@composable-os/ui/components/toggle";
 import { PlusIcon } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type FormEvent, type ReactNode, useId } from "react";
+import { Field, FieldLabel, Form } from "../../../../blocks/ui-field/field";
 import { PersonName } from "../../../../packs/jobs/blocks/jobs-parts/person-name";
 
 export interface PropertiesViewWorkRow {
@@ -61,7 +61,8 @@ export interface PropertiesViewProps {
   openWorkOrdersPress?: Partial<ComponentProps<typeof Toggle>>;
   queueGroups: PropertiesViewQueueGroup[];
   buttonPress?: Partial<ComponentProps<typeof Button>>;
-  addPress?: Partial<ComponentProps<typeof Button>>;
+  /** Add was pressed and nothing the form needs is missing. */
+  onAdd?: () => void;
   cancelPress?: Partial<ComponentProps<typeof Button>>;
   address: string;
   addressInput?: Partial<ComponentProps<typeof Input>>;
@@ -94,7 +95,7 @@ export function PropertiesView({
   openWorkOrdersPress,
   queueGroups,
   buttonPress,
-  addPress,
+  onAdd,
   cancelPress,
   address,
   addressInput,
@@ -112,6 +113,11 @@ export function PropertiesView({
   selectTriggerChildren,
   itemSheetOnOpenChange,
 }: PropertiesViewProps) {
+  const formId = useId();
+  const add = (event: FormEvent) => {
+    event.preventDefault();
+    onAdd?.();
+  };
   return (
     <div className="flex flex-col items-start">
       <>
@@ -280,7 +286,8 @@ export function PropertiesView({
                   className="h-9 self-stretch w-auto"
                   variant="default"
                   size="default"
-                  {...addPress}
+                  type="submit"
+                  form={formId}
                 >
                   {t("trade.properties.form.add")}
                 </Button>
@@ -296,8 +303,18 @@ export function PropertiesView({
             }
           >
             {
-              <div className="flex flex-col gap-3 self-stretch">
-                <Field className="self-stretch gap-1.5" orientation="vertical">
+              <Form
+                id={formId}
+                className="flex flex-col gap-3 self-stretch"
+                noValidate
+                onSubmit={add}
+              >
+                <Field
+                  className="self-stretch gap-1.5"
+                  orientation="vertical"
+                  need="required"
+                  missing={t("trade.form.address.missing")}
+                >
                   {
                     <>
                       <FieldLabel>{t("trade.properties.form.address")}</FieldLabel>
@@ -309,7 +326,7 @@ export function PropertiesView({
                     </>
                   }
                 </Field>
-                <Field className="self-stretch gap-1.5" orientation="vertical">
+                <Field className="self-stretch gap-1.5" orientation="vertical" need="optional">
                   {
                     <>
                       <FieldLabel>{t("trade.properties.form.agency")}</FieldLabel>
@@ -334,7 +351,7 @@ export function PropertiesView({
                   firstInput={tenantFirstInput}
                   lastInput={tenantLastInput}
                 />
-                <Field className="self-stretch gap-1.5" orientation="vertical">
+                <Field className="self-stretch gap-1.5" orientation="vertical" need="optional">
                   {
                     <>
                       <FieldLabel>{t("trade.properties.form.tenantMobile")}</FieldLabel>
@@ -346,7 +363,7 @@ export function PropertiesView({
                     </>
                   }
                 </Field>
-                <Field className="self-stretch gap-1.5" orientation="vertical">
+                <Field className="self-stretch gap-1.5" orientation="vertical" need="optional">
                   {
                     <>
                       <FieldLabel>{t("trade.properties.form.gettingIn")}</FieldLabel>
@@ -358,7 +375,7 @@ export function PropertiesView({
                     </>
                   }
                 </Field>
-              </div>
+              </Form>
             }
           </ItemSheet>
         </AtWidth>

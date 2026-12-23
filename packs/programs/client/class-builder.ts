@@ -955,8 +955,6 @@ export const changeWords = {
   madeDifferent: (week: number) => t("gym.programs.weekMadeDifferent", { n: week + 1 }),
   weekAdded: () => t("gym.programs.aWeekAdded"),
   weekRemoved: (week: number) => t("gym.programs.weekNRemoved", { n: week + 1 }),
-  sessionAdded: (n: number) => t("gym.programs.sessionNAdded", { n }),
-  sessionRemoved: (n: number) => t("gym.programs.sessionNRemoved", { n }),
   /** A card's summary changed: `Compression lift 3 × 8 → 3 × 10`. */
   card: (name: string, before: Prescription, after: Prescription, inRounds = false) =>
     changeWords.value(name, cardSummary(before, inRounds).text, cardSummary(after, inRounds).text),
@@ -992,13 +990,15 @@ export interface PublishChange {
  * 58): weeks and phases, sessions added or taken out (once, as they are in every week), and in
  * each week's sessions the cards added, taken out, moved or changed, a changed card with its
  * summary before and after. Repeating weeks are compared as they run. `name` gives an exercise's
- * (or a progression's, `progression:<id>`) name and `phase` a phase's.
+ * (or a progression's, `progression:<id>`) name, `phase` a phase's, and `session` what a session's tab
+ * reads: the day the class runs it, or its number.
  */
 export function publishChanges(
   published: Layout | null,
   working: Layout,
   name: (id: string) => string,
   phase: (id: string) => string = (id) => id,
+  session: (index: number) => string = (n) => t("gym.programs.sessionN", { n: n + 1 }),
 ): PublishChange[] {
   const out: PublishChange[] = [];
   const before = published ?? { weeks: [] };
@@ -1029,14 +1029,14 @@ export function publishChanges(
       id: `session-${n}`,
       // A session is added or removed in every week.
       where: t("gym.programs.builder.everyWeek"),
-      what: changeWords.sessionRemoved(n + 1),
+      what: changeWords.removed(session(n)),
     });
   for (let n = sa; n < sb; n += 1)
     out.push({
       id: `session-${n}`,
       // A session is added or removed in every week.
       where: t("gym.programs.builder.everyWeek"),
-      what: changeWords.sessionAdded(n + 1),
+      what: changeWords.added(session(n)),
     });
   // Each week's sessions, as they run.
   const weeks = Math.min(before.weeks.length, working.weeks.length);
@@ -1056,7 +1056,7 @@ export function publishChanges(
     for (let s = 0; s < Math.min(runA.length, runB.length); s += 1) {
       const a = runA[s] as Session;
       const b = runB[s] as Session;
-      const where = `${week(w)} · ${t("gym.programs.sessionN", { n: s + 1 })}`;
+      const where = `${week(w)} · ${session(s)}`;
       if ((a.name ?? "") !== (b.name ?? ""))
         out.push({
           id: `w${w}s${s}-name`,

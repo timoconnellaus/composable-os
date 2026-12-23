@@ -40,6 +40,19 @@ const EXCEPTION = {
     Finishes: { hint: "Choose", options: ["11:00 am", "11:30 am", "12:00 pm"] },
   },
 };
+const PLACES = ["Warehouse", "Van 1", "Van 2", "Van 3"];
+const TRANSFER = {
+  selects: {
+    From: { hint: "Choose", options: PLACES },
+    To: { hint: "Choose", options: PLACES },
+    Part: { hint: "Choose", options: ["Copper tube 15 mm, 3 m", "Flexi hose 300 mm", "Pressure limiting valve 500 kPa"] },
+  },
+};
+// The crew app's New transfer as it is filled in, one part at a time.
+const SEND = { group: "Parts to send" };
+const COPPER = ["Copper tube 15 mm, 3 m", "Copper tube 20 mm, 3 m"];
+const ASK = { group: "Parts to ask for" };
+const WAREHOUSE_PARTS = [["Cistern inlet valve", 18], ["Flexi hose 300 mm", 30], ["Mini cistern cock 15 mm", 40]];
 const pickFrom = (label, choice, pause = 900) => [
   { click: `css:[aria-label="${label}"][data-wt-select]`, pause: 900 },
   { click: `css:[data-wt-option="${choice}"]`, pause },
@@ -793,7 +806,7 @@ export const flows = [
       { id: "transfers", name: "Transfers", src: "transfers/transfers-no-load-list-open", links: [["Dale Nguyen and Liam Kelly", "loadlist"], ["New transfer", "newtransfer"], ["Stocktakes", "stocktakes"]] },
       { id: "loadlist", name: "A van's load list", src: "transfers/transfers", links: [["Send Van 2's load list to Pat Marsh", "loadsent"], ["New transfer", "newtransfer"]] },
       { id: "loadsent", name: "Load list sent, with undo", src: "transfers/load-list-sent-with-undo", links: [["Undo", "loadlist"], ["Stocktakes", "stocktakes"]] },
-      { id: "newtransfer", name: "New transfer", src: "transfers/new-transfer", links: [["Ask for transfer", "toomany"], ["Cancel", "transfers"], ["Close", "transfers"]] },
+      { id: "newtransfer", name: "New transfer", src: "transfers/new-transfer", dom: [[d.toFillIn, TRANSFER], d.transferToFillIn], links: [["Ask for transfer", "toomany"], ["Cancel", "transfers"], ["Close", "transfers"]] },
       { id: "toomany", name: "Refused: the van does not have that many", src: "transfers/refused-the-van-does-not-have-that-many", links: [["Cancel", "transfers"], ["Close", "transfers"]] },
       { id: "stocktakes", name: "Stocktakes", src: "stocktakes/stocktakes-nothing-open", links: [["Van 3 · 1 short", "difference"], ["New stocktake", "newstocktake"]] },
       { id: "difference", name: "A stocktake difference to check", src: "stocktakes/stocktakes", links: [["Write off 1 Copper tube 15 mm, 3 m", "writtenoff"], ["Add this part to a job", "addtojob"]] },
@@ -824,7 +837,15 @@ export const flows = [
         name: "Ask for more than a van has",
         description: "A new transfer from Van 3 to Van 2 is refused because Van 3 has only one.",
         start: "transfers",
-        steps: [{ wait: 800 }, { go: "New transfer", pause: 4500 }, { go: "Ask for transfer", pause: 4500 }],
+        steps: [
+          { wait: 800 },
+          { go: "New transfer", pause: 1500 },
+          ...pickFrom("From", "Van 3"),
+          ...pickFrom("To", "Van 2"),
+          ...pickFrom("Part", "Pressure limiting valve 500 kPa", 1500),
+          { type: "2", into: 'css:[data-wt-in="How many"]', pause: 1500 },
+          { go: "Ask for transfer", pause: 4500 },
+        ],
       },
       {
         name: "Check a stocktake difference",
@@ -841,16 +862,34 @@ export const flows = [
     screens: [
       { id: "van", name: "Van stock", src: "crew-app-van-stock/van-stock", links: [["PVC trap 50 mm", "part"]] },
       { id: "part", name: "A part, opened", src: "crew-app-van-stock/a-part-opened", links: [["Receive 2 from the Warehouse", "transfers"]] },
-      { id: "transfers", name: "Transfers", src: "crew-app-transfer/transfers", links: [["3 parts, 7 items", "toreceive"], ["New transfer", "new"]] },
+      { id: "transfers", name: "Transfers", src: "crew-app-transfer/transfers", links: [["3 parts, 7 items", "toreceive"], ["New transfer", "new0"]] },
       { id: "toreceive", name: "A transfer to receive", src: "crew-app-transfer/a-transfer-to-receive", links: [["Flexi hose 300 mm", "arrived"], ["Receive all 3 parts", "received"]] },
       { id: "arrived", name: "Set how many arrived", src: "crew-app-transfer/set-how-many-arrived", links: [["Save 2 arrived, 1 short", "short"]] },
       { id: "short", name: "One part came short", src: "crew-app-transfer/one-part-came-short", links: [["Receive transfer, 1 short", "received"]] },
-      { id: "received", name: "Transfer received, with undo", src: "crew-app-transfer/transfer-received-with-undo", links: [["New transfer", "new"]] },
+      { id: "received", name: "Transfer received, with undo", src: "crew-app-transfer/transfer-received-with-undo", links: [["New transfer", "new0"]] },
+      { id: "new0", name: "New transfer, empty", src: "crew-app-transfer/new-transfer", dom: [[d.transferSoFar, { ...SEND, choose: "To", parts: [], button: ["Send 2 parts to Van 3", "Send parts"] }]], links: [["Choose", "where"]] },
+      { id: "where", name: "Choose where it goes", src: "crew-app-transfer/choose-where-it-goes", dom: [[d.transferSoFar, { ...SEND, choose: "To", parts: [], button: ["Send 2 parts to Van 3", "Send parts"] }]], links: [["Van 3", "new1"]] },
+      { id: "new1", name: "New transfer to Van 3, no parts yet", src: "crew-app-transfer/new-transfer", dom: [[d.transferSoFar, { ...SEND, parts: [], button: ["Send 2 parts to Van 3", "Send parts to Van 3"] }]], links: [["Add a part", "add0"], ["Priya Shah", "where"]] },
+      // The list stays open while parts are added; going back shows them all on the transfer.
+      ...[0, 1, 2].map((n) => ({
+        id: `add${n}`,
+        name: ["Add parts", "One part added, the list still open", "Two parts added"][n],
+        src: "crew-app-use-a-part/add-a-part",
+        dom: [[d.partForTransfer, { from: "Van 1", added: COPPER.slice(0, n), say: "1 to send" }]],
+        links: n < 2 ? [[`css:[data-wt-pick="${COPPER[n]}"]`, `add${n + 1}`]] : [["New transfer", "new"]],
+      })),
       { id: "new", name: "New transfer to another van", src: "crew-app-transfer/new-transfer", links: [["Send 2 parts to Van 3", "sent"], ["Priya Shah", "where"]] },
-      { id: "where", name: "Choose where it goes", src: "crew-app-transfer/choose-where-it-goes", links: [["Van 2", "new"]] },
       { id: "sent", name: "Transfer sent, with undo", src: "crew-app-transfer/transfer-sent-with-undo", links: [["2 parts, 2 items", "sentopen"]] },
       { id: "sentopen", name: "A sent transfer, not received yet", src: "crew-app-transfer/a-sent-transfer-not-received-yet", links: [["Cancel transfer", "transfers"]] },
-      { id: "ask", name: "Ask the Warehouse for parts", src: "crew-app-transfer/ask-the-warehouse-for-parts", links: [["Ask the Warehouse for 3 parts", "transfers"]] },
+      { id: "ask0", name: "Ask the Warehouse, no parts yet", src: "crew-app-transfer/ask-the-warehouse-for-parts", dom: [[d.transferSoFar, { ...ASK, parts: [], button: ["for 3 parts", "for parts"] }]], links: [["Add a part", "askadd0"]] },
+      ...[0, 1, 2, 3].map((n) => ({
+        id: `askadd${n}`,
+        name: ["Add parts from the Warehouse", "One part added, the list still open", "Two parts added, the list still open", "Three parts added"][n],
+        src: "crew-app-use-a-part/add-a-part",
+        dom: [[d.partForTransfer, { from: "the Warehouse", parts: WAREHOUSE_PARTS, added: WAREHOUSE_PARTS.slice(0, n).map(([words]) => words), say: "1 to ask for" }]],
+        links: n < 3 ? [[`css:[data-wt-pick="${WAREHOUSE_PARTS[n][0]}"]`, `askadd${n + 1}`]] : [["New transfer", "ask"]],
+      })),
+      { id: "ask", name: "Ask the Warehouse for parts", src: "crew-app-transfer/ask-the-warehouse-for-parts", dom: [[d.transferSoFar, { ...ASK, parts: WAREHOUSE_PARTS.map(([words]) => [words, 1]), button: ["for 3 parts", "for 3 parts"] }]], links: [["Ask the Warehouse for 3 parts", "transfers"]] },
       { id: "toomany", name: "More than the van has", src: "crew-app-transfer/more-than-the-van-has", links: [] },
       { id: "search", name: "Search finds a part only in another place", src: "crew-app-van-stock/search-finds-a-part-only-in-another-place", links: [] },
       { id: "nosignal", name: "Van stock with no signal", src: "crew-app-van-stock/no-signal", links: [] },
@@ -875,14 +914,31 @@ export const flows = [
         description: "Sam sends two lengths of copper tube from Van 1 to Priya's van.",
         size: "phone",
         start: "transfers",
-        steps: [{ wait: 1500 }, { go: "New transfer", pause: 4500 }, { go: "Send 2 parts to Van 3", pause: 4000 }],
+        steps: [
+          { wait: 1500 },
+          { go: "New transfer", pause: 2500 },
+          { go: "Choose", pause: 2000 },
+          { go: "Van 3", pause: 1500 },
+          { go: "Add a part", pause: 2000 },
+          ...COPPER.map((words) => ({ go: `css:[data-wt-pick="${words}"]`, pause: 1500 })),
+          { go: "New transfer", pause: 3000 },
+          { go: "Send 2 parts to Van 3", pause: 4000 },
+        ],
       },
       {
         name: "Ask the warehouse for parts",
         description: "Sam asks the warehouse for three parts from his phone.",
         size: "phone",
-        start: "ask",
-        steps: [{ wait: 5500 }, { go: "Ask the Warehouse for 3 parts", pause: 3000 }],
+        start: "ask0",
+        steps: [
+          { wait: 2500 },
+          { go: "Add a part", pause: 1800 },
+          ...WAREHOUSE_PARTS.map(([words]) => ({ go: `css:[data-wt-pick="${words}"]`, pause: 1300 })),
+          { go: "New transfer", pause: 1500 },
+          ...[0, 1, 1, 2].map((n) => ({ click: `css:[data-wt-step="1"][data-wt-part="${WAREHOUSE_PARTS[n][0]}"]`, pause: 800 })),
+          { wait: 1500 },
+          { go: "Ask the Warehouse for 3 parts", pause: 3000 },
+        ],
       },
     ],
   },

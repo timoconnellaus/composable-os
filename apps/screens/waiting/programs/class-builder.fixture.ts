@@ -507,8 +507,8 @@ export const fixture = {
   sessionMenu: state(base, { place: { week: 0, session: 1 }, pillMenu: 1 }),
   /** Frame 431919: session 3 deleted, its bar with Undo. */
   sessionDeleted: state(sessionsOf([pressDay(), balanceDay()]), {
-    undo: "Session 3 removed",
-    toast: "Session 3 deleted",
+    undo: "Friday removed",
+    toast: "Friday deleted",
   }),
   /** Frame 433193: the saved warm-up, folded. */
   warmupFolded: state(withWarmup),

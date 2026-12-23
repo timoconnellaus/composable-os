@@ -327,6 +327,20 @@ describe("undo and Publish's list", () => {
       ["Week 2", "Made different from its phase's first week"],
       ["Week 2 · Session 1 · B1", "Hollow hold 8 → 10"],
     ]);
+    // A class's sessions are called by the days it runs.
+    const days = ["Monday", "Wednesday"];
+    const byDay = publishChanges(
+      published,
+      working,
+      (id) => names[id] ?? id,
+      undefined,
+      (i) => days[i] ?? "",
+    );
+    expect(byDay.map((c) => [c.where, c.what])).toEqual([
+      ["Every week", "Wednesday added"],
+      ["Week 2", "Made different from its phase's first week"],
+      ["Week 2 · Monday · B1", "Hollow hold 8 → 10"],
+    ]);
     expect(publishChanges(published, published, (id) => id)).toEqual([]);
   });
 });

@@ -88,7 +88,12 @@ export function helpers(pages) {
   H.menu = (words) => {
     for (const b of document.querySelectorAll("[data-slot=sidebar-menu-button]")) b.dataset.active = String(norm(b.textContent) === words);
   };
-  H.field = (label, root = document.body) => H.up(H.el(label, root), (x) => x.dataset.slot === "field");
+  // A label's own words, without the "(optional)" a form draws after them.
+  H.label = (l) => norm(l.firstChild?.nodeValue || l.textContent);
+  H.field = (label, root = document.body) => {
+    const l = [...root.querySelectorAll("[data-slot=field-label]")].find((x) => H.label(x) === norm(label));
+    return H.up(l ?? H.el(label, root), (x) => x.dataset.slot === "field");
+  };
   H.value = (label, value, root) => {
     const f = H.field(label, root);
     const input = f.querySelector("input");
@@ -130,7 +135,7 @@ export function toFillIn(spec) {
     const input = field.querySelector("input,textarea");
     if (!input) continue;
     input.setAttribute("autocomplete", "off");
-    input.dataset.wtIn = H.norm(field.querySelector("[data-slot=field-label]").textContent);
+    input.dataset.wtIn = H.label(field.querySelector("[data-slot=field-label]"));
     if (input.tagName === "TEXTAREA") input.textContent = "";
     else input.setAttribute("value", "");
   }
@@ -161,6 +166,103 @@ export function toFillIn(spec) {
   }
 }
 
+// The office's New transfer, empty: who is with a van and what it holds wait for the choice they
+// come from.
+export function transferToFillIn() {
+  const sheet = document.querySelector("[data-slot=item-sheet]");
+  for (const label of ["From", "To", "Part", "How many"])
+    for (const e of H.field(label, sheet).querySelectorAll("[data-slot=field-description]")) {
+      e.dataset.wtAfter = label === "How many" ? "Part" : label;
+      e.hidden = true;
+    }
+}
+
+// The crew app's New transfer part way through: the place not chosen yet, and only some of the parts.
+//   spec.group: the words over the parts. spec.choose: the place still to choose ("To").
+//   spec.parts: [[name, how many]], the parts added so far. spec.button: [its words, the words now]
+export function transferSoFar(spec) {
+  const name = (words) => H.norm(words);
+  if (spec.choose) {
+    const row = H.up(H.el(spec.choose), (x) => x.tagName === "BUTTON");
+    const [, place, person] = [...row.querySelectorAll("[dir=auto]")];
+    place.textContent = "Choose";
+    person.remove();
+    // Nothing is ticked in the list of places while nothing is chosen.
+    for (const b of document.querySelectorAll('[aria-selected="true"], [aria-checked="true"]')) b.querySelector("svg")?.remove();
+  }
+  const heading = H.el(spec.group).parentElement;
+  const count = heading.children[1];
+  const rows = [...document.querySelectorAll('[aria-label^="Increase"]')].map((b) => {
+    const steps = b.parentElement;
+    const row = H.up(steps, (x) => x.parentElement.parentElement?.style.alignSelf === "stretch" && x.parentElement.className.includes("r-overflow-"));
+    return { row, steps };
+  });
+  const card = rows[0].row.parentElement;
+  let left = 0;
+  for (const { row, steps } of rows) {
+    const part = spec.parts.find(([words]) => name(row.textContent).startsWith(name(words)));
+    if (!part) {
+      row.remove();
+      continue;
+    }
+    left++;
+    const n = steps.querySelector("[role=slider] [dir=auto]");
+    n.textContent = String(part[1]);
+    n.dataset.wtCount = "";
+    steps.firstElementChild.dataset.wtStep = "-1";
+    steps.lastElementChild.dataset.wtStep = "1";
+    steps.lastElementChild.dataset.wtPart = part[0];
+  }
+  if (left !== spec.parts.length) throw new Error("a part is not on the page");
+  count.textContent = String(left);
+  if (!left) {
+    count.remove();
+    card.parentElement.remove();
+  }
+  H.put(...spec.button);
+}
+
+// The crew app's Add a part, opened from New transfer: the parts of the place they come from.
+//   spec.from: "Van 1". spec.parts: [[name, how many it has]], when not Van 1's own.
+//   spec.added: the parts tapped so far. spec.say: what each of them says ("1 to send").
+export function partForTransfer(spec) {
+  H.put("Parts used", "New transfer");
+  H.put("Replace toilet inlet valve · from Van 1", `From ${spec.from}`);
+  const section = (words) => H.up(H.el(words), (x) => x.style.alignSelf === "stretch");
+  // What was used on jobs has no place on a transfer.
+  // A second line for a part that has none, copied from one counted in lengths.
+  const spare = H.all("Lengths")[0].cloneNode(true);
+  const recent = section("Recently used from Van 1");
+  const usual = recent.nextElementSibling;
+  const all = section("All parts in Van 1");
+  if (spec.parts) {
+    const from = document.createElement("div");
+    from.innerHTML = usual.outerHTML + all.nextElementSibling.outerHTML;
+    const rows = [...from.children].flatMap((s) => [...s.firstElementChild.children]);
+    const card = all.nextElementSibling.firstElementChild;
+    card.replaceChildren(...spec.parts.map(([words, n]) => {
+      const row = rows.find((r) => H.norm(r.textContent).startsWith(words));
+      if (!row) throw new Error(`no part "${words}"`);
+      const last = [...row.querySelectorAll("[dir=auto]")].at(-1);
+      last.textContent = String(n);
+      return row;
+    }));
+    H.put("All parts in Van 1", `Parts in ${spec.from}`);
+  }
+  recent.remove();
+  usual.remove();
+  const card = all.nextElementSibling.firstElementChild;
+  for (const row of card.children) {
+    const [name, line] = [...row.querySelectorAll("[dir=auto]")];
+    row.dataset.wtPick = H.norm(name.textContent);
+    if (!spec.added.includes(row.dataset.wtPick)) continue;
+    const has = line && !/^\d+$/.test(H.norm(line.textContent));
+    const note = has ? line : spare.cloneNode(true);
+    note.textContent = has ? `${H.norm(line.textContent)} · ${spec.say}` : spec.say;
+    if (!has) name.after(note);
+  }
+}
+
 // An exception not filled in yet: what the page says about Pat's Friday waits for the choice it
 // comes from (forms.js, data-wt-after).
 export function exceptionToFillIn() {
@@ -180,7 +282,7 @@ export function exceptionToFillIn() {
 }
 
 // A quote or an invoice starts with no items: each one is added from the list and the sums follow.
-//   spec: { list: how many lines are items, deposit?: per cent, paid?: dollars, limit?: dollars,
+//   spec: { deposit?: per cent, paid?: dollars, limit?: dollars,
 //           sums: [[words now on the page, which sum, how it is said?, nth?]], when?: [[words, "over" | "notover" | "some" | "none", up?]],
 //           leaveOut?: [the words on a button to leave out] }
 export function itemsToAdd(spec) {
@@ -312,7 +414,6 @@ export function customerJobs() {
   for (const c of document.querySelectorAll("[data-slot=page-count]")) c.textContent = "9";
 }
 
-// New customer job: who, where, the work, and how it is priced.
 // The list before Hui Min Tan's job is added.
 export function beforeHuiMin() {
   const row = H.row("Sewer backing up in the back yard");
@@ -997,7 +1098,7 @@ export const FORMS = {
     Cover: "Add who covers",
     Suburb: "Add suburb",
   },
-  active: ["job-report/no-photo-of-the-finished-work"],
+  active: ["job-report/no-photo-of-the-finished-work", "transfers/refused-the-van-does-not-have-that-many"],
   // A property can be the owner's own home, so nobody on it has to be named.
   pages: {
     "properties/new-property": { optionalPeople: ["Landlord", "Tenant"], need: { Agency: "optional", "Tenant's mobile": "optional" } },

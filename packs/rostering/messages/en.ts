@@ -31,8 +31,6 @@ export const WORDS: Record<string, string> = {
   "trade.roster.shift.visitsBooked": "Visits booked",
   "trade.roster.toast.shiftAdded": "Shift added for {name}",
   "trade.roster.toast.whenTold": "{when}. {person} is told.",
-  "trade.roster.warning.thisDayOnly": "This changes {day} only.",
-  "trade.roster.warning.usuallyAtTafe": "{person} is usually at TAFE on {weekday}s",
   "trade.roster.week.next": "Next week",
   "trade.roster.week.previous": "Previous week",
   "trade.roster.week.titlePhone": "Week of {weekStart}",
