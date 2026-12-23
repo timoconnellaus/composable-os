@@ -287,4 +287,20 @@ describe("the times a visit can move to", () => {
     const clear = await move(at(DAY1, "11:00"), true);
     expect(clear.warnings).toEqual([]);
   });
+  it("a moved visit keeps who moved it and from when; a tradie cannot move one", async () => {
+    // The visit was last left at 11:00 by the office.
+    await run("x.jobs.moveVisit", { visitId, starts: at(DAY1, "13:00") }, admin);
+    const visit = await run<{ values: Record<string, unknown> }>(
+      "record.get",
+      { object: "jobs.visit", id: visitId },
+      admin,
+    );
+    expect(visit.values).toMatchObject({ movedVia: "office", movedBy: admin.id });
+    expect(new Date(String(visit.values.movedFromStarts)).toISOString()).toBe(at(DAY1, "11:00"));
+    expect(new Date(String(visit.values.movedAt)).getTime()).toBeGreaterThan(Date.now() - 60_000);
+    // Moving is the office's: the crew's role holds no permission for it.
+    expect(
+      await refused(run("x.jobs.moveVisit", { visitId, starts: at(DAY1, "15:00") }, sam)),
+    ).toBe("forbidden");
+  });
 });
