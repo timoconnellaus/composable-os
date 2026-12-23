@@ -79,6 +79,7 @@ export function VisitScreen({
   maps,
   parts,
   photos,
+  photosKept: photosMemory,
   onBack,
   onChanged,
 }: {
@@ -93,6 +94,8 @@ export function VisitScreen({
   parts?: PartsOnAVisit | undefined;
   /** Given, the visit shows its photos, and adds one when the app has a camera. */
   photos?: PhotosOnAVisit | undefined;
+  /** The day's memory of this visit's pictures on their way. */
+  photosKept?: { current: unknown } | undefined;
   onBack: () => void;
   /** After a mark is saved: the day reads its visits again. */
   onChanged: () => unknown;
@@ -111,8 +114,9 @@ export function VisitScreen({
   const [asking, setAsking] = useState(false);
   const [onParts, setOnParts] = useState(false);
   const [onPhotos, setOnPhotos] = useState(false);
-  // Pictures on their way to this visit, kept while the visit is open.
-  const photosKept = useRef<unknown>(null);
+  // Pictures on their way to this visit: the day's when it gives one, so leaving the visit keeps them.
+  const own = useRef<unknown>(null);
+  const photosKept = photosMemory ?? own;
 
   const act = async (run: () => Promise<unknown>, refuse = setRefusal) => {
     if (running.current) return false;
@@ -273,6 +277,7 @@ export function VisitScreen({
           photos={photos}
           jobId={visit.job.id}
           visitId={visit.id}
+          kept={photosKept}
           onPress={() => setOnPhotos(true)}
         />
       ) : null}

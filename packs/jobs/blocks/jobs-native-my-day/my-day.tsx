@@ -7,7 +7,7 @@
 // finished, parts used and photos (stage 104).
 import { dateIn, formatClock, formatDay, viewerTimeZone } from "@composable-os/client";
 import { type JobsHooks, myDayOf } from "@composable-os/pack-jobs/client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
 import { List } from "../native-base/list.tsx";
@@ -43,6 +43,16 @@ export function MyDayScreen({
 }) {
   const visits = jobs.useMyVisits(1);
   const [openId, setOpenId] = useState<string | null>(null);
+  // Each visit's pictures on their way, kept while the day is open.
+  const photosKept = useRef(new Map<string, { current: unknown }>());
+  const keptFor = (visitId: string) => {
+    let holder = photosKept.current.get(visitId);
+    if (!holder) {
+      holder = { current: null };
+      photosKept.current.set(visitId, holder);
+    }
+    return holder;
+  };
   if (visits.isPending) return <Text tone="muted">Loading your day…</Text>;
   // A read that fails while the day is on screen leaves it there: only a day never read says so.
   if (!visits.data) {
@@ -69,6 +79,7 @@ export function MyDayScreen({
         maps={maps}
         parts={parts}
         photos={photos}
+        photosKept={keptFor(open.id)}
         onBack={() => setOpenId(null)}
         onChanged={() => visits.refetch?.()}
       />

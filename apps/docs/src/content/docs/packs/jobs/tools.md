@@ -832,6 +832,7 @@ Adds a photo to a visit: a picture you have just uploaded (its file id), kept on
 | --- | --- | --- | --- | --- |
 | `visitId` | string | yes | min length 1, max length 64 |   |
 | `fileId` | string | yes | min length 5, max length 64 | The upload's id, from the upload route |
+| `takenAt` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` | When the picture was taken, if the phone knows; within the last 30 days |
 | `requestId` | string |   | min length 8, max length 64 | A key the caller makes once per action and sends again on a retry (a phone with poor signal): the same request finds what the first made instead of making it twice |
 
 #### Output

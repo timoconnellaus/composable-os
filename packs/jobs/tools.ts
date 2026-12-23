@@ -2748,6 +2748,10 @@ export const removeMaterial = defineTool({
   },
 });
 
+/** The most photos kept on one visit. */
+const PHOTOS_A_VISIT = 100;
+const PHOTO_TAKEN_WITHIN_MS = 30 * 24 * 60 * 60 * 1000;
+
 export const addPhoto = defineTool({
   description:
     "Adds a photo to a visit: a picture you have just uploaded (its file id), kept on the " +
@@ -2756,6 +2760,11 @@ export const addPhoto = defineTool({
   input: z.object({
     visitId: id,
     fileId: z.string().trim().min(5).max(64).describe("The upload's id, from the upload route"),
+    takenAt: z
+      .string()
+      .datetime({ offset: true })
+      .optional()
+      .describe("When the picture was taken, if the phone knows; within the last 30 days"),
     requestId,
   }),
   output: z.object({ photoId: z.string(), existing: z.boolean() }),
@@ -2770,6 +2779,23 @@ export const addPhoto = defineTool({
     const key = input.requestId ? `photo:${visit.id}:${input.requestId}` : null;
     const found = key ? await byKey(ctx, PHOTO, key) : null;
     if (found) return { photoId: found.id, existing: true };
+    const held = await ctx.ops.call<{ items: HostRecord[] }>("record.list", {
+      object: PHOTO,
+      filter: {
+        and: [
+          { field: "visit", op: "eq", value: visit.id },
+          { field: "state", op: "eq", value: "kept" },
+        ],
+      },
+      limit: PHOTOS_A_VISIT,
+    });
+    if (held.items.length >= PHOTOS_A_VISIT) {
+      throw new OpsCallError("conflict", `A visit holds at most ${PHOTOS_A_VISIT} photos`);
+    }
+    // The phone's time for a picture sent late, when it is a time this could have been taken.
+    const now = Date.now();
+    const said = input.takenAt ? Date.parse(input.takenAt) : Number.NaN;
+    const takenAt = said <= now && said > now - PHOTO_TAKEN_WITHIN_MS ? said : now;
     try {
       const made = await ctx.ops.call<HostRecord>("record.create", {
         object: PHOTO,
@@ -2780,14 +2806,15 @@ export const addPhoto = defineTool({
           picture: input.fileId,
           takenBy: caller.userId,
           takenByName: caller.name,
-          takenAt: new Date().toISOString(),
+          takenAt: new Date(takenAt).toISOString(),
           state: "kept",
           ...(key ? { requestKey: key } : {}),
         },
       });
       return { photoId: made.id, existing: false };
     } catch (error) {
-      if (key && isConflict(error)) {
+      // The same request landing twice at once: the other made it, with the key or the file.
+      if (key) {
         const again = await byKey(ctx, PHOTO, key);
         if (again) return { photoId: again.id, existing: true };
       }

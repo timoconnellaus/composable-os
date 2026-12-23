@@ -796,6 +796,26 @@ describe("photos on a visit", () => {
     expect(job.morePhotos).toBe(false);
   });
 
+  it("addPhoto keeps the phone's time for a picture sent late, and its own for a time that cannot be", async () => {
+    const { host } = hostWith(rows());
+    const hourAgo = new Date(Date.now() - 3_600_000).toISOString();
+    const late = await host.runTool<{ photoId: string }>(
+      "addPhoto",
+      { visitId: "vis_1", fileId: host.upload({ by: "usr_crew" }), takenAt: hourAgo },
+      { caller: CREW },
+    );
+    expect(rowOf(host, PHOTO, late.photoId).takenAt).toBe(hourAgo);
+    const ahead = new Date(Date.now() + 86_400_000).toISOString();
+    const odd = await host.runTool<{ photoId: string }>(
+      "addPhoto",
+      { visitId: "vis_1", fileId: host.upload({ by: "usr_crew" }), takenAt: ahead },
+      { caller: CREW },
+    );
+    expect(Date.parse(String(rowOf(host, PHOTO, odd.photoId).takenAt))).toBeLessThanOrEqual(
+      Date.now(),
+    );
+  });
+
   it("addPhoto refuses a picture someone else uploaded", async () => {
     const { host } = hostWith(rows());
     const theirs = host.upload({ by: "usr_other" });
