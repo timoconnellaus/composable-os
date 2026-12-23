@@ -33,7 +33,7 @@ owner agrees; `CONTEXT.md` and `docs/architecture.md` change then too.
 2. Once agreed: the status line here becomes "spec agreed", ADR 1470 is written, and `CONTEXT.md`
    gets **Message blank** and **Prepared message** (and Saved reply's and Journey's entries name
    them). `docs/architecture.md` gets the two declarations.
-3. The frames are drawn in FigCraft and agreed, then step 1 is built.
+3. Step 1 is built from the agreed mockups (ADR 1770).
 
 ## Goal
 
@@ -306,8 +306,8 @@ Screens follow [`docs/ui-rules.md`](../ui-rules.md) and
 [`docs/screen-standards.md`](../screen-standards.md). The mockups are drawn in the Tradies theme
 at 1280 and 390 (each has a `-phone` file), light, on the shell and stylesheets of the Jobs
 settings mockup (`.kim/mockups/trade/jobs-settings/`), by `draw.cjs` beside them. They are mockups
-for the owner's interview: the FigCraft frames are drawn and agreed after it
-([`design/README.md`](../../design/README.md)), and nothing is built before that.
+for the owner's interview: the screens are built from them once he has agreed them (ADR 1770), and
+nothing is built before that.
 
 | Mockup | Screen kind | What it shows |
 | --- | --- | --- |

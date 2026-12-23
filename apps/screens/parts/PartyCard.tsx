@@ -1,4 +1,4 @@
-// The parts checks' preview of PartyCard (design/tools/parts-styles.mjs, parts-pictures.mjs): the part
+// The parts check's preview of PartyCard (design/tools/parts-a11y.mjs): the part
 // with what its design's variant holds.
 import { Button } from "../../../packages/ui/src/components/button.tsx";
 import { PartyCard } from "../../../packages/ui/src/components/party-card.tsx";
