@@ -754,10 +754,7 @@ Something quoted, added, used or owed on a job: an estimate line, a variation's 
         ]
       },
       {
-        "from": [
-          "draft",
-          "approved"
-        ],
+        "from": "draft",
         "to": "void",
         "by": [
           "host"
@@ -766,6 +763,18 @@ Something quoted, added, used or owed on a job: an estimate line, a variation's 
           "voidLine",
           "editLine",
           "removeMaterial"
+        ],
+        "final": true
+      },
+      {
+        "from": "approved",
+        "to": "void",
+        "by": [
+          "host"
+        ],
+        "tools": [
+          "voidLine",
+          "editLine"
         ],
         "final": true
       }

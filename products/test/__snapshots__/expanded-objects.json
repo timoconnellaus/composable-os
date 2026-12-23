@@ -8804,15 +8804,24 @@
             "host"
           ],
           "final": true,
-          "from": [
-            "draft",
-            "approved"
-          ],
+          "from": "draft",
           "to": "void",
           "tools": [
             "voidLine",
             "editLine",
             "removeMaterial"
+          ]
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "approved",
+          "to": "void",
+          "tools": [
+            "voidLine",
+            "editLine"
           ]
         }
       ]
