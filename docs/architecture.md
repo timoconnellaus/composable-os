@@ -2880,7 +2880,7 @@ also opened by its address (`intake.open { slug }`, step 3), or an old address o
 change kept as a redirect, and a form that does not take the caller's answers is not found by it,
 naming the address and never the id. A form may name a number
 setting of its pack, one a person approves, as the deployment's hourly cap (`hourlyCap`); a
-submission may name a boolean the host sets when a `marketing` consent line was ticked
+submission may name a boolean the host sets when a `marketing` consent line was answered yes
 (`marketing`), host-only as its other evidence. The Forms pack (`packs/forms`, step 3,
 [ADR 0726](adr/0726-the-forms-pack-forms-submissions-and-who-reads-them.md)) is the first to
 declare it: a form with no public scope (the public reads it only through `intake.open`), a

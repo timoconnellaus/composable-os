@@ -28,6 +28,7 @@ import { createClient, type FetchLike } from "@composable-os/client";
 import { PERSONAL_LINK_PARAM, PERSONAL_LINK_PATH } from "@composable-os/sdk";
 import {
   answersFrom,
+  askedYesOrNo,
   checkDraft,
   type Draft,
   draftFromFields,
@@ -37,6 +38,7 @@ import {
   formQuestions,
   HONEYPOT_FIELD,
   isAsked,
+  isGroup,
   type OpenedForm,
   type QuestionItem,
   type Questions,
@@ -390,13 +392,16 @@ function itemHtml(
   const requiredWords = item.required ? "" : ` <span class="req">${OPTIONAL_WORDS}</span>`;
   // A question shown only if another holds is never required by the browser: it may be hidden.
   const native = item.showIf ? "" : required;
-  if (item.kind === "consent") {
+  if (item.kind === "consent" && !askedYesOrNo(item)) {
     const ticked = value === true ? " checked" : "";
     return `<div class="q" id="${esc(id("q", item.key))}"${condition}>${when}${helpAndError(item, error)}
 <div class="option"><input type="checkbox" id="${input}" name="${field}" value="yes"${ticked}${native}${invalid}${described(item, error)}>
 <label for="${input}">${esc(item.words).replaceAll("\n", "<br>")}${requiredWords}</label></div></div>`;
   }
-  const label = `${esc(item.label)}${requiredWords}`;
+  // A marketing consent is a Yes and a No under its own words, never a tick box.
+  const words =
+    item.kind === "consent" ? esc(item.words).replaceAll("\n", "<br>") : esc(item.label);
+  const label = `${words}${requiredWords}`;
   const options = (choices: { value: string; label: string; checked: boolean }[], type: string) =>
     choices
       .map(
@@ -429,6 +434,7 @@ function itemHtml(
         true,
       );
     case "yesNo":
+    case "consent":
       return group(
         options(
           [
@@ -474,7 +480,8 @@ type Skeleton = { k: string; t: string; m?: 1; l?: 1; s?: [string, string] }[];
 function skeletonOf(questions: Questions): Skeleton {
   return questions.items.map((item) => ({
     k: item.key,
-    t: item.kind,
+    // A marketing consent is answered as a yes/no question is, so it is carried as one.
+    t: askedYesOrNo(item) ? "yesNo" : item.kind,
     ...(item.kind === "choice" && item.multiple ? { m: 1 as const } : {}),
     ...(item.kind === "text" && item.long ? { l: 1 as const } : {}),
     ...(item.showIf ? { s: [item.showIf.question, item.showIf.is] as [string, string] } : {}),
@@ -541,8 +548,7 @@ function formPageOf(d: Drawn): Promise<Response> {
                       ? item.words
                       : item.label
                     : "";
-                  const grouped = ["choice", "rating", "yesNo"].includes(item.kind);
-                  const field = `${id("f", item.key)}${grouped ? "-0" : ""}`;
+                  const field = `${id("f", item.key)}${isGroup(item) ? "-0" : ""}`;
                   return `<li><a href="#${esc(field)}">${esc(name.slice(0, 120))}: ${esc(errors[item.key] ?? "")}</a></li>`;
                 })
                 .join("")}</ul>`

@@ -290,8 +290,8 @@ function destinationValues(
   return out;
 }
 
-/** Whether the person ticked a `marketing` consent line of these questions ("keep me updated"). */
-function tickedMarketing(questions: Questions, answers: Answers): boolean {
+/** Whether the person said yes to a `marketing` consent line of these questions ("keep me updated"). */
+function yesToMarketing(questions: Questions, answers: Answers): boolean {
   return questions.items.some(
     (item) =>
       item.kind === "consent" &&
@@ -428,19 +428,21 @@ export async function submitIntake(
     });
   }
   const answers = checked.answers;
-  // A "keep me updated" tick is the person's own (decision 10): staff, and an AI working for
-  // staff, never tick one for someone.
+  // A yes to "keep me updated" is the person's own (decision 10): staff, and an AI working for
+  // staff, never give one for someone.
   if (asker === "staff") {
-    const ticked = form.questions.items.find(
+    const yes = form.questions.items.find(
       (item) =>
         item.kind === "consent" &&
         item.purpose === "marketing" &&
         answers.answers.some((a) => a.key === item.key && "value" in a && a.value === true),
     );
-    if (ticked) {
-      throw new ValidationError("Only the person may tick this", {
+    if (yes) {
+      throw new ValidationError("Only the person can say yes to this", {
         rule: "answers",
-        issues: [{ key: ticked.key, fault: "consent", message: "Only the person may tick this" }],
+        issues: [
+          { key: yes.key, fault: "consent", message: "Only the person can say yes to this" },
+        ],
       });
     }
   }
@@ -487,7 +489,7 @@ export async function submitIntake(
     ...(declared.via && via ? { [declared.via]: via } : {}),
     ...(declared.rating ? { [declared.rating]: firstRating(answers) } : {}),
     ...(declared.marketing
-      ? { [declared.marketing]: !guarded && tickedMarketing(form.questions, answers) }
+      ? { [declared.marketing]: !guarded && yesToMarketing(form.questions, answers) }
       : {}),
     ...(spam && states ? { [states.field]: declared.spam } : {}),
     // What the link was about (a booking): the answers are tied to it (ADR 0723).

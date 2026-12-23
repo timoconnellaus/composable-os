@@ -137452,7 +137452,7 @@
     },
     {
       "name": "x.forms.enter",
-      "description": "Enter answers on someone's behalf (a phone call, a paper form) or fill in a staff form (an incident report), for any published form. The submission is marked as entered by staff, and the person is found or made from the email answered, filling only their empty fields. Staff cannot tick a 'keep me updated' line for someone: only the person can. (Extension tool from Forms 0.1.0.)",
+      "description": "Enter answers on someone's behalf (a phone call, a paper form) or fill in a staff form (an incident report), for any published form. The submission is marked as entered by staff, and the person is found or made from the email answered, filling only their empty fields. Staff cannot say yes to a 'keep me updated' line for someone: only the person can. (Extension tool from Forms 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -137472,7 +137472,7 @@
               "type": "string",
               "maxLength": 40
             },
-            "description": "The answers by question key: text, email, phone and date as strings (a date YYYY-MM-DD), number and rating as numbers, a choice as a string or a list of strings, yes/no and a tick box as true or false. Leave out what was not answered.",
+            "description": "The answers by question key: text, email, phone and date as strings (a date YYYY-MM-DD), number and rating as numbers, a choice as a string or a list of strings, yes/no and a consent line as true or false. Leave out what was not answered.",
             "type": "object",
             "properties": {},
             "additionalProperties": {}

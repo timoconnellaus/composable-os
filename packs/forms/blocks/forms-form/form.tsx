@@ -15,11 +15,13 @@
 // itself (ADR 0728): `Referrer-Policy: no-referrer`, no third-party script (one could read the
 // address before the token is out), and the token taken out at once with `takeLinkToken`.
 import {
+  askedYesOrNo,
   type DraftValue,
   type Filler,
   type FormsHooks,
   HONEYPOT_FIELD,
   isAsked,
+  isGroup,
   type OpenedForm,
   type QuestionItem,
   ratingLabel,
@@ -149,7 +151,7 @@ export function Question({
   const id = fieldId(item.key);
   const invalid = error ? true : undefined;
   const describes = describedBy(item, error);
-  if (item.kind === "consent") {
+  if (item.kind === "consent" && !askedYesOrNo(item)) {
     return (
       <div className="grid gap-1">
         <div className="flex items-start gap-2">
@@ -171,7 +173,12 @@ export function Question({
       </div>
     );
   }
-  if (item.kind === "choice" || item.kind === "rating" || item.kind === "yesNo") {
+  if (
+    item.kind === "choice" ||
+    item.kind === "rating" ||
+    item.kind === "yesNo" ||
+    item.kind === "consent"
+  ) {
     const options =
       item.kind === "choice"
         ? item.options.map((o) => ({ value: o as string | number | boolean, label: o }))
@@ -196,8 +203,8 @@ export function Question({
         : "flex min-h-11 items-center gap-2 rounded-md border border-input px-3 font-normal has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-accent";
     return (
       <fieldset className="grid gap-2" aria-describedby={describes}>
-        <legend className="mb-1 text-sm font-medium">
-          {item.label}
+        <legend className="mb-1 whitespace-pre-line text-sm font-medium">
+          {item.kind === "consent" ? item.words : item.label}
           <Required on={item.required} />
         </legend>
         <Notes item={item} error={error} />
@@ -365,7 +372,7 @@ export function FormFields({
                 <li key={item.key}>
                   <a
                     className="underline"
-                    href={`#${fieldId(item.key)}${["choice", "rating", "yesNo"].includes(item.kind) ? "-0" : ""}`}
+                    href={`#${fieldId(item.key)}${isGroup(item) ? "-0" : ""}`}
                   >
                     {nameOf(item)}: {filler.errors[item.key]}
                   </a>

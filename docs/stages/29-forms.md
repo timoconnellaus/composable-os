@@ -309,7 +309,7 @@ public or customers through the host's one door. **Submitter**: who sent a submi
 **certainty**: `account` (signed in), `link` (a personal link), `staff` (entered by staff),
 `address` (an address a visitor typed, unconfirmed); an anonymous submission has none. **Personal
 link**: a one-time link to one form for one Person, optionally about one record. **Consent line**:
-a tick box on a form whose exact words are kept with the version.
+a line on a form that a person agrees to, whose exact words are kept with the version.
 _Avoid_: waiver, agreement (stage 44's), ticket (Ticketing's), lead (only for `leads.lead`), review
 (stage 54's record, built on this door).
 
@@ -381,7 +381,8 @@ per person" limit is not available. The builder says so when anonymous is ticked
 
 ### "Keep me updated" (decision 10)
 
-A `consent` question with purpose `marketing` is a tick box, never ticked by default. When ticked,
+A `consent` question with purpose `marketing` is asked with Yes and No, neither chosen to start
+with (amended 2026-12-23 on the owner's correction; it was a tick box, never ticked by default). On a yes,
 the submission is the evidence: who (the Person), when (the submission's time), and the exact words
 (the published version the submission points at, which nobody changes). Forms records nothing on
 the Person. **Consent to be contacted and unsubscribing are Notifications' (stage 30)**: when stage
