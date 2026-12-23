@@ -92,18 +92,7 @@ export async function openPlace(page: Page, place: string, tab?: string): Promis
     // then in the sidebar.
     const key = where === "landing" ? place : where;
     await expect(sliceLink(page, "today")).toBeVisible({ timeout: 30_000 });
-    const link = sliceLink(page, key);
-    // At a laptop's width the links that do not fit are under More.
-    const more = (await link.count()) === 0;
-    if (more) await page.getByTestId("slice-links-more").click();
-    if ((await link.getAttribute("aria-current")) === "page") {
-      if (more) await page.keyboard.press("Escape");
-    } else {
-      await link.click();
-      await expect(sliceLink(page, key)).toHaveAttribute("aria-current", "page", {
-        timeout: 30_000,
-      });
-    }
+    await openSlice(page, key);
   }
   if (where !== "landing") {
     if (isPhone(page)) await page.getByRole("button", { name: "Toggle navigation" }).click();
@@ -143,6 +132,34 @@ export async function openPlace(page: Page, place: string, tab?: string): Promis
  */
 export function sliceLink(page: Page, key: string) {
   return page.getByTestId(`slice-link-${key}`).filter({ visible: true });
+}
+
+/**
+ * Opens a slice (or Today) by its link across the top, and checks the link is then the current
+ * one. At a laptop's width the links that do not fit are under More, whose menu closes as a link in
+ * it is clicked and takes the link with it: More is opened again to read it.
+ */
+export async function openSlice(page: Page, key: string): Promise<void> {
+  const link = sliceLink(page, key);
+  const more = page.getByTestId("slice-links-more");
+  const menu = page.getByRole("menu").filter({ has: page.getByTestId(`slice-link-${key}`) });
+  const reveal = async () => {
+    if ((await link.count()) === 0) await more.click();
+  };
+  await reveal();
+  if ((await link.getAttribute("aria-current")) !== "page") {
+    const underMore = (await menu.count()) > 0;
+    await link.click();
+    if (underMore) {
+      await expect(menu).toHaveCount(0);
+      await reveal();
+    }
+    await expect(link).toHaveAttribute("aria-current", "page", { timeout: 30_000 });
+  }
+  if ((await menu.count()) > 0) {
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+  }
 }
 
 /**

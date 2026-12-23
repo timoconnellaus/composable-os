@@ -249,153 +249,63 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
 // extension cannot declare `sellable` (ADR 0435).
 {
   const fixture = join(root, "packages/core/test/fixtures/boxoffice/index.ts");
+  // A pack's extension files: every .ts file at its top level, so a file added to a pack is
+  // delivered here without being listed (not client/, blocks/ or tests).
+  const packFiles = (id) =>
+    Object.fromEntries(
+      readdirSync(join(root, "packs", id))
+        .filter((file) => file.endsWith(".ts") && !file.endsWith(".config.ts"))
+        .sort()
+        .map((file) => [file, readFileSync(join(root, "packs", id, file), "utf8")]),
+    );
   // And the Ticketing pack (stage 27), which the CRM does not list: local dev delivers it as an
   // org extension too, optional, so the ticketing e2e spec installs it the way a product that
-  // lists the pack would have it. Its extension files only (not client/, blocks/ or tests).
-  const ticketing = Object.fromEntries(
-    ["index.ts", "tools.ts", "automations.ts", "dashboards.ts", "routine-mail.ts"].map((file) => [
-      file,
-      readFileSync(join(root, "packs/ticketing", file), "utf8"),
-    ]),
-  );
-  const programs = Object.fromEntries(
-    [
-      "index.ts",
-      "tools.ts",
-      "layout.ts",
-      "dashboards.ts",
-      "draft.ts",
-      "program-data.ts",
-      "training.ts",
-      "display.ts",
-      "exercise-options.ts",
-      "timetable.ts",
-      "library.ts",
-      "clients.ts",
-      "client-tools.ts",
-      "online.ts",
-      "online-tools.ts",
-      "automations.ts",
-    ].map((file) => [file, readFileSync(join(root, "packs/programs", file), "utf8")]),
-  );
+  // lists the pack would have it.
+  const ticketing = packFiles("ticketing");
+  const programs = packFiles("programs");
   // And Courses (stage 42), which requires Programs, the same way, for its e2e specs.
-  const courses = Object.fromEntries(
-    ["index.ts", "tools.ts", "outline.ts", "automations.ts", "dashboards.ts"].map((file) => [
-      file,
-      readFileSync(join(root, "packs/courses", file), "utf8"),
-    ]),
-  );
+  const courses = packFiles("courses");
   // And Bookings (stage 31a), which requires no other pack, the same way, for its e2e spec. Until the
   // Memberships pack is connected (step 4), local dev's Bookings also lets the e2e spec's fixture
   // holder (`bkfixture.pass`) pay; the shipped pack names only the Memberships pack's holders.
   const bookings = Object.fromEntries(
-    [
-      "index.ts",
-      "tools.ts",
-      "automations.ts",
-      "dashboards.ts",
-      "routine-mail.ts",
-      "streams.ts",
-    ].map((file) => [
+    Object.entries(packFiles("bookings")).map(([file, source]) => [
       file,
-      readFileSync(join(root, "packs/bookings", file), "utf8").replace(
+      source.replace(
         'paidBy: ["memberships.membership", "memberships.pass"]',
         'paidBy: ["memberships.membership", "memberships.pass", "bkfixture.pass"]',
       ),
     ]),
   );
   // And Memberships (stage 32b), which requires Bookings, the same way, for its e2e spec.
-  const memberships = Object.fromEntries(
-    ["index.ts", "tools.ts", "dashboards.ts"].map((file) => [
-      file,
-      readFileSync(join(root, "packs/memberships", file), "utf8"),
-    ]),
-  );
+  const memberships = packFiles("memberships");
   // And Rostering (stage 45), which requires nothing, the same way, for its e2e spec.
-  const rostering = Object.fromEntries(
-    ["index.ts", "tools.ts", "hours.ts", "hours-tools.ts"].map((file) => [
-      file,
-      readFileSync(join(root, "packs/rostering", file), "utf8"),
-    ]),
-  );
+  const rostering = packFiles("rostering");
   // And Daily checklists (ADR 0651), which requires nothing, the same way, for its e2e spec.
-  const dailychecks = Object.fromEntries(
-    ["index.ts", "tools.ts"].map((file) => [
-      file,
-      readFileSync(join(root, "packs/dailychecks", file), "utf8"),
-    ]),
-  );
+  const dailychecks = packFiles("dailychecks");
   // And Invoicing (stage 35 step 10), which requires nothing, the same way: the invoice screens.
-  const invoicing = Object.fromEntries(
-    ["index.ts", "tools.ts"].map((file) => [
-      file,
-      readFileSync(join(root, "packs/invoicing", file), "utf8"),
-    ]),
-  );
+  const invoicing = packFiles("invoicing");
   // And Signage (stage 83 step 5), which requires nothing, the same way: the screens on the wall.
-  const signage = Object.fromEntries(
-    ["index.ts", "tools.ts", "slide-html.ts"].map((file) => [
-      file,
-      readFileSync(join(root, "packs/signage", file), "utf8"),
-    ]),
-  );
+  const signage = packFiles("signage");
   // And Content (stage 28), the same way, for its e2e spec.
-  const content = Object.fromEntries(
-    ["index.ts", "tools.ts"].map((file) => [
-      file,
-      readFileSync(join(root, "packs/content", file), "utf8"),
-    ]),
-  );
+  const content = packFiles("content");
   // And Knowledge (stage 38), which requires nothing, the same way, for its e2e spec.
-  const knowledge = Object.fromEntries(
-    ["index.ts", "tools.ts", "automations.ts"].map((file) => [
-      file,
-      readFileSync(join(root, "packs/knowledge", file), "utf8"),
-    ]),
-  );
+  const knowledge = packFiles("knowledge");
   // And Forms (stage 29), which requires nothing, the same way, for its e2e spec.
-  const forms = Object.fromEntries(
-    ["index.ts", "tools.ts", "automations.ts", "routine-mail.ts"].map((file) => [
-      file,
-      readFileSync(join(root, "packs/forms", file), "utf8"),
-    ]),
-  );
+  const forms = packFiles("forms");
   // And Shop (stage 37), which requires nothing, the same way, for its supplier and shop e2e specs
   // (shape.ts lays out what a shop page reads, stage 84 step 1).
-  const shop = Object.fromEntries(
-    ["index.ts", "tools.ts", "dashboards.ts", "shape.ts"].map((file) => [
-      file,
-      readFileSync(join(root, "packs/shop", file), "utf8"),
-    ]),
-  );
+  const shop = packFiles("shop");
   // And Feedback (stage 98), which requires nothing, the same way: review mode's comments, for
   // its e2e spec (its tools are testOnly, which a local host allows).
-  const feedback = Object.fromEntries(
-    ["index.ts", "tools.ts"].map((file) => [
-      file,
-      readFileSync(join(root, "packs/feedback", file), "utf8"),
-    ]),
-  );
+  const feedback = packFiles("feedback");
   // And Stock (stage 105), which requires nothing, the same way, for its e2e spec.
-  const stockkeeping = Object.fromEntries(
-    ["index.ts", "tools.ts"].map((file) => [
-      file,
-      readFileSync(join(root, "packs/stockkeeping", file), "utf8"),
-    ]),
-  );
-  // Every extension file a pack has, as the release bundles it: a file added to the pack is here
-  // without naming it.
-  const packSource = (id) =>
-    Object.fromEntries(
-      readdirSync(join(root, "packs", id))
-        .filter((file) => file.endsWith(".ts") && !file.endsWith(".config.ts"))
-        .map((file) => [file, readFileSync(join(root, "packs", id, file), "utf8")]),
-    );
+  const stockkeeping = packFiles("stockkeeping");
   // And Jobs (stage 39), which requires nothing, the same way, for its e2e specs (the customer's
   // approval and sign-off on the business's phone).
-  const jobs = packSource("jobs");
+  const jobs = packFiles("jobs");
   // And Pipelines (stage 103), the same way: a job's quote has a card there (stage 104 step 18).
-  const pipelines = packSource("pipelines");
+  const pipelines = packFiles("pipelines");
   // Two ways to have a pack locally, which do not mix (a pack and an org extension may not share
   // an id, shipped-list.ts):
   // - The default: the packs of the dev host's product (the fixture host's fixture product, stage
