@@ -141,7 +141,7 @@ if (flag("--check")) {
   if (problems.length) {
     console.error(problems.join("\n"));
     console.error(
-      `\n${problems.length} generated region${problems.length === 1 ? "" : "s"} out of step with the design. Edit the design, not a region, and regenerate.`,
+      `\n${problems.length} generated region${problems.length === 1 ? "" : "s"} out of step with the design. Never edit a region with its marker on. A screen that changes is taken over by hand from its agreed mock-up: remove the file's markers and its entry in design/frames.json (design/README.md, ADR 1770).`,
     );
     process.exit(1);
   }
