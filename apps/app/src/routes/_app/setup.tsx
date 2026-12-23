@@ -83,7 +83,9 @@ const MAX_LOGO_BYTES = 140_000;
 
 function SetupPage() {
   const productName = useProductName();
-  const { isAdmin } = Route.useRouteContext();
+  const { isAdmin, ai } = Route.useRouteContext();
+  // The step about AI is not asked while AI is off (ADR 1800); one left on it carries on after it.
+  const steps: readonly Step[] = ai ? STEPS : STEPS.filter((s) => s !== "ai");
   const navigate = useNavigate();
   const status = useOp("setup.status", {});
   const save = useOpMutation("setup.save", { invalidates: ["setup."] });
@@ -91,8 +93,10 @@ function SetupPage() {
   const [step, setStep] = useState<Step | null>(null);
 
   useEffect(() => {
-    if (status.data && step === null) setStep(status.data.step);
-  }, [status.data, step]);
+    if (status.data && step === null) {
+      setStep(status.data.step === "ai" && !ai ? "policy" : status.data.step);
+    }
+  }, [status.data, step, ai]);
 
   if (!isAdmin) {
     return (
@@ -126,7 +130,7 @@ function SetupPage() {
   const { screen } = status.data;
   if (screen) return <OwnSetup setup={{ ...status.data, screen }} />;
 
-  const index = STEPS.indexOf(step);
+  const index = steps.indexOf(step);
   async function go(next: Step | "done", data?: Record<string, unknown>) {
     try {
       if (next === "done") {
@@ -151,13 +155,13 @@ function SetupPage() {
     }
   }
   const next = (data?: Record<string, unknown>) =>
-    go((STEPS[index + 1] as Step | undefined) ?? "done", data);
-  const back = index > 0 ? () => setStep(STEPS[index - 1] as Step) : undefined;
+    go((steps[index + 1] as Step | undefined) ?? "done", data);
+  const back = index > 0 ? () => setStep(steps[index - 1] as Step) : undefined;
 
   return (
     <PageLayout
       title={`Set up ${productName}`}
-      description={`Step ${index + 1} of ${STEPS.length}: ${STEP_TITLES[step]}`}
+      description={`Step ${index + 1} of ${steps.length}: ${STEP_TITLES[step]}`}
       actions={
         // Not while the product requires something not chosen yet (the gym's time zone).
         status.data.needs.length === 0 ? (
@@ -173,7 +177,7 @@ function SetupPage() {
       }
     >
       <ol className="mb-4 flex flex-wrap gap-1.5" aria-label="Setup steps">
-        {STEPS.map((s, i) => (
+        {steps.map((s, i) => (
           <li key={s}>
             <Badge variant={i === index ? "default" : i < index ? "secondary" : "outline"}>
               {i + 1}. {STEP_TITLES[s]}

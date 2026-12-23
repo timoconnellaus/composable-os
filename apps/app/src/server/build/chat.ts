@@ -32,9 +32,11 @@ import {
 } from "@composable-os/agent-core";
 import {
   type ActingUser,
+  AI_OFF_MESSAGE,
   type AssistantEvent,
   type AssistantEventInput,
   type AssistantResultExtras,
+  aiOff,
   BUILD_OFF_MESSAGE,
   type BuildUsage,
   builderInstructions,
@@ -301,6 +303,7 @@ export class BuildChat {
   async #builder(userId: string): Promise<ActingUser> {
     // The product's to turn off (ADR 1420): then no one builds here, whoever asks.
     if (!productHasBuild()) throw new BuildError(404, BUILD_OFF_MESSAGE);
+    if (aiOff(this.#env)) throw new BuildError(404, AI_OFF_MESSAGE);
     const user = await activeUser(this.#db, userId);
     if (!user) throw new BuildError(403, "This account cannot sign in");
     if (!roleHasPermission(user.role, "extensions:manage")) {
@@ -501,12 +504,32 @@ export class BuildChat {
     }
   }
 
-  /** The next waiting message, once the running turn has finished. */
+  /**
+   * The next waiting message, once the running turn has finished. It runs on the business's
+   * environment as it is now, not as it was when it was sent: AI may have been turned off since
+   * (ADR 1800), and its turn then ends with that refusal. A business no longer served loses its
+   * waiting messages, as a restart does.
+   */
   async #next() {
-    const next = this.#entry.waiting.shift();
-    if (!next) return;
+    if (!this.#entry.waiting.length) return;
     try {
-      await this.#startTurn(next.request, next.by);
+      const current = this.#env.BUILDER?.current;
+      const env = current ? await current(jobScopeOf(this.#env)) : this.#env;
+      // A message sent meanwhile may have started: the waiting one follows it.
+      if (this.#entry.running) return;
+      if (!env) {
+        this.#entry.waiting.length = 0;
+        return;
+      }
+      const next = this.#entry.waiting.shift();
+      if (!next) return;
+      try {
+        await new BuildChat(env as BuilderEnv, this.#entry).#startTurn(next.request, next.by);
+      } catch (error) {
+        // A message sent meanwhile took the chat first: this one keeps its place behind it.
+        if (error instanceof BuildError && error.status === 409) this.#entry.waiting.unshift(next);
+        throw error;
+      }
     } catch (error) {
       console.warn("builder: a waiting message could not start", errorForLog(error));
     }

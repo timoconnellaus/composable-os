@@ -131,7 +131,8 @@ cos client: the clients of a fleet (each takes --env <live|staging>, default liv
   cos client setting list <id> | setting set <id> <NAME> <value> | setting unset <id> <NAME>
                  a running client's settings: COS_ADDITIONS (only wider), API_ALLOWED_ORIGINS,
                  NATIVE_REDIRECT_URIS, APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME,
-                 COS_BUILD_MONTHLY_USD (the builder's monthly allowance, US dollars)
+                 COS_BUILD_MONTHLY_USD (the builder's monthly allowance, US dollars),
+                 COS_AI (on or off; unset: the fleet's, off on live and on elsewhere)
   cos client product set <id> <product> [--dry-run] [--yes]
                  moves a client onto a product (stage 81): prints its packs, menu and name before
                  and after and refuses when any differs; the packs it has beyond the product's

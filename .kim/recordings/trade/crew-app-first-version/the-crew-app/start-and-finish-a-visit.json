@@ -1,6 +1,6 @@
 {
   "name": "Start and finish a visit",
-  "description": "Start driving marks Sam on the way and opens directions; back in the app it is Start visit, then Finish visit with a line on what was done.",
+  "description": "Start driving marks Sam on the way and stays in the app; then Start visit, and Finish visit with a line on what was done.",
   "before": [
     {
       "type": "sam@example.com",
@@ -24,15 +24,7 @@
     },
     {
       "click": "Start driving",
-      "pause": 1800
-    },
-    {
-      "click": "css:[data-name='Apple Maps']",
       "pause": 2200
-    },
-    {
-      "click": "css:[data-name='back to the app']",
-      "pause": 1800
     },
     {
       "click": "Start visit",
@@ -53,15 +45,15 @@
     }
   ],
   "video": {
-    "seconds": 25.2,
+    "seconds": 19.8,
     "w": 554,
     "h": 1080,
-    "recordedAt": "2026-12-23T07:37:44.625Z",
-    "flow": "93451e2a2c7df0338f7ce94c4cde9a540528f59cfa3de4d3695496e9034f281a",
+    "recordedAt": "2026-12-23T08:15:47.639Z",
+    "flow": "739d63afeebb9f1642d94e3a33acddd15b220eb1903337a8e47c516b89062aa4",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/crew-app-first-version/the-crew-app.html": "2742c2c93f18fc1feb1f032da2af119573370f10097e2a319cde5398c0776f64"
+      "mockups/trade/crew-app-first-version/the-crew-app.html": "65682dd807c38fd3bafd435a91a10fe063c3a3880709b364c204c00fe94ca48f"
     }
   }
 }

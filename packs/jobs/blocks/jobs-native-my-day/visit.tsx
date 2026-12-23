@@ -4,10 +4,9 @@
 //
 // One main button: Start driving (markOnTheWay), then Start visit (markOnSite), then Finish visit,
 // which marks the visit done and writes what was done on the job (writeWorkDone), starting from
-// what an earlier visit wrote, and goes back to the day. Start driving also opens directions to
-// the street address in the phone's maps app (the owner, 22 December), once the host has marked
-// the visit on the way. Before driving the address is plain words; once on the way a small map
-// button beside it opens directions again.
+// what an earlier visit wrote, and goes back to the day. Start driving stays in the app (the
+// owner, 23 December): before driving the address is plain words; once on the way a small map
+// button beside it opens directions to the street address.
 import { formatClock } from "@composable-os/client";
 import type { JobsHooks } from "@composable-os/pack-jobs/client";
 import { MapPin } from "lucide-react-native";
@@ -166,10 +165,7 @@ export function VisitScreen({
     visit.state === "booked"
       ? {
           label: "Start driving",
-          press: async () => {
-            // Marked first: a visit the host refused opens nothing.
-            if (await act(() => onTheWay.mutateAsync({ visitId: visit.id }))) await directions();
-          },
+          press: () => void act(() => onTheWay.mutateAsync({ visitId: visit.id })),
         }
       : visit.state === "on_the_way"
         ? {

@@ -70,6 +70,7 @@ export * from "./ai/embedding.ts";
 export * from "./ai/hybrid.ts";
 export * from "./ai/redact.ts";
 export * from "./ai/summaries.ts";
+export * from "./ai/switch.ts";
 export * from "./ai/usage.ts";
 export * from "./ai/vectors.ts";
 export * from "./allowance/index.ts";

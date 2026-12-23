@@ -13,8 +13,8 @@ import { Card } from "#/components/assistant/cards/index";
 export const Route = createFileRoute("/_app/assistant_/cards")({
   staticData: { pageWidth: "narrow" },
   validateSearch: z.object({ width: z.number().int().optional() }),
-  beforeLoad: () => {
-    if (!import.meta.env.DEV) throw notFound();
+  beforeLoad: ({ context }) => {
+    if (!import.meta.env.DEV || !context.ai) throw notFound();
   },
   component: CardGallery,
 });

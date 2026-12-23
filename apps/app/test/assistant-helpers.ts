@@ -71,7 +71,7 @@ export interface TestWindow {
  */
 export async function openWindow(
   principal: Principal,
-  options: { on?: AssistantHttpEnv; path?: string } = {},
+  options: { on?: AssistantHttpEnv; path?: string; recheckMs?: number } = {},
 ): Promise<TestWindow> {
   const request = new Request(`${ORIGIN}${options.path ?? "/api/assistant/socket"}`, {
     headers: { upgrade: "websocket", origin: ORIGIN },
@@ -123,7 +123,7 @@ export async function openWindow(
     opened = true;
     open(server);
   });
-  const response = await handleSocket(request, options.on ?? appEnv, principal);
+  const response = await handleSocket(request, options.on ?? appEnv, principal, options.recheckMs);
   if (!opened) throw new Error(`the socket was refused: ${response.status}`);
   return window;
 }

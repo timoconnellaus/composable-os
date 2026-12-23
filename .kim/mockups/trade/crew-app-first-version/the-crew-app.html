@@ -52,7 +52,10 @@ html,body{margin:0;background:var(--background);font-family:"Inter Variable",Int
 .field input,.field textarea,.field select{font:inherit;color:var(--foreground);background:var(--background);border:1px solid var(--border);border-radius:10px;padding:0 12px;height:48px;width:100%}
 .field textarea{height:88px;padding:10px 12px;resize:none}
 .field .msg{color:var(--destructive,#b42318);font-size:13px;font-weight:600}
-.warn{padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--muted);font-weight:600}
+/* Only an optional field is marked, in light grey (the owner, 22 Dec). */
+.opt{font-weight:400;color:var(--muted-foreground)}
+/* The shared warning box: orange (the owner, 22 Dec). */
+.warn{padding:12px;border-radius:10px;border:1px solid var(--warning-border);background:var(--warning-bg);color:var(--warning-foreground);font-weight:600}
 .scrim{position:absolute;inset:0;background:rgba(0,0,0,.4);z-index:4}
 .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--background);border-radius:18px 18px 0 0;padding:18px 16px 20px;display:flex;flex-direction:column;gap:14px;z-index:5;box-shadow:0 -8px 30px rgba(0,0,0,.18)}
 .sheet .top{display:flex;justify-content:space-between;align-items:center}
@@ -323,7 +326,7 @@ function move(){
         : `<div class="warn" data-name="no time works">No time works on ${long}.</div>${next ? `<button class="btn quiet" data-a="move-day" data-day="${next[0]}" data-name="go to the next day with a time">Go to ${next[1]}</button>` : ""}`}
       ${S.moveMsg ? `<div class="field"><div class="msg">${S.moveMsg}</div></div>` : ""}
     </div>
-    <div class="field"><label for="reason">Reason (optional)</label><input id="reason" value="${esc(S.reason)}" data-name="reason field"></div>
+    <div class="field"><label for="reason">Reason <span class="opt">(optional)</span></label><input id="reason" value="${esc(S.reason)}" data-name="reason field"></div>
     <div class="note" data-name="ring the customer">${x.who} won't get a text about this. Ring first: <a href="tel:${x.phone.replace(/ /g, "")}" style="color:inherit;font-weight:600">${x.phone}</a></div>
   </div><div class="foot"><button class="btn" data-a="moved" data-name="move visit button">Move visit</button></div>${tabs()}`;
 }
@@ -347,7 +350,7 @@ function sheet(){
   if (S.sheet === "finish") {
     body = `<div class="top"><h2 class="h2">Finish visit</h2><button class="x" data-a="close" data-name="cancel">Cancel</button></div>
       <div class="muted">${x.addr.split(",")[0]} · ${plural(x.parts.length,"part","parts")}, ${plural(x.photos.length,"photo","photos")}</div>
-      <div class="field"><label for="done">What was done (optional)</label><textarea id="done" data-name="what was done field"></textarea></div>
+      <div class="field"><label for="done">What was done <span class="opt">(optional)</span></label><textarea id="done" data-name="what was done field"></textarea></div>
       <button class="btn" data-a="finished" data-name="finish visit button">Finish visit</button>`;
   }
   if (S.sheet === "maps") {
@@ -390,8 +393,7 @@ const A = {
   tab(el){ S.tab = el.dataset.tab; S.view = S.tab; S.sheet = null; },
   open(el){ S.visit = +el.dataset.id; S.view = "visit"; },
   go(el){ S.view = el.dataset.view; },
-  // One press: the visit is on the way, and directions open in the maps app (the owner, 22 Dec).
-  drive(){ const x = v(); x.state = "on_the_way"; if (mapAddr(x)) A.directions({ dataset:{ id:x.id } }); },
+  drive(){ v().state = "on_the_way"; },
   directions(el){ const id = +el.dataset.id; if (!S.maps && !S.android) { S.ask = { id }; S.sheet = "maps"; return; } S.mapsFor = id; },
   "choose-maps"(){ S.ask = null; S.sheet = "maps"; },
   maps(el){ S.maps = el.dataset.m; S.sheet = null; const a = S.ask; S.ask = null; if (a) A.directions({ dataset:{ id:a.id } }); },

@@ -1,75 +1,104 @@
-// The member's bookings in the gym's app (stage 96 step 8): the next one, then the rest coming up,
-// from x.bookings.mine, drawn by BookingsView; a booking opens on its own page (BookingView) to
-// cancel it. Whether a cancel is in time is the host's answer, asked first and confirmed.
-// Not designed yet (stage 96 step 8's Status), so the old timetable's way stays around the views:
-// the host's answer after a press, the cancel's question (Confirm cancel or Keep it), loading.
-// The views' other states (a place came free, a class the gym cancelled) wait on data the host
-// does not give yet.
+// The member's bookings in the gym's app: today's, then the rest coming up, from x.bookings.mine,
+// drawn by ClassesView; a booking opens on its own page (ClassView) to cancel it. Both views are
+// written by hand to match the mock-up the owner agreed (ADR 1770). Whether a cancel is in time is
+// the host's answer, asked first and confirmed on the page, with what it costs.
+// Not designed yet, so the old way stays around the views: loading and a failed load. Not built:
+// a place that came free and why the gym cancelled a class (the host does not say yet).
+import { dateIn, formatDay, todayIn } from "@composable-os/client";
 import type { BookingsHooks, MyBooking } from "@composable-os/pack-bookings/client";
 import {
   bookedAtLabel,
   cancelByLabel,
   classTime,
   lengthAndCoach,
-  nearDay,
   refusalMessage,
+  timeAndTitle,
   waitlistPlace,
 } from "@composable-os/pack-bookings/client";
-import { type ReactNode, useState } from "react";
+import { t } from "@composable-os/pack-bookings/messages";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { Button } from "../native-base/button.tsx";
 import { Text } from "../native-base/text.tsx";
-import { BookingView } from "./booking-view.tsx";
-import { BookingsView, type BookingsViewProps } from "./bookings-view.tsx";
+import { ClassView, type ClassViewAction, type ClassViewFact } from "./class-view.tsx";
+import { ClassesView, type ClassesViewDay, type ClassesViewRow } from "./classes-view.tsx";
 
-type Hooks = Pick<BookingsHooks, "useMyBookings" | "useCancel">;
+type Hooks = Pick<BookingsHooks, "useMyBookings" | "useCancel" | "useLeaveWaitlist">;
 
 /** The states of a booking that still holds (or waits for) a place. */
 const LIVE = new Set(["booked", "waiting", "pending"]);
 
 const CANCEL_FAILED = "We could not cancel that just now. Check the connection and try again.";
 
+/** How long the list says what just happened. */
+const NOTICE_MS = 8000;
+
 /** A booking's status: booked, its waitlist place, or a drop-in not yet paid. */
 function statusOf(booking: MyBooking): string {
   if (booking.classState === "cancelled") return "Cancelled by the gym";
   if (booking.state === "waiting") return waitlistPlace(booking.position);
   if (booking.state === "pending") return "Not paid yet";
-  return "Booked";
+  return t("gym.bookings.booked");
 }
 
-/** The bookings view's props: the next booking in the hero, the rest under "Coming up". */
-export function bookingsProps(
+/** "Thu 10 Dec": the day of a booking that is not today's, in its class's zone. */
+function dayOf(booking: MyBooking): string {
+  if (!booking.startsAt) return "";
+  return formatDay(booking.startsAt, { zone: booking.timeZone, weekday: "short", year: false });
+}
+
+/**
+ * The member's bookings in two groups: today's by their time ("5:30 pm · Handstands"), the rest
+ * with their day ("Thu 10 Dec, 6:00 am · Bodyweight"). A group with nothing in it is left out.
+ */
+export function bookingDays(
   bookings: readonly MyBooking[],
   open: (booking: MyBooking) => void,
-  seeClasses: BookingsViewProps["nothingBookedAction"],
-): BookingsViewProps {
-  const live = bookings.filter((b) => LIVE.has(b.state ?? ""));
-  const [next, ...rest] = live;
-  return {
-    empty: live.length === 0,
-    className: next?.title ?? "",
-    line: next
-      ? [classTime(next), next.staffMember, statusOf(next)].filter(Boolean).join(" · ")
-      : "",
-    // The hero's kicker: the day of the next one ("Today", "Tomorrow", "Thu 10 Dec").
-    when: next?.startsAt ? nearDay(next.startsAt, next.timeZone) : "",
-    nativeHeroPress: next ? () => open(next) : undefined,
-    day: "Coming up",
-    count: String(rest.length),
-    itemRows: rest.map((b, i) => ({
+): ClassesViewDay[] {
+  const today: ClassesViewRow[] = [];
+  const later: ClassesViewRow[] = [];
+  for (const b of bookings) {
+    if (!LIVE.has(b.state ?? "")) continue;
+    const isToday = dateIn(b.startsAt, b.timeZone) === todayIn(b.timeZone);
+    (isToday ? today : later).push({
       id: b.id,
-      title: `${classTime(b)} · ${b.title ?? "Class"}`,
-      lengthAndCoach: lengthAndCoach(b, b.staffMember, b.stream?.name),
+      title: isToday ? timeAndTitle(b) : `${dayOf(b)}, ${timeAndTitle(b)}`,
+      detail: lengthAndCoach(b, b.staffMember, b.stream?.name),
       status: statusOf(b),
-      divider: i > 0,
+      mine: b.classState !== "cancelled" && b.state !== "pending",
       onPress: () => open(b),
-    })),
-    nothingBookedAction: seeClasses,
-    // A class the gym cancelled is drawn in the view's own rows, with why: the host does not say
-    // why yet, so it is a row with its status.
-    itemRows2: [],
-  };
+    });
+  }
+  return [
+    { id: "today", label: t("gym.bookings.today"), rows: today },
+    { id: "later", label: t("gym.bookings.comingUp"), rows: later },
+  ].filter((day) => day.rows.length > 0);
 }
+
+/** A booking's facts on its own page: who and where, when it was booked, the free cancel. */
+export function bookingFacts(booking: MyBooking): ClassViewFact[] {
+  const facts: ClassViewFact[] = [];
+  const add = (label: string, value: string | null | undefined) => {
+    if (value) facts.push({ label, value });
+  };
+  add(t("gym.bookings.coach"), booking.staffMember);
+  add(t("gym.bookings.where"), booking.room);
+  if (booking.state === "waiting") {
+    add(t("gym.bookings.yourPlace"), waitlistPlace(booking.position));
+    return facts;
+  }
+  add(t("gym.bookings.booked"), bookedAtLabel(booking));
+  add(t("gym.bookings.cancelForFree"), cancelByLabel(booking));
+  return facts;
+}
+
+/**
+ * What waits for the member's yes on a booking's page: a cancel the host has answered for (in
+ * time or late, and what it costs), or leaving the waitlist.
+ */
+type Asked = { bookingId: string } & (
+  | { kind: "cancel"; state: "cancelled" | "late_cancelled"; message: string }
+  | { kind: "leave" }
+);
 
 export function BookingsScreen({
   bookings,
@@ -81,107 +110,182 @@ export function BookingsScreen({
 }) {
   const mine = bookings.useMyBookings({});
   const cancel = bookings.useCancel();
+  const leave = bookings.useLeaveWaitlist();
   const [openId, setOpenId] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [preview, setPreview] = useState<{
-    state: "cancelled" | "late_cancelled";
-    message: string;
-  } | null>(null);
-  const done = (text: string) => {
-    setMessage(text);
-    setPreview(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  // What was refused, with the booking it was refused for, and what waits for the member's yes:
+  // an answer that comes back after they have moved on never lands on another booking.
+  const [problem, setProblem] = useState<{ bookingId: string; text: string } | null>(null);
+  const [asked, setAsked] = useState<Asked | null>(null);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  const refuse = (bookingId: string, text: string) => {
+    setProblem({ bookingId, text });
     mine.refetch?.();
   };
-  const opened = mine.data?.bookings.find((b) => b.id === openId);
+  // A booking that is over (cancelled, left) has no page: the list is shown.
+  const opened = mine.data?.bookings.find((b) => b.id === openId && LIVE.has(b.state ?? ""));
+  const answering = cancel.isPending || leave.isPending;
 
+  /** Asks the host what a cancel would do: in time or late, and what it costs. */
   async function askCancel(booking: MyBooking) {
+    setProblem(null);
     try {
-      const asked = await cancel.mutateAsync({ bookingId: booking.id });
-      if (asked.result === "refused") done(refusalMessage(asked, booking.timeZone));
-      else setPreview({ state: asked.state, message: asked.message });
+      const answer = await cancel.mutateAsync({ bookingId: booking.id });
+      if (answer.result === "refused") {
+        refuse(booking.id, refusalMessage(answer, booking.timeZone));
+      } else {
+        setAsked({
+          kind: "cancel",
+          bookingId: booking.id,
+          state: answer.state,
+          message: answer.message,
+        });
+      }
     } catch {
-      done(CANCEL_FAILED);
+      refuse(booking.id, CANCEL_FAILED);
     }
   }
 
-  async function confirmCancel(booking: MyBooking) {
-    if (!preview) return;
+  /** The member's yes: the cancel as the host answered it, or off the waitlist. */
+  async function confirm(booking: MyBooking, sure: Asked) {
+    const name = booking.title ?? "Class";
+    setProblem(null);
     try {
-      const result = await cancel.mutateAsync({
-        bookingId: booking.id,
-        confirm: true,
-        expect: preview.state,
-      });
-      setOpenId(null);
-      done(
-        result.result === "refused"
-          ? refusalMessage(result, booking.timeZone)
-          : `${booking.title ?? "Class"}: ${result.message}`,
-      );
+      let said: string;
+      if (sure.kind === "leave") {
+        const result = await leave.mutateAsync({ bookingId: booking.id });
+        if (result.result === "refused") {
+          setAsked(null);
+          refuse(booking.id, result.message);
+          return;
+        }
+        said = `${name}: you left the waitlist.`;
+      } else {
+        const result = await cancel.mutateAsync({
+          bookingId: booking.id,
+          confirm: true,
+          expect: sure.state,
+        });
+        if (result.result === "refused") {
+          setAsked(null);
+          refuse(booking.id, refusalMessage(result, booking.timeZone));
+          return;
+        }
+        said = `${name}: ${result.message}`;
+      }
+      setAsked(null);
+      setOpenId((id) => (id === booking.id ? null : id));
+      setNotice(said);
+      mine.refetch?.();
     } catch {
-      done(CANCEL_FAILED);
+      refuse(booking.id, CANCEL_FAILED);
     }
   }
 
-  let view: ReactNode = null;
-  if (opened) {
-    view = (
-      <BookingView
-        className={opened.title ?? "Class"}
-        when={classTime(opened)}
-        bookingsBack={() => {
-          setOpenId(null);
-          setPreview(null);
-        }}
-        value={opened.staffMember ?? ""}
-        value2={opened.room ?? ""}
-        value3={bookedAtLabel(opened)}
-        value4={cancelByLabel(opened)}
-        cancelPress={() => void askCancel(opened)}
-        // Not built yet: the late cancel drawn as its own state (stage 96 step 8's Status).
-        value5=""
-        timeZone={opened.timeZone ?? null}
-        summary=""
-        cancelLatePress={() => void askCancel(opened)}
-      />
-    );
-  } else if (mine.data) {
-    view = (
-      <BookingsView
-        {...bookingsProps(
-          mine.data.bookings,
-          (b) => {
-            setOpenId(b.id);
-            setMessage(null);
+  /** What the foot of an opened booking offers, and the line that goes with it. */
+  function footOf(booking: MyBooking): { line?: string; actions: ClassViewAction[] } {
+    if (asked && asked.bookingId === booking.id) {
+      const leaving = asked.kind === "leave";
+      return {
+        line: leaving
+          ? t("gym.bookings.leaveWaitlist", { className: booking.title ?? "Class" })
+          : asked.message,
+        actions: [
+          {
+            label: leaving
+              ? t("gym.app.class.leaveWaitlist")
+              : asked.state === "late_cancelled"
+                ? t("gym.app.booking.cancelLate")
+                : t("gym.app.booking.cancel"),
+            destructive: true,
+            busy: answering,
+            onPress: () => void confirm(booking, asked),
           },
-          onSeeClasses ? { label: "See classes", onPress: onSeeClasses } : null,
-        )}
-      />
-    );
+          {
+            label: leaving ? t("gym.bookings.stayOnWaitlist") : t("gym.bookings.keepBooking"),
+            quiet: true,
+            // Not while the yes is on its way: the answer would come back to a closed question.
+            disabled: answering,
+            onPress: () => setAsked(null),
+          },
+        ],
+      };
+    }
+    if (booking.state === "waiting") {
+      return {
+        actions: [
+          {
+            label: t("gym.app.class.leaveWaitlist"),
+            destructive: true,
+            onPress: () => {
+              setProblem(null);
+              setAsked({ kind: "leave", bookingId: booking.id });
+            },
+          },
+        ],
+      };
+    }
+    // A drop-in not paid yet is not cancelled here: its hold on the place runs out by itself.
+    if (booking.state !== "booked") return { actions: [] };
+    return {
+      actions: [
+        {
+          label: t("gym.app.booking.cancel"),
+          quiet: true,
+          busy: cancel.isPending,
+          onPress: () => void askCancel(booking),
+        },
+      ],
+    };
   }
+
   return (
     <View style={{ flex: 1 }}>
-      {/* Not designed yet: the host's answer after a press. */}
-      {message ? <Text accessibilityRole="alert">{message}</Text> : null}
       {mine.isPending ? (
         <Text tone="muted" accessibilityRole="progressbar">
           Loading your bookings…
         </Text>
       ) : null}
       {mine.error ? <Text accessibilityRole="alert">We could not load your bookings.</Text> : null}
-      {/* Not designed yet: the cancel's question, in time or late, as the host says it. */}
-      {opened && preview ? (
-        <View>
-          <Text>{preview.message}</Text>
-          <Button
-            label="Confirm cancel"
-            busy={cancel.isPending}
-            onPress={() => void confirmCancel(opened)}
-          />
-          <Button label="Keep it" quiet onPress={() => setPreview(null)} />
-        </View>
+      {opened ? (
+        <ClassView
+          back={t("gym.bookings.bookings")}
+          onBack={() => {
+            setOpenId(null);
+            setAsked(null);
+            setProblem(null);
+          }}
+          className={opened.title ?? "Class"}
+          when={classTime(opened)}
+          facts={bookingFacts(opened)}
+          problem={problem?.bookingId === opened.id ? problem.text : null}
+          {...footOf(opened)}
+        />
+      ) : mine.data ? (
+        <ClassesView
+          title={t("gym.app.titleBookings")}
+          days={bookingDays(mine.data.bookings, (b) => {
+            setOpenId(b.id);
+            setNotice(null);
+            setProblem(null);
+            setAsked(null);
+          })}
+          problem={problem?.text}
+          notice={notice ? { message: notice } : null}
+          empty={{
+            title: t("gym.bookings.nothingBooked"),
+            action: onSeeClasses
+              ? { label: t("gym.bookings.seeClasses"), onPress: onSeeClasses }
+              : null,
+          }}
+        />
       ) : null}
-      {view}
     </View>
   );
 }

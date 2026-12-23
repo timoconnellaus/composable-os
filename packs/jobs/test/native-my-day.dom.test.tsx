@@ -156,13 +156,14 @@ describe("the crew's day on the phone", () => {
     expect(pressable("Open directions in maps")).toBe(false);
     await press("Start driving");
     expect(stateOf("vis_1")).toBe("on_the_way");
-    // The same press opens directions. The street address only: the unit stays in the app.
-    const directions = `geo:0,0?q=${encodeURIComponent("88 Placeholder Parade, Tarrow Bend")}`;
-    expect(opened).toEqual([directions]);
+    // Start driving stays in the app: nothing opens until the map button is pressed.
+    expect(opened).toEqual([]);
     expect(el.textContent).toContain("On the way");
-    // Back in the app, the small map button opens them again.
     await press("Open directions in maps");
-    expect(opened).toEqual([directions, directions]);
+    // The street address only: the unit stays in the app.
+    expect(opened).toEqual([
+      `geo:0,0?q=${encodeURIComponent("88 Placeholder Parade, Tarrow Bend")}`,
+    ]);
     await press("Start visit");
     expect(stateOf("vis_1")).toBe("on_site");
     await press("Finish visit");
@@ -221,7 +222,8 @@ describe("the crew's day on the phone", () => {
     await draw(maps);
     await press("88 Placeholder Parade");
     await press("Start driving");
-    // The first time, Start driving asks which maps app before it opens one.
+    expect(opened).toEqual([]);
+    await press("Open directions in maps");
     expect(el.textContent).toContain("Open directions in");
     expect(el.textContent).toContain("You can change this in Account.");
     expect(opened).toEqual([]);
@@ -239,6 +241,7 @@ describe("the crew's day on the phone", () => {
     await draw({ get: async () => "apple", set: async () => {} });
     await press("88 Placeholder Parade");
     await press("Start driving");
+    await press("Open directions in maps");
     expect(opened).toEqual([
       `https://maps.apple.com/?daddr=${encodeURIComponent("88 Placeholder Parade, Tarrow Bend")}`,
     ]);
@@ -289,6 +292,7 @@ describe("the crew's day on the phone", () => {
     await press("My day");
     await press("88 Placeholder Parade");
     await press("Start driving");
+    await press("Open directions in maps");
     expect(opened).toHaveLength(1);
     expect(opened[0]).toContain("maps.apple.com");
     // Back in Account the choice is still the one made.

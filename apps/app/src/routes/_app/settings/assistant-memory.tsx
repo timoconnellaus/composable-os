@@ -37,11 +37,13 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
+import { onlyWithAi } from "#/lib/ai";
 import { formatDate } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/assistant-memory")({
   staticData: { pageWidth: "narrow" },
+  beforeLoad: onlyWithAi,
   component: AssistantMemoryPage,
 });
 

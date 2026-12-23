@@ -310,7 +310,7 @@ export type ProgramsOperations = {
   "access.mine": {
     kind: "query";
     input: { operations?: string[]; records?: { object: string; ids?: string[] }[] };
-    output: { operations: string[]; records: RecordAccess[] };
+    output: { operations: string[]; ai: boolean; records: RecordAccess[] };
   };
   /** The organisation's time zone alone: the zone the gym's day is read in, for every caller. */
   "settings.timezone": {
@@ -2839,8 +2839,9 @@ function allProgramsHooks(
     },
     /**
      * What the person may do with programs (ADR 1001): start one, which of `ids` they may change,
-     * and whether they may draft one. A coach starts client programs and changes
-     * those they made or that a client they look after has; the host holds it on every write.
+     * whether they may draft one, and whether AI is on here. A coach starts client programs and
+     * changes those they made or that a client they look after has; the host holds it on every
+     * write.
      */
     useProgramAccess(ids: readonly string[]) {
       const access = useQuery(
@@ -2855,6 +2856,7 @@ function allProgramsHooks(
         create: Boolean(record?.create),
         change: new Set(record?.change ?? []),
         draft: Boolean(access.data?.operations.includes("x.programs.draft")),
+        ai: Boolean(access.data?.ai),
       };
     },
     /** What the person may do with the bank (ADR 1001): add an exercise, and change which of `ids`. */
