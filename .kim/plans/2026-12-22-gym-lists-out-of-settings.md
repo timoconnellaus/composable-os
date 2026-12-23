@@ -104,7 +104,8 @@ and can change any of them.
   the fields it has today.
 - Dark mode, and the 320 and 1440 widths. The pages are drawn at 1280 and 390.
 - FigCraft frames. These are mock-ups; the frames come after the design is agreed
-  (`skills/design-screens`).
+  (`skills/design-screens`). (2026-12-24: FigCraft is gone, ADR 1830, so there are no frames to draw. The build follows the
+  agreed mock-ups, ADR 1770.)
 - What Settings itself looks like after the move. Another thread draws the Account section and the
   Gym details page.
 

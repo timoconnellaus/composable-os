@@ -4,6 +4,10 @@
 against U23 (WCAG 2.2 AA). Form fields (`input`, `textarea`, `select`, `checkbox`, `radio-group`,
 `switch`, `field`, `label`, `picker`, `search-select`, `place-inputs`) were left alone.
 
+**Note, 2026-12-23:** FigCraft and the generator are gone (ADR 1830). The parts the check reads and
+what is meant are in `design/parts.json`, items 1 and 4 of "Left for the Mac" no longer apply, and a
+finding in a generated screen is now fixed in the screen's own file.
+
 ## How it was checked
 
 `node design/tools/parts-a11y.mjs` draws every variant of every linked part on the parts page
