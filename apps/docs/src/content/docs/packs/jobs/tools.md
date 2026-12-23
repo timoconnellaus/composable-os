@@ -1684,7 +1684,7 @@ What is owed and not yet billed, as a CSV file for the accounting system: one ro
 
 ### servicesDue
 
-**Note the work that is due again.** Every morning, for each type of work with months set in Due again after, notes the customers whose last one was paid that long ago and who have none booked since. A board can move them and send their reminder.
+**Note the work that is due again.** Every morning, for each type of work with months set in Due again after, notes the customers whose last one was paid that long ago and who have none booked since. A customer with several has one noted a week, the longest due first, and one with a booking on the website that nobody has read yet waits. A board can move them and send their reminder.
 
 |  |  |
 | --- | --- |
