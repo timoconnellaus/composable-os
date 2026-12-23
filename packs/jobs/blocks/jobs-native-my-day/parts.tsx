@@ -3,6 +3,7 @@
 // pack's (Stock): the app passes its picker in (`addPart`), and this screen records what it says
 // was used as a material on the job (x.jobs.addMaterial) and takes it back on Undo
 // (removeMaterial). With no picker the list is read-only.
+import { isRefusal } from "@composable-os/client";
 import type { JobsHooks } from "@composable-os/pack-jobs/client";
 import { type ReactNode, useRef, useState } from "react";
 import { View } from "react-native";
@@ -35,6 +36,8 @@ export type AddPart = (props: {
   onBack: () => void;
   onUsed: (part: PickedPart) => Promise<unknown>;
   onPutBack: (part: PickedPart) => Promise<unknown>;
+  /** This screen's, for the picker to keep what must outlive it: a press not yet answered. */
+  kept: { current: unknown };
 }) => ReactNode;
 
 /** What a visit needs to show and add parts: the hooks, and the picker when the app has Stock. */
@@ -43,6 +46,16 @@ export interface PartsOnAVisit {
   addPart?: AddPart | undefined;
 }
 
+/** Whether the job judged the call and turned it down, as against the call not getting through:
+ * a tool's own refusal comes inside the host's `extension_error` with the tool's code. */
+const turnedDown = (error: unknown) => {
+  if (isRefusal(error)) return true;
+  const e = error as { code?: unknown; details?: { code?: unknown } } | null;
+  return (
+    e?.code === "extension_error" &&
+    ["conflict", "forbidden", "not_found", "invalid_input"].includes(String(e.details?.code))
+  );
+};
 const noSignal = (error: unknown) => (error as { name?: unknown } | null)?.name === "NetworkError";
 const whyNot = (error: unknown) =>
   noSignal(error)
@@ -96,6 +109,7 @@ export function PartsUsedScreen({
   // Parts off the van that the job does not have yet, shown here until it does.
   const [waiting, setWaiting] = useState<PickedPart[]>([]);
   const [failed, setFailed] = useState<string | null>(null);
+  const kept = useRef<unknown>(null);
   // The use's own id is the key: the same part taken once is one line, however often sent.
   const record = async (part: PickedPart) => {
     const made = await add.mutateAsync({
@@ -111,6 +125,7 @@ export function PartsUsedScreen({
   };
   /** Puts the part on the job; one the job does not take waits on this screen. */
   const send = async (part: PickedPart) => {
+    setFailed(null);
     try {
       await record(part);
     } catch (error) {
@@ -136,19 +151,21 @@ export function PartsUsedScreen({
         void job.refetch?.();
       },
       onUsed,
+      kept,
       onPutBack: async (part) => {
         let lineId = lines.current.get(part.useId);
         if (!lineId) {
           // The answer that carried the line was lost: the same key finds it. A job that
-          // refuses the material has no line to take back.
+          // turns the material down has no line to take back; any other failure may hide one.
           try {
             lineId = await record(part);
           } catch (error) {
-            if (noSignal(error)) throw error;
+            if (!turnedDown(error)) throw error;
           }
         }
         if (lineId) await remove.mutateAsync({ lineId });
         lines.current.delete(part.useId);
+        setFailed(null);
         setWaiting((all) => all.filter((p) => p.useId !== part.useId));
         void job.refetch?.();
       },

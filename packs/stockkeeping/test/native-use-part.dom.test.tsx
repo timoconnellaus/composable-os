@@ -7,7 +7,7 @@
 import { createTestHost, type TestHost } from "@composable-os/sdk/testing";
 import { act, type ComponentProps, useCallback, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { inputs } from "../../../blocks/test/react-native-shim.tsx";
 import { type UsedPart, UsePartScreen } from "../blocks/stockkeeping-native-use-part/use-part.tsx";
 import stock from "../index.ts";
@@ -222,16 +222,79 @@ describe("using a part from the van on the phone", () => {
     expect(held.get(`${VAN}|${HOSE}`)).toBe(4);
     expect(used).toEqual([]);
 
-    // The sheet closed and the part pressed again: the same use, at the number it was sent with.
+    // The sheet closed, the press is still owed an answer, and the part pressed again is the
+    // same use at the number it was sent with.
     await press("Close");
-    await press("Flexi hose 450 mm");
+    expect(el.textContent).toContain("No signal when you used 2 Flexi hose 450 mm");
+    await press("Flexi hose 450 mm", "first");
     expect(el.textContent).toContain("Use 2");
     await press("Decrease Flexi hose 450 mm");
     await press("Use 1");
     expect(held.get(`${VAN}|${HOSE}`)).toBe(4);
     expect(host.records.get(USED)?.size).toBe(1);
     expect(el.textContent).toContain("2 Flexi hose 450 mm used from Van 2");
+    expect(el.textContent).not.toContain("No signal when you used");
     expect(used).toEqual([expect.objectContaining({ quantity: 2 })]);
+  });
+
+  it("still owes the answer after the picker is left and opened again", async () => {
+    const kept = { current: null as unknown };
+    const used: UsedPart[] = [];
+    const picker = () => (
+      <UsePartScreen
+        stockkeeping={hooks}
+        back="Parts used"
+        onBack={() => {}}
+        onUsed={async (part) => void used.push(part)}
+        kept={kept}
+      />
+    );
+    act(() => root.render(picker()));
+    await settle();
+    // The last one on the van: once it is off, its row is gone from the list.
+    held.set(`${VAN}|${TAPE}`, 1);
+    await press("PTFE tape");
+    lost = 1;
+    await press("Use 1");
+    expect(held.get(`${VAN}|${TAPE}`)).toBe(0);
+    act(() => root.unmount());
+    root = createRoot(el);
+    act(() => root.render(picker()));
+    await settle();
+    expect(el.textContent).not.toContain("in Van 2PTFE");
+    expect(el.textContent).toContain("No signal when you used 1 PTFE tape");
+    await press("Try again");
+    expect(host.records.get(USED)?.size).toBe(1);
+    expect(held.get(`${VAN}|${TAPE}`)).toBe(0);
+    expect(used).toEqual([expect.objectContaining({ name: "PTFE tape", quantity: 1 })]);
+    expect(el.textContent).toContain("1 PTFE tape used from Van 2");
+  });
+
+  it("offers no Undo once the time to put a part back has gone", async () => {
+    const back: UsedPart[] = [];
+    act(() =>
+      root.render(
+        <UsePartScreen
+          stockkeeping={hooks}
+          back="Parts used"
+          onBack={() => {}}
+          onPutBack={async (part) => void back.push(part)}
+        />,
+      ),
+    );
+    await settle();
+    await press("PTFE tape");
+    await press("Use 1");
+    expect(el.textContent).toContain("Undo");
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 10 * 60_000);
+    await press("Undo");
+    clock.mockRestore();
+    // Nothing is taken off the job for a part the van would not take back.
+    expect(back).toEqual([]);
+    expect(host.records.get(PUTBACK)?.size ?? 0).toBe(0);
+    expect(el.textContent).not.toContain("Undo");
+    expect(held.get(`${VAN}|${TAPE}`)).toBe(1);
   });
 
   it("keeps a part the job did not take, to send again, and still puts it back", async () => {
@@ -248,7 +311,12 @@ describe("using a part from the van on the phone", () => {
             if (refuse) throw new Error("1 PTFE tape not on the job yet. No signal.");
           }}
           onPutBack={async () => {
-            if (refuse) throw new Error("The office has approved this material");
+            if (refuse) {
+              throw Object.assign(new Error("The office has approved this material"), {
+                code: "extension_error",
+                details: { code: "conflict" },
+              });
+            }
           }}
         />,
       ),

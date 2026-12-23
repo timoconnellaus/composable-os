@@ -176088,12 +176088,17 @@
           "onHand": {
             "type": "number",
             "description": "What the place has of the part now"
+          },
+          "putBackUntil": {
+            "type": "string",
+            "description": "Until when putBackMine takes it back (ISO)"
           }
         },
         "required": [
           "useId",
           "quantity",
-          "onHand"
+          "onHand",
+          "putBackUntil"
         ],
         "additionalProperties": false
       },

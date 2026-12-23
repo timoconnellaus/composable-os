@@ -10,6 +10,7 @@
 // what was used (`onUsed`) and put back (`onPutBack`) so that pack records it. Drawn inside the
 // screen it is opened from: it has no screen of its own.
 import {
+  countRefused,
   newCountId,
   noSignal,
   refusalWords,
@@ -52,6 +53,36 @@ interface Part {
 export const usedWords = (used: Pick<UsedPart, "quantity" | "name" | "place">) =>
   `${used.quantity} ${used.name} used from ${used.place}`;
 
+/** A press of Use the host has not answered: its key is sent again until it has. */
+interface Attempt {
+  key: string;
+  placeId: string;
+  place: string;
+  part: Part;
+  quantity: number;
+  /** Sent, and no answer came: the part may be off the place. */
+  unanswered: boolean;
+}
+/** A part used, while it can still be put back or is owed to what it was used for. */
+interface Recent extends UsedPart {
+  /** Until when it can be put back (ms). */
+  until: number;
+  /** Why the pack it was used for does not have it yet. */
+  waiting: string | null;
+  /** Undo was pressed: only Undo goes on from here. */
+  undoing: boolean;
+}
+interface Kept {
+  attempts: Attempt[];
+  recent: Recent[];
+}
+/** Where the picker keeps what must outlive it: a ref of the screen that opens it. */
+export interface UsePartKept {
+  current: unknown;
+}
+/** Undo is not offered this close to the end of the time the host allows. */
+const UNDO_MARGIN_MS = 30_000;
+
 export function UsePartScreen({
   stockkeeping: stock,
   usedOn,
@@ -60,6 +91,7 @@ export function UsePartScreen({
   onBack,
   onUsed,
   onPutBack,
+  kept,
 }: {
   stockkeeping: UsePartHooks;
   /** What it is used on, kept on the stock's own record: a job's address. */
@@ -74,6 +106,10 @@ export function UsePartScreen({
   onUsed?: (used: UsedPart) => Promise<unknown> | undefined;
   /** Told before a part goes back on the place. A rejection is said and the part stays used. */
   onPutBack?: (used: UsedPart) => Promise<unknown> | undefined;
+  /** A ref the opening screen keeps while the picker is closed (`useRef(null)`), so a press not
+   * yet answered and the parts just used are still here when it opens again. Without one, they
+   * last as long as this screen. */
+  kept?: UsePartKept | undefined;
 }) {
   const mine = stock.useMyPlaces();
   const use = stock.useUseMine();
@@ -90,23 +126,29 @@ export function UsePartScreen({
   );
   const parts: Part[] = held.data?.parts ?? [];
 
+  const own = useRef<unknown>(null);
+  const holder = kept ?? own;
+  if (!holder.current) holder.current = { attempts: [], recent: [] } satisfies Kept;
+  const memory = holder.current as Kept;
+  const [, redraw] = useState(0);
+  const change = (edit: (memory: Kept) => void) => {
+    edit(memory);
+    redraw((n) => n + 1);
+  };
+
   const [part, setPart] = useState<Part | null>(null);
   const [quantity, setQuantity] = useState(1);
-  // One key for one use of a part from a place, kept until the host has answered it: sent
-  // again after a lost answer (the sheet closed and opened too), the part comes off once.
-  const attempts = useRef(new Map<string, { key: string; quantity: number }>());
   const [refusal, setRefusal] = useState<string | null>(null);
-  // What was used while this list is open, newest first, each with its Undo. `waiting` is why
-  // the pack it was used for does not have it yet.
-  const [recent, setRecent] = useState<(UsedPart & { waiting: string | null })[]>([]);
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const why = (error: unknown) =>
     noSignal(error) ? "No signal. Try again when you have some." : refusalWords(error);
+  const attemptOf = (partId: string) =>
+    memory.attempts.find((a) => a.placeId === place?.id && a.part.partId === partId);
 
   const open = (chosen: Part) => {
     setRefusal(null);
-    setQuantity(attempts.current.get(`${place?.id}|${chosen.partId}`)?.quantity ?? 1);
+    setQuantity(attemptOf(chosen.partId)?.quantity ?? 1);
     setPart(chosen);
   };
   /** Tells the pack the part was used for; a rejection waits on the screen to be sent again. */
@@ -117,68 +159,127 @@ export function UsePartScreen({
     } catch (error) {
       waiting = why(error);
     }
-    setRecent((all) => all.map((u) => (u.useId === used.useId ? { ...u, waiting } : u)));
+    change((m) => {
+      m.recent = m.recent.map((u) => (u.useId === used.useId ? { ...u, waiting } : u));
+    });
   };
-  const take = async () => {
-    if (!part || !place || busy) return;
-    const at = `${place.id}|${part.partId}`;
-    const key = attempts.current.get(at)?.key ?? newCountId();
-    attempts.current.set(at, { key, quantity });
+  const send = async (attempt: Attempt) => {
+    if (busy) return;
     setBusy(true);
     setRefusal(null);
     setFailed(null);
+    const forget = (m: Kept) => {
+      m.attempts = m.attempts.filter((a) => a.key !== attempt.key);
+    };
     try {
       const made = await use.mutateAsync({
-        placeId: place.id,
-        partId: part.partId,
-        quantity,
-        requestId: key,
+        placeId: attempt.placeId,
+        partId: attempt.part.partId,
+        quantity: attempt.quantity,
+        requestId: attempt.key,
         ...(usedOn ? { usedOn } : {}),
       });
-      attempts.current.delete(at);
       const used: UsedPart = {
         useId: made.useId,
-        partId: part.partId,
-        name: part.name ?? "Part",
-        code: part.code,
-        unit: part.unit,
+        partId: attempt.part.partId,
+        name: attempt.part.name ?? "Part",
+        code: attempt.part.code,
+        unit: attempt.part.unit,
         // The host's number: an earlier press that got through is the one that counts.
         quantity: made.quantity,
-        place: placeName,
+        place: attempt.place,
       };
-      setPart(null);
-      setRecent((all) => [
-        { ...used, waiting: null },
-        ...all.filter((u) => u.useId !== used.useId),
-      ]);
+      change((m) => {
+        forget(m);
+        m.recent = [
+          { ...used, until: Date.parse(made.putBackUntil), waiting: null, undoing: false },
+          ...m.recent.filter((u) => u.useId !== used.useId),
+        ];
+      });
+      setPart((shown) => (shown?.partId === attempt.part.partId ? null : shown));
       await tell(used);
       await Promise.resolve(held.refetch?.()).catch(() => undefined);
     } catch (error) {
+      // Turned down, nothing came off the place and the next press is a new one. With no
+      // answer the part may be off it: the same key is sent until the host says.
+      if (countRefused(error)) change(forget);
+      else {
+        change((m) => {
+          m.attempts = m.attempts.map((a) =>
+            a.key === attempt.key ? { ...a, unanswered: true } : a,
+          );
+        });
+      }
       setRefusal(why(error));
     }
     setBusy(false);
   };
-  const again = async (used: UsedPart) => {
-    if (busy) return;
+  const take = () => {
+    if (!part || !place || busy) return;
+    const attempt: Attempt = {
+      key: attemptOf(part.partId)?.key ?? newCountId(),
+      placeId: place.id,
+      place: placeName,
+      part,
+      quantity,
+      unanswered: false,
+    };
+    change((m) => {
+      m.attempts = [...m.attempts.filter((a) => a.key !== attempt.key), attempt];
+    });
+    void send(attempt);
+  };
+  const again = async (used: Recent) => {
+    if (busy || used.undoing) return;
     setBusy(true);
     await tell(used);
     setBusy(false);
   };
-  const undo = async (used: UsedPart) => {
+  const canUndo = (used: Recent) => Date.now() < used.until - UNDO_MARGIN_MS;
+  const undo = async (used: Recent) => {
     if (busy) return;
+    if (!canUndo(used)) {
+      redraw((n) => n + 1);
+      return;
+    }
     setBusy(true);
     setFailed(null);
+    const set = (undoing: boolean) =>
+      change((m) => {
+        m.recent = m.recent.map((u) => (u.useId === used.useId ? { ...u, undoing } : u));
+      });
+    const drop = (m: Kept) => {
+      m.recent = m.recent.filter((u) => u.useId !== used.useId);
+    };
     try {
       // Off what it was used for first: if that is refused, the part stays used on both.
+      set(true);
       await onPutBack?.(used);
+    } catch (error) {
+      // Turned down, it is as it was. With no answer it may be off already: only Undo goes on.
+      if (countRefused(error)) set(used.undoing);
+      setFailed(why(error));
+      setBusy(false);
+      return;
+    }
+    try {
       await putBack.mutateAsync({ useId: used.useId });
-      setRecent((all) => all.filter((u) => u.useId !== used.useId));
+      change(drop);
       await Promise.resolve(held.refetch?.()).catch(() => undefined);
     } catch (error) {
-      setFailed(why(error));
+      if (countRefused(error)) {
+        change(drop);
+        setFailed(
+          `${used.quantity} ${used.name} is not back in ${used.place}. ${refusalWords(error)}`,
+        );
+      } else setFailed(why(error));
     }
     setBusy(false);
   };
+  const unanswered = memory.attempts.filter(
+    (a) => a.unanswered && !(part && a.part.partId === part.partId && a.placeId === place?.id),
+  );
+  const recent = memory.recent.filter((u) => canUndo(u) || (u.waiting && !u.undoing));
 
   return (
     <>
@@ -241,9 +342,18 @@ export function UsePartScreen({
       ) : null}
       {held.data?.nextCursor ? <Text tone="muted">Search to find more parts</Text> : null}
       {failed ? <Notice tone="failed" message={failed} hasAction={false} /> : null}
+      {unanswered.map((attempt) => (
+        <Notice
+          key={attempt.key}
+          tone="failed"
+          message={`No signal when you used ${attempt.quantity} ${attempt.part.name ?? "Part"}`}
+          action="Try again"
+          onAction={() => void send(attempt)}
+        />
+      ))}
       {recent.map((used) => (
         <View key={used.useId}>
-          {used.waiting ? (
+          {used.waiting && !used.undoing ? (
             <Notice
               tone="failed"
               message={used.waiting}
@@ -251,7 +361,9 @@ export function UsePartScreen({
               onAction={() => void again(used)}
             />
           ) : null}
-          <Notice message={usedWords(used)} action="Undo" onAction={() => void undo(used)} />
+          {canUndo(used) ? (
+            <Notice message={usedWords(used)} action="Undo" onAction={() => void undo(used)} />
+          ) : null}
         </View>
       ))}
 
@@ -269,14 +381,20 @@ export function UsePartScreen({
           />
         ))}
       </Sheet>
-      <Sheet open={part !== null} title={part?.name ?? ""} onClose={() => setPart(null)}>
+      <Sheet
+        open={part !== null}
+        title={part?.name ?? ""}
+        onClose={() => {
+          if (!busy) setPart(null);
+        }}
+      >
         <Stepper
           size="large"
           label={part?.name ?? "Part"}
           value={quantity}
           onChange={setQuantity}
           min={1}
-          max={part?.onHand ?? 1}
+          max={Math.max(part?.onHand ?? 1, quantity)}
           caption={`${part?.onHand ?? 0} in ${placeName}`}
         />
         {refusal ? <Text accessibilityRole="alert">{refusal}</Text> : null}
@@ -284,7 +402,7 @@ export function UsePartScreen({
           label={on ? `Use ${quantity} ${on}` : `Use ${quantity}`}
           size="large"
           busy={busy}
-          onPress={() => void take()}
+          onPress={take}
         />
       </Sheet>
     </>

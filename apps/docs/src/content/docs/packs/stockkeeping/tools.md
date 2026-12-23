@@ -545,6 +545,7 @@ Takes some of one part off a stock place you hold (your van) because you used it
 | `useId` | string | yes |   |   |
 | `quantity` | number | yes |   | How many came off the place: the first call's, if this one asked for another |
 | `onHand` | number | yes |   | What the place has of the part now |
+| `putBackUntil` | string | yes |   | Until when putBackMine takes it back (ISO) |
 
 ### putBackMine
 

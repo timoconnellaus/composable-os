@@ -702,7 +702,12 @@ describe("a part used from a place you hold", () => {
     input: { placeId?: string; partId?: string; quantity?: number; requestId?: string } = {},
     caller: typeof SAM | typeof KIM = KIM,
   ) => {
-    const out = await host.runTool<{ useId: string; quantity: number; onHand: number }>(
+    const out = await host.runTool<{
+      useId: string;
+      quantity: number;
+      onHand: number;
+      putBackUntil: string;
+    }>(
       "useMine",
       {
         placeId: VAN,
@@ -756,6 +761,11 @@ describe("a part used from a place you hold", () => {
     const again = await use({ quantity: 1 });
     expect(again).toMatchObject({ useId: first.useId, quantity: 1 });
     expect(level(VAN, HOSE)).toBe(5);
+    // The time to put it back runs from now, when it came off, not from the first try.
+    expect(Date.parse(again.putBackUntil)).toBeGreaterThan(Date.parse(first.putBackUntil) - 1);
+    expect(Date.parse(again.putBackUntil) - Date.now()).toBeGreaterThan(
+      (PUT_BACK_MINUTES - 1) * 60_000,
+    );
     expect(host.records.get(USED)?.get(first.useId)).toMatchObject({ state: "used", quantity: 1 });
     expect(host.records.get(USED)?.size).toBe(1);
   });

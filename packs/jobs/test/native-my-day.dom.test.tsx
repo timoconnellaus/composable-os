@@ -171,7 +171,8 @@ const LINE = "jobs.line";
 describe("parts used on a visit", () => {
   // The app's picker of a part from the van, stood in for by two buttons: the Stock pack's
   // screen is tested in its own pack, where a refusal from here is said on its screen.
-  const picker: AddPart = ({ usedOn, on, back, onBack, onUsed, onPutBack }) => {
+  const picker: AddPart = ({ usedOn, on, back, onBack, onUsed, onPutBack, kept }) => {
+    expect(kept).toBeTypeOf("object");
     const part = {
       useId: "use-key-0001",
       name: "Double power point 10 A",

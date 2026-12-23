@@ -1327,6 +1327,7 @@ export const useMine = defineTool({
       .number()
       .describe("How many came off the place: the first call's, if this one asked for another"),
     onHand: z.number().describe("What the place has of the part now"),
+    putBackUntil: z.string().describe("Until when putBackMine takes it back (ISO)"),
   }),
   risk: "write",
   permission: USE,
@@ -1343,6 +1344,9 @@ export const useMine = defineTool({
       useId: use.id,
       quantity: num(use.values.quantity) || input.quantity,
       onHand: await now(),
+      putBackUntil: new Date(
+        Date.parse(String(use.values.usedAt ?? "")) + PUT_BACK_MINUTES * 60_000,
+      ).toISOString(),
     });
     const take = async (use: HostRecord) => {
       if (use.values.state === "used") return done(use);
@@ -1354,18 +1358,19 @@ export const useMine = defineTool({
           object: USED,
           id: use.id,
           from: "taking",
-          values: { ...asked, state: "used" },
+          // Used now, not when the first try was made: the time to put it back starts here.
+          values: { ...asked, state: "used", usedAt: new Date().toISOString() },
         });
         return done({ ...use, values: { ...use.values, ...moved.values } });
       } catch (error) {
+        // Sent twice at once: the other call made the move, with its own number.
+        const again = await mine();
+        if (again?.values.state === "used") return done(again);
         // The host refuses to take more than the place has, in the batch of the move.
         if ((error as { details?: { rule?: string } })?.details?.rule === "stock") {
           throw tooFew(part, place, await now());
         }
-        // Sent twice at once: the other call made the move, with its own number.
-        const again = await mine();
-        if (again?.values.state !== "used") throw error;
-        return done(again);
+        throw error;
       }
     };
     const before = await mine();

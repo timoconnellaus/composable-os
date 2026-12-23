@@ -30,10 +30,11 @@ pack's block may not import another's.
    loosened.
 4. **The press is sent with a key made on the phone**, so a press sent twice takes the part off
    once. The phone keeps the key for that part and place until the host has answered, through
-   the sheet closing and opening. A key sent again is answered as the use that was made: the
+   the sheet and the picker closing, for as long as the screen that opened the picker is open;
+   a press with no answer shows on the picker with Try again. A key sent again is answered as the use that was made: the
    tool returns how many came off the place, and the phone shows and records that number, not
-   the one on the button. A use the host refused took nothing, so sent again it takes the number
-   asked for then. The same key for another part or place is refused.
+   the one on the button. A use the host refused took nothing: the phone's next press is a new key, and
+   the old one sent again would take the number asked for then. The same key for another part or place is refused.
 5. **The job's line is the Jobs pack's.** The phone's picker (`stockkeeping-native-use-part`)
    tells the screen that opened it what was used; the visit's Parts used screen records it as a
    material (`addMaterial`, keyed by the use) and, on Undo, takes that line back
@@ -41,7 +42,10 @@ pack's block may not import another's.
    joins the two blocks; neither pack reads the other's records.
 6. **Undo takes the part off the job first, then puts it back on the van.** If the job refuses
    (the office has approved the line) the part stays used on both and the screen says why. Each
-   part used while the picker is open keeps its own Undo.
+   part used keeps its own Undo until just before the ten minutes end (`useMine` answers the
+   time), so the job's line is not taken back for a part the van would then refuse. Should the
+   van still refuse (the holder was taken off it in between), the screen says the part is not
+   back on it.
 7. **The picker stays open** after a part is used, with a search over the van's parts, so several
    parts are added without opening it again (the owner's corrections of 18 December).
 
