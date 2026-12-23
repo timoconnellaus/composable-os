@@ -217,5 +217,20 @@ describe("the times a visit can move to", () => {
       ),
     ).rejects.toMatchObject({ code: "conflict" });
     expect(host.records.get(VISIT)?.get("vis_1")).toMatchObject({ movedFromStarts: at("13:00") });
+    // Sent again with the same time, or only a new arrival window: it did not move again.
+    await host.runTool(
+      "moveVisit",
+      { visitId: "vis_1", starts: at("11:00"), arrivalWindow: "11 to 1" },
+      { caller: office },
+    );
+    expect(host.records.get(VISIT)?.get("vis_1")).toMatchObject({ movedFromStarts: at("13:00") });
+    // Put back where it came from (the Schedule's Undo): as if it never moved.
+    await host.runTool("moveVisit", { visitId: "vis_1", starts: at("13:00") }, { caller: office });
+    expect(host.records.get(VISIT)?.get("vis_1")).toMatchObject({
+      starts: at("13:00"),
+      movedAt: null,
+      movedBy: null,
+      movedFromStarts: null,
+    });
   });
 });
