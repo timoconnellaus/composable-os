@@ -10,10 +10,23 @@
     "quote.send",
     "settings.get",
     "x.pipelines.cardsAbout",
-    "user.list"
+    "user.list",
+    "contact.offers",
+    "person.contact.record"
   ],
-  "files": ["quote.tsx", "pipelines.tsx", "LICENSE"],
-  "dependsOn": ["ui-alert", "ui-button", "ui-field", "ui-record"],
+  "files": [
+    "quote.tsx",
+    "pipelines.tsx",
+    "customer.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "pipelines-offers",
+    "ui-alert",
+    "ui-button",
+    "ui-field",
+    "ui-record"
+  ],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-jobs": "*",

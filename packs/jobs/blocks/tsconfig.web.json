@@ -12,7 +12,7 @@
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "types": [],
-    "rootDirs": [".", "../../../blocks"]
+    "rootDirs": [".", "../../../blocks", "../../pipelines/blocks"]
   },
   "include": ["jobs-job/*.tsx", "jobs-parts/*.tsx", "jobs-schedule/*.tsx"]
 }

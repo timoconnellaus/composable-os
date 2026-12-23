@@ -565,11 +565,19 @@ export async function submitIntake(
   // A destination record (a Lead), filled from the questions that map to it.
   if (form.destination && submitter?.personId) {
     const target = form.destination;
+    const answered = destinationValues(form.questions, answers, target.intake.fields);
+    // A record no answer names is named after its form ("Book a plumber"): an optional question
+    // left blank, or no question that maps to its title, never costs the business the answers.
+    const named = target.titleField;
+    const formTitle = form.object.titleField ? form.content[form.object.titleField] : null;
+    if (named && target.fields[named]?.type === "text" && !answered[named] && formTitle) {
+      answered[named] = formTitle;
+    }
     await createRecord(
       view,
       target,
       {
-        ...destinationValues(form.questions, answers, target.intake.fields),
+        ...answered,
         [target.intake.person]: submitter.personId,
         ...(target.intake.source ? { [target.intake.source]: INTAKE_SOURCE } : {}),
       },

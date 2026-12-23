@@ -1,9 +1,9 @@
-// Jobs' automations (stage 104 step 18, ADR 1850): a job's stage once its quote is accepted, and
-// the work a customer is due to have done again. A customer accepting a job's quote is the host's
+// Jobs' automations (stage 104 step 18, ADR 1850): a job's stage once its quote is accepted, the
+// site of a job booked on the website, and the work a customer is due to have done again. A customer accepting a job's quote is the host's
 // to record: it marks the job accepted and approves the quoted lines as they accept (`quoted`).
 // What that means for the job's stage is the business's own pipeline, so it is done here, after.
 import { defineAutomation, type ExtensionContext, OpsCallError } from "@composable-os/sdk";
-import { type HostRecord, JOB, num, SERVICE, STAGE, text, VISIT, VISIT_TYPE } from "./tools.ts";
+import { type HostRecord, JOB, num, SERVICE, SITE, STAGE, text, VISIT, VISIT_TYPE } from "./tools.ts";
 
 const isConflict = (error: unknown) => error instanceof OpsCallError && error.code === "conflict";
 
@@ -257,4 +257,54 @@ export const serviceBooked = defineAutomation({
   },
 });
 
-export const jobAutomations = { quoteAccepted, servicesDue, serviceBooked };
+// --- A booking from the website --------------------------------------------------------------------
+
+export const bookingSite = defineAutomation({
+  label: "Make the site for a website booking",
+  description:
+    "When a booking form on the website makes a job, makes the job's site from the address the " +
+    "customer typed, or uses the site they already have there.",
+  trigger: { type: "record", object: JOB, on: ["created"] },
+  conditions: { field: "source", op: "eq", value: "website" },
+  rails: { debounceSeconds: 0 },
+  steps: [
+    {
+      name: "site",
+      label: "Give the job its site",
+      reads: [JOB, SITE],
+      writes: [
+        { object: SITE, action: "create" },
+        { object: JOB, action: "update" },
+      ],
+    },
+  ],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { skipped: "no job" };
+    return step.do("site", async () => {
+      const job = await ctx.ops.call<HostRecord>("record.get", { object: JOB, id });
+      const address = text(job.values.addressGiven)?.trim();
+      const customer = text(job.values.customer);
+      // The office gave it one a moment before: theirs stays.
+      if (!address || !customer || text(job.values.site)) return { made: false };
+      // One place is one site, whether they booked before or this run is a second try.
+      const theirs = await ctx.ops.call<{ items: HostRecord[] }>("record.list", {
+        object: SITE,
+        filter: { field: "customer", op: "eq", value: customer },
+        limit: 100,
+      });
+      const same = (value: unknown) => text(value)?.trim().toLowerCase() === address.toLowerCase();
+      const known = theirs.items.find((s) => same(s.values.line1) || same(s.values.name));
+      const site =
+        known ??
+        (await ctx.ops.call<HostRecord>("record.create", {
+          object: SITE,
+          values: { name: address, line1: address, customer },
+        }));
+      await ctx.ops.call("record.update", { object: JOB, id, values: { site: site.id } });
+      return { made: !known };
+    });
+  },
+});
+
+export const jobAutomations = { quoteAccepted, servicesDue, serviceBooked, bookingSite };
