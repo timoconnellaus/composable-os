@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="kim-frame" content="phone">
+<title>Move my visit, on the phone</title>
+<style>
+html,body{margin:0;background:#fff}
+.screen{position:relative;width:390px;height:844px;margin:0 auto;display:none}
+.screen img{width:390px;height:844px;display:block}
+.screen.on{display:block}
+.screen button{position:absolute;background:transparent;border:0;padding:0;color:transparent;font-size:1px;cursor:pointer}
+</style>
+</head>
+<body>
+<!-- A click-through of the four phone pictures. Press b before the sheet's button to see the refusal. -->
+<div class="screen on" id="day"><img src="1-my-day.png" alt="My day: 3 visits today, the first at 12 Example Street">
+  <button data-name="move visit button" data-go="sheet" style="left:16px;top:784px;width:113px;height:44px">Move visit</button></div>
+<div class="screen" id="sheet"><img src="2-move-visit.png" alt="Move visit: a new time and an optional reason">
+  <button data-name="move visit confirm" data-go="done" style="left:24px;top:764px;width:342px;height:56px">Move visit</button></div>
+<div class="screen" id="refused"><img src="3-refused.png" alt="Dale Nguyen has another visit then: Wed 4 Mar, 12:30 pm to 2:00 pm.">
+  <button data-name="move visit confirm" data-go="done" style="left:24px;top:764px;width:342px;height:56px">Move visit</button></div>
+<div class="screen" id="moved"><img src="4-moved.png" alt="Visit moved to Wed 4 Mar, 1:00 pm. My day now shows 2 visits today">
+  <button data-name="undo" data-go="day" style="left:298px;top:74px;width:50px;height:30px">Undo</button></div>
+<script>
+let busy = false;
+const show = (id) => document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("on", s.id === id));
+document.addEventListener("keydown", (e) => { if (e.key === "b") busy = true; });
+document.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+  const go = b.dataset.go;
+  if (go === "done") { show(busy ? "refused" : "moved"); busy = false; } else show(go);
+}));
+</script>
+</body>
+</html>

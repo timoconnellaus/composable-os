@@ -152,6 +152,8 @@ function hostWith() {
     },
     operations: {
       "person.get": (input) => ({ id: input.id, displayName: "Ada" }),
+      // The organisation's time zone, which `progress` reads the gym's week in.
+      "settings.timezone": () => ({ timezone: "Australia/Sydney", chosen: true }),
     },
   });
   return host;
@@ -524,6 +526,7 @@ describe("logging and reading, as a coach", () => {
     const progress = await host.runTool<{
       exercises: unknown[];
       assignments: Record<string, unknown>[];
+      tally: Record<string, unknown>;
     }>("progress", { personId: "per_ada" }, { caller: STAFF });
     expect(progress.exercises).toEqual([
       {
@@ -536,6 +539,7 @@ describe("logging and reading, as a coach", () => {
       },
     ]);
     expect(progress.assignments[0]).toMatchObject({ sessions: 3, done: 1, planned: 2, skipped: 0 });
+    expect(progress.tally).toMatchObject({ sessions: 1, capped: false });
   });
 
   it("a class type's session: read with its levels, and logged for a named member", async () => {
