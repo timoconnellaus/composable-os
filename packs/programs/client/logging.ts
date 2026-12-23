@@ -586,6 +586,61 @@ export function secondsBetween(from: number, to: number): number {
   return Math.max(0, Math.round((to - from) / 1000));
 }
 
+// --- What is counting: the rest after a set, and a timed set under way -----------------------------
+
+/**
+ * The clocks of a session's screen, as times of the day (ms) and never as seconds left, so they
+ * are right however long the phone was locked or the app was in the background. They are kept
+ * with the session's log, which outlives the screen: leaving the session and opening it again
+ * finds the rest still counting and the hold still under way.
+ */
+export interface Running {
+  /** When the rest after the last set ends, or null when no rest is counting. */
+  restUntil: number | null;
+  /** The timed set under way (its item, exercise and set) and when it started, or null. */
+  hold: { item: string; exercise: string; setNumber: number; from: number } | null;
+}
+
+export const nothingRunning: Running = { restUntil: null, hold: null };
+
+/** How long after its end a rest still counts as ending now (the buzz), in ms. */
+const JUST_ENDED = 2000;
+
+/**
+ * Where the rest stands at `now`: none, still `counting`, `ended` just now (the person watched it
+ * end: buzz), or `missed` (it ended while the phone was locked or the screen was left: no buzz).
+ */
+export function restAt(running: Running, now: number): "none" | "counting" | "ended" | "missed" {
+  if (running.restUntil === null) return "none";
+  if (now < running.restUntil) return "counting";
+  return now - running.restUntil <= JUST_ENDED ? "ended" : "missed";
+}
+
+/** Whole seconds of rest left at `now`, or null when no rest is counting. */
+export function restLeft(running: Running, now: number): number | null {
+  return restAt(running, now) === "counting"
+    ? secondsBetween(now, running.restUntil as number)
+    : null;
+}
+
+/** How long a timed set may run before it counts as walked away from, in ms (an hour). */
+const ABANDONED = 60 * 60 * 1000;
+
+/**
+ * The clocks worth keeping at `now`, when a session is opened again: a timed set started over an
+ * hour ago was walked away from and is dropped; a rest long over is too.
+ */
+export function stillRunning(running: Running, now: number): Running {
+  const hold = running.hold && now - running.hold.from > ABANDONED ? null : running.hold;
+  const restUntil = restAt(running, now) === "missed" ? null : running.restUntil;
+  return hold === running.hold && restUntil === running.restUntil ? running : { restUntil, hold };
+}
+
+/** Whole seconds a timed set has run at `now`, or null when none is under way. */
+export function holdSeconds(running: Running, now: number): number | null {
+  return running.hold ? secondsBetween(running.hold.from, now) : null;
+}
+
 // --- The store: one queue per session and person --------------------------------------------------
 
 /** Timers, as the platform has them (every one these run on has `setTimeout`). */
@@ -622,6 +677,10 @@ export interface SessionLog {
    * save failed or `timeoutMs` passed first. What is not saved is kept and still retried.
    */
   flush(timeoutMs?: number): Promise<boolean>;
+  /** What is counting on the session's screen (`Running`). Nothing of it goes to the host. */
+  getRunning(): Running;
+  /** Starts, changes or ends the rest or the timed set; every subscriber hears of it. */
+  setRunning(next: Running): void;
 }
 
 /**
@@ -649,6 +708,7 @@ export function createSessionLog(options: SessionLogOptions): SessionLog {
   const timers = options.timers ?? globalTimers;
   const delay = options.retryDelay ?? ((n: number) => Math.min(30_000, 1000 * 2 ** (n - 1)));
   let state = emptyLog();
+  let running = nothingRunning;
   const listeners = new Set<() => void>();
   let attempts = 0;
   let retryTimer: unknown = null;
@@ -698,6 +758,12 @@ export function createSessionLog(options: SessionLogOptions): SessionLog {
 
   return {
     getState: () => state,
+    getRunning: () => running,
+    setRunning(next) {
+      if (next.restUntil === running.restUntil && next.hold === running.hold) return;
+      running = next;
+      for (const listener of [...listeners]) listener();
+    },
     dispatch(action) {
       apply(action);
       pump();
