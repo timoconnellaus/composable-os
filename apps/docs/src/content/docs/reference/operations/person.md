@@ -496,6 +496,48 @@ Get one person by id, with all emails, phones, tags, social profiles, owner, des
 | `deletedAt` | string or null | yes |   |   |
 | `mergedIntoId` | string or null | yes |   |   |
 
+## person.import
+
+Import up to 25 people from an outside source, each with a key the source gives them (their id there). A key seen before updates its person, but only while they still hold what the import last wrote: one someone changed since is a conflict and left alone. A new key is checked against who is on file: the same email is that person (on_file: the key is recorded, nothing of theirs changes), any other likeness is answered possible_duplicate with ids and nothing is written until the row's sameAs says new or names the one on file. Nobody is merged, invited or sent anything. dryRun says what would happen and writes nothing. A person's door: cos jobs import runs it.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `bulk-write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `people` | array of object | yes | at least 1, at most 25 |   |
+| `people[].key` | string | yes | min length 1, max length 200 | The record's key in the source |
+| `people[].givenName` | string | yes | min length 1, max length 100 |   |
+| `people[].familyName` | string or null |   |   |   |
+| `people[].emails` | array of string |   | at most 5, default `[]` |   |
+| `people[].phones` | array of string |   | at most 5, default `[]` |   |
+| `people[].description` | string or null |   |   |   |
+| `people[].tags` | array of string |   | at most 20, default `[]` |   |
+| `people[].organisationKey` | string |   | min length 1, max length 200 | The key organisation.import gave the organisation they belong to |
+| `people[].sameAs` | string |   | min length 1, max length 64 | The answer to possible_duplicate: "new" for a new record, or the id of the one on file |
+| `dryRun` | boolean |   | default `false` |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `results` | array of object | yes |   |   |
+| `results[].key` | string | yes |   |   |
+| `results[].id` | string or null | yes |   |   |
+| `results[].outcome` | `"created"`, `"updated"`, `"unchanged"`, `"on_file"`, `"possible_duplicate"`, `"conflict"`, `"invalid"` | yes |   |   |
+| `results[].fields` | array of string | yes |   |   |
+| `results[].problems` | array of string | yes |   |   |
+| `results[].matches` | array of object | yes |   |   |
+| `results[].matches[].id` | string | yes |   |   |
+| `results[].matches[].rules` | array of `"same_email"`, `"same_name_organisation"`, `"same_name_email_domain"`, `"same_phone"`, `"same_name_only"`, `"same_domain"`, `"same_name"` | yes |   |   |
+
 ## person.link.add
 
 Link a guardian (a parent) to a dependant (a child) they may act for: while the link is live the guardian, signed in on the gym's site or app, books, cancels and joins waitlists for the dependant, and reads the dependant's bookings and what their memberships and passes have left, and nothing else of theirs. The dependant may have no email and no account. A dependant may have several guardians, a guardian several dependants. Refused when the two are already linked either way. Only a person on the staff with people:link can do this: never the assistant, an MCP client or code. Audited.

@@ -78591,6 +78591,173 @@
       "invalidates": []
     },
     {
+      "name": "organisation.import",
+      "description": "Import up to 25 organisations from an outside source, each with a key the source gives it. A key seen before updates its organisation, but only while it still holds what the import last wrote: one someone changed since is a conflict and left alone. A new key is checked against what is on file: a likeness (the same name) is answered possible_duplicate with ids and nothing is written until the row's sameAs says new or names the one on file (on_file: the key is recorded, nothing of it changes). Nothing is merged. dryRun says what would happen and writes nothing. A person's door: cos jobs import runs it.",
+      "risk": "bulk-write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "organisations": {
+            "minItems": 1,
+            "maxItems": 25,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "The record's key in the source"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 50000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "tags": {
+                  "default": [],
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50
+                  }
+                },
+                "sameAs": {
+                  "description": "The answer to possible_duplicate: \"new\" for a new record, or the id of the one on file",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "key",
+                "name"
+              ]
+            }
+          },
+          "dryRun": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "organisations"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "outcome": {
+                  "type": "string",
+                  "enum": [
+                    "created",
+                    "updated",
+                    "unchanged",
+                    "on_file",
+                    "possible_duplicate",
+                    "conflict",
+                    "invalid"
+                  ]
+                },
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "problems": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "matches": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "rules": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "same_email",
+                            "same_name_organisation",
+                            "same_name_email_domain",
+                            "same_phone",
+                            "same_name_only",
+                            "same_domain",
+                            "same_name"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "rules"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "key",
+                "id",
+                "outcome",
+                "fields",
+                "problems",
+                "matches"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "organisation.get",
+        "organisation.list"
+      ]
+    },
+    {
       "name": "organisation.list",
       "description": "List live organisations, one page at a time. Filter with structured filter JSON over organisation fields (e.g. { and: [{ field: 'domains', op: 'eq', value: 'acme.com' }, { field: 'industry', op: 'contains', value: 'software' }] }); 'domains' and 'tags' match any value. Sort by a sortable field (default name). Pass nextCursor back as cursor for the next page. Use fields to return only some columns. Read-only.",
       "risk": "read",
@@ -84256,6 +84423,212 @@
         "additionalProperties": false
       },
       "invalidates": []
+    },
+    {
+      "name": "person.import",
+      "description": "Import up to 25 people from an outside source, each with a key the source gives them (their id there). A key seen before updates its person, but only while they still hold what the import last wrote: one someone changed since is a conflict and left alone. A new key is checked against who is on file: the same email is that person (on_file: the key is recorded, nothing of theirs changes), any other likeness is answered possible_duplicate with ids and nothing is written until the row's sameAs says new or names the one on file. Nobody is merged, invited or sent anything. dryRun says what would happen and writes nothing. A person's door: cos jobs import runs it.",
+      "risk": "bulk-write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "minItems": 1,
+            "maxItems": 25,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "The record's key in the source"
+                },
+                "givenName": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "familyName": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "emails": {
+                  "default": [],
+                  "maxItems": 5,
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "phones": {
+                  "default": [],
+                  "maxItems": 5,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50
+                  }
+                },
+                "description": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 50000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "tags": {
+                  "default": [],
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50
+                  }
+                },
+                "organisationKey": {
+                  "description": "The key organisation.import gave the organisation they belong to",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "sameAs": {
+                  "description": "The answer to possible_duplicate: \"new\" for a new record, or the id of the one on file",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "key",
+                "givenName"
+              ]
+            }
+          },
+          "dryRun": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "people"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "outcome": {
+                  "type": "string",
+                  "enum": [
+                    "created",
+                    "updated",
+                    "unchanged",
+                    "on_file",
+                    "possible_duplicate",
+                    "conflict",
+                    "invalid"
+                  ]
+                },
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "problems": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "matches": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "rules": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "same_email",
+                            "same_name_organisation",
+                            "same_name_email_domain",
+                            "same_phone",
+                            "same_name_only",
+                            "same_domain",
+                            "same_name"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "rules"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "key",
+                "id",
+                "outcome",
+                "fields",
+                "problems",
+                "matches"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "person.basics",
+        "person.find",
+        "person.get",
+        "person.link.list",
+        "person.link.mergePlan",
+        "person.list"
+      ]
     },
     {
       "name": "person.link.add",
