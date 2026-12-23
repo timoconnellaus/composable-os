@@ -11,8 +11,8 @@ another pack).
 
 ## Context
 
-A Forms form can already make a record in another pack. Only Leads offered one. A trades business
-takes a booking as a job, not a lead, and a job needs three things a form does not give it: a
+A Forms form may make a record in another pack (a destination), and no pack yet offers one: Leads
+is planned (stage 29 step 6). A trades business takes a booking as a job, not a lead, and a job needs three things a form does not give it: a
 title, a site, and a place where staff see what the customer answered about marketing.
 
 ## Decision
@@ -26,8 +26,10 @@ title, a site, and a place where staff see what the customer answered about mark
    which form it came through. A title that is not such a field is still refused as missing. This is
    the host's rule, for every destination.
 3. **The site is made from the address typed**, by a Jobs automation once the job exists
-   (`bookingSite`). The customer's own site at that address is used if there is one, ignoring case
-   and outer spaces; another customer's never is. A site the office has already chosen stays.
+   (`bookingSite`). The customer's own site at that address is used if there is one: the typed
+   words are its street line, then nothing but its own suburb, state and postcode, whatever the
+   capitals and whether "Street" or "St". Where two of theirs fit, the job has no site and the
+   office chooses. Another customer's site is never used. A site the office has already chosen stays.
    **Address given** keeps what was typed.
 4. **The answer to marketing is kept in one place**, the host's consent register, by the form's yes
    or no question. A job keeps no copy. Its page draws the Pipelines pack's own part
@@ -49,9 +51,14 @@ title, a site, and a place where staff see what the customer answered about mark
 
 - The form must ask for an **email**: a submitter's Person is made from one (ADR 0721), and with no
   Person there is no job. The recordings' form asks only for a mobile.
-- No job is made where several people share the email address, or the answer is held as spam. The
-  submission is kept and the admins are told, as for any destination.
+- No job is made where several people share the email address (the submission is kept and the admins
+  are told), or where the answer is held as spam (it is kept as spam and nobody is told).
 - Somebody already on file who books without signing in has their answer about marketing kept on the
   submission, not on their record: an address typed into a public form does not prove who typed it.
-  The job says "Not asked", and staff can ask and record it.
+  The job shows what is on file, "Not asked" or their earlier answer, which may differ from what
+  they said on the form, and an earlier yes goes on being used.
+- Anyone who types a customer's email puts a job and a site on that customer's record, and a new
+  mobile they type stays on the submission. The admins' notice says "From an unconfirmed address"
+  and opens the submission; the job itself does not say so, and has no link to it.
+- An answer longer than the field it fills is cut to fit, and is whole on the submission.
 - Two customers at one address are two sites, one each.

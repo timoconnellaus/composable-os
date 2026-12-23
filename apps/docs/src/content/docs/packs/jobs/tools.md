@@ -1702,7 +1702,7 @@ What is owed and not yet billed, as a CSV file for the accounting system: one ro
 
 ### bookingSite
 
-**Make the site for a website booking.** When a booking form on the website makes a job, makes the job's site from the address the customer typed, or uses the site they already have there.
+**Make the site for a website booking.** When a booking form on the website makes a job, makes the job's site from the address the customer typed, or uses the site they already have there. Where two of their sites fit, the office chooses.
 
 |  |  |
 | --- | --- |

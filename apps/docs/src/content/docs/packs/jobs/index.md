@@ -109,7 +109,7 @@ roster as everyone's shifts.
 - **A booking form on the website makes a job.** A form in the Forms pack can name a job as what it
   makes. The customer is the person who sent it, found or made from their email; the job is named
   after the form, comes from the website, and keeps the description and the address they typed
-  (**Address given**). Its site is the customer's own at that address, or a new one. With no email
+  (**Address given**). Its site is the customer's own at that address, or a new one; where two of theirs fit, the office chooses. With no email
   there is no customer and no job; the form's answers are kept either way. With Pipelines
   installed, the job's page shows what the customer answered about offers, where and when.
 - **A crew follows its people's hours.** Booking a crew (`bookVisit`, `bookDays` with

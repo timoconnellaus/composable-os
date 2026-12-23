@@ -940,6 +940,34 @@ describe("a destination (criterion 12)", () => {
     );
     expect(enquiry).toMatchObject({ subject: "Book a trial", source: "website" });
   });
+
+  it("names it so where the answer is only spaces, and cuts one too long for its field", async () => {
+    const mapped = questions();
+    mapped.items.push({
+      kind: "text",
+      key: "about",
+      label: "About",
+      long: true,
+      map: { to: "destination", field: "subject" },
+    } as never);
+    const form = await makeForm({
+      title: "Book a trial",
+      questions: mapped,
+      destination: ENQUIRY,
+    });
+    const subjectOf = async (about: string) => {
+      const email = `${unique("lead")}@example.com`;
+      expect((await send(PUBLIC, form, { email, about })).ok).toBe(true);
+      const person = await personByEmail(email);
+      const row = await rawSql.first<{ subject: string }>(
+        `SELECT subject FROM x_${EXT}_enquiry WHERE person = ?`,
+        person?.id,
+      );
+      return row?.subject;
+    };
+    expect(await subjectOf("   ")).toBe("Book a trial");
+    expect(await subjectOf("a".repeat(3000))).toBe("a".repeat(1000));
+  });
 });
 
 describe("staff entering answers through their tool", () => {

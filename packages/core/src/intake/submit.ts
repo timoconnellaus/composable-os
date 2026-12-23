@@ -16,6 +16,7 @@ import {
   ValidationError,
 } from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
+import { TEXT_FIELD_MAX } from "../fields/field-types.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { followUpsOnNo, followUpsOnYes } from "../follow-ups/index.ts";
 import { answerStatements } from "../journeys/measures.ts";
@@ -566,6 +567,14 @@ export async function submitIntake(
   if (form.destination && submitter?.personId) {
     const target = form.destination;
     const answered = destinationValues(form.questions, answers, target.intake.fields);
+    // An answer longer than its field holds is cut there, never refused: it is whole on the
+    // submission, and a customer cannot know the other pack's limits.
+    for (const field of target.fields) {
+      const value = answered[field.name];
+      if (field.type === "text" && typeof value === "string") {
+        answered[field.name] = value.trim().slice(0, TEXT_FIELD_MAX) || null;
+      }
+    }
     // A record no answer names is named after its form ("Book a plumber"): an optional question
     // left blank, or no question that maps to its title, never costs the business the answers.
     // Only a title its intake lists, as the answers are.

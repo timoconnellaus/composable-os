@@ -1,7 +1,8 @@
 // Jobs' automations (stage 104 step 18, ADR 1850): a job's stage once its quote is accepted, the
-// site of a job booked on the website, and the work a customer is due to have done again. A customer accepting a job's quote is the host's
-// to record: it marks the job accepted and approves the quoted lines as they accept (`quoted`).
-// What that means for the job's stage is the business's own pipeline, so it is done here, after.
+// site of a job booked on the website, and the work a customer is due to have done again. A
+// customer accepting a job's quote is the host's to record: it marks the job accepted and approves
+// the quoted lines as they accept (`quoted`). What that means for the job's stage is the
+// business's own pipeline, so it is done here, after.
 import { defineAutomation, type ExtensionContext, OpsCallError } from "@composable-os/sdk";
 import {
   type HostRecord,
@@ -273,11 +274,76 @@ export const serviceBooked = defineAutomation({
 
 // --- A booking from the website --------------------------------------------------------------------
 
+/** Street words written short, so "Example Street" and "Example St" are one street. */
+const SHORT: Record<string, string> = {
+  street: "st",
+  road: "rd",
+  avenue: "ave",
+  av: "ave",
+  drive: "dr",
+  lane: "ln",
+  place: "pl",
+  court: "ct",
+  crescent: "cres",
+  highway: "hwy",
+  parade: "pde",
+  terrace: "tce",
+};
+
+/** An address as its words, for comparing: no capitals or punctuation, street words short. "2/14"
+ * stays one word: a flat's number is never the street's. */
+const addressWords = (value: unknown): string[] =>
+  (text(value) ?? "")
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}/-]+/u)
+    .filter(Boolean)
+    .map((word) => SHORT[word] ?? word);
+
+/**
+ * Whether what a customer typed is this site: its name or its whole address, or its street line
+ * then nothing but its own suburb, region, postcode and country. A site with a second line (a
+ * flat) is only one that was typed too.
+ */
+export function isSiteTyped(typed: string, site: Record<string, unknown>): boolean {
+  const words = addressWords(typed);
+  if (!words.length) return false;
+  if (addressWords(site.name).join(" ") === words.join(" ")) return true;
+  const line = addressWords(site.line1);
+  if (!line.length || !line.every((word, i) => words[i] === word)) return false;
+  const rest = words.slice(line.length);
+  const flat = addressWords(site.line2);
+  const known = new Set(
+    [site.line2, site.suburb, site.region, site.postcode, site.country].flatMap(addressWords),
+  );
+  return flat.every((word) => rest.includes(word)) && rest.every((word) => known.has(word));
+}
+
+/** Every site of a customer's, however many. */
+async function sitesOf(ctx: ExtensionContext, customer: string): Promise<HostRecord[]> {
+  const sites: HostRecord[] = [];
+  let cursor: string | null = null;
+  do {
+    const page: { items: HostRecord[]; nextCursor?: string | null } = await ctx.ops.call(
+      "record.list",
+      {
+        object: SITE,
+        filter: { field: "customer", op: "eq", value: customer },
+        limit: 100,
+        ...(cursor ? { cursor } : {}),
+      },
+    );
+    sites.push(...page.items);
+    cursor = page.nextCursor ?? null;
+  } while (cursor);
+  return sites;
+}
+
 export const bookingSite = defineAutomation({
   label: "Make the site for a website booking",
   description:
     "When a booking form on the website makes a job, makes the job's site from the address the " +
-    "customer typed, or uses the site they already have there.",
+    "customer typed, or uses the site they already have there. Where two of their sites fit, the " +
+    "office chooses.",
   trigger: { type: "record", object: JOB, on: ["created"] },
   conditions: { field: "source", op: "eq", value: "website" },
   rails: { debounceSeconds: 0 },
@@ -302,13 +368,10 @@ export const bookingSite = defineAutomation({
       // The office gave it one a moment before: theirs stays.
       if (!address || !customer || text(job.values.site)) return { made: false };
       // One place is one site, whether they booked before or this run is a second try.
-      const theirs = await ctx.ops.call<{ items: HostRecord[] }>("record.list", {
-        object: SITE,
-        filter: { field: "customer", op: "eq", value: customer },
-        limit: 100,
-      });
-      const same = (value: unknown) => text(value)?.trim().toLowerCase() === address.toLowerCase();
-      const known = theirs.items.find((s) => same(s.values.line1) || same(s.values.name));
+      const fits = (await sitesOf(ctx, customer)).filter((s) => isSiteTyped(address, s.values));
+      // Two fit ("12 High St", in two suburbs): the job shows what was typed, and has no site.
+      if (fits.length > 1) return { made: false };
+      const known = fits[0];
       const site =
         known ??
         (await ctx.ops.call<HostRecord>("record.create", {

@@ -1397,6 +1397,52 @@ describe("a booking from the website", () => {
     expect(rowOf(other.host, JOB, "job_1").site).not.toBe("site_1");
   });
 
+  it("knows a site the office made, its address in its parts, however the street is written", async () => {
+    const office = {
+      id: "site_1",
+      name: "Rental",
+      line1: "4 Sample Road",
+      suburb: "Newtown",
+      region: "NSW",
+      postcode: "2042",
+      customer: "per_1",
+    };
+    for (const addressGiven of [
+      "4 Sample Rd, Newtown",
+      "4 sample road newtown NSW 2042",
+      "4 Sample Rd",
+      "rental",
+    ]) {
+      const { host, value } = await made(booked([office], { addressGiven }));
+      expect(value, addressGiven).toEqual({ made: false });
+      expect(rowOf(host, JOB, "job_1").site, addressGiven).toBe("site_1");
+    }
+    // Another number, another suburb, or a flat at that address is another place.
+    for (const addressGiven of [
+      "14 Sample Rd, Newtown",
+      "4 Sample Rd, Enmore",
+      "2/4 Sample Rd, Newtown",
+    ]) {
+      const { host, value } = await made(booked([office], { addressGiven }));
+      expect(value, addressGiven).toEqual({ made: true });
+      expect(rowOf(host, JOB, "job_1").site, addressGiven).not.toBe("site_1");
+    }
+    const flat = await made(booked([{ ...office, line2: "Unit 2" }]));
+    expect(flat.value).toEqual({ made: true });
+  });
+
+  it("chooses no site where two of the customer's fit, and the one whose suburb was typed", async () => {
+    const two = [
+      { id: "site_1", name: "A", line1: "4 Sample Rd", suburb: "Newtown", customer: "per_1" },
+      { id: "site_2", name: "B", line1: "4 Sample Rd", suburb: "Enmore", customer: "per_1" },
+    ];
+    const unclear = await made(booked(two, { addressGiven: "4 Sample Rd" }));
+    expect(rowOf(unclear.host, JOB, "job_1").site ?? null).toBeNull();
+    expect(rowsOf(unclear.host, SITE)).toHaveLength(2);
+    const clear = await made(booked(two, { addressGiven: "4 Sample Rd, Enmore" }));
+    expect(rowOf(clear.host, JOB, "job_1").site).toBe("site_2");
+  });
+
   it("leaves a site the office chose, and a booking with no address", async () => {
     const chosen = await made(booked([], { site: "site_9" }));
     expect(rowOf(chosen.host, JOB, "job_1").site).toBe("site_9");

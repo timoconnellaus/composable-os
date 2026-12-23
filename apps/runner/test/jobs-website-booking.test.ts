@@ -248,5 +248,20 @@ describe("a booking made on the website (stage 104 step 18)", () => {
       personIds: [noah],
     });
     expect(offers.items).toEqual([expect.objectContaining({ answer: "no", wording: MARKETING })]);
+
+    // Booked again without signing in, saying yes: an address typed is no proof of who typed it,
+    // so the no on file stands (ADR 1860, Consequences).
+    await book({
+      name: "Noah Park",
+      mobile: "0491 570 157",
+      email,
+      address: "3 Sample Rd, Marrickville",
+      marketing: true,
+    });
+    expect(await list("jobs.job", "customer", noah)).toHaveLength(2);
+    const after = await run<{ items: Record<string, unknown>[] }>("contact.offers", {
+      personIds: [noah],
+    });
+    expect(after.items).toEqual([expect.objectContaining({ answer: "no", wording: MARKETING })]);
   }, 60_000);
 });
