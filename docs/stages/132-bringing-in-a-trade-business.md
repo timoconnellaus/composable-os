@@ -315,7 +315,7 @@ Choices of this plan the owner has not seen, each with what is built:
 Spec agreed (2026-12-23). Each build step changes its own line here (CONTRIBUTING.md, Working in
 parallel).
 
-- **Step 1** — built — branches `tradies-import-platform` (PR #1057), `tradies-import-jobs` —
+- **Step 1** — built — PRs #1057, #1058 —
   `person.import` and `organisation.import` (ADR 1760,
   `packages/core/src/operations/people-import.ts`, tested on a real Postgres in
   `packages/core/test/people-import.test.ts`): no migration. In the Jobs pack, `importJob` (a job
@@ -334,14 +334,14 @@ parallel).
   tags on a customer, and text longer than its column holds; it counts the files it does not read
   and never names them, and names a header's column by its place, so a problem never repeats a
   customer's details; a key is told apart by its case, a work type's name is not
-- **Step 3** — built — branch `tradies-import-jobs` — `cos jobs import` (`jobs-import/engine.ts`,
+- **Step 3** — built — PR #1058 — `cos jobs import` (`jobs-import/engine.ts`,
   `run.ts`): the checks before writing (who may run it, staff and crews set up, types of work),
   the dry run of every row and the report by file and line. The folder gained `visits.csv`,
   `same_as` on a business, and an email on one customer row only
-- **Step 4** — built — branch `tradies-import-jobs` — `--apply`, a second run, conflicts, a
+- **Step 4** — built — PR #1058 — `--apply`, a second run, conflicts, a
   customer already on file and `same_as`, visits already booked, tested on the real host with the
   Jobs and Stock packs (`apps/runner/test/jobs-import.test.ts`). Not run against a deployed host.
   Not tested: a member of staff without `jobs:manage` (a crew account is)
-- **Step 5** — built — branch `tradies-import-jobs` — "A trade business" in `docs/importing.md`,
+- **Step 5** — built — PR #1058 — "A trade business" in `docs/importing.md`,
   the skill `skills/import-trade-business`, the CLI reference; the marketing page does not name
   the command until it has run against a live host (`apps/marketing/SITE.md`)
