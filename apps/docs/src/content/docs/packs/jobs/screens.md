@@ -21,6 +21,12 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 
 Each drawn with dummy data.
 
+### jobs-native-crew-app
+
+Native. The crew's phone app (agreed mock-up: .kim/mockups/trade/crew-app-first-version/ the-crew-app.html): the tabs a trade's crew gets on the shared app shell (native-app). [The block](/reference/blocks/jobs-native-crew-app/).
+
+<img class="cos-screen cos-screen-native" src="/screens/jobs-native-crew-app.png" alt="jobs-native-crew-app, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
+
 ### jobs-native-my-day
 
 Native. My day in the crew's app (agreed mock-up: .kim/mockups/trade/crew-app-first-version/ the-crew-app.html). [The block](/reference/blocks/jobs-native-my-day/).

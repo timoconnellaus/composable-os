@@ -7,7 +7,10 @@ import { createTestHost, type TestHost } from "@composable-os/sdk/testing";
 import { act, type ComponentProps, useCallback, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { AppShell } from "../../../blocks/native-app/app-shell.tsx";
+import { Text } from "../../../blocks/native-base/text.tsx";
 import { inputs, opened, Platform } from "../../../blocks/test/react-native-shim.tsx";
+import { crewTabs } from "../blocks/jobs-native-crew-app/crew-app.tsx";
 import type { MapsApp } from "../blocks/jobs-native-my-day/directions.ts";
 import { MyDayScreen } from "../blocks/jobs-native-my-day/my-day.tsx";
 import jobs from "../index.ts";
@@ -240,5 +243,51 @@ describe("the crew's day on the phone", () => {
     expect(opened).toEqual([
       `https://maps.apple.com/?daddr=${encodeURIComponent("88 Placeholder Parade, Tarrow Bend")}`,
     ]);
+  });
+
+  it("the crew app on the shell: My day, Van stock, and Account where an iPhone's maps app is changed", async () => {
+    Platform.OS = "ios";
+    const kept = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+    };
+    const session = {
+      signedIn: async () => true,
+      requestCode: async () => true,
+      signIn: async () => true,
+      signOut: async () => {},
+    };
+    await act(async () =>
+      root.render(
+        <AppShell
+          session={session}
+          tabs={crewTabs({
+            jobs: hooks,
+            vanStock: <Text>Van 1</Text>,
+            storage,
+            business: "Kestrel Electrical",
+          })}
+        />,
+      ),
+    );
+    await settle();
+    expect(el.textContent).toContain("2 visits today");
+    await press("Van stock");
+    expect(el.textContent).toContain("Van 1");
+    await press("Account");
+    expect(el.textContent).toContain("Kestrel Electrical");
+    expect(el.textContent).toContain("Not chosen yet");
+    await press("Directions open in");
+    await press("Apple Maps");
+    expect(kept.get("jobs.crew.maps")).toBe("apple");
+    expect(el.textContent).not.toContain("Not chosen yet");
+    // The choice made in Account is the one the map button uses.
+    await press("My day");
+    await press("88 Placeholder Parade");
+    await press("Start driving");
+    await press("Open directions in maps");
+    expect(opened).toHaveLength(1);
+    expect(opened[0]).toContain("maps.apple.com");
   });
 });

@@ -215,6 +215,12 @@
     "height": 997,
     "fingerprint": "29e8628f423039ed"
   },
+  "jobs-native-crew-app": {
+    "skin": "native",
+    "width": 390,
+    "height": 844,
+    "fingerprint": "53822d134d0bd987"
+  },
   "jobs-native-my-day": {
     "skin": "native",
     "width": 390,
@@ -417,7 +423,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "cd42f5cbe9c8866d"
+    "fingerprint": "5861651e8b98e774"
   },
   "native-base": {
     "skin": "native",

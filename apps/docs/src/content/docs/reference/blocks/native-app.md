@@ -1,0 +1,28 @@
+---
+title: "native-app"
+description: "The phone app's shell, shared by every product (the crew app's plan of 2026-12-23): sign in by emailed code, then the product's tabs along the bottom, each drawing its own screen."
+editUrl: false
+---
+
+The phone app's shell, shared by every product (the crew app's plan of 2026-12-23): sign in by emailed code, then the product's tabs along the bottom, each drawing its own screen. A product gives its tabs; the shell holds no screen of a product and calls no operation. The app passes in its session (the template's `hostSession` or `staffSession`). Signing out is the session's; the shell then forgets which tab was open and shows sign-in again, and the app clears what it kept in memory (`onSignedOut`).
+
+<img class="cos-screen cos-screen-native" src="/screens/native-app.png" alt="native-app, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
+
+Drawn with dummy data.
+
+|  |  |
+| --- | --- |
+| Skin | native |
+| Pack | the base layer |
+| Add it | `cos add native-app` |
+| Files | `app-shell.tsx`, `staff-account.tsx`, `LICENSE` |
+| Depends on | [native-base](/reference/blocks/native-base/), [native-sign-in](/reference/blocks/native-sign-in/) |
+| Packages | none |
+
+## Operations it calls
+
+Through its hooks; the host decides what each caller may do.
+
+None.
+
+Source: [blocks/native-app](https://github.com/timoconnellaus/composable-os/tree/main/blocks/native-app).

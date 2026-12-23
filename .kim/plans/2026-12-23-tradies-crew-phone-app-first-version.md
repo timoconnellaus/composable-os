@@ -139,9 +139,9 @@ the fallback.
 
 ### The shell
 
-One app shell, the platform's, in the release (`packages/phone-app`): sign in by emailed code,
-the tab bar, the Account tab, saves that wait for signal, and the screen a signed-out or
-refused account sees. A product gives it its tabs and screens. The client template's phone app
+One app shell, the platform's (the block `native-app`, ADR 1790): sign in by emailed code, the
+tab bar, the Account tab and signing out. A product gives it its tabs and screens; the crew's
+are `jobs-native-crew-app`. Saves that wait for signal come with piece 7. The client template's phone app
 becomes a few lines that start the shell with the product's tabs, so a business's own repository
 holds its name, icon, colours and store ids and no screens (the owner's "share screens" of
 2026-12-22).
@@ -162,9 +162,9 @@ What is already there to build it from:
 
 | # | Piece | State today |
 | --- | --- | --- |
-| 1 | The shell: sign in, tabs, Account, signed out | Not built. The template app signs customers in and has two hand-made tabs |
-| 2 | My day as a list of the day's visits, and the visit screen with Start driving, Start visit, Finish visit and what was done | The built screen shows one visit and has the three marks. No list, no visit screen, no "what was done" |
-| 3 | Directions: the map button once on the way, Android's default, the iPhone's choice kept on the phone and changed in Account, Getting in, no address | Not built. The day's read gives the address as one line with the unit in it and no access note: the host changes first |
+| 1 | The shell: sign in, tabs, Account, signed out | Built as blocks and tested (`native-app`, `jobs-native-crew-app`). No app starts it yet: that is piece 8 |
+| 2 | My day as a list of the day's visits, and the visit screen with Start driving, Start visit, Finish visit and what was done | Built and tested (`jobs-native-my-day`) |
+| 3 | Directions: the map button once on the way, Android's default, the iPhone's choice kept on the phone and changed in Account, Getting in, no address | Built and tested. A site has Getting in; the host gives the street address without a unit |
 | 4 | Van stock and the van's count | Built and tested as phone screens, with counts that wait for signal. Goes on the shell as its tab |
 | 5 | Parts used, picked from the van's list, coming off the van, with Undo | Not built. `addMaterial` takes typed words and does not touch stock: a new tool in the host first |
 | 6 | Photos on a visit | Not built. No pack role can upload a file today: a change to the platform first, then a place on the visit to keep them, then the phone's camera |

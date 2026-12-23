@@ -1,0 +1,12 @@
+{
+  "name": "jobs-native-crew-app",
+  "pack": "jobs",
+  "skin": "native",
+  "operations": [],
+  "files": ["crew-app.tsx", "LICENSE"],
+  "dependsOn": ["jobs-native-my-day", "native-app", "native-base"],
+  "packages": {
+    "@composable-os/pack-jobs": "*",
+    "lucide-react-native": "*"
+  }
+}
