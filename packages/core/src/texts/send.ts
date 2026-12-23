@@ -12,11 +12,12 @@
 import type { CoreDatabase } from "@composable-os/db";
 import { TEXT_MAX_SEGMENTS, textForm, textSegments } from "@composable-os/sdk";
 import type { Kysely } from "kysely";
+import { z } from "zod";
 import { type ContactRefusal, contactDecision } from "../contact/decide.ts";
 import { newId } from "../ids.ts";
 import type { IntegrationRuntime } from "../integrations/runtime.ts";
 import { roleHasPermission } from "../principals.ts";
-import { loadRoutineMailSettings } from "../routine-mail/index.ts";
+import { bookingLinkOf, loadRoutineMailSettings } from "../routine-mail/index.ts";
 import { refundSpend, reserveSpend, textMonth, textTarget } from "../routine-mail/texts.ts";
 import { lastReceivedAt, purgeUnmatchedTexts, recordSentText, settleSentText } from "./history.ts";
 
@@ -51,7 +52,13 @@ export interface TextRefusal {
 }
 
 /** The details a text may hold, written `{first name}` (ADR 1320 decision 14). */
-export const TEXT_DETAILS = ["first name", "business name", "my first name"] as const;
+export const TEXT_DETAILS = [
+  "first name",
+  "business name",
+  "my first name",
+  // The page on the business's own site where a customer books (ADR 1870), when one is set.
+  "booking link",
+] as const;
 export type TextDetail = (typeof TEXT_DETAILS)[number];
 export type TextDetailValues = Partial<Record<TextDetail, string | null>>;
 
@@ -100,6 +107,28 @@ export function fillText(
   };
 }
 
+/** The details offered to a person writing: the booking link only when the business has one. */
+export function textDetailList(values: TextDetailValues) {
+  return TEXT_DETAILS.filter((key) => key !== "booking link" || values[key]).map((key) => ({
+    key,
+    value: values[key] ?? null,
+    ...(key === "booking link" ? { group: "Links" } : {}),
+  }));
+}
+
+/** One detail as an operation gives it. */
+export const textDetailSchema = z.object({
+  key: z.enum(TEXT_DETAILS),
+  value: z.string().nullable(),
+  group: z.string().optional().describe("The heading it is offered under; none, with the names"),
+});
+
+/** Why a text with nothing for one of its details does not go. */
+export const noDetail = (key: TextDetail): string =>
+  key === "booking link"
+    ? "nothing to put in {booking link}: no booking page is set"
+    : `nothing to put in {${key}} for this person`;
+
 const firstWord = (name: string | null | undefined) => name?.trim().split(/\s+/)[0] || null;
 
 /** The values of the details for one person, the business and the staff member writing. */
@@ -120,6 +149,7 @@ export async function textDetailValues(
     "first name": person?.given_name?.trim() || firstWord(person?.display_name),
     "business name": settings.senderName?.trim() || null,
     "my first name": firstWord(staffName),
+    "booking link": bookingLinkOf(settings),
   };
 }
 
@@ -370,7 +400,7 @@ export async function staffTextRefusal(
   if (filled.missing.length) {
     return {
       code: "missing_detail",
-      detail: `nothing to put in {${filled.missing[0]}} for this person`,
+      detail: noDetail(filled.missing[0] as TextDetail),
     };
   }
   if (!filled.text) return { code: "too_long", detail: "the text has no words" };
@@ -421,7 +451,7 @@ export async function sendStaffText(
       status: "refused",
       refusal: {
         code: "missing_detail",
-        detail: `nothing to put in {${filled.missing[0]}} for this person`,
+        detail: noDetail(filled.missing[0] as TextDetail),
       },
     };
   }

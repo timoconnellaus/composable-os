@@ -242,6 +242,36 @@ describe("the settings", () => {
     };
     expect(read).toMatchObject({ siteOrigin: "https://gym.example", sendsOnItsOwn: "auto" });
   });
+
+  it("take a booking page on the site, as its path or its whole address", async () => {
+    const admin = await createUser("admin");
+    const save = (input: { siteOrigin?: string | null; bookingPage?: string | null }) =>
+      invokeByName("routineMail.settings.update", input, context(admin));
+    await save({ siteOrigin: "https://gym.example" });
+    for (const [typed, kept] of [
+      ["/book", "/book"],
+      [" https://gym.example/book-a-visit ", "/book-a-visit"],
+    ] as const) {
+      expect(await save({ bookingPage: typed })).toMatchObject({ bookingPage: kept });
+    }
+    for (const bad of [
+      "https://other.test/book",
+      "//other.test",
+      "book",
+      "/a b",
+      "/book?x=1",
+      "/{first name}",
+    ]) {
+      await expect(save({ bookingPage: bad })).rejects.toMatchObject({
+        details: { field: "bookingPage" },
+      });
+    }
+    // Another setting leaves it; empty takes it off.
+    expect(await save({ siteOrigin: "https://gym.example" })).toMatchObject({
+      bookingPage: "/book-a-visit",
+    });
+    expect(await save({ bookingPage: "" })).toMatchObject({ bookingPage: null });
+  });
 });
 
 describe("links", () => {

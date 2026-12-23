@@ -213,12 +213,15 @@ function SiteCard() {
   const state = useOp("routineMail.get", {});
   const update = useOpMutation("routineMail.settings.update");
   const site = state.data?.siteOrigin;
+  const page = state.data?.bookingPage;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const value = String(new FormData(event.currentTarget).get("siteOrigin") ?? "").trim();
+    const form = new FormData(event.currentTarget);
+    const value = String(form.get("siteOrigin") ?? "").trim();
+    const page = String(form.get("bookingPage") ?? "").trim();
     try {
-      await update.mutateAsync({ siteOrigin: value || null });
+      await update.mutateAsync({ siteOrigin: value || null, bookingPage: page || null });
       toast.success(value ? "Saved. Routine email links only there." : "Removed: no links");
     } catch (error) {
       toast.error(errorMessage(error));
@@ -238,8 +241,12 @@ function SiteCard() {
         {state.isPending ? (
           <Skeleton className="h-10" />
         ) : (
-          <form onSubmit={onSubmit} className="flex items-end gap-2" key={site ?? ""}>
-            <Field className="grid flex-1 gap-2">
+          <form
+            onSubmit={onSubmit}
+            className="flex flex-wrap items-end gap-2"
+            key={`${site} ${page}`}
+          >
+            <Field className="grid flex-1 basis-64 gap-2">
               <FieldLabel htmlFor="routine-site">Site address</FieldLabel>
               <Input
                 id="routine-site"
@@ -247,6 +254,15 @@ function SiteCard() {
                 type="url"
                 placeholder="https://www.example.com"
                 defaultValue={site ?? ""}
+              />
+            </Field>
+            <Field className="grid flex-1 basis-40 gap-2">
+              <FieldLabel htmlFor="routine-booking-page">Booking page (optional)</FieldLabel>
+              <Input
+                id="routine-booking-page"
+                name="bookingPage"
+                placeholder="/book"
+                defaultValue={page ?? ""}
               />
             </Field>
             <Button type="submit" variant="outline" disabled={update.isPending}>

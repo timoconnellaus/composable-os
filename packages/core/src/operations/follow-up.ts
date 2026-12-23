@@ -37,7 +37,7 @@ import {
   stopFollowUps,
 } from "../follow-ups/index.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
-import { loadRoutineMailSettings } from "../routine-mail/index.ts";
+import { bookingLinkOf, loadRoutineMailSettings } from "../routine-mail/index.ts";
 import { fillText, textDetailValues } from "../texts/send.ts";
 import { visibleSource } from "../visibility/index.ts";
 
@@ -99,7 +99,7 @@ export const followUpPlanSave = defineOperation({
   description:
     "Saves the follow-ups of one step as a whole: at most eight, each a text or a task, due at " +
     "once or 1 or 2 hours, 1, 2, 3 or 5 days or a week after a card arrives. A text's words may " +
-    "hold {first name}, {business name} and {my first name}, and the blanks a pack declares for " +
+    "hold {first name}, {business name}, {my first name} and {booking link}, and the blanks a pack declares for " +
     "the record that moves cards here (`journey.signals` lists them); the host adds the " +
     "business's name first and the stop line last, and it must fit two texts. Cards already on the step keep " +
     "what was lined up for them. `marketing` (true unless a person says otherwise): every text " +
@@ -125,6 +125,8 @@ export const followUpPlanSave = defineOperation({
     if (ids.size !== input.items.length) {
       throw new ValidationError("Two follow-ups have the same id", { field: "items" });
     }
+    const bookingLink =
+      bookingLinkOf(await loadRoutineMailSettings(ctx.db)) ?? "www.example.com/book";
     for (const [i, item] of input.items.entries()) {
       if (item.kind !== "text") continue;
       // Checked with the longest a detail is likely to be, so a text that fits here fits a person.
@@ -132,6 +134,7 @@ export const followUpPlanSave = defineOperation({
         "first name": "Christopher",
         "business name": "The business",
         "my first name": "Christopher",
+        "booking link": bookingLink,
       });
       if (filled.segments > 2) {
         throw new ValidationError("That text is too long: it must fit two texts", {
@@ -659,10 +662,15 @@ export const followUpPreview = defineOperation({
   actors: ["human"],
   mcp: { expose: false },
   async handler(input, ctx) {
-    const business = (await loadRoutineMailSettings(ctx.db)).senderName?.trim() || "Your business";
+    const settings = await loadRoutineMailSettings(ctx.db);
+    const business = settings.senderName?.trim() || "Your business";
     const values = input.personId
       ? await textDetailValues(ctx.db, input.personId, ctx.user.name)
-      : { "first name": "Noah", "my first name": ctx.user.name?.split(/\s+/)[0] ?? "Sam" };
+      : {
+          "first name": "Noah",
+          "my first name": ctx.user.name?.split(/\s+/)[0] ?? "Sam",
+          "booking link": bookingLinkOf(settings),
+        };
     const filled = fillText(input.words, { ...values, "business name": business });
     const text = wrapText(business, filled.text);
     const segments = textSegments(text).segments;
