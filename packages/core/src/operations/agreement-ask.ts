@@ -65,6 +65,10 @@ const askedOut = z.object({
     .string()
     .nullable()
     .describe("When you last asked the business to link a parent or guardian, while nobody is"),
+  agreed: z
+    .object({ about, at: z.string() })
+    .nullable()
+    .describe("What you were on when you last asked, once all of it has been agreed to"),
 });
 type Asked = z.infer<typeof askedOut>;
 
@@ -76,6 +80,25 @@ const openAsk = (ctx: HandlerContext, personId: string, kind: "guardian" | "gym"
     .where("kind", "=", kind)
     .where("done_at", "is", null)
     .executeTakeFirst();
+
+/** What the last finished ask was about, while nothing it asked for is due again. */
+async function lastAgreed(ctx: HandlerContext, personId: string): Promise<Asked["agreed"]> {
+  const last = await ctx.db
+    .selectFrom("core_agreement_ask")
+    .select(["documents", "about_object", "about_id", "done_at"])
+    .where("person_id", "=", personId)
+    .where("kind", "=", "guardian")
+    .where("done_at", "is not", null)
+    .orderBy("done_at", "desc")
+    .limit(1)
+    .executeTakeFirst();
+  if (!last?.done_at || !last.about_object || !last.about_id) return null;
+  const wanted = new Set(jsonColumn<string[]>(last.documents));
+  const due = await dueForChild(ctx.db, personId, ctx.now);
+  return due.some((d) => wanted.has(d.documentId))
+    ? null
+    : { about: { object: last.about_object, id: last.about_id }, at: last.done_at };
+}
 
 /** Whom an ask went to: an email to them is sent or on its way, not refused or cancelled. */
 async function askedPeople(ctx: HandlerContext, askId: string): Promise<Set<string>> {
@@ -91,11 +114,14 @@ async function askedPeople(ctx: HandlerContext, askId: string): Promise<Set<stri
 
 async function askedState(ctx: HandlerContext, personId: string): Promise<Asked> {
   const needsGuardian = isMinor(await personFacts(ctx.db, personId));
-  if (!needsGuardian) return { needsGuardian, guardians: [], ask: null, gymAskedAt: null };
-  const [guardians, ask, gym] = await Promise.all([
+  if (!needsGuardian) {
+    return { needsGuardian, guardians: [], ask: null, gymAskedAt: null, agreed: null };
+  }
+  const [guardians, ask, gym, agreed] = await Promise.all([
     guardiansToAsk(ctx.db, personId),
     openAsk(ctx, personId, "guardian"),
     openAsk(ctx, personId, "gym"),
+    lastAgreed(ctx, personId),
   ]);
   const people = ask ? await askedPeople(ctx, ask.id) : new Set<string>();
   return {
@@ -118,6 +144,7 @@ async function askedState(ctx: HandlerContext, personId: string): Promise<Asked>
         }
       : null,
     gymAskedAt: gym && !guardians.length ? (gym.again_at ?? gym.asked_at) : null,
+    agreed: ask ? null : agreed,
   };
 }
 

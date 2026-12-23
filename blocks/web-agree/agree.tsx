@@ -17,6 +17,7 @@ import {
   agreeErrorWords,
   agreeInput,
   agreeProblems,
+  childFirstName,
   type DueReason,
   documentBlocks,
   dueReasonWords,
@@ -25,6 +26,7 @@ import {
   runText,
   StrokeRecorder,
   TYPED_NAME_MAX,
+  wordedForChild,
 } from "@composable-os/client";
 import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
@@ -45,6 +47,8 @@ export interface AgreeProps {
   version: AgreementVersion;
   /** A child's name when a parent or guardian agrees for them. */
   forName?: string | null;
+  /** The child's first name, which the words say; without it, their name as given. */
+  forFirstName?: string | null;
   /** Why it is asked (a new version, asked again), from the host. */
   reason?: DueReason | null;
   /** The button's words. Default "Agree". */
@@ -83,14 +87,17 @@ export function GuardianAgrees({
 }
 
 export function Agree({
-  version,
+  version: asked,
   forName,
+  forFirstName,
   reason,
   submitLabel = "Agree",
   onAgree,
   secondary,
 }: AgreeProps) {
   const id = useId();
+  const child = forName ? childFirstName(forFirstName || forName) || "your child" : null;
+  const version = child === null ? asked : wordedForChild(asked, forFirstName || forName);
   const [form, setForm] = useState<AgreeForm>(() => emptyAgreeForm(version));
   const recorder = useRef(new StrokeRecorder());
   const [problems, setProblems] = useState<AgreeProblem[]>([]);
@@ -161,6 +168,7 @@ export function Agree({
       {version.questions?.length ? (
         <HealthQuestions
           version={version}
+          child={child}
           form={form}
           fieldId={fieldId}
           problemOf={problemOf}
@@ -185,7 +193,7 @@ export function Agree({
       </div>
       <FieldSet className="gap-3">
         <FieldLegend variant="label" className="mb-0">
-          {forName ? "Your name (as their parent or guardian)" : "Your full name"}
+          {child ? `Your name, as ${child}'s parent or guardian` : "Your full name"}
         </FieldLegend>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field className="gap-1">
@@ -244,12 +252,15 @@ export function Agree({
 /** A health form's questions: yes or no each, and a note on a yes where the question asks. */
 function HealthQuestions({
   version,
+  child,
   form,
   fieldId,
   problemOf,
   onChange,
 }: {
   version: AgreementVersion;
+  /** The child a parent or guardian answers for. */
+  child: string | null;
   form: AgreeForm;
   fieldId: (field: string) => string;
   problemOf: (field: string) => AgreeProblem | undefined;
@@ -257,7 +268,7 @@ function HealthQuestions({
 }) {
   return (
     <fieldset className="grid gap-4 rounded-md border p-3">
-      <legend className="px-1 font-medium">Your answers</legend>
+      <legend className="px-1 font-medium">{child ? `Answer for ${child}` : "Your answers"}</legend>
       <p className="text-muted-foreground text-sm">
         Only you and the staff allowed to read health forms can see these.
       </p>

@@ -1,4 +1,6 @@
+import { Check } from "lucide-react-native";
 import { Pressable, type PressableProps, StyleSheet, Text, View } from "react-native";
+import { Icon } from "./icon.tsx";
 import { theme } from "./theme.ts";
 
 interface FactLookProps {
@@ -7,15 +9,31 @@ interface FactLookProps {
   divider?: boolean;
   label: string;
   value: string;
+  /** A tick before the value: what it says is done ("Agreed"). */
+  tick?: boolean;
 }
 
-function FactLook({ pressable = false, rootPress, divider = false, label, value }: FactLookProps) {
+function FactLook({
+  pressable = false,
+  rootPress,
+  divider = false,
+  label,
+  value,
+  tick = false,
+}: FactLookProps) {
   return (
     <Pressable style={factLookStyles.root} {...rootPress}>
       {divider && <View style={factLookStyles.divider} />}
       <View style={factLookStyles.row}>
         <Text style={factLookStyles.label}>{label}</Text>
-        <Text style={[factLookStyles.value, pressable && factLookStyles.value2]}>{value}</Text>
+        {tick ? (
+          <View style={factLookStyles.ticked}>
+            <Icon icon={Check} size={18} />
+            <Text style={[factLookStyles.value, factLookStyles.beside]}>{value}</Text>
+          </View>
+        ) : (
+          <Text style={[factLookStyles.value, pressable && factLookStyles.value2]}>{value}</Text>
+        )}
       </View>
     </Pressable>
   );
@@ -34,6 +52,7 @@ const factLookStyles = StyleSheet.create({
     minHeight: 48,
   },
   label: {
+    flexShrink: 1,
     fontFamily: theme.font.family,
     fontSize: theme.font.body,
     lineHeight: 19,
@@ -50,6 +69,8 @@ const factLookStyles = StyleSheet.create({
     color: theme.color.text,
     textAlign: "right",
   },
+  ticked: { flexDirection: "row", alignItems: "center", gap: 6 },
+  beside: { flex: 0 },
   value2: { textDecorationLine: "underline", color: theme.color.primaryText },
 });
 

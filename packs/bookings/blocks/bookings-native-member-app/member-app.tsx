@@ -44,7 +44,7 @@ export function memberTabs({
     CheckInHooks;
   /** Draws a QR code. With it, Account has the member's check-in code. */
   Qr?: QrCode;
-} & Omit<AccountProps, "title" | "onSignOut">): readonly [
+} & Omit<AccountProps, "title" | "onSignOut" | "childAgreed">): readonly [
   AppTab<MemberTab>,
   ...AppTab<MemberTab>[],
 ] {
@@ -92,6 +92,7 @@ export function memberTabs({
           title={t("gym.app.titleAccount")}
           sections={sections.filter((s) => !ARE_TABS.has(s.key))}
           rows={[...checkIn, ...rows]}
+          childAgreed={(name) => t("gym.app.agree.childDone", { name })}
           onSignOut={signOut}
           // The account is gone and its tokens with it: the shell goes back to signing in.
           onDeleted={() => {

@@ -4,10 +4,30 @@
 export const WORDS: Record<string, string> = {
   "gym.app.agree.andBook": "Agree and book class",
   "gym.app.agree.andJoinWaitlist": "Agree and join the waitlist",
+  "gym.app.agree.askAgain": "Ask again",
+  "gym.app.agree.askGym": "Ask the gym to link them",
+  "gym.app.agree.asked": "Asked {when}. No place is held until you book.",
+  "gym.app.agree.askedAgain": "Asked again {when}. No place is held until you book.",
+  "gym.app.agree.askedAgainNamed": "Asked {names} again",
+  "gym.app.agree.askedLine": "We'll tell you when they've agreed. No place is held until you book.",
+  "gym.app.agree.backToClass": "Back to class",
+  "gym.app.agree.canDo":
+    "{names} can do it on their phone, or sign a paper form at the gym. Then you can book.",
+  "gym.app.agree.childDone": "{name} can book now",
   "gym.app.agree.guardianLine":
     "They can do it in their own account, or sign a paper form at the gym. Then you can book.",
+  "gym.app.agree.gymAsked": "We asked the gym",
+  "gym.app.agree.gymAskedLine":
+    "Once they link your parent or guardian, you can ask them here. They can also sign a paper form at the gym.",
+  "gym.app.agree.nobodyLinked":
+    "Nobody is linked to your account yet. The gym can link them, or they can sign a paper form at the gym.",
+  "gym.app.agree.notSent": "We could not email {names}. They can sign a paper form at the gym.",
+  "gym.app.agree.notYet": "{names} hasn't agreed yet",
+  "gym.app.agree.notYetSeveral": "{names} haven't agreed yet",
   "gym.app.agree.nowFull": "This class is now full",
+  "gym.app.agree.paperForm": "They can also sign a paper form at the gym.",
   "gym.app.agree.saved": "Your agreements are saved.",
+  "gym.app.agree.waiting": "Waiting for {names} to agree",
   "gym.app.booking.cancel": "Cancel booking",
   "gym.app.booking.cancelLate": "Cancel booking late",
   "gym.app.checkInCode": "Check-in code",

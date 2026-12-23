@@ -2,7 +2,13 @@
 // What must be agreed to before a booking, on a phone: each document on a screen of its own, what
 // is missing said where it is missing, the way back with everything still filled in, and nothing
 // recorded until the last button.
-import type { AgreeInput, AgreementsHooks, RefusedDocument } from "@composable-os/client";
+import type {
+  AgreeInput,
+  AgreementsHooks,
+  AskedState,
+  RefusedDocument,
+} from "@composable-os/client";
+import { wordedForChild } from "@composable-os/client";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -26,7 +32,18 @@ let agreedTo: number;
 // How long reading what is due again takes, and the booking tried again.
 let reading: () => Promise<void>;
 let booking: () => Promise<void> | void;
+/** What the host says about asking, and what was pressed; null: the client cannot ask. */
+let askable: AskedState | null;
+let asks: unknown[];
+let told: boolean[];
+let answerAsk: () => AskedState;
 beforeEach(() => {
+  askable = null;
+  asks = [];
+  told = [];
+  answerAsk = () => {
+    throw new TypeError("offline");
+  };
   inputs.clear();
   accepted = [];
   refuse = null;
@@ -48,6 +65,7 @@ async function draw({ canAgree = true, child = false } = {}) {
   const person = {
     personId: child ? "p_child" : "p_me",
     name: child ? "Fixture Child" : "Fixture Person",
+    firstName: child ? "Fixture" : null,
     self: !child,
     canAgree,
   };
@@ -75,16 +93,34 @@ async function draw({ canAgree = true, child = false } = {}) {
     mutateAsync: async (input: AgreeInput) => {
       if (refuse && input.versionId === healthForm.id) throw refuse;
       accepted.push(input);
+      return { told: child && accepted.length === 2 };
     },
   });
   await act(async () =>
     root.render(
       <AgreementStep
         agreements={
-          { useDue: due, useAccept: accept } as unknown as Pick<
-            AgreementsHooks,
-            "useDue" | "useAccept"
-          >
+          {
+            useDue: due,
+            useAccept: accept,
+            ...(askable
+              ? {
+                  useAsked: () => ({ data: askable, isPending: false, refetch: async () => {} }),
+                  useAsk: () => ({
+                    mutateAsync: async (input: unknown) => {
+                      asks.push(input);
+                      return answerAsk();
+                    },
+                  }),
+                  useAskGym: () => ({
+                    mutateAsync: async () => {
+                      asks.push("gym");
+                      return answerAsk();
+                    },
+                  }),
+                }
+              : {}),
+          } as unknown as Pick<AgreementsHooks, "useDue" | "useAccept">
         }
         documents={child ? documents.map((d) => ({ ...d, personId: person.personId })) : documents}
         back="Evening Spin"
@@ -92,7 +128,9 @@ async function draw({ canAgree = true, child = false } = {}) {
           left += 1;
         }}
         submitLabel="Agree and book class"
-        onAgreed={() => {
+        ask={{ about: { object: "bookings.class", id: "cl_spin" }, zone: "UTC" }}
+        onAgreed={(result) => {
+          told.push(result.told);
           agreedTo += 1;
           return booking();
         }}
@@ -136,6 +174,19 @@ async function fillWaiver() {
 async function fillHealth() {
   for (const q of healthForm.questions ?? []) await press(`${q.text}: No`);
   await press(healthForm.tickLabel);
+}
+/** The same two, in the words a parent or guardian reads. */
+async function fillWaiverForChild() {
+  const words = wordedForChild(waiver, "Fixture");
+  await press(words.tickLabel);
+  await type("Your name, as Fixture's parent or guardian, First name", "Fixture");
+  await type("Your name, as Fixture's parent or guardian, Last name", "Parent");
+  await sign();
+}
+async function fillHealthForChild() {
+  const words = wordedForChild(healthForm, "Fixture");
+  for (const q of words.questions ?? []) await press(`${q.text}: No`);
+  await press(words.tickLabel);
 }
 
 it("one document at a time, and nothing is recorded before the last button", async () => {
@@ -223,15 +274,13 @@ it("one that was not taken is said there, and only it is sent again", async () =
 
 it("for a child: whose it is, and it is recorded for them", async () => {
   await draw({ child: true });
-  expect(said()).toContain("For Fixture Child.");
-  await press(waiver.tickLabel);
-  await type("Your name (as their parent or guardian), First name", "Fixture");
-  await type("Your name (as their parent or guardian), Last name", "Parent");
-  await sign();
+  expect(said()).toContain("1 of 2 · For Fixture Child");
+  await fillWaiverForChild();
   await press("Agree");
-  await fillHealth();
+  await fillHealthForChild();
   await press("Agree and book class");
   expect(accepted).toHaveLength(2);
+  expect(told).toEqual([true]);
   expect(accepted.every((a) => (a as { forPersonId?: string }).forPersonId === "p_child")).toBe(
     true,
   );
@@ -276,4 +325,105 @@ it("nothing left to agree to: the booking is tried again once, and stays until i
   await act(async () => answer());
   await press("Evening Spin");
   expect(left).toBe(1);
+});
+
+const HANNAH = { name: "Hannah Okafor", reachable: true, asked: false };
+const state = (over: Partial<AskedState> = {}): AskedState => ({
+  needsGuardian: true,
+  guardians: [HANNAH],
+  ask: null,
+  gymAskedAt: null,
+  agreed: null,
+  ...over,
+});
+const openAsk = (minutesAgo: number, documentIds = documents.map((d) => d.documentId)) => {
+  const at = Date.now() - minutesAgo * 60_000;
+  return {
+    documentIds,
+    about: null,
+    askedAt: new Date(at).toISOString(),
+    againAt: null,
+    askAgainFrom: new Date(at + 120 * 60_000).toISOString(),
+  };
+};
+const buttons = () =>
+  [...el.querySelectorAll<HTMLElement>("rn-pressable")].map((n) => n.textContent ?? "");
+
+it("a member under 18 asks: who can do it, one press for every document, and who was asked", async () => {
+  askable = state({ guardians: [HANNAH, { name: "Sam Okafor", reachable: false, asked: false }] });
+  answerAsk = () => state({ guardians: [{ ...HANNAH, asked: true }], ask: openAsk(0) });
+  await draw({ canAgree: false });
+  expect(said()).toContain("Hannah Okafor can do it on their phone");
+  expect(said()).not.toContain("Sam Okafor");
+  await press("Ask a parent");
+  expect(asks).toEqual([
+    {
+      documentIds: documents.map((d) => d.documentId),
+      about: { object: "bookings.class", id: "cl_spin" },
+    },
+  ]);
+  expect(said()).toContain("We asked Hannah Okafor");
+  expect(buttons()).not.toContain("Ask a parent");
+});
+
+it("an ask that fails says so and keeps its button; one whose email was refused never says it was sent", async () => {
+  askable = state();
+  await draw({ canAgree: false });
+  await press("Ask a parent");
+  expect(said()).toContain("We could not ask just now.");
+  answerAsk = () => state({ ask: openAsk(0) });
+  await press("Ask a parent");
+  expect(said()).toContain("We could not email Hannah Okafor");
+  expect(said()).not.toContain("We asked");
+});
+
+it("asked already: who it waits for, and Ask again only once the host allows it", async () => {
+  askable = state({ guardians: [{ ...HANNAH, asked: true }], ask: openAsk(10) });
+  await draw({ canAgree: false });
+  expect(said()).toContain("Waiting for Hannah Okafor to agree");
+  expect(buttons()).not.toContain("Ask again");
+  askable = state({ guardians: [{ ...HANNAH, asked: true }], ask: openAsk(121) });
+  await draw({ canAgree: false });
+  expect(buttons()).toContain("Ask again");
+  // One of the documents was not in that ask: it is asked for as new.
+  askable = state({
+    guardians: [{ ...HANNAH, asked: true }],
+    ask: openAsk(10, [waiver.documentId]),
+  });
+  await draw({ canAgree: false });
+  expect(buttons()).toContain("Ask a parent");
+});
+
+it("nobody linked: the business is asked, once a day", async () => {
+  askable = state({ guardians: [] });
+  answerAsk = () => state({ guardians: [], gymAskedAt: new Date().toISOString() });
+  await draw({ canAgree: false });
+  expect(said()).toContain("Nobody is linked to your account yet.");
+  await press("Ask us to link them");
+  expect(asks).toEqual(["gym"]);
+  expect(said()).toContain("Once your parent or guardian is linked");
+  expect(buttons()).not.toContain("Ask us to link them");
+});
+
+it("nobody who can be emailed: how else, and nothing to press but the way back", async () => {
+  askable = state({ guardians: [{ ...HANNAH, reachable: false }] });
+  await draw({ canAgree: false });
+  expect(said()).toContain("They can do it in their own account");
+  await press("Back");
+  expect(left).toBe(1);
+  expect(asks).toHaveLength(0);
+});
+
+it("a parent answers about the child by name, and learns whether the child is told", async () => {
+  await draw({ child: true });
+  expect(said()).toContain("1 of 2 · For Fixture Child");
+  expect(said()).toContain("agree to it for Fixture.");
+  expect(said()).toContain("Your name, as Fixture's parent or guardian");
+  await fillWaiverForChild();
+  await press("Agree");
+  expect(said()).toContain("Answer for Fixture.");
+  expect(said()).toContain("Does Fixture have an injury that is still healing?");
+  // This one has no words for a parent: whose it is comes first.
+  expect(said()).toContain("About Fixture: Are you pregnant");
+  expect(said()).not.toContain("Do you have");
 });

@@ -8,11 +8,13 @@ import {
   type AgreementVersion,
   type AgreeProblem,
   agreeProblems,
+  childFirstName,
   documentBlocks,
   emptyAgreeForm,
   NOTE_MAX,
   StrokeRecorder,
   TYPED_NAME_MAX,
+  wordedForChild,
 } from "@composable-os/client";
 import { Check } from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -66,8 +68,9 @@ export function placeOf(field: string): string {
 }
 
 export function AgreeFields({
-  version,
+  version: asked,
   forName,
+  forFirstName,
   draft,
   onChange,
   onDrawing,
@@ -77,6 +80,8 @@ export function AgreeFields({
   version: AgreementVersion;
   /** Agreeing for a child: their name. */
   forName?: string | null;
+  /** Their first name, which the words say; without it, their name as given. */
+  forFirstName?: string | null;
   draft: AgreeDraft;
   /** The draft changed: its form is the one given, its signature is in its recorder. */
   onChange: (form: AgreeForm) => void;
@@ -88,6 +93,8 @@ export function AgreeFields({
   onFocus?: (place: string) => void;
 }) {
   const { form } = draft;
+  const child = forName ? childFirstName(forFirstName || forName) : null;
+  const version = child === null ? asked : wordedForChild(asked, child);
   const problems = draft.tried ? draftProblems(version, draft) : [];
   const problemOf = (field: string) => problems.find((p) => p.field === field)?.message ?? null;
   const placed = (place: string) => ({
@@ -99,7 +106,10 @@ export function AgreeFields({
   const words = documentBlocks(version.body);
   const quiet =
     questions.length > 0 && words.length <= 2 && words.every((block) => block.type === "paragraph");
-  const guardian = forName ? "Your name (as their parent or guardian)" : null;
+  const guardian =
+    child === null
+      ? null
+      : `Your name, as ${child ? `${child}'s` : "your child's"} parent or guardian`;
   // Heard with whose name it is, when those words are drawn apart from the boxes.
   const heard = (label: string, problem: string | null) =>
     guardian
@@ -108,6 +118,9 @@ export function AgreeFields({
   return (
     <View style={styles.form}>
       <AgreementText version={version} quiet={quiet} />
+      {child !== null && questions.length ? (
+        <Text style={styles.about}>{`Answer for ${child || "your child"}.`}</Text>
+      ) : null}
       {questions.map((q) => {
         const answer = form.answers[q.key] ?? { yes: null, note: "" };
         const set = (next: Partial<typeof answer>) =>
@@ -186,7 +199,7 @@ export function AgreeFields({
         {problemOf("ticked") ? <Problem words={problemOf("ticked") as string} /> : null}
       </View>
       <View style={styles.part} {...placed("names")}>
-        {guardian ? <Text style={styles.body}>{guardian}</Text> : null}
+        {guardian ? <Text style={[styles.body, styles.bold]}>{guardian}</Text> : null}
         <View style={styles.names}>
           <View style={styles.name}>
             <Field
@@ -250,6 +263,12 @@ const styles = StyleSheet.create({
     fontFamily: theme.font.family,
   },
   bold: { fontWeight: "600" },
+  about: {
+    fontSize: theme.font.small,
+    lineHeight: 20,
+    color: theme.color.muted,
+    fontFamily: theme.font.family,
+  },
   question: {
     gap: 10,
     padding: 14,

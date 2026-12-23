@@ -31,6 +31,7 @@ interface Asked {
     askAgainFrom: string;
   } | null;
   gymAskedAt: string | null;
+  agreed: { about: { object: string; id: string }; at: string } | null;
 }
 
 let events: ReturnType<typeof memoryEventSink>;
@@ -383,6 +384,23 @@ describe("what it was about", () => {
     await agree(parent, child, waiver);
     expect(to(child)[0]?.subject).toBe("You can book now");
     expect(to(child)[0]?.text).toMatch(/You can book Fixture event, \S/);
+  });
+
+  it("the child reads what it was about once it is agreed to, until it is due again", async () => {
+    const { parent, child } = await family("after");
+    expect((await ask(child, { documentIds: [waiver.id], about: about() })).agreed).toBeNull();
+    await agree(parent, child, waiver);
+    expect(await asked(child)).toMatchObject({ ask: null, agreed: { about: about() } });
+    // Another ask is open: that one is what counts now.
+    expect((await ask(child, { documentIds: [health.id] })).agreed).toBeNull();
+    // What was agreed to no longer counts, so it is due again.
+    await rawSql.run(
+      "UPDATE core_agreement_ask SET documents = ?, done_at = ? WHERE person_id = ? AND done_at IS NULL",
+      JSON.stringify([health.id]),
+      new Date().toISOString(),
+      child.principal.personId,
+    );
+    expect((await asked(child)).agreed).toBeNull();
   });
 
   it("called off by then: only that the agreements are done", async () => {

@@ -71,6 +71,6 @@ it("wants a last name too, and says so once Agree is pressed", async () => {
 it("says whose name is wanted when agreeing for a child", () => {
   draw(() => {}, "Fixture Child");
   expect([...inputs.keys()]).toContain(
-    "Your name (as their parent or guardian), First name, required",
+    "Your name, as Fixture Child's parent or guardian, First name, required",
   );
 });

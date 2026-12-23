@@ -14,24 +14,32 @@ import {
   agreeInput,
   agreeProblems,
   boxPoint,
+  childFirstName,
   documentBlocks,
   emptyAgreeForm,
   type AgreeForm as Form,
   runText,
   StrokeRecorder,
   strokePath,
+  wordedForChild,
 } from "@composable-os/client";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
 export function AgreeForm({
-  version,
+  version: asked,
   forName,
+  forFirstName,
   onAgree,
 }: {
   version: AgreementVersion;
+  /** A child's name when a parent or guardian agrees for them. */
   forName: string | null;
+  /** The child's first name, which the words say; without it, their name as given. */
+  forFirstName?: string | null;
   onAgree: (input: AgreeInput) => Promise<void>;
 }) {
+  const child = forName ? childFirstName(forFirstName || forName) || "your child" : null;
+  const version = child === null ? asked : wordedForChild(asked, forFirstName || forName);
   const [form, setForm] = useState<Form>(() => emptyAgreeForm(version));
   const recorder = useRef(new StrokeRecorder());
   const pad = useRef<SVGSVGElement>(null);
@@ -147,7 +155,7 @@ export function AgreeForm({
         {version.tickLabel}
       </label>
       <fieldset style={{ display: "grid", gap: 8 }}>
-        <legend>Your full name</legend>
+        <legend>{child ? `Your name, as ${child}'s parent or guardian` : "Your full name"}</legend>
         <label style={{ display: "grid" }}>
           First name
           <input

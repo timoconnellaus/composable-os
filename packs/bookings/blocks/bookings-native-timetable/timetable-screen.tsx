@@ -12,7 +12,9 @@
 // refused are kept with the class they are about. What must be agreed to first (stage 44) is the host's answer
 // too: when "Book class" is refused with it, the documents take the screen one by one (the
 // native-agree block's step), and the last one's button books. A class that filled meanwhile says
-// so on its page and offers its waitlist: agreeing never joins it for them.
+// so on its page and offers its waitlist: agreeing never joins it for them. A member under 18 asks
+// a parent or guardian instead (ADR 1890): the class's page says who it waits for, and after a
+// while offers to ask again; no place is held, and they book it themselves once it is agreed to.
 //
 // Not designed yet, so the old screen's way stays: booking for a child, loading and a failed load.
 // Not built: a class the membership does not cover (the host says so only when a booking is
@@ -20,6 +22,9 @@
 import {
   type AgreementsHooks,
   type AgreementsOutcome,
+  type AskedState,
+  askedTime,
+  namesInWords,
   purchaseErrorWords,
   type RefusedDocument,
   withAgreements,
@@ -49,8 +54,9 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { AppState, View } from "react-native";
 import { AgreementStep } from "../native-agree/agreement-step.tsx";
+import type { AskHooks, AskWords } from "../native-agree/ask-guardian.tsx";
 import { Button } from "../native-base/button.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
@@ -63,8 +69,52 @@ type Hooks = Pick<
   "useTimetable" | "useMyBookings" | "useBook" | "useCancel" | "useLeaveWaitlist" | "useFamily"
 >;
 
-/** The agreements hooks the inline step uses. */
-export type TimetableAgreements = Pick<AgreementsHooks, "useDue" | "useAccept">;
+/** The agreements hooks the inline step uses; with the ask ones, a child can ask a parent. */
+export type TimetableAgreements = Pick<AgreementsHooks, "useDue" | "useAccept"> & Partial<AskHooks>;
+
+/** Without the ask hooks nobody is asked; which it is does not change while the screen is up. */
+const NO_ASK: Pick<AskHooks, "useAsked" | "useAsk"> = {
+  useAsked: () => ({ data: undefined, isPending: false, error: null }),
+  useAsk: () => ({
+    mutate: () => undefined,
+    mutateAsync: () => Promise.reject(new Error("no ask")),
+    data: undefined,
+    isPending: false,
+    error: null,
+  }),
+};
+
+/** What a class is asked about as, for the host's email and its page here. */
+const CLASS = "bookings.class";
+
+const ASK_WORDS: Partial<AskWords> = {
+  canDo: (names) => t("gym.app.agree.canDo", { names }),
+  askedLine: t("gym.app.agree.askedLine"),
+  waiting: (names) => t("gym.app.agree.waiting", { names }),
+  waitingLine: (when) => t("gym.app.agree.asked", { when }),
+  askAgain: t("gym.app.agree.askAgain"),
+  notSent: (names) => t("gym.app.agree.notSent", { names }),
+  nobody: t("gym.app.agree.nobodyLinked"),
+  askGym: t("gym.app.agree.askGym"),
+  gymAsked: t("gym.app.agree.gymAsked"),
+  gymAskedLine: t("gym.app.agree.gymAskedLine"),
+  goBack: t("gym.app.agree.backToClass"),
+};
+
+/** How long a class's page says "Asked Hannah Okafor again". */
+const TOAST_MS = 3500;
+
+/** The open ask about this class, and whom it went to; null when there is none. */
+function waitingOn(
+  klass: TimetableClass,
+  state: AskedState | undefined,
+): { ask: NonNullable<AskedState["ask"]>; names: string[] } | null {
+  const ask = state?.ask;
+  const names = state?.guardians.filter((g) => g.asked).map((g) => g.name) ?? [];
+  return ask?.about?.object === CLASS && ask.about.id === klass.id && names.length
+    ? { ask, names }
+    : null;
+}
 
 /** When a cancel fails with no answer to show (offline, the host down): it can be tried again. */
 const CANCEL_FAILED = "We could not cancel that just now. Check the connection and try again.";
@@ -192,6 +242,15 @@ export function TimetableScreen({
     who: Who;
   } | null>(null);
   const forPerson: Who = chosen ? { id: chosen.personId, name: chosen.name } : null;
+  const [toast, setToast] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  // A member under 18: whom they can ask to agree for them, and what they asked already.
+  const { useAsked, useAsk } =
+    agreements?.useAsked && agreements.useAsk
+      ? { useAsked: agreements.useAsked, useAsk: agreements.useAsk }
+      : NO_ASK;
+  const guardian = useAsked();
+  const askAgain = useAsk();
   // What is on the screen now, for an answer that comes in later.
   const now = useRef({ openId, personId });
   now.current = { openId, personId };
@@ -202,7 +261,24 @@ export function TimetableScreen({
     return () => clearTimeout(timer);
   }, [notice]);
 
-  const reload = () => Promise.all([timetable.refetch?.(), mine.refetch?.()]);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const reload = () => Promise.all([timetable.refetch?.(), mine.refetch?.(), guardian.refetch?.()]);
+  // A parent agrees on their own phone, and the member comes back to this one.
+  const fresh = useRef(reload);
+  fresh.current = reload;
+  const waits = Boolean(guardian.data?.needsGuardian);
+  useEffect(() => {
+    if (!waits) return;
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") void fresh.current().catch(() => undefined);
+    });
+    return () => sub.remove();
+  }, [waits]);
   const refuse = (classId: string | null, text: string) => {
     setProblem({ classId, text });
     void reload();
@@ -211,6 +287,7 @@ export function TimetableScreen({
     setNotice(null);
     setProblem(null);
     setAsked(null);
+    setToast(null);
   };
   /** Back to the list, unless the member has since opened another class. */
   const close = (classId: string) => setOpenId((id) => (id === classId ? null : id));
@@ -347,6 +424,60 @@ export function TimetableScreen({
     }
   }
 
+  /** Emails the parent or guardian again: the host says from when. */
+  async function askThemAgain(klass: TimetableClass, documentIds: string[], names: string[]) {
+    if (asking) return;
+    setAsking(true);
+    setProblem(null);
+    try {
+      await askAgain.mutateAsync({ documentIds, about: { object: CLASS, id: klass.id } });
+      await guardian.refetch?.();
+      if (now.current.openId === klass.id) {
+        setToast(t("gym.app.agree.askedAgainNamed", { names: namesInWords(names) }));
+      }
+    } catch (error) {
+      refuse(
+        klass.id,
+        purchaseErrorWords(error) ??
+          "We could not ask just now. Check the connection and try again.",
+      );
+    } finally {
+      setAsking(false);
+    }
+  }
+
+  /** What a class's page says first: refused after agreeing, or who it waits for. */
+  function noticeOf(klass: TimetableClass): { title: string; line: string } | null {
+    if (problem?.classId === klass.id && problem.agreed) {
+      return { title: problem.text, line: t("gym.app.agree.saved") };
+    }
+    const theirs = bookingFor(klass.id, mine.data?.bookings);
+    if (forPerson || !mine.data || theirs || waitingFor(klass.id, mine.data.bookings)) return null;
+    const waiting = waitingOn(klass, guardian.data);
+    if (waiting) {
+      const { ask, names } = waiting;
+      const late = ask.againAt !== null || Date.now() >= Date.parse(ask.askAgainFrom);
+      return {
+        title: t(
+          !late
+            ? "gym.app.agree.waiting"
+            : names.length > 1
+              ? "gym.app.agree.notYetSeveral"
+              : "gym.app.agree.notYet",
+          { names: namesInWords(names) },
+        ),
+        line: t(ask.againAt ? "gym.app.agree.askedAgain" : "gym.app.agree.asked", {
+          when: askedTime(ask.againAt ?? ask.askedAt, klass.timeZone),
+        }),
+      };
+    }
+    // A parent agreed, and the class filled meanwhile.
+    const agreed = guardian.data?.agreed?.about;
+    return agreed?.object === CLASS && agreed.id === klass.id && klass.places.status === "sold_out"
+      ? { title: t("gym.app.agree.nowFull"), line: t("gym.app.agree.saved") }
+      : null;
+  }
+
   /** Takes back a booking just made. One that would now cost a late cancel is asked about. */
   async function undoBooking({ bookingId, classId }: { bookingId: string; classId: string }) {
     setNotice(null);
@@ -430,6 +561,24 @@ export function TimetableScreen({
       return {
         line: NOT_LOADED,
         actions: [{ label: "Try again", quiet: true, onPress: reload }],
+      };
+    }
+    const unanswered = !forPerson && !waiting ? waitingOn(klass, guardian.data) : null;
+    if (unanswered) {
+      const { ask, names } = unanswered;
+      const again = Date.now() >= Date.parse(ask.askAgainFrom);
+      if (!again && !ask.againAt) return { actions: [] };
+      return {
+        line: t("gym.app.agree.paperForm"),
+        actions: again
+          ? [
+              {
+                label: t("gym.app.agree.askAgain"),
+                busy: asking,
+                onPress: () => void askThemAgain(klass, ask.documentIds, names),
+              },
+            ]
+          : [],
       };
     }
     const full = klass.places.status === "sold_out";
@@ -525,11 +674,19 @@ export function TimetableScreen({
         agreements={agreements}
         documents={due.documents}
         back={due.klass.title ?? "Class"}
-        onBack={() => setDue(null)}
+        onBack={() => {
+          setDue(null);
+          void Promise.resolve(guardian.refetch?.()).catch(() => undefined);
+        }}
         submitLabel={t(
           due.press === "join" ? "gym.app.agree.andJoinWaitlist" : "gym.app.agree.andBook",
         )}
         guardianLine={t("gym.app.agree.guardianLine")}
+        ask={{
+          about: { object: CLASS, id: due.klass.id },
+          zone: due.klass.timeZone,
+          words: ASK_WORDS,
+        }}
         onAgreed={() => bookIt(due.klass, due.press, due.who, true)}
       />
     );
@@ -552,9 +709,8 @@ export function TimetableScreen({
             bookingFor(opened.id, mine.data?.bookings),
             waitingFor(opened.id, mine.data?.bookings),
           )}
-          notice={
-            refusedHere?.agreed ? { title: refusedHere.text, line: t("gym.app.agree.saved") } : null
-          }
+          notice={noticeOf(opened)}
+          toast={toast}
           problem={refusedHere && !refusedHere.agreed ? refusedHere.text : null}
           {...footOf(opened)}
         />
@@ -565,6 +721,8 @@ export function TimetableScreen({
           days={classDays(classes, mine.data?.bookings, (klass) => {
             setOpenId(klass.id);
             clear();
+            // Agreed to on another phone since, perhaps.
+            if (waits) void reload().catch(() => undefined);
           })}
           problem={problem?.text ?? (mine.data ? null : NOT_LOADED)}
           notice={

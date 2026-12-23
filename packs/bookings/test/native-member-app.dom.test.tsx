@@ -6,6 +6,7 @@
 import {
   AGREEMENTS_HOOKS_CALL,
   type AgreementsOperations,
+  type AskedState,
   createAgreementsHooks,
 } from "@composable-os/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -303,10 +304,20 @@ describe("the gym's phone app", () => {
   describe("what must be agreed to before a class is booked", () => {
     const spin = "Evening Spin";
     /** The host: the terms are due until they are agreed to; then the class is booked, or not. */
-    function gym({ canAgree = true, full = false } = {}) {
+    function gym({ canAgree = true, full = false, asked = {} as Partial<AskedState> } = {}) {
       const agreed: unknown[] = [];
+      const asks: unknown[] = [];
+      /** What the host knows of the ask; a test changes it as the host would. */
+      const guardian: AskedState = {
+        needsGuardian: !canAgree,
+        guardians: canAgree ? [] : [{ name: "Hannah Okafor", reachable: true, asked: false }],
+        ask: null,
+        gymAskedAt: null,
+        agreed: null,
+        ...asked,
+      };
+      const host = { filled: false };
       const books: unknown[] = [];
-      let filled = false;
       const agreements = createAgreementsHooks(
         react,
         fakeClient<AgreementsOperations>(AGREEMENTS_HOOKS_CALL, {
@@ -320,13 +331,35 @@ describe("the gym's phone app", () => {
             agreed.push(input);
             return {};
           }) as never,
+          "me.agreements.asked": () => ({ ...guardian }),
+          "me.agreements.ask": ((input: {
+            documentIds: string[];
+            about: { object: string; id: string };
+          }) => {
+            asks.push(input);
+            const at = new Date();
+            guardian.guardians = guardian.guardians.map((g) => ({ ...g, asked: g.reachable }));
+            guardian.ask = {
+              documentIds: input.documentIds,
+              about: input.about,
+              askedAt: guardian.ask?.askedAt ?? at.toISOString(),
+              againAt: guardian.ask ? at.toISOString() : null,
+              askAgainFrom: new Date(at.getTime() + 2 * 60 * 60_000).toISOString(),
+            };
+            return { ...guardian };
+          }) as never,
+          "me.agreements.askGym": (() => {
+            asks.push("gym");
+            guardian.gymAskedAt = new Date().toISOString();
+            return { ...guardian };
+          }) as never,
         }),
       );
       const answers: Answers<BookingsOperations> = {
         "x.bookings.timetable": () => ({
           ...week,
           classes: week.classes.map((k) =>
-            filled && k.title === spin
+            host.filled && k.title === spin
               ? { ...k, places: { ...k.places, status: "sold_out" as const, left: 0 } }
               : k,
           ),
@@ -346,13 +379,13 @@ describe("the gym's phone app", () => {
             });
           }
           if (full) {
-            filled = true;
+            host.filled = true;
             return { result: "refused", reason: "full", message: "This class is full." };
           }
           return { result: "booked", bookingId: "bk_new" };
         }) as never,
       };
-      return { agreed, books, agreements, answers };
+      return { agreed, asks, books, guardian, host, agreements, answers };
     }
     async function agree() {
       const terms = agreementsDue.people[0]?.due[0]?.version;
@@ -427,13 +460,88 @@ describe("the gym's phone app", () => {
       expect(host.agreed).toHaveLength(0);
     });
 
-    it("a member under 18 is told a parent or guardian agrees, and how", async () => {
-      await toClass(gym({ canAgree: false }));
-      says("A parent or guardian needs to agree to this for you");
-      says("sign a paper form at the gym");
-      saysNo("Agree and book class");
+    /** The member puts the app away and opens it again, `minutes` later. */
+    async function later(minutes: number) {
+      vi.setSystemTime(Date.now() + minutes * 60_000);
+      await back();
       await press(spin);
+    }
+
+    it("a member under 18 asks their parent, and the class says who it waits for until it can be booked", async () => {
+      const host = gym({ canAgree: false });
+      await toClass(host);
+      says("A parent or guardian needs to agree to this for you");
+      says("Hannah Okafor can do it on their phone, or sign a paper form at the gym.");
+      saysNo("Agree and book class");
+      await press("Ask a parent");
+      expect(host.asks).toEqual([
+        {
+          documentIds: ["doc_terms"],
+          about: { object: "bookings.class", id: expect.any(String) },
+        },
+      ]);
+      says("We asked Hannah Okafor");
+      says("No place is held until you book.");
+      await press("Back to class");
+      says("Waiting for Hannah Okafor to agree");
+      saysNo("Book class");
+      saysNo("Ask again");
+      // Agreed to on the parent's phone: the class can be booked, and only the member books it.
+      const about = host.guardian.ask?.about;
+      Object.assign(host.guardian, {
+        ask: null,
+        agreed: { about, at: new Date().toISOString() },
+      });
+      host.agreed.push("on the parent's phone");
+      await later(5);
+      saysNo("Waiting for");
+      expect(host.books).toHaveLength(1);
+      await press("Book class");
+      says(`Booked: ${spin}`);
+    });
+
+    it("no answer after two hours: a paper form or Ask again, once until the host allows another", async () => {
+      const host = gym({ canAgree: false });
+      await toClass(host);
+      await press("Ask a parent");
+      await press("Back to class");
+      await later(121);
+      says("Hannah Okafor hasn't agreed yet");
+      says("They can also sign a paper form at the gym.");
+      await press("Ask again");
+      expect(host.asks).toHaveLength(2);
+      says("Asked Hannah Okafor again");
+      says("Asked again at");
+      expect(
+        [...el.querySelectorAll("rn-pressable")].some((n) => n.textContent === "Ask again"),
+      ).toBe(false);
+    });
+
+    it("nobody linked: the gym is asked to link someone", async () => {
+      const host = gym({ canAgree: false, asked: { guardians: [] } });
+      await toClass(host);
+      says("Nobody is linked to your account yet.");
+      await press("Ask the gym to link them");
+      expect(host.asks).toEqual(["gym"]);
+      says("We asked the gym");
+      await press("Back to class");
       says("Book class");
+    });
+
+    it("the class filled before the parent agreed: it says so, and offers the waitlist", async () => {
+      const host = gym({ canAgree: false });
+      await toClass(host);
+      await press("Ask a parent");
+      await press("Back to class");
+      host.host.filled = true;
+      Object.assign(host.guardian, {
+        agreed: { about: host.guardian.ask?.about, at: new Date().toISOString() },
+        ask: null,
+      });
+      await later(5);
+      says("This class is now full");
+      says("Your agreements are saved.");
+      says("Join the waitlist");
     });
   });
 });

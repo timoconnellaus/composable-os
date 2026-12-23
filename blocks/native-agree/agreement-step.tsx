@@ -9,9 +9,11 @@
 // ticked and drawn is in this component's memory only, and leaving drops it. The app never buys,
 // so there is no visitor's step here.
 //
-// A member under 18 cannot agree for themselves: GuardianAgrees says who can.
+// A member under 18 cannot agree for themselves: AskGuardian asks a parent or guardian to, and
+// without its hooks GuardianAgrees says who can.
 import {
   type AgreementsHooks,
+  type AskAbout,
   agreeErrorWords,
   agreeInput,
   dueForRefusal,
@@ -37,21 +39,30 @@ import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 import { type AgreeDraft, AgreeFields, draftProblems, newDraft, placeOf } from "./agree-fields.tsx";
+import { AskGuardian, type AskHooks, type AskWords } from "./ask-guardian.tsx";
 
 type Step = ReturnType<typeof dueForRefusal>[number];
 
 /** One document asked of one person, at one version: a new version is a new form. */
 const keyOf = (step: Step) => `${step.person.personId}:${step.item.version.id}`;
 
-/** For a child, whose it is; and why it is asked again, when it is. */
-function lineOf({ person, item }: Step): string | null {
+/** Why it is asked again, when it is. */
+function lineOf({ item }: Step): string | null {
   const again = item.reason === "agree_again" || item.reason === "ask_again";
+  return again ? dueReasonWords(item.reason) : null;
+}
+
+/** Where this one is among them, and whose it is when it is a child's: "1 of 2 · For Mia Okafor". */
+function overOf({ person }: Step, at: number, of: number): string | null {
   return (
-    [person.self ? null : `For ${person.name}.`, again ? dueReasonWords(item.reason) : null]
+    [of > 1 ? `${at + 1} of ${of}` : null, person.self ? null : `For ${person.name}`]
       .filter(Boolean)
-      .join(" ") || null
+      .join(" · ") || null
   );
 }
+
+const canAsk = (agreements: Partial<AskHooks>): agreements is AskHooks =>
+  Boolean(agreements.useAsked && agreements.useAsk && agreements.useAskGym);
 
 export function AgreementStep({
   agreements,
@@ -59,10 +70,12 @@ export function AgreementStep({
   back,
   onBack,
   submitLabel = "Agree and continue",
-  guardianLine,
+  guardianLine = GUARDIAN_LINE,
+  ask,
   onAgreed,
 }: {
-  agreements: Pick<AgreementsHooks, "useDue" | "useAccept">;
+  /** With the ask hooks, a member under 18 can ask a parent or guardian from here. */
+  agreements: Pick<AgreementsHooks, "useDue" | "useAccept"> & Partial<AskHooks>;
   documents: RefusedDocument[];
   /** Where the first document's way back goes: the class's name. */
   back: string;
@@ -71,8 +84,13 @@ export function AgreementStep({
   submitLabel?: string;
   /** What a member under 18 is told under who can agree for them. */
   guardianLine?: string;
-  /** Everything is agreed to: the booking is tried again. The button stays busy until it is over. */
-  onAgreed: () => Promise<void> | void;
+  /** What asking is about (a class), its times' zone, and the app's own words for it. */
+  ask?: { about?: AskAbout; zone?: string | null; words?: Partial<AskWords> };
+  /**
+   * Everything is agreed to: the booking is tried again. The button stays busy until it is over.
+   * `told` when a child had asked for it, and the host tells them it is done.
+   */
+  onAgreed: (result: { told: boolean }) => Promise<void> | void;
 }) {
   const due = agreements.useDue();
   const accept = agreements.useAccept();
@@ -113,7 +131,7 @@ export function AgreementStep({
     if (trying) return;
     setTrying(true);
     try {
-      await onAgreed();
+      await onAgreed({ told: false });
     } finally {
       setTrying(false);
     }
@@ -154,6 +172,24 @@ export function AgreementStep({
   // One the member cannot agree to stops the booking: said before anything is filled in.
   const guarded = steps.find((s) => !s.person.canAgree);
   if (guarded) {
+    if (guarded.person.self && canAsk(agreements)) {
+      return (
+        <AskGuardian
+          agreements={agreements}
+          title={guarded.item.title}
+          documentIds={steps
+            .filter((s) => s.person.self && !s.person.canAgree)
+            .map((s) => s.item.documentId)}
+          about={ask?.about}
+          words={ask?.words}
+          zone={ask?.zone}
+          guardianLine={guardianLine}
+          back={back}
+          onBack={onBack}
+          onRefused={() => void due.refetch?.()}
+        />
+      );
+    }
     return (
       <GuardianAgrees title={guarded.item.title} line={guardianLine} back={back} onBack={onBack} />
     );
@@ -211,17 +247,19 @@ export function AgreementStep({
     setSaving(all);
     const done: string[] = [];
     let now = all[0];
+    let told = false;
     try {
       for (const one of all) {
         now = one;
         const { form, recorder } = draftOf(one);
-        await forgetAfter(accept, {
+        const accepted = await forgetAfter(accept, {
           ...agreeInput(one.item.version, form, recorder.signature()),
           ...(one.person.self ? {} : { forPersonId: one.person.personId }),
         });
         done.push(keyOf(one));
+        told ||= accepted.told === true;
       }
-      await onAgreed();
+      await onAgreed({ told });
     } catch (e) {
       // On the one that was not taken, with what was given still in it.
       setError(agreeErrorWords(e));
@@ -255,7 +293,7 @@ export function AgreementStep({
         keep(step, { ...draftOf(step), tried: false });
         setCurrent(keyOf(before));
       }}
-      over={steps.length > 1 ? `${at + 1} of ${steps.length}` : null}
+      over={overOf(step, at, steps.length)}
       error={error}
       label={next ? "Agree" : submitLabel}
       busy={Boolean(saving)}
@@ -350,6 +388,7 @@ function Document({
         <AgreeFields
           version={step.item.version}
           forName={step.person.self ? null : step.person.name}
+          forFirstName={step.person.firstName}
           draft={draft}
           onChange={(form) => onChange({ ...draft, form })}
           onDrawing={setDrawing}
@@ -365,13 +404,13 @@ function Document({
   );
 }
 
-/**
- * A member under 18, with something to agree to: who can agree for them, and how. It has no button
- * yet; one along the foot (asking a parent from here) would go in an ActionBar under the Screen.
- */
+const GUARDIAN_LINE =
+  "They can do it in their own account, or sign a paper form. Then you can book.";
+
+/** A member under 18, with something to agree to and no way to ask from here: who can, and how. */
 export function GuardianAgrees({
   title,
-  line = "They can do it in their own account, or sign a paper form. Then you can book.",
+  line = GUARDIAN_LINE,
   back,
   onBack,
 }: {

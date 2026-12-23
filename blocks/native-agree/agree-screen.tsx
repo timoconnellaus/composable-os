@@ -28,6 +28,7 @@ export { AgreementText } from "./agreement-text.tsx";
 export function Agree({
   version,
   forName,
+  forFirstName,
   reason,
   submitLabel = "Agree",
   onAgree,
@@ -35,7 +36,9 @@ export function Agree({
   onDrawing,
 }: {
   version: AgreementVersion;
+  /** Agreeing for a child: their name, and the first name the words say. */
   forName?: string | null;
+  forFirstName?: string | null;
   reason?: DueReason | null;
   submitLabel?: string;
   onAgree: (input: AgreeInput) => Promise<void> | void;
@@ -79,6 +82,7 @@ export function Agree({
       <AgreeFields
         version={version}
         forName={forName}
+        forFirstName={forFirstName}
         draft={draft}
         onChange={(form) => setDraft((now) => ({ ...now, form }))}
         onDrawing={onDrawing}
