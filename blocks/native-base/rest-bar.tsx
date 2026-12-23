@@ -6,7 +6,7 @@ import { alpha, theme } from "./theme.ts";
 
 /** How much of a rest is left, 0 (over) to 1 (just begun), for a bar's fill. */
 export function restShare(left: number, length: number): number {
-  if (!(length > 0)) return 0;
+  if (!(length > 0) || !Number.isFinite(left)) return 0;
   return Math.min(1, Math.max(0, left / length));
 }
 
