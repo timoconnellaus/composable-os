@@ -7,7 +7,9 @@ checked and audited as theirs. `cos courses import` is the same door for a cours
 courses, videos and students' access ([below](#courses-cos-courses-import), ADR 0495), and `cos
 subscriptions offers import` for subscribers moving from another platform
 ([below](#subscribers-cos-subscriptions-offers-import), ADR 0491), and `cos rostering import` for
-duties and who works them ([below](#the-roster-cos-rostering-import), ADR 0629). A gym's
+duties and who works them ([below](#the-roster-cos-rostering-import), ADR 0629), and `cos jobs
+import` for a trade business's customers, sites and open jobs
+([below](#a-trade-business-cos-jobs-import), ADR 1760). A gym's
 programs are not imported by a command: an agent loads them as data over MCP
 ([below](#programs-loaded-as-data-over-mcp)).
 
@@ -473,6 +475,94 @@ A CSV with a header row; columns in any order, extra ones ignored. Each row is a
 - The Rostering pack installed, and the staff invited.
 - You roster: an admin, or granted Rostering's "rosters others" permission, signed in as yourself
   (the check reads people's time off, so it is a person's own call, never an assistant's).
+
+## A trade business: `cos jobs import`
+
+A trade business moving from another job system brings its customers, the businesses it works
+for, their sites, the jobs that are open, the visits already booked for later and its parts (stage
+132, [ADR 1760](adr/1760-people-and-organisations-through-the-import-door.md)). Past jobs, quotes,
+invoices and payments stay in the old system. The same door as the others: the folder is checked
+before anyone signs in, the sign-in lasts for the run, and every write is an operation your session
+calls.
+
+```bash
+cos jobs import ./export --host https://admin.example.com              # a dry run
+cos jobs import ./export --host https://admin.example.com --apply      # writes
+```
+
+**It is a dry run unless `--apply`**: it asks the host what every row would do and writes nothing.
+`--email` works as for content. It exits 0 when every row went through, 1 on a problem found
+before writing (nothing written), 2 on a wrong command line, and 3 when it wrote and some rows
+were left.
+
+**Nobody brought in is sent anything.** No email, text or invite goes out because of an import,
+nobody is given an account, and nobody is taken to have said yes to marketing.
+
+**The export holds real people.** Keep it out of every repository. The command's problems and its
+report name a row by its file and line (`sites.csv:14`) and never repeat what a cell holds, so
+they can be shared.
+
+### The folder
+
+```
+export/
+  customers.csv
+  businesses.csv      optional
+  sites.csv
+  jobs.csv
+  visits.csv          optional
+  work-types.csv      optional
+  parts.csv           optional
+```
+
+Each file is a CSV with a header row, UTF-8, columns in any order. A column not listed is a
+problem. At most 5,000 rows a file. Every row but a type of work has a `key`: its id in the old
+system, the same between runs (1 to 200 letters, digits or `._:-`). A row names another file's row
+by that key.
+
+| File | Columns (required in bold) |
+| --- | --- |
+| `customers.csv` | **`key`**, **`first_name`**, `last_name`, `mobile`, `email` (one of the two; an email on one row only), `business_key`, `notes`, `tags` (separated by `;`), `same_as` |
+| `businesses.csv` | **`key`**, **`name`**, `kind` (`agency`, `strata`, `builder`, `insurer`, `facilities`, `other`: kept as a tag), `email`, `phone` (kept in its notes), `same_as` |
+| `sites.csv` | **`key`**, **`line1`**, `customer_key`, `line2`, `suburb`, `region`, `postcode`, `country` (two letters), `name`, `hazards` |
+| `jobs.csv` | **`key`**, **`title`**, `customer_key`, `business_key` (one of the two), `site_key`, `work_type`, `pricing` (`callout`, `fixed`, `quote`), `urgent` (`yes`, `no`), `description`, `order_number` (needs `business_key`) |
+| `visits.csv` | **`key`**, **`job_key`**, **`date`** (`2027-01-12`), **`start`** (`07:30`), `minutes` (15 to 1440), `work_type` (its job's when empty), `staff_emails` (separated by `;`), `crew` (one of the two), `window`, `notes` |
+| `work-types.csv` | **`name`**, `minutes` (15 to 1440; 60 when empty), `pricing` |
+| `parts.csv` | **`key`**, **`name`**, `code`, `unit` |
+
+A visit's `date` and `start` are the business's own day and clock (its time zone).
+
+### What it does
+
+- **Staff and crews come first.** The import makes no account and no crew: a visit naming a
+  member of staff who has no account, or a crew that is not there, stops the run before anything
+  is written, with its line. So does a type of work that is neither on file nor in
+  `work-types.csv`.
+- **The order:** types of work, businesses, customers, sites, jobs, visits, parts. A row whose
+  parent was not brought in is skipped and says its parent's file and line.
+- **A customer who may already be on file** (the same mobile or name as someone there) is not
+  written. The report gives the id of who it may be; set the row's `same_as` to that id, or to
+  `new`, and run again. The same email as someone on file is that person: their key is recorded
+  and nothing they have is changed. A business of the same name is decided the same way. Nobody
+  is merged.
+- **A job comes in at its first stage** with its customer and site, and waits in "Book a visit"
+  on the Schedule unless a visit comes with it.
+- **A visit already booked** is booked as the Schedule books it, with the people named or the
+  crew. One the host refuses (someone would be in two places, nobody on the crew works that day)
+  is reported with its line, and its job waits in "Book a visit". A visit that starts before the
+  run is left out and reported. The dry run says when one of its people is already on another
+  visit then; the write has the last word, since it also knows their other shifts. A visit that
+  was refused is tried again by a later run.
+- **A second run makes nothing twice.** A row the file changed updates its record. A field someone
+  changed here since is a conflict: reported and left. A job the office has booked or moved on a
+  stage is never changed by a later run, and a visit brought in is never changed: it is moved on
+  the Schedule.
+
+### What the host needs
+
+- The Jobs pack installed (and Stock, for `parts.csv`), the staff invited and the crews made.
+- You manage jobs (`jobs:manage`; admins have it), signed in as yourself. A crew account is
+  refused.
 
 ## Programs: loaded as data, over MCP
 

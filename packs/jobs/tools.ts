@@ -395,6 +395,252 @@ export const enquire = defineTool({
   },
 });
 
+// --- A job brought in from another system ----------------------------------------------------------
+
+/** What an import wrote on a job, kept on the job (`importWritten`) for its next run to compare. */
+const imported = z.object({
+  title: z.string(),
+  customer: z.string().nullable(),
+  organisation: z.string().nullable(),
+  site: z.string().nullable(),
+  workType: z.string().nullable(),
+  pricing: z.string().nullable(),
+  urgent: z.boolean(),
+  description: z.string().nullable(),
+  orderNumber: z.string().nullable(),
+  /** The stage the job was made at: one that has moved on is the office's. */
+  stage: z.string().nullable(),
+});
+type Imported = z.infer<typeof imported>;
+const IMPORTED_FIELDS = [
+  "title",
+  "customer",
+  "organisation",
+  "site",
+  "workType",
+  "pricing",
+  "urgent",
+  "description",
+  "orderNumber",
+] as const satisfies readonly (keyof Imported)[];
+
+function importedOf(job: HostRecord): Imported | null {
+  try {
+    return imported.parse(JSON.parse(String(job.values.importWritten ?? "")));
+  } catch {
+    return null;
+  }
+}
+
+export const importJob = defineTool({
+  description:
+    "Brings in one open job from another system, named by the key that system gives it (stage " +
+    "132). A new key makes the job at the first stage of the Trades pipeline, as enquire does, " +
+    "for a customer or an ordering business already on file, with its site, type of work, way " +
+    "to price and the ordering business's order number. A key seen before changes the job only " +
+    "while it is still as the import left it: a job with a visit, or one that has moved on a " +
+    "stage, is the office's and is left (`left`); a job someone edited is a `conflict` with the " +
+    "fields, and nothing is written. dryRun says what would happen and writes nothing. It " +
+    "sends nothing to anyone.",
+  input: z.object({
+    key: z
+      .string()
+      .regex(/^[A-Za-z0-9._:-]{1,200}$/)
+      .describe("The job's key in the other system"),
+    title: words(200),
+    customerId: id.optional().describe("The Person the work is for"),
+    organisationId: id.optional().describe("The business that ordered it"),
+    siteId: id.optional(),
+    workTypeId: id.optional().describe("The type of work (a visit type)"),
+    pricing: z.enum(PRICING).optional(),
+    urgent: z.boolean().optional(),
+    description: z.string().trim().max(5000).optional(),
+    orderNumber: z
+      .string()
+      .trim()
+      .max(100)
+      .optional()
+      .describe("The ordering business's work order number; needs organisationId"),
+    dryRun: z.boolean().optional(),
+  }),
+  output: z.object({
+    jobId: z.string().nullable(),
+    outcome: z.enum(["created", "updated", "unchanged", "left", "conflict"]),
+    fields: z.array(z.string()).describe("What changed, or what someone edited"),
+    reason: z.enum(["has_visit", "moved_on", "edited", "not_imported"]).nullable(),
+  }),
+  risk: "write",
+  permission: MANAGE,
+  async handler(input, ctx) {
+    staffOf(ctx);
+    if (!input.customerId && !input.organisationId) {
+      throw new OpsCallError("invalid_input", "A job is for a customer or a business");
+    }
+    if (input.orderNumber && !input.organisationId) {
+      throw new OpsCallError("invalid_input", "A work order names the business that sent it");
+    }
+    const key = `import:${input.key}`;
+    const answer = (
+      outcome: "created" | "updated" | "unchanged" | "left" | "conflict",
+      jobId: string | null,
+      fields: string[] = [],
+      reason: "has_visit" | "moved_on" | "edited" | "not_imported" | null = null,
+    ) => ({ jobId, outcome, fields, reason });
+    const priced = await pricedAs(
+      ctx,
+      {
+        ...(input.workTypeId ? { workTypeId: input.workTypeId } : {}),
+        ...(input.pricing ? { pricing: input.pricing } : {}),
+      },
+      null,
+    );
+    const wanted: Omit<Imported, "stage"> = {
+      title: input.title,
+      customer: input.customerId ?? null,
+      organisation: input.organisationId ?? null,
+      site: input.siteId ?? null,
+      workType: input.workTypeId ?? null,
+      pricing: priced.pricing,
+      urgent: input.urgent === true,
+      description: input.description || null,
+      orderNumber: input.orderNumber || null,
+    };
+    const orderOf = async (jobId: string) =>
+      (
+        await ctx.ops.call<Page>("record.list", {
+          object: ORDER,
+          filter: { field: "job", op: "eq", value: jobId },
+          limit: 1,
+        })
+      ).items[0] ?? null;
+
+    let found = await byKey(ctx, JOB, key);
+    if (!found) {
+      if (input.dryRun) return answer("created", null);
+      try {
+        const made = await ctx.ops.call<HostRecord>("record.create", {
+          object: JOB,
+          values: {
+            title: wanted.title,
+            ...(wanted.customer ? { customer: wanted.customer } : {}),
+            ...(wanted.organisation ? { organisation: wanted.organisation } : {}),
+            ...(wanted.site ? { site: wanted.site } : {}),
+            ...priced.values,
+            ...(wanted.urgent ? { urgent: true } : {}),
+            ...(wanted.description ? { description: wanted.description } : {}),
+            requestKey: key,
+          },
+        });
+        if (wanted.orderNumber) {
+          await ctx.ops.call<HostRecord>("record.create", {
+            object: ORDER,
+            values: { job: made.id, number: wanted.orderNumber },
+          });
+        }
+        // Last, with the stage the host put it at: a job without it is taken up again below.
+        await ctx.ops.call<HostRecord>("record.update", {
+          object: JOB,
+          id: made.id,
+          values: {
+            importWritten: JSON.stringify({ ...wanted, stage: text(made.values.stage) }),
+          },
+        });
+        return answer("created", made.id);
+      } catch (error) {
+        // The same key at once: the other call made it.
+        found = isConflict(error) ? await byKey(ctx, JOB, key) : null;
+        if (!found) throw error;
+      }
+    }
+
+    const job = found;
+    // A visit that was cancelled is not a booking: the job is still as the import left it.
+    const visits = await ctx.ops.call<Page>("record.list", {
+      object: VISIT,
+      filter: {
+        and: [
+          { field: "job", op: "eq", value: job.id },
+          { field: "state", op: "in", value: [...VISIT_OPEN, "done", "missed"] },
+        ],
+      },
+      limit: 1,
+    });
+    const order = await orderOf(job.id);
+    /** The job as it is now, in the import's own shape. */
+    const now: Omit<Imported, "stage"> = {
+      title: text(job.values.title) ?? "",
+      customer: text(job.values.customer),
+      organisation: text(job.values.organisation),
+      site: text(job.values.site),
+      workType: text(job.values.workType),
+      pricing: text(job.values.pricing),
+      urgent: job.values.urgent === true,
+      description: text(job.values.description),
+      orderNumber: order ? text(order.values.number) : null,
+    };
+    // A job whose making stopped before its record of what was written (the call was cut off):
+    // nobody can have worked on what never showed as brought in, so it is as the import left it.
+    const written: Imported = importedOf(job) ?? { ...now, stage: text(job.values.stage) };
+    // How its type of work is priced today is not the other system's word: without a pricing of
+    // its own, a job whose type of work did not change keeps the pricing it was given.
+    if (!input.pricing && wanted.workType === written.workType) wanted.pricing = written.pricing;
+    const changed = IMPORTED_FIELDS.filter((f) => wanted[f] !== written[f]);
+    if (!changed.length && importedOf(job)) return answer("unchanged", job.id);
+    // The office's from here: booked, or moved on a stage.
+    if (visits.items.length) return answer("left", job.id, changed, "has_visit");
+    if (text(job.values.stage) !== written.stage) {
+      return answer("left", job.id, changed, "moved_on");
+    }
+    // Field by field: what someone changed here is theirs, and a row that would write over it is
+    // a conflict. An edit to a field the other system did not change stops nothing. The type of
+    // work and how it is priced go together.
+    const priceFields = ["workType", "pricing"] as const;
+    const touching = changed.some((f) => (priceFields as readonly string[]).includes(f))
+      ? [...new Set([...changed, ...priceFields])]
+      : changed;
+    // Changed here to what the file now says is no disagreement.
+    const edited = touching.filter((f) => now[f] !== written[f] && now[f] !== wanted[f]);
+    if (edited.length) return answer("conflict", job.id, edited, "edited");
+    if (input.dryRun) return answer(changed.length ? "updated" : "unchanged", job.id, changed);
+
+    const has = (f: (typeof IMPORTED_FIELDS)[number]) => changed.includes(f);
+    await ctx.ops.call<HostRecord>("record.update", {
+      object: JOB,
+      id: job.id,
+      values: {
+        ...(has("title") ? { title: wanted.title } : {}),
+        ...(has("customer") ? { customer: wanted.customer } : {}),
+        ...(has("organisation") ? { organisation: wanted.organisation } : {}),
+        ...(has("site") ? { site: wanted.site } : {}),
+        ...(has("workType") || has("pricing")
+          ? { workType: wanted.workType, pricing: priced.pricing, billing: priced.billing }
+          : {}),
+        ...(has("urgent") ? { urgent: wanted.urgent } : {}),
+        ...(has("description") ? { description: wanted.description } : {}),
+        importWritten: JSON.stringify({
+          ...written,
+          ...Object.fromEntries(touching.map((f) => [f, wanted[f]])),
+        }),
+      },
+    });
+    if (has("orderNumber")) {
+      if (order) {
+        await ctx.ops.call<HostRecord>("record.update", {
+          object: ORDER,
+          id: order.id,
+          values: { number: wanted.orderNumber },
+        });
+      } else if (wanted.orderNumber) {
+        await ctx.ops.call<HostRecord>("record.create", {
+          object: ORDER,
+          values: { job: job.id, number: wanted.orderNumber },
+        });
+      }
+    }
+    return answer(changed.length ? "updated" : "unchanged", job.id, changed);
+  },
+});
+
 // --- A job's summary -----------------------------------------------------------------------------
 
 const crewOut = z.object({
@@ -979,6 +1225,177 @@ export const bookVisit = defineTool({
       ...booked,
       notWorking: plan.notWorking,
       open: { object: VISIT, id: booked.visitId } as const,
+    };
+  },
+});
+
+/** A zone's wall clock at an instant, read as if it were UTC. */
+function wallClock(ms: number, zone: string): number {
+  const parts: Record<string, number> = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: zone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(new Date(ms))
+      .map((part) => [part.type, Number(part.value)]),
+  );
+  const of = (k: string) => parts[k] ?? 0;
+  return Date.UTC(of("year"), of("month") - 1, of("day"), of("hour"), of("minute"));
+}
+
+/** The instant a time on the clock (`07:30`) of a local date is in a zone. */
+function instantOn(date: string, time: string, zone: string): string {
+  const wanted = Date.parse(`${date}T${time}:00Z`);
+  let at = wanted;
+  // Twice: the zone's offset at the first guess, then at the instant that gives.
+  for (let i = 0; i < 2; i += 1) at = wanted - (wallClock(at, zone) - at);
+  return new Date(at).toISOString();
+}
+
+export const importVisit = defineTool({
+  description:
+    "Brings in one visit another system had already booked for a later time, named by the key " +
+    "that system gives it (stage 132): booked as bookVisit books, with the people named or a " +
+    "crew, and refused the same way (someone in two places, a crew with nobody working that " +
+    "day). A key seen before is never booked twice and never changed: `unchanged` when the " +
+    "visit is still at that time, `left` when it has since been moved, cancelled or done here, " +
+    "or the other system's time is now another. The day and the time are the business's own " +
+    "(its time zone). dryRun says what would happen, with who of " +
+    "the crew does not work that day, and writes nothing. It sends nothing to anyone. An " +
+    "assistant's booking waits for a person.",
+  input: z.object({
+    key: z
+      .string()
+      .regex(/^[A-Za-z0-9._:-]{1,200}$/)
+      .describe("The visit's key in the other system"),
+    jobId: id,
+    visitTypeId: id,
+    date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .describe("The day, in the business's time zone"),
+    start: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+      .describe("The start on the business's clock: 07:30"),
+    minutes: z
+      .number()
+      .int()
+      .min(15)
+      .max(1440)
+      .optional()
+      .describe("How long; the usual length of its type of work when left out"),
+    arrivalWindow: z.string().trim().max(100).optional(),
+    crewNotes: z.string().trim().max(2000).optional(),
+    crew: z.array(crewIn).max(10).default([]),
+    crewTeamId: id.optional().describe("A crew: the people usually on it go on the visit"),
+    dryRun: z.boolean().optional(),
+  }),
+  output: z.object({
+    visitId: z.string().nullable(),
+    outcome: z.enum(["created", "unchanged", "left"]),
+    starts: z.string().describe("The instant the day and time are"),
+    notWorking: z.array(z.string()).describe("The crew's people who do not work that day"),
+  }),
+  risk: "write",
+  permission: SCHEDULE,
+  personApproves: true,
+  async handler(input, ctx) {
+    staffOf(ctx);
+    const { zone } = await ctx.ops.call<{ zone: string }>("staffing.me", {});
+    const starts = instantOn(input.date, input.start, zone);
+    const at = {
+      jobId: input.jobId,
+      visitTypeId: input.visitTypeId,
+      starts,
+      ...(input.minutes
+        ? { ends: new Date(Date.parse(starts) + input.minutes * 60_000).toISOString() }
+        : {}),
+      ...(input.arrivalWindow ? { arrivalWindow: input.arrivalWindow } : {}),
+      ...(input.crewNotes ? { crewNotes: input.crewNotes } : {}),
+    };
+    const key = `import:${input.key}`;
+    // In any state: a visit cancelled or done here is not booked again.
+    const found = await byKey(ctx, VISIT, key);
+    if (found) {
+      const same =
+        Date.parse(String(found.values.starts)) === Date.parse(starts) &&
+        (VISIT_OPEN as readonly string[]).includes(text(found.values.state) ?? "booked");
+      return {
+        visitId: found.id,
+        outcome: same ? ("unchanged" as const) : ("left" as const),
+        starts,
+        notWorking: [],
+      };
+    }
+    if (!input.crew.length && !input.crewTeamId) {
+      throw new OpsCallError("invalid_input", "Name who goes, or a crew");
+    }
+    if (Date.parse(starts) <= Date.now()) {
+      throw new OpsCallError("invalid_input", "A visit brought in starts later than now", {
+        rule: "in_the_past",
+      });
+    }
+    const plan = (await crewPlan(ctx, { ...input, zone }, [starts]))(starts);
+    if (input.dryRun) {
+      // What the write would be refused for: one of them on another visit over that time. The
+      // host's own check on the write is the last word (it also knows their other shifts).
+      let ends = at.ends;
+      if (!ends) {
+        const type = await get(ctx, VISIT_TYPE, input.visitTypeId);
+        ends = new Date(
+          Date.parse(starts) + (num(type.values.defaultMinutes) ?? 60) * 60_000,
+        ).toISOString();
+      }
+      const busy = plan.crew.length
+        ? await ctx.ops.call<Page>("record.list", {
+            object: PLACE,
+            filter: {
+              and: [
+                { field: "staff", op: "in", value: plan.crew.map((member) => member.staffId) },
+                { field: "state", op: "eq", value: "booked" },
+                { field: "starts", op: "lt", value: ends },
+                { field: "ends", op: "gte", value: starts },
+              ],
+            },
+            limit: 20,
+          })
+        : { items: [] };
+      if (busy.items.some((p) => Date.parse(String(p.values.ends)) > Date.parse(starts))) {
+        throw new OpsCallError("conflict", "Someone on it has another visit then", {
+          rule: "busy",
+        });
+      }
+      return { visitId: null, outcome: "created" as const, starts, notWorking: plan.notWorking };
+    }
+    let booked: Awaited<ReturnType<typeof bookOne>>;
+    try {
+      booked = await bookOne(ctx, at, plan.crew, key);
+    } catch (error) {
+      // Refused (someone in two places): the visit this call made was cancelled. It gives up the
+      // key, so a later run books it once the clash is gone, and its job is not taken as booked.
+      const left = await byKey(ctx, VISIT, key);
+      if (left && text(left.values.state) === "cancelled") {
+        await ctx.ops
+          .call("record.update", {
+            object: VISIT,
+            id: left.id,
+            values: { requestKey: `refused:${left.id}` },
+          })
+          .catch(() => undefined);
+      }
+      throw error;
+    }
+    return {
+      visitId: booked.visitId,
+      outcome: booked.existing ? ("unchanged" as const) : ("created" as const),
+      starts,
+      notWorking: plan.notWorking,
     };
   },
 });

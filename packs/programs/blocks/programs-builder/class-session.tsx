@@ -1841,13 +1841,17 @@ function SetTable({
     list.some((s) => (s as unknown as Record<string, unknown>)[k] !== undefined);
   const extras = EXTRAS.filter((k) => has(k) || added.includes(k));
   const offer = columnsToOffer(list, extras, loads);
+  // What is counted and two more columns (a person's reps, weight and tempo) are closer on a
+  // phone, so the row stays inside the page; a fourth scrolls sideways, as any table does.
+  const tight = extras.length >= 2;
+  const tightCell = tight ? "phone:px-1" : undefined;
   return (
     <div className="flex flex-col gap-1 self-stretch">
       <Table data-testid="set-table">
         <TableHeader>
           <TableRow>
             <TableHead className="w-20">{t("gym.programs.builder.set")}</TableHead>
-            <TableHead>
+            <TableHead className={tightCell}>
               <DropdownMenu defaultOpen={columnMenu}>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -1874,7 +1878,9 @@ function SetTable({
               </DropdownMenu>
             </TableHead>
             {extras.map((k) => (
-              <TableHead key={k}>{columnWord(k)}</TableHead>
+              <TableHead key={k} className={cn(tight && "phone:px-1 phone:whitespace-normal")}>
+                {columnWord(k)}
+              </TableHead>
             ))}
             <TableHead className="w-10 text-right">
               {offer.length ? (
@@ -1907,8 +1913,9 @@ function SetTable({
               <TableCell className="text-muted-foreground tabular-nums">
                 {byRound ? `R${i + 1}` : i + 1}
               </TableCell>
-              <TableCell>
+              <TableCell className={tightCell}>
                 <TypedCell
+                  tight={tight}
                   label={t("gym.programs.builder.setAmount", {
                     n: i + 1,
                     counted: countedWord(counted),
@@ -1922,8 +1929,9 @@ function SetTable({
                 />
               </TableCell>
               {extras.map((k) => (
-                <TableCell key={k}>
+                <TableCell key={k} className={tightCell}>
                   <TypedCell
+                    tight={tight}
                     label={t("gym.programs.builder.setColumn", {
                       n: i + 1,
                       column: columnWord(k),
@@ -1988,10 +1996,13 @@ function TypedCell({
   label,
   value,
   onCommit,
+  tight,
 }: {
   label: string;
   value: string;
   onCommit: (text: string) => boolean;
+  /** Narrower on a phone: its table has more columns than fit there at full width. */
+  tight?: boolean;
 }) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
@@ -2001,7 +2012,10 @@ function TypedCell({
   };
   return (
     <Input
-      className="h-9 w-24 bg-background font-semibold tabular-nums"
+      className={cn(
+        "h-9 w-24 bg-background font-semibold tabular-nums",
+        tight && "phone:w-16 phone:px-2",
+      )}
       aria-label={label}
       value={text}
       onChange={(e) => setText(e.target.value)}

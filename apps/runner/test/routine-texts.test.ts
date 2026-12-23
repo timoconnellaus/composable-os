@@ -906,6 +906,10 @@ describe("the person's history (ADR 1320)", { timeout: 60_000 }, () => {
   });
 
   it("a staff member's text goes through the real gatekeeper as typed, and STOP then refuses the next", async () => {
+    // A midday already past: the STOP reply is stamped with the real clock, so a text stamped
+    // later today would sort after it when the suite runs before midday in Sydney.
+    const midday = Date.parse(middayNow());
+    const sentAt = () => new Date(midday > Date.now() ? midday - DAY : midday).toISOString();
     const phone = mobile();
     const who = await member("history-staff", phone);
     const first = await sendStaffText(
@@ -915,7 +919,7 @@ describe("the person's history (ADR 1320)", { timeout: 60_000 }, () => {
         user: { id: admin.id, name: admin.name },
         words: "Hi, 9 am Thursday works \u2014 see you then.",
         when: "now",
-        now: middayNow(),
+        now: sentAt(),
       },
     );
     expect(first.status).toBe("sent");
@@ -932,7 +936,7 @@ describe("the person's history (ADR 1320)", { timeout: 60_000 }, () => {
         user: { id: admin.id, name: admin.name },
         words: "Are you sure?",
         when: "now",
-        now: middayNow(),
+        now: sentAt(),
       },
     );
     expect(second).toMatchObject({ status: "refused", refusal: { code: "stopped" } });

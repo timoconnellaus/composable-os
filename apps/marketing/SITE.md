@@ -117,6 +117,9 @@ and nothing stronger than the repository shows:
   assistant answering from procedures (step 7), training courses for staff (steps 10a and 10b); a
   checklist's "how to" (step 8) is not claimed. "Not yet its pictures" goes once a pack-role
   account is served a procedure's pictures (ADR 0708 names the host change).
+- Row 9 does not name `cos jobs import` (stage 132: built and tested against the real host's
+  operations in its tests, never run against a live host). Add it beside the other imports once it
+  has been.
 - Row 9 names `cos rostering import` (built and tested against a fake host and, for its check, the
   real host's operation; not yet run against a live host: say nothing more of it on the page until
   it has been). G4's "coaches' existing programs loaded from their documents" is an agent saving

@@ -98,17 +98,22 @@ test("the program builder fits a phone, its set table too", { tag: "@phone" }, a
   await expect(builder).toBeVisible();
   await expect(page.locator("h1:visible")).toHaveCount(1);
   await expectBodyFits(page);
-  // The exercise's card is edited where it stands, at a desk and on a phone: its set table (four
-  // sets the same, one row) inside the page.
-  const card = builder.getByTestId("item").filter({ visible: true }).first();
-  await expect(card.getByTestId("sets")).toContainText("4×");
-  const cells = card.locator('[data-slot="set-cell"]');
-  await expect(cells).toHaveCount(4);
-  await cells.first().click();
-  await card.getByLabel("Reps", { exact: true }).fill("6");
-  await card.getByLabel("Reps", { exact: true }).press("Enter");
-  await expect(cells.first()).toHaveText("6");
+  // The exercise's card is edited where it stands, at a desk and on a phone, in the one builder
+  // every kind of program opens (ADR 1360): its set table, a row for each set, inside the page. A
+  // person's program carries its load.
+  const card = builder.getByTestId("class-card").filter({ visible: true }).first();
+  const table = card.getByTestId("set-table");
+  await expect(table.getByTestId("set-row")).toHaveCount(4);
+  await expect(table.getByRole("columnheader", { name: "Weight (kg)" })).toBeVisible();
+  const reps = table.getByLabel("Set 1 Reps", { exact: true });
+  await expect(reps).toHaveValue("5");
+  await reps.fill("6");
+  await reps.press("Enter");
+  await expect(reps).toHaveValue("6");
   const width = page.viewportSize()?.width ?? 0;
+  const cells = table.getByRole("textbox");
+  // Four sets, each its reps, weight and tempo.
+  await expect(cells).toHaveCount(12);
   for (const cell of await cells.all()) {
     const box = await cell.boundingBox();
     expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);

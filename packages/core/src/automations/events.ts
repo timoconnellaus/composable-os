@@ -69,11 +69,12 @@ export function isBulkOperation(name: string, bulkSize: number): boolean {
 }
 
 /**
- * Is this the import door (`record.import`, ADR 0470): what it writes was done before, elsewhere,
+ * Is this the import door (`record.import`, ADR 0470; `person.import` and `organisation.import`,
+ * ADR 1760): what it writes was done before, elsewhere,
  * so its events start no automation (not even one that takes bulk changes) and send no message.
  */
 export function isImportOperation(name: string): boolean {
-  return name === "record.import";
+  return name === "record.import" || name === "person.import" || name === "organisation.import";
 }
 
 export function eventOriginOf(input: {

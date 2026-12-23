@@ -140,6 +140,7 @@ A piece of work for a customer, or an internal project, moving through the stage
 | `signedOffAt` | `datetime` | Signed off at |   | read-only | When the customer signed the work off. The Signed off stage needs it. |
 | `invoicedAt` | `datetime` | Invoiced at |   | read-only | When an invoice was issued for it. The Invoiced stage needs it. |
 | `requestKey` | `text` | Request key |   | read-only | Set by enquire: the same enquiry sent again finds this job. |
+| `importWritten` | `longText` | Import record |   | read-only | Set by importJob: what an import last wrote on a job it brought in from another system, so its next run changes the job only while it is still as it left it. |
 
 ### Relations
 
@@ -501,7 +502,8 @@ One booked time at a job's site, with its crew. Moving it moves everyone on it; 
         "tools": [
           "cancelVisit",
           "bookVisit",
-          "bookDays"
+          "bookDays",
+          "importVisit"
         ],
         "final": true
       }
