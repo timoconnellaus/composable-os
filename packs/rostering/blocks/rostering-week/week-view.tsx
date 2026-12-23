@@ -170,7 +170,6 @@ export interface RosterWeekViewProps {
   buttonPress?: Partial<ComponentProps<typeof Button>>;
   weekStart: string;
   day6: string;
-  day7: string;
   toggleGroupItems: RosterWeekViewToggleGroupItem[];
   crewWeeks2: RosterWeekViewCrewWeek2[];
   person: string;
@@ -251,7 +250,6 @@ export function RosterWeekView({
   buttonPress,
   weekStart,
   day6,
-  day7,
   toggleGroupItems,
   crewWeeks2,
   person,

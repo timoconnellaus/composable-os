@@ -9,6 +9,18 @@
       "hash": "aefe1d71e67433853ef98769b93a0b685f06403304af8e5e422190af052d5f3b",
       "at": "2026-12-23T12:07:50.846Z",
       "note": "Added: + Add suburb, and the new agency in the list with Terms 30 days, No work orders yet and Owes $0.00, in the words the other agencies use. First name and Last name replace one name box. Read against the UI wording rules: sentence case, short, nothing explained on screen."
+    },
+    {
+      "hash": "3e12c5af6b17d09129a22a2430963a1166b134d3c9cab9b58017f9f5a41110a4",
+      "at": "2026-12-23T12:39:55.219Z",
+      "note": "Only the markup of the form fields changed; every word is the same",
+      "unchanged": true
+    },
+    {
+      "hash": "6458d67056cd18325f0ad928879fdcfca7656b571834ff4a374400520163b3a4",
+      "at": "2026-12-23T12:52:41.415Z",
+      "note": "Only the boxes' accessibility attributes changed",
+      "unchanged": true
     }
   ]
 }

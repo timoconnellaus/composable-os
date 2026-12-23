@@ -4,5 +4,5 @@
   "wrong": "An action showed only on hover.",
   "lesson": "Nothing depends on hover. Every action works on a phone.",
   "status": "done",
-  "where": "The class program builder, the staff timetable and the assistant's Delete always show their buttons (#1089), and the mockups in gym/programs and gym/class-programs do too."
+  "where": "The class program builder, the staff timetable, the assistant's Delete (#1089) and the drawn week plan always show their buttons, and the mockups in gym/programs and gym/class-programs do too."
 }

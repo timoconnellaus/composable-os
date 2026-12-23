@@ -4,5 +4,5 @@
   "wrong": "A person's name was one box.",
   "lesson": "First name and last name are two boxes, not one.",
   "status": "done",
-  "where": "First name and Last name are two boxes in the public forms, shop checkout, sign-in, signing an agreement, account details, the client template and the marketing site's contact form (joinName and splitName in packages/client, #1095), and in the work order, agency and property forms (person-name.tsx in packs/jobs), with their mockups. The door tablet's box searches for a person, so it stays one, and an agreement signed on paper keeps the name as it was written."
+  "where": "First name and Last name are two boxes in the public forms, shop checkout, sign-in, signing an agreement, account details, the client template and the marketing site's contact form (joinName and splitName in packages/client, #1095), and in the work order form (person-name.tsx in packs/jobs, #1098). The agency and property forms are drawn the same way and not built yet. The door tablet's box searches for a person, so it stays one, and an agreement signed on paper keeps the name as it was written."
 }

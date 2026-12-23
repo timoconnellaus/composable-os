@@ -997,6 +997,8 @@ export const WORDS: Record<string, string> = {
   "gym.programs.builder.saving": "Saving",
   "gym.programs.builder.searchExercises": "Search exercises",
   "gym.programs.builder.sessionDeleted": "{session} deleted",
+  "gym.programs.builder.sessionDeletedLaterMoved": "{session} deleted. Later sessions moved up.",
+  "gym.programs.builder.daySessionN": "{day}, session {n}",
   "gym.programs.builder.sessionName": "Name of session {n}",
   "gym.programs.builder.sessionNamed": "{session} named {name}",
   "gym.programs.builder.set": "Set",

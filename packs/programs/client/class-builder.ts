@@ -1616,3 +1616,21 @@ export function classDays(
     long: days.map((d) => dayName(d)).join(", "),
   };
 }
+
+/**
+ * What a session is called where it is written about: the day it runs (`day`), with its number when
+ * another of the `count` sessions runs that day too (`Tuesday, session 2`), or its number alone.
+ */
+export function sessionPlace(
+  day: (index: number) => string | null,
+  index: number,
+  count: number,
+): string {
+  const n = index + 1;
+  const own = day(index);
+  if (!own) return t("gym.programs.sessionN", { n });
+  const shared = Array.from({ length: count }, (_, i) => i).some(
+    (i) => i !== index && day(i) === own,
+  );
+  return shared ? t("gym.programs.builder.daySessionN", { day: own, n }) : own;
+}

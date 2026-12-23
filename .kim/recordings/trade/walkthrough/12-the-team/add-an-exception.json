@@ -52,10 +52,10 @@
     }
   ],
   "video": {
-    "seconds": 29.8,
+    "seconds": 29.9,
     "w": 1920,
     "h": 1080,
-    "recordedAt": "2026-12-23T12:08:37.145Z",
+    "recordedAt": "2026-12-23T12:47:58.199Z",
     "flow": "0ac9cd5c22f5ded71f1d085f07b9ad64cf31f1e2fab92aa3e02ed0ec4db596b5",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
@@ -63,7 +63,8 @@
       "mockups/shared/css/77bdb25c618b8ea1.css": "77bdb25c618b8ea15a83778275e52eafb22748e5f8ce872b012e99563dfe8fc5",
       "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/walkthrough/12-the-team.html": "0342cde2db03ec0c6599fc581da4fa0c5ffde7b481cf7e57aa2d6784de369317"
+      "mockups/shared/css/ab88ddb124298ff1.css": "ab88ddb124298ff1324f1e0062bcb4818b6f1ae185e3e973ccff0d199408cc4f",
+      "mockups/trade/walkthrough/12-the-team.html": "35dcd0654cc5696affd4c699ec4c919710b28354e4722563a40a38d5165edd9c"
     }
   }
 }

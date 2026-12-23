@@ -1,19 +1,19 @@
 import { t } from "@composable-os/pack-jobs/messages";
 import { Button } from "@composable-os/ui/components/button";
-import { Input } from "@composable-os/ui/components/input";
 import { ItemSheet } from "@composable-os/ui/components/item-sheet";
 import { PageCount } from "@composable-os/ui/components/page-header";
 import { PageHeader } from "@composable-os/ui/components/page-layout";
+import { PlusIcon } from "lucide-react";
+import { type ComponentProps, type FormEvent, type ReactNode, useId } from "react";
+import { Field, FieldLabel, Form } from "../../../../blocks/ui-field/field";
+import { Input } from "../../../../blocks/ui-input/input";
 import {
   Select,
   SelectContent,
   SelectTrigger,
   SelectValue,
-} from "@composable-os/ui/components/select";
-import { Textarea } from "@composable-os/ui/components/textarea";
-import { PlusIcon } from "lucide-react";
-import { type ComponentProps, type FormEvent, type ReactNode, useId } from "react";
-import { Field, FieldLabel, Form } from "../../../../blocks/ui-field/field";
+} from "../../../../blocks/ui-select/select";
+import { Textarea } from "../../../../blocks/ui-textarea/textarea";
 import { PersonName } from "../../../../packs/jobs/blocks/jobs-parts/person-name";
 
 export interface NewPropertyViewProps {

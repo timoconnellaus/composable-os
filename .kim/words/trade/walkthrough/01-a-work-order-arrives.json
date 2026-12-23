@@ -9,6 +9,18 @@
       "hash": "b41ae7a90036de600bab5631942ed647c7f4f397ad5af8cf54e05a30c1dd054e",
       "at": "2026-12-23T12:07:46.067Z",
       "note": "Read the words these changes put on the screens against the UI wording rules. Added: Add an item, Choose, Search an address, and the running totals that start at $0.00. Taken away: the filled-in job descriptions, so the forms start empty. Sentence case, buttons start with a verb, no explaining text added. Words that were there before were not changed."
+    },
+    {
+      "hash": "bb5d5e0d4151258968245d851f27228567aa53dab025f9c7df1f97f0fa827306",
+      "at": "2026-12-23T12:39:53.538Z",
+      "note": "Only the markup of the form fields changed; every word is the same",
+      "unchanged": true
+    },
+    {
+      "hash": "5dee4b117ba61663c37d459344d89eb6e568d0ba699673a411a15417a7832fc8",
+      "at": "2026-12-23T12:52:40.323Z",
+      "note": "Only the boxes' accessibility attributes changed",
+      "unchanged": true
     }
   ]
 }

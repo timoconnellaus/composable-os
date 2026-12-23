@@ -478,9 +478,10 @@ function RecordPayment({
                 inputMode="decimal"
                 value={typed}
                 aria-invalid={problem ? true : undefined}
+                aria-describedby={problem ? `${id}-problem` : undefined}
                 onChange={(event) => setTyped(event.target.value)}
               />
-              {problem ? <FieldError>{problem}</FieldError> : null}
+              {problem ? <FieldError id={`${id}-problem`}>{problem}</FieldError> : null}
               {part && !problem ? (
                 <FieldDescription>
                   This is less than what is owed. The rest stays owed on the invoice.

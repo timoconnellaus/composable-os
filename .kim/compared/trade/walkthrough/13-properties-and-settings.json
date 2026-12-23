@@ -3,6 +3,16 @@
     {
       "hash": "60a60a501f57405dec87a486b91341afc43c7ba4435a4630ce7ce64c1cc2ff5b",
       "at": "2026-12-23T12:07:54.665Z"
+    },
+    {
+      "hash": "2af56a64146f7476a9e5ddf34e16c3fde4643cfdf865a7d21d52fae679df00e5",
+      "at": "2026-12-23T12:39:57.697Z",
+      "unchanged": "Only the markup of the form fields changed; what is drawn and said is the same"
+    },
+    {
+      "hash": "5e3f8f82ddfefc57b3f0d9fc39021106d0887889d2067d2b8d05dd6b46372ef1",
+      "at": "2026-12-23T12:52:43.559Z",
+      "unchanged": "Only the boxes' accessibility attributes changed; every screen looks the same"
     }
   ],
   "answers": {

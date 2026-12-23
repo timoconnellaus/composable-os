@@ -33,6 +33,7 @@ import {
   repeatWeekAgain,
   rxAfter,
   savedToLibrary,
+  sessionPlace,
   setPhaseLength,
   undo,
   undoLabel,
@@ -481,6 +482,18 @@ describe("a class's days on its sessions", () => {
   it("a session no weekly class runs has no day", () => {
     expect(classDays(weekly, 2)).toBeNull();
     expect(classDays([], 0)).toBeNull();
+  });
+});
+
+describe("what a session is called where it is written about", () => {
+  it("is its day, with its number only when two run on that day, or its number alone", () => {
+    const days = ["Tuesday", "Tuesday", "Thursday", null];
+    expect(days.map((_, i) => sessionPlace((n) => days[n] ?? null, i, days.length))).toEqual([
+      "Tuesday, session 1",
+      "Tuesday, session 2",
+      "Thursday",
+      "Session 4",
+    ]);
   });
 });
 

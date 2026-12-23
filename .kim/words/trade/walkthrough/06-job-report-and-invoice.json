@@ -9,6 +9,12 @@
       "hash": "78241ce790404dc817e52c83e8700f15a3ebd2c0423dbe2b5592a1ee3175f06a",
       "at": "2026-12-23T12:07:49.305Z",
       "note": "Added: Add an item, No items yet, the running totals from $0.00, and the messages after an invoice is sent, which say the invoice number, who it went to and when it is due. Taken away: the amounts filled in before anything was added. Read against the UI wording rules: sentence case, buttons start with a verb, amounts and dates in the usual form."
+    },
+    {
+      "hash": "3fa7fedb8ed04136acd2fc7c882d2fa2c2d90afa89b7053f1828c93665822441",
+      "at": "2026-12-23T12:39:54.420Z",
+      "note": "Only the markup of the form fields changed; every word is the same",
+      "unchanged": true
     }
   ]
 }

@@ -3,21 +3,21 @@ import { t } from "@composable-os/pack-jobs/messages";
 import { AtWidth } from "@composable-os/ui/components/at-width";
 import { Button } from "@composable-os/ui/components/button";
 import { EmptyState } from "@composable-os/ui/components/empty-state";
-import { Input } from "@composable-os/ui/components/input";
 import { ItemSheet } from "@composable-os/ui/components/item-sheet";
 import { PageCount } from "@composable-os/ui/components/page-header";
 import { PageHeader } from "@composable-os/ui/components/page-layout";
 import { QueueGroup, WorkRow } from "@composable-os/ui/components/queue";
+import { cn } from "@composable-os/ui/lib/utils";
+import { PlusIcon } from "lucide-react";
+import { type ComponentProps, type FormEvent, type ReactNode, useId } from "react";
+import { Field, FieldLabel, Form } from "../../../../blocks/ui-field/field";
+import { Input } from "../../../../blocks/ui-input/input";
 import {
   Select,
   SelectContent,
   SelectTrigger,
   SelectValue,
-} from "@composable-os/ui/components/select";
-import { cn } from "@composable-os/ui/lib/utils";
-import { PlusIcon } from "lucide-react";
-import { type ComponentProps, type FormEvent, type ReactNode, useId } from "react";
-import { Field, FieldLabel, Form } from "../../../../blocks/ui-field/field";
+} from "../../../../blocks/ui-select/select";
 import { FieldPairPhone } from "../../../../packs/jobs/blocks/jobs-parts/field-pair-phone";
 import { PersonName } from "../../../../packs/jobs/blocks/jobs-parts/person-name";
 

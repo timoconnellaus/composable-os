@@ -48,6 +48,7 @@ import {
   replaceBlocks,
   type Session,
   sessionPills,
+  sessionPlace,
   sessionSaveName,
   sourceWeek,
   type UndoStack,
@@ -579,8 +580,9 @@ export function ProgramPage({
   const publishedLayout = current
     ? ((published.data?.values.layout as Layout | undefined) ?? null)
     : null;
-  /** What a session is called: the day it runs, or its number. */
-  const placeName = (i: number) => edge.tab?.(i)?.long ?? t("gym.programs.sessionN", { n: i + 1 });
+  /** What a session is called: the day it runs, or its number (`sessionPlace`). */
+  const placeName = (i: number) =>
+    sessionPlace((n) => edge.tab?.(n)?.long ?? null, i, Math.max(pills.length, i + 1));
   const changes = current
     ? [
         ...publishChanges(
@@ -1096,12 +1098,14 @@ export function ProgramPage({
             if ((name.trim() || null) !== (pill.name ?? null))
               edit(
                 renameSession(layout, i, name),
-                pill.name && name.trim()
-                  ? changeWords.renamed(pill.name, name.trim())
-                  : t("gym.programs.builder.sessionNamed", {
-                      session: placeName(i),
-                      name: name.trim(),
-                    }),
+                !name.trim()
+                  ? t("gym.programs.nameTakenOff")
+                  : pill.name
+                    ? changeWords.renamed(pill.name, name.trim())
+                    : t("gym.programs.builder.sessionNamed", {
+                        session: placeName(i),
+                        name: name.trim(),
+                      }),
               );
           }}
           onDragStart={(e) =>
@@ -1158,7 +1162,15 @@ export function ProgramPage({
                 disabled={pills.length <= 1}
                 onSelect={() => {
                   edit(removeSession(layout, i), changeWords.removed(placeName(i)));
-                  setToast(t("gym.programs.builder.sessionDeleted", { session: placeName(i) }));
+                  // The sessions after it each move up a day, so its day still has a session.
+                  setToast(
+                    t(
+                      i < pills.length - 1
+                        ? "gym.programs.builder.sessionDeletedLaterMoved"
+                        : "gym.programs.builder.sessionDeleted",
+                      { session: placeName(i) },
+                    ),
+                  );
                   setPlace({
                     week,
                     session: Math.max(0, Math.min(sessionIndex, pills.length - 2)),

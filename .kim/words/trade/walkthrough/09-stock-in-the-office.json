@@ -1,0 +1,14 @@
+{
+  "checks": [
+    {
+      "hash": "9c35dbbc91ccf49da6816db3d0a6e74ee5eddac1d12e7556ffaaf2ccb5a53432",
+      "at": "2026-12-23T12:39:57.783Z",
+      "note": "New transfer starts empty: Choose, Send parts, Send parts to Van 3, Send 1 part to Van 3, Ask the Warehouse for parts, for 1 part, for 2 parts, From Van 1, From the Warehouse, Parts in the Warehouse. Short, sentence case, verb first"
+    },
+    {
+      "hash": "9c35dbbc91ccf49da6816db3d0a6e74ee5eddac1d12e7556ffaaf2ccb5a53432",
+      "at": "2026-12-23T12:42:48.222Z",
+      "note": "New transfer starts empty with Choose in From, To and Part, and How many blank. The refusal says what each place has: Van 3 has 1. The Warehouse has 5. Labels, buttons and statuses read against the wording rules; no other words changed"
+    }
+  ]
+}

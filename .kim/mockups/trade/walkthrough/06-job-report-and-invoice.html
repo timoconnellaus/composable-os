@@ -343,7 +343,8 @@ Gas hot water unit replaced with a 250 L heat pump</dd></div></div></div><div cl
 <script>
 const WT = {"order":["report","reportsent","tosend","invoice","invoiceready","sent","waitsreport","nophoto","email","overitems","overapproved","approvedinvoice","none","quoted","quotedsent"],"names":{"report":"Job report","reportsent":"Job report emailed, with undo","tosend":"Invoices to send","invoice":"A new invoice, with no items yet","invoiceready":"An invoice to send","sent":"Invoice sent, with undo","waitsreport":"An invoice waiting on its job report","nophoto":"Job report: no photo of the finished work","email":"The email the property manager receives","overitems":"An invoice being added up, against the amount the agency approved","overapproved":"An invoice over the amount the agency approved","approvedinvoice":"An invoice over the limit, approved by the agency","none":"No invoices to send","quoted":"The invoice for a quoted job, with no items yet and the deposit taken off","quotedsent":"The invoice for a quoted job sent, with undo"},"links":{"report":[["Email job report to Nadia Haddad","reportsent"]],"reportsent":[["Make the invoice for $185.00","tosend"],["Undo","report"]],"tosend":[["Running toilet, inlet valve replaced","invoice"],["Garden tap leaking at the wall","waitsreport"]],"invoice":[["Send invoice to Inner West Property Co","sent"],["Garden tap leaking at the wall","waitsreport"]],"invoiceready":[["Send invoice to Inner West Property Co","sent"],["Garden tap leaking at the wall","waitsreport"]],"sent":[["Undo","invoiceready"]],"waitsreport":[["Write the job report for M-2266","report"]],"nophoto":[["Send text to Dale Nguyen","report"]],"email":[],"overitems":[],"overapproved":[["Email Marcus Reid","approvedinvoice"]],"approvedinvoice":[],"none":[],"quoted":[["Send invoice to Dimitri Kostas","quotedsent"]],"quotedsent":[["Undo","quoted"]]}};
 // What a form in a click-through does when it is filled in: a select opens and takes a choice, a
-// switch turns on, one of a set of choices is picked, and an item added to a quote or an invoice
+// switch turns on, one of a set of choices is picked, a number
+// goes up or down, and an item added to a quote or an invoice
 // changes its totals. dom.mjs marks the parts (data-wt-*); build.mjs puts this in a page that has any.
 (() => {
   const near = (el, sel) => (el instanceof Element ? el.closest(sel) : null);
@@ -451,6 +452,12 @@ const WT = {"order":["report","reportsent","tosend","invoice","invoiceready","se
     if (trigger) return select(trigger);
     const button = near(e.target, "[data-wt-add]");
     if (button) return add(button);
+    const step = near(e.target, "[data-wt-step]");
+    if (step) {
+      const n = step.parentElement.querySelector("[data-wt-count]");
+      n.textContent = String(Math.max(1, Number(n.textContent) + Number(step.dataset.wtStep)));
+      return;
+    }
     const row = near(e.target, "[data-wt-radio]");
     if (row) return pick(row);
     const sw = near(e.target, "[data-wt-switch]");
