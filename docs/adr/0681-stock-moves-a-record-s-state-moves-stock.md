@@ -20,6 +20,8 @@ it: a sale on the website, a count, a write-off, an import.
   same extension with stock; `quantity` a number field; `move` is `add`, `remove` or `set`. When a
   record enters `when`, the host writes a movement of its quantity on the record `on` points to.
   `kind` is the ledger's (`received` for add; `written_off`, the default, or `used` for remove;
+  since 2026-12-24 also `moved_in` for add and `moved_out` for remove, a transfer between places,
+  [ADR 1890](1890-stock-moved-between-places.md);
   `counted` for set); `unitCost` (add only) and `note` feed the ledger row. **No declared move may
   leave `when`**: stock moves once per record. A runtime extension cannot declare it (install
   refuses it, as `stock`).

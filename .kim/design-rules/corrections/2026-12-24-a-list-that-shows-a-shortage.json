@@ -3,6 +3,6 @@
   "product": "tradies",
   "wrong": "The list of parts below minimum only showed what was short. Stock couldn't be moved in from there.",
   "lesson": "A list that shows a shortage lets you fix it from the list: move stock in from a place that has enough, using the transfers that already exist.",
-  "status": "open",
-  "where": "Drawn in trade/stock/move-stock-in-from-below-minimum.html, with five recordings, and on the owner's review list. Not built: transfers and minimums are not built yet either. Waiting for the owner's yes to the drawing."
+  "status": "done",
+  "where": "The owner agreed the drawing on 2026-12-24. Built on the Stock screen: Below minimum lists each part a place is short of with Move stock in, which asks for a transfer; Transfers marks it sent and received (packs/stockkeeping, ADR 1890). Sending and receiving on the phone is drawn and not built."
 }

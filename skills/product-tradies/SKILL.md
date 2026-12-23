@@ -144,6 +144,7 @@ The reasons are written elsewhere; read them, do not copy them here.
 - [ADR 1840](../../docs/adr/1840-a-role-held-to-its-own-records-moves-a-time-through-one-tool.md): a tradie moves their own booked visit, only to an offered time within 21 days (`moveMyVisit`), and the visit says who moved it. The phone's Move screen waits for the owner's yes to the drawing.
 - [ADR 1850](../../docs/adr/1850-a-customer-accepting-a-quote-accepts-the-record-it-is-about.md): a customer accepting a job's quote accepts the job and approves the lines quoted; the job then moves to Accepted by itself.
 - [ADR 1860](../../docs/adr/1860-a-booking-form-makes-a-job.md): a booking form on the website makes a job, named after the form, with its site from the address typed.
+- [ADR 1890](../../docs/adr/1890-stock-moved-between-places.md): stock moves between places by a transfer that is asked for, sent, then received; the count changes only at the send and the receive. The list of stock below minimum has "Move stock in" (agreed 2026-12-24), a move that leaves the other place below its minimum needs "Move anyway", and Undo cancels a transfer only while it has not been sent. Sending and receiving on the phone is drawn and not built: the office marks both on Transfers.
 - [Stage 104](../../docs/stages/104-tradies-first-version.md): the first version, its 18 steps and what each reuses.
 
 ## Known gaps

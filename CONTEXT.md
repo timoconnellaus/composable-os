@@ -1743,6 +1743,15 @@ stage 105: places and their holders, parts and **stocktakes** (`packs/stockkeepi
 no pack may take it; people read "Stock".
 _Avoid_: stockroom (Shop's single place today, and the role), inventory (for the pack)
 
+**Transfer** (Stock pack, ADR 1890)
+Parts asked to go from one stock place to another. Asking moves nothing. Sending takes them off
+the place they leave; receiving adds what arrived where they were going. Cancelled before it is
+sent, nothing had moved; cancelled after, its parts are put back where they came from, on purpose.
+
+**Minimum** (Stock pack, ADR 1890)
+The fewest of one part one stock place should hold. A place holding fewer is below minimum, and a
+transfer that would leave a place below one is refused unless it is asked for anyway.
+
 **Stocktake**
 One count of one stock place (Stock pack, stage 105): being counted, then finished. Each part
 counted is a **count**, which keeps what was counted and what the place held then (recorded).
@@ -2470,7 +2479,8 @@ object's `show` (stage 37, ADR 0680).
 **Stock movement**
 One row of the stock ledger: a record, a place (the one default place, or for a thing kept in
 several, the record of the object it names as its places: each place holds its own number, ADR 1387),
-a signed quantity, a kind (opening, received, sold, returned, written off, counted, adjusted, used),
+a signed quantity, a kind (opening, received, sold, returned, written off, counted, adjusted, used,
+moved out, moved in: the last two for a transfer between places, ADR 1890),
 what made it (an order line, a record or a person), who and when. Never changed or deleted.
 
 **Stock move** (`stockMoves`)

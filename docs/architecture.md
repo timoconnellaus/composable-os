@@ -3833,7 +3833,8 @@ started with nothing on hand.
 When the record enters `when` (a state nothing leaves), the transition engine (`records/lifecycle.ts`)
 writes a movement of its `quantity` on the record `on` points to, in the move's batch, for every
 actor: a receipt `received` adds (`received`, with its unit cost), a write-off removes
-(`written_off` or `used`), a count line sets on hand to the number counted (`counted`, the
+(`written_off` or `used`), a transfer between places removes where it leaves and adds where it
+arrives (`moved_out`, `moved_in`, ADR 1890), a count line sets on hand to the number counted (`counted`, the
 difference from on hand worked out as the batch commits). With `through`, the state is another
 record's (a count's `applied`) and all its live lines move at once. Three statements whatever the
 number of lines (up to 500), the lines as one JSON parameter; too few on hand, or a count below what
