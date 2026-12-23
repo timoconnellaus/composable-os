@@ -1169,6 +1169,19 @@ export const WORDS: Record<string, string> = {
   "gym.programs.library.notRestored": "Couldn't bring it back.",
   "gym.programs.library.aBlock": "Block",
   "gym.programs.library.aSession": "Session",
+  "gym.session.backToSession": "Back to session",
+  "gym.session.holdSaid": "Hold, {held} of {seconds} seconds",
+  "gym.session.holdSet": "Hold · set {n} of {total}",
+  "gym.session.logSet": "Log set {n}",
+  "gym.session.moreRest": "+15 s",
+  "gym.session.ofSeconds": "of {seconds} s",
+  "gym.session.ready": "Get ready",
+  "gym.session.reps": "Reps",
+  "gym.session.rest": "Rest",
+  "gym.session.set": "Set {n}",
+  "gym.session.skipRest": "Skip rest",
+  "gym.session.startHold": "Start hold",
+  "gym.session.weightKg": "Weight (kg)",
 };
 
 /** The words for a key, with each {name} filled from the values given (nothing for a value not given). */
