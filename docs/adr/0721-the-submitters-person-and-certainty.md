@@ -45,3 +45,9 @@ typed address to a Person (`resolveBuyer`); a form must match it the same way, w
   unconfirmed; nothing on the member's record changes and nothing is sent to them but, in step 5,
   the receipt.
 - Not yet tried on a live host.
+
+## Amended 2026-12-24: a no to marketing counts from an unconfirmed address
+
+"Nothing on the member's record changes" has one exception: a no to marketing, typed with the address
+or the mobile of somebody on file, is written on their consent register at once. A yes still is not.
+[ADR 1370](1370-pipelines-follow-ups-and-campaigns.md) as amended the same day has the rule.

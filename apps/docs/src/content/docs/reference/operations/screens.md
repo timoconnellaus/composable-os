@@ -42,6 +42,7 @@ No fields.
 | `screens[].record` | object or null | yes |   |   |
 | `screens[].record.object` | string | yes |   |   |
 | `screens[].record.as` | string | yes |   |   |
+| `screens[].record.at` | `"tab"`, `"header"` | yes |   |   |
 | `screens[].writes` | array of string | yes |   |   |
 | `screens[].page` | object or null | yes |   |   |
 | `screens[].page.object` | string | yes |   |   |

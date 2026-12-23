@@ -6694,7 +6694,7 @@
         "type": "boolean"
       },
       "destination": {
-        "description": "A record of another pack each answer also makes, named as <pack>.<object>. Only an installed pack whose record takes a form's answers can be named (none yet); never on an anonymous form.",
+        "description": "A record of another pack each answer also makes, named as <pack>.<object>. Only an installed pack whose record takes a form's answers can be named (a job: jobs.job); never on an anonymous form.",
         "label": "Also make",
         "type": "text"
       },
@@ -7622,8 +7622,42 @@
     "archetype": {
       "name": "staged"
     },
+    "brief": {
+      "next": {
+        "by": "job",
+        "ends": "ends",
+        "object": "jobs.visit",
+        "starts": "starts",
+        "states": [
+          "booked",
+          "on_the_way",
+          "on_site"
+        ],
+        "who": {
+          "by": "visit",
+          "lead": "lead",
+          "object": "jobs.assignment",
+          "states": [
+            "booked"
+          ],
+          "user": "staff"
+        },
+        "zone": "zone"
+      },
+      "number": "number"
+    },
     "description": "A piece of work for a customer, or an internal project, moving through the stages of its pipeline. Charged at a fixed price (the accepted estimate and approved variations) or by the time and materials used.",
     "fields": {
+      "number": {
+        "description": "Given to each new job in turn. Set by the host.",
+        "label": "Job number",
+        "numbered": {
+          "from": 1001,
+          "prefix": "J-"
+        },
+        "readOnly": true,
+        "type": "text"
+      },
       "title": {
         "label": "Title",
         "required": true,
@@ -7798,7 +7832,7 @@
         "type": "datetime"
       },
       "acceptedAt": {
-        "description": "When the customer accepted the work. Set by the office's record of it (recordAcceptance) until quotes are built; the Accepted stage needs it.",
+        "description": "When the customer accepted the work: their quote, or the office's record of it (recordAcceptance). The Accepted stage needs it.",
         "label": "Accepted at",
         "readOnly": true,
         "type": "datetime"
@@ -7820,7 +7854,7 @@
         "type": "select"
       },
       "acceptedHow": {
-        "description": "What the office recorded (a signed paper estimate, a phone call).",
+        "description": "The quote's number, or what the office recorded (a signed paper estimate, a phone call).",
         "label": "How it was accepted",
         "readOnly": true,
         "type": "text"
@@ -7841,6 +7875,23 @@
         "label": "Invoiced at",
         "readOnly": true,
         "type": "datetime"
+      },
+      "source": {
+        "description": "Website: a booking form made the job. Empty for a job the office took. Set by the host.",
+        "label": "Came from",
+        "options": [
+          {
+            "label": "Website",
+            "value": "website"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "addressGiven": {
+        "description": "The address the customer typed on the booking form. The job's site is made from it.",
+        "label": "Address given",
+        "type": "text"
       },
       "requestKey": {
         "description": "Set by enquire: the same enquiry sent again finds this job.",
@@ -7882,6 +7933,17 @@
         "status"
       ]
     ],
+    "intake": {
+      "fields": [
+        "title",
+        "description",
+        "addressGiven"
+      ],
+      "history": "Booking request from the website",
+      "person": "customer",
+      "role": "destination",
+      "source": "source"
+    },
     "label": "Job",
     "owner": "owner",
     "parties": {
@@ -7909,6 +7971,48 @@
       "order": 30
     },
     "plural": "Jobs",
+    "quoted": {
+      "acceptedAt": "acceptedAt",
+      "acceptedBy": {
+        "field": "acceptedBy",
+        "value": "quote"
+      },
+      "acceptedHow": "acceptedHow",
+      "lines": {
+        "from": "draft",
+        "object": "line",
+        "only": {
+          "field": "kind",
+          "value": "estimate"
+        }
+      }
+    },
+    "recordPage": {
+      "badge": "stage",
+      "list": "workOrders",
+      "tabs": [
+        {
+          "holds": {
+            "fields": "Details",
+            "history": "Changes",
+            "timeline": "History"
+          },
+          "key": "overview"
+        },
+        {
+          "key": "visits"
+        },
+        {
+          "key": "quote"
+        },
+        {
+          "key": "invoice"
+        },
+        {
+          "key": "photos"
+        }
+      ]
+    },
     "stages": {
       "closedDate": "closedAt",
       "defaultGroupSetting": "defaultPipeline",
@@ -8080,6 +8184,14 @@
         ],
         "type": "select"
       },
+      "dueAgainMonths": {
+        "description": "For work a customer needs again (a yearly service): how long after the job is paid the next one is due. Empty: never.",
+        "label": "Due again after (months)",
+        "max": 120,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
       "doneBy": {
         "description": "Who does it, where it takes a licence or a ticket (Gasfitter). Words only: who is qualified for a visit type is kept with the roster.",
         "label": "Done by",
@@ -8204,6 +8316,11 @@
         ],
         "readOnly": true,
         "type": "select"
+      },
+      "movedReason": {
+        "label": "Reason for the move",
+        "readOnly": true,
+        "type": "text"
       },
       "movedFromStarts": {
         "label": "Was to start",
@@ -9335,6 +9452,123 @@
         "job"
       ],
       "suffix": "work order"
+    },
+    "titleField": "title",
+    "unique": [
+      {
+        "fields": [
+          "job"
+        ]
+      }
+    ]
+  },
+  "jobs.service": {
+    "brief": {
+      "about": [
+        "nextJob",
+        "job"
+      ]
+    },
+    "description": "Work a customer had done that is due again (a yearly hot water service), counted from the job it was last done on. Booked once they have a visit for it, or have had it done since. Not needed when the office says so.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "readOnly": true,
+        "type": "text"
+      },
+      "customer": {
+        "label": "Customer",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "workType": {
+        "label": "Type of work",
+        "readOnly": true,
+        "to": "jobs.visittype",
+        "type": "relation"
+      },
+      "job": {
+        "label": "Last job",
+        "readOnly": true,
+        "to": "jobs.job",
+        "type": "relation"
+      },
+      "nextJob": {
+        "label": "Next job",
+        "readOnly": true,
+        "to": "jobs.job",
+        "type": "relation"
+      },
+      "dueOn": {
+        "label": "Due",
+        "readOnly": true,
+        "type": "date"
+      },
+      "state": {
+        "default": "due",
+        "label": "State",
+        "options": [
+          {
+            "color": "orange",
+            "label": "Due",
+            "value": "due"
+          },
+          {
+            "color": "green",
+            "label": "Booked",
+            "value": "booked"
+          },
+          {
+            "color": "gray",
+            "label": "Not needed",
+            "value": "notNeeded"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "calendar-sync",
+    "indexes": [
+      [
+        "customer",
+        "state"
+      ],
+      [
+        "state"
+      ]
+    ],
+    "label": "Service due",
+    "navigation": "none",
+    "plural": "Services due",
+    "states": {
+      "create": {
+        "requires": [
+          "customer",
+          "workType",
+          "job"
+        ]
+      },
+      "field": "state",
+      "initial": "due",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "final": true,
+          "from": "due",
+          "to": "booked"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "final": true,
+          "from": "due",
+          "to": "notNeeded"
+        }
+      ]
     },
     "titleField": "title",
     "unique": [
@@ -12016,6 +12250,9 @@
       ]
     ],
     "label": "Card",
+    "live": [
+      "pipeline"
+    ],
     "owner": "owner",
     "plural": "Cards",
     "stages": {
@@ -19734,6 +19971,505 @@
       {
         "fields": [
           "stocktake",
+          "part"
+        ]
+      }
+    ]
+  },
+  "stockkeeping.minimum": {
+    "description": "The fewest of one part one place should hold. Set by the pack's tool; a place below it shows in the list of stock below minimum.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "readOnly": true,
+        "type": "text"
+      },
+      "place": {
+        "label": "Place",
+        "readOnly": true,
+        "to": "stockkeeping.place",
+        "type": "relation"
+      },
+      "part": {
+        "label": "Part",
+        "readOnly": true,
+        "to": "stockkeeping.part",
+        "type": "relation"
+      },
+      "quantity": {
+        "label": "Minimum",
+        "min": 0,
+        "readOnly": true,
+        "type": "number"
+      }
+    },
+    "icon": "arrow-down-to-line",
+    "indexes": [
+      [
+        "part"
+      ],
+      [
+        "place"
+      ]
+    ],
+    "label": "Minimum",
+    "navigation": "none",
+    "plural": "Minimums",
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "place",
+          "part"
+        ]
+      }
+    ]
+  },
+  "stockkeeping.transfer": {
+    "description": "Parts asked to go from one place to another. Made, sent, received and cancelled only by the pack's tools. Being sent takes its parts off the place they leave; they are added where they go when they are received.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "readOnly": true,
+        "type": "text"
+      },
+      "from": {
+        "label": "From",
+        "readOnly": true,
+        "to": "stockkeeping.place",
+        "type": "relation"
+      },
+      "to": {
+        "label": "To",
+        "readOnly": true,
+        "to": "stockkeeping.place",
+        "type": "relation"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Asked for",
+            "value": "asked"
+          },
+          {
+            "label": "Sent",
+            "value": "sent"
+          },
+          {
+            "label": "Cancelled",
+            "value": "cancelled"
+          }
+        ],
+        "type": "select"
+      },
+      "asked": {
+        "description": "The parts and numbers its key was made for: the key asks for nothing else.",
+        "internal": true,
+        "label": "Asked for",
+        "readOnly": true,
+        "type": "text"
+      },
+      "ready": {
+        "description": "Its parts are all written: one not ready was left by a call that died.",
+        "internal": true,
+        "label": "Ready",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "parts": {
+        "label": "Parts",
+        "min": 0,
+        "readOnly": true,
+        "type": "number"
+      },
+      "items": {
+        "label": "Items",
+        "min": 0,
+        "readOnly": true,
+        "type": "number"
+      },
+      "belowMinimum": {
+        "description": "Asked for knowing it leaves the place it comes from below a minimum.",
+        "label": "Leaves the place below minimum",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "askedBy": {
+        "label": "Asked for by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "askedByName": {
+        "label": "Asked for by (name)",
+        "readOnly": true,
+        "type": "text"
+      },
+      "askedAt": {
+        "label": "Asked for",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "sentBy": {
+        "label": "Sent by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "sentByName": {
+        "label": "Sent by (name)",
+        "readOnly": true,
+        "type": "text"
+      },
+      "sentAt": {
+        "label": "Sent",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "cancelledByName": {
+        "label": "Cancelled by (name)",
+        "readOnly": true,
+        "type": "text"
+      },
+      "cancelledAt": {
+        "label": "Cancelled",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "outcome": {
+        "description": "What became of a sent transfer: received where it went, or put back.",
+        "label": "Outcome",
+        "options": [
+          {
+            "label": "Received",
+            "value": "received"
+          },
+          {
+            "label": "Put back",
+            "value": "returned"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "endedByName": {
+        "label": "Received or put back by (name)",
+        "readOnly": true,
+        "type": "text"
+      },
+      "endedAt": {
+        "label": "Received or put back",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "short": {
+        "description": "Items sent that did not arrive.",
+        "label": "Short",
+        "min": 0,
+        "readOnly": true,
+        "type": "number"
+      },
+      "requestKey": {
+        "internal": true,
+        "label": "Request key",
+        "readOnly": true,
+        "type": "text"
+      }
+    },
+    "icon": "arrow-left-right",
+    "indexes": [
+      [
+        "state",
+        "askedAt"
+      ],
+      [
+        "from",
+        "state"
+      ],
+      [
+        "to",
+        "state"
+      ],
+      [
+        "outcome",
+        "endedAt"
+      ]
+    ],
+    "label": "Transfer",
+    "navigation": "none",
+    "plural": "Transfers",
+    "states": {
+      "create": {
+        "requires": [
+          "from",
+          "to"
+        ]
+      },
+      "field": "state",
+      "initial": "asked",
+      "moves": [
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "asked",
+          "to": "sent",
+          "tools": [
+            "sendTransfer"
+          ]
+        },
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "asked",
+          "to": "cancelled",
+          "tools": [
+            "cancelTransfer"
+          ]
+        }
+      ]
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "requestKey"
+        ]
+      }
+    ]
+  },
+  "stockkeeping.transferline": {
+    "description": "One part of one transfer and how many of it. It comes off the place the transfer leaves when the transfer is sent.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "readOnly": true,
+        "type": "text"
+      },
+      "transfer": {
+        "label": "Transfer",
+        "readOnly": true,
+        "to": "stockkeeping.transfer",
+        "type": "relation"
+      },
+      "part": {
+        "label": "Part",
+        "readOnly": true,
+        "to": "stockkeeping.part",
+        "type": "relation"
+      },
+      "quantity": {
+        "label": "How many",
+        "min": 1,
+        "readOnly": true,
+        "type": "number"
+      }
+    },
+    "icon": "package",
+    "indexes": [
+      [
+        "transfer"
+      ],
+      [
+        "part"
+      ]
+    ],
+    "label": "Transfer part",
+    "navigation": "none",
+    "plural": "Transfer parts",
+    "stockMoves": {
+      "kind": "moved_out",
+      "move": "remove",
+      "on": "part",
+      "place": "from",
+      "quantity": "quantity",
+      "through": "transfer",
+      "when": "sent"
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "transfer",
+          "part"
+        ]
+      }
+    ]
+  },
+  "stockkeeping.arrival": {
+    "description": "Where a sent transfer's parts ended up, once for a transfer: received where it was going, or put back where it came from when it was cancelled. Made only by the pack's tools; arriving adds its parts to the place.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "readOnly": true,
+        "type": "text"
+      },
+      "transfer": {
+        "label": "Transfer",
+        "readOnly": true,
+        "to": "stockkeeping.transfer",
+        "type": "relation"
+      },
+      "place": {
+        "label": "Place",
+        "readOnly": true,
+        "to": "stockkeeping.place",
+        "type": "relation"
+      },
+      "kind": {
+        "label": "Kind",
+        "options": [
+          {
+            "label": "Received",
+            "value": "received"
+          },
+          {
+            "label": "Put back",
+            "value": "returned"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Arriving",
+            "value": "arriving"
+          },
+          {
+            "label": "Arrived",
+            "value": "arrived"
+          }
+        ],
+        "type": "select"
+      },
+      "by": {
+        "label": "By",
+        "readOnly": true,
+        "type": "user"
+      },
+      "byName": {
+        "label": "By (name)",
+        "readOnly": true,
+        "type": "text"
+      },
+      "at": {
+        "label": "When",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "token": {
+        "description": "The call making it: another call leaves it alone while it is new.",
+        "internal": true,
+        "label": "Made by call",
+        "readOnly": true,
+        "type": "text"
+      }
+    },
+    "icon": "package-check",
+    "indexes": [
+      [
+        "transfer"
+      ],
+      [
+        "place",
+        "at"
+      ]
+    ],
+    "label": "Transfer arrival",
+    "navigation": "none",
+    "plural": "Transfer arrivals",
+    "states": {
+      "create": {
+        "requires": [
+          "transfer",
+          "place",
+          "kind"
+        ]
+      },
+      "field": "state",
+      "initial": "arriving",
+      "moves": [
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "arriving",
+          "to": "arrived",
+          "tools": [
+            "receiveTransfer",
+            "cancelTransfer"
+          ]
+        }
+      ]
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "transfer"
+        ]
+      }
+    ]
+  },
+  "stockkeeping.arrivalline": {
+    "description": "One part of one arrival and how many arrived. It is added to the arrival's place when the arrival is made.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "readOnly": true,
+        "type": "text"
+      },
+      "arrival": {
+        "label": "Arrival",
+        "readOnly": true,
+        "to": "stockkeeping.arrival",
+        "type": "relation"
+      },
+      "part": {
+        "label": "Part",
+        "readOnly": true,
+        "to": "stockkeeping.part",
+        "type": "relation"
+      },
+      "quantity": {
+        "label": "How many",
+        "min": 1,
+        "readOnly": true,
+        "type": "number"
+      }
+    },
+    "icon": "package-plus",
+    "indexes": [
+      [
+        "arrival"
+      ],
+      [
+        "part"
+      ]
+    ],
+    "label": "Arrived part",
+    "navigation": "none",
+    "plural": "Arrived parts",
+    "stockMoves": {
+      "kind": "moved_in",
+      "move": "add",
+      "on": "part",
+      "place": "place",
+      "quantity": "quantity",
+      "through": "arrival",
+      "when": "arrived"
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "arrival",
           "part"
         ]
       }

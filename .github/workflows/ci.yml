@@ -1,7 +1,8 @@
 name: CI
 
 # Two sizes (ADR 1170). A pull request, a push to main and a merge group run the quick check: lint,
-# typecheck, and the unit tests the change can reach (scripts/ci-unit-shards.mjs --changed). The
+# typecheck, the unit tests the change can reach (scripts/ci-unit-shards.mjs --changed), and the
+# checks that read the drawn screens when it can change one (scripts/ci-screens.mjs). The
 # full suite (every unit shard, the npm packages and every Playwright suite) runs when another
 # workflow calls this one with `full`: nightly.yml every night, and release.yml for a tag whose
 # commit has no green nightly.
@@ -60,6 +61,7 @@ jobs:
       full: ${{ steps.diff.outputs.full }}
       docs_only: ${{ steps.diff.outputs.docs_only }}
       docs_site: ${{ steps.diff.outputs.docs_site }}
+      screens: ${{ steps.diff.outputs.screens }}
       unit_matrix: ${{ steps.unit.outputs.matrix }}
       unit_any: ${{ steps.unit.outputs.any }}
       # Typecheck everything (the full suite, an unknown diff, or a change outside every package),
@@ -128,6 +130,7 @@ jobs:
           if [ "$FULL" = true ]; then
             echo "docs_only=false" >> "$GITHUB_OUTPUT"
             echo "docs_site=true" >> "$GITHUB_OUTPUT"
+            echo "screens=true" >> "$GITHUB_OUTPUT"
             echo "The full suite: everything runs."
             exit 0
           fi
@@ -145,9 +148,11 @@ jobs:
           echo "head=$head" >> "$GITHUB_OUTPUT"
           docs_only=$(printf '%s\n' "$files" | node scripts/ci-docs-only.mjs) || docs_only=false
           docs_site=$(printf '%s\n' "$files" | node scripts/ci-docs-only.mjs --site) || docs_site=true
+          screens=$(printf '%s\n' "$files" | node scripts/ci-screens.mjs) || screens=true
+          echo "screens=$screens" >> "$GITHUB_OUTPUT"
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
           echo "docs_site=$docs_site" >> "$GITHUB_OUTPUT"
-          echo "Documents only: $docs_only; the docs site: $docs_site"
+          echo "Documents only: $docs_only; the docs site: $docs_site; the screens: $screens"
       # The unit test shards, from the one list in scripts/ci-unit-shards.mjs: all of them for the
       # full suite or a diff that could not be worked out, otherwise only those the change reaches,
       # each limited to the packages it reaches (`only`). turbo comes from npx here, before any
@@ -317,6 +322,25 @@ jobs:
       - if: failure() && matrix.shard != 'gatekeepers'
         run: docker logs cos-postgres 2>&1 | grep -E "FATAL|PANIC|terminated by signal|recovery|too many clients|out of memory|No space" | sort | uniq -c | sort -rn | head -40 || true
 
+  # The drawn screens and the shared parts, read in Chromium for contrast, small targets and
+  # cut-off text (design/README.md, Checking the screens). A fault design/known-faults.json has
+  # passes; a new one fails. Beside the other jobs, on a pull request only when the change can
+  # alter a drawing (scripts/ci-screens.mjs), and in every full suite.
+  screens:
+    name: Screens
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.screens == 'true'
+    runs-on: ${{ needs.changes.outputs.standard }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+        with:
+          playwright: "@composable-os/screens"
+      - run: node design/tools/screens-check.mjs
+      # Also when a screen failed: one run shows every fault.
+      - if: ${{ !cancelled() }}
+        run: node design/tools/parts-a11y.mjs --check
+
   # The npm packages a client repo installs (ADR 0423), as the release's build job makes them:
   # the release bundle, every package's tarball from this commit (`npm-packages.ts`: a pack's
   # declarations are emitted here and nowhere else, so a type that only fails declaration emit
@@ -349,22 +373,22 @@ jobs:
           done
 
   # The required check. It runs even when a job it needs failed or was skipped (`always()`), and
-  # passes only if lint and typecheck passed, and the unit shards and the npm packages passed or
-  # were not run (no shard the change reaches; the npm packages outside the full suite). On a
+  # passes only if lint and typecheck passed, and the unit shards, the screens and the npm packages
+  # passed or were not run (nothing the change reaches; the npm packages outside the full suite). On a
   # documents-only change it is skipped, as the jobs are, which branch protection counts as
   # passing (as before the split).
   check:
     name: Lint, typecheck, unit tests
-    needs: [changes, lint, typecheck, unit, npm]
+    needs: [changes, lint, typecheck, unit, screens, npm]
     if: always() && needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     steps:
       - name: All of them passed
         env:
           RESULTS: ${{ needs.lint.result }} ${{ needs.typecheck.result }}
-          OPTIONAL: ${{ needs.unit.result }} ${{ needs.npm.result }}
+          OPTIONAL: ${{ needs.unit.result }} ${{ needs.screens.result }} ${{ needs.npm.result }}
         run: |
-          echo "lint, typecheck: $RESULTS; unit tests, npm packages: $OPTIONAL"
+          echo "lint, typecheck: $RESULTS; unit tests, screens, npm packages: $OPTIONAL"
           for result in $RESULTS; do
             [ "$result" = success ] || exit 1
           done

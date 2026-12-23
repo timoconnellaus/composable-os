@@ -85,8 +85,8 @@ test("the office books a waiting job from the Schedule, undoes it, books it agai
     await expect(note).toBeHidden();
     await expect(chips).toHaveCount(0);
 
-    // Booked again, then moved from the week: the visit pressed, "Move visit", the first time
-    // offered. The page says where it went, and its undo puts it back.
+    // Booked again, then moved from the week: the visit pressed, "Move visit", the first of the
+    // times that work. The page says where it went, and its undo puts it back.
     await bookIt();
     await expect(note).toBeVisible({ timeout: 30_000 });
     await expect(chips).toHaveCount(1);
@@ -105,10 +105,14 @@ test("the office books a waiting job from the Schedule, undoes it, books it agai
       .locator("visible=true")
       .first()
       .click();
+    // The sheet offers only times the host says work for the crew: the first is taken.
+    const offered = page.getByRole("group", { name: "Times that work" }).locator("visible=true");
+    await expect(offered.getByRole("radio").first()).toBeVisible({ timeout: 30_000 });
+    await offered.getByRole("radio").first().click();
     await page
-      .getByRole("button", { name: /^Move visit and tell/ })
+      .getByRole("button", { name: "Move visit", exact: true })
       .locator("visible=true")
-      .first()
+      .last()
       .click();
     const moved = screen.getByRole("alert").filter({ hasText: "Visit moved to" });
     await expect(moved).toBeVisible({ timeout: 30_000 });

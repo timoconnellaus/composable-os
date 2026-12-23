@@ -23,6 +23,7 @@ import type { MessageBlanksObjectSpec } from "./message-blanks.ts";
 import type { MineSpec } from "./mine.ts";
 import type { OccupiesSpec } from "./occupies.ts";
 import type { PartiesSpec } from "./parties.ts";
+import type { QuotedSpec } from "./quoted.ts";
 import type { RecurringScheduleSpec } from "./recurring.ts";
 import type { RoutineMailModule, RoutineMailSpec } from "./routine-mail.ts";
 import type { SellableSpec } from "./sellable.ts";
@@ -94,6 +95,13 @@ interface FieldBase {
    * Shown, filtered and sorted like any field.
    */
   readOnly?: boolean;
+  /**
+   * A number people call the record by (ADR 1870): "J-1001", "J-1002". On a read-only `text` field
+   * of your own object. The host gives each new record the next one, however it is made, and
+   * numbers the records that are there when the field is added. Never written, by anyone. A number
+   * may be left out where making a record failed. `from` is the first (1001 without one).
+   */
+  numbered?: { prefix?: string; from?: number };
   /**
    * The value a new record gets when none is given (ADR 0246): a text, number, boolean, date or
    * select value of the field's type. Fields of your own objects only.
@@ -449,6 +457,12 @@ export interface ObjectSpec {
    */
   billable?: BillableSpec;
   /**
+   * A quote about the record changes it when the customer accepts (see QuotedSpec, ADR 1850): a
+   * job. The host sets the accepted fact and approves the lines the quote carried, in the
+   * acceptance's own batch.
+   */
+  quoted?: QuotedSpec;
+  /**
    * Who on the staff looks after the Person a record is about (see TeamSpec, ADR 0831): the
    * accounts in its user fields while it is live. A pack role's `looksAfter` reaches records
    * only for those People (ADR 0889). Only shipped extensions and an org's own may declare it.
@@ -605,6 +619,18 @@ export interface ObjectSpec {
    */
   byHand?: ByHandSpec;
   /**
+   * What a screen that did not make one of its records says about it in a line or two, besides its
+   * title and where it stands (`record.brief`, ADR 1870): a card on a board about a quote says the
+   * job's number and its next visit, naming no pack.
+   */
+  brief?: BriefSpec;
+  /**
+   * How its record page is laid out (ADR 1880): its tabs in order, which of them the host's own
+   * sections go in, the field shown beside its name and the pack's screen its list link opens.
+   * Without it the page has the tabs its sections name, in the order packs share.
+   */
+  recordPage?: RecordPageSpec;
+  /**
    * The date its records are about, which a calendar lays them out by (ADR 1051): a class's
    * start, an event's, a shift's, with where each ends. Without it the object has no calendar:
    * a created date or any other date field never makes one.
@@ -625,6 +651,64 @@ export interface ObjectSpec {
    * host reads it only as a mark: nothing is inherited at run time.
    */
   archetype?: ArchetypeMark;
+}
+
+/** How an object's record page is laid out (`ObjectSpec.recordPage`, ADR 1880). */
+export interface RecordPageSpec {
+  /**
+   * The page's tabs, in order. A tab with nothing to show the person reading is left out, and a
+   * tab another pack brings follows these. A product's preset still orders and names them first.
+   */
+  tabs: readonly {
+    /** The tab's key, as `recordTabs` and record screens name it. */
+    key: string;
+    /** Its name; the key's own words when left out. */
+    label?: string;
+    /**
+     * The host's own sections drawn in it, each with its heading there: the record's fields, what
+     * has happened (its timeline), and who changed what. One left out keeps its own tab.
+     */
+    holds?: { fields?: string; timeline?: string; history?: string };
+  }[];
+  /** A field of the object shown as a badge beside its name: its stage or its state. */
+  badge?: string;
+  /**
+   * A screen of this extension that lists the object's records: the page's link back opens it,
+   * with its label, for whoever may open it.
+   */
+  list?: string;
+}
+
+/** What a line or two about a record says besides its title (`record.brief`, ADR 1870). */
+export interface BriefSpec {
+  /** The text field people call it by ("J-1884"). */
+  number?: string;
+  /**
+   * Its next appointment: of the records of `object` whose relation `by` is it, in one of `states`
+   * and not over yet (by `ends`, else `starts`), the soonest. `zone` is the field with the
+   * time zone its times are said in; the organisation's when it is empty.
+   */
+  next?: {
+    object: string;
+    by: string;
+    starts: string;
+    ends?: string;
+    zone?: string;
+    states?: readonly string[];
+    /** Who goes: the records of `object` whose `by` is the appointment, `lead`'s first. */
+    who?: {
+      object: string;
+      by: string;
+      user: string;
+      lead?: string;
+      states?: readonly string[];
+    };
+  };
+  /**
+   * Relations to the record it is really about, the first that has one: work that is due says the
+   * next job, else the last. It is called by the field's own label.
+   */
+  about?: readonly string[];
 }
 
 /** Which archetype an object took, and the object's own name for each part it renamed (ADR 1140). */
@@ -1945,8 +2029,22 @@ export interface ScreenSpec {
   record?: {
     object: string;
     as: string;
-    /** The tab of the record page it is a section of: a tab key, as `RecordViewSpec.tab`. */
-    tab: string;
+    /**
+     * The tab of the record page it is a section of: a tab key, as `RecordViewSpec.tab`. Every
+     * record screen names one, unless it is `at: "header"`.
+     */
+    tab?: string;
+    /**
+     * The screen is what can be done with the record now, in the page's header beside its name
+     * (ADR 1880): a button or two, and nothing when there is nothing to do. It is in no tab.
+     */
+    at?: "header";
+    /**
+     * Its place among the tab's sections, lower first (1 when left out, after the host's own
+     * summary or details at 0). Below 0 (to -100) it stands above them: what the person came to
+     * the record for.
+     */
+    order?: number;
   };
   /**
    * The screen is the page of this object's records (ADR 1260): a link to one of them, from

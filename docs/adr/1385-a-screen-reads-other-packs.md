@@ -36,6 +36,11 @@ job comes off the van's stock).
 - **Giving every screen every installed pack's hooks.** A screen would then read packs its
   manifest never names, and the build could not say which code a screen pulls in.
 
+## Noted 2026-12-24 (stage 104 step 18, [ADR 1860](1860-a-booking-form-makes-a-job.md))
+
+A screen is also given the words a product sets for each pack it names (`pipelines.offers`), as
+`words`, beside its own pack's. A part of the other pack then reads the same on both packs' screens.
+
 ## Consequences
 
 - `uses` is not part of the gate fingerprint: it changes what a screen is given, not who may open

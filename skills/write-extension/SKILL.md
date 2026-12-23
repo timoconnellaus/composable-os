@@ -206,6 +206,10 @@ Read these before writing. They are the source of truth; this skill only gives t
    section's heading inside the tab. A table tab may say `link: true` to offer "Link a <record>",
    setting one of your object's existing records' single `relation` to the page's record (a
    variant's usual supplier); never on a relation that owns its records (a deal's participants).
+   An object whose page answers a few questions of its own lays it out with `recordPage: { tabs:
+   [{ key, label?, holds?: { fields?, timeline?, history? } }], badge?, list? }` (ADR 1880): the
+   tabs in order, the heading each of the host's own sections takes in one, the field shown beside
+   the record's name, and your screen its link back opens. See Jobs' `job`.
    A panel with a `tab` is a section of that tab, not a card; `settings` for what an admin chooses. See Deals from
    `views:` down. The host renders all of it. Nothing of the machinery may show (U14,
    `docs/ui-rules.md`): a number of minutes after midnight declares `format: "timeOfDay"` (so does a
@@ -219,7 +223,9 @@ Read these before writing. They are the source of truth; this skill only gives t
   naming the fields that hold its second line, city, region, postcode and country (ADR 1690), and
   the app draws them as the one address field with suggestions; a datetime of an object with two
    or more `timezone` fields names its zone with `zoneField` (ADR 0460, note of 2026-12-08); a name kept beside a user or
-   relation field is `snapshotOf: "<that field>"`; a key, hash or id the host keeps for itself is
+   relation field is `snapshotOf: "<that field>"`; a number the host gives each record is a read-only
+   text field with `numbered: { prefix: "J-", from: 1001 }`, and an object another pack's screen may
+   mention declares its `brief` (ADR 1870); a key, hash or id the host keeps for itself is
    `internal: true` (the generic pages never show it). Give every record a
    name: a `titleField` people read, with `titleDefault` (a related record's name) when it may be
    left empty, never a code. A document field's object gets a screen that edits it. Say how a
@@ -488,7 +494,8 @@ extension declares it; it never implements it. Each behaviour the platform has i
   staff, address>", spam: "<a state the host creates it in>", via?, rating?, marketing?: "<a
   boolean the host sets when a marketing consent line was answered yes>" }` on its submission
   (never with `customer`, `public` or `signedIn`); `{ role: "destination", person, fields: [<what
-  a form may fill>], source? }` on a record another pack's form may make. The host's one door,
+  a form may fill>], source?, history?: "<the line its timeline starts with: Booking request from
+  the website>" }` on a record another pack's form may make. The host's one door,
   `intake.submit` (tool-only: your tool calls it for your own form, with `intake.open` first for
   the public's shown-time token), checks the form is open to the caller, Turnstile, the honeypot,
   the fill time, the caps and the answers, and makes the submission, the Person (empty fields
@@ -797,7 +804,7 @@ calls, so the block shows its own state for that. A screen that saves through th
 writes rather than a tool (a course builder) is gated by `writes: ["<id>.<object>"]` instead: the
 viewer must be able to write that object. A record screen adds `record: { object: "person", as: "personId", tab: "overview" }` (one of
 the pack's objects, `person` or `organisation`) and is a section of that tab of the record page,
-leading it, given the record's id as that prop; with `place` too it is also in the menu, opened without a record. The block gets
+leading it after the host's own details (`order`, 1 when left out, places it among the sections; below 0 stands above the details), or, for an object of the pack's own, `{ object, as, at: "header" }`: the next thing to do, a button beside the record's name (ADR 1880), given the record's id as that prop; with `place` too it is also in the menu, opened without a record. The block gets
 the pack's hooks as the prop named for the pack and nothing else, so a screen whose block needs
 other props gets a small wrapper export that works them out (Bookings' `FrontDesk` around `Desk`).
 A runtime extension declaring `screens` is refused. See Bookings and Rostering: `screens`.
@@ -873,11 +880,18 @@ the last time each Person had each, in the write's batch, for every writer. A ru
 declaring `journeySignals` is refused. See Memberships, Bookings and Ticketing: `journeySignals`.
 Mark a signal `counted: true` when a business would count it ("visits in the last 2 weeks"): the
 host also keeps a tally per Person per day; `leaves: [...]` names the states whose entry from it
-takes one off (`attended` unticked back to `booked`). `day` names the date it is about, a date or
+takes one off (`attended` unticked back to `booked`). `says` names a text field of the object that
+says what happened in the record's own words ("Hot water service due"), shown on a card's history
+in place of the label. `startsOver: true` says each record is a matter of its own (a gutter clean
+due after a hot water service): a person's card already on the step that waits for it starts that
+step again, with its follow-ups. `sameRecord: true` says it is only about its own record (that
+service booked): a card another record of the object brought is not moved. `day` names the date it is about, a date or
 datetime of the object or `relation.field` one hop on (`class.startsAt`): the tally counts on that
 day, not the day it was written; left out, the write's clock.
 A quote and an invoice are the host's, and so are their signals: `quote.sent`, `quote.accepted`,
 `quote.declined`, `quote.withdrawn`, `quote.expired` and `invoice.paid`. Never declare your own copy of one.
+An object a quote is about (a job) that has stages waiting on "accepted" declares `quoted`
+(ADR 1850): the host sets its accepted fact and approves the lines quoted when the customer accepts.
 
 A **shipped pack** may declare the blanks a message about one of its records can hold
 (`messageBlanks`, `MessageBlanksObjectSpec` in `message-blanks.ts`, ADR 1471): `messageBlanks: {
@@ -888,7 +902,9 @@ a phone number or a link). `person` is the relation to the Person a record belon
 the object's customer field, and `parties` the party roles who may also be sent a message about it.
 A staff member writes the blank in a text as its label in braces (`{day of the visit}`); a screen
 that opens the chat from a record passes `about` to the `PersonTexts` block, and the host fills
-it. Never build a message's words in a tool or a block. A runtime extension declaring
+it. A pipeline step's follow-up may hold the blanks of the record whose signal brings cards to that
+step. `over` names the states in which nothing more is sent by itself about a record (a service
+marked not needed). Never build a message's words in a tool or a block. A runtime extension declaring
 `messageBlanks` is refused.
 
 ### Measures (shipped packs only)

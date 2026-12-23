@@ -229,3 +229,60 @@ customer gives it. Both are general, so any product may use them. Decision 2 is 
 - **A step taken out may send its cards elsewhere.** `stepRemove` takes `moveCardsTo`, a step of
   the same pipeline; the cards on it go there as one write each, their follow-ups with them. An
   ending's cards go only to another ending.
+
+### The words a card and its text take from a record
+
+A trade's Past customers board has one card for each customer, and what comes due differs from
+one to the next: a hot water service for one, a gutter clean for another.
+
+- **A signal may say what happened in the record's own words.** `says` names a text field of the
+  signal's object ("Hot water service due"). A card's history shows it in place of the signal's
+  label; an empty field leaves the label.
+- **A step's text may hold a detail of the record that brought the card there**, by the blanks its
+  pack declares ([ADR 1471](1471-message-blanks-in-a-staff-members-text.md), as amended the same day). The
+  pipelines pack hands the record to `followUp.start` as `subject` and reads nothing from it. The
+  step's screen offers only the details of the signals its own move counts.
+- **Two steps may wait for the same thing.** A signal moves an open card to the next step that
+  names it. A person with no card, or with one that ended, starts only where the
+  first step names the signal; if a later step's move is narrower (it counts only some of
+  what the first step's counts), the card starts on that one. Two moves that count the same things
+  start on the first step. So a customer
+  whose service comes due is on Service due whether or not they had a card on Job done.
+- **A signal may start a card's step over.** A customer who does not answer the reminder for one
+  service stays on Service due, and the next service would find their card already there and say
+  nothing. A signal that declares `startsOver` says each record is a matter of its own: a person's
+  card already waiting on the step for it starts that step again, about the new record, and what
+  the earlier one had lined up stops. The same record told twice changes nothing. A signal that
+  does not declare it leaves such a card alone, as before.
+- **A signal may be only about its own record.** One that declares `sameRecord` (a service booked)
+  leaves a card that another record of the same object brought there, so booking the hot water
+  service does not end the gutter clean's reminder. A card about something else, or about
+  nothing, moves as before.
+
+## Amended 2026-12-24: the newest no wins, whoever typed it
+
+A customer on file who answered a public form without signing in had their answer about marketing
+kept on the submission only, so a no there did nothing and an earlier yes went on being used. The
+owner's decision: marketing after someone says no isn't acceptable. For every product's forms
+(`packages/core/src/intake/offers.ts`):
+
+- **A no counts for everyone on file the form names**: by the email typed (as one mailbox, everyone
+  who shares it) or the mobile typed. Signed in or not, on a personal link, and also when the
+  answers are kept as spam. Somebody can end another person's marketing texts this way. That
+  costs a question to put right; the other mistake texts someone who said no. A no or a stop already
+  in force stays as it is. A record in the Trash is not on file: one restored later has the answer it
+  went there with.
+- **A yes from an unconfirmed address never counts for somebody on file**: it turns nothing on,
+  renews nothing, and stays on the submission for staff to ask about. Nor does it count for a new
+  person whose mobile somebody on file already has.
+- **"Keep me updated" answered no** (a `marketing` consent line, which names no channel) is a no to
+  news and offers by text, email and push, by the same rule; a yes to the offers question on the
+  same form keeps texts. Left unanswered, it says nothing.
+- **It takes effect at once.** The no is written in the submission's own batch, and with it every
+  marketing text lined up for the person moves to Not sent, "said no"; texts a plan marks as about
+  their own quote or job, and staff's tasks, stay. Campaigns ask the register at sending, as before.
+- **Where the answer came from is kept** with it (the choice's `reason`): the form's name, and "not
+  signed in" where nothing confirmed who typed it. `contact.offers` and `followUp.list` give it
+  as `from`; the job, the card and the Follow-ups list show it.
+- Staff may change an answer after asking (the "Change answer" button), but never lift a stop, which
+  is the person's own. Nor does a yes staff type into a form for them: it stays on the submission.

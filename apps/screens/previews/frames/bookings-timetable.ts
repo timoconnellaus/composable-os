@@ -1,6 +1,5 @@
-// The sample data of TimetableView's frames (design/apps/gym.figcraft#26351), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of TimetableView's mock-ups: each one's rows and data, in the operation's output
+// shape.
 import type { TimetableViewProps } from "../../../../packs/bookings/blocks/bookings-timetable/timetable-view.tsx";
 
 export const fixture = {

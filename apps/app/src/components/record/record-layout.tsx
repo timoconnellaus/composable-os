@@ -46,7 +46,9 @@ export interface RecordLayoutProps {
   /** Square avatar (organisations, extension records). */
   squareAvatar?: boolean;
   /** The list this record belongs to, linked above the name. */
-  back?: { to: LinkProps["to"]; label: string; params?: LinkProps["params"] };
+  back?:
+    | { to: LinkProps["to"]; label: string; params?: LinkProps["params"] }
+    | { href: string; label: string };
   /** Header actions (buttons, menus), right-aligned. */
   actions?: ReactNode;
   /** A banner above the tabs (e.g. "In Trash"). */
@@ -111,9 +113,11 @@ export function RecordLayout({
   // On a phone the tabs are as tall as a finger needs (the design's touch size).
   const phone = useIsMobile();
   // The list the record belongs to, as an address the header's link goes to.
-  const backHref = back
-    ? router.buildLocation({ to: back.to, params: back.params } as never).href
-    : undefined;
+  const backHref = !back
+    ? undefined
+    : "href" in back
+      ? back.href
+      : router.buildLocation({ to: back.to, params: back.params } as never).href;
   // A picture that does not load gives way to the initials.
   const [pictureFailed, setPictureFailed] = useState(false);
   const picture = avatarUrl && !pictureFailed ? avatarUrl : null;
@@ -133,14 +137,15 @@ export function RecordLayout({
           }
         : {})}
     >
-      {/* The page is packages/ui's RecordLayout, RecordHeader, RecordTabsBar and RecordTab (from
-          the design library). This file gives them the record, the tabs' state and where each
-          region scrolls: on a phone the page is one scroll and the tab bar sticks to its top. */}
+      {/* The page is packages/ui's RecordLayout, RecordHeader, RecordTabsBar and RecordTab.
+          This file gives them the record, the tabs' state and where each region scrolls: on a
+          phone the page is one scroll and the tab bar sticks to its top. */}
       <RecordLayoutPart
         className="w-full max-md:shrink-0 max-md:overflow-visible md:h-full md:min-h-0"
         recordHeader={
           <RecordHeader
-            className={MAX}
+            // A long name is cut to the page, never the page widened to the name.
+            className={cn(MAX, "min-w-0")}
             data-testid="record-header"
             avatar={squareAvatar ? "square" : "round"}
             avatarChildren={

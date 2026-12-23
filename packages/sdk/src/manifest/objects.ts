@@ -18,6 +18,7 @@ import { intakeManifestSchema } from "../intake.ts";
 import { agreeManifestSchema, locatedManifestSchema } from "../located.ts";
 import { occupiesManifestSchema } from "../occupies.ts";
 import { partiesManifestSchema } from "../parties.ts";
+import { quotedManifestSchema } from "../quoted.ts";
 import { recurringManifestSchema } from "../recurring.ts";
 import { sellableManifestSchema } from "../sellable.ts";
 import { staffedManifestSchema } from "../staffed.ts";
@@ -186,6 +187,7 @@ export const objectManifestSchema = z.object({
   staffed: staffedManifestSchema.optional(),
   workedOn: workedOnManifestSchema.optional(),
   billable: billableManifestSchema.optional(),
+  quoted: quotedManifestSchema.optional(),
   team: teamManifestSchema.optional(),
   occupies: occupiesManifestSchema.optional(),
   located: locatedManifestSchema.optional(),
@@ -337,6 +339,62 @@ export const objectManifestSchema = z.object({
       from: z.array(z.string().max(40)).min(1).max(8),
       suffix: z.string().max(40).optional(),
     })
+    .optional(),
+  // How its record page is laid out (ADR 1880).
+  recordPage: z
+    .object({
+      tabs: z
+        .array(
+          z
+            .object({
+              key: z.string().regex(TAB_KEY_RE, TAB_KEY_MESSAGE),
+              label: z.string().trim().min(1).max(60).optional(),
+              holds: z
+                .object({
+                  fields: z.string().trim().min(1).max(60).optional(),
+                  timeline: z.string().trim().min(1).max(60).optional(),
+                  history: z.string().trim().min(1).max(60).optional(),
+                })
+                .strict()
+                .optional(),
+            })
+            .strict(),
+        )
+        .min(1)
+        .max(20),
+      badge: z.string().max(40).optional(),
+      list: z.string().max(60).optional(),
+    })
+    .strict()
+    .optional(),
+  // What a line or two about one of its records says besides its title (`record.brief`, ADR 1870).
+  brief: z
+    .object({
+      number: z.string().max(40).optional(),
+      next: z
+        .object({
+          object: z.string().max(81),
+          by: z.string().max(40),
+          starts: z.string().max(40),
+          ends: z.string().max(40).optional(),
+          zone: z.string().max(40).optional(),
+          states: z.array(z.string().max(60)).min(1).max(20).optional(),
+          who: z
+            .object({
+              object: z.string().max(81),
+              by: z.string().max(40),
+              user: z.string().max(40),
+              lead: z.string().max(40).optional(),
+              states: z.array(z.string().max(60)).min(1).max(20).optional(),
+            })
+            .strict()
+            .optional(),
+        })
+        .strict()
+        .optional(),
+      about: z.array(z.string().max(40)).min(1).max(4).optional(),
+    })
+    .strict()
     .optional(),
   calendar: z
     .object({ date: z.string().max(40), end: z.string().max(40).optional() })

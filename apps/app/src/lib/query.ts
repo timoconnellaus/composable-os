@@ -216,7 +216,10 @@ export function changesShell(name: string): boolean {
   return SHELL_WRITES.some((prefix) => name.startsWith(prefix));
 }
 
-/** Refetches what any write may have changed: its object's queries plus WRITE_SIDE_EFFECTS. */
+/**
+ * Refetches what any write may have changed: its object's queries, WRITE_SIDE_EFFECTS and what the
+ * packs' open screens have read.
+ */
 export function invalidateAfterWrite(
   client: QueryClient,
   name: string,
@@ -228,8 +231,11 @@ export function invalidateAfterWrite(
   // The shell's reads are marked invalid (what is shown is asked again now): a route guard or
   // loader reading one next (readCached) waits for a new answer rather than take the one from
   // before the write.
+  // A pack's sections on the page (a job's quote) read the same record with a client of their own.
+  const sections = { queryKey: ["screen"] };
   return Promise.all([
     ...[...prefixes, ...(shell ? SHELL_READS : [])].map((prefix) => invalidateOps(client, prefix)),
+    client.cancelQueries(sections).then(() => client.invalidateQueries(sections)),
     ...(shell ? [client.invalidateQueries({ queryKey: SESSION_KEY })] : []),
   ]).then(() => undefined);
 }

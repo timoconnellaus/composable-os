@@ -13,6 +13,9 @@ import {
   addDays,
   type ClientHolding,
   dateIn,
+  formatDay,
+  formatDayTime,
+  formatMinor,
   momentAt,
   type PackClient,
   packHooks,
@@ -20,7 +23,7 @@ import {
   type UseQuery,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
-import { type Pricing, pricingOf, urgentFirst } from "../pricing.ts";
+import { ON_SITE_OVER, type Pricing, pricingOf, urgentFirst } from "../pricing.ts";
 import type {
   addMaterial,
   addPhoto,
@@ -31,14 +34,18 @@ import type {
   cancelVisit,
   crewDays,
   enquire,
+  jobPhotos,
+  jobQuote,
   jobSummary,
   markDone,
   markOnSite,
   markOnTheWay,
   moveMyVisit,
+  moveTimes,
   moveVisit,
   myJob,
   myVisits,
+  quoteFor,
   removeCrew,
   removeMaterial,
   removePhoto,
@@ -59,6 +66,11 @@ export interface ListedRecord {
   title?: string | null;
   values: Record<string, unknown>;
 }
+
+/** What a quote for a job says, before it is written (`x.jobs.quoteFor`). */
+export type QuoteForJob = z.output<(typeof quoteFor)["output"]>;
+/** A job's quote as it stands (`x.jobs.jobQuote`). */
+export type JobQuote = z.output<(typeof jobQuote)["output"]>;
 
 /** The operations this entry calls, as the generated client types them. */
 export type JobsOperations = {
@@ -90,13 +102,45 @@ export type JobsOperations = {
     output: JobsSettings;
   };
   "settings.get": { kind: "query"; input: Record<string, never>; output: { baseCurrency: string } };
+  /** Who a record names and how to reach them (a job's customer). */
+  "record.contacts": {
+    kind: "query";
+    input: { object: string; id: string };
+    output: {
+      contacts: { as: string; personId: string; name: string | null; phone: string | null }[];
+    };
+  };
+  /** The staff by name: who goes to a visit. */
+  "user.list": {
+    kind: "query";
+    input: { fields?: string[]; limit?: number };
+    output: { items: { id: string; name?: string | null }[]; nextCursor: string | null };
+  };
   "x.jobs.jobSummary": { kind: "query" } & Io<typeof jobSummary>;
+  "x.jobs.jobPhotos": { kind: "query" } & Io<typeof jobPhotos>;
+  "x.jobs.jobQuote": { kind: "query" } & Io<typeof jobQuote>;
+  "x.jobs.quoteFor": { kind: "query" } & Io<typeof quoteFor>;
+  /** Core's quote operations: a person writes and sends a quote as themselves, never a pack. */
+  "quote.create": {
+    kind: "mutation";
+    input: QuoteForJob["create"];
+    output: { id: string; version: number };
+  };
+  "quote.send": {
+    kind: "mutation";
+    input: { id: string; version: number };
+    output: {
+      id: string;
+      email?: { status: "sent" | "waiting" | "not_sent"; reason?: string | null };
+    };
+  };
   "x.jobs.enquire": { kind: "mutation" } & Io<typeof enquire>;
   "x.jobs.bookVisit": { kind: "mutation" } & Io<typeof bookVisit>;
   "x.jobs.bookDays": { kind: "mutation" } & Io<typeof bookDays>;
   "x.jobs.crewDays": { kind: "query" } & Io<typeof crewDays>;
   "x.jobs.visitsToArrange": { kind: "query" } & Io<typeof visitsToArrange>;
   "x.jobs.moveVisit": { kind: "mutation" } & Io<typeof moveVisit>;
+  "x.jobs.moveTimes": { kind: "query" } & Io<typeof moveTimes>;
   "x.jobs.moveMyVisit": { kind: "mutation" } & Io<typeof moveMyVisit>;
   "x.jobs.cancelVisit": { kind: "mutation" } & Io<typeof cancelVisit>;
   "x.jobs.assignCrew": { kind: "mutation" } & Io<typeof assignCrew>;
@@ -130,6 +174,7 @@ export type VisitsToArrange = Out<"x.jobs.visitsToArrange">;
 export type MoveVisitInput = In<"x.jobs.moveVisit">;
 export type MoveVisitAnswer = Out<"x.jobs.moveVisit">;
 export type JobSummary = Out<"x.jobs.jobSummary">;
+export type JobPhotos = Out<"x.jobs.jobPhotos">;
 
 /** The visit object's name on the host. */
 export const VISIT_OBJECT = "jobs.visit";
@@ -598,12 +643,107 @@ export function visitAt(
   return found.find((v) => v.title === at.title) ?? found[0] ?? null;
 }
 
+/** How many visits a job's overview lists; its Visits tab has them all. */
+const VISIT_LINES = 5;
+const VISIT_ENDED: Readonly<Record<string, string>> = { done: "done", missed: "missed" };
+
+/**
+ * A job's visits as its overview says them: those to come ("Mon 14 Dec, 8:00 am · Sam Lee"), or
+ * the last ones there were when none is, and how many more there are. When more are open than fit,
+ * the list starts at the next one, past any whose time has gone without being marked.
+ */
+export function visitLines(
+  job: Pick<JobSummary, "visits" | "moreVisits">,
+  names: ReadonlyMap<string, string>,
+  now: number = Date.now(),
+): { lines: { id: string; words: string }[]; more: string | null } {
+  const live = job.visits.filter((v) => v.state !== "cancelled");
+  const open = live.filter((v) => (VISIT_OPEN_STATES as readonly unknown[]).includes(v.state));
+  // A crew still on site past the visit's end is there now, unless it was left unmarked for longer.
+  const until = (v: (typeof open)[number]) =>
+    Date.parse(v.ends ?? v.starts ?? "") + (v.state === "on_site" ? ON_SITE_OVER : 0);
+  const next = open.findIndex((v) => until(v) >= now);
+  const last = Math.max(0, open.length - VISIT_LINES);
+  const from = next === -1 ? last : Math.min(next, last);
+  const shown = open.length ? open.slice(from, from + VISIT_LINES) : live.slice(-VISIT_LINES);
+  const lines = shown.map((visit) => {
+    const crew = visit.crew
+      .filter((c) => c.staff && c.state === "booked")
+      .sort((a, b) => Number(b.lead) - Number(a.lead))
+      .map((c) => names.get(c.staff ?? "") ?? "")
+      .filter(Boolean);
+    const at = formatDayTime(visit.starts, {
+      weekday: "short",
+      year: false,
+      ...(visit.zone ? { zone: visit.zone } : {}),
+    });
+    const words = [at || visit.title, crew.join(", "), VISIT_ENDED[visit.state ?? ""]];
+    return { id: visit.id, words: words.filter(Boolean).join(" · ") };
+  });
+  const rest = live.length - shown.length;
+  return { lines, more: job.moreVisits ? "And more" : rest ? `And ${rest} more` : null };
+}
+
+/** How many invoices a job's page shows. */
+export const INVOICES_SHOWN = 100;
+
+/** An invoice's state in words. */
+const INVOICE_STATE_WORDS: Record<string, string> = {
+  draft: "Draft",
+  issued: "Issued",
+  sent: "Sent",
+  part_paid: "Part paid",
+  paid: "Paid",
+  credited: "Credited",
+  void: "Void",
+};
+
+/** An invoice as a job's page shows it. */
+export interface JobInvoice {
+  id: string;
+  /** Its number; a draft has none yet. */
+  name: string;
+  state: string;
+  /** What it is due, while it is owed. */
+  due: string;
+  total: string;
+}
+
+/** An invoice record read into what the page shows. */
+export function jobInvoiceOf(record: ListedRecord): JobInvoice {
+  const v = record.values;
+  const state = typeof v.state === "string" ? v.state : "";
+  const owed = ["issued", "sent", "part_paid"].includes(state);
+  const name = typeof v.number === "string" && v.number ? v.number : "Draft invoice";
+  return {
+    id: record.id,
+    name: v.kind === "deposit" ? `${name} (deposit)` : name,
+    state: INVOICE_STATE_WORDS[state] ?? state,
+    due:
+      owed && typeof v.dueOn === "string"
+        ? formatDay(v.dueOn, { weekday: "short", year: false })
+        : "",
+    total: formatMinor(
+      typeof v.total === "number" ? v.total : null,
+      typeof v.currency === "string" ? v.currency : undefined,
+    ),
+  };
+}
+
 export const JOBS_HOOKS_CALL = {
   useVisits: ["record.list"],
   useOpenJobs: ["record.list"],
   useJobStages: ["record.list"],
   useVisitTypes: ["record.list"],
   useJobSummary: ["x.jobs.jobSummary"],
+  useContacts: ["record.contacts"],
+  useStaff: ["user.list"],
+  useJobPhotos: ["x.jobs.jobPhotos"],
+  useJobInvoices: ["record.list"],
+  useJobQuote: ["x.jobs.jobQuote"],
+  useQuoteFor: ["x.jobs.quoteFor"],
+  useCreateQuote: ["quote.create"],
+  useSendQuote: ["quote.send"],
   useEnquire: ["x.jobs.enquire"],
   useBookVisit: ["x.jobs.bookVisit"],
   useBookDays: ["x.jobs.bookDays"],
@@ -613,6 +753,7 @@ export const JOBS_HOOKS_CALL = {
   useCrews: ["record.list"],
   useCrewMembers: ["record.list"],
   useMoveVisit: ["x.jobs.moveVisit"],
+  useMoveTimes: ["x.jobs.moveTimes"],
   useMoveMyVisit: ["x.jobs.moveMyVisit"],
   useCancelVisit: ["x.jobs.cancelVisit"],
   useAssignCrew: ["x.jobs.assignCrew"],
@@ -676,6 +817,48 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
         enabled: Boolean(jobId),
       });
     },
+    /** Who a job names (its customer, its tenant), with their name and phone. */
+    useContacts(jobId: string) {
+      return useQuery(api.query("record.contacts", { object: JOB_OBJECT, id: jobId }));
+    },
+    /** The staff by name. */
+    useStaff() {
+      return useQuery(api.query("user.list", { fields: ["id", "name"], limit: 200 }));
+    },
+    /** A job's photos for the office, newest first, each with its visit's times. */
+    useJobPhotos(jobId: string) {
+      return useQuery(api.query("x.jobs.jobPhotos", { jobId }));
+    },
+    /** The invoices about a job, newest first. */
+    useJobInvoices(jobId: string) {
+      return useQuery(
+        api.query("record.list", {
+          object: "invoice",
+          filter: {
+            and: [
+              { field: "aboutObject", op: "eq", value: JOB_OBJECT },
+              { field: "aboutId", op: "eq", value: jobId },
+            ],
+          },
+          sort: { field: "createdAt", direction: "desc" },
+          limit: INVOICES_SHOWN,
+        }),
+      );
+    },
+    /** A job's quote as it stands, and every quote about the job. */
+    useJobQuote(jobId: string) {
+      return useQuery(api.query("x.jobs.jobQuote", { jobId }));
+    },
+    /** What a quote for the job would say, while it has none: the input of `quote.create`. */
+    useQuoteFor(jobId: string, enabled = true) {
+      return useQuery({ ...api.query("x.jobs.quoteFor", { jobId }), enabled });
+    },
+    useCreateQuote() {
+      return useMutation(api.mutation("quote.create"));
+    },
+    useSendQuote() {
+      return useMutation(api.mutation("quote.send"));
+    },
     /** A new job, with its customer and site when they are new (the New job form). */
     useEnquire() {
       return useMutation(api.mutation("x.jobs.enquire"));
@@ -718,6 +901,20 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
       return useQuery({
         ...api.query("x.jobs.crewDays", { crewTeamIds, starts, zone }),
         enabled: enabled && crewTeamIds.length > 0 && starts.length > 0,
+      });
+    },
+    /**
+     * The times a visit can move to on a day, for its whole crew; with `check`, what a time of
+     * the caller's own goes against. Asked only once there is a visit and a day.
+     */
+    useMoveTimes(visitId: string | null, date: string, check?: string | null) {
+      return useQuery({
+        ...api.query("x.jobs.moveTimes", {
+          visitId: visitId ?? "",
+          date,
+          ...(check ? { check } : {}),
+        }),
+        enabled: Boolean(visitId && date),
       });
     },
     /** Move a visit and its crew to another time. */

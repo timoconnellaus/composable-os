@@ -38,6 +38,7 @@
 // notes wait for a field only some staff read (ADR 0756).
 // Lines are `billable` (step 8, ADR 0757): stage 35's invoices take approved lines, once.
 import { adopt, adoptAlongside, archetypes, defineExtension } from "@composable-os/sdk";
+import { jobAutomations } from "./automations.ts";
 import { SETTINGS } from "./settings.ts";
 import {
   addLine,
@@ -62,10 +63,10 @@ import {
   editLine,
   enquire,
   exportUnbilled,
-  followQuote,
   importJob,
   importVisit,
   JOB,
+  jobPhotos,
   jobPrice,
   jobQuote,
   jobSummary,
@@ -395,6 +396,14 @@ export default defineExtension({
       // Time is recorded against a job while its stage is open (stage 58 step 7); whoever
       // manages jobs reads it. The job keeps no hours of its own.
       workedOn: { live: ["open"], title: "title", readers: MANAGE },
+      // The customer accepting the job's quote accepts the job, and the estimate lines the quote
+      // carried (stage 104 step 18, ADR 1850): written by the host as they accept.
+      quoted: {
+        acceptedAt: "acceptedAt",
+        acceptedBy: { field: "acceptedBy", value: "quote" },
+        acceptedHow: "acceptedHow",
+        lines: { object: "line", from: "draft", only: { field: "kind", value: "estimate" } },
+      },
       // The customer signs the finished work off (stage 39 step 4, ADR 0753): asked for each job,
       // on the business's phone (whoever is there for them) or by their link. It covers what was
       // done, where and when, and the changes they approved: no prices, no lines.
@@ -532,8 +541,8 @@ export default defineExtension({
           label: "Accepted at",
           readOnly: true,
           description:
-            "When the customer accepted the work. Set by the office's record of it " +
-            "(recordAcceptance) until quotes are built; the Accepted stage needs it.",
+            "When the customer accepted the work: their quote, or the office's record of it " +
+            "(recordAcceptance). The Accepted stage needs it.",
         },
         acceptedBy: {
           type: "select",
@@ -549,7 +558,8 @@ export default defineExtension({
           type: "text",
           label: "How it was accepted",
           readOnly: true,
-          description: "What the office recorded (a signed paper estimate, a phone call).",
+          description:
+            "The quote's number, or what the office recorded (a signed paper estimate, a phone call).",
         },
         acceptedByName: { type: "text", label: "Acceptance recorded by", readOnly: true },
         signedOffAt: {
@@ -563,6 +573,30 @@ export default defineExtension({
           label: "Invoiced at",
           readOnly: true,
           description: "When an invoice was issued for it. The Invoiced stage needs it.",
+        },
+        // A booking made on a form on the website (stage 29's destination, `intake` below): where
+        // the job came from, and the address as it was typed, which `bookingSite` makes a site of.
+        source: {
+          type: "select",
+          label: "Came from",
+          readOnly: true,
+          description:
+            "Website: a booking form made the job. Empty for a job the office took. Set by the host.",
+          options: [{ value: "website", label: "Website" }],
+        },
+        // What the office and the customer call it: the host numbers each job (ADR 1870).
+        number: {
+          type: "text",
+          label: "Job number",
+          readOnly: true,
+          numbered: { prefix: "J-", from: 1001 },
+          description: "Given to each new job in turn. Set by the host.",
+        },
+        addressGiven: {
+          type: "text",
+          label: "Address given",
+          description:
+            "The address the customer typed on the booking form. The job's site is made from it.",
         },
         requestKey: {
           type: "text",
@@ -580,6 +614,7 @@ export default defineExtension({
         },
       },
       order: [
+        "number",
         "title",
         "customer",
         "organisation",
@@ -604,9 +639,56 @@ export default defineExtension({
         "acceptedByName",
         "signedOffAt",
         "invoicedAt",
+        "source",
+        "addressGiven",
         "requestKey",
         "importWritten",
       ],
+      // A form on the website may also make a job (stage 29's destination, ADR 1860): for whoever
+      // answered, at its pipeline's first stage. These are all a form may fill: never a price, a
+      // stage or whose job it is.
+      intake: {
+        role: "destination",
+        person: "customer",
+        fields: ["title", "description", "addressGiven"],
+        source: "source",
+        history: "Booking request from the website",
+      },
+      // Its page (ADR 1880): the job in one look first, then its visits, quote, invoices and
+      // photos, with its stage beside its name and Work orders to go back to.
+      recordPage: {
+        tabs: [
+          {
+            key: "overview",
+            holds: { fields: "Details", timeline: "History", history: "Changes" },
+          },
+          { key: "visits" },
+          { key: "quote" },
+          { key: "invoice" },
+          { key: "photos" },
+        ],
+        badge: "stage",
+        list: "workOrders",
+      },
+      // A card on a board says its number, and its next visit with who goes (ADR 1870).
+      brief: {
+        number: "number",
+        next: {
+          object: VISIT,
+          by: "job",
+          starts: "starts",
+          ends: "ends",
+          zone: "zone",
+          states: ["booked", "on_the_way", "on_site"],
+          who: {
+            object: "jobs.assignment",
+            by: "visit",
+            user: "staff",
+            lead: "lead",
+            states: ["booked"],
+          },
+        },
+      },
       unique: [{ fields: ["requestKey"] }],
       timelineLinks: ["organisation"],
       // Besides the archetype's (board columns, a pipeline's open jobs).
@@ -720,6 +802,17 @@ export default defineExtension({
             { value: "quote", label: "Quote first" },
           ],
         },
+        // Stage 104 step 18: what makes a customer's next one due (`servicesDue`).
+        dueAgainMonths: {
+          type: "number",
+          label: "Due again after (months)",
+          min: 1,
+          max: 120,
+          step: 1,
+          description:
+            "For work a customer needs again (a yearly service): how long after the job is paid " +
+            "the next one is due. Empty: never.",
+        },
         doneBy: {
           type: "text",
           label: "Done by",
@@ -776,6 +869,7 @@ export default defineExtension({
             { value: "phone", label: "The phone app" },
           ],
         },
+        movedReason: { type: "text", label: "Reason for the move", readOnly: true },
         movedFromStarts: { type: "datetime", label: "Was to start", readOnly: true },
         movedFromEnds: { type: "datetime", label: "Was to end", readOnly: true },
         state: {
@@ -859,6 +953,7 @@ export default defineExtension({
         "movedBy",
         "movedByName",
         "movedVia",
+        "movedReason",
         "movedFromStarts",
         "movedFromEnds",
         "state",
@@ -1344,6 +1439,56 @@ export default defineExtension({
       },
       unique: [{ fields: ["job"] }],
     },
+    // A customer's next one of work that comes round again (stage 104 step 18): made by the daily
+    // check when its type's months have passed (`servicesDue`), so a board and its reminder can
+    // act on it. One for a job, and the crew does not read it.
+    service: {
+      label: "Service due",
+      plural: "Services due",
+      icon: "calendar-sync",
+      titleField: "title",
+      description:
+        "Work a customer had done that is due again (a yearly hot water service), counted from " +
+        "the job it was last done on. Booked once they have a visit for it, or have had it done " +
+        "since. Not needed when the office says so.",
+      navigation: "none",
+      fields: {
+        title: { type: "text", label: "Title", readOnly: true },
+        customer: { type: "relation", label: "Customer", to: "person", readOnly: true },
+        workType: {
+          type: "relation",
+          label: "Type of work",
+          to: "jobs.visittype",
+          readOnly: true,
+        },
+        job: { type: "relation", label: "Last job", to: "jobs.job", readOnly: true },
+        // Set with Booked: the job their next one is.
+        nextJob: { type: "relation", label: "Next job", to: "jobs.job", readOnly: true },
+        dueOn: { type: "date", label: "Due", readOnly: true },
+        state: {
+          type: "select",
+          label: "State",
+          default: "due",
+          options: [
+            { value: "due", label: "Due", color: "orange" },
+            { value: "booked", label: "Booked", color: "green" },
+            { value: "notNeeded", label: "Not needed", color: "gray" },
+          ],
+        },
+      },
+      indexes: [["customer", "state"], ["state"]],
+      brief: { about: ["nextJob", "job"] },
+      unique: [{ fields: ["job"] }],
+      states: {
+        field: "state",
+        initial: "due",
+        create: { requires: ["customer", "workType", "job"] },
+        moves: [
+          { from: "due", to: "booked", by: ["staff"], final: true },
+          { from: "due", to: "notNeeded", by: ["staff"], final: true },
+        ],
+      },
+    },
     crewteam: {
       label: "Crew",
       plural: "Crews",
@@ -1537,7 +1682,7 @@ export default defineExtension({
     jobOrder: {
       label: "Work order",
       on: JOB,
-      tab: "order",
+      tab: "quote",
       view: {
         type: "table",
         object: ORDER,
@@ -1550,7 +1695,7 @@ export default defineExtension({
     jobLines: {
       label: "Lines",
       on: JOB,
-      tab: "lines",
+      tab: "quote",
       view: {
         type: "table",
         object: LINE,
@@ -1563,7 +1708,7 @@ export default defineExtension({
     jobVariations: {
       label: "Variations",
       on: JOB,
-      tab: "variations",
+      tab: "quote",
       view: {
         type: "table",
         object: VARIATION,
@@ -1660,6 +1805,7 @@ export default defineExtension({
     enquire,
     importJob,
     importVisit,
+    jobPhotos,
     jobSummary,
     recordAcceptance,
     bookVisit,
@@ -1692,7 +1838,6 @@ export default defineExtension({
     addPriceListLine,
     quoteFor,
     jobQuote,
-    followQuote,
     clockIn,
     clockOut,
     jobTime,
@@ -1707,6 +1852,36 @@ export default defineExtension({
     visitsToArrange,
     unbilled,
     exportUnbilled,
+  },
+  automations: jobAutomations,
+  // What moves a customer's card by itself on a board (stage 104 step 18): each says what is due
+  // in its own words, which a text sent for it may hold too (`messageBlanks`).
+  journeySignals: {
+    serviceDue: {
+      label: "Service due",
+      description: "Work a customer had done is due again, by its visit type's months.",
+      object: "service",
+      person: "customer",
+      says: "title",
+      startsOver: true,
+    },
+    serviceBooked: {
+      label: "Service booked",
+      description: "A customer whose work was due again has a visit booked for it.",
+      object: "service",
+      person: "customer",
+      enters: ["booked"],
+      created: false,
+      sameRecord: true,
+    },
+  },
+  messageBlanks: {
+    service: {
+      label: "The service due",
+      person: "customer",
+      over: ["notNeeded"],
+      blanks: { type: { label: "Type of service", field: "workType.name" } },
+    },
   },
   // The Jobs office's screens (stage 96 step 2), generated from the trades designs: the work orders
   // list, the open jobs by stage. Gated by the office's read of a job (jobSummary, staff who manage
@@ -1723,6 +1898,77 @@ export default defineExtension({
       place: { key: "jobs", order: 3 },
       opens: ["bookVisit", "moveVisit"],
       uses: ["rostering"],
+    },
+    // The job's customer on its page (stage 104 step 18): who they are, and their answer to
+    // marketing or the button that records it, in the Pipelines pack's own part. Listed only where Pipelines is installed
+    // (`uses`, ADR 1385).
+    customer: {
+      label: "Customer",
+      block: "jobs-job",
+      export: "JobCustomer",
+      width: "standard",
+      record: { object: "jobs.job", as: "jobId", tab: "overview", order: -40 },
+      opens: ["jobSummary"],
+      uses: ["pipelines"],
+    },
+    // A job's quote on its own page (stage 104 step 18): its lines and total. Gated by reading
+    // what the job is priced at (jobs:prices).
+    quote: {
+      label: "Quote",
+      block: "jobs-job",
+      export: "JobQuoteSection",
+      width: "standard",
+      record: { object: "jobs.job", as: "jobId", tab: "overview", order: -30 },
+      opens: ["jobQuote"],
+    },
+    // Where the job's quote stands on the business's pipelines, with a link to its card. Listed
+    // only where Pipelines is installed (`uses`, ADR 1385).
+    pipelines: {
+      label: "Pipelines",
+      block: "jobs-job",
+      export: "JobPipelines",
+      width: "standard",
+      record: { object: "jobs.job", as: "jobId", tab: "overview", order: -20 },
+      opens: ["jobQuote"],
+      uses: ["pipelines"],
+    },
+    // The job's visits in short: when each is and who goes. Its Visits tab lists them in full.
+    visits: {
+      label: "Visits",
+      block: "jobs-job",
+      export: "JobVisits",
+      width: "standard",
+      record: { object: "jobs.job", as: "jobId", tab: "overview", order: -10 },
+      opens: ["jobSummary"],
+    },
+    // The photos the crew took, on a tab of their own: under each visit's day and who took them,
+    // a photo opened with Download and the next and previous one.
+    photos: {
+      label: "Photos",
+      block: "jobs-job",
+      export: "JobPhotos",
+      width: "standard",
+      record: { object: "jobs.job", as: "jobId", tab: "photos" },
+      opens: ["jobPhotos"],
+    },
+    // The invoices core keeps about the job: its quote's deposit and the rest of what is owed.
+    invoices: {
+      label: "Invoices",
+      block: "jobs-job",
+      export: "JobInvoices",
+      width: "standard",
+      record: { object: "jobs.job", as: "jobId", tab: "invoice" },
+      opens: ["jobQuote"],
+    },
+    // What to do next with the job, beside its name (ADR 1880): send its quote, or book its first
+    // visit. Gated as the quote is; writing and sending it are core's, for whoever holds them.
+    header: {
+      label: "Next step",
+      block: "jobs-job",
+      export: "JobHeader",
+      width: "standard",
+      record: { object: "jobs.job", as: "jobId", at: "header" },
+      opens: ["jobQuote"],
     },
     workOrders: {
       label: "Work orders",

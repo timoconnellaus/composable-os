@@ -407,6 +407,46 @@ describe("what is due", () => {
     expect(listed.items).toMatchObject([{ reason: "said_no", why: "Said no to offers by text" }]);
   });
 
+  it("a no ends what is lined up at once, but for texts about their own matter, and says where from", async () => {
+    await sendOnOwn(false);
+    const offers = await plan([TEXT_NOW, TASK_DAY, TEXT_2D]);
+    const theirs = `pipelines.step:${unique("s")}`;
+    await invoke(
+      "followUp.plan.save",
+      { key: theirs, items: [TEXT_2D], stopOnReply: true, marketing: false },
+      context(admin),
+    );
+    const p = await person();
+    await sayYes(p.id);
+    const gOffers = group();
+    const gTheirs = group();
+    await start(offers, gOffers, p.id, MIDDAY, "Service due", false);
+    await start(theirs, gTheirs, p.id, MIDDAY, "Quote sent", true);
+    await run(later(1));
+    expect(await rows(gOffers)).toMatchObject([
+      { item_id: "hello", status: "held" },
+      { item_id: "call", status: "due" },
+      { item_id: "nudge", status: "due" },
+    ]);
+    await sayYes(p.id, "no");
+    // Nothing had to come round for it: the texts are out of the queue, the staff task is not.
+    expect(await rows(gOffers)).toMatchObject([
+      { item_id: "hello", status: "not_sent", reason: "said_no" },
+      { item_id: "call", status: "due" },
+      { item_id: "nudge", status: "not_sent", reason: "said_no" },
+    ]);
+    expect(await rows(gTheirs)).toMatchObject([{ status: "due" }]);
+    const listed = await invoke(
+      "followUp.list",
+      { tab: "not_sent", group: gOffers },
+      context(member),
+    );
+    expect(listed.items).toHaveLength(2);
+    for (const item of listed.items) {
+      expect(item).toMatchObject({ reason: "said_no", from: `Asked by ${member.name}` });
+    }
+  });
+
   it("what did not go because nobody had asked goes on a yes, one a card", async () => {
     await sendOnOwn(true);
     const key = await plan([TEXT_2D, { ...TEXT_2D, id: "nudge2", after: 4320 }]);
@@ -776,6 +816,34 @@ describe("staff", () => {
       tooLong: false,
       missing: [],
     });
+  });
+
+  it("give the page where a customer books once the business has set one", async () => {
+    const p = await person();
+    const words = "Hi {first name}, book a time here: {booking link}";
+    const preview = () => invoke("followUp.preview", { words, personId: p.id }, context(member));
+    const offered = async () =>
+      (await invoke("text.saved.list", {}, context(member))).details.map((d) => d.key);
+    expect((await preview()).missing).toEqual(["booking link"]);
+    expect(await offered()).not.toContain("booking link");
+    await invoke(
+      "routineMail.settings.update",
+      { siteOrigin: "https://www.example.com", bookingPage: "/book" },
+      context(admin),
+    );
+    try {
+      expect(await preview()).toMatchObject({
+        text: "Example Gym: Hi Noah, book a time here: www.example.com/book Reply STOP to stop",
+        missing: [],
+      });
+      expect(await offered()).toContain("booking link");
+    } finally {
+      await invoke(
+        "routineMail.settings.update",
+        { siteOrigin: null, bookingPage: null },
+        context(admin),
+      );
+    }
   });
 });
 

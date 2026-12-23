@@ -152,6 +152,57 @@ describe("a contact's page in the fixture's menu, with its packs", () => {
     expect(sectionsOf(tabs, "Bookings")).toEqual(["bookings.classList", "bookings.classBookings"]);
   });
 
+  it("lays a record's page out as its pack says: tabs, and where core's sections go", async () => {
+    setDeployedProduct({ [PRODUCT_VAR]: "fixture" });
+    const tabs = await pageTabs("jobs.job");
+    expect(labels(tabs)).toEqual(["Overview", "Visits", "Quote", "Invoice", "Photos"]);
+    // Its customer (-40) and its place on the pipelines (-20) only where Pipelines is installed
+    // (ADR 1385), and core's own sections after the pack's, by the pack's headings.
+    expect(sectionsOf(tabs, "Overview")).toEqual([
+      "jobs.quote",
+      "jobs.visits",
+      "fields",
+      "timeline",
+      "history",
+    ]);
+    expect(tabs[0]?.sections.map((s) => s.label)).toEqual([
+      "Quote",
+      "Visits",
+      "Details",
+      "History",
+      "Changes",
+    ]);
+    expect(sectionsOf(tabs, "Photos")).toEqual(["jobs.photos"]);
+    const screens = manifestOf("jobs").screens;
+    expect([screens?.customer?.record?.order, screens?.pipelines?.record?.order]).toEqual([
+      -40, -20,
+    ]);
+  });
+
+  it("says what goes beside the record's name, and the list it is on (ADR 1880)", async () => {
+    setDeployedProduct({ [PRODUCT_VAR]: "fixture" });
+    const read = (user: ActingUser, object = "jobs.job") =>
+      invoke("view.recordViews", { object }, context(user));
+    const job = await read(admin);
+    expect(job.headers).toEqual([
+      {
+        id: "jobs.header",
+        label: "Next step",
+        order: 1,
+        pack: "jobs",
+        key: "header",
+        as: "jobId",
+      },
+    ]);
+    expect(job.badge).toBe("stage");
+    expect(job.list).toEqual({ label: "Work orders", route: "/s/jobs/workOrders" });
+    // A header is no section of a tab, and one the caller may not open is not listed.
+    expect(job.pageTabs.flatMap((t) => t.sections.map((s) => s.id))).not.toContain("jobs.header");
+    expect((await read(viewer)).headers).toEqual([]);
+    // A page nobody lays out has none of it.
+    expect(await read(admin, "jobs.visit")).toMatchObject({ headers: [], badge: null, list: null });
+  });
+
   it("gives an organisation its sales and jobs, in the product's order", async () => {
     setDeployedProduct({ [PRODUCT_VAR]: "fixture" });
     const tabs = await pageTabs("organisation");

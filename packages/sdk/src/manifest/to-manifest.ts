@@ -181,6 +181,10 @@ export function toManifest(extension: Extension): ExtensionManifest {
                         as: screen.record.as,
                         // A pack compiled before ADR 1000 names no tab: the check says what to write.
                         ...(screen.record.tab !== undefined ? { tab: screen.record.tab } : {}),
+                        ...(screen.record.at !== undefined ? { at: screen.record.at } : {}),
+                        ...(screen.record.order !== undefined
+                          ? { order: screen.record.order }
+                          : {}),
                       },
                     }
                   : {}),

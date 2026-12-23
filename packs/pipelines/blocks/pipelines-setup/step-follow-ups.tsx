@@ -15,9 +15,11 @@ import {
   FOLLOW_UP_AFTER,
   type FollowUpItem,
   type FollowUpPlan,
+  type Move,
   type PipelinesHooks,
   type PipelinesWords,
   QUIET_DAYS,
+  type Signal,
   type StaffUser,
   stepPlanKey,
   waitWords,
@@ -66,6 +68,8 @@ interface Step {
   id?: string;
   name: string;
   quietDays: number;
+  /** The move that brings a card here: what its texts can be about. */
+  movesOn: string | null;
 }
 
 /** How long, in the sentence "is marked quiet after 2 days"; "Never" for a step that never does. */
@@ -102,6 +106,7 @@ function FollowUpSheet({
   offers,
   perRecord,
   words: packWords,
+  blanks,
   onClose,
   onAdd,
 }: {
@@ -114,6 +119,8 @@ function FollowUpSheet({
   words: PipelinesWords;
   step: string;
   staff: StaffUser[];
+  /** What a text about the record that moves cards here can hold, besides the host's own. */
+  blanks: { key: string; group: string }[];
   onClose: () => void;
   onAdd: (item: Omit<FollowUpItem, "id">) => void;
 }) {
@@ -204,7 +211,7 @@ function FollowUpSheet({
                 most={TEXTS_MOST}
                 many
                 onTakeOut={() => setWords(withoutOddCharacters(words))}
-                details={saved?.data?.details ?? [{ key: "first name" }]}
+                details={[...(saved?.data?.details ?? [{ key: "first name" }]), ...blanks]}
                 saved={(saved?.data?.items ?? []).map((s) => ({
                   id: s.id,
                   name: s.name,
@@ -299,6 +306,8 @@ export function StepFollowUps({
   drafts,
   onPlan,
   onQuietDays,
+  signals,
+  moves,
 }: {
   pipelines: Hooks;
   texts: TextsHooks;
@@ -313,6 +322,9 @@ export function StepFollowUps({
   onPlan: (stepKey: string, plan: PlanDraft) => void;
   /** Changes a step's days before a card is quiet, saved with the pipeline. */
   onQuietDays: (stepKey: string, days: number) => void;
+  /** What the installed packs say happens to a person, and what a text about each can hold. */
+  signals: readonly Signal[];
+  moves: readonly Move[];
 }) {
   const [chosen, setChosen] = useState(steps[0]?.key ?? "");
   const step = steps.find((s) => s.key === chosen) ?? steps[0];
@@ -335,6 +347,13 @@ export function StepFollowUps({
   const items = [...plan.items].sort((a, b) => a.after - b.after);
   const names = new Map(staff.map((u) => [u.id, u.name ?? ""]));
   const offers = plan.marketing ?? true;
+  // A blank of the record that brings cards here (a service due), once however many signals.
+  const brings = new Set(moves.find((m) => m.id === step.movesOn)?.signals ?? []);
+  const blanks = [
+    ...new Map(
+      signals.filter((s) => brings.has(s.id)).flatMap((s) => s.blanks.map((b) => [b.key, b])),
+    ).values(),
+  ];
   const change = (more: Partial<PlanDraft>) => onPlan(stepKey, { ...plan, ...more });
 
   return (
@@ -493,6 +512,7 @@ export function StepFollowUps({
           offers={offers}
           perRecord={perRecord}
           words={words}
+          blanks={blanks}
           onClose={() => setAdding(false)}
           onAdd={(item) => {
             const taken = new Set(items.map((x) => x.id));

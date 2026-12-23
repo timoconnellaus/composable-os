@@ -1,5 +1,10 @@
 # Stage 96: The screens, from the designs
 
+**Note, 2026-12-23:** a record of its time. The design files, the generator and the frames check are
+gone, and the views it wrote are hand-owned code
+([ADR 1830](../adr/1830-figcraft-is-retired-and-every-view-is-hand-owned.md)). A screen is built from
+the mock-up the owner agreed (ADR 1770).
+
 Read first: [`AGENTS.md`](../../AGENTS.md), [`CONTEXT.md`](../../CONTEXT.md),
 [ADR 1220](../adr/1220-screens-generated-from-their-frames.md) (this stage's decision),
 [ADR 1210](../adr/1210-design-and-code-kept-in-step-by-three-checks.md) and stage

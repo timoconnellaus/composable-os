@@ -1,8 +1,6 @@
 // When something is on each week (the owner, 2026-12-17): one row per time, with the days it is on
 // as buttons, as a repeating event in a calendar app. A class at 6 am and 6 pm is two rows, each
 // with its own days. And the day buttons on their own, for one time's days.
-//
-// By hand: the design library no longer draws new parts (2026-12-15).
 import { Button } from "@composable-os/ui/components/button";
 import { FieldError } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";

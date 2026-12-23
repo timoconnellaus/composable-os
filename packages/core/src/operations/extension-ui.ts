@@ -8,8 +8,9 @@
 // with none, they follow `RECORD_TAB_KEYS` and are labelled by their words.
 
 import { jsonColumn } from "@composable-os/db";
-import { coreRecordSections, type Menu } from "@composable-os/products";
+import { type Menu, placedRecordSections } from "@composable-os/products";
 import {
+  type ObjectManifest,
   RECORD_TAB_KEYS,
   type RecordViewManifest,
   type ScreenManifest,
@@ -35,6 +36,7 @@ interface ActiveManifest {
   label: string;
   manifest: {
     label?: string;
+    objects?: Record<string, ObjectManifest>;
     recordTabs?: Record<string, RecordViewManifest>;
     recordPanels?: Record<string, RecordViewManifest>;
     settings?: Record<string, SettingManifest>;
@@ -184,15 +186,28 @@ const pageTabSchema = z.object({
 });
 export type PageTab = z.infer<typeof pageTabSchema>;
 
+const pageHeaderSchema = z.object({
+  /** Unique on the page: `<pack>.<key>`. */
+  id: z.string(),
+  label: z.string(),
+  order: z.number(),
+  pack: z.string(),
+  key: z.string(),
+  as: z.string(),
+});
+export type PageHeader = z.infer<typeof pageHeaderSchema>;
+
 /**
- * A page's sections grouped into tabs by key: the preset's tabs in its order and words, then any
- * key it does not order (an uncovered pack's, or every key with no preset) in `RECORD_TAB_KEYS`'s
- * order, then by its first section, labelled by its words. A key with no section is no tab.
+ * A page's sections grouped into tabs by key: the preset's tabs in its order and words, then the
+ * tabs the record's own pack lays out (`recordPage`, ADR 1880), then any other key in
+ * `RECORD_TAB_KEYS`'s order, then by its first section, labelled by its words. A key with no
+ * section is no tab.
  */
 export function groupPageTabs(
   object: string,
   sections: readonly (PageSection & { tab: string })[],
   preset: Menu | null,
+  laidOut: readonly { key: string; label?: string | undefined }[] = [],
 ): PageTab[] {
   const byKey = new Map<string, (PageSection & { tab: string })[]>();
   for (const section of sections) {
@@ -206,8 +221,10 @@ export function groupPageTabs(
   const rank = (key: string) => {
     const atPreset = ordered.findIndex((t) => t.key === key);
     if (atPreset >= 0) return [0, atPreset, 0] as const;
+    const atOwn = laidOut.findIndex((t) => t.key === key);
+    if (atOwn >= 0) return [1, atOwn, 0] as const;
     const atKnown = known.indexOf(key);
-    return atKnown >= 0 ? ([1, atKnown, 0] as const) : ([2, 0, first(key)] as const);
+    return atKnown >= 0 ? ([2, atKnown, 0] as const) : ([3, 0, first(key)] as const);
   };
   const keys = [...byKey.keys()].sort((a, b) => {
     const [x, y] = [rank(a), rank(b)];
@@ -221,6 +238,7 @@ export function groupPageTabs(
     // A record tab stored before tab keys is a tab of its own (`<extension>.<name>`), named as it was.
     let label =
       ordered.find((t) => t.key === key)?.label ??
+      laidOut.find((t) => t.key === key)?.label ??
       (key.includes(".") ? (list[0]?.label ?? key) : tabLabel(key));
     // Two tabs never share a label (U26): a key whose words a preset gave another tab is named
     // by its own key's words beside it.
@@ -238,8 +256,9 @@ export const viewRecordViews = defineOperation({
     "whose `relation` field equals the record's id. Also lists the record actions (extension " +
     "tools shown as buttons on the page, such as Convert to deal), and `pageTabs`: the page's " +
     "tabs in order, each a question about the record (Bookings, Payments) holding its sections " +
-    "from the host and every installed pack, ordered and named by the business's preset. " +
-    "Read-only.",
+    "from the host and every installed pack, ordered and named by the business's preset or the " +
+    "record's own pack. `headers` are the screens drawn beside the record's name, `badge` the " +
+    "field shown there and `list` the screen its records are listed on. Read-only.",
   input: z.object({ object: viewObjectName }),
   output: z.object({
     /** Every pack's record tab as a flat list. Kept for clients built before `pageTabs`. */
@@ -248,6 +267,12 @@ export const viewRecordViews = defineOperation({
     panels: z.array(recordViewSchema),
     actions: z.array(recordActionSchema),
     pageTabs: z.array(pageTabSchema),
+    /** Record screens drawn in the page's header, in order (ADR 1880), that the caller may open. */
+    headers: z.array(pageHeaderSchema),
+    /** The object's field shown as a badge beside the record's name, or null. */
+    badge: z.string().nullable(),
+    /** The pack's own list of these records, when the caller may open it, or null. */
+    list: z.object({ label: z.string(), route: z.string() }).nullable(),
   }),
   permission: "records:read",
   risk: "read",
@@ -257,13 +282,27 @@ export const viewRecordViews = defineOperation({
     const panels: RecordView[] = [];
     const actions: RecordAction[] = [];
     // Record screens the caller may open (screens.mine's own gate), with the tab each names.
-    const recordScreens = await recordScreensOn(input.object, ctx);
-    const screenTabs = new Map<string, string>();
+    const { screens: mine } = (await screensMine.handler({}, ctx)) as { screens: MyScreen[] };
+    const recordScreens = mine.filter((screen) => screen.record?.object === input.object);
+    const headerIds = new Map<string, number>();
+    const screenTabs = new Map<string, { tab: string; order: number }>();
     const manifests = await activeManifests(ctx);
+    // How the object's own pack lays its page out (ADR 1880).
+    const [ownerId, local] = input.object.split(".");
+    const layout = local
+      ? manifests.find((m) => m.id === ownerId)?.manifest.objects?.[local]?.recordPage
+      : undefined;
     for (const { id, manifest } of manifests) {
       for (const [key, screen] of Object.entries(manifest.screens ?? {})) {
-        if (screen.record?.object === input.object) {
-          screenTabs.set(`${id}.${key}`, screen.record.tab ?? `${id}.${key}`);
+        if (screen.record?.object === input.object && screen.record.at === "header") {
+          headerIds.set(`${id}.${key}`, screen.record.order ?? 1);
+        } else if (screen.record?.object === input.object) {
+          screenTabs.set(`${id}.${key}`, {
+            tab: screen.record.tab ?? `${id}.${key}`,
+            // A screen leads its tab, after only a core summary: it is the pack's own page for
+            // this record. One that names an order below 0 stands above the summary too.
+            order: screen.record.order ?? 1,
+          });
         }
       }
       for (const [name, tool] of Object.entries(manifest.tools ?? {})) {
@@ -291,7 +330,7 @@ export const viewRecordViews = defineOperation({
     tabs.sort(byOrder);
     panels.sort(byOrder);
     const sections: (PageSection & { tab: string })[] = [
-      ...coreRecordSections(input.object).map((s) => ({
+      ...placedRecordSections(input.object, layout?.tabs).map((s) => ({
         kind: "core" as const,
         id: s.id,
         label: s.label,
@@ -311,41 +350,45 @@ export const viewRecordViews = defineOperation({
         })),
       ...recordScreens.flatMap((screen) => {
         const id = `${screen.pack}.${screen.key}`;
-        const tab = screenTabs.get(id);
-        if (!tab || !screen.record) return [];
+        const place = screenTabs.get(id);
+        if (!place || !screen.record) return [];
         return [
           {
             kind: "screen" as const,
             id,
             label: screen.label,
-            // A screen leads its tab, after only a core summary: it is the pack's own page for
-            // this record.
-            order: 1,
+            order: place.order,
             pack: screen.pack,
             key: screen.key,
             as: screen.record.as,
-            tab,
+            tab: place.tab,
           },
         ];
       }),
     ];
+    const headers = recordScreens
+      .flatMap((screen): PageHeader[] => {
+        const id = `${screen.pack}.${screen.key}`;
+        const order = headerIds.get(id);
+        if (order === undefined || !screen.record) return [];
+        const { pack, key, label } = screen;
+        return [{ id, label, order, pack, key, as: screen.record.as }];
+      })
+      .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+    const list = layout?.list
+      ? mine.find((screen) => screen.pack === ownerId && screen.key === layout.list)
+      : undefined;
     return {
       tabs,
       panels,
       actions,
-      pageTabs: groupPageTabs(input.object, sections, currentProduct()?.menu ?? null),
+      pageTabs: groupPageTabs(input.object, sections, currentProduct()?.menu ?? null, layout?.tabs),
+      headers,
+      badge: layout?.badge ?? null,
+      list: list ? { label: list.label, route: list.route } : null,
     };
   },
 });
-
-/** The shipped packs' record screens on `object`'s page that the caller may open (ADR 0660). */
-async function recordScreensOn(
-  object: string,
-  ctx: Parameters<typeof screensMine.handler>[1],
-): Promise<MyScreen[]> {
-  const { screens } = (await screensMine.handler({}, ctx)) as { screens: MyScreen[] };
-  return screens.filter((screen) => screen.record?.object === object);
-}
 
 /** The filter a record view lists with: its own filter AND relation = the record's id. */
 export function recordViewFilter(

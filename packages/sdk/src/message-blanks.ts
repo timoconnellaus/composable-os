@@ -21,7 +21,12 @@ import {
 export const MESSAGE_BLANKS_MAX = 24;
 
 /** The host's own details (stage 98, ADR 1320 decision 14): a blank may not take one's words. */
-export const HOST_TEXT_DETAILS = ["first name", "business name", "my first name"] as const;
+export const HOST_TEXT_DETAILS = [
+  "first name",
+  "business name",
+  "my first name",
+  "booking link",
+] as const;
 
 /** A blank: a field of the record, and the words a person picks it by. */
 export interface MessageBlankSpec
@@ -49,6 +54,13 @@ export interface MessageBlanksObjectSpec {
    * record: a job's tenant. Left out, only the record's own Person.
    */
   parties?: readonly string[];
+  /**
+   * The states of the object in which nothing more is sent about a record by itself: a service the
+   * office marked as not needed. A follow-up lined up for the record is not sent once it is in one
+   * of them, or in the Trash, whether or not its words hold a blank, and no follow-up task about it is
+   * made. A person may still write.
+   */
+  over?: readonly string[];
   blanks: Record<string, MessageBlankSpec>;
 }
 
@@ -73,6 +85,7 @@ export const messageBlanksObjectSchema = z
     label: z.string().min(1).max(60).optional(),
     person: z.string().min(1).max(120).optional(),
     parties: z.array(z.string().min(1).max(40)).max(10).optional(),
+    over: z.array(z.string().min(1).max(64)).min(1).max(20).optional(),
     blanks: z.record(
       z.string().regex(NAME, "camelCase letters and digits, starting lowercase"),
       messageBlankSchema,
@@ -98,6 +111,7 @@ interface CheckManifest {
     string,
     {
       fields: Record<string, { type: string; to?: string | undefined; many?: boolean | undefined }>;
+      states?: { field: string } | undefined;
       customer?: { field: string } | undefined;
       parties?: { roles: readonly { value: string }[] } | undefined;
     }
@@ -148,6 +162,16 @@ export function messageBlankIssues(manifest: CheckManifest): { path: string; mes
     (declared.parties ?? []).forEach((role, i) => {
       if (!roles.has(role)) {
         contract(`${base}.parties.${i}`, `"${role}" is not a party role ${objectName} declares`);
+      }
+    });
+    const stateField = object.states ? object.fields[object.states.field] : undefined;
+    const states = (
+      (stateField as { options?: readonly (string | { value: string })[] } | undefined)?.options ??
+      []
+    ).map((option) => (typeof option === "string" ? option : option.value));
+    (declared.over ?? []).forEach((state, i) => {
+      if (!states.includes(state)) {
+        contract(`${base}.over.${i}`, `"${state}" is not a state of ${objectName}`);
       }
     });
     const seen = new Map<string, string>();

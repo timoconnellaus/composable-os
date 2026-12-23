@@ -1464,7 +1464,9 @@ export type StockMovementKind =
   | "written_off"
   | "counted"
   | "adjusted"
-  | "used";
+  | "used"
+  | "moved_out"
+  | "moved_in";
 
 /**
  * Migration 0650 (ADR 0540): a family link. While live (`ended_at` null) the guardian, signed in
@@ -2307,6 +2309,9 @@ export interface CoreFollowUpTable {
   settled_by: Defaulted<string | null>;
   /** 1: not sent only because nobody had asked; a yes makes it due again (migration 2030). */
   on_yes: Defaulted<number>;
+  /** The record its words are about, whose blanks the host fills (migration 2050). */
+  subject_object: Defaulted<string | null>;
+  subject_id: Defaulted<string | null>;
   created_at: string;
   updated_at: string;
 }

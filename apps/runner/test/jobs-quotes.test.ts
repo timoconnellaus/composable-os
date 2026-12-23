@@ -4,15 +4,18 @@
 // estimate lines is taken by quote.create as it stands; the quote is found again by what it is
 // about; the deposit is the business's usual one, and one for this quote alone is checked against
 // the state's limit; writing the quote needs core's own permission, which Jobs' account never
-// holds; and a job is left alone while its quote is not accepted.
+// holds; and a customer accepting the quote by its link accepts the job (ADR 1850): the host writes
+// the fact and approves the lines the quote carried, and the job's stage follows.
 import {
   type ActingUser,
   type ExtensionHost,
   type InvocationContext,
   invokeByName,
+  memoryEventSink,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { dispatch, runWorkflows } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, createMember, db, host, unique } from "./helpers.ts";
 
@@ -56,6 +59,8 @@ let office: ActingUser;
 /** jobs:prices, no invoices:write. */
 let pricer: ActingUser;
 let customer: string;
+/** The version of the quote terms the customer accepts. */
+let terms: string;
 
 const staff = (user: ActingUser): InvocationContext => ({
   actor: "human",
@@ -133,7 +138,38 @@ interface Seen {
     depositWarning: { code: string; limitPercent: number; limitAmount: number } | null;
   } | null;
   depositToSet: { kind: string; value: number | null } | null;
-  toFollow: boolean;
+  jobAccepted: boolean;
+}
+
+/** Published quote terms, attached where a customer accepts a quote: without them none is sent. */
+async function quoteTerms(): Promise<string> {
+  const as = staff(admin);
+  const { id } = await run<{ id: string }>(
+    "agreement.create",
+    { title: unique("Fixture quote terms"), kind: "terms" },
+    as,
+  );
+  const draft = await run<{ hash: string; rev: number }>(
+    "agreement.draft.save",
+    {
+      id,
+      body: {
+        blocks: [
+          { type: "paragraph", content: [{ type: "text", text: "Fixture terms: not real." }] },
+        ],
+      },
+      tickLabel: "I have read this fixture",
+      how: "typed",
+    },
+    as,
+  );
+  const { version } = await run<{ version: { id: string } }>(
+    "agreement.publish",
+    { documentId: id, draftHash: draft.hash, draftRev: draft.rev, number: 1, change: "small" },
+    as,
+  );
+  await run("agreement.attach", { documentId: id, points: ["quote"] }, as);
+  return version.id;
 }
 
 /** The office's two steps: what Jobs supplies, then core's quote.create as the person. */
@@ -184,6 +220,7 @@ beforeAll(async () => {
     { extension: "jobs", values: { state: "NSW", deposit: "10" } },
     staff(admin),
   );
+  terms = await quoteTerms();
   office = await staffAccount("Olive Office", ["jobs:prices", "invoices:write"]);
   pricer = await staffAccount("Pat Pricer", ["jobs:prices"]);
   customer = (
@@ -249,6 +286,73 @@ describe("quotes for a job (stage 104 step 5)", () => {
     expect(moved).toMatchObject({ current: { quoteId: quote.id }, inStep: false });
   });
 
+  it("supplies a new quote once the last one was withdrawn, and the new draft is the job's", async () => {
+    const job = await quotedJob("Second try");
+    const first = await draftQuote(job.jobId);
+    const sent = await run<Quote>(
+      "quote.send",
+      { id: first.id, version: first.version },
+      staff(admin),
+    );
+    await run("quote.withdraw", { id: first.id, version: sent.version }, staff(admin));
+    const seen = () => run<Seen>("x.jobs.jobQuote", { jobId: job.jobId }, staff(office));
+    expect(await seen()).toMatchObject({ quote: { quoteId: first.id, state: "withdrawn" } });
+    const supplied = await run<Supplied>("x.jobs.quoteFor", { jobId: job.jobId }, staff(office));
+    expect(supplied).toMatchObject({ netTotal: 242000, current: null });
+    const next = await run<Quote>("quote.create", supplied.create, staff(office));
+    expect(await seen()).toMatchObject({
+      quote: { quoteId: next.id, state: "draft" },
+      quoteIds: [next.id, first.id],
+      quotes: [
+        { quoteId: next.id, state: "draft" },
+        { quoteId: first.id, state: "withdrawn" },
+      ],
+    });
+  });
+
+  it("the job's summary finds the visit still to come past the most it lists", async () => {
+    const job = await quotedJob("Many visits");
+    const { id: visitTypeId } = await run<{ id: string }>(
+      "record.create",
+      { object: "jobs.visittype", values: { name: unique("Visit") } },
+      staff(admin),
+    );
+    const book = (starts: Date) =>
+      run<{ visitId: string }>(
+        "x.jobs.bookVisit",
+        {
+          jobId: job.jobId,
+          visitTypeId,
+          starts: starts.toISOString(),
+          ends: new Date(starts.getTime() + 3_600_000).toISOString(),
+        },
+        staff(admin),
+      );
+    const { visitId } = await book(new Date(Date.UTC(2025, 0, 1, 1)));
+    // The same visit on each of the next 51 days, without booking each.
+    await rawSql.run(
+      `INSERT INTO x_jobs_visit
+       SELECT copy.* FROM x_jobs_visit v
+       CROSS JOIN generate_series(1, 51) AS n
+       CROSS JOIN LATERAL jsonb_populate_record(v, jsonb_build_object(
+         'id', v.id || '_' || n,
+         'starts', to_char(timestamp '2025-01-01 01:00' + n * interval '1 day', 'YYYY-MM-DD"T"HH24:MI:SS".000Z"'),
+         'ends', to_char(timestamp '2025-01-01 02:00' + n * interval '1 day', 'YYYY-MM-DD"T"HH24:MI:SS".000Z"')
+       )) AS copy
+       WHERE v.id = ?`,
+      visitId,
+    );
+    const next = await book(new Date(Date.now() + 7 * 86_400_000));
+    const summary = await run<{ visits: { id: string }[]; moreVisits: boolean }>(
+      "x.jobs.jobSummary",
+      { jobId: job.jobId },
+      staff(admin),
+    );
+    expect(summary.visits).toHaveLength(50);
+    expect(summary.visits.at(-1)?.id).toBe(next.visitId);
+    expect(summary.moreVisits).toBe(true);
+  });
+
   it("reads the deposit on the job's quote and warns over the state's limit, changing nothing", async () => {
     const job = await quotedJob("Deposit");
     const quote = await draftQuote(job.jobId);
@@ -260,8 +364,17 @@ describe("quotes for a job (stage 104 step 5)", () => {
         total: 266200,
         deposit: { kind: "percent", percent: 10, amount: 26620 },
         depositWarning: null,
+        // What the job's own page says of it: each line and the whole with tax.
+        items: [
+          { description: "Switchboard upgrade", quantity: 1, total: 203500 },
+          { description: "Ceiling fan install", quantity: 2, total: 62700 },
+        ],
+        currency: "AUD",
+        tax: "GST",
+        sentAt: null,
+        version: quote.version,
       },
-      toFollow: false,
+      quoteIds: [quote.id],
     });
     const asked = await run<Seen>(
       "x.jobs.jobQuote",
@@ -299,30 +412,289 @@ describe("quotes for a job (stage 104 step 5)", () => {
     expect(Number(count.n)).toBe(0);
   });
 
-  it("does nothing to the job while its quote is not accepted", async () => {
-    const job = await quotedJob("Waiting switchboard");
-    const quote = await draftQuote(job.jobId);
-    const before = await run<{
-      followed: boolean;
-      quoteId: string | null;
-      quoteState: string | null;
-      approvedLines: string[];
-    }>("x.jobs.followQuote", { jobId: job.jobId }, staff(office));
-    expect(before).toEqual(
-      expect.objectContaining({
-        followed: false,
-        quoteId: quote.id,
-        quoteState: "draft",
-        approvedLines: [],
-      }),
+  /** Sends a draft and returns the quote with the token of its link, caught as the host drew it. */
+  async function sendQuote(quote: { id: string; version: number }) {
+    const drawn: string[] = [];
+    const real = crypto.getRandomValues.bind(crypto);
+    const spy = vi.spyOn(crypto, "getRandomValues").mockImplementation(((array: Uint8Array) => {
+      const out = real(array);
+      if (array instanceof Uint8Array && array.length === 32) {
+        drawn.push([...array].map((b) => b.toString(16).padStart(2, "0")).join(""));
+      }
+      return out;
+    }) as typeof crypto.getRandomValues);
+    try {
+      const sent = await run<Quote & { number: string }>(
+        "quote.send",
+        { id: quote.id, version: quote.version },
+        staff(admin),
+      );
+      return { sent, tokens: drawn };
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  /** The customer accepts on their own page, by the link, and what follows from it runs. */
+  async function acceptByLink(quoteId: string, tokens: string[], using: typeof db = db) {
+    const hash = (await rawSql.first(
+      "SELECT token_hash FROM core_quote WHERE id = ?",
+      quoteId,
+    )) as {
+      token_hash: string;
+    };
+    const token = await opens(tokens, hash.token_hash);
+    const events = memoryEventSink();
+    await invokeByName(
+      "quote.accept",
+      { quoteId, token, versionId: terms, typedName: "Casey Customer" },
+      {
+        principal: { kind: "public" },
+        db: using,
+        extensionHost: shippedHost,
+        events,
+      },
     );
+    await runWorkflows(() => dispatch(events.messages));
+  }
+
+  async function opens(tokens: string[], hash: string) {
+    for (const token of tokens) {
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+      const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      if (hex === hash) return token;
+    }
+    throw new Error("the send's token was not found");
+  }
+
+  const stageName = async (jobId: string) => {
+    const { values } = await get(JOB, jobId);
+    return (await get("jobs.stage", String(values.stage))).values.name;
+  };
+
+  it("a customer accepting by the link accepts the job, approves what was quoted and moves it on", async () => {
+    const job = await quotedJob("Accepted online");
+    const { sent, tokens } = await sendQuote(await draftQuote(job.jobId));
+    // Sent, and not yet accepted: the job says nothing of it.
     expect((await get(JOB, job.jobId)).values.acceptedAt ?? null).toBeNull();
     for (const id of job.lines) expect((await get(LINE, id)).values.state).toBe("draft");
-    // The accepted half is in packs/jobs/test/quotes.test.ts. Here the database lets a quote be
-    // accepted only with its customer's acceptance (core_quote_accepted), which is made by the
-    // quote's link: that journey belongs with the customer's page (stage 104 step 6).
-    await expect(
-      rawSql.run("UPDATE core_quote SET state = 'accepted' WHERE id = ?", quote.id),
-    ).rejects.toThrow();
+    // Work added after the quote went out is not what the customer accepted.
+    const extra = await run<{ lineId: string }>(
+      "x.jobs.addLine",
+      {
+        jobId: job.jobId,
+        kind: "estimate",
+        description: "Extra power point",
+        quantity: 1,
+        unitPrice: 95,
+      },
+      staff(office),
+    );
+    await acceptByLink(sent.id, tokens);
+
+    const { values } = await get(JOB, job.jobId);
+    expect(values).toMatchObject({ acceptedBy: "quote", acceptedHow: `Quote ${sent.number}` });
+    expect(values.acceptedAt).toBeTruthy();
+    for (const id of job.lines) expect((await get(LINE, id)).values.state).toBe("approved");
+    expect((await get(LINE, extra.lineId)).values.state).toBe("draft");
+    expect(await stageName(job.jobId)).toBe("Accepted");
+    expect(await run<Seen>("x.jobs.jobQuote", { jobId: job.jobId }, staff(office))).toMatchObject({
+      quote: { state: "accepted" },
+      jobAccepted: true,
+    });
+  });
+
+  /** The database, with `meanwhile` done by someone else just before the first write commits. */
+  function racing(meanwhile: () => Promise<unknown>): typeof db {
+    let first = true;
+    return Object.create(db, {
+      batch: {
+        value: async (statements: Parameters<typeof db.batch>[0]) => {
+          if (first) {
+            first = false;
+            await meanwhile();
+          }
+          return db.batch(statements);
+        },
+      },
+    }) as typeof db;
+  }
+
+  /** The database, with `meanwhile` done by someone else just after the job's lines are read. */
+  function readingWhile(meanwhile: () => Promise<unknown>) {
+    let done = false;
+    const query = db.query.withPlugin({
+      transformQuery: ({ node }) => node,
+      transformResult: async ({ result }) => {
+        const lines = result.rows.filter((row) => row.kind === "estimate" && row.state === "draft");
+        if (!done && lines.length > 1) {
+          done = true;
+          await meanwhile();
+        }
+        return result;
+      },
+    });
+    return {
+      using: Object.create(db, { query: { value: query } }) as typeof db,
+      happened: () => done,
+    };
+  }
+
+  it("a line taken off or put in the Trash while the acceptance reads does not refuse the customer", async () => {
+    for (const [title, take] of [
+      ["Voided in the read", (id: string) => run("x.jobs.voidLine", { lineId: id }, staff(office))],
+      [
+        "Trashed in the read",
+        (id: string) => run("record.delete", { object: LINE, id }, staff(admin)),
+      ],
+    ] as const) {
+      const job = await quotedJob(title);
+      const { sent, tokens } = await sendQuote(await draftQuote(job.jobId));
+      const [kept, gone] = job.lines as [string, string];
+      const race = readingWhile(() => take(gone));
+      await acceptByLink(sent.id, tokens, race.using);
+      expect(race.happened()).toBe(true);
+      expect((await get(JOB, job.jobId)).values.acceptedBy).toBe("quote");
+      expect((await get(LINE, kept)).values.state).toBe("approved");
+    }
+  });
+
+  it("a job in a stage since put in the Trash is accepted where it is", async () => {
+    const job = await quotedJob("Stage gone");
+    const { values } = await get(JOB, job.jobId);
+    const stage = await run<Rec>(
+      "record.create",
+      {
+        object: "jobs.stage",
+        values: {
+          name: unique("Waiting "),
+          pipeline: values.pipeline,
+          position: 1.5,
+          type: "open",
+        },
+      },
+      staff(admin),
+    );
+    await run(
+      "record.update",
+      { object: JOB, id: job.jobId, values: { stage: stage.id } },
+      staff(admin),
+    );
+    const { sent, tokens } = await sendQuote(await draftQuote(job.jobId));
+    await run("record.delete", { object: "jobs.stage", id: stage.id }, staff(admin));
+    await acceptByLink(sent.id, tokens);
+    const after = await get(JOB, job.jobId);
+    expect(after.values).toMatchObject({ acceptedBy: "quote", stage: stage.id });
+    for (const id of job.lines) expect((await get(LINE, id)).values.state).toBe("approved");
+  });
+
+  it("a line the office takes off at the same moment does not refuse the customer", async () => {
+    const job = await quotedJob("Changed meanwhile");
+    const { sent, tokens } = await sendQuote(await draftQuote(job.jobId));
+    const [kept, gone] = job.lines as [string, string];
+    await acceptByLink(
+      sent.id,
+      tokens,
+      racing(() => run("x.jobs.voidLine", { lineId: gone }, staff(office))),
+    );
+    expect((await get(JOB, job.jobId)).values.acceptedBy).toBe("quote");
+    expect((await get(LINE, kept)).values.state).toBe("approved");
+    expect((await get(LINE, gone)).values.state).toBe("void");
+  });
+
+  it("an acceptance the office records at the same moment is not written over", async () => {
+    const job = await quotedJob("Phoned meanwhile");
+    const { sent, tokens } = await sendQuote(await draftQuote(job.jobId));
+    await acceptByLink(
+      sent.id,
+      tokens,
+      racing(() =>
+        run(
+          "x.jobs.recordAcceptance",
+          { jobId: job.jobId, how: "Phone call", estimateLines: [] },
+          staff(admin),
+        ),
+      ),
+    );
+    expect((await get(JOB, job.jobId)).values).toMatchObject({
+      acceptedBy: "office",
+      acceptedHow: "Phone call",
+    });
+    expect(await run<Seen>("x.jobs.jobQuote", { jobId: job.jobId }, staff(office))).toMatchObject({
+      quote: { state: "accepted" },
+    });
+  });
+
+  it("a line approved already takes its line of the quote; one like it added later stays a draft", async () => {
+    const job = await quotedJob("Alike");
+    const [board] = job.lines as [string, string];
+    const { sent, tokens } = await sendQuote(await draftQuote(job.jobId));
+    // The office's own record of it stops half way: the line is approved, the job is not accepted.
+    await refusal(
+      run(
+        "x.jobs.recordAcceptance",
+        {
+          jobId: job.jobId,
+          how: "Phone call",
+          estimateLines: [board],
+          stageId: "rec_00000000000000000000000000",
+        },
+        staff(admin),
+      ),
+    );
+    expect((await get(LINE, board)).values.state).toBe("approved");
+    expect((await get(JOB, job.jobId)).values.acceptedAt ?? null).toBeNull();
+    const again = await run<{ lineId: string }>(
+      "x.jobs.addLine",
+      {
+        jobId: job.jobId,
+        kind: "estimate",
+        description: "Switchboard upgrade",
+        quantity: 1,
+        unitPrice: 1850,
+      },
+      staff(office),
+    );
+    await acceptByLink(sent.id, tokens);
+    expect((await get(LINE, board)).values.state).toBe("approved");
+    expect((await get(LINE, again.lineId)).values.state).toBe("draft");
+  });
+
+  it("a line the quote took money off stays for the office", async () => {
+    const job = await quotedJob("Money off");
+    const [board, fans] = job.lines as [string, string];
+    const supplied = await run<Supplied>("x.jobs.quoteFor", { jobId: job.jobId }, staff(office));
+    const [first, ...rest] = supplied.create.lines as Record<string, unknown>[];
+    const off = { kind: "amount", value: 10000, reason: "Returning customer" };
+    const quote = await run<Quote>(
+      "quote.create",
+      { ...supplied.create, lines: [{ ...first, discount: off }, ...rest] },
+      staff(office),
+    );
+    const { sent, tokens } = await sendQuote(quote);
+    await acceptByLink(sent.id, tokens);
+    expect((await get(JOB, job.jobId)).values.acceptedBy).toBe("quote");
+    expect((await get(LINE, board)).values.state).toBe("draft");
+    expect((await get(LINE, fans)).values.state).toBe("approved");
+  });
+
+  it("an acceptance the office recorded first stays as the office recorded it", async () => {
+    const job = await quotedJob("Accepted by phone");
+    const { sent, tokens } = await sendQuote(await draftQuote(job.jobId));
+    await run(
+      "x.jobs.recordAcceptance",
+      { jobId: job.jobId, how: "Phone call", estimateLines: [] },
+      staff(admin),
+    );
+    const before = await get(JOB, job.jobId);
+    await acceptByLink(sent.id, tokens);
+    const after = await get(JOB, job.jobId);
+    expect(after.values).toMatchObject({
+      acceptedAt: before.values.acceptedAt,
+      acceptedBy: "office",
+      acceptedHow: "Phone call",
+      stage: before.values.stage,
+    });
+    for (const id of job.lines) expect((await get(LINE, id)).values.state).toBe("draft");
   });
 });

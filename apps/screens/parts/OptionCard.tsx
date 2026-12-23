@@ -1,4 +1,4 @@
-// The parts checks' preview of OptionCard (design/tools/parts-styles.mjs, parts-pictures.mjs): the part
+// The parts check's preview of OptionCard (design/tools/parts-a11y.mjs): the part
 // with what its design's variant holds.
 import { OptionCard } from "../../../packages/ui/src/components/option-card.tsx";
 import { RadioGroup } from "../../../packages/ui/src/components/radio-group.tsx";

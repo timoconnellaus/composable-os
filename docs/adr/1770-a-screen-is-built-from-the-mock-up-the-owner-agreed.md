@@ -47,3 +47,8 @@ phone app stopped on this on 2026-12-23.
 - Generated views and hand-written ones live side by side for a while. A file is one or the
   other, told by its markers.
 - The library falls behind the code for parts added from now on. That is accepted.
+
+## Amended 2026-12-23 (ADR 1830)
+
+The later decision points 3 to 5 waited for is taken. No view is generated, a new shared part is
+listed nowhere but in the code, and the FigCraft files go: [ADR 1830](1830-figcraft-is-retired-and-every-view-is-hand-owned.md). Points 1 and 2 stand.

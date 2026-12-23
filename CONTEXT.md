@@ -1743,6 +1743,15 @@ stage 105: places and their holders, parts and **stocktakes** (`packs/stockkeepi
 no pack may take it; people read "Stock".
 _Avoid_: stockroom (Shop's single place today, and the role), inventory (for the pack)
 
+**Transfer** (Stock pack, ADR 1890)
+Parts asked to go from one stock place to another. Asking moves nothing. Sending takes them off
+the place they leave; receiving adds what arrived where they were going. Cancelled before it is
+sent, nothing had moved; cancelled after, its parts are put back where they came from, on purpose.
+
+**Minimum** (Stock pack, ADR 1890)
+The fewest of one part one stock place should hold. A place holding fewer is below minimum, and a
+transfer that would leave a place below one is refused unless it is asked for anyway.
+
 **Stocktake**
 One count of one stock place (Stock pack, stage 105): being counted, then finished. Each part
 counted is a **count**, which keeps what was counted and what the place held then (recorded).
@@ -1890,8 +1899,20 @@ The name of one tab of a record page, which is a question about the record (`boo
 `training`, `payments`; U26, ADR 1000; stage 79 step 9). Core's own sections, packs' record tabs
 and record screens each name the key of the tab they are a section of; those naming the same key
 are one tab, as packs naming the same role key add parts to one role (ADR 0990). The preset orders
-and labels the keys; with none, a tab is labelled by its key's words (`RECORD_TAB_KEYS`).
+and labels the keys; with none, a tab is labelled by its key's words (`RECORD_TAB_KEYS`) and
+ordered by the object's own page layout where it declares one.
 _Avoid_: tab id, tab name (the label is the preset's or the client's word)
+
+**Page layout**
+What an object declares about its own record page (`recordPage`, ADR 1880): its tabs in order,
+which of them the host's own sections go in, the field shown beside its name, and the screen its
+link back opens.
+_Avoid_: page template, custom page
+
+**Header screen**
+A record screen in the page's header beside the record's name instead of in a tab (`record.at:
+"header"`, ADR 1880): the next thing to do with the record, and nothing when there is none.
+_Avoid_: action bar, toolbar
 
 **Today part**
 A pack screen shown inside Today's page (ADR 1410): today's classes above the day's numbers,
@@ -2252,7 +2273,9 @@ _Avoid_: composer, chat box, SMS editor
 
 **Detail** (of a text)
 A value the host puts into a text for the person it goes to, written between braces:
-`{first name}`, `{business name}`, `{my first name}`. A detail with no value stops the text.
+`{first name}`, `{business name}`, `{my first name}`, and `{booking link}` (the page on the
+business's own site where a customer books, once the business has set it; ADR 1870). A detail with
+no value stops the text.
 _Avoid_: merge field, slot (a saved reply's), variable, placeholder
 
 **Message blank**
@@ -2262,6 +2285,18 @@ a **Detail**, its label between braces (`{day of the visit}`), offered by the **
 when the screen says which record the text is about, and filled by `text.send` as the person
 writing. A blank with nothing to fill it stops the text (ADR 1471).
 _Avoid_: merge field, slot, variable, placeholder, template tag
+
+**Record's brief**
+The few facts said about a record where another pack mentions it, such as on a pipeline's card: its
+title, its number, where it stands, its price, the next appointment and who goes, or the last
+record it came from and what was paid. The object's pack declares what counts (`brief`), and
+`record.brief` answers it as the reader may see it (ADR 1870).
+_Avoid_: summary, preview, card data
+
+**Numbered field**
+A field whose value the host gives as a record is made: the next number, after the field's own
+letters (`J-1001`). Nobody writes it, and one number is never given twice (ADR 1870).
+_Avoid_: auto-increment, serial, reference number
 
 **Saved message**
 A text the business keeps to start from, shared by everyone who sends texts. A **starter** is one
@@ -2444,7 +2479,8 @@ object's `show` (stage 37, ADR 0680).
 **Stock movement**
 One row of the stock ledger: a record, a place (the one default place, or for a thing kept in
 several, the record of the object it names as its places: each place holds its own number, ADR 1387),
-a signed quantity, a kind (opening, received, sold, returned, written off, counted, adjusted, used),
+a signed quantity, a kind (opening, received, sold, returned, written off, counted, adjusted, used,
+moved out, moved in: the last two for a transfer between places, ADR 1890),
 what made it (an order line, a record or a person), who and when. Never changed or deleted.
 
 **Stock move** (`stockMoves`)
@@ -3464,6 +3500,12 @@ off the draft gives it back; a void, or a credit note for the whole line, releas
 again). While on an invoice, the pack cannot void it (`on_invoice`).
 _Avoid_: claim for this outside invoices (a **claim** is places taken from a capacity)
 
+**Quoted** (record)
+A record that its customer accepts by accepting a quote about it, declared `quoted` by its object
+(a job, stage 104 step 18, ADR 1850). The host sets its accepted fact and approves the lines the
+quote carried, in the acceptance's own batch.
+_Avoid_: followed, synced
+
 **Void** (an invoice)
 A full credit note on an issued invoice nothing was paid on, issued at once: the invoice is `void`,
 its order cancelled and its places given back (`invoice.void`, ADR 0735).
@@ -3949,8 +3991,8 @@ _Avoid_: form fields (a form's questions are not fields of an object), survey sc
 The behaviour by which an object accepts records made by the public or customers through the
 host's one door, `intake.submit`: a **form** (what is answered: published questions, who may
 answer, when it is open), its **submission** (one set of answers to one version of a form, made only
-by the host, read only by staff) and a **destination** (another pack's record a form may also make,
-a Lead). Declared only by shipped packs. The one public write that is not a purchase.
+by the host, read only by staff) and a **destination** (another pack's record a form may also make:
+a job, named after the form where no answer names it). Declared only by shipped packs. The one public write that is not a purchase.
 _Avoid_: public create, form post
 
 **Submitter** (stage 29)
@@ -4287,25 +4329,10 @@ manifest), so the same source gives the same issues. `cos ext test <dir>` runs t
 tests and first refuses an extension with a tool or automation that no test names. In the
 repository: `pnpm cos ext check packs/<id>`.
 
-**Design library** (the **library**; a **library part**)
-`design/library.figcraft`: the one FigCraft file every screen was drawn from until 2026-12-23
-(design/README.md; since ADR 1770 a screen is built from its agreed mock-up, and a new shared
-part needs no library part).
-A **library part** is one of its component sets, or a component outside a set; its variants are
-its variant properties' values. Each names its **code part** through FigCraft's Code Connect
-(stage 95, ADR 1210).
-_Avoid_: Figma file, kit
-
-**Code part**
-The component a library part is drawn as in code, named `path#Export`: in `packages/ui` or
-`blocks/native-base` when general, in a pack when only that pack uses it (stage 95, ADR 1210). A
-library part with no code part is **design-only** (the phone's status bar, a map's tiles).
-
-**Parts checks**
-The three checks that the code draws what the library draws (stage 95, ADR 1210): **links**
-(`design/tools/parts-links.mjs`, in `pnpm lint`), **styles** (`parts-styles.mjs`) and
-**pictures** (`parts-pictures.mjs`). Each fails on anything it finds; a difference that is meant
-is recorded with its reason in `design/parts-checks.json` (a part's `intended`).
+**Agreed mock-up**
+The design a screen is built from (ADR 1770): a click-through or pictures drawn from the shared
+parts in the product's real theme, which the owner has passed. The view's file says which one.
+_Avoid_: frame, design file
 
 **Board** (the Pipelines pack; a **card**, a **step**, a **move**)
 A business's own pipeline (`pipelines.pipeline`): **steps** it names and orders, and one **card**
@@ -4334,7 +4361,10 @@ _Avoid_: blast, broadcast
 **Offers by text**
 A Person's yes or no to promotional texts on the **consent register** (`news_and_offers`, channel
 text), with the words they were shown: from a form's question, from staff's record, or from
-accepted terms while the business's setting allows it. A no or STOP always wins.
+accepted terms while the business's setting allows it. The newest no and STOP always win: a no on a
+form counts for everyone on file it names, signed in or not, while a yes from somebody the host
+could not confirm stays on the submission. Kept with where it came from ("“Free trial” form, not
+signed in").
 
 **Weekly limit**
 The most automatic texts one person gets in seven days, follow-ups and campaigns counted

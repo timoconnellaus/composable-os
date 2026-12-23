@@ -10,15 +10,8 @@ points the generated imports at `@composable-os/ui/*`. Check the generated impor
 
 Import components as `@composable-os/ui/components/<name>` and the theme as `@composable-os/ui/globals.css`.
 
-Every component here is also a FigCraft component in [`design/library.figcraft`](../../design/README.md),
-linked to its code, and screens are designed from those. A PR that adds or changes a component
-(a variant, a size, a state, a new export) changes its FigCraft component in the same PR.
-Since 2026-12-23 (ADR 1770) the FigCraft library is no longer drawn in. A new component needs no
-FigCraft component: it is listed under `codeOnly` in
-[`design/parts-checks.json`](../../design/parts-checks.json) with the mock-up it was agreed in.
-A change to a component that has one keeps the parts checks in `pnpm lint` passing (a new prop
-the library does not draw is listed as `undrawn` there, with why); its FigCraft component is
-not redrawn.
+A new component, or a change to one's look, is agreed in a mock-up first, and the component's file
+says which ([ADR 1770](../../docs/adr/1770-a-screen-is-built-from-the-mock-up-the-owner-agreed.md)).
 
 Every app screen is drawn in Inter, bundled with the app (`@fontsource-variable/inter`, nothing
 fetched from another origin), so it looks the same on every platform and matches the designs; the
@@ -142,7 +135,7 @@ the count, and the line that replaces the box when the person cannot be texted),
 ADR 1320. Both draw what they are given: the caller counts with the typed client's `measureText`
 and the host decides every send. A screen places the `web-conversation` block (`PersonTexts`,
 `TextsInbox`, `SavedTexts`, `TextCheck`), which joins them to the host. They were agreed as HTML
-mock-ups and have no part in the design library (`design/parts-checks.json`, `codeOnly`).
+mock-ups.
 
 ## Page widths
 
@@ -154,7 +147,7 @@ and save bar all read it. A page outside the frame takes `pageWidthClass(width)`
 
 ## Charts
 
-A chart on a screen is drawn from the chart parts, as the design library draws it
+A chart on a screen is drawn from the chart parts
 ([`design/README.md`](../../design/README.md), Charts): `bar-chart` (`Bar`, `Tick`,
 `MeasureRow`, `LegendKey`, `BarColumn`, `BarChart`, `BarCell`), `heat-map` (`HeatCell`),
 `radar-chart` (`RadarChart`, with `RadarMark` for its key) and `line-chart` (`LineChart`, with
@@ -168,8 +161,7 @@ figures as a table for a screen reader. They are plain elements and SVG, with no
 ## Builder parts
 
 A builder (the gym's program builder; a quote, a checklist or a course the same way) is made of
-these parts, each generated from the design library with its presses and typing by hand around
-it: `contents` (`ContentsGroup`, `ContentsRow`), `outline` (`OutlineGroup`, `OutlineRow`,
+these parts: `contents` (`ContentsGroup`, `ContentsRow`), `outline` (`OutlineGroup`, `OutlineRow`,
 `OutlineSubRow`, `OutlineText`, `OutlineBody`), `step-track` (`StepTrack`, `Step`), `set-line`
 (`SetLine`, `SetCell`), `side-panel` (`SidePanel`, `PanelGroup`, `PanelRow`, `PanelStack`,
 `PanelText`, `PanelNote`), `to-check` (`ToCheck`, `ToCheckItem`, which stacks on a phone),
@@ -185,10 +177,10 @@ Two shadcn parts gain a place of ours for a slot the library draws: `AlertAction
 can do about an alert, under its words) and `SheetBody` (a sheet's content between its header and
 footer, which scrolls).
 
-A generated part's own element takes the rest of its element's props (an `id`, a `data-cos`, an
-`aria-label`), and its headings, landmarks, roles and links follow the design's conventions
-([`design/README.md`](../../design/README.md), What a part's layers mean). A part with a link takes
-the link component in its `link` prop (the app gives its router's; an anchor without), so nothing
+A part's own element takes the rest of its element's props (an `id`, a `data-cos`, an
+`aria-label`). What a part is, its element says: a heading is a real `h1` to `h4` and the page
+chooses its level by a prop, a list is a list, and a landmark, a button and a link are their own
+elements (U23). No heading sits inside a button. A part with a link takes the link component in its `link` prop (the app gives its router's; an anchor without), so nothing
 here imports a router.
 
 An element's name (ADR 1331, `data-cos="kind:key"`) is passed through to a part's own element
@@ -198,8 +190,7 @@ an element's chain of names, the screen first. A part never writes a name of its
 `data-slot` and `data-variant`, which say which part it is. A new `data-testid` is refused
 (`scripts/check-test-ids.mjs`).
 
-`pressable` (`Pressable`, `PressProps`) is the pressed layer of a generated part
-(`design/tools/gen.mjs --press`), and `useEditInPlace` (`src/hooks`) the typing in place; a
+`pressable` (`Pressable`, `PressProps`) is the pressed layer of a part, and `useEditInPlace` (`src/hooks`) the typing in place; a
 screen uses the parts, not these. `page-header` holds `PageCount`, a page's count beside its title.
 
 Money, dates and clock times are written with the display helpers (`formatMinor`, `formatDay`,
@@ -224,5 +215,6 @@ What the parts do for U23, so a screen does not have to:
   is named by the card's own words.
 - **Scrolling by keyboard.** A `Table` wider than its place and a `ScrollArea` take focus while
   their content runs past them.
-- **The check.** `node design/tools/parts-a11y.mjs` reads every part's variants with axe-core
+- **The check.** `node design/tools/parts-a11y.mjs` reads every part's variants with axe-core,
+  and CI fails on a finding that is not a known one
   ([`design/README.md`](../../design/README.md)).

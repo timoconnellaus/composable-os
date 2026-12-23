@@ -383,6 +383,9 @@ platform ([ADR 1180](adr/1180-products-in-repositories-of-their-own.md)).
 
 ## Stage 95: the shared parts, from the design library
 
+Stages 95 and 96 are built. FigCraft, the generator and the checks they describe were retired on
+2026-12-23 ([ADR 1830](adr/1830-figcraft-is-retired-and-every-view-is-hand-owned.md)).
+
 Every part in the design library gets its code part, in `packages/ui` or `blocks/native-base`
 (a pack's own where only it uses one), and three checks prove the code draws what the design draws
 ([ADR 1210](adr/1210-design-and-code-kept-in-step-by-three-checks.md)).

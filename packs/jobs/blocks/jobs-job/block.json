@@ -1,0 +1,45 @@
+{
+  "name": "jobs-job",
+  "pack": "jobs",
+  "skin": "web",
+  "operations": [
+    "x.jobs.jobQuote",
+    "x.jobs.quoteFor",
+    "x.jobs.jobSummary",
+    "x.jobs.jobPhotos",
+    "quote.create",
+    "quote.send",
+    "settings.get",
+    "record.list",
+    "record.contacts",
+    "x.pipelines.cardsAbout",
+    "user.list",
+    "contact.offers",
+    "person.contact.record"
+  ],
+  "files": [
+    "header.tsx",
+    "quote.tsx",
+    "pipelines.tsx",
+    "customer.tsx",
+    "visits.tsx",
+    "photos.tsx",
+    "invoices.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "pipelines-offers",
+    "ui-alert",
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-item-sheet",
+    "ui-record",
+    "ui-table"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-jobs": "*",
+    "@composable-os/pack-pipelines": "*"
+  }
+}

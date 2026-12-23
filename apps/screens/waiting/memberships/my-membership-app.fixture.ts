@@ -1,6 +1,5 @@
-// The sample data of MyMembershipAppView's frames (design/apps/gym.figcraft#101944), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of MyMembershipAppView's mock-ups: each one's rows and data, in the operation's
+// output shape.
 import type { MyMembershipAppViewProps } from "./my-membership-app.tsx";
 
 // What the frames draw that no {field} names: the lines under the titles and the empty state's

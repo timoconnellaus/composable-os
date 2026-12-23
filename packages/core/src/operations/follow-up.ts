@@ -20,6 +20,7 @@ import type { CoreDatabase } from "@composable-os/db";
 import { TEXT_MAX_SEGMENTS, textSegments, wrapText } from "@composable-os/sdk";
 import type { Selectable } from "kysely";
 import { z } from "zod";
+import { offersAnswers, offersFrom } from "../contact/offers.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import {
   FOLLOW_UP_MAX,
@@ -36,7 +37,7 @@ import {
   stopFollowUps,
 } from "../follow-ups/index.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
-import { loadRoutineMailSettings } from "../routine-mail/index.ts";
+import { bookingLinkOf, loadRoutineMailSettings } from "../routine-mail/index.ts";
 import { fillText, textDetailValues } from "../texts/send.ts";
 import { visibleSource } from "../visibility/index.ts";
 
@@ -98,8 +99,9 @@ export const followUpPlanSave = defineOperation({
   description:
     "Saves the follow-ups of one step as a whole: at most eight, each a text or a task, due at " +
     "once or 1 or 2 hours, 1, 2, 3 or 5 days or a week after a card arrives. A text's words may " +
-    "hold {first name}, {business name} and {my first name}; the host adds the business's name " +
-    "first and the stop line last, and it must fit two texts. Cards already on the step keep " +
+    "hold {first name}, {business name}, {my first name} and {booking link}, and the blanks a pack declares for " +
+    "the record that moves cards here (`journey.signals` lists them); the host adds the " +
+    "business's name first and the stop line last, and it must fit two texts. Cards already on the step keep " +
     "what was lined up for them. `marketing` (true unless a person says otherwise): every text " +
     "after the one that answers the enquiry is an offer and needs the person's yes to offers by " +
     "text; false says the step's texts are about the person's own enquiry, quote or job, which " +
@@ -123,6 +125,8 @@ export const followUpPlanSave = defineOperation({
     if (ids.size !== input.items.length) {
       throw new ValidationError("Two follow-ups have the same id", { field: "items" });
     }
+    const bookingLink =
+      bookingLinkOf(await loadRoutineMailSettings(ctx.db)) ?? "www.example.com/book";
     for (const [i, item] of input.items.entries()) {
       if (item.kind !== "text") continue;
       // Checked with the longest a detail is likely to be, so a text that fits here fits a person.
@@ -130,6 +134,7 @@ export const followUpPlanSave = defineOperation({
         "first name": "Christopher",
         "business name": "The business",
         "my first name": "Christopher",
+        "booking link": bookingLink,
       });
       if (filled.segments > 2) {
         throw new ValidationError("That text is too long: it must fit two texts", {
@@ -213,6 +218,13 @@ export const followUpStart = defineOperation({
       about: z.string().max(200).nullish().describe("The pipeline's name"),
       ownerId: z.string().max(64).nullish().describe("Whoever looks after the card"),
       record: z.object({ object: z.string().max(81), id: z.string().max(100) }).nullish(),
+      subject: z
+        .object({ object: z.string().max(81), id: z.string().max(100) })
+        .nullish()
+        .describe(
+          "The person's record the words are about (a service come due): the blanks its pack " +
+            "declares are filled from it when a follow-up is due",
+        ),
       enquiry: z
         .boolean()
         .default(false)
@@ -318,6 +330,10 @@ const followUpSchema = z.object({
   held: z.boolean().describe("Due, and waiting for a person to send it"),
   reason: z.enum(FOLLOW_UP_REASONS).nullable(),
   why: z.string().nullable().describe("Why it was not sent, in words"),
+  from: z
+    .string()
+    .nullable()
+    .describe("For one stopped by their no to offers: where that no came from, in words"),
   settledAt: z.string().nullable(),
 });
 
@@ -340,6 +356,14 @@ async function shaped(ctx: HandlerContext, rows: Row[]): Promise<z.infer<typeof 
   ]);
   const person = new Map(people.map((p) => [p.id, p]));
   const user = new Map(users.map((u) => [u.id, u.name]));
+  // Where the no in force came from; a person who has said yes since has none to show.
+  const refused = [
+    ...new Set(rows.filter((row) => row.reason === "said_no").map((row) => row.person_id)),
+  ];
+  const noes = refused.length
+    ? (await offersAnswers(ctx.db, refused)).filter((a) => a.answer === "no")
+    : [];
+  const from = await offersFrom(ctx.db, noes);
   return rows.map((row) => {
     const who = person.get(row.person_id);
     const by = row.settled_by ? (user.get(row.settled_by)?.split(/\s+/)[0] ?? null) : null;
@@ -365,6 +389,7 @@ async function shaped(ctx: HandlerContext, rows: Row[]): Promise<z.infer<typeof 
       why: reason
         ? REASON_WORDS[reason](row, by, who?.given_name?.trim() || who?.display_name || "They")
         : null,
+      from: reason === "said_no" ? (from.get(row.person_id) ?? null) : null,
       settledAt: row.settled_at,
     };
   });
@@ -637,10 +662,15 @@ export const followUpPreview = defineOperation({
   actors: ["human"],
   mcp: { expose: false },
   async handler(input, ctx) {
-    const business = (await loadRoutineMailSettings(ctx.db)).senderName?.trim() || "Your business";
+    const settings = await loadRoutineMailSettings(ctx.db);
+    const business = settings.senderName?.trim() || "Your business";
     const values = input.personId
       ? await textDetailValues(ctx.db, input.personId, ctx.user.name)
-      : { "first name": "Noah", "my first name": ctx.user.name?.split(/\s+/)[0] ?? "Sam" };
+      : {
+          "first name": "Noah",
+          "my first name": ctx.user.name?.split(/\s+/)[0] ?? "Sam",
+          "booking link": bookingLinkOf(settings),
+        };
     const filled = fillText(input.words, { ...values, "business name": business });
     const text = wrapText(business, filled.text);
     const segments = textSegments(text).segments;

@@ -1,6 +1,5 @@
-// The sample data of AskWarehouseView's frames (design/apps/trade.figcraft#122146), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of AskWarehouseView's mock-ups: each one's rows and data, in the operation's
+// output shape.
 import type { AskWarehouseViewProps } from "./ask-warehouse.tsx";
 
 export const fixture = {

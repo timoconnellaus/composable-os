@@ -237,6 +237,8 @@ Working in parallel).
 
 - **Step 14** — built — PR #1108 — The screens for a card for each record: the board's card says the record's job and amount, the card sheet shows the record with a way to open the job (`record.brief`, any record's title, standing, amount and dates in one read), and nothing is added by hand. Set-up saves a pipeline's steps and follow-ups together, a follow-up's wait can be changed, and a step with cards asks where they go before it is taken out. A product says its own word for a person, for offers and for the two answers. Drawn in the trades recordings the owner agreed on 2026-12-22
 
+- **Step 15** — built — PR #1119 — The newest no wins (ADR 1370 as amended 2026-12-24): a no to marketing on any form counts at once for everyone on file with the email or mobile typed, signed in or not, and takes their lined-up marketing texts out of the queue; a yes from somebody on file who did not sign in stays on the submission; where the answer came from shows on the job, the card and in Follow-ups; staff may change an answer after asking, but never lift a stop. "Change answer" is a small addition the drawings did not have.
+
 ## Deviations
 
 - **Pipeline settings are reached from a board, not from Member settings.** A slice's settings

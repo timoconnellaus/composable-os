@@ -88,6 +88,8 @@ export function staffClient<C>(
   scope: string,
   /** Told of a call the host refused as forbidden (a right taken away while the screen is open). */
   onForbidden?: () => void,
+  /** Told when a write has been answered: what other screens read may have changed. */
+  onWritten?: () => void,
 ): C {
   const send = (name: string, input: unknown, key: string | null) =>
     call(name, input, key).catch((error: unknown) => {
@@ -119,6 +121,8 @@ export function staffClient<C>(
       };
     },
     mutation: (name: string) => ({
+      // Offline, a write fails at once and says so: never kept back and sent later by itself.
+      networkMode: "always" as const,
       mutationKey: [...screenKey(scope), name],
       mutationFn: (input: unknown) => {
         const holder = input !== null && typeof input === "object" ? input : null;
@@ -127,10 +131,27 @@ export function staffClient<C>(
           key = crypto.randomUUID();
           if (holder) keys.set(holder, key);
         }
-        return send(name, input, key).then((answer) => answer.data);
+        return send(name, input, key).then((answer) => {
+          onWritten?.();
+          return answer.data;
+        });
       },
     }),
   } as C;
+}
+
+/**
+ * Reads again what the other open screens hold, after a write by the screen `scope`: a page may show
+ * several (a job's quote and where its card is), and each keeps its own answers. A first load still
+ * on its way is cancelled and sent again, as `invalidateOps` does.
+ */
+export async function refreshOtherScreens(queryClient: QueryClient, scope: string): Promise<void> {
+  const others = {
+    predicate: ({ queryKey }: { queryKey: readonly unknown[] }) =>
+      queryKey[0] === "screen" && queryKey[1] !== scope,
+  };
+  await queryClient.cancelQueries(others);
+  await queryClient.invalidateQueries(others);
 }
 
 /**

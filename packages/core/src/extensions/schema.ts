@@ -25,6 +25,7 @@ import {
   isRestrictedField,
   type LocatedManifest,
   type OccupiesManifest,
+  type QuotedManifest,
   RECURRING_HORIZON_DAYS,
   type RecurringScheduleManifest,
   type SellableManifest,
@@ -50,6 +51,7 @@ import { setDeclaredUniqueKeys } from "../errors.ts";
 import { FIELD_TYPE_REGISTRY, formulaFilterType } from "../fields/field-types.ts";
 import { CORE_OBJECTS, setExtensionObjects } from "../fields/index.ts";
 import type {
+  BriefDefinition,
   ByHandDefinition,
   FieldDefinition,
   FieldType,
@@ -128,6 +130,8 @@ export interface ObjectDefinitionJson {
   workedOn?: WorkedOnManifest;
   /** Lines an invoice takes, once (stage 39, ADR 0757), as declared. */
   billable?: BillableManifest;
+  /** What a customer accepting a quote changes on it (stage 104, ADR 1850), as declared. */
+  quoted?: QuotedManifest;
   /** A claim on a thing (stage 49, ADR 0765), as declared. */
   occupies?: OccupiesManifest;
   /** Which location each record is at (stage 64, ADR 0911), as declared. */
@@ -191,6 +195,8 @@ export interface ObjectDefinitionJson {
   replacedBy?: string | undefined;
   titleDefault?: { from: string[]; suffix?: string | undefined };
   byHand?: ByHandDefinition;
+  /** What a line or two about one says (`record.brief`, ADR 1870), as declared. */
+  brief?: BriefDefinition;
   calendar?: { date: string; end?: string | undefined };
   /** The archetype it took (stage 89, ADR 1140), as declared. */
   archetype?:
@@ -1194,6 +1200,19 @@ function billableDefinition(
   };
 }
 
+/** The quoted declaration (ADR 1850), its lines' object by its registry name. */
+function quotedDefinition(object: ObjectState): Pick<ObjectDefinition, "quoted"> {
+  const declared = object.definition.quoted;
+  if (!declared) return {};
+  const { lines, ...rest } = declared;
+  return {
+    quoted: {
+      ...rest,
+      ...(lines ? { lines: { ...lines, object: `${object.extensionId}.${lines.object}` } } : {}),
+    },
+  };
+}
+
 /** `located` and `agree` (ADR 0911), each path with the object a relation names. */
 function locatedDefinition(
   object: ObjectState,
@@ -1488,6 +1507,7 @@ function registryField(field: FieldState, object: string): FieldDefinition {
     ...(def.addressFields ? { addressFields: { ...def.addressFields } } : {}),
     ...(def.zoneField ? { zoneField: def.zoneField } : {}),
     ...(def.snapshotOf ? { snapshotOf: def.snapshotOf } : {}),
+    ...(def.numbered ? { numbered: true } : {}),
     // A file field an agent may read on a test environment (ADR 0834, amended 2026-12-16).
     ...(field.type === "file" && def.agentReads ? { agentReads: def.agentReads } : {}),
     ...(field.type === "formula"
@@ -1690,6 +1710,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...staffedDefinition(object, own),
       ...workedOnDefinition(object, own),
       ...billableDefinition(object, own),
+      ...quotedDefinition(object),
       ...occupiesDefinition(object, own),
       ...locatedDefinition(object, own),
       ...(object.definition.calendarEntry
@@ -1763,6 +1784,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
         : {}),
       ...(object.definition.titleDefault ? { titleDefault: object.definition.titleDefault } : {}),
       ...(object.definition.byHand ? { byHand: object.definition.byHand } : {}),
+      ...(object.definition.brief ? { brief: object.definition.brief } : {}),
       ...(object.definition.calendar ? { calendar: object.definition.calendar } : {}),
       ...(object.definition.archetype ? { archetype: object.definition.archetype } : {}),
       ...(object.definition.parties ? { parties: object.definition.parties } : {}),

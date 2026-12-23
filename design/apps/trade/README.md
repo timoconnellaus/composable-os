@@ -1,8 +1,7 @@
 # Tradies designs
 
-The FigCraft designs of the Tradies product, in `design/apps/trade.figcraft`: the office's staff app
-(desktop 1280 and phone 390) and the crew's and storeperson's phone app (390). Rules for every design
-are in [`design/README.md`](../../README.md); what the owner agreed these screens are is in
+The designs of the Tradies product: the office's staff app (desktop 1280 and phone 390) and the
+crew's and storeperson's phone app (390). Rules for every design are in [`design/README.md`](../../README.md); what the owner agreed these screens are is in
 `.kim/plans/2026-12-08-tradies-staff-app-the-first-three-areas.md`.
 
 - [`OPTIONS.md`](OPTIONS.md): every flow's options, the one recommended and its pictures. The
@@ -12,47 +11,27 @@ are in [`design/README.md`](../../README.md); what the owner agreed these screen
 - **This page is the single source for the cast and the model.** A design that disagrees with it
   is wrong; a new name, number or date is added here in the same commit.
 
-## The files
+## The pictures
 
-One file holds the product: `design/apps/trade.figcraft` (`design/README.md`, How the design files
-are laid out). An area is a page, with the office and the crew app together.
+The pictures are what the owner agreed. They are kept as records and are not redrawn; the screens as
+they are now are in `.kim/mockups/trade` (`design/README.md`, Drawing the screens).
 
-| Page | What it holds |
-| --- | --- |
-| Cover | What the file is |
-| Components | The office shell (`Trade shell / desktop`, `Trade shell / phone`) and the crew app's shell (`Trade app`) |
-| Real estate work | Work orders, A work order, Arrange access, Properties, Agencies, Job report, Agency invoice; the Jobs slice's Home, Customer jobs, Paid invoices and Jobs settings |
-| Scheduling | Schedule, Book a visit, Move a visit, Plan the day, the Team slice's Home, Roster, Time, Time off and Team settings, and the crew app's My day (the crew's day on a map) |
-| Stock | Stock (with the Stock slice's Home), Transfers, Stocktakes, Stock settings; the crew app's Van stock, Use a part and Transfer; the storeperson's Stock, Receive a delivery and Stocktake |
+A picture is `<area>/<flow>-<name>.png`. A crew app flow's start with `crew-`, and an office flow's
+main state in dark ends `-dark.png` and `-dark-phone.png`. The crew app has no dark yet. The Team
+slice's Roster, Time and Time off are `scheduling/team-*.png`.
 
-Each flow is a section. Inside it, **Options** holds the main screen as two or three options
-(frames "A · …", "B · …") and **Flow** the recommended option with its states.
+Some screens show less, or more, than the product can do yet:
 
-Each office flow also has **Dark**: its main state in dark, desktop and phone ("… · dark",
-pictures ending `-dark.png` and `-dark-phone.png`). The crew app has no dark yet.
-
-Each frame's picture is in the area's folder as `<area>/<flow>-<frame-name-in-kebab>.png`; a crew
-app flow's pictures start with `crew-`.
-
-The 23 older files under `staff/` and `mobile/` hold the same screens and are to be removed once
-the owner has looked at the new file.
-
-The Team slice's Roster, Time and Time off (the Rostering pack's screens) are on the Scheduling page
-below Team home; their pictures are `scheduling/team-*.png`. The forms to add a shift and to add time off
-are sheets in each one's Flow: nothing chosen, ready, refused, and added with undo.
+- **The day by person** (Schedule's week and day, desktop and phone) shows the crew places the roster
+  gives. The vans, drives, breaks, arrival windows and notes in it wait for runs (Plan the day).
+- **Plan the day on a phone** is drawn by hand as one person's day. The order, the drives and the
+  van wait for an operation that plans runs and for equipment.
+- **Send the runs:** the day behind the dialog is drawn by hand, by person.
 
 ## The frame: slices
 
-Every staff screen sits in the office shell, on the Components page of `design/apps/trade.figcraft`
-(components `Trade shell / desktop` and `Trade shell / phone`). It is the library's
-`Shell / desktop · slices` and `Shell / phone · slices` (ADR 1080, stage 86 Part C, drawn from
-PR #650) filled in for Tradies. Two properties pick the screen's place:
-
-- `slice`: Today, Jobs, Stock, Team, or Across (a page across the business).
-- `place`: the open entry of that slice's menu. It also gives the place's tabs.
-
-The screen goes in the nested `Shell`'s `page` slot. A tab other than the first is marked on
-the nested `PlaceTabs` (`state: active` on its trigger).
+Every staff screen sits in the office shell: the slices across the top, the open slice's menu down
+the side, and the tabs of the open place (ADR 1080, stage 86 Part C).
 
 | Across the top | The sidebar (the open slice's menu) | A place's tabs |
 | --- | --- | --- |
@@ -72,9 +51,8 @@ Decided here, for the owner to confirm:
   "customer (a householder)"; an agency's work is always a work order. The owner has not agreed it.
 - **What was said and done reads oldest first** in an opened item and on History, so the
   prepared next step sits under the latest thing.
-- **Labels follow U38:** each is understood by itself, and a text layer that carries a label is
-  named by its message key (`trade.<screen>.<what>`). The arrange-access screen is titled
-  "Visits to arrange", the same words as its tab.
+- **Labels follow U38:** each is understood by itself, and its words come from the pack's messages
+  file. The arrange-access screen is titled "Visits to arrange", the same words as its tab.
 - The top bar shows the business's name, as PR #650 does.
 - **Schedule's tabs** are Week by person (`schedule` option A), Day by van (option B) and Visits
   to arrange (`arrange-access`; `schedule` option C is folded into it). **Plan the day**
@@ -83,25 +61,18 @@ Decided here, for the owner to confirm:
   in that slice: four counts, then the items behind them. Jobs and Stock are the product's; Team's
   shows what the Rostering pack would put there (time off to answer, timesheets to approve).
 - **A slice's settings are a set-up page** (U36): each setting a sentence with its value in it, the
-  library's `SettingSentence`, grouped by what it governs.
+  shared part `SettingSentence`, grouped by what it governs.
 
 ## The phone app's frame
 
-Every phone screen sits in the crew app's shell, on the Components page of
-`design/apps/trade.figcraft` (component `Trade app`, properties `role` and `tab`). Its parts come
-from the `Native · …` pages of `design/library.figcraft` (the native base parts, and on Native ·
-Patterns the crew app's parts: `BackHeader`, `SearchField`, `Stepper` and the icons are
-built in `blocks/native-base`; `StockRow`, `CheckRow`, `CountRow`, `QuantityRow`, `Keypad`, `Notice`
-and `NoticeBar` are designed and not built).
-
 A toast on the phone app is a `NoticeBar`: it sits in the flow of the screen above the main button
-or the tabs, and the list ends above it, so it covers no row and no button (U45). Each frame with a
+or the tabs, and the list ends above it, so it covers no row and no button (U45). Each screen with a
 toast is also drawn at 320 by 568 and 430 by 932, taken as the shortest and the tallest phone.
 
 | Role | Tabs | Whose phone is drawn |
 | --- | --- | --- |
-| Crew (`role=crew`) | My day, Van stock, Transfers | Sam Okafor's, Van 1 |
-| Storeperson (`role=store`) | Stock, Transfers, Deliveries, Stocktake | Pat Marsh's |
+| Crew | My day, Van stock, Transfers | Sam Okafor's, Van 1 |
+| Storeperson | Stock, Transfers, Deliveries, Stocktake | Pat Marsh's |
 
 A part used on a job is recorded from the job in My day (`use-part`).
 

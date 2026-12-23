@@ -454,7 +454,7 @@ function screensPage(id, m, ctx) {
           .map((t) => `[${t}](${toolLink(id, t)})`)
           .join(", ") + (s.writes ? ` writes ${codes(s.writes)}` : ""),
         s.record
-          ? `${code(s.record.object)}${s.record.tab ? `, tab ${code(s.record.tab)}` : ""}`
+          ? `${code(s.record.object)}${s.record.at === "header" ? ", in the page's header" : s.record.tab ? `, tab ${code(s.record.tab)}` : ""}`
           : "",
       ]),
       "This pack declares no staff screens.",

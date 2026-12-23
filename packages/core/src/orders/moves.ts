@@ -117,7 +117,7 @@ async function buyerSees(
  * (ADR 0428), and an author for the row. Not a spread: on a guest's call the context has members
  * that throw when read.
  */
-function hostView(ctx: HandlerContext): HandlerContext {
+export function hostView(ctx: HandlerContext): HandlerContext {
   if (ctx.principal.kind === "staff") return ctx;
   const caller = ctx.principal;
   return Object.create(ctx, {

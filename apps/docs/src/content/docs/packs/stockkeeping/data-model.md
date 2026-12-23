@@ -470,3 +470,331 @@ One part counted in one stocktake: what was counted, what the place held, and th
 ```
 
 </details>
+
+## Minimum (`stockkeeping.minimum`)
+
+The fewest of one part one place should hold. Set by the pack's tool; a place below it shows in the list of stock below minimum.
+
+|  |  |
+| --- | --- |
+| Plural | Minimums |
+| Title field | `name` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique) |
+| Indexes | `part`; `place` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name |   | read-only |   |
+| `place` | `relation` | Place |   | to `stockkeeping.place`; read-only |   |
+| `part` | `relation` | Part |   | to `stockkeeping.part`; read-only |   |
+| `quantity` | `number` | Minimum |   | min 0; read-only |   |
+
+### Relations
+
+- `place` → `stockkeeping.place`
+- `part` → `stockkeeping.part`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "place",
+        "part"
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
+## Transfer (`stockkeeping.transfer`)
+
+Parts asked to go from one place to another. Made, sent, received and cancelled only by the pack's tools. Being sent takes its parts off the place they leave; they are added where they go when they are received.
+
+|  |  |
+| --- | --- |
+| Plural | Transfers |
+| Title field | `name` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
+| Indexes | `state, askedAt`; `from, state`; `to, state`; `outcome, endedAt` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name |   | read-only |   |
+| `from` | `relation` | From |   | to `stockkeeping.place`; read-only |   |
+| `to` | `relation` | To |   | to `stockkeeping.place`; read-only |   |
+| `state` | `select` | State |   | one of `asked`, `sent`, `cancelled` |   |
+| `asked` | `text` | Asked for |   | read-only | The parts and numbers its key was made for: the key asks for nothing else. |
+| `ready` | `boolean` | Ready |   | read-only | Its parts are all written: one not ready was left by a call that died. |
+| `parts` | `number` | Parts |   | min 0; read-only |   |
+| `items` | `number` | Items |   | min 0; read-only |   |
+| `belowMinimum` | `boolean` | Leaves the place below minimum |   | read-only | Asked for knowing it leaves the place it comes from below a minimum. |
+| `askedBy` | `user` | Asked for by |   | read-only |   |
+| `askedByName` | `text` | Asked for by (name) |   | read-only |   |
+| `askedAt` | `datetime` | Asked for |   | read-only |   |
+| `sentBy` | `user` | Sent by |   | read-only |   |
+| `sentByName` | `text` | Sent by (name) |   | read-only |   |
+| `sentAt` | `datetime` | Sent |   | read-only |   |
+| `cancelledByName` | `text` | Cancelled by (name) |   | read-only |   |
+| `cancelledAt` | `datetime` | Cancelled |   | read-only |   |
+| `outcome` | `select` | Outcome |   | one of `received`, `returned`; read-only | What became of a sent transfer: received where it went, or put back. |
+| `endedByName` | `text` | Received or put back by (name) |   | read-only |   |
+| `endedAt` | `datetime` | Received or put back |   | read-only |   |
+| `short` | `number` | Short |   | min 0; read-only | Items sent that did not arrive. |
+| `requestKey` | `text` | Request key |   | read-only |   |
+
+### Relations
+
+- `from` → `stockkeeping.place`
+- `to` → `stockkeeping.place`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "requestKey"
+      ]
+    }
+  ],
+  "states": {
+    "field": "state",
+    "initial": "asked",
+    "create": {
+      "requires": [
+        "from",
+        "to"
+      ]
+    },
+    "moves": [
+      {
+        "from": "asked",
+        "to": "sent",
+        "by": [
+          "host"
+        ],
+        "tools": [
+          "sendTransfer"
+        ],
+        "final": true
+      },
+      {
+        "from": "asked",
+        "to": "cancelled",
+        "by": [
+          "host"
+        ],
+        "tools": [
+          "cancelTransfer"
+        ],
+        "final": true
+      }
+    ]
+  }
+}
+```
+
+</details>
+
+## Transfer part (`stockkeeping.transferline`)
+
+One part of one transfer and how many of it. It comes off the place the transfer leaves when the transfer is sent.
+
+|  |  |
+| --- | --- |
+| Plural | Transfer parts |
+| Title field | `name` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`stockMoves`](/reference/behaviours/#stockmoves) |
+| Indexes | `transfer`; `part` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name |   | read-only |   |
+| `transfer` | `relation` | Transfer |   | to `stockkeeping.transfer`; read-only |   |
+| `part` | `relation` | Part |   | to `stockkeeping.part`; read-only |   |
+| `quantity` | `number` | How many |   | min 1; read-only |   |
+
+### Relations
+
+- `transfer` → `stockkeeping.transfer`
+- `part` → `stockkeeping.part`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "transfer",
+        "part"
+      ]
+    }
+  ],
+  "stockMoves": {
+    "move": "remove",
+    "on": "part",
+    "quantity": "quantity",
+    "when": "sent",
+    "through": "transfer",
+    "place": "from",
+    "kind": "moved_out"
+  }
+}
+```
+
+</details>
+
+## Transfer arrival (`stockkeeping.arrival`)
+
+Where a sent transfer's parts ended up, once for a transfer: received where it was going, or put back where it came from when it was cancelled. Made only by the pack's tools; arriving adds its parts to the place.
+
+|  |  |
+| --- | --- |
+| Plural | Transfer arrivals |
+| Title field | `name` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
+| Indexes | `transfer`; `place, at` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name |   | read-only |   |
+| `transfer` | `relation` | Transfer |   | to `stockkeeping.transfer`; read-only |   |
+| `place` | `relation` | Place |   | to `stockkeeping.place`; read-only |   |
+| `kind` | `select` | Kind |   | one of `received`, `returned`; read-only |   |
+| `state` | `select` | State |   | one of `arriving`, `arrived` |   |
+| `by` | `user` | By |   | read-only |   |
+| `byName` | `text` | By (name) |   | read-only |   |
+| `at` | `datetime` | When |   | read-only |   |
+| `token` | `text` | Made by call |   | read-only | The call making it: another call leaves it alone while it is new. |
+
+### Relations
+
+- `transfer` → `stockkeeping.transfer`
+- `place` → `stockkeeping.place`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "transfer"
+      ]
+    }
+  ],
+  "states": {
+    "field": "state",
+    "initial": "arriving",
+    "create": {
+      "requires": [
+        "transfer",
+        "place",
+        "kind"
+      ]
+    },
+    "moves": [
+      {
+        "from": "arriving",
+        "to": "arrived",
+        "by": [
+          "host"
+        ],
+        "tools": [
+          "receiveTransfer",
+          "cancelTransfer"
+        ],
+        "final": true
+      }
+    ]
+  }
+}
+```
+
+</details>
+
+## Arrived part (`stockkeeping.arrivalline`)
+
+One part of one arrival and how many arrived. It is added to the arrival's place when the arrival is made.
+
+|  |  |
+| --- | --- |
+| Plural | Arrived parts |
+| Title field | `name` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`stockMoves`](/reference/behaviours/#stockmoves) |
+| Indexes | `arrival`; `part` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name |   | read-only |   |
+| `arrival` | `relation` | Arrival |   | to `stockkeeping.arrival`; read-only |   |
+| `part` | `relation` | Part |   | to `stockkeeping.part`; read-only |   |
+| `quantity` | `number` | How many |   | min 1; read-only |   |
+
+### Relations
+
+- `arrival` → `stockkeeping.arrival`
+- `part` → `stockkeeping.part`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "arrival",
+        "part"
+      ]
+    }
+  ],
+  "stockMoves": {
+    "move": "add",
+    "on": "part",
+    "quantity": "quantity",
+    "when": "arrived",
+    "through": "arrival",
+    "place": "place",
+    "kind": "moved_in"
+  }
+}
+```
+
+</details>

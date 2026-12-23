@@ -62,6 +62,7 @@ export const recordTriggerSource: TriggerSource<RecordEventMessage> = {
                   id: change.id,
                   ...(signal.replaces ? { replaces: signal.replaces } : {}),
                 },
+                ...(signal.words ? { words: signal.words } : {}),
               },
             });
           }

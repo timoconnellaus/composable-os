@@ -54,8 +54,13 @@ const screenOut = z.object({
   onToday: z.object({ lead: z.boolean(), order: z.number().int() }).nullable(),
   /** The screen's page in the admin: `/s/<pack>/<key>`. */
   route: z.string(),
-  /** A record screen: the object whose record page shows it as a tab, and the prop it is given. */
-  record: z.object({ object: z.string(), as: z.string() }).nullable(),
+  /**
+   * A record screen: the object whose record page shows it, the prop it is given, and whether it
+   * is in a tab or in the page's header beside the record's name (ADR 1880).
+   */
+  record: z
+    .object({ object: z.string(), as: z.string(), at: z.enum(["tab", "header"]) })
+    .nullable(),
   /** The objects it edits (its `writes`): a record page of one links to it (U14). */
   writes: z.array(z.string()),
   /**
@@ -202,7 +207,9 @@ export function myScreens(
             ? { lead: screen.onToday.lead === true, order: screen.onToday.order ?? 100 }
             : null,
           route: screenRoute(row.id, key),
-          record: screen.record ? { object: screen.record.object, as: screen.record.as } : null,
+          record: screen.record
+            ? { object: screen.record.object, as: screen.record.as, at: screen.record.at ?? "tab" }
+            : null,
           writes: [...(screen.writes ?? [])],
           page: screen.page ? { object: screen.page.object } : null,
         });

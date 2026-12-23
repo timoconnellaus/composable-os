@@ -316,10 +316,15 @@
       "label": "Stockroom",
       "description": "Sees parts, places and stocktakes, and counts stock. Nothing else: no people, jobs, prices or settings.",
       "read": [
+        "stockkeeping.arrival",
+        "stockkeeping.arrivalline",
         "stockkeeping.countline",
+        "stockkeeping.minimum",
         "stockkeeping.part",
         "stockkeeping.place",
-        "stockkeeping.stocktake"
+        "stockkeeping.stocktake",
+        "stockkeeping.transfer",
+        "stockkeeping.transferline"
       ],
       "operations": [
         "access.mine",
@@ -341,6 +346,8 @@
         "x.dailychecks.today",
         "x.knowledge.confirm",
         "x.knowledge.toRead",
+        "x.stockkeeping.askTransfer",
+        "x.stockkeeping.cancelTransfer",
         "x.stockkeeping.count",
         "x.stockkeeping.countMine",
         "x.stockkeeping.finishStocktake",
@@ -348,11 +355,15 @@
         "x.stockkeeping.myStockAt",
         "x.stockkeeping.myStocktake",
         "x.stockkeeping.places",
+        "x.stockkeeping.receiveTransfer",
+        "x.stockkeeping.sendTransfer",
+        "x.stockkeeping.setMinimum",
         "x.stockkeeping.startStocktake",
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
         "x.stockkeeping.stocktake",
         "x.stockkeeping.stocktakes",
+        "x.stockkeeping.transfers",
         "x.stockkeeping.undoFinish"
       ]
     },

@@ -105,7 +105,7 @@ export async function prepareValues(
         { field: name, rule: "billable_invoice" },
       );
     }
-    if (!hostCode && hostFilled(object).has(name)) {
+    if (field.options?.numbered || (!hostCode && hostFilled(object).has(name))) {
       throw new ValidationError(`${object.name}.${name} is set by the host and cannot be written`, {
         field: name,
       });

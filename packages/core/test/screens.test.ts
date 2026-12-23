@@ -444,7 +444,7 @@ describe("what the admin's build holds (review of PR #303)", () => {
       nav: null,
       onToday: null,
       route: "/s/memberships/holdings",
-      record: { object: "person", as: "personId" },
+      record: { object: "person", as: "personId", at: "tab" },
       writes: [],
       page: null,
     });

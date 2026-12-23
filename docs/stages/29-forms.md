@@ -101,7 +101,9 @@ interview.
   link (`intake.link`, `x.forms.ask`, `forms:manage`), queued as its own slice now that the token
   is made only when its email goes (ADR 0723).
 
-- **Step 6** — not built — needs: step 2 — Leads as a destination.
+- **Step 6** — not built — needs: step 2 — Leads as a destination. The first destination is a job
+  (`jobs.job`, stage 104 step 18, [ADR 1860](../adr/1860-a-booking-form-makes-a-job.md)), which
+  uses what step 2 built and adds one rule: a record no question names is named after the form.
 
 - **Step 7** — not built — needs: step 3, step 4, step 5 — Erase, merge, retention (the reserved
   erase-completeness area). It must re-point a submission made by a personal link on merge and
@@ -394,6 +396,9 @@ from us", of the submissions that said yes, with their Person, time and wording.
 for someone; a staff-entered submission (`x.forms.enter`) has no marketing line. Sending news is
 stage 30's and 36's. Whether the wording is enough, and how long to keep it, is for the business to
 confirm with its lawyer.
+
+A **no** (amended 2026-12-24) is written on the consent register at once, on every channel, for
+everyone on file with the address or mobile typed, signed in or not ([ADR 1370](../adr/1370-pipelines-follow-ups-and-campaigns.md)).
 
 ### Operations and tools
 

@@ -68,6 +68,10 @@ spell the gym's words out. The menu labels are the gym's words too, written out 
 `<pack>.<key>`: for Pipelines, the offers question ("Want free trials and offers by text?"), the
 line about terms and the hint for an ending's name. A pack's screen is given its own.
 
+A no to offers on any of the gym's forms counts at once for the member it names, signed in or not;
+a yes from somebody on file who did not sign in stays on the submission for staff to ask about
+(ADR 1370, amended 2026-12-24).
+
 ## Screens
 
 The staff app is in slices (stage 86, ADR 1080): links across the top, the open slice's places as
@@ -104,8 +108,7 @@ the sidebar with its settings link, then the places across the business. The own
   sets are a grid of cells typed into, a progression a ladder of levels each with its own sets, a
   week's sessions tabs (a class's by day, one person's numbered). One person's program shows where
   they stand on each exercise beside it. "New program" opens its own page, for a class or for one
-  person. Its frames are on the Programs page of `design/apps/gym.figcraft` ("Session", "New
-  program"); a ladder's rungs are **levels**, never steps. Decided and built 2026-12-13 (stage 93 steps 20
+  person. A ladder's rungs are **levels**, never steps. Decided and built 2026-12-13 (stage 93 steps 20
   and 21, ADRs 1290 and 1300, PR #912): a class program's sessions are numbered with no weekday
   and it starts on a Monday (the demo's sessions are Push and pull, Legs, Skills), and its
   builder is Hevy-like cards: the gym's phases as labels on a strip of weeks, looped
@@ -167,8 +170,8 @@ out too: a gym fills shifts on the Roster.
 
 The staff app wears the `Gym` brand, on the web and the phone: `theme: "Gym"` in `product.ts`
 (the navy frame, the lime main action, round buttons, bold capital headings; light and dark, as
-each person chooses). The colours are the library's (`design/tokens/tokens.css`,
-`[data-brand="Gym"]`); change them in the design library, never in the app. A gym's own brand
+each person chooses). The colours are in `design/tokens/tokens.css` (`[data-brand="Gym"]`); change
+them there, then run `node design/tools/native-brands.mjs` for the phone, never in the app. A gym's own brand
 (`Ghetto Movement`) is its member app's and website's; the staff app never takes it, only its
 logo and accent ([ADR 1041](../../docs/adr/1041-a-clients-brand-and-the-pages-it-hosts-for-buyers.md),
 amended 2026-12-11).

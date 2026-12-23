@@ -44,7 +44,7 @@ No fields.
 
 ### board
 
-One pipeline's board: its steps and endings in order and every card on it, each with the person's name and contact details, the step, who looks after it, the last note, its source, when it reached the step, what moved it there, its next follow-up, whether the person replied, and for how many days it has been quiet (no contact for longer than its step allows). With no pipeline, the first. Cards that ended more than 30 days ago are left out. Read-only.
+One pipeline's board: its steps and endings in order and every card on it, each with the person's name and contact details, the step, who looks after it, the last note, its source, when it reached the step, what moved it there, its next follow-up, whether the person replied, and for how many days it has been quiet (no contact for longer than its step allows). Name a pipeline by its id, or by the id of a card on it: openCard then says which card. With neither, the first pipeline. Cards that ended more than 30 days ago are left out. Read-only.
 
 |  |  |
 | --- | --- |
@@ -55,7 +55,7 @@ One pipeline's board: its steps and endings in order and every card on it, each 
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `pipelineId` | string |   | min length 1, max length 100 | A pipelines.pipeline id |
+| `pipelineId` | string |   | min length 1, max length 100 | A pipelines.pipeline id, or a pipelines.card id for the board that card is on |
 
 #### Output
 
@@ -108,6 +108,7 @@ One pipeline's board: its steps and endings in order and every card on it, each 
 | `cards[].next.held` | boolean | yes |   |   |
 | `cards[].replied` | boolean | yes |   |   |
 | `cards[].quietDays` | integer or null | yes |   |   |
+| `openCard` | string or null | yes |   |   |
 | `more` | boolean | yes |   |   |
 | `now` | string | yes |   |   |
 
@@ -176,6 +177,40 @@ One card: the person and their contact details, the step, who looks after it, th
 | `history[].words` | string | yes |   |   |
 | `history[].by` | string or null | yes |   |   |
 | `history[].at` | string | yes |   |   |
+| `now` | string | yes |   |   |
+
+### cardsAbout
+
+Where records stand on the pipelines that have a card for each record: for each record given (an object and an id), its card with the pipeline's and the step's name, since when it is there and who looks after it. A record with no card is left out. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `records` | array of object | yes | at least 1, at most 50 |   |
+| `records[].object` | string | yes | min length 1, max length 100 |   |
+| `records[].id` | string | yes | min length 1, max length 100 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].pipelineId` | string | yes |   |   |
+| `items[].pipeline` | string | yes |   |   |
+| `items[].step` | string or null | yes |   |   |
+| `items[].status` | `"open"`, `"won"`, `"lost"` | yes |   |   |
+| `items[].stepSince` | string or null | yes |   |   |
+| `items[].ownerId` | string or null | yes |   |   |
+| `items[].about` | object | yes |   |   |
+| `items[].about.object` | string | yes |   |   |
+| `items[].about.id` | string | yes |   |   |
 | `now` | string | yes |   |   |
 
 ### cardAdd

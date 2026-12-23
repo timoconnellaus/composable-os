@@ -87,6 +87,7 @@ import {
   activityStatements,
   announcedTopics,
   isDealTaken,
+  isMovedMeanwhile,
   markedChange,
   operationObject,
   timelineActivity,
@@ -463,6 +464,9 @@ function refusedCounter(
   };
 }
 
+/** How many more times an operation that reads again (`readAgain`) runs after losing a race. */
+const READ_AGAIN_TRIES = 3;
+
 /**
  * Runs one operation for a customer or the public:
  *
@@ -480,8 +484,11 @@ export async function invokeOutside<O extends AnyOperation>(
   op: O,
   rawInput: unknown,
   ctx: OutsideInvocationContext | DeviceInvocationContext,
-  /** Priced again once after an automatic discount's last use was taken (ADR 0693). */
-  retried = false,
+  /**
+   * How many times it has run already and lost a race that is run again: priced again once after
+   * an automatic discount's last use was taken (ADR 0693), or an operation's own `readAgain`.
+   */
+  retried = 0,
 ): Promise<OperationOutput<O>> {
   const given = outsidePrincipal(ctx.principal);
   const now = (ctx.clock?.() ?? new Date()).toISOString();
@@ -539,8 +546,9 @@ export async function invokeOutside<O extends AnyOperation>(
     });
   }
   // Counted once the call is one this caller may make at all, and before any work is done for it.
-  // A tool's own calls are part of the one call that started the tool.
-  if (!ctx.tool) await checkOutsideRateLimit(ctx.rateLimit, principal, op.name);
+  // A tool's own calls are part of the one call that started the tool, and a run again after a race
+  // (`retried`) of the call that lost it.
+  if (!ctx.tool && !retried) await checkOutsideRateLimit(ctx.rateLimit, principal, op.name);
   // And on an operation open to the public (ADR 0940): per client address for floods (a
   // customer too; never an enrolled device, limited per device above and the desk origin per
   // address), and tightly per caller on what is costly or guessable. Inside a pack's tool only the
@@ -842,6 +850,10 @@ export async function invokeOutside<O extends AnyOperation>(
       writes.push(statement);
     });
   } catch (error) {
+    // Moved a moment before, seen while it was still reading: as at the commit below.
+    if (op.readAgain && retried < READ_AGAIN_TRIES && isMovedMeanwhile(error)) {
+      return invokeOutside(op, rawInput, ctx, retried + 1);
+    }
     return fail(error);
   }
 
@@ -927,7 +939,12 @@ export async function invokeOutside<O extends AnyOperation>(
       await ctx.db.batch(statements);
     } catch (error) {
       // An automatic discount's last use taken a moment before (ADR 0693): priced again once.
-      if (isDealTaken(error) && !retried) return invokeOutside(op, rawInput, ctx, true);
+      if (isDealTaken(error) && !retried) return invokeOutside(op, rawInput, ctx, 1);
+      // A record it moves was moved a moment before (ADR 1850): nothing was written, so it runs
+      // again on what is there now.
+      if (op.readAgain && retried < READ_AGAIN_TRIES && isMovedMeanwhile(error)) {
+        return invokeOutside(op, rawInput, ctx, retried + 1);
+      }
       // A race the database decided: the operation may read again and say what happened, as on
       // a staff call (stage 29: two first answers from one new address at once).
       if (op.explainFailure) {

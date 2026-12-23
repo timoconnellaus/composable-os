@@ -113,6 +113,11 @@ by staff, a later answer replaces the earlier one; from an address the host coul
 only fills one the person has not given. Answers are never fields on the person, so the pack stays
 general.
 
+**A no to marketing counts at once** (ADR 1370, as amended 2026-12-24), from the offers question or a
+"keep me updated" line, for everyone on file with the email or mobile typed, signed in or not. A yes
+counts only where the host knows who gave it: signed in, by a personal link, entered by staff, or
+from somebody new. Otherwise it is on the submission, for staff to ask about.
+
 **In the admin's menu** the pack names no section of its own (ADR 1000): its lists, Forms and
 Submissions, suggest the place `website`, which its settings are about too. Where they sit is the client's preset's (the gym's Website), each place a few tabs over the routes that exist; with no preset, the menu has one place per suggested key. Its settings and set-up lists are edited in Settings → Your business, under the same place.
 
@@ -153,7 +158,6 @@ low-rating notice, personal links (answered with `link`, or signed in with `link
 `submitLinked`), the receipt, the form page (`/f/<slug>` and `/form`, on the host's address and
 the business's site), the `forms-form` and `forms-native-form` blocks and the headless entry.
 
-Not in the code yet: sending a form by personal link by hand, a record of another pack (a
-lead) as a destination, deleting a person's submissions when they are erased (erase deletes their
+Not in the code yet: sending a form by personal link by hand, deleting a person's submissions when they are erased (erase deletes their
 personal links, and clears the Person and the answers it recognises, not free text) and
 retention, the builder and inbox screens and the dashboard, and file uploads.

@@ -3,6 +3,6 @@
   "product": "tradies",
   "wrong": "The CRM was left for a later version.",
   "lesson": "The CRM is in a product's first version, as ready-made boards each business can change however it likes.",
-  "status": "open",
-  "where": "Drawn in trade/crm (the Quotes board, Past customers, and boards a business can change). Waiting for the owner: are these three drawings agreed, so that the Tradies boards can be built?"
+  "status": "done",
+  "where": "Built on the shared boards (packs/pipelines): a quote's card and follow-ups, service reminders to customers who said yes, and website bookings (stage 104 step 18, #1107, #1108, #1110, #1113, #1116 and #1117). The mockups are in trade/crm."
 }

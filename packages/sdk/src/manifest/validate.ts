@@ -8,6 +8,7 @@ import { checkArchetypeMark } from "../archetypes/mark.ts";
 import { checkAutomation, laterObject } from "../automation-check.ts";
 import { checkObjectBehaviour } from "../behaviour.ts";
 import { checkObjectBillable } from "../billable.ts";
+import { checkObjectBrief } from "../brief.ts";
 import { checkObjectByHand } from "../by-hand.ts";
 import { checkObjectCalendarEntry } from "../calendar-entry.ts";
 import { checkObjectCapacity, checkObjectClaims } from "../capacity.ts";
@@ -36,6 +37,8 @@ import { checkRoleMine } from "../mine.ts";
 import { checkObjectOccupies } from "../occupies.ts";
 import { checkObjectParties } from "../parties.ts";
 import { declaredPath, mergeParts, partIssues } from "../parts.ts";
+import { checkObjectQuoted } from "../quoted.ts";
+import { checkRecordPage } from "../record-page.ts";
 import { checkObjectRecurring } from "../recurring.ts";
 import { checkRestrictedFields, isRestrictedField } from "../restricted-fields.ts";
 import { routineMailIssues } from "../routine-mail.ts";
@@ -507,6 +510,22 @@ function validateWhole(
           );
         }
       }
+      if (field.numbered) {
+        if (field.type !== "text" || !field.readOnly) {
+          contract(`${path}.numbered`, "Only a read-only text field is numbered by the host");
+        } else if (
+          field.default !== undefined ||
+          field.defaultSetting !== undefined ||
+          field.snapshotOf !== undefined ||
+          field.format !== undefined ||
+          field.restricted !== undefined
+        ) {
+          contract(
+            `${path}.numbered`,
+            "A numbered field takes no default, format, snapshotOf or restricted: the host fills it",
+          );
+        }
+      }
       if (field.internal && field.required) {
         contract(
           `${path}.internal`,
@@ -600,6 +619,7 @@ function validateWhole(
     checkObjectStaffed(m, name, object, contract);
     checkObjectWorkedOn(m, name, object, contract);
     checkObjectBillable(m, name, object, contract);
+    checkObjectQuoted(m, name, object, contract);
     checkObjectTeam(m, name, object, contract);
     checkObjectOccupies(m, name, object, contract);
     checkObjectLocated(m, name, object, contract);
@@ -637,6 +657,8 @@ function validateWhole(
       }
     }
     checkObjectByHand(m, name, object, contract);
+    checkObjectBrief(m, name, object, contract);
+    checkRecordPage(m, name, object, contract);
     for (const [fieldName, field] of Object.entries(object.fields)) {
       const fieldPath = `${path}.fields.${fieldName}`;
       if (field.default !== undefined) {
@@ -1369,6 +1391,10 @@ function validateWhole(
     for (const [fieldName, field] of Object.entries(fields)) {
       if (field.default !== undefined || field.defaultSetting !== undefined) {
         contract(`${path}.${fieldName}`, "Only fields of your own objects take a default");
+      }
+      if (field.numbered) {
+        // The host numbers a record as it is made, in its own table (ADR 1870).
+        contract(`${path}.${fieldName}`, "Only fields of your own objects can be numbered");
       }
       if (field.type === "slug") {
         // A slug is unique in its object's own table (ADR 0442): an object's address is its own.

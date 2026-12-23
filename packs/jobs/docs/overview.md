@@ -3,7 +3,7 @@ title: Jobs
 summary: Jobs and projects moving through pipelines of stages, with sites, visits booked with a crew who are never in two places at once, lines of what is quoted, added and used, variations, charge-out rates and a download of what is unbilled.
 stage: 39
 spec: docs/stages/39-jobs.md
-adrs: [0100, 0507, 0513, 0621, 0626, 0641, 0642, 0649, 0650, 0750, 0751, 0753, 0755, 0756, 0757, 0863, 1380, 1381, 1382, 1383]
+adrs: [0100, 0507, 0513, 0621, 0626, 0641, 0642, 0649, 0650, 0750, 0751, 0753, 0755, 0756, 0757, 0863, 1370, 1380, 1381, 1382, 1383, 1471, 1860]
 ---
 
 ## What it is for
@@ -24,7 +24,7 @@ roster as everyone's shifts.
 ## Concepts
 
 - **Job** (`jobs.job`): a piece of work for a customer (a Person), or an internal project: its
-  title, customer, organisation, site, pipeline and stage, how it is charged (**fixed price** or
+  number (`J-1001` and up, given by the host), title, customer, organisation, site, pipeline and stage, how it is charged (**fixed price** or
   **time and materials**), default rate, owner, description, **work done** (what was done, in the
   words the customer signs off) and lost reason. It keeps three facts
   the host sets: **accepted** (when, and whether by a quote or by the office on the customer's
@@ -77,6 +77,13 @@ roster as everyone's shifts.
   visits say so on the crew's day.
 - **Fixed price** (`jobs.price`): the price of a type of work charged at a fixed price, one for
   each visit type. A crew account does not read it.
+- **Service due** (`jobs.service`): work a customer had done that is due again. A type of work says
+  how many months after a job is paid the next one is due (**Due again after**), and a check each
+  morning notes the customers it has come round for, leaving out anyone with a newer job of that
+  type at that place, or a website booking nobody has read. One a customer a week, the longest due
+  first: the others wait their turn. A job's type is its own or that of a visit on it. It is **booked** once a
+  visit of the type is booked on a new job, or a newer job of the type is paid, and **not needed**
+  when the office says so or puts it in the Trash, and then no reminder is sent for it. A crew account does not read it.
 - **Trade**: what the business does (plumbing and gas, electrical, painting and the rest), chosen
   in the settings. Each trade has a word for its people and a list of the types of work a new
   business of that trade starts with (`packs/jobs/trades.ts`).
@@ -92,9 +99,19 @@ roster as everyone's shifts.
   off the sign-off and Invoiced an invoice ([stages](/reference/behaviours/#stages)). A person, the
   assistant, an MCP client or an import moving a job into one of them is refused, naming the
   missing fact, and nobody writes a fact on a form. The stages that wait on a fact are changed only
-  by an admin in person. Until quotes are built, the office records an acceptance with
+  by an admin in person. A customer accepting the job's quote accepts the job: the host sets the
+  fact and approves the lines quoted ([quoted](/reference/behaviours/#quoted)), and the job moves to
+  the next stage that needs it. Where the customer says yes another way, the office records it with
   `recordAcceptance`: a person's own act, recorded as the office's, approving exactly the estimate
   lines the customer accepted.
+- **A booking form on the website makes a job.** A form in the Forms pack can name a job as what it
+  makes. The customer is the person who sent it, found or made from their email; the job is named
+  after the form, comes from the website, and keeps the description and the address they typed
+  (**Address given**). Its history says "Booking request from the website", with what they answered
+  about marketing. Its site is the customer's own at that address, or a new one; where two of theirs fit, the office chooses. With no email
+  there is no customer and no job; the form's answers are kept either way. With Pipelines
+  installed, the job's page shows what the customer answered about offers, where and when. A no counts
+  at once even when they booked without signing in; a yes from a customer already on file does not.
 - **A crew follows its people's hours.** Booking a crew (`bookVisit`, `bookDays` with
   `crewTeamId`) puts on its people who work that day, by the hours the host keeps for each
   (`staffing.hours.list`): someone with usual hours and none that day is left off, and the answer
@@ -117,6 +134,14 @@ roster as everyone's shifts.
 - **A visit's moves are its tools'.** On the way, on site, done and missed are marked by someone on
   the visit or the office, a person's own act; cancelling is the office's. No record write moves a
   visit, and a booked visit goes to the Trash only by a person who may use those tools.
+- **The office moves a visit to a time that works.** The Schedule's Move sheet asks `moveTimes`
+  for a day: what else the crew has on, and only the times that work for all of them. A time
+  the office chooses itself is judged by the host (`check`): one that would put someone in two
+  places can't be used, and anything less (someone away or outside their hours, a short drive
+  between sites) is shown and moves only once "Move anyway" is ticked. A reason, when given, is
+  kept on the visit (`movedReason`). A visit booked for a whole day moves by its day and keeps
+  its hours; only someone away counts against it. A move clears the arrival window the
+  customer was told. The Schedule says what moved, with Undo (ADR 1780).
 - **A tradie moves their own visit.** Someone on a booked visit moves it from the phone
   (`moveMyVisit`), only to a time `moveTimes` offers within 21 days: everyone on it free, inside
   usual hours, nobody away, the travel gap clear. There is no moving anyway; that is the
@@ -184,6 +209,15 @@ roster as everyone's shifts.
 2. **Estimate and accept.** Someone with prices adds estimate lines with `addLine`; when the
    customer agrees, the office calls `recordAcceptance` with how they agreed and the lines they
    accepted, and the job may move to Accepted in the same call.
+   Or on the job's page: **Quote** shows the lines and the total, and Send quote, beside the job's
+   name, writes the quote and sends it as the person signed in. The customer's yes accepts the job,
+   and the button becomes Book a visit, which opens the Schedule on that job. After a quote is
+   declined, runs out or is withdrawn, the button is New quote, which writes a draft from the job's
+   prices to check and send. If the connection drops while a quote is sending, the page says whether
+   it went, and pressing again never sends it twice. Where the customer already has another quote for
+   the job, or the job has another draft, the page says so before a quote goes. With the Pipelines
+   pack installed, **Pipelines** says where the quote's card stands and opens it. The page's tabs
+   are Overview, Visits, Quote, Invoice and Photos.
 3. **Book the work.** `bookVisit` with the job, visit type, start (the end defaults to the type's
    usual length) and crew; `assignCrew` and `removeCrew` change the crew; `moveVisit` moves it all;
    `cancelVisit` cancels it. `moveTimes` gives the times on a day a visit can move to: its whole
@@ -201,7 +235,11 @@ roster as everyone's shifts.
    part chosen from the van is recorded on the job as it comes off the van (ADR 1810). A visit's
    Photos takes a picture or chooses some from the phone, sends each to the host and puts it on
    the visit with `addPhoto` (`removePhoto` takes back one's own); the crew reads when a photo was
-   taken and by whom, and the office sees the picture (ADR 0834, amended 2026-12-23). On the phone (`jobs-native-my-day`) the day lists the
+   taken and by whom, and the office sees the picture (ADR 0834, amended 2026-12-23): the job's
+   page has a Photos tab (`jobPhotos`, the `jobs-job` block's `JobPhotos`) with the photos under
+   each visit's day and who took them; one opens with when it was taken, by whom and on which
+   visit, a Download button, and Previous and Next between the job's photos (the arrow keys on a
+   computer, a swipe on a phone). On the phone (`jobs-native-my-day`) the day lists the
    visits; a visit has one main button, Start driving, then Start visit, then Finish visit, which
    asks what was done. Once on the way, a map button opens directions to the site's street
    address (no unit; a lot has none); a site's Getting in note says how to find it. Finish visit
@@ -231,7 +269,7 @@ crew places, lines and variations are made by the tools; the default pipeline se
 trade settings; the price list's fields on a visit type and the fixed price record; a work order's number and spending limit
 beside its job; crews and
 their members, and a job booked for whole days (one visit a day, one bar); and the
-tools `enquire`, `jobSummary`, `recordAcceptance`, `bookVisit`, `bookDays`, `visitsToArrange`, `moveTimes`, `moveVisit`, `moveMyVisit`,
+tools `enquire`, `jobSummary`, `jobPhotos`, `recordAcceptance`, `bookVisit`, `bookDays`, `visitsToArrange`, `moveTimes`, `moveVisit`, `moveMyVisit`,
 `cancelVisit`, `assignCrew`, `removeCrew`, `myVisits`, `myJob`, `markOnTheWay`, `markOnSite`,
 `markDone`, `markMissed`, `addMaterial`, `removeMaterial`, `addPhoto`, `removePhoto`, `addLine`, `editLine`, `approveLine`, `voidLine`,
 `proposeVariation`, `approveVariation`, `declineVariation`, `withdrawVariation`, `writeWorkDone`,
@@ -243,8 +281,12 @@ approved time into a draft labour line for each person at their rate, each entry
 record points, their hold and copy, and the phone page on the desk address; its lines billable
 by stage 35's invoices; and the office's Work orders screen (stage 96): the open jobs by stage.
 
+Work that is due again: the automations `servicesDue` (each morning), `serviceBooked` (a visit
+booked) and `serviceDeleted` (one put in the Trash is kept as not needed), the journey signals `serviceDue` and `serviceBooked` a board's moves can count, and the
+**Type of service** detail a follow-up's text can hold.
+
 Not in the code yet: Start and Finish on the phone, a job's time on a screen; the customer's
 private link and approving or signing off in My account; access notes; notices to the customer
-and staff; photos and files; the office's other screens (a work order, properties, agencies, job
-reports, invoices, Jobs settings: generated and waiting on their wiring), the crew and My account
-screens; and quotes made from a job.
+and staff; files other than photos; the office's other screens (a work order, properties, agencies, job
+reports, invoices, Jobs settings: generated and waiting on their wiring), and the crew and My
+account screens.

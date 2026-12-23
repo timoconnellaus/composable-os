@@ -393,6 +393,8 @@ const STOCK_KINDS: Record<string, string> = {
   counted: "Counted",
   adjusted: "Correction",
   used: "Used",
+  moved_out: "Moved to another place",
+  moved_in: "Moved from another place",
 };
 
 /** The record a stock movement is about (its `object` and `record`), if the entry is one. */

@@ -150,3 +150,7 @@ declares bindings for its own objects, as a pack does, and they pass the same ch
 - **Bindings in the product.** A pack knows its object, its tools and its states; a product knows
   its words. A binding in each product would be written once per product and drift.
 - **No owner review of bindings.** He agreed a lighter review, not none.
+
+**Amended 2026-12-23** ([ADR 1830](1830-figcraft-is-retired-and-every-view-is-hand-owned.md)):
+FigCraft is retired. Where the note of 2026-12-08 says a frame, a binding and a hand-written block are
+agreed as a mock-up drawn from the shared parts (ADR 1770).

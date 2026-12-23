@@ -42,6 +42,7 @@ import { eventStatement } from "./events.ts";
 import { billToPrinted, businessDays, issueInvoice } from "./issue.ts";
 import { quoteTokenOpens } from "./links.ts";
 import { numberStatements } from "./numbering.ts";
+import { acceptOnRecord } from "./quoted.ts";
 import { loadInvoiceSettings } from "./settings.ts";
 import { depositShares, mulDivHalfUp, type RateTotal } from "./tax.ts";
 
@@ -393,6 +394,8 @@ export async function acceptQuote(
     before: { state: quote.state },
     after: { state: "accepted", acceptanceId: planned.id, personId: quote.person_id },
   });
+  // What the quote is about (a job): accepted, and the lines the quote carried approved.
+  await acceptOnRecord(ctx, quote, lines);
   const deposit = depositOf(quote);
   const depositInvoiceId = deposit > 0 ? await issueDepositInvoice(ctx, quote, deposit) : null;
   ctx.write(

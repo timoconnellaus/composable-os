@@ -12,7 +12,9 @@ import {
 } from "@composable-os/sdk";
 import { createTestHost, ExtensionToolError } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
+import { addMonths, DUE_SQL, isSiteTyped } from "../automations.ts";
 import extension from "../index.ts";
+import { SERVICE } from "../tools.ts";
 
 const JOB = "jobs.job";
 const SITE = "jobs.site";
@@ -534,6 +536,59 @@ describe("jobSummary", () => {
     });
     expect(JSON.stringify(out)).not.toContain("unitPrice");
   });
+
+  it("finds the visits still to come on a job with more than it lists", async () => {
+    const DAY = 86_400_000;
+    const at = (days: number, hours = 0) =>
+      new Date(Date.now() + days * DAY + hours * 3_600_000).toISOString();
+    const visit = (id: string, days: number, state: string) => ({
+      id,
+      job: "job_1",
+      state,
+      starts: at(days),
+      ends: at(days, 1),
+    });
+    const { host } = hostWith({
+      ...base(),
+      [VISIT]: [
+        ...Array.from({ length: 70 }, (_, i) => visit(`old_${i + 1}`, -(i + 1), "done")),
+        visit("off", 1, "cancelled"),
+        visit("next", 2, "booked"),
+        visit("later", 9, "booked"),
+      ],
+    });
+    const out = await host.runTool<{ visits: { id: string }[]; moreVisits: boolean }>(
+      "jobSummary",
+      { jobId: "job_1" },
+    );
+    const ids = out.visits.map((v) => v.id);
+    expect(ids).toHaveLength(50);
+    expect(ids.slice(-3)).toEqual(["old_1", "next", "later"]);
+    expect(ids[0]).toBe("old_48");
+    expect(out.moreVisits).toBe(true);
+  });
+
+  it("keeps the visit its crew is on now, however many are still to come", async () => {
+    const at = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+    const visit = (id: string, from: number, state: string) => ({
+      id,
+      job: "job_1",
+      state,
+      starts: at(from),
+      ends: at(from + 1),
+    });
+    const { host } = hostWith({
+      ...base(),
+      [VISIT]: [
+        visit("left", -72, "on_site"),
+        visit("now", -3, "on_site"),
+        ...Array.from({ length: 60 }, (_, i) => visit(`next_${i + 1}`, 24 * (i + 1), "booked")),
+      ],
+    });
+    const out = await host.runTool<{ visits: { id: string }[] }>("jobSummary", { jobId: "job_1" });
+    expect(out.visits).toHaveLength(50);
+    expect(out.visits.slice(0, 2).map((v) => v.id)).toEqual(["now", "next_1"]);
+  });
 });
 
 describe("recordAcceptance", () => {
@@ -814,6 +869,63 @@ describe("photos on a visit", () => {
     expect(Date.parse(String(rowOf(host, PHOTO, odd.photoId).takenAt))).toBeLessThanOrEqual(
       Date.now(),
     );
+  });
+
+  it("jobPhotos gives the office the job's photos, newest first, with each picture and its visit", async () => {
+    const { host } = hostWith(
+      {
+        ...rows(),
+        [VISIT]: [
+          {
+            id: "vis_1",
+            job: "job_1",
+            state: "on_site",
+            starts: "2031-06-03T07:30:00.000Z",
+            ends: "2031-06-03T08:30:00.000Z",
+            zone: "UTC",
+          },
+        ],
+      },
+      undefined,
+      { "settings.timezone": () => ({ timezone: "Australia/Sydney" }) },
+    );
+    const hourAgo = new Date(Date.now() - 3_600_000).toISOString();
+    const first = host.upload({ by: "usr_crew" });
+    const second = host.upload({ by: "usr_crew" });
+    const third = host.upload({ by: "usr_crew" });
+    const add = (fileId: string, takenAt?: string) =>
+      host.runTool<{ photoId: string }>(
+        "addPhoto",
+        { visitId: "vis_1", fileId, ...(takenAt ? { takenAt } : {}) },
+        { caller: CREW },
+      );
+    // The later one is added first: the order is when each was taken, not when it arrived.
+    const late = await add(second);
+    const early = await add(first, hourAgo);
+    const gone = await add(third);
+    await host.runTool("removePhoto", { photoId: gone.photoId }, { caller: CREW });
+    const answer = await host.runTool<{
+      title: string | null;
+      photos: {
+        id: string;
+        picture: string | null;
+        sent: boolean;
+        takenByName: string | null;
+        visit: { id: string; starts: string | null; ends: string | null } | null;
+      }[];
+      more: boolean;
+    }>("jobPhotos", { jobId: "job_1" });
+    expect(answer.more).toBe(false);
+    expect(answer.photos).toMatchObject([
+      { id: late.photoId, picture: second, sent: true, takenByName: "Ari Crew" },
+      { id: early.photoId, picture: first, sent: false },
+    ]);
+    expect(answer.photos[0]?.visit).toEqual({
+      id: "vis_1",
+      starts: "2031-06-03T07:30:00.000Z",
+      ends: "2031-06-03T08:30:00.000Z",
+      zone: "UTC",
+    });
   });
 
   it("addPhoto refuses a picture someone else uploaded", async () => {
@@ -1274,5 +1386,242 @@ describe("the street address a maps app is given", () => {
     expect(streetLine("Shop 2B, 10 Sample Road")).toBe("10 Sample Road");
     expect(streetLine("Lot 14, Wattle Rise estate")).toBeNull();
     expect(streetLine(null)).toBeNull();
+  });
+});
+
+describe("work that is due again (test host)", () => {
+  const typed = (): Rows => ({
+    [VISIT_TYPE]: [
+      { id: "vt_1", name: "Electrical" },
+      { id: "vt_2", name: "Hot water service", dueAgainMonths: 12 },
+    ],
+  });
+
+  it("adds whole months, on the last day of a short one", () => {
+    expect(addMonths("2026-01-31T03:00:00.000Z", 1)).toBe("2026-02-28T03:00:00.000Z");
+    expect(addMonths("2028-02-29T00:00:00.000Z", 12)).toBe("2029-02-28T00:00:00.000Z");
+    expect(addMonths("2026-12-24T00:00:00.000Z", -12)).toBe("2025-12-24T00:00:00.000Z");
+    expect(addMonths("2026-11-30T00:00:00.000Z", 3)).toBe("2027-02-28T00:00:00.000Z");
+  });
+
+  it("notes a service for each paid job that came due, asking only about types with months", async () => {
+    const { host, calls } = hostWith(typed(), ({ sql }) => ({
+      rows:
+        sql === DUE_SQL
+          ? [{ id: "job_9", customer: "per_1", closed_at: "2025-12-20T02:00:00.000Z" }]
+          : [],
+    }));
+    const run = await host.runAutomation("servicesDue", {});
+    expect(run.error).toBeNull();
+    expect(run.undeclared).toEqual([]);
+    expect(run.value).toEqual({ due: 1, booked: 0, skipped: 0 });
+    expect(calls.filter((c) => c.sql === DUE_SQL).map((c) => (c.params as string[])[0])).toEqual([
+      "vt_2",
+    ]);
+    expect(rowsOf(host, SERVICE)).toEqual([
+      expect.objectContaining({
+        title: "Hot water service due",
+        customer: "per_1",
+        workType: "vt_2",
+        job: "job_9",
+        dueOn: "2026-12-20",
+      }),
+    ]);
+  });
+
+  it("a visit booked marks that customer's services booked, and one marked already is no fault", async () => {
+    const due = { [SERVICE]: [{ id: "srv_1", state: "due", customer: "per_1" }] };
+    const seed: Rows = {
+      [JOB]: [{ id: "job_2", title: "Service", customer: "per_1" }],
+      [VISIT]: [{ id: "vis_1", job: "job_2" }],
+      ...due,
+    };
+    const { host, calls } = hostWith(seed, () => ({ rows: [{ id: "srv_1", next_job: "job_2" }] }));
+    const event = { record: { object: VISIT, id: "vis_1" } };
+    const run = await host.runAutomation("serviceBooked", event);
+    expect(run.error).toBeNull();
+    expect(run.undeclared).toEqual([]);
+    expect(run.value).toEqual({ booked: 1 });
+    expect(calls[0]?.params).toEqual(["per_1"]);
+    expect(rowOf(host, SERVICE, "srv_1")).toMatchObject({ state: "booked", nextJob: "job_2" });
+
+    const raced = hostWith(seed, () => ({ rows: [{ id: "srv_1", next_job: "job_2" }] }), {
+      "record.update": () => {
+        throw new ExtensionToolError("conflict", "Moved meanwhile", {});
+      },
+    });
+    const again = await raced.host.runAutomation("serviceBooked", event);
+    expect(again.error).toBeNull();
+    expect(again.value).toEqual({ booked: 0 });
+  });
+
+  it("keeps a deleted service as not needed, and leaves a booked one booked", async () => {
+    const kept = async (state: string) => {
+      const restored: unknown[] = [];
+      const { host } = hostWith({ [SERVICE]: [{ id: "srv_1", state }] }, undefined, {
+        "record.restore": (input) => restored.push(input),
+        ...(state === "due"
+          ? {}
+          : {
+              "record.update": () => {
+                throw new ExtensionToolError("conflict", "Moved meanwhile", {});
+              },
+            }),
+      });
+      const run = await host.runAutomation("serviceDeleted", {
+        record: { object: SERVICE, id: "srv_1" },
+      });
+      expect(run.error).toBeNull();
+      expect(run.undeclared).toEqual([]);
+      expect(restored).toEqual([{ object: SERVICE, id: "srv_1" }]);
+      return rowOf(host, SERVICE, "srv_1").state;
+    };
+    expect(await kept("due")).toBe("notNeeded");
+    expect(await kept("booked")).toBe("booked");
+  });
+
+  it("a service says what is due in its own words, and nobody writes them by hand", () => {
+    const { journeySignals, messageBlanks, objects } = hostWith().host.manifest;
+    expect(journeySignals?.serviceDue).toMatchObject({ object: "service", says: "title" });
+    expect(messageBlanks?.service?.blanks.type?.field).toBe("workType.name");
+    for (const field of ["title", "customer", "workType", "job", "dueOn"]) {
+      expect(objects.service?.fields[field]?.readOnly, field).toBe(true);
+    }
+  });
+});
+
+describe("a booking from the website", () => {
+  const booked = (sites: Rows[string] = [], job: Record<string, unknown> = {}): Rows => ({
+    [JOB]: [
+      {
+        id: "job_1",
+        title: "Book a plumber",
+        customer: "per_1",
+        source: "website",
+        addressGiven: " 4 Sample Rd, Newtown ",
+        ...job,
+      },
+    ],
+    [SITE]: sites,
+  });
+  const made = async (seed: Rows) => {
+    const { host } = hostWith(seed);
+    const run = await host.runAutomation("bookingSite", {
+      record: { object: JOB, id: "job_1" },
+    });
+    expect(run.error).toBeNull();
+    expect(run.undeclared).toEqual([]);
+    return { host, value: run.value };
+  };
+
+  it("makes the job's site from the address typed", async () => {
+    const { host, value } = await made(booked());
+    expect(value).toEqual({ made: true });
+    const [site] = rowsOf(host, SITE) as Record<string, unknown>[];
+    expect(site).toMatchObject({ line1: "4 Sample Rd, Newtown", customer: "per_1" });
+    expect(rowOf(host, JOB, "job_1").site).toBe(site?.id);
+  });
+
+  it("uses the site this customer already has there, and nobody else's", async () => {
+    const own = { id: "site_1", name: "Home", line1: "4 sample rd, newtown", customer: "per_1" };
+    const known = await made(booked([own]));
+    expect(known.value).toEqual({ made: false });
+    expect(rowOf(known.host, JOB, "job_1").site).toBe("site_1");
+    const other = await made(booked([{ ...own, customer: "per_2" }]));
+    expect(other.value).toEqual({ made: true });
+    expect(rowOf(other.host, JOB, "job_1").site).not.toBe("site_1");
+  });
+
+  it("knows a site the office made, its address in its parts, however the street is written", async () => {
+    const office = {
+      id: "site_1",
+      name: "Rental",
+      line1: "4 Sample Road",
+      suburb: "Newtown",
+      region: "NSW",
+      postcode: "2042",
+      customer: "per_1",
+    };
+    for (const addressGiven of [
+      "4 Sample Rd, Newtown",
+      "4 sample road newtown NSW 2042",
+      "4 Sample Rd",
+      "rental",
+    ]) {
+      const { host, value } = await made(booked([office], { addressGiven }));
+      expect(value, addressGiven).toEqual({ made: false });
+      expect(rowOf(host, JOB, "job_1").site, addressGiven).toBe("site_1");
+    }
+    // Another number, another suburb, or a flat at that address is another place.
+    for (const addressGiven of [
+      "14 Sample Rd, Newtown",
+      "4 Sample Rd, Enmore",
+      "2/4 Sample Rd, Newtown",
+    ]) {
+      const { host, value } = await made(booked([office], { addressGiven }));
+      expect(value, addressGiven).toEqual({ made: true });
+      expect(rowOf(host, JOB, "job_1").site, addressGiven).not.toBe("site_1");
+    }
+    const flat = await made(booked([{ ...office, line2: "Unit 2" }]));
+    expect(flat.value).toEqual({ made: true });
+  });
+
+  it("chooses no site where two of the customer's fit, and the one whose suburb was typed", async () => {
+    const two = [
+      { id: "site_1", name: "A", line1: "4 Sample Rd", suburb: "Newtown", customer: "per_1" },
+      { id: "site_2", name: "B", line1: "4 Sample Rd", suburb: "Enmore", customer: "per_1" },
+    ];
+    const unclear = await made(booked(two, { addressGiven: "4 Sample Rd" }));
+    expect(rowOf(unclear.host, JOB, "job_1").site ?? null).toBeNull();
+    expect(rowsOf(unclear.host, SITE)).toHaveLength(2);
+    const clear = await made(booked(two, { addressGiven: "4 Sample Rd, Enmore" }));
+    expect(rowOf(clear.host, JOB, "job_1").site).toBe("site_2");
+  });
+
+  it("leaves a site the office chose, and a booking with no address", async () => {
+    const chosen = await made(booked([], { site: "site_9" }));
+    expect(rowOf(chosen.host, JOB, "job_1").site).toBe("site_9");
+    const none = await made(booked([], { addressGiven: null }));
+    expect(rowsOf(none.host, SITE)).toEqual([]);
+  });
+});
+
+describe("which site a typed address is", () => {
+  const house = {
+    name: "4 Sample Rd",
+    line1: "4 Sample Rd",
+    line2: null,
+    suburb: "North Sydney",
+    region: "NSW",
+    postcode: "2060",
+    country: "AU",
+  };
+  const flat = { ...house, line2: "Unit 2" };
+
+  it.each(["4 Sample Rd", "4 sample road, North Sydney", "4 Sample Rd - North Sydney NSW 2060"])(
+    "is the house for %s",
+    (typed) => expect(isSiteTyped(typed, house)).toBe(true),
+  );
+
+  it.each(["4 Sample Rd, Sydney", "14 Sample Rd", "4 Sample Rd, Unit 2", "Sample Rd", "???"])(
+    "is not the house for %s",
+    (typed) => expect(isSiteTyped(typed, house)).toBe(false),
+  );
+
+  it("is a flat only where the flat was typed, though its site is named by its street line", () => {
+    expect(isSiteTyped("4 Sample Rd", flat)).toBe(false);
+    expect(isSiteTyped("4 Sample Rd, Unit 2, North Sydney", flat)).toBe(true);
+    expect(isSiteTyped("Unit 2, 4 Sample Rd", flat)).toBe(true);
+    expect(isSiteTyped("Unit 3, 4 Sample Rd", flat)).toBe(false);
+    expect(isSiteTyped("beach house", { ...flat, name: "Beach House" })).toBe(true);
+  });
+
+  it("does not take a site's name for its address where the two are different places", () => {
+    expect(isSiteTyped("12 Sample Rd", { ...house, name: "12 Sample Rd" })).toBe(false);
+    expect(isSiteTyped("Shop 3", { ...house, name: "Shop 3" })).toBe(true);
+  });
+
+  it("finds what an earlier try made, even from words with nothing to compare", () => {
+    expect(isSiteTyped("???", { name: "???", line1: "???" })).toBe(true);
   });
 });

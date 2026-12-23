@@ -1083,7 +1083,8 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   sent by the minute's step. A shipped pack declares the blanks a text about one of its records
   may hold (`messageBlanks`, ADR 1471): `text.send` takes the record (`about`), reads it as the
   caller, fills each blank and refuses a text with a blank it cannot fill; `text.blanks` lists
-  them for the writer. Admins and members hold both permissions; no other role can be given
+  them for the writer. The host's own details are the names and `{booking link}`, the site and
+  booking page of the routine email settings (ADR 1870). Admins and members hold both permissions; no other role can be given
   them and no AI caller has them. Screens draw a text only with the shared `Conversation`
   and write one only in the shared `MessageWriter` (`packages/ui`), joined to the host by the
   `web-conversation` block: the Inbox's Texts tab lists the people the business has texts with
@@ -1689,6 +1690,10 @@ How stage 4a built it:
   `apps/app/src/components/record/record-tabs.tsx`): the page gives core's sections by id, a
   pack's list or record screen is drawn there, a tab's URL value is its key, and a link from
   before named tabs (`?tab=timeline`, `?tab=x:<ext>.<name>`) opens the tab that holds it.
+  A pack's object may lay its own page out (`recordPage`,
+  [ADR 1880](adr/1880-a-pack-lays-out-its-own-record-page.md)): the order of its tabs, where the
+  host's fields, timeline and changes go, the field beside its name and the screen its link back
+  opens. A product's menu still orders and labels the tabs first.
 - **Describe a widget** ([ADR 0059](adr/0059-describe-a-widget.md)): `widget.describe` asks the
   `build` role for a widget, validates
   and previews it; without AI it says so.
@@ -2875,7 +2880,8 @@ hours ("try later", admins told once), checks the answers against the version, k
 one mailbox to one form in 24 hours as spam, and then writes in one batch, as the host's change:
 the submitter's Person by the shared address matcher (`personForAddress`, also `resolveBuyer`'s;
 certainty `account`, `staff` or `address`; only empty fields filled), the submission, a destination
-record and the notice to staff. Only the door creates a submission, and its form, version, answers,
+record (named after the form where nothing names it; a job is the first, `jobs.job`,
+[ADR 1860](adr/1860-a-booking-form-makes-a-job.md)) and the notice to staff. Only the door creates a submission, and its form, version, answers,
 certainty, via and rating are the host's alone on every path; who may answer, anonymity and the
 destination are read from the published version, as the questions are. An anonymous form keeps no Person, and the call forgets the
 customer (`ctx.anonymise`): no account or session in its audit row, marks or events. No client
@@ -3827,7 +3833,8 @@ started with nothing on hand.
 When the record enters `when` (a state nothing leaves), the transition engine (`records/lifecycle.ts`)
 writes a movement of its `quantity` on the record `on` points to, in the move's batch, for every
 actor: a receipt `received` adds (`received`, with its unit cost), a write-off removes
-(`written_off` or `used`), a count line sets on hand to the number counted (`counted`, the
+(`written_off` or `used`), a transfer between places removes where it leaves and adds where it
+arrives (`moved_out`, `moved_in`, ADR 1890), a count line sets on hand to the number counted (`counted`, the
 difference from on hand worked out as the batch commits). With `through`, the state is another
 record's (a count's `applied`) and all its live lines move at once. Three statements whatever the
 number of lines (up to 500), the lines as one JSON parameter; too few on hand, or a count below what
@@ -4159,6 +4166,14 @@ a void, or a credit note crediting a line in full, releases them (unbilled again
 `invoicedAt` once no live invoice holds any (`withdraws`, ADR 0750 amended), telling the office. A
 move hook refuses taking a claimed record out of its claimable state (`on_invoice`).
 
+**Quoted records** (stage 104 step 18, [ADR 1850](adr/1850-a-customer-accepting-a-quote-accepts-the-record-it-is-about.md),
+`packages/core/src/invoices/quoted.ts`, SDK `quoted.ts`). An object declaring `quoted` (a job) is
+accepted by its customer accepting a quote about it. In the acceptance's own batch the host sets
+the record's accepted fact and moves the lines the quote carried (matched by words, quantity and
+price) from draft to the state `billable` may invoice. A record already accepted another way is
+left alone, and the acceptance is never refused for it. Jobs' automation `quoteAccepted` then moves
+the job to the next stage that needs it accepted.
+
 **Accounting sync** (stage 61, [spec](stages/61-accounting-sync.md)) sends the host's own money
 to the books a human admin connected, through the accounting contract (ADR 0880); core owns it
 (`packages/core/src/accounting/`), not a pack, and never names a system. Step 2 built its records
@@ -4276,7 +4291,7 @@ for its contract files, its roles file (which lists each pack's parts with `need
 
 **Screens in the admin** (stage 47, [ADR 0660](adr/0660-pack-screens-in-the-admin.md)): a shipped
 pack declares its staff screens (`screens` in its manifest: label, web block and export, the
-`place` it suggests, `onToday` when it is a part of Today's page (ADR 1410), the tools in `opens` that gate it, and `record` for a tab on a record page);
+`place` it suggests, `onToday` when it is a part of Today's page (ADR 1410), the tools in `opens` that gate it, and `record` for a section of a record page's tab, or its header, ADR 1880);
 a runtime extension declaring any is refused. `apps/app/screens-plugin.ts` reads every pack's declaration at build
 time and emits `virtual:cos-screens`, one lazy chunk per screen (a missing block or export fails
 the build; the server's build holds none), so the admin's source names no pack. The core read
@@ -4461,7 +4476,7 @@ client's copy of its block exports what the release declares, says which copy is
 | Shop | `sellable.goods` (sold where its item says) with `stock` and a reorder level told to `shop:stock`, `sellable.delivery` with seeded options and a shipment `grants`, `publishable` items, `public` with a list of conditions and `via` alone, a buyer's `customer` read of their shipments, prices a person approves, supplier fields on Organisation, a pack role (`shop.stockroom`), grantable permissions | stage 37: step 5 built (items, variants, delivery options, shipments, supplier fields, the stockroom role, the country setting, views, the Shop dashboard, the stock and shipment tools, [ADR 0689](adr/0689-the-shop-pack-and-public-reads-through-a-public-record.md)); purchase orders, receipts, counts and write-offs, recorded returns and routine mail, blocks and screens, and the import to come |
 | Equipment | `unique` (an item's tag), `states` whose moves only the pack's tools make (out of service by `takeOut` and `reportFault`, `personApproves`; back by `putBack`, `humanOnly`; retired by `retire`; a fault's triage), grantable and restricted permissions (`equipment:report`, `equipment:manage`) | stage 59: step 1 built (the interval rule in `recurring`, [ADR 0860](adr/0860-the-interval-rule-in-recurring.md)); step 3 built (items, faults, the tag, out of service and back, the staff tools, [ADR 0862](adr/0862-the-equipment-pack.md)); step 5 built (the member's report, the listed items members read, My reports, the notice of a member's report); overseers, service plans, maintenance and inspections, the other automations, the dashboard and the blocks to come |
 | Stock (`stockkeeping`) | `stock` kept in several places (`stock: { places }`, a part at each stock place), `stockMoves` with `set`, `through` and `place` (a count line sets its stocktake's place when the stocktake is finished), `unique` over states (one stocktake not finished for a place), `states` moved only by `personApproves` tools, a pack role (`stockkeeping.stockroom`), tools open to every staff account that answer only for a place the caller holds (`anyStaff`), the host read `stock.levels` |
-| Jobs | `stages` with host facts (ADR 0750), `staffed` with `timesFrom` (ADR 0751), `billable` lines (ADR 0757), `states` whose moves only the pack's tools or the host make (visits, crew places, lines, variations) with `follows`, `checklists`, `unique`, read-only fields only the tools write, a pack role with `mine` (`jobs.crew`, ADR 0755), restricted and grantable `jobs:prices`, a read tool audited on every call | stage 39: steps 1 to 3 built (host facts, times that follow, the mine reach); step 5 built (the pack's spine, [ADR 0756](adr/0756-the-jobs-pack.md)); step 8 built (`billable`, [ADR 0757](adr/0757-billable-lines-taken-once-released-on-void.md)); time, the acceptance of a record, the customer's link and screens to come |
+| Jobs | `stages` with host facts (ADR 0750), `staffed` with `timesFrom` (ADR 0751), `billable` lines (ADR 0757), `quoted` (ADR 1850), `states` whose moves only the pack's tools or the host make (visits, crew places, lines, variations) with `follows`, `checklists`, `unique`, read-only fields only the tools write, a pack role with `mine` (`jobs.crew`, ADR 0755), restricted and grantable `jobs:prices`, a read tool audited on every call | stage 39: steps 1 to 3 built (host facts, times that follow, the mine reach); step 5 built (the pack's spine, [ADR 0756](adr/0756-the-jobs-pack.md)); step 8 built (`billable`, [ADR 0757](adr/0757-billable-lines-taken-once-released-on-void.md)); time, the acceptance of a record, the customer's link and screens to come |
 | Memberships | `allowance` (holders, paying for Bookings' classes and, when they say they pay for sessions, its appointments by service: stage 49, [ADR 0764](adr/0764-appointments-in-the-bookings-pack.md)), recurring billing with `recurring.grants` and `recurring.pause`, `sellable.onePerPerson`, `humanOnly` tools, `requires: ["bookings"]` | stage 32b: steps 5 to 7 built (the behaviour, the pack, plan changes and pauses, the dashboard, views and blocks); the import (step 8) to come |
 
 ### Client repos

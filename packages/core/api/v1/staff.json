@@ -49266,6 +49266,13 @@
                     "null"
                   ]
                 },
+                "from": {
+                  "description": "For one stopped by their no to offers: where that no came from, in words",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "settledAt": {
                   "type": [
                     "string",
@@ -49289,6 +49296,7 @@
                 "held",
                 "reason",
                 "why",
+                "from",
                 "settledAt"
               ],
               "additionalProperties": false
@@ -49413,7 +49421,7 @@
     },
     {
       "name": "followUp.plan.save",
-      "description": "Saves the follow-ups of one step as a whole: at most eight, each a text or a task, due at once or 1 or 2 hours, 1, 2, 3 or 5 days or a week after a card arrives. A text's words may hold {first name}, {business name} and {my first name}; the host adds the business's name first and the stop line last, and it must fit two texts. Cards already on the step keep what was lined up for them. `marketing` (true unless a person says otherwise): every text after the one that answers the enquiry is an offer and needs the person's yes to offers by text; false says the step's texts are about the person's own enquiry, quote or job, which need no yes (a STOP still stops them). Admins only, and only a person: these words go out with nobody pressing Send, and which texts are marketing is a legal matter.",
+      "description": "Saves the follow-ups of one step as a whole: at most eight, each a text or a task, due at once or 1 or 2 hours, 1, 2, 3 or 5 days or a week after a card arrives. A text's words may hold {first name}, {business name}, {my first name} and {booking link}, and the blanks a pack declares for the record that moves cards here (`journey.signals` lists them); the host adds the business's name first and the stop line last, and it must fit two texts. Cards already on the step keep what was lined up for them. `marketing` (true unless a person says otherwise): every text after the one that answers the enquiry is an offer and needs the person's yes to offers by text; false says the step's texts are about the person's own enquiry, quote or job, which need no yes (a STOP still stops them). Admins only, and only a person: these words go out with nobody pressing Send, and which texts are marketing is a legal matter.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -49917,6 +49925,31 @@
             ]
           },
           "record": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "maxLength": 81
+                  },
+                  "id": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subject": {
+            "description": "The person's record the words are about (a service come due): the blanks its pack declares are filled from it when a follow-up is due",
             "anyOf": [
               {
                 "type": "object",
@@ -63058,13 +63091,44 @@
                 "pack": {
                   "type": "string",
                   "description": "The pack's name, or the platform's records it is about"
+                },
+                "startsOver": {
+                  "type": "boolean",
+                  "description": "Each record that makes it is a matter of its own: a card already on the step that waits for it starts that step again"
+                },
+                "sameRecord": {
+                  "type": "boolean",
+                  "description": "It is only about its own record: a card another record of the same object brought is not moved by it"
+                },
+                "blanks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "group": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "group"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "What a message about its record may hold besides the host's own details, written {like this} (ADR 1471), each with the heading it is offered under"
                 }
               },
               "required": [
                 "id",
                 "label",
                 "description",
-                "pack"
+                "pack",
+                "startsOver",
+                "sameRecord",
+                "blanks"
               ],
               "additionalProperties": false
             }
@@ -94553,7 +94617,7 @@
     },
     {
       "name": "record.brief",
-      "description": "What to say about records in a line or two: each one's title and where it stands (its state or stage), for a quote or an invoice its total with tax and its dates, and the title and standing of the record that a quote or an invoice is about (a job). A record that is gone, or that the caller may not read, is left out. Read-only.",
+      "description": "What to say about records in a line or two: each one's title and where it stands (its state or stage), its number and its next appointment when it has them, for a quote or an invoice its total with tax and its dates, and the same of the record it is about (the job a quote is for, the last job of work that is due), with what was paid for that one. A record that is gone, or that the caller may not read, is left out. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -94630,6 +94694,49 @@
                       "required": [
                         "value",
                         "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "next": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        },
+                        "startsAt": {
+                          "type": "string"
+                        },
+                        "zone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "who": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "startsAt",
+                        "zone",
+                        "who"
                       ],
                       "additionalProperties": false
                     },
@@ -94722,6 +94829,85 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "number": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "next": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "label": {
+                                  "type": "string"
+                                },
+                                "startsAt": {
+                                  "type": "string"
+                                },
+                                "zone": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "who": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "label",
+                                "startsAt",
+                                "zone",
+                                "who"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "as": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "paid": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "total": {
+                                  "type": "number"
+                                },
+                                "currency": {
+                                  "type": "string"
+                                },
+                                "at": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "total",
+                                "currency",
+                                "at"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -94729,7 +94915,11 @@
                         "id",
                         "label",
                         "title",
-                        "state"
+                        "state",
+                        "number",
+                        "next",
+                        "as",
+                        "paid"
                       ],
                       "additionalProperties": false
                     },
@@ -94745,6 +94935,8 @@
                 "label",
                 "title",
                 "state",
+                "number",
+                "next",
                 "total",
                 "currency",
                 "tax",
@@ -102012,6 +102204,13 @@
               "null"
             ]
           },
+          "bookingPage": {
+            "description": "The page on that site where a customer books, as a path: {booking link} in a text",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "replyTo": {
             "description": "The business's own reply address: routine email's Reply-To; none, no Reply-To",
             "type": [
@@ -102107,6 +102306,7 @@
           "retentionMonths",
           "receiptDailyCap",
           "siteOrigin",
+          "bookingPage",
           "replyTo",
           "textOnlyWithoutApp",
           "quietHours",
@@ -102348,7 +102548,7 @@
     },
     {
       "name": "routineMail.settings.update",
-      "description": "Turn a pack's routine email on (packs: { bookings: true }: its kinds then send without approval; off, each is an ordinary send the policy decides), turn one kind on or off (kinds: { 'bookings.reminder': false }: off sends nothing and queues nothing), or set the business's own site, the only place routine email links to (siteOrigin, an https origin; null removes the links), the business's own reply address routine email carries as its Reply-To (replyTo; null: none), the organisation's daily limit (orgDailyCap), the receipts' own daily limit (receiptDailyCap) or how long the log is kept (retentionMonths). Switch a kind's text or push on (channels: { 'bookings.reminder': { push: true } }, only channels the kind declares), whether a member reached by push is also texted (textOnlyWithoutApp), or quiet hours, when texts and pushes wait (quietHours: { start: '21:00', end: '07:00' }; the same start and end: none) and the time zone they are read in (quietZone, e.g. 'Europe/London'), or the name every text begins with (senderName, at most 30 characters). A text or push cannot be switched on until quietZone is set, nor a text until senderName is. Texts: the month's limit (textLimitMinor, in minor units of the business's currency; 0 sends none), what one segment costs (textSegmentPriceMinor, from the provider's price list), and the countries texts may go to (textCountries, ISO codes, the business's own first). Only what you pass changes. Admins only, and only a human can call it: AI assistants, MCP clients, automations and extensions are refused.",
+      "description": "Turn a pack's routine email on (packs: { bookings: true }: its kinds then send without approval; off, each is an ordinary send the policy decides), turn one kind on or off (kinds: { 'bookings.reminder': false }: off sends nothing and queues nothing), or set the business's own site, the only place routine email links to (siteOrigin, an https origin; null removes the links), the page on it where a customer books (bookingPage, a path such as /book: what {booking link} says in a text; null: none), the business's own reply address routine email carries as its Reply-To (replyTo; null: none), the organisation's daily limit (orgDailyCap), the receipts' own daily limit (receiptDailyCap) or how long the log is kept (retentionMonths). Switch a kind's text or push on (channels: { 'bookings.reminder': { push: true } }, only channels the kind declares), whether a member reached by push is also texted (textOnlyWithoutApp), or quiet hours, when texts and pushes wait (quietHours: { start: '21:00', end: '07:00' }; the same start and end: none) and the time zone they are read in (quietZone, e.g. 'Europe/London'), or the name every text begins with (senderName, at most 30 characters). A text or push cannot be switched on until quietZone is set, nor a text until senderName is. Texts: the month's limit (textLimitMinor, in minor units of the business's currency; 0 sends none), what one segment costs (textSegmentPriceMinor, from the provider's price list), and the countries texts may go to (textCountries, ISO codes, the business's own first). Only what you pass changes. Admins only, and only a human can call it: AI assistants, MCP clients, automations and extensions are refused.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -102382,6 +102582,17 @@
               {
                 "type": "string",
                 "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bookingPage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
               },
               {
                 "type": "null"
@@ -102537,6 +102748,12 @@
               "null"
             ]
           },
+          "bookingPage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "replyTo": {
             "type": [
               "string",
@@ -102645,6 +102862,7 @@
           "packs",
           "kinds",
           "siteOrigin",
+          "bookingPage",
           "replyTo",
           "orgDailyCap",
           "receiptDailyCap",
@@ -104915,11 +105133,19 @@
                         },
                         "as": {
                           "type": "string"
+                        },
+                        "at": {
+                          "type": "string",
+                          "enum": [
+                            "tab",
+                            "header"
+                          ]
                         }
                       },
                       "required": [
                         "object",
-                        "as"
+                        "as",
+                        "at"
                       ],
                       "additionalProperties": false
                     },
@@ -107430,7 +107656,7 @@
     },
     {
       "name": "stock.movements",
-      "description": "The stock ledger of one record, newest first: every movement with its kind (opening, received, sold, returned, written_off, counted, adjusted, used), signed quantity, place, what made it (an order line, a record or a person), who and when. With place, only that place's movements. Movements are never changed or deleted. Staff only.",
+      "description": "The stock ledger of one record, newest first: every movement with its kind (opening, received, sold, returned, written_off, counted, adjusted, used, moved_out, moved_in), signed quantity, place, what made it (an order line, a record or a person), who and when. With place, only that place's movements. Movements are never changed or deleted. Staff only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -107507,7 +107733,9 @@
                     "written_off",
                     "counted",
                     "adjusted",
-                    "used"
+                    "used",
+                    "moved_out",
+                    "moved_in"
                   ]
                 },
                 "sourceType": {
@@ -115287,7 +115515,8 @@
                   "enum": [
                     "first name",
                     "business name",
-                    "my first name"
+                    "my first name",
+                    "booking link"
                   ]
                 },
                 "value": {
@@ -115295,6 +115524,10 @@
                     "string",
                     "null"
                   ]
+                },
+                "group": {
+                  "description": "The heading it is offered under; none, with the names",
+                  "type": "string"
                 }
               },
               "required": [
@@ -115467,7 +115700,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 1000,
-            "description": "The message, plain text. Details: {first name}, {business name}, {my first name}"
+            "description": "The message, plain text. Details: {first name}, {business name}, {my first name}, {booking link}"
           },
           "readyWhen": {
             "anyOf": [
@@ -115580,7 +115813,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 1000,
-            "description": "The message, plain text. Details: {first name}, {business name}, {my first name}"
+            "description": "The message, plain text. Details: {first name}, {business name}, {my first name}, {booking link}"
           },
           "readyWhen": {
             "anyOf": [
@@ -115631,7 +115864,7 @@
     },
     {
       "name": "text.send",
-      "description": "Sends one text to one person from the business's number, as the staff member calling. words may hold the details {first name}, {business name} and {my first name}, filled by the host, and with about the blanks its pack declares for that record. The host checks the number can be texted, that it has not replied STOP, that the person has not turned texts off, that it is at most two texts long, quiet hours, and the day's and the month's limits; a refusal says which (code) and sends nothing. In quiet hours it is refused with the time it may go: pass when 'after_quiet_hours' to send it then. No business name or STOP line is added. People only. Returns the text.",
+      "description": "Sends one text to one person from the business's number, as the staff member calling. words may hold the details {first name}, {business name}, {my first name} and {booking link} (the page where a customer books, when the business has set one), filled by the host, and with about the blanks its pack declares for that record. The host checks the number can be texted, that it has not replied STOP, that the person has not turned texts off, that it is at most two texts long, quiet hours, and the day's and the month's limits; a refusal says which (code) and sends nothing. In quiet hours it is refused with the time it may go: pass when 'after_quiet_hours' to send it then. No business name or STOP line is added. People only. Returns the text.",
       "risk": "outbound",
       "audiences": [
         "staff"
@@ -116120,7 +116353,8 @@
                           "enum": [
                             "first name",
                             "business name",
-                            "my first name"
+                            "my first name",
+                            "booking link"
                           ]
                         },
                         "value": {
@@ -116128,6 +116362,10 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "group": {
+                          "description": "The heading it is offered under; none, with the names",
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -121555,7 +121793,7 @@
     },
     {
       "name": "view.recordViews",
-      "description": "List the tabs and side panels extensions add to an object's record page: each is a view spec (table, board, calendar or gallery) of another object, to be filtered to records whose `relation` field equals the record's id. Also lists the record actions (extension tools shown as buttons on the page, such as Convert to deal), and `pageTabs`: the page's tabs in order, each a question about the record (Bookings, Payments) holding its sections from the host and every installed pack, ordered and named by the business's preset. Read-only.",
+      "description": "List the tabs and side panels extensions add to an object's record page: each is a view spec (table, board, calendar or gallery) of another object, to be filtered to records whose `relation` field equals the record's id. Also lists the record actions (extension tools shown as buttons on the page, such as Convert to deal), and `pageTabs`: the page's tabs in order, each a question about the record (Bookings, Payments) holding its sections from the host and every installed pack, ordered and named by the business's preset or the record's own pack. `headers` are the screens drawn beside the record's name, `badge` the field shown there and `list` the screen its records are listed on. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -123054,13 +123292,80 @@
               ],
               "additionalProperties": false
             }
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "order": {
+                  "type": "number"
+                },
+                "pack": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "as": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "order",
+                "pack",
+                "key",
+                "as"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "badge": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "list": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "route": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "label",
+                  "route"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "tabs",
           "panels",
           "actions",
-          "pageTabs"
+          "pageTabs",
+          "headers",
+          "badge",
+          "list"
         ],
         "additionalProperties": false,
         "$defs": {
@@ -138395,6 +138700,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -138475,6 +138781,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -138554,6 +138861,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -138648,6 +138956,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -138781,6 +139090,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -138862,6 +139172,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -138952,6 +139263,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -139059,6 +139371,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -139281,6 +139594,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -139484,6 +139798,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -139543,6 +139858,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -139605,6 +139921,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -139652,6 +139969,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -139839,6 +140157,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -139999,6 +140318,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -140199,6 +140519,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -140460,6 +140781,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -140524,129 +140846,6 @@
         "additionalProperties": false
       },
       "invalidates": [],
-      "pack": "jobs"
-    },
-    {
-      "name": "x.jobs.followQuote",
-      "description": "Brings a job in step with its quote once the customer has accepted it: sets the job's Accepted fact as the quote's (when the customer accepted, and the quote's number), approves the draft estimate lines the quote carries, and moves the job to the stage named, or to the next stage of its pipeline that needs the job accepted. It records what the customer did on the quote's own page and takes nobody's word, so it does nothing while the quote is not accepted, and nothing on a decline: whether a declined job is lost is the office's to say. Lines the accepted quote does not carry stay drafts and are counted, for the office to put right. Safe to send again. (Extension tool from Jobs 0.1.0.)",
-      "risk": "write",
-      "audiences": [
-        "staff"
-      ],
-      "kind": "mutation",
-      "input": {
-        "type": "object",
-        "properties": {
-          "jobId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64
-          },
-          "stageId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64,
-            "description": "A stage to move the job to, in place of the usual one"
-          }
-        },
-        "required": [
-          "jobId"
-        ],
-        "additionalProperties": {}
-      },
-      "output": {
-        "type": "object",
-        "properties": {
-          "jobId": {
-            "type": "string"
-          },
-          "quoteId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "quoteState": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "draft",
-                  "sent",
-                  "accepted",
-                  "declined",
-                  "expired",
-                  "withdrawn"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "followed": {
-            "type": "boolean",
-            "description": "True when this call set the job's Accepted fact"
-          },
-          "acceptedAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "stage": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "notMoved": {
-            "description": "Why the job stayed in its stage, where it did",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "approvedLines": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "linesNotOnQuote": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991,
-            "description": "Draft estimate lines the quote does not carry"
-          }
-        },
-        "required": [
-          "jobId",
-          "quoteId",
-          "quoteState",
-          "followed",
-          "acceptedAt",
-          "stage",
-          "notMoved",
-          "approvedLines",
-          "linesNotOnQuote"
-        ],
-        "additionalProperties": false
-      },
-      "invalidates": [
-        "x.jobs.crewDays",
-        "x.jobs.exportUnbilled",
-        "x.jobs.jobPrice",
-        "x.jobs.jobQuote",
-        "x.jobs.jobSummary",
-        "x.jobs.jobTime",
-        "x.jobs.moveTimes",
-        "x.jobs.myJob",
-        "x.jobs.myVisits",
-        "x.jobs.quoteFor",
-        "x.jobs.unbilled",
-        "x.jobs.visitsToArrange"
-      ],
       "pack": "jobs"
     },
     {
@@ -140777,6 +140976,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -140921,6 +141121,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -140932,6 +141133,145 @@
         "x.jobs.unbilled",
         "x.jobs.visitsToArrange"
       ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.jobPhotos",
+      "description": "A job's photos for the office, newest first: each one's picture (a record file's id; the host serves it at /api/files/<id> to whoever may read the photo), when it was taken and by whom, and the times of the visit it was taken on. Not those taken off a visit. The newest 100. Read-only. (Extension tool from Jobs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "title": {
+            "description": "The job's title",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "zone": {
+            "type": "string",
+            "description": "The business's time zone, for a visit that names none"
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "picture": {
+                  "description": "The record file's id; null when it is gone",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "takenAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sent": {
+                  "type": "boolean",
+                  "description": "takenAt is when it was sent: the picture did not say when it was taken"
+                },
+                "takenByName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "visit": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "starts": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "ends": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "zone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "starts",
+                        "ends",
+                        "zone"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "picture",
+                "takenAt",
+                "sent",
+                "takenByName",
+                "visit"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "more": {
+            "type": "boolean",
+            "description": "More photos than the newest 100 shown"
+          }
+        },
+        "required": [
+          "jobId",
+          "title",
+          "zone",
+          "photos",
+          "more"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "jobs"
     },
     {
@@ -141106,7 +141446,7 @@
     },
     {
       "name": "x.jobs.jobQuote",
-      "description": "A job's quote as it stands: the accepted one, else the draft being written, else the one the customer holds, else the newest. Its number, state, totals, valid-until and deposit, with a warning where the deposit is over the state's limit for home building work at this price, and whether the job has caught up with an accepted quote (followQuote does that). Give a deposit to see what it would come to on this quote and whether it is over the limit, with the value to hand to quote.update: nothing is changed here. Null where the job has no quote. Amounts are integers in minor units (cents). Read-only. (Extension tool from Jobs 0.1.0.)",
+      "description": "A job's quote as it stands: the accepted one, else the draft being written, else the one the customer holds, else the newest. Its number, state, lines, totals, valid-until and deposit, with a warning where the deposit is over the state's limit for home building work at this price, and whether the job is accepted. Give a deposit to see what it would come to on this quote and whether it is over the limit, with the value to hand to quote.update: nothing is changed here. Null where the job has no quote. Amounts are integers in minor units (cents). Read-only. (Extension tool from Jobs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -141281,6 +141621,68 @@
                       }
                     ],
                     "description": "Set where the deposit is more than the state's limit for home building work at this price. For a person to read: the quote is still written"
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "description": {
+                          "type": "string"
+                        },
+                        "quantity": {
+                          "type": "number"
+                        },
+                        "unit": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "What the line comes to with its tax, in minor units"
+                        }
+                      },
+                      "required": [
+                        "description",
+                        "quantity",
+                        "unit",
+                        "total"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "The quote's lines as the customer reads them; they add up to the total"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "tax": {
+                    "description": "What the tax in the total is called (\"GST\"); null where no line is taxed",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sentAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "acceptedAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "What quote.send asks for: the quote as it was read"
                   }
                 },
                 "required": [
@@ -141294,7 +141696,13 @@
                   "total",
                   "validUntil",
                   "deposit",
-                  "depositWarning"
+                  "depositWarning",
+                  "items",
+                  "currency",
+                  "tax",
+                  "sentAt",
+                  "acceptedAt",
+                  "version"
                 ],
                 "additionalProperties": false
               },
@@ -141345,9 +141753,40 @@
             "type": "boolean",
             "description": "True once the job holds its Accepted fact"
           },
-          "toFollow": {
-            "type": "boolean",
-            "description": "True when the customer accepted the quote and the job does not say so yet"
+          "quoteIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every quote about the job, newest first"
+          },
+          "quotes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "quoteId": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "sent",
+                    "accepted",
+                    "declined",
+                    "expired",
+                    "withdrawn"
+                  ]
+                }
+              },
+              "required": [
+                "quoteId",
+                "state"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The same quotes with the state of each: a job can hold more than one"
           }
         },
         "required": [
@@ -141355,7 +141794,8 @@
           "quote",
           "depositToSet",
           "jobAccepted",
-          "toFollow"
+          "quoteIds",
+          "quotes"
         ],
         "additionalProperties": false
       },
@@ -141364,7 +141804,7 @@
     },
     {
       "name": "x.jobs.jobSummary",
-      "description": "One job for the office: its stage, customer, site, billing basis, the facts the host keeps (accepted, signed off, invoiced), its visits with their crew, its variations and how many lines it has of each kind and state. No prices: what is owed is unbilled's, for those who see prices. Read-only. (Extension tool from Jobs 0.1.0.)",
+      "description": "One job for the office: its stage, customer, site, billing basis, the facts the host keeps (accepted, signed off, invoiced), its visits with their crew (where it has more than are listed, the one its crew is on, those still to come and as many before them as fit; always in date order), its variations and how many lines it has of each kind and state. No prices: what is owed is unbilled's, for those who see prices. Read-only. (Extension tool from Jobs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -141891,6 +142331,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -141950,6 +142391,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -142009,6 +142451,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -142068,6 +142511,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -142144,6 +142588,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -142159,7 +142604,7 @@
     },
     {
       "name": "x.jobs.moveTimes",
-      "description": "The times a visit can move to on a day (the business's own date), for its whole crew: everyone free, inside their usual hours, nobody away, and the travel gap (a Jobs setting, 30 minutes to start) clear either side of a visit at another site. Answers the crew, what else they have on that day, the times that work, and, when none does, the next day within 14 that has one. When nobody on the visit has usual hours, times from 7 am to 7 pm are offered. A person who rosters is also told who is not working all day and why; nobody else learns that someone is away. For someone on the visit or someone who rosters. Reads only: moveVisit still checks on saving. (Extension tool from Jobs 0.1.0.)",
+      "description": "The times a visit can move to on a day (the business's own date), for its whole crew: everyone free, inside their usual hours, nobody away, and the travel gap (a Jobs setting, 30 minutes to start) clear either side of a visit at another site. Answers the crew, what else they have on that day, the times that work, and, when none does, the next day within 14 that has one. When nobody on the visit has usual hours, times from 7 am to 7 pm are offered. A person who rosters is also told who is not working all day and why; nobody else learns that someone is away. With `check` (a start the caller chose itself) it also answers what that time goes against: who would be in two places at once (a move there is refused), whose other visit at another site is inside the travel gap, and who is not working then. A visit booked for a whole day keeps its hours: the one time offered is those hours on the day asked, `checked` always judges it, and only someone away counts as not working (the day's hours are the job's, not a person's). For someone on the visit or someone who rosters. Reads only: moveVisit still checks on saving. (Extension tool from Jobs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -142193,6 +142638,18 @@
                 "const": 60
               }
             ]
+          },
+          "check": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              }
+            ],
+            "description": "A start of the caller's own choosing, to be judged"
           }
         },
         "required": [
@@ -142239,6 +142696,59 @@
               "additionalProperties": false
             }
           },
+          "title": {
+            "description": "The job's title",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wholeDay": {
+            "type": "boolean",
+            "description": "The visit is booked for a whole day: it moves by its day and keeps its hours, so `times` holds at most that one and `checked` judges it"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "as": {
+                    "type": "string",
+                    "enum": [
+                      "tenant",
+                      "customer"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "phone": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "as",
+                  "label",
+                  "name",
+                  "phone"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who is rung about the move: the job's tenant, else its customer; name and phone only"
+          },
           "others": {
             "type": "array",
             "items": {
@@ -142269,6 +142779,12 @@
                     "null"
                   ]
                 },
+                "suburb": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "sameSite": {
                   "type": "boolean"
                 }
@@ -142279,6 +142795,7 @@
                 "staff",
                 "visitId",
                 "address",
+                "suburb",
                 "sameSite"
               ],
               "additionalProperties": false
@@ -142302,6 +142819,160 @@
               ],
               "additionalProperties": false
             }
+          },
+          "checked": {
+            "type": "object",
+            "properties": {
+              "starts": {
+                "type": "string"
+              },
+              "ends": {
+                "type": "string"
+              },
+              "clash": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "starts": {
+                      "type": "string"
+                    },
+                    "ends": {
+                      "type": "string"
+                    },
+                    "staff": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "visitId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "address": {
+                      "description": "The site, where the caller may read it",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "suburb": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sameSite": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "starts",
+                    "ends",
+                    "staff",
+                    "visitId",
+                    "address",
+                    "suburb",
+                    "sameSite"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Someone would be in two places: refused"
+              },
+              "near": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "starts": {
+                      "type": "string"
+                    },
+                    "ends": {
+                      "type": "string"
+                    },
+                    "staff": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "visitId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "address": {
+                      "description": "The site, where the caller may read it",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "suburb": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sameSite": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "starts",
+                    "ends",
+                    "staff",
+                    "visitId",
+                    "address",
+                    "suburb",
+                    "sameSite"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Another site's visit inside the travel gap"
+              },
+              "working": {
+                "type": "boolean",
+                "description": "Everyone on the visit is working then"
+              },
+              "notWorking": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "staffId": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "outside_hours",
+                        "away"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "staffId",
+                    "reason"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Who is not working then: only to a person who rosters"
+              }
+            },
+            "required": [
+              "starts",
+              "ends",
+              "clash",
+              "near",
+              "working"
+            ],
+            "additionalProperties": false,
+            "description": "What `check` goes against; absent when it was not asked or is not a time"
           },
           "notWorking": {
             "type": "array",
@@ -142342,6 +143013,9 @@
           "minutes",
           "travelGapMinutes",
           "crew",
+          "title",
+          "wholeDay",
+          "client",
           "others",
           "times",
           "next"
@@ -142353,7 +143027,7 @@
     },
     {
       "name": "x.jobs.moveVisit",
-      "description": "Moves a visit to another time. Its whole crew moves with it in the same write; if anyone would then be in two places at once, nothing moves and the refusal names them. Answers each crew member's warnings, with who would be outside their usual hours, and whose other visit at another site is inside the travel gap (outside_hours, travel_gap, not_working). With onlyIfClear, any of those, or someone away, refuses the move instead (move_not_clear), naming each: the caller shows them and asks again without it to move anyway. Where the caller is not told (someone who neither rosters nor is on the visit) onlyIfClear refuses as move_not_checked, and without it the move goes ahead unchecked. The end keeps the visit's length unless given. An assistant's move waits for a person. (Extension tool from Jobs 0.1.0.)",
+      "description": "Moves a visit to another time. Its whole crew moves with it in the same write; if anyone would then be in two places at once, nothing moves and the refusal names them. Answers each crew member's warnings, with who would be outside their usual hours, and whose other visit at another site is inside the travel gap (outside_hours, travel_gap, not_working). With onlyIfClear, any of those, or someone away, refuses the move instead (move_not_clear), naming each: the caller shows them and asks again without it to move anyway. Where the caller is not told (someone who neither rosters nor is on the visit) onlyIfClear refuses as move_not_checked, and without it the move goes ahead unchecked. The end keeps the visit's length unless given. The arrival window the customer was told is cleared by a move unless one is given with it. A reason, when given, is kept on the visit with who moved it. An assistant's move waits for a person. (Extension tool from Jobs 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -142400,6 +143074,11 @@
           "onlyIfClear": {
             "type": "boolean",
             "description": "Move only when the time works for the whole crew; otherwise refuse and say why"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Why it is moved, in a few words"
           }
         },
         "required": [
@@ -142464,6 +143143,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -143194,6 +143874,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -143311,6 +143992,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -143326,7 +144008,7 @@
     },
     {
       "name": "x.jobs.quoteFor",
-      "description": "What a quote for a job says, from its estimate lines, ready to hand to quote.create as it stands: whom it is for (the job's organisation with its customer as contact, else the customer), the site, the job it is about, its title, each line's words, quantity and price in minor units before tax, and the business's usual deposit. Also the job's draft or sent quote if it has one, and whether that quote still says what the job's lines say. This writes nothing and sends nothing: a person who may write quotes makes the draft with quote.create, changes it with the quote operations, and sends it. Refused for a job charged by the hour, one the customer has accepted, one with no estimate lines, a line with no price, or no customer. Read-only. (Extension tool from Jobs 0.1.0.)",
+      "description": "What a quote for a job says, from its estimate lines, ready to hand to quote.create as it stands: whom it is for (the job's organisation with its customer as contact, else the customer), the site, the job it is about, its title, each line's words, quantity and price in minor units before tax, and the business's usual deposit. Also the job's draft or sent quote if it has one, whether that quote still says what the job's lines say, and whether it is to the job's customer. This writes nothing and sends nothing: a person who may write quotes makes the draft with quote.create, changes it with the quote operations, and sends it. Refused for a job charged by the hour, one the customer has accepted, one with no estimate lines, a line with no price, or no customer. Read-only. (Extension tool from Jobs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -143468,6 +144150,15 @@
             "additionalProperties": false,
             "description": "The input of quote.create for this job"
           },
+          "lineTotals": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "description": "What each of create.lines comes to before tax, in minor units, in their order"
+          },
           "netTotal": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -143512,14 +144203,23 @@
               "boolean",
               "null"
             ]
+          },
+          "sameCustomer": {
+            "description": "Whether the current quote is to the job's customer; null with no quote",
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
         "required": [
           "jobId",
           "create",
+          "lineTotals",
           "netTotal",
           "current",
-          "inStep"
+          "inStep",
+          "sameCustomer"
         ],
         "additionalProperties": false
       },
@@ -143528,7 +144228,7 @@
     },
     {
       "name": "x.jobs.recordAcceptance",
-      "description": "Records that the customer accepted the work, on their word or a paper estimate, before quotes are built: sets the job's Accepted fact as the office's (never the customer's), approves exactly the estimate lines named (what the customer accepted), and moves the job to a stage when one is named. A person's own act; the assistant cannot do it. (Extension tool from Jobs 0.1.0.)",
+      "description": "Records that the customer accepted the work another way than on their quote's page, such as a phone call or a signed paper estimate: sets the job's Accepted fact as the office's (never the customer's), approves exactly the estimate lines named (what the customer accepted), and moves the job to a stage when one is named. Also approves, on a job accepted already, a line its quote's acceptance left as a draft (one with a discount). A person's own act; the assistant cannot do it. (Extension tool from Jobs 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -143608,6 +144308,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -143662,6 +144363,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -143712,6 +144414,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -143762,6 +144465,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -143863,6 +144567,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -143923,6 +144628,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -143979,6 +144685,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -144418,6 +145125,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -144492,6 +145200,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -144555,6 +145264,7 @@
       "invalidates": [
         "x.jobs.crewDays",
         "x.jobs.exportUnbilled",
+        "x.jobs.jobPhotos",
         "x.jobs.jobPrice",
         "x.jobs.jobQuote",
         "x.jobs.jobSummary",
@@ -147167,7 +147877,7 @@
     },
     {
       "name": "x.pipelines.board",
-      "description": "One pipeline's board: its steps and endings in order and every card on it, each with the person's name and contact details, the step, who looks after it, the last note, its source, when it reached the step, what moved it there, its next follow-up, whether the person replied, and for how many days it has been quiet (no contact for longer than its step allows). With no pipeline, the first. Cards that ended more than 30 days ago are left out. Read-only. (Extension tool from Pipelines 0.1.0.)",
+      "description": "One pipeline's board: its steps and endings in order and every card on it, each with the person's name and contact details, the step, who looks after it, the last note, its source, when it reached the step, what moved it there, its next follow-up, whether the person replied, and for how many days it has been quiet (no contact for longer than its step allows). Name a pipeline by its id, or by the id of a card on it: openCard then says which card. With neither, the first pipeline. Cards that ended more than 30 days ago are left out. Read-only. (Extension tool from Pipelines 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -147180,7 +147890,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "description": "A pipelines.pipeline id"
+            "description": "A pipelines.pipeline id, or a pipelines.card id for the board that card is on"
           }
         },
         "additionalProperties": {}
@@ -147514,6 +148224,12 @@
               "additionalProperties": false
             }
           },
+          "openCard": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "more": {
             "type": "boolean"
           },
@@ -147525,6 +148241,7 @@
           "pipelines",
           "pipeline",
           "cards",
+          "openCard",
           "more",
           "now"
         ],
@@ -148008,6 +148725,7 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.cardsAbout",
         "x.pipelines.moves",
         "x.pipelines.pipelines",
         "x.pipelines.sources",
@@ -148079,6 +148797,7 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.cardsAbout",
         "x.pipelines.moves",
         "x.pipelines.pipelines",
         "x.pipelines.sources",
@@ -148142,11 +148861,141 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.cardsAbout",
         "x.pipelines.moves",
         "x.pipelines.pipelines",
         "x.pipelines.sources",
         "x.pipelines.templates"
       ],
+      "pack": "pipelines"
+    },
+    {
+      "name": "x.pipelines.cardsAbout",
+      "description": "Where records stand on the pipelines that have a card for each record: for each record given (an object and an id), its card with the pipeline's and the step's name, since when it is there and who looks after it. A record with no card is left out. Read-only. (Extension tool from Pipelines 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "records": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                }
+              },
+              "required": [
+                "object",
+                "id"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "pipelineId": {
+                  "type": "string"
+                },
+                "pipeline": {
+                  "type": "string"
+                },
+                "step": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "won",
+                    "lost"
+                  ]
+                },
+                "stepSince": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ownerId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "about": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "id"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "pipelineId",
+                "pipeline",
+                "step",
+                "status",
+                "stepSince",
+                "ownerId",
+                "about"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "now": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "now"
+        ],
+        "additionalProperties": false
+      },
+      "live": true,
+      "invalidates": [],
       "pack": "pipelines"
     },
     {
@@ -148205,6 +149054,7 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.cardsAbout",
         "x.pipelines.moves",
         "x.pipelines.pipelines",
         "x.pipelines.sources",
@@ -148250,6 +149100,7 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.cardsAbout",
         "x.pipelines.moves",
         "x.pipelines.pipelines",
         "x.pipelines.sources",
@@ -148310,6 +149161,7 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.cardsAbout",
         "x.pipelines.moves",
         "x.pipelines.pipelines",
         "x.pipelines.sources",
@@ -148595,6 +149447,7 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.cardsAbout",
         "x.pipelines.moves",
         "x.pipelines.pipelines",
         "x.pipelines.sources",
@@ -148776,6 +149629,7 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.cardsAbout",
         "x.pipelines.moves",
         "x.pipelines.pipelines",
         "x.pipelines.sources",
@@ -148898,6 +149752,7 @@
         "x.pipelines.audience",
         "x.pipelines.board",
         "x.pipelines.card",
+        "x.pipelines.cardsAbout",
         "x.pipelines.moves",
         "x.pipelines.pipelines",
         "x.pipelines.sources",
@@ -174578,6 +175433,527 @@
       "pack": "signage"
     },
     {
+      "name": "x.stockkeeping.askTransfer",
+      "description": "Asks for parts to be moved from one stock place to another. Moves no stock: the parts come off the place they leave when the transfer is sent (sendTransfer) and are added where they go when it is received (receiveTransfer). Refused for more of a part than the place has to give, counting what is already asked to leave it (`not_enough`). Refused when it leaves that place below a part's minimum (`below_minimum`), unless anyway is true. Safe to send twice (requestId): the transfer already made is answered. cancelTransfer takes it back. (Extension tool from Stock 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "fromId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The place the parts leave"
+          },
+          "toId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The place they go to"
+          },
+          "lines": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "partId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000,
+                  "description": "Whole units, one or more"
+                }
+              },
+              "required": [
+                "partId",
+                "quantity"
+              ],
+              "additionalProperties": {}
+            },
+            "description": "Each part once"
+          },
+          "anyway": {
+            "type": "boolean",
+            "description": "Ask for it although it leaves the place it comes from below a minimum"
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "description": "A key made once where it was pressed: sent again, nothing changes"
+          }
+        },
+        "required": [
+          "fromId",
+          "toId",
+          "lines",
+          "requestId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "from": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "to": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "asked",
+              "sent",
+              "received",
+              "returned",
+              "cancelled"
+            ],
+            "description": "asked: nothing has moved. sent: off the place it left, on its way. received: added where it went. returned: cancelled after it was sent, and put back where it came from. cancelled: cancelled before it was sent"
+          },
+          "parts": {
+            "type": "number"
+          },
+          "items": {
+            "type": "number"
+          },
+          "short": {
+            "type": "number",
+            "description": "Items sent that did not arrive"
+          },
+          "belowMinimum": {
+            "type": "boolean",
+            "description": "Asked for knowing it leaves the place below a minimum"
+          },
+          "askedByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "askedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sentByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sentAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "endedByName": {
+            "description": "Who received it, put it back or cancelled it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "endedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sendBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The staff accounts that hold the place it leaves"
+          },
+          "receiveBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The staff accounts that hold the place it goes to"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "partId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "quantity": {
+                  "type": "number",
+                  "description": "How many were asked for"
+                },
+                "arrived": {
+                  "description": "How many arrived, once it has ended",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "atFrom": {
+                  "description": "What the place it leaves holds now; open ones only",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "atTo": {
+                  "description": "What the place it goes to holds now; open ones only",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "partId",
+                "name",
+                "unit",
+                "quantity",
+                "arrived",
+                "atFrom",
+                "atTo"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "from",
+          "to",
+          "state",
+          "parts",
+          "items",
+          "short",
+          "belowMinimum",
+          "askedByName",
+          "askedAt",
+          "sentByName",
+          "sentAt",
+          "endedByName",
+          "endedAt",
+          "sendBy",
+          "receiveBy",
+          "lines"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.places",
+        "x.stockkeeping.stockAt",
+        "x.stockkeeping.stockList",
+        "x.stockkeeping.stocktake",
+        "x.stockkeeping.stocktakes",
+        "x.stockkeeping.transfers"
+      ],
+      "pack": "stockkeeping"
+    },
+    {
+      "name": "x.stockkeeping.cancelTransfer",
+      "description": "Takes a transfer back. One asked for and not sent is cancelled: nothing had moved. One already sent is refused (`already_sent`) unless putBack is true, which adds every part back to the place it came from, one ledger row for each: only when the parts really are back there. One already received is refused (`already_received`): return the parts with a transfer the other way. Cancelled again, nothing changes. A person's act: an assistant's call waits for one. (Extension tool from Stock 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "transferId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "putBack": {
+            "type": "boolean",
+            "description": "For a transfer already sent: put its parts back where they came from"
+          }
+        },
+        "required": [
+          "transferId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "from": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "to": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "asked",
+              "sent",
+              "received",
+              "returned",
+              "cancelled"
+            ],
+            "description": "asked: nothing has moved. sent: off the place it left, on its way. received: added where it went. returned: cancelled after it was sent, and put back where it came from. cancelled: cancelled before it was sent"
+          },
+          "parts": {
+            "type": "number"
+          },
+          "items": {
+            "type": "number"
+          },
+          "short": {
+            "type": "number",
+            "description": "Items sent that did not arrive"
+          },
+          "belowMinimum": {
+            "type": "boolean",
+            "description": "Asked for knowing it leaves the place below a minimum"
+          },
+          "askedByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "askedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sentByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sentAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "endedByName": {
+            "description": "Who received it, put it back or cancelled it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "endedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sendBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The staff accounts that hold the place it leaves"
+          },
+          "receiveBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The staff accounts that hold the place it goes to"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "partId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "quantity": {
+                  "type": "number",
+                  "description": "How many were asked for"
+                },
+                "arrived": {
+                  "description": "How many arrived, once it has ended",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "atFrom": {
+                  "description": "What the place it leaves holds now; open ones only",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "atTo": {
+                  "description": "What the place it goes to holds now; open ones only",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "partId",
+                "name",
+                "unit",
+                "quantity",
+                "arrived",
+                "atFrom",
+                "atTo"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "from",
+          "to",
+          "state",
+          "parts",
+          "items",
+          "short",
+          "belowMinimum",
+          "askedByName",
+          "askedAt",
+          "sentByName",
+          "sentAt",
+          "endedByName",
+          "endedAt",
+          "sendBy",
+          "receiveBy",
+          "lines"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.places",
+        "x.stockkeeping.stockAt",
+        "x.stockkeeping.stockList",
+        "x.stockkeeping.stocktake",
+        "x.stockkeeping.stocktakes",
+        "x.stockkeeping.transfers"
+      ],
+      "pack": "stockkeeping"
+    },
+    {
       "name": "x.stockkeeping.count",
       "description": "Enters how many of one part were counted in a stocktake that is being counted. Counting a part again replaces its count. Safe to send twice (countId), and of two counts of one part the later by countedAt is kept. Changes no stock until the stocktake is finished. Refused once the stocktake is finished. (Extension tool from Stock 0.1.0.)",
       "risk": "write",
@@ -174748,7 +176124,8 @@
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
         "x.stockkeeping.stocktake",
-        "x.stockkeeping.stocktakes"
+        "x.stockkeeping.stocktakes",
+        "x.stockkeeping.transfers"
       ],
       "pack": "stockkeeping"
     },
@@ -174923,7 +176300,8 @@
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
         "x.stockkeeping.stocktake",
-        "x.stockkeeping.stocktakes"
+        "x.stockkeeping.stocktakes",
+        "x.stockkeeping.transfers"
       ],
       "pack": "stockkeeping"
     },
@@ -175229,7 +176607,8 @@
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
         "x.stockkeeping.stocktake",
-        "x.stockkeeping.stocktakes"
+        "x.stockkeeping.stocktakes",
+        "x.stockkeeping.transfers"
       ],
       "pack": "stockkeeping"
     },
@@ -175839,7 +177218,575 @@
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
         "x.stockkeeping.stocktake",
-        "x.stockkeeping.stocktakes"
+        "x.stockkeeping.stocktakes",
+        "x.stockkeeping.transfers"
+      ],
+      "pack": "stockkeeping"
+    },
+    {
+      "name": "x.stockkeeping.receiveTransfer",
+      "description": "Receives a sent transfer: what arrived is added to the place it was going to, one ledger row for each part. Without arrived, everything sent arrived; with it, name the parts that came short and how many of each did arrive (0 for none), and the rest stay as sent. What did not arrive is in neither place: correct the stock where it turns up. Refused for a transfer not sent yet, and for one cancelled and put back. Received again, nothing changes. A person's act: an assistant's call waits for one. (Extension tool from Stock 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "transferId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "arrived": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "partId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000
+                }
+              },
+              "required": [
+                "partId",
+                "quantity"
+              ],
+              "additionalProperties": {}
+            },
+            "description": "Only the parts that came short, with how many of each arrived"
+          }
+        },
+        "required": [
+          "transferId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "from": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "to": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "asked",
+              "sent",
+              "received",
+              "returned",
+              "cancelled"
+            ],
+            "description": "asked: nothing has moved. sent: off the place it left, on its way. received: added where it went. returned: cancelled after it was sent, and put back where it came from. cancelled: cancelled before it was sent"
+          },
+          "parts": {
+            "type": "number"
+          },
+          "items": {
+            "type": "number"
+          },
+          "short": {
+            "type": "number",
+            "description": "Items sent that did not arrive"
+          },
+          "belowMinimum": {
+            "type": "boolean",
+            "description": "Asked for knowing it leaves the place below a minimum"
+          },
+          "askedByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "askedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sentByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sentAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "endedByName": {
+            "description": "Who received it, put it back or cancelled it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "endedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sendBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The staff accounts that hold the place it leaves"
+          },
+          "receiveBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The staff accounts that hold the place it goes to"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "partId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "quantity": {
+                  "type": "number",
+                  "description": "How many were asked for"
+                },
+                "arrived": {
+                  "description": "How many arrived, once it has ended",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "atFrom": {
+                  "description": "What the place it leaves holds now; open ones only",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "atTo": {
+                  "description": "What the place it goes to holds now; open ones only",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "partId",
+                "name",
+                "unit",
+                "quantity",
+                "arrived",
+                "atFrom",
+                "atTo"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "from",
+          "to",
+          "state",
+          "parts",
+          "items",
+          "short",
+          "belowMinimum",
+          "askedByName",
+          "askedAt",
+          "sentByName",
+          "sentAt",
+          "endedByName",
+          "endedAt",
+          "sendBy",
+          "receiveBy",
+          "lines"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.places",
+        "x.stockkeeping.stockAt",
+        "x.stockkeeping.stockList",
+        "x.stockkeeping.stocktake",
+        "x.stockkeeping.stocktakes",
+        "x.stockkeeping.transfers"
+      ],
+      "pack": "stockkeeping"
+    },
+    {
+      "name": "x.stockkeeping.sendTransfer",
+      "description": "Marks a transfer sent: its parts come off the place they leave, one ledger row for each, and they are on their way until the transfer is received. Refused when the place no longer has them all (`not_enough`). Refused when sending now leaves that place below a part's minimum (`below_minimum`: the stock moved since it was asked for), unless it was asked for anyway or anyway is true here. Sent again, nothing changes. A person's act: an assistant's call waits for one. (Extension tool from Stock 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "transferId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "anyway": {
+            "type": "boolean",
+            "description": "Send it although it now leaves the place it comes from below a minimum"
+          }
+        },
+        "required": [
+          "transferId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "from": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "to": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "asked",
+              "sent",
+              "received",
+              "returned",
+              "cancelled"
+            ],
+            "description": "asked: nothing has moved. sent: off the place it left, on its way. received: added where it went. returned: cancelled after it was sent, and put back where it came from. cancelled: cancelled before it was sent"
+          },
+          "parts": {
+            "type": "number"
+          },
+          "items": {
+            "type": "number"
+          },
+          "short": {
+            "type": "number",
+            "description": "Items sent that did not arrive"
+          },
+          "belowMinimum": {
+            "type": "boolean",
+            "description": "Asked for knowing it leaves the place below a minimum"
+          },
+          "askedByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "askedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sentByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sentAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "endedByName": {
+            "description": "Who received it, put it back or cancelled it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "endedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sendBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The staff accounts that hold the place it leaves"
+          },
+          "receiveBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The staff accounts that hold the place it goes to"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "partId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "quantity": {
+                  "type": "number",
+                  "description": "How many were asked for"
+                },
+                "arrived": {
+                  "description": "How many arrived, once it has ended",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "atFrom": {
+                  "description": "What the place it leaves holds now; open ones only",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "atTo": {
+                  "description": "What the place it goes to holds now; open ones only",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "partId",
+                "name",
+                "unit",
+                "quantity",
+                "arrived",
+                "atFrom",
+                "atTo"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "from",
+          "to",
+          "state",
+          "parts",
+          "items",
+          "short",
+          "belowMinimum",
+          "askedByName",
+          "askedAt",
+          "sentByName",
+          "sentAt",
+          "endedByName",
+          "endedAt",
+          "sendBy",
+          "receiveBy",
+          "lines"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.places",
+        "x.stockkeeping.stockAt",
+        "x.stockkeeping.stockList",
+        "x.stockkeeping.stocktake",
+        "x.stockkeeping.stocktakes",
+        "x.stockkeeping.transfers"
+      ],
+      "pack": "stockkeeping"
+    },
+    {
+      "name": "x.stockkeeping.setMinimum",
+      "description": "Sets the fewest of one part one stock place should hold. A place holding fewer shows in the stock list as below minimum, and a transfer that would leave it below is refused unless it is asked for anyway. 0 clears it. Moves no stock. (Extension tool from Stock 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "placeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "partId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "minimum": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000,
+            "description": "Whole units; 0: no minimum"
+          }
+        },
+        "required": [
+          "placeId",
+          "partId",
+          "minimum"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "placeId": {
+            "type": "string"
+          },
+          "partId": {
+            "type": "string"
+          },
+          "minimum": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "placeId",
+          "partId",
+          "minimum"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.places",
+        "x.stockkeeping.stockAt",
+        "x.stockkeeping.stockList",
+        "x.stockkeeping.stocktake",
+        "x.stockkeeping.stocktakes",
+        "x.stockkeeping.transfers"
       ],
       "pack": "stockkeeping"
     },
@@ -175891,7 +177838,8 @@
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
         "x.stockkeeping.stocktake",
-        "x.stockkeeping.stocktakes"
+        "x.stockkeeping.stocktakes",
+        "x.stockkeeping.transfers"
       ],
       "pack": "stockkeeping"
     },
@@ -176011,7 +177959,7 @@
     },
     {
       "name": "x.stockkeeping.stockList",
-      "description": "Every part in use with how many each stock place holds and the total, by name: the business's stock at a glance. With search, the parts whose name contains it. The numbers are the host's, from the stock ledger. Read-only. (Extension tool from Stock 0.1.0.)",
+      "description": "Every part in use with how many each stock place holds and the total, by name: the business's stock at a glance. With each part, the minimum each place should hold of it and what transfers not ended are moving to and from each place. With search, the parts whose name contains it. The numbers held are the host's, from the stock ledger. Read-only. (Extension tool from Stock 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -176044,11 +177992,19 @@
                     "string",
                     "null"
                   ]
+                },
+                "holders": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The staff accounts that hold the place"
                 }
               },
               "required": [
                 "id",
-                "name"
+                "name",
+                "holders"
               ],
               "additionalProperties": false
             }
@@ -176102,6 +178058,52 @@
                     "additionalProperties": false
                   },
                   "description": "Each place that holds any, in the order of places"
+                },
+                "minimums": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "placeId": {
+                        "type": "string"
+                      },
+                      "minimum": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "placeId",
+                      "minimum"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Each place with a minimum for it: the fewest the place should hold"
+                },
+                "moving": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "placeId": {
+                        "type": "string"
+                      },
+                      "in": {
+                        "type": "number",
+                        "description": "Asked for or sent to the place and not received yet"
+                      },
+                      "out": {
+                        "type": "number",
+                        "description": "Asked to leave the place and not sent yet"
+                      }
+                    },
+                    "required": [
+                      "placeId",
+                      "in",
+                      "out"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Each place a transfer not ended moves it to or from"
                 }
               },
               "required": [
@@ -176110,7 +178112,9 @@
                 "code",
                 "unit",
                 "total",
-                "at"
+                "at",
+                "minimums",
+                "moving"
               ],
               "additionalProperties": false
             }
@@ -176590,6 +178594,443 @@
       "pack": "stockkeeping"
     },
     {
+      "name": "x.stockkeeping.transfers",
+      "description": "The transfers of parts between stock places: those not ended (asked for and not sent, or sent and not received), newest first, each with its parts and what both places hold now; and the last ones that ended (received, or put back after being sent). Who is to send and receive each are the staff accounts that hold its places. Read-only. (Extension tool from Stock 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "open": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "to": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "asked",
+                    "sent",
+                    "received",
+                    "returned",
+                    "cancelled"
+                  ],
+                  "description": "asked: nothing has moved. sent: off the place it left, on its way. received: added where it went. returned: cancelled after it was sent, and put back where it came from. cancelled: cancelled before it was sent"
+                },
+                "parts": {
+                  "type": "number"
+                },
+                "items": {
+                  "type": "number"
+                },
+                "short": {
+                  "type": "number",
+                  "description": "Items sent that did not arrive"
+                },
+                "belowMinimum": {
+                  "type": "boolean",
+                  "description": "Asked for knowing it leaves the place below a minimum"
+                },
+                "askedByName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "askedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sentByName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sentAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endedByName": {
+                  "description": "Who received it, put it back or cancelled it",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sendBy": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The staff accounts that hold the place it leaves"
+                },
+                "receiveBy": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The staff accounts that hold the place it goes to"
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "partId": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "unit": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "quantity": {
+                        "type": "number",
+                        "description": "How many were asked for"
+                      },
+                      "arrived": {
+                        "description": "How many arrived, once it has ended",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "atFrom": {
+                        "description": "What the place it leaves holds now; open ones only",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "atTo": {
+                        "description": "What the place it goes to holds now; open ones only",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "partId",
+                      "name",
+                      "unit",
+                      "quantity",
+                      "arrived",
+                      "atFrom",
+                      "atTo"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "from",
+                "to",
+                "state",
+                "parts",
+                "items",
+                "short",
+                "belowMinimum",
+                "askedByName",
+                "askedAt",
+                "sentByName",
+                "sentAt",
+                "endedByName",
+                "endedAt",
+                "sendBy",
+                "receiveBy",
+                "lines"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "ended": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "to": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "asked",
+                    "sent",
+                    "received",
+                    "returned",
+                    "cancelled"
+                  ],
+                  "description": "asked: nothing has moved. sent: off the place it left, on its way. received: added where it went. returned: cancelled after it was sent, and put back where it came from. cancelled: cancelled before it was sent"
+                },
+                "parts": {
+                  "type": "number"
+                },
+                "items": {
+                  "type": "number"
+                },
+                "short": {
+                  "type": "number",
+                  "description": "Items sent that did not arrive"
+                },
+                "belowMinimum": {
+                  "type": "boolean",
+                  "description": "Asked for knowing it leaves the place below a minimum"
+                },
+                "askedByName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "askedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sentByName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sentAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endedByName": {
+                  "description": "Who received it, put it back or cancelled it",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sendBy": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The staff accounts that hold the place it leaves"
+                },
+                "receiveBy": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The staff accounts that hold the place it goes to"
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "partId": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "unit": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "quantity": {
+                        "type": "number",
+                        "description": "How many were asked for"
+                      },
+                      "arrived": {
+                        "description": "How many arrived, once it has ended",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "atFrom": {
+                        "description": "What the place it leaves holds now; open ones only",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "atTo": {
+                        "description": "What the place it goes to holds now; open ones only",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "partId",
+                      "name",
+                      "unit",
+                      "quantity",
+                      "arrived",
+                      "atFrom",
+                      "atTo"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "from",
+                "to",
+                "state",
+                "parts",
+                "items",
+                "short",
+                "belowMinimum",
+                "askedByName",
+                "askedAt",
+                "sentByName",
+                "sentAt",
+                "endedByName",
+                "endedAt",
+                "sendBy",
+                "receiveBy",
+                "lines"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "There are more open transfers than one call answers"
+          }
+        },
+        "required": [
+          "open",
+          "ended",
+          "truncated"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "stockkeeping"
+    },
+    {
       "name": "x.stockkeeping.undoFinish",
       "description": "Undoes a stocktake's finish, within 10 minutes of it: the place goes back to what it held before, by ledger rows of their own (nothing in the ledger is changed), and a new stocktake of the place opens with the same counts to carry on from. Refused when a part has been used since so the place cannot go back, or another stocktake of the place has started. A person's act: an assistant's call waits for one. (Extension tool from Stock 0.1.0.)",
       "risk": "write",
@@ -176632,7 +179073,8 @@
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
         "x.stockkeeping.stocktake",
-        "x.stockkeeping.stocktakes"
+        "x.stockkeeping.stocktakes",
+        "x.stockkeeping.transfers"
       ],
       "pack": "stockkeeping"
     },
@@ -176717,7 +179159,8 @@
         "x.stockkeeping.stockAt",
         "x.stockkeeping.stockList",
         "x.stockkeeping.stocktake",
-        "x.stockkeeping.stocktakes"
+        "x.stockkeeping.stocktakes",
+        "x.stockkeeping.transfers"
       ],
       "pack": "stockkeeping"
     },

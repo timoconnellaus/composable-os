@@ -30,7 +30,12 @@ export interface SignalRow {
   record: string;
   /** The record this one takes the place of (a revised quote's old one), of the same object. */
   replaces?: string;
+  /** What happened in the record's own words, where the signal names a field for it (`says`). */
+  words?: string;
 }
+
+/** The most of a record's words a signal carries. */
+const WORDS_MAX = 200;
 
 /** A relation's stored value (an id, or a record reference), or null. */
 export function idOf(value: unknown): string | null {
@@ -62,12 +67,15 @@ export function signalsOf(changes: readonly RecordChange[]): SignalRow[] {
       const person = idOf(change.after[signal.person]);
       if (!person) continue;
       const replaces = signal.replaces ? idOf(change.after[signal.replaces]) : null;
+      const said = signal.says ? change.after[signal.says] : null;
+      const words = typeof said === "string" ? said.trim().slice(0, WORDS_MAX) : "";
       rows.set(`${person}\u0000${signal.id}`, {
         person,
         signal: signal.id,
         object: change.object,
         record: change.id,
         ...(replaces ? { replaces } : {}),
+        ...(words ? { words } : {}),
       });
     }
   }

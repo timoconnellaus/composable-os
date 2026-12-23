@@ -137,6 +137,7 @@ export const board: Board = {
     steps,
   },
   cards,
+  openCard: null,
   more: false,
   now: NOW_ISO,
 };

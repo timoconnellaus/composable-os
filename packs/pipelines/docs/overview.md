@@ -3,7 +3,7 @@ title: Pipelines
 summary: Boards a business names itself, with a card for each person that moves by hand or when something another pack records happens to them, the sources people arrive from, and follow-ups on each step.
 stage: 103
 spec: docs/stages/103-pipelines-follow-ups-and-campaigns.md
-adrs: [0100, 0502, 0802, 1020, 1370]
+adrs: [0100, 0502, 0802, 1020, 1370, 1471]
 ---
 
 ## What it is for
@@ -46,7 +46,9 @@ words a business starts with come from its product's setup, and the business cha
 - On a pipeline with a card for each record, what happens to a record moves that record's card
   only. Cards arrive by themselves; none is added by hand. A record that takes another's place (a
   revised quote) takes its card too, which starts over. The card says what the record is about (the
-  job a quote prices) and its amount, which the host answers for any record (`record.brief`).
+  job a quote prices) and its amount, which the host answers for any record (`record.brief`). Open,
+  it also says the record's number, the appointment coming up and who goes, or the last record it
+  came from and what was paid, where the pack that keeps the record declares them (ADR 1870).
 - A pipeline is saved whole: its steps, what moves a card to each and its follow-ups under one
   button. Taking out a step that has cards asks which step they move to first.
 - A new person is added with their card in one write, after the host's duplicate check: an email
@@ -55,9 +57,15 @@ words a business starts with come from its product's setup, and the business cha
 - What a step sends is not in this pack. A step's follow-ups (texts and staff tasks) are the
   host's: a person saves them, the host sends them, and the host decides who may be texted (ADR
   1370). The pack only tells the host which card reached which step, and that a card ended.
+- A step's text can hold a detail of the record that brought the card there (the type of service
+  that is due), where the pack that keeps the record offers one. The host fills it as the text is
+  sent. It can also hold the page where a customer books (`{booking link}`), once the business has
+  set it in Settings, Routine email. With nothing to fill a detail, the text is not sent and
+  Follow-ups says why.
 - A card only moves forward by itself. Something that happens to a person moves their open card
   to the next step that names it. It starts a card only on a pipeline whose first step names it,
-  and brings back a card that ended only to that first step.
+  and brings back a card that ended only to that first step. Where a later step waits for only
+  some of what the first one waits for, this among it, the card starts on that later step.
 - A card is quiet when its step's days have passed since the latest of: it reached the step, a
   staff member logged a call, an email or a message, a staff member sent a text, or the person
   replied. A follow-up the host sent by itself does not count. Nothing moves or is sent because a
@@ -80,6 +88,8 @@ words a business starts with come from its product's setup, and the business cha
 6. **A campaign.** Staff choose a pipeline and a step, write one text and check each person: who
    it goes to, who is in a conversation already and who is left out with why. It goes only to
    people who said yes to offers by text and have not had the week's texts.
+7. **Someone says no.** On any form, signed in or not, or to staff: their marketing texts leave the
+   queue at once and are listed under Not sent, with where the no came from. The card shows it too.
 
 ## What is built
 

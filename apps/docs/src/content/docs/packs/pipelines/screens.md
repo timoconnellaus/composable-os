@@ -12,7 +12,7 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 
 | Screen | Label | Block | Suggested place | Opens | On a record |
 | --- | --- | --- | --- | --- | --- |
-| `board` | Pipelines | [pipelines-board](/reference/blocks/pipelines-board/) (`PipelinesBoard`) | `people`, 10 | [board](/packs/pipelines/tools/#board), [cardMove](/packs/pipelines/tools/#cardmove) |   |
+| `board` | Pipelines | [pipelines-board](/reference/blocks/pipelines-board/) (`PipelinesBoard`) | `people`, 10 | [board](/packs/pipelines/tools/#board), [cardMove](/packs/pipelines/tools/#cardmove) writes `pipelines.card` |   |
 | `setup` | Pipeline settings | [pipelines-setup](/reference/blocks/pipelines-setup/) (`PipelinesSetup`) |   | [pipelines](/packs/pipelines/tools/#pipelines), [pipelineSave](/packs/pipelines/tools/#pipelinesave) |   |
 | `followUps` | Follow-ups | [pipelines-setup](/reference/blocks/pipelines-setup/) (`FollowUpsLog`) |   | [board](/packs/pipelines/tools/#board), [cardMove](/packs/pipelines/tools/#cardmove) |   |
 | `campaigns` | Campaigns | [pipelines-campaigns](/reference/blocks/pipelines-campaigns/) (`PipelinesCampaigns`) | `people`, 20 | [pipelines](/packs/pipelines/tools/#pipelines), [audience](/packs/pipelines/tools/#audience) |   |
@@ -32,6 +32,12 @@ Web. A pipeline's board (stage 103 step 4, ADR 1370): a column for each step wit
 Web. Campaigns (stage 103 step 7, ADR 1370 decision 13): one text written once for the people on a pipeline. [The block](/reference/blocks/pipelines-campaigns/).
 
 <img class="cos-screen" src="/screens/pipelines-campaigns.png" alt="pipelines-campaigns, drawn with dummy data" width="1024" height="715" loading="lazy" decoding="async" />
+
+### pipelines-offers
+
+Web. A person's answer to offers by text (marketing, in a trade's words): yes or no with where it came from, when and the words they were shown, or not asked, with the button that records what they say now, unless they stopped these themselves. [The block](/reference/blocks/pipelines-offers/).
+
+<img class="cos-screen" src="/screens/pipelines-offers.png" alt="pipelines-offers, drawn with dummy data" width="560" height="242" loading="lazy" decoding="async" />
 
 ### pipelines-setup
 

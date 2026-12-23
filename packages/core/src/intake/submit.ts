@@ -6,7 +6,6 @@ import {
   type Questions,
 } from "@composable-os/sdk";
 import { type Compilable, sql } from "kysely";
-import { recordFromForm } from "../contact/index.ts";
 import { usableAddress } from "../customers/address-person.ts";
 import { mailboxKey } from "../customers/limits.ts";
 import {
@@ -16,8 +15,8 @@ import {
   ValidationError,
 } from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
+import { TEXT_FIELD_MAX } from "../fields/field-types.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
-import { followUpsOnNo, followUpsOnYes } from "../follow-ups/index.ts";
 import { answerStatements } from "../journeys/measures.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { type HandlerContext, type RecordChange, recordHostChange } from "../operation.ts";
@@ -33,6 +32,7 @@ import {
   liveLinkByToken,
   useLinkStatement,
 } from "./links.ts";
+import { marketingAnswer, offersFromForm, yesToMarketing } from "./offers.ts";
 import { linkSubmitter, personAnswers, type Submitter, submitterOf } from "./person.ts";
 import { NO_INTAKE_RUNTIME } from "./runtime.ts";
 
@@ -291,28 +291,6 @@ function destinationValues(
   return out;
 }
 
-/** Whether the person said yes to a `marketing` consent line of these questions ("keep me updated"). */
-function yesToMarketing(questions: Questions, answers: Answers): boolean {
-  return questions.items.some(
-    (item) =>
-      item.kind === "consent" &&
-      item.purpose === "marketing" &&
-      answers.answers.some((a) => a.key === item.key && "value" in a && a.value === true),
-  );
-}
-
-/** The answer to the form's offers question, with the words the person was shown. */
-function offersAnswered(
-  questions: Questions,
-  answers: Answers,
-): { yes: boolean; words: string } | null {
-  const item = questions.items.find((q) => q.kind === "yesNo" && q.offers === true);
-  if (item?.kind !== "yesNo") return null;
-  const answer = answers.answers.find((a) => a.key === item.key);
-  if (answer?.kind !== "yesNo") return null;
-  return { yes: answer.value === true, words: item.label };
-}
-
 /** The first rating answer, in the questions' order (for dashboards). */
 function firstRating(answers: Answers): number | null {
   for (const answer of answers.answers) {
@@ -519,6 +497,22 @@ export async function submitIntake(
     ctx.write(useLinkStatement(ctx.db, link.id, submissionId, ctx.now, by));
   }
 
+  // What they answered about marketing, on the consent register. Before the spam check's end: a no
+  // counts however many times the form was sent.
+  if (submitter) {
+    const formTitle = form.object.titleField ? form.content[form.object.titleField] : null;
+    await offersFromForm(ctx, {
+      questions: form.questions,
+      answers,
+      given,
+      submitter,
+      title: typeof formTitle === "string" ? formTitle : null,
+      asker,
+      guarded,
+      spam,
+    });
+  }
+
   if (spam) return RECEIVED;
 
   // The answers to questions marked a fact, kept with the Person (stage 82, ADR 1020): the latest
@@ -536,45 +530,59 @@ export async function submitIntake(
     );
   }
 
-  // The answer to the offers question (stage 103, ADR 1370), kept on the consent register with
-  // the words shown. Not from an address the host could not confirm as an existing person's (a
-  // stranger never answers for someone on file), and never for a child.
-  const offers = offersAnswered(form.questions, answers);
-  if (
-    offers &&
-    submitter?.personId &&
-    !guarded &&
-    (asker === "staff" || submitter.created || submitter.certainty !== "address") &&
-    !(offers.yes && !submitter.created && (await hasLiveGuardian(ctx.db, submitter.personId)))
-  ) {
-    ctx.write(
-      await recordFromForm(ctx.db, {
-        personId: submitter.personId,
-        channel: "text",
-        yes: offers.yes,
-        wording: offers.words,
-        how: asker === "staff" ? "staff_on_request" : "form",
-        at: ctx.now,
-        byId: asker === "staff" ? ctx.user.id : null,
-      }),
-    );
-    if (offers.yes) ctx.write(...followUpsOnYes(ctx.db, submitter.personId, ctx.now));
-    else ctx.write(followUpsOnNo(ctx.db, submitter.personId, ctx.now));
-  }
-
   // A destination record (a Lead), filled from the questions that map to it.
   if (form.destination && submitter?.personId) {
     const target = form.destination;
-    await createRecord(
+    const answered = destinationValues(form.questions, answers, target.intake.fields);
+    // An answer longer than its field holds is cut there, never refused: it is whole on the
+    // submission, and a customer cannot know the other pack's limits.
+    for (const field of target.fields) {
+      const value = answered[field.name];
+      if (field.type === "text" && typeof value === "string") {
+        // Never half an emoji: the cut may fall inside one, and the record could not be stored.
+        answered[field.name] = (value.trim() || value)
+          .slice(0, TEXT_FIELD_MAX)
+          .replace(/[\ud800-\udbff]$/, "");
+      }
+    }
+    // A record no answer names is named after its form ("Book a plumber"): an optional question
+    // left blank, or no question that maps to its title, never costs the business the answers.
+    // Only a title its intake lists, as the answers are.
+    const named = target.titleField;
+    const given = named ? answered[named] : null;
+    const formTitle = form.object.titleField ? form.content[form.object.titleField] : null;
+    if (
+      named &&
+      target.intake.fields.includes(named) &&
+      target.fields.find((f) => f.name === named)?.type === "text" &&
+      !(typeof given === "string" ? given.trim() : given) &&
+      formTitle
+    ) {
+      answered[named] = formTitle;
+    }
+    const madeId = await createRecord(
       view,
       target,
       {
-        ...destinationValues(form.questions, answers, target.intake.fields),
+        ...answered,
         [target.intake.person]: submitter.personId,
         ...(target.intake.source ? { [target.intake.source]: INTAKE_SOURCE } : {}),
       },
       { by: "host", ...(created ? { checkReferences: false } : {}) },
     );
+    // Where the record came from, on its own timeline, with what they said about marketing.
+    // Answers staff typed in came from staff. A child's link keeps no yes, so none is said.
+    if (target.intake.history && asker !== "staff") {
+      const marketing = marketingAnswer(form.questions, answers, guarded);
+      ctx.postActivity({
+        subject:
+          marketing === null
+            ? target.intake.history
+            : `${target.intake.history}. ${marketing ? "Yes" : "No"} to marketing.`,
+        payload: { kind: "intake", submission: submissionId, marketing },
+        links: [{ object: target.name, id: madeId }],
+      });
+    }
   }
 
   // Staff are told: the form's chosen person, else the admins.

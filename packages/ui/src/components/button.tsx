@@ -27,7 +27,7 @@ const buttonVariants = cva(
           "size-6 rounded-[var(--button-radius,var(--radius-md))] [&_svg:not([class*='size-'])]:size-3",
         "icon-sm": "size-8",
         "icon-lg": "size-10",
-        // Not shadcn's: 44 high, for a control on a phone (the design library's size=touch).
+        // Not shadcn's: 44 high, for a control on a phone (`size="touch"`).
         touch: "h-11 px-4 has-[>svg]:px-3",
         "icon-touch": "size-11",
         // Not shadcn's: a link in a sentence ("Try again"), the size of the words around it.

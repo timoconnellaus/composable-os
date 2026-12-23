@@ -112,6 +112,8 @@ export interface ExtensionFieldOptions {
   zoneField?: string;
   /** A name kept as it was then: shown only in place of this field's value once it is gone. */
   snapshotOf?: string;
+  /** The host numbers each new record in it (ADR 1870): written by no one. */
+  numbered?: boolean;
   /** Formula source (shown in the UI tooltip) and its result type. */
   expression?: string;
   resultType?: string;
@@ -163,9 +165,36 @@ export interface ObjectSignal {
    * of (a revised quote's old one), handed on with the signal.
    */
   replaces?: string;
+  /** The text field saying what happened in the record's own words, handed on with the signal. */
+  says?: string;
   /** Base objects only: its words, as a pack's manifest gives them for its own. */
   label?: string;
   description?: string;
+}
+
+/** What a line or two about a record says besides its title (ADR 1870; the SDK's `BriefSpec`). */
+export interface BriefDefinition {
+  number?: string | undefined;
+  next?:
+    | {
+        object: string;
+        by: string;
+        starts: string;
+        ends?: string | undefined;
+        zone?: string | undefined;
+        states?: readonly string[] | undefined;
+        who?:
+          | {
+              object: string;
+              by: string;
+              user: string;
+              lead?: string | undefined;
+              states?: readonly string[] | undefined;
+            }
+          | undefined;
+      }
+    | undefined;
+  about?: readonly string[] | undefined;
 }
 
 /** How a person makes a record by hand (ADR 1050; the SDK's `ByHandSpec`). */
@@ -275,6 +304,11 @@ export interface ObjectDefinition {
   workedOn?: WorkedOnDefinition;
   /** Extension objects: its records are lines an invoice takes, once (stage 39, ADR 0757). */
   billable?: BillableDefinition;
+  /**
+   * Extension objects: what a customer accepting a quote about the record changes on it (stage
+   * 104, ADR 1850), its lines' object by its registry name.
+   */
+  quoted?: import("@composable-os/sdk").QuotedSpec;
   /** Extension objects: a claim on a thing (a room) for the record's time (stage 49, ADR 0765). */
   occupies?: OccupiesDefinition;
   /**
@@ -319,6 +353,8 @@ export interface ObjectDefinition {
    * the person and the fields asked. Without it the object has no New button.
    */
   byHand?: ByHandDefinition;
+  /** Extension objects: what a line or two about one says (`record.brief`, ADR 1870). */
+  brief?: BriefDefinition;
   /** Extension objects: the archetype it took and its field map (stage 89, ADR 1140), a mark only. */
   archetype?: ArchetypeMark;
   /**
@@ -620,7 +656,7 @@ export interface StockMovesDefinition {
   when: string;
   through?: string | undefined;
   throughObject?: string | undefined;
-  kind: "received" | "returned" | "written_off" | "used" | "counted";
+  kind: "received" | "returned" | "moved_in" | "written_off" | "used" | "moved_out" | "counted";
   unitCost?: string | undefined;
   note?: string | undefined;
   /** The relation field to the place, on the record whose state moves the stock (stage 105). */

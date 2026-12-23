@@ -8,7 +8,7 @@ editUrl: false
 
 ## record.brief
 
-What to say about records in a line or two: each one's title and where it stands (its state or stage), for a quote or an invoice its total with tax and its dates, and the title and standing of the record that a quote or an invoice is about (a job). A record that is gone, or that the caller may not read, is left out. Read-only.
+What to say about records in a line or two: each one's title and where it stands (its state or stage), its number and its next appointment when it has them, for a quote or an invoice its total with tax and its dates, and the same of the record it is about (the job a quote is for, the last job of work that is due), with what was paid for that one. A record that is gone, or that the caller may not read, is left out. Read-only.
 
 |  |  |
 | --- | --- |
@@ -37,6 +37,12 @@ What to say about records in a line or two: each one's title and where it stands
 | `items[].state` | object or null | yes |   |   |
 | `items[].state.value` | string | yes |   |   |
 | `items[].state.label` | string | yes |   |   |
+| `items[].number` | string or null | yes |   |   |
+| `items[].next` | object or null | yes |   |   |
+| `items[].next.label` | string | yes |   |   |
+| `items[].next.startsAt` | string | yes |   |   |
+| `items[].next.zone` | string or null | yes |   |   |
+| `items[].next.who` | array of string | yes |   |   |
 | `items[].total` | number or null | yes |   |   |
 | `items[].currency` | string or null | yes |   |   |
 | `items[].tax` | string or null | yes |   |   |
@@ -52,6 +58,17 @@ What to say about records in a line or two: each one's title and where it stands
 | `items[].about.state` | object or null | yes |   |   |
 | `items[].about.state.value` | string | yes |   |   |
 | `items[].about.state.label` | string | yes |   |   |
+| `items[].about.number` | string or null | yes |   |   |
+| `items[].about.next` | object or null | yes |   |   |
+| `items[].about.next.label` | string | yes |   |   |
+| `items[].about.next.startsAt` | string | yes |   |   |
+| `items[].about.next.zone` | string or null | yes |   |   |
+| `items[].about.next.who` | array of string | yes |   |   |
+| `items[].about.as` | string or null | yes |   |   |
+| `items[].about.paid` | object or null | yes |   |   |
+| `items[].about.paid.total` | number | yes |   |   |
+| `items[].about.paid.currency` | string | yes |   |   |
+| `items[].about.paid.at` | string or null | yes |   |   |
 
 ## record.cancelSchedule
 
