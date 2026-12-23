@@ -6,6 +6,8 @@ import { defineAutomation, type ExtensionContext, OpsCallError } from "@composab
 import { type HostRecord, JOB, num, SERVICE, SITE, STAGE, text, VISIT, VISIT_TYPE } from "./tools.ts";
 
 const isConflict = (error: unknown) => error instanceof OpsCallError && error.code === "conflict";
+const isRefused = (error: unknown) =>
+  error instanceof OpsCallError && (error.code === "invalid_input" || error.code === "not_found");
 
 /**
  * Whether the host refused the move because the office moved the job a moment before, or because
@@ -109,13 +111,14 @@ const SAME_PLACE = (a: string, b: string) =>
   `(${a}.site IS NULL OR ${b}.site IS NULL OR ${a}.site = ${b}.site)`;
 
 /**
- * Paid jobs of the type `?1` closed from `?2` to `?3`, for a customer with nothing of that type
- * in hand or since, and no service made for the job already.
+ * Paid jobs of the type `?1` closed from `?2` to `?3`, for a customer still on file (not in the
+ * Trash) with nothing of that type in hand or since, and no service made for the job already.
  */
 export const DUE_SQL = `
 SELECT j.id AS id, j.customer AS customer, j.closed_at AS closed_at
 FROM rec_x_jobs_job j
-WHERE j.work_type = ?1 AND j.status = 'won' AND j.customer IS NOT NULL
+JOIN rec_person p ON p.id = j.customer
+WHERE j.work_type = ?1 AND j.status = 'won'
   AND j.closed_at >= ?2 AND j.closed_at < ?3
   AND NOT EXISTS (SELECT 1 FROM rec_x_jobs_service s WHERE s.job = j.id)
   AND NOT EXISTS (
@@ -180,7 +183,7 @@ export const servicesDue = defineAutomation({
     {
       name: "due",
       label: "Note the ones that have come due",
-      reads: [VISIT_TYPE, JOB, SERVICE],
+      reads: [VISIT_TYPE, JOB, SERVICE, "person"],
       calls: ["query.sql"],
       writes: [{ object: SERVICE, action: "create" }],
     },
@@ -220,8 +223,9 @@ export const servicesDue = defineAutomation({
             });
             due += 1;
           } catch (error) {
-            // One for a job: another run made it.
-            if (!isConflict(error)) throw error;
+            // One for a job: another run made it. One the host will not take (its customer put in
+            // the Trash this moment) is left out: one customer never costs the others theirs.
+            if (!isConflict(error) && !isRefused(error)) throw error;
           }
         }
       }

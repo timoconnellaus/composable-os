@@ -85,7 +85,7 @@ the host keeps it on each follow-up it lines up (migration 2050).
 - **Filled when the text is due, never when it is lined up**, through the same reader and checks as
   `about` on `text.send`. The record must be the person's own.
 - **A blank with nothing to fill it is not sent**, and the Follow-ups list says which blank and why
-  (`missing_detail`). A card moved to the step by hand has no record behind it, so a text
-  that names one is not sent.
+  (`missing_detail`). A card moved to the step by hand has no record behind it (unless it
+  is the card of one record, such as a quote), so a text that names one is not sent.
 - **`journey.signals` lists the blanks of each signal's record**, so the screen that writes a
   step's text offers them. A preview shows the blank as written, since no record is chosen yet.

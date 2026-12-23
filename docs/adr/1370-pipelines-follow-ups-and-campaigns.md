@@ -244,6 +244,7 @@ one to the next: a hot water service for one, a gutter clean for another.
   step's screen offers only the details of the signals its own move counts.
 - **Two steps may wait for the same thing.** A signal moves an open card to the next step that
   names it. A person with no card, or with one that ended, starts only where the
-  first step names the signal; if a later step names it too, by a move of its own, the card starts
-  on that one. So a customer
+  first step names the signal; if a later step's move is narrower (it counts only some of
+  what the first step's counts), the card starts on that one. Two moves that count the same things
+  start on the first step. So a customer
   whose service comes due is on Service due whether or not they had a card on Job done.

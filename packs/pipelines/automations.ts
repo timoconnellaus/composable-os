@@ -10,8 +10,8 @@
 // business's (`pipelines.move`) that lists the signals counting as it. When one happens to a
 // person, their open card on that pipeline goes forward to the next step that names it, never
 // back. A person with no card there gets one only when the pipeline's first step names it, and a
-// card that ended comes back only that way. They start on the first step, or on a later one that
-// waits for the same signal by a move of its own. A pipeline may instead have a card for each
+// card that ended comes back only that way. They start on the first step, or on a later one whose
+// move is the narrower of the two (it lists only some of the first's signals). A pipeline may instead have a card for each
 // record (each quote): then what happens by that record moves its own card and no other.
 import { type AutomationEvent, defineAutomation, type ExtensionContext } from "@composable-os/sdk";
 import {
@@ -51,13 +51,14 @@ export async function advance(
   why: string,
   record: SignalRecord | null = null,
 ): Promise<string[]> {
-  const waiting = new Set(
-    (await movesList(ctx)).filter((move) => move.signals.includes(signal)).map((move) => move.id),
-  );
-  if (!waiting.size) return [];
+  const heard = (await movesList(ctx)).filter((move) => move.signals.includes(signal));
+  if (!heard.length) return [];
+  const waiting = new Map(heard.map((move) => [move.id, move.signals]));
   const named = (
     await Promise.all(
-      [...waiting].map((id) => listAll(ctx, STEP, { field: "movesOn", op: "eq", value: id }, 200)),
+      [...waiting.keys()].map((id) =>
+        listAll(ctx, STEP, { field: "movesOn", op: "eq", value: id }, 200),
+      ),
     )
   ).flatMap((page) => page.items);
   const pipelineIds = [
@@ -93,12 +94,16 @@ export async function advance(
         target = steps.find((s) => s.type === "open" && waits(s)) ?? null;
       } else if (card?.values.status !== "open") {
         // No card, or one that ended: only a signal the pipeline's first step waits for takes
-        // them in. Where a later step waits for the same thing by a move of its own (a service
-        // due on a board that starts at a finished job), that step says where they are.
+        // them in. The first step may wait for several things, one of which a later step waits
+        // for alone (a service due, on a board that starts at a finished job): then that step
+        // says where they are. Two steps that wait for the same things start at the first.
         if (first?.type === "open" && waits(first)) {
-          target =
-            steps.find((s) => s.type === "open" && s.movesOn !== first.movesOn && waits(s)) ??
-            first;
+          const firsts = waiting.get(first.movesOn ?? "") ?? [];
+          const narrower = (s: StepOut) => {
+            const its = waiting.get(s.movesOn ?? "") ?? [];
+            return its.length < firsts.length && its.every((id) => firsts.includes(id));
+          };
+          target = steps.find((s) => s.type === "open" && waits(s) && narrower(s)) ?? first;
         }
       } else {
         const at = steps.findIndex((s) => s.id === text(card?.values.step));
