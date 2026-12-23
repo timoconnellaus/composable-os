@@ -458,7 +458,7 @@ Every set a person logged of one exercise, oldest first (date, set, level, targe
 
 ### progress
 
-A person's training at a glance: for each exercise they logged, how many sets, the first and last date, and their bests; for each of their assignments, sessions planned, done and skipped; and `tally`, the sessions they trained this week (Monday to Sunday, in the business's time zone), the weeks in a row they trained, and their sessions in all. Optionally only one assignment (the tally is always all their training). A member reads their own; staff name the person. Worked out over at most 2,000 sets (`capped`). Read-only.
+A person's training at a glance: for each exercise they logged, how many sets, the first and last date, and their bests; for each of their assignments, sessions planned, done and skipped; and `tally`, the sessions they trained this week (Monday to Sunday, in the business's time zone), the weeks in a row they trained, and their sessions in all. A session counts on the date its sets carry: a planned session's own date, a weekly class's day. Optionally only one assignment (the tally is always all their training). A member reads their own; staff name the person. Worked out over at most 2,000 sets (`capped`). Read-only.
 
 |  |  |
 | --- | --- |

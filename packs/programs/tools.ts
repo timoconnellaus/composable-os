@@ -2027,7 +2027,8 @@ export const bankUsage = defineTool({
 /**
  * What a person has trained, counted from their logged sets: a session is one session on one day
  * (a weekly class is a new one each week), and a week runs Monday to Sunday. The weeks in a row
- * end at this week, or at last week while this week has nothing logged yet.
+ * end at this week, or at last week while this week has nothing logged yet. A set's date is the
+ * one `logAdd` gave it: a planned session's own date, so one done late counts in its planned week.
  */
 export function tallyOf(
   sets: { session: string | null; date: string | null }[],
@@ -2061,6 +2062,8 @@ export const progress = defineTool({
     "and last date, and their bests; for each of their assignments, sessions planned, done " +
     "and skipped; and `tally`, the sessions they trained this week (Monday to Sunday, in the " +
     "business's time zone), the weeks in a row they trained, and their sessions in all. " +
+    "A session counts on the date its sets carry: a planned session's own date, a weekly " +
+    "class's day. " +
     "Optionally only one assignment (the tally is always all their training). A member reads " +
     "their own; staff name the person. Worked out over at most 2,000 sets (`capped`). Read-only.",
   input: z.object({ personId: personInput, assignmentId: id.optional() }),
