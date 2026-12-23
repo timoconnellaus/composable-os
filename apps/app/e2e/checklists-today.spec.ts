@@ -96,7 +96,9 @@ test("the owner sets a checklist's days, a member ticks today's off, and the own
     await openScreen(member, "team", "Today's checklists");
     const card = member.locator(`[data-day-checklist="${id}"]`);
     await expect(card).toContainText(name);
-    await expect(card).toHaveAttribute("data-state", "not_started");
+    // Nothing ticked yet. The minute cron makes today's run ("open") on its own, so whether it has
+    // run since the owner saved is up to the clock: before it, the day reads "not_started".
+    await expect(card).toHaveAttribute("data-state", /^(not_started|open)$/);
     await card.getByRole("button", { name: "Tick Unlock the doors done" }).click();
     await expect(card.locator('[data-step="0"]')).toHaveAttribute("data-ticked", "done");
     await expect(card.locator('[data-step="0"]')).toContainText(`Ticked by ${who}`);
