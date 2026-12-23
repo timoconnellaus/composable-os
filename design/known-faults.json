@@ -197,10 +197,10 @@
     },
     "apps/screens/waiting/programs/class-builder.tsx#ClassBuilderScreen": {
       "a 20 high": 1,
-      "button 24 high": 2,
+      "button 24 high": 1,
       "button 32 high": 1,
       "button too narrow, 24 high": 2,
-      "button too narrow, 32 high": 2,
+      "button too narrow, 32 high": 1,
       "input 36 high": 1
     },
     "apps/screens/waiting/programs/new-online-program.tsx#NewOnlineProgramView": {

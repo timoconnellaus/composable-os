@@ -14,11 +14,10 @@ export function prepare() {
     const inShell = document.querySelector("[data-shell-page]") && el?.closest("#frame");
     return inShell && !el.closest("[data-shell-page]") ? "the staff shell" : undefined;
   };
-  /** The code that drew it, near enough: its tag and classes, and those round it. Rows of one list are the same. */
+  /** The code that drew it, near enough: its tag and classes, and the tags round it. Rows of one list are the same, a chosen one too. */
   window.__madeAs = (el) => {
-    const out = [];
-    for (let up = el; up && up !== document.body; up = up.parentElement)
-      out.push(`${up.tagName}.${up.getAttribute("class") ?? ""}`);
+    const out = [el?.getAttribute("class") ?? ""];
+    for (let up = el; up && up !== document.body; up = up.parentElement) out.push(up.tagName);
     return out.join("<");
   };
 }
@@ -238,6 +237,8 @@ export function readText() {
         const whole = el.closest(WHOLE);
         const only =
           whole &&
+          // A link among other words is part of their field.
+          (whole.tagName !== "A" || tidy(whole.innerText) === tidy(up.innerText)) &&
           (up.contains(whole) || tidy(whole.innerText) === tidy(up.innerText)) &&
           tidy(whole.innerText).includes(tidy(words));
         if (only) add(el, words, "shortened");
