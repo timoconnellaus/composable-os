@@ -16,6 +16,11 @@ const hooksFor = (answer: typeof customerAnswer) =>
     }),
   );
 const said = hooksFor(customerAnswer);
+const saidNo = hooksFor({
+  ...customerAnswer,
+  answer: "no",
+  from: "“Book a plumber” form, not signed in",
+});
 const notAsked = hooksFor({
   ...customerAnswer,
   answer: null,
@@ -28,12 +33,13 @@ const words = pipelinesWords(tradeWords);
 
 export const width = 560;
 
-/** Someone who said yes on the website's form, and someone nobody has asked. */
+/** A yes from the website's form, a no from one sent without signing in, and nobody asked yet. */
 export default function Preview() {
   return (
     <div className="grid gap-6">
       <OffersByText words={words} pipelines={said} personId="per_1" />
-      <OffersByText words={words} pipelines={notAsked} personId="per_2" />
+      <OffersByText words={words} pipelines={saidNo} personId="per_2" />
+      <OffersByText words={words} pipelines={notAsked} personId="per_3" />
     </div>
   );
 }

@@ -55,6 +55,31 @@ const run = <T>(name: string, input: unknown) =>
     automationHost: automationHost(env),
   } satisfies InvocationContext) as Promise<T>;
 
+/** A call the Pipelines pack's own tool makes, pressed by staff. */
+const runAsPack = <T>(name: string, input: unknown) =>
+  invokeByName(name, input, {
+    actor: "extension",
+    user: admin,
+    origin: { surface: "extension", extensionId: "pipelines" },
+    db,
+    extensionHost: shippedHost,
+    extension: {
+      id: "pipelines",
+      tool: {
+        name: "cardAdd",
+        humanOnly: false,
+        permission: null,
+        calledBy: { account: admin.id, actor: "human" },
+      },
+      permissions: {
+        read: ["person"],
+        write: [],
+        operations: ["followUp.start"],
+        modules: ["ops"],
+      },
+    },
+  } as InvocationContext) as Promise<T>;
+
 /** A visitor's call from the website, with the automations it starts run to the end. */
 async function visitor<T>(name: string, input: unknown): Promise<T> {
   const sink = memoryEventSink();
@@ -123,11 +148,21 @@ const questions = {
 };
 
 let slug: string;
+/** A form anyone may answer, open and published: its address. */
+async function openForm(values: Record<string, unknown>): Promise<string> {
+  const { id } = await run<Rec>("record.create", {
+    object: "forms.form",
+    values: { answeredBy: "public", ...values },
+  });
+  await run("record.update", { object: "forms.form", id, values: { status: "open" } });
+  await run("record.publish", { object: "forms.form", id });
+  return String((await run<Rec>("record.get", { object: "forms.form", id })).values.slug);
+}
 /** Opens the form and sends it a few seconds later, as a person does: sooner counts as spam. */
-async function book(answers: Record<string, unknown>) {
+async function book(answers: Record<string, unknown>, at = slug) {
   const form = await visitor<{ id: string; version: number; shown: string | null }>(
     "x.forms.form",
-    { slug },
+    { slug: at },
   );
   await new Promise((resolve) => setTimeout(resolve, 3_200));
   return visitor("x.forms.submit", {
@@ -163,19 +198,7 @@ beforeAll(async () => {
   admin = await createAdmin();
   for (const id of Object.keys(SHIPPED)) await run("extension.install", { id, shipped: true });
   await refreshSchemaRegistry(db.query);
-  const form = await run<Rec>("record.create", {
-    object: "forms.form",
-    values: {
-      title: "Book a plumber",
-      questions,
-      answeredBy: "public",
-      destination: "jobs.job",
-    },
-  });
-  await run("record.update", { object: "forms.form", id: form.id, values: { status: "open" } });
-  await run("record.publish", { object: "forms.form", id: form.id });
-  const read = await run<Rec>("record.get", { object: "forms.form", id: form.id });
-  slug = String(read.values.slug);
+  slug = await openForm({ title: "Book a plumber", questions, destination: "jobs.job" });
 }, 180_000);
 
 describe("a booking made on the website (stage 104 step 18)", () => {
@@ -215,7 +238,7 @@ describe("a booking made on the website (stage 104 step 18)", () => {
       personIds: [hannah],
     });
     expect(offers.items).toEqual([
-      expect.objectContaining({ answer: "yes", from: "A form", wording: MARKETING }),
+      expect.objectContaining({ answer: "yes", from: "“Book a plumber” form", wording: MARKETING }),
     ]);
 
     // Booked there again: another job at the same place, not a second place.
@@ -263,5 +286,81 @@ describe("a booking made on the website (stage 104 step 18)", () => {
       personIds: [noah],
     });
     expect(after.items).toEqual([expect.objectContaining({ answer: "no", wording: MARKETING })]);
+  }, 60_000);
+
+  it("a customer with a yes who books again and says no is not marketed to from then on", async () => {
+    const email = `${unique("ruby")}@example.com`.toLowerCase();
+    const booking = {
+      name: "Ruby Chen",
+      mobile: "0491 570 158",
+      email,
+      address: "7 Example Ave, Enmore",
+    };
+    await book({ ...booking, marketing: true });
+    const ruby = await personBy(email);
+    // A text the board lined up while the yes stood.
+    await run("followUp.plan.save", {
+      key: "pipelines.step:service",
+      items: [{ id: "due", after: 2880, kind: "text", words: "Your service is due." }],
+      stopOnReply: true,
+    });
+    await runAsPack("followUp.start", {
+      plan: "pipelines.step:service",
+      group: `pipelines.card:${ruby}:1`,
+      personId: ruby,
+      label: "Service due",
+    });
+    // Not signed in, as nearly every booking is.
+    await book({ ...booking, marketing: false });
+    const offers = await run<{ items: Record<string, unknown>[] }>("contact.offers", {
+      personIds: [ruby],
+    });
+    expect(offers.items).toEqual([
+      expect.objectContaining({
+        answer: "no",
+        from: "“Book a plumber” form, not signed in",
+        wording: MARKETING,
+      }),
+    ]);
+    const log = await run<{ items: Record<string, unknown>[] }>("followUp.list", {
+      tab: "not_sent",
+      group: `pipelines.card:${ruby}:1`,
+    });
+    expect(log.items).toEqual([
+      expect.objectContaining({
+        reason: "said_no",
+        from: "“Book a plumber” form, not signed in",
+      }),
+    ]);
+  }, 60_000);
+
+  it("a gym's trial form keeps the same rule: the newest no wins, an unsigned yes does not", async () => {
+    const wording = "Want free trials and offers by text?";
+    const trial = await openForm({
+      title: "Free trial",
+      questions: {
+        items: [
+          ...questions.items.filter((q) => ["name", "mobile", "email"].includes(q.key)),
+          { kind: "yesNo", key: "offers", label: wording, required: true, offers: true },
+        ],
+      },
+    });
+    const email = `${unique("mia")}@example.com`.toLowerCase();
+    const mia = { name: "Mia Torres", mobile: "0491 570 159", email };
+    const onRegister = async () =>
+      (
+        await run<{ items: Record<string, unknown>[] }>("contact.offers", {
+          personIds: [await personBy(email)],
+        })
+      ).items;
+    await book({ ...mia, offers: true }, trial);
+    expect(await onRegister()).toEqual([
+      expect.objectContaining({ answer: "yes", from: "“Free trial” form", wording }),
+    ]);
+    const no = { answer: "no", from: "“Free trial” form, not signed in", wording };
+    await book({ ...mia, offers: false }, trial);
+    expect(await onRegister()).toEqual([expect.objectContaining(no)]);
+    await book({ ...mia, offers: true }, trial);
+    expect(await onRegister()).toEqual([expect.objectContaining(no)]);
   }, 60_000);
 });

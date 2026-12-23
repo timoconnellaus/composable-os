@@ -74,6 +74,8 @@ export interface FollowUp {
   held: boolean;
   reason: string | null;
   why: string | null;
+  /** One stopped by their no to offers: where that no came from, in words. */
+  from: string | null;
   settledAt: string | null;
 }
 
@@ -368,9 +370,9 @@ export function briefWords(brief: RecordBrief): string {
 }
 
 /** Why a follow-up did not go, with a refusal of offers said in the business's own words. */
-export const whyWords = (item: Pick<FollowUp, "reason" | "why">, words: PipelinesWords) =>
+export const whyWords = (item: Pick<FollowUp, "reason" | "why" | "from">, words: PipelinesWords) =>
   item.reason === "said_no"
-    ? `Said no to ${words.offers}`
+    ? [`Said no to ${words.offers}`, item.from].filter(Boolean).join(" · ")
     : item.reason === "no_consent"
       ? `Not asked about ${words.offers}`
       : (item.why ?? "");

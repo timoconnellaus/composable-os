@@ -20,6 +20,7 @@ import type { CoreDatabase } from "@composable-os/db";
 import { TEXT_MAX_SEGMENTS, textSegments, wrapText } from "@composable-os/sdk";
 import type { Selectable } from "kysely";
 import { z } from "zod";
+import { offersAnswers, offersFrom } from "../contact/offers.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import {
   FOLLOW_UP_MAX,
@@ -326,6 +327,10 @@ const followUpSchema = z.object({
   held: z.boolean().describe("Due, and waiting for a person to send it"),
   reason: z.enum(FOLLOW_UP_REASONS).nullable(),
   why: z.string().nullable().describe("Why it was not sent, in words"),
+  from: z
+    .string()
+    .nullable()
+    .describe("For one stopped by their no to offers: where that no came from, in words"),
   settledAt: z.string().nullable(),
 });
 
@@ -348,6 +353,14 @@ async function shaped(ctx: HandlerContext, rows: Row[]): Promise<z.infer<typeof 
   ]);
   const person = new Map(people.map((p) => [p.id, p]));
   const user = new Map(users.map((u) => [u.id, u.name]));
+  // Where the no in force came from; a person who has said yes since has none to show.
+  const refused = [
+    ...new Set(rows.filter((row) => row.reason === "said_no").map((row) => row.person_id)),
+  ];
+  const noes = refused.length
+    ? (await offersAnswers(ctx.db, refused)).filter((a) => a.answer === "no")
+    : [];
+  const from = await offersFrom(ctx.db, noes);
   return rows.map((row) => {
     const who = person.get(row.person_id);
     const by = row.settled_by ? (user.get(row.settled_by)?.split(/\s+/)[0] ?? null) : null;
@@ -373,6 +386,7 @@ async function shaped(ctx: HandlerContext, rows: Row[]): Promise<z.infer<typeof 
       why: reason
         ? REASON_WORDS[reason](row, by, who?.given_name?.trim() || who?.display_name || "They")
         : null,
+      from: reason === "said_no" ? (from.get(row.person_id) ?? null) : null,
       settledAt: row.settled_at,
     };
   });

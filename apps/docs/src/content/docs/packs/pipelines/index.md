@@ -88,6 +88,8 @@ words a business starts with come from its product's setup, and the business cha
 6. **A campaign.** Staff choose a pipeline and a step, write one text and check each person: who
    it goes to, who is in a conversation already and who is left out with why. It goes only to
    people who said yes to offers by text and have not had the week's texts.
+7. **Someone says no.** On any form, signed in or not, or to staff: their marketing texts leave the
+   queue at once and are listed under Not sent, with where the no came from. The card shows it too.
 
 ## What is built
 

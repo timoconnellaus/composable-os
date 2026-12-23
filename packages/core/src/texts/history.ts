@@ -141,12 +141,12 @@ export async function settleSentText(
     .execute();
 }
 
-/** The people not in the Trash who hold `number` (international form) as a mobile texts may go to. */
-async function holdersOf(db: Db, number: string): Promise<Set<string>> {
-  const settings = await loadRoutineMailSettings(db);
-  // People write a number many ways: the last eight digits find the candidates, and the same
-  // reading the send uses (`mobileInCountries`) decides.
-  const tail = number.replace(/\D/g, "").slice(-8);
+/** The people not in the Trash with a number that ends in `tail` and that `reads` accepts. */
+async function peopleWithNumber(
+  db: Db,
+  tail: string,
+  reads: (number: string) => boolean,
+): Promise<Set<string>> {
   const holders = await db
     .selectFrom("core_person_phones as n")
     .innerJoin("core_person as p", "p.id", "n.person_id")
@@ -155,11 +155,32 @@ async function holdersOf(db: Db, number: string): Promise<Set<string>> {
     .where(sql<boolean>`regexp_replace(n.number, '[^0-9]', '', 'g') LIKE ${`%${tail}`}`)
     .limit(50)
     .execute();
-  return new Set(
-    holders
-      .filter((h) => mobileInCountries(h.number, settings.textCountries) === number)
-      .map((h) => h.person_id),
+  return new Set(holders.filter((h) => reads(h.number)).map((h) => h.person_id));
+}
+
+/** The people not in the Trash who hold `number` (international form) as a mobile texts may go to. */
+async function holdersOf(db: Db, number: string): Promise<Set<string>> {
+  const { textCountries } = await loadRoutineMailSettings(db);
+  // People write a number many ways: the last eight digits find the candidates, and the same
+  // reading the send uses (`mobileInCountries`) decides.
+  return peopleWithNumber(
+    db,
+    number.replace(/\D/g, "").slice(-8),
+    (held) => mobileInCountries(held, textCountries) === number,
   );
+}
+
+/**
+ * The people not in the Trash whose mobile is `typed`, however each is written. A number the
+ * business's countries cannot read (none is chosen yet, or it is from another) is compared by its
+ * last nine digits, which leaves out a country code and a leading 0.
+ */
+export async function peopleHoldingMobile(db: Db, typed: string): Promise<Set<string>> {
+  const { textCountries } = await loadRoutineMailSettings(db);
+  const number = mobileInCountries(typed, textCountries);
+  if (number) return holdersOf(db, number);
+  const digits = typed.replace(/\D/g, "");
+  return digits.length < 9 ? new Set() : peopleWithNumber(db, digits.slice(-9), () => true);
 }
 
 /**
