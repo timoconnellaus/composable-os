@@ -17,7 +17,7 @@ export function WhyDot({ open, onToggle }: { open: boolean; onToggle: () => void
       size="inline"
       type="button"
       className={cn(
-        "rounded p-0.5 opacity-0 group-hover/msg:opacity-100 hover:text-foreground focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
+        "rounded p-0.5 hover:text-foreground",
         open && "opacity-100",
         "h-auto font-normal",
       )}

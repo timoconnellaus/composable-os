@@ -3,7 +3,7 @@
 // kilograms, and after Publish the classes that run it brought up to the new version.
 
 import { monthName } from "@composable-os/client";
-import type { ProgramsHooks } from "@composable-os/pack-programs/client";
+import { classDays, type ProgramsHooks } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
 import { DropdownMenuCheckboxItem } from "../ui-dropdown-menu/dropdown-menu.tsx";
 import {
@@ -17,6 +17,7 @@ import {
 export type ClassBuilderHooks = ProgramPageHooks &
   Pick<
     ProgramsHooks,
+    | "useClassQueue"
     | "useClassRefresh"
     | "useClassTypes"
     | "useProgramAssignments"
@@ -53,8 +54,10 @@ export function ClassBuilder({
   const assignments = programs.useProgramAssignments(programId);
   const runs = (assignments.data?.items ?? [])[0];
   const classTypes = programs.useClassTypes();
-  const className = (classTypes.data?.items ?? []).find((c) => c.id === runs?.values.classType)
-    ?.values.name;
+  const classTypeId = typeof runs?.values.classType === "string" ? runs.values.classType : "";
+  const className = (classTypes.data?.items ?? []).find((c) => c.id === classTypeId)?.values.name;
+  // The class's own days: which weekly class runs each session.
+  const weekly = programs.useClassQueue({ classTypeId }).data?.series ?? [];
   const subtitle = runs
     ? [typeof className === "string" ? className : null, monthsOf(runs.values)]
         .filter(Boolean)
@@ -76,6 +79,9 @@ export function ClassBuilder({
     subtitle,
     loads: false,
     publish: true,
+    // A session reads as the day its class runs it. Run in turn, or the same every day, it has
+    // no day of its own.
+    tab: (i) => (sameSession || inTurn ? null : classDays(weekly, i)),
     changes: [
       ...(sameChanged
         ? [
