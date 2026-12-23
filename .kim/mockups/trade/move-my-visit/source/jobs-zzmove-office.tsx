@@ -1,4 +1,4 @@
-// MOCK-UP ONLY (not committed): the office's Day after a tradie moved their own visit.
+// MOCK-UP ONLY (the source of the pictures, not part of the app): the office's Day after a tradie moved their own visit.
 import {
   createJobsHooks,
   JOBS_HOOKS_CALL,

@@ -1,4 +1,4 @@
-// MOCK-UP ONLY (not committed): a tradie moves their own visit from the phone.
+// MOCK-UP ONLY (the source of the pictures, not part of the app): a tradie moves their own visit from the phone.
 import { formatDayTime } from "@composable-os/client";
 import {
   createJobsHooks,

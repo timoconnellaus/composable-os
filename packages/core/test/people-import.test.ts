@@ -3,7 +3,13 @@
 // here is a conflict and is left, someone already on file is never changed or made twice, and
 // nothing an import writes starts an automation. Every name and number here is invented.
 import { beforeAll, describe, expect, it } from "vitest";
-import { type ActingUser, eventOriginOf, invoke, isBulkOperation } from "../src/index.ts";
+import {
+  type ActingUser,
+  eventOriginOf,
+  invoke,
+  isBulkOperation,
+  memoryEventSink,
+} from "../src/index.ts";
 import { rawSql } from "./database.ts";
 import { context, createUser, refusal, unique } from "./helpers.ts";
 
@@ -20,8 +26,9 @@ const organisations = (rows: Record<string, unknown>[], dryRun = false) =>
   invoke("organisation.import", { organisations: rows, dryRun } as never, ctx()).then(
     (r) => r.results,
   );
-/** A mobile nobody else in this database has. */
-const mobile = () => `04${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+/** A number nobody else in this database has, and nobody anywhere: no phone number starts 0000. */
+const mobile = () => `0000 ${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+const normalise = (n: string) => n.replace(/\s/g, "");
 const countPeople = async (familyName: string) =>
   (
     await rawSql.first<{ n: number }>(
@@ -178,6 +185,86 @@ describe("person.import", () => {
     expect(await countPeople(family)).toBe(2);
   });
 
+  it("joins nobody: a second customer of the source with the first one's email is refused", async () => {
+    const email = `${unique("shared")}@example.com`.toLowerCase();
+    const family = unique("Couple");
+    const first = { key: unique("C"), givenName: "Ana", familyName: family, emails: [email] };
+    const second = {
+      key: unique("C"),
+      givenName: "Ben",
+      familyName: family,
+      emails: [email],
+      phones: [mobile()],
+    };
+    const [made] = await people([first]);
+    expect(await people([second])).toMatchObject([
+      { outcome: "invalid", id: null, fields: ["emails"] },
+    ]);
+    const person = await invoke("person.get", { id: made?.id as string }, ctx());
+    expect(person.phones).toEqual([]);
+    expect(await people([first])).toMatchObject([{ outcome: "unchanged" }]);
+    expect(await countPeople(family)).toBe(1);
+  });
+
+  it("keeps what someone changed here: another field, a shown name, a phone's label", async () => {
+    const family = unique("Keeper");
+    const number = mobile();
+    const row = {
+      key: unique("C"),
+      givenName: "Rhea",
+      familyName: family,
+      phones: [number],
+      tags: ["Regular"],
+    };
+    const [made] = await people([row]);
+    const id = made?.id as string;
+    // Edited here: a tag added, the shown name, the phone's label.
+    await invoke(
+      "person.update",
+      {
+        id,
+        displayName: "Rhea (side gate)",
+        tags: ["Regular", "Rental"],
+        phones: [{ number, label: "work" }],
+      } as never,
+      ctx(),
+    );
+    // The source changed nothing: nothing to say, whatever was edited here.
+    expect(await people([row])).toMatchObject([{ outcome: "unchanged", id }]);
+    // The same number written another way, or twice, is the same number.
+    expect(await people([{ ...row, phones: [number.replace(" ", ""), number] }])).toMatchObject([
+      { outcome: "unchanged" },
+    ]);
+    // The source corrects the family name and adds a second number: both are taken, the edits kept.
+    const second = mobile();
+    const next = { ...row, familyName: `${family}-Jones`, phones: [number, second] };
+    expect(await people([next])).toMatchObject([
+      { outcome: "updated", id, fields: ["familyName", "phones"] },
+    ]);
+    const person = await invoke("person.get", { id }, ctx());
+    expect(person).toMatchObject({
+      familyName: `${family}-Jones`,
+      displayName: "Rhea (side gate)",
+      tags: ["Regular", "Rental"],
+    });
+    expect(person.phones.map((p) => [normalise(p.number), p.label])).toEqual([
+      [normalise(number), "work"],
+      [normalise(second), "mobile"],
+    ]);
+    // The source now changes the tags, which were edited here: a conflict on tags alone.
+    expect(await people([{ ...next, tags: ["Regular", "VIP"] }])).toMatchObject([
+      { outcome: "conflict", id, fields: ["tags"] },
+    ]);
+    expect((await invoke("person.get", { id }, ctx())).tags).toEqual(["Regular", "Rental"]);
+    // A hand-edited name of an imported person whose shown name still follows: it follows on.
+    const plain = { key: unique("C"), givenName: "Ivo", familyName: unique("Plain") };
+    const [other] = await people([plain]);
+    await people([{ ...plain, givenName: "Ivor" }]);
+    expect((await invoke("person.get", { id: other?.id as string }, ctx())).displayName).toBe(
+      `Ivor ${plain.familyName}`,
+    );
+  });
+
   it("puts a person with their organisation, by its key", async () => {
     const orgKey = unique("B");
     const [org] = await organisations([{ key: orgKey, name: unique("Harbour Lane Property") }]);
@@ -221,18 +308,34 @@ describe("person.import", () => {
         )
       ).details,
     ).toMatchObject({ reason: "email_twice" });
-    await expect(people([{ key: unique("C"), givenName: " " }])).rejects.toThrow();
+    expect((await refusal(people([{ key: unique("C"), givenName: " " }]))).code).toBe(
+      "invalid_input",
+    );
   });
 
   it("is a person's door, and what it writes starts no automation", async () => {
     const assistant = context(user, { actor: "assistant" });
-    await expect(
-      invoke(
-        "person.import",
-        { people: [{ key: unique("C"), givenName: "Sol" }] } as never,
-        assistant,
-      ),
-    ).rejects.toThrow();
+    expect(
+      (
+        await refusal(
+          invoke(
+            "person.import",
+            { people: [{ key: unique("C"), givenName: "Sol" }] } as never,
+            assistant,
+          ),
+        )
+      ).code,
+    ).toBe("forbidden");
+    // Through the pipeline: every event of what it wrote says it was imported.
+    const events = memoryEventSink();
+    await invoke(
+      "person.import",
+      { people: [{ key: unique("C"), givenName: "Sol", familyName: unique("Event") }] } as never,
+      context(user, { events }),
+    );
+    const written = events.messages.filter((m) => m.kind === "record");
+    expect(written.length).toBeGreaterThan(0);
+    expect(written.every((m) => m.origin.imported === true && m.origin.bulk)).toBe(true);
     for (const operation of ["person.import", "organisation.import"]) {
       expect(
         eventOriginOf({
@@ -264,10 +367,19 @@ describe("organisation.import", () => {
     expect(
       await organisations([{ ...row, description: "Email: office@example.com" }]),
     ).toMatchObject([{ outcome: "updated", id, fields: ["description"] }]);
+    // The name is changed here. The source changing another field is still taken; the source
+    // changing the name is a conflict, and the name here stays.
     await invoke("organisation.update", { id, name: `${name} Pty Ltd` }, ctx());
     expect(await organisations([{ ...row, description: "Other" }])).toMatchObject([
-      { outcome: "conflict", id, fields: ["name"] },
+      { outcome: "updated", id, fields: ["description"] },
     ]);
+    expect(
+      await organisations([{ ...row, description: "Other", name: `${name} Group` }]),
+    ).toMatchObject([{ outcome: "conflict", id, fields: ["name"] }]);
+    expect(await invoke("organisation.get", { id }, ctx())).toMatchObject({
+      name: `${name} Pty Ltd`,
+      description: "Other",
+    });
   });
 
   it("writes nothing that may be on file until the row says which", async () => {

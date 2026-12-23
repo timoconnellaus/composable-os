@@ -228,7 +228,7 @@ Get one organisation by id, with all domains, addresses, tags, parent, owner and
 
 ## organisation.import
 
-Import up to 25 organisations from an outside source, each with a key the source gives it. A key seen before updates its organisation, but only while it still holds what the import last wrote: one someone changed since is a conflict and left alone. A new key is checked against what is on file: a likeness (the same name) is answered possible_duplicate with ids and nothing is written until the row's sameAs says new or names the one on file (on_file: the key is recorded, nothing of it changes). Nothing is merged. dryRun says what would happen and writes nothing. A person's door: cos jobs import runs it.
+Import up to 25 organisations from an outside source, each with a key the source gives it. A key seen before updates the fields the source changed; a field someone changed here since the import wrote it is a conflict and the row is left alone. A new key is checked against what is on file: a likeness (the same name) is answered possible_duplicate with ids and nothing is written until the row's sameAs says new or names the one on file (on_file: the key is recorded, nothing of it changes). Nothing is merged. dryRun says what would happen and writes nothing. A person's door: cos jobs import runs it.
 
 |  |  |
 | --- | --- |

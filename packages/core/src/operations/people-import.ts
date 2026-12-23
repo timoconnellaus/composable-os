@@ -4,10 +4,10 @@
 // re-run makes nobody twice and changes only what the source changed.
 //
 // For each row:
-//   - the key was imported before and its record still holds what the import last wrote: the
-//     fields the source changed are updated; unchanged, it is left alone;
-//   - someone has changed one of those fields since, or deleted or merged the record: a conflict,
-//     reported with the fields, and nothing is written;
+//   - the key was imported before: the fields the source changed are updated, each while it
+//     still holds what the import last wrote there; a row the source did not change is left alone;
+//   - someone has changed one of those fields here since, or deleted or merged the record: a
+//     conflict, reported with the fields, and nothing of the row is written;
 //   - a new key goes through the host's check for someone already on file (ADR 0247). A person
 //     whose email belongs to someone on file is that person: the key is recorded against them and
 //     nothing they have is changed (a phone is added when they had none). Any other likeness
@@ -28,6 +28,7 @@ import { z } from "zod";
 import { sameJson } from "../ai/sorted-json.ts";
 import { checkOrganisation, checkPerson } from "../duplicates/check.ts";
 import { type DuplicateMatch, duplicateRuleSchema } from "../duplicates/rules.ts";
+import { assertRecordCapacity } from "../entitlements.ts";
 import { ValidationError } from "../errors.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
@@ -220,8 +221,8 @@ export const personImport = defineOperation({
   name: "person.import",
   description:
     `Import up to ${IMPORT_BATCH_MAX} people from an outside source, each with a key the source ` +
-    "gives them (their id there). A key seen before updates its person, but only while they " +
-    "still hold what the import last wrote: one someone changed since is a conflict and left " +
+    "gives them (their id there). A key seen before updates the fields the source changed; a " +
+    "field someone changed here since the import wrote it is a conflict and the row is left " +
     "alone. A new key is checked against who is on file: the same email is that person " +
     "(on_file: the key is recorded, nothing of theirs changes), any other likeness is answered " +
     "possible_duplicate with ids and nothing is written until the row's sameAs says new or " +
@@ -242,16 +243,27 @@ export const personImport = defineOperation({
     outcomes: outcomes(output.results),
   }),
   async handler(input, ctx) {
+    // An email or phone written twice on one row is one.
+    const people = input.people.map((p) => ({
+      ...p,
+      emails: [...new Set(p.emails)],
+      phones: p.phones.filter(
+        (n, i) =>
+          p.phones.findIndex((m) => normalisePhoneNumber(m) === normalisePhoneNumber(n)) === i,
+      ),
+    }));
     const known = await priorKeys(
       ctx,
       "person",
-      input.people.map((p) => p.key),
+      people.map((p) => p.key),
     );
-    const emails = input.people.flatMap((p) => p.emails);
+    const emails = people.flatMap((p) => p.emails);
     if (new Set(emails).size !== emails.length) {
-      throw new ValidationError("An email appears on one row of a call", { reason: "email_twice" });
+      throw new ValidationError("An email is on two rows of the call: an email is one person's", {
+        reason: "email_twice",
+      });
     }
-    const orgKeys = [...new Set(input.people.flatMap((p) => p.organisationKey ?? []))];
+    const orgKeys = [...new Set(people.flatMap((p) => p.organisationKey ?? []))];
     const organisations = orgKeys.length
       ? new Map(
           (
@@ -265,7 +277,8 @@ export const personImport = defineOperation({
         )
       : new Map<string, string>();
     const results: Result[] = [];
-    for (const row of input.people) {
+    let creating = 0;
+    for (const row of people) {
       const result = (o: Result["outcome"], id: string | null, more: Partial<Result> = {}) =>
         results.push({
           key: row.key,
@@ -295,18 +308,19 @@ export const personImport = defineOperation({
           emails: person.emails.map((e) => e.email),
           phones: person.phones.map((p) => p.number),
         });
-        // Changed here since the import wrote it: a person's edit is never overwritten.
-        const edited = changedFields(now, prior.written).filter((f) => f in now);
+        const changed = changedFields(prior.written, shape);
+        if (!changed.length) {
+          result("unchanged", person.id);
+          continue;
+        }
+        // Field by field: what someone changed here since the import wrote it is theirs, and a
+        // row that would write over it is a conflict. Their other edits do not stop the rest.
+        const edited = changed.filter((f) => !sameJson(now[f], prior.written[f]));
         if (edited.length) {
           result("conflict", person.id, {
             fields: edited,
             problems: [`Changed since it was imported: ${edited.join(", ")}`],
           });
-          continue;
-        }
-        const changed = changedFields(prior.written, shape);
-        if (!changed.length) {
-          result("unchanged", person.id);
           continue;
         }
         if (changed.includes("emails")) {
@@ -320,34 +334,56 @@ export const personImport = defineOperation({
           }
         }
         if (!input.dryRun) {
-          const values = personValues(row);
           const named = changed.includes("givenName") || changed.includes("familyName");
+          const nameOf = (given: unknown, family: unknown) =>
+            [given, family].filter(Boolean).join(" ");
+          // The shown name follows only while it is still the one the names gave.
+          const follows =
+            person.displayName === nameOf(prior.written.givenName, prior.written.familyName);
+          // An email or phone they keep stays as it is here (its label, which is the main one).
+          const emails = row.emails.map(
+            (email) => person.emails.find((e) => e.email.toLowerCase() === email) ?? { email },
+          );
+          const phones = row.phones.map(
+            (number) =>
+              person.phones.find(
+                (p) => normalisePhoneNumber(p.number) === normalisePhoneNumber(number),
+              ) ?? { number, label: "mobile" },
+          );
           await updatePerson(ctx, person.id, {
             ...(named
               ? {
-                  givenName: values.givenName,
-                  familyName: values.familyName ?? null,
-                  displayName: [row.givenName, blank(row.familyName)].filter(Boolean).join(" "),
+                  givenName: row.givenName,
+                  familyName: blank(row.familyName),
+                  ...(follows ? { displayName: nameOf(row.givenName, blank(row.familyName)) } : {}),
                 }
               : {}),
-            ...(changed.includes("emails") ? { emails: values.emails } : {}),
-            ...(changed.includes("phones") ? { phones: values.phones } : {}),
-            ...(changed.includes("description") ? { description: values.description } : {}),
-            ...(changed.includes("tags") ? { tags: values.tags } : {}),
+            ...(changed.includes("emails") ? { emails } : {}),
+            ...(changed.includes("phones") ? { phones } : {}),
+            ...(changed.includes("description") ? { description: blank(row.description) } : {}),
+            ...(changed.includes("tags") ? { tags: row.tags } : {}),
           });
-          rewriteKey(ctx, "person", row.key, shape);
+          rewriteKey(ctx, "person", row.key, {
+            ...prior.written,
+            ...Object.fromEntries(changed.map((f) => [f, shape[f]])),
+          });
         }
         result("updated", person.id, { fields: changed });
         continue;
       }
 
       // A new key: who on file is this?
-      const adopt = async (id: string) => {
+      const adopt = async (id: string, field: "sameAs" | "emails") => {
+        // As the caller sees people: nobody out of their sight is taken up.
         const person = await loadPerson(ctx, id);
         if (!person) {
           result("invalid", null, {
-            fields: ["sameAs"],
-            problems: ["sameAs names nobody on file"],
+            fields: [field],
+            problems: [
+              field === "sameAs"
+                ? "sameAs names nobody on file"
+                : "An email on this row belongs to someone on file",
+            ],
           });
           return;
         }
@@ -361,7 +397,7 @@ export const personImport = defineOperation({
         result("on_file", person.id);
       };
       if (row.sameAs && row.sameAs !== "new") {
-        await adopt(row.sameAs);
+        await adopt(row.sameAs, "sameAs");
         continue;
       }
       const checked = await checkPerson(ctx.db, {
@@ -379,11 +415,27 @@ export const personImport = defineOperation({
         continue;
       }
       if (holders[0]) {
-        await adopt(holders[0]);
+        // Held by a person an import made: two rows of the source with one email. The host keeps
+        // an email on one person, and the import joins nobody.
+        if (!(await notImported(ctx, "person", checked.conflicts)).length) {
+          result("invalid", null, {
+            fields: ["emails"],
+            problems: [
+              "An email on this row is on a person another row brought in: an email is one person's",
+            ],
+          });
+          continue;
+        }
+        await adopt(holders[0], "emails");
         continue;
       }
-      const likeness =
-        row.sameAs === "new" ? [] : await notImported(ctx, "person", checked.warnings);
+      const likeness: DuplicateMatch[] = [];
+      for (const match of row.sameAs === "new"
+        ? []
+        : await notImported(ctx, "person", checked.warnings)) {
+        // Only who the caller may see is named, even by id.
+        if (await loadPerson(ctx, match.id)) likeness.push(match);
+      }
       if (likeness.length) {
         result("possible_duplicate", null, {
           matches: likeness.map((m) => ({ id: m.id, rules: m.rules })),
@@ -403,6 +455,9 @@ export const personImport = defineOperation({
         result("created", null);
         continue;
       }
+      // Every person this call makes counts against the plan's records together.
+      creating += 1;
+      await assertRecordCapacity(ctx.db, creating);
       // Its handler only queues writes, and returns the person it made (no afterCommit).
       const made = (await personCreate.handler(personValues(row), ctx)) as { id: string };
       if (organisationId) {
@@ -446,8 +501,8 @@ export const organisationImport = defineOperation({
   name: "organisation.import",
   description:
     `Import up to ${IMPORT_BATCH_MAX} organisations from an outside source, each with a key the ` +
-    "source gives it. A key seen before updates its organisation, but only while it still holds " +
-    "what the import last wrote: one someone changed since is a conflict and left alone. A new " +
+    "source gives it. A key seen before updates the fields the source changed; a field someone " +
+    "changed here since the import wrote it is a conflict and the row is left alone. A new " +
     "key is checked against what is on file: a likeness (the same name) is answered " +
     "possible_duplicate with ids and nothing is written until the row's sameAs says new or " +
     "names the one on file (on_file: the key is recorded, nothing of it changes). Nothing is " +
@@ -474,6 +529,7 @@ export const organisationImport = defineOperation({
       input.organisations.map((o) => o.key),
     );
     const results: Result[] = [];
+    let creating = 0;
     for (const row of input.organisations) {
       const result = (o: Result["outcome"], id: string | null, more: Partial<Result> = {}) =>
         results.push({
@@ -499,17 +555,18 @@ export const organisationImport = defineOperation({
           result("on_file", organisation.id);
           continue;
         }
-        const edited = changedFields(organisationShape(organisation), prior.written);
+        const changed = changedFields(prior.written, shape);
+        if (!changed.length) {
+          result("unchanged", organisation.id);
+          continue;
+        }
+        const now = organisationShape(organisation);
+        const edited = changed.filter((f) => !sameJson(now[f], prior.written[f]));
         if (edited.length) {
           result("conflict", organisation.id, {
             fields: edited,
             problems: [`Changed since it was imported: ${edited.join(", ")}`],
           });
-          continue;
-        }
-        const changed = changedFields(prior.written, shape);
-        if (!changed.length) {
-          result("unchanged", organisation.id);
           continue;
         }
         if (!input.dryRun) {
@@ -523,7 +580,10 @@ export const organisationImport = defineOperation({
             },
             ctx,
           );
-          rewriteKey(ctx, "organisation", row.key, shape);
+          rewriteKey(ctx, "organisation", row.key, {
+            ...prior.written,
+            ...Object.fromEntries(changed.map((f) => [f, shape[f]])),
+          });
         }
         result("updated", organisation.id, { fields: changed });
         continue;
@@ -544,10 +604,12 @@ export const organisationImport = defineOperation({
         continue;
       }
       const checked = await checkOrganisation(ctx.db, { name: row.name });
-      const likeness =
-        row.sameAs === "new"
-          ? []
-          : await notImported(ctx, "organisation", [...checked.conflicts, ...checked.warnings]);
+      const likeness: DuplicateMatch[] = [];
+      for (const match of row.sameAs === "new"
+        ? []
+        : await notImported(ctx, "organisation", [...checked.conflicts, ...checked.warnings])) {
+        if (await loadOrganisation(ctx, match.id)) likeness.push(match);
+      }
       if (likeness.length) {
         result("possible_duplicate", null, {
           matches: likeness.map((m) => ({ id: m.id, rules: m.rules })),
@@ -559,6 +621,8 @@ export const organisationImport = defineOperation({
         result("created", null);
         continue;
       }
+      creating += 1;
+      await assertRecordCapacity(ctx.db, creating);
       const made = (await organisationCreate.handler(
         { name: row.name, description: blank(row.description), tags: row.tags },
         ctx,
