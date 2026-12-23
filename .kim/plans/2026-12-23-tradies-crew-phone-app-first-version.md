@@ -14,7 +14,7 @@ theme at phone size. Eleven recordings go with it:
 | Recording | What it shows |
 | --- | --- |
 | Sign in with a code | Email, a 6-digit code, then the day's four visits |
-| Start and finish a visit | Start driving marks Sam on the way (drawn staying in the app; built to open directions too, see below); then Start visit, and Finish visit with a line on what was done |
+| Start and finish a visit | Start driving marks Sam on the way and stays in the app; then Start visit, and Finish visit with a line on what was done |
 | Get directions to a visit | On an iPhone: after Start driving, the map button by the address asks Google Maps or Apple Maps once and opens directions; a unit's visit sends only its street address |
 | Directions on an Android phone | Nothing is asked: the map button opens the phone's own maps app |
 | Change the maps app | On an iPhone, Account shows which app directions open in, and it is changed there |
@@ -51,13 +51,9 @@ directions") and had been left out of this drawing. This reuses that design.
   From then a map button sits beside the address (48 by 48, read out as "Open directions in
   maps") and opens the maps app. Coming back lands on the same screen, where the next press is
   Start visit.
-- **Corrected the same evening (the owner's relay, a check against 22 December).** The drawing
-  above lost half of what he asked for on the 22nd: the press of Start driving itself opens
-  directions. As built, Start driving marks the visit on the way and, once the host has taken
-  it, opens directions in the phone's maps app (an iPhone asks which app the first time). The
-  small map button beside the address stays, to open them again. A visit the host refuses, or a
-  site with no street address, opens nothing. The click-through and its recordings still show
-  the press staying in the app: to redraw.
+  This replaces the walkthrough's "Start driving opens directions" for the crew app. A relay
+  note that evening had Start driving open maps as well; it was withdrawn the same evening and
+  the build and the drawing were put back to this.
 - **Android.** The address is handed to the phone, which opens its default maps app (or shows
   its own list when no default is set). The app asks nothing and has no setting for it.
 - **iPhone.** In Australia a plain address link always opens Apple Maps; Apple lets people change
@@ -171,7 +167,7 @@ What is already there to build it from:
 | --- | --- | --- |
 | 1 | The shell: sign in, tabs, Account, signed out | Built as blocks and tested (`native-app`, `jobs-native-crew-app`). No app starts it yet: that is piece 8 |
 | 2 | My day as a list of the day's visits, and the visit screen with Start driving, Start visit, Finish visit and what was done | Built and tested (`jobs-native-my-day`) |
-| 3 | Directions: Start driving opens them, the map button opens them again once on the way, Android's default, the iPhone's choice kept on the phone and changed in Account, Getting in, no address | Built and tested. A site has Getting in; the host gives the street address without a unit |
+| 3 | Directions: the map button once on the way, Android's default, the iPhone's choice kept on the phone and changed in Account, Getting in, no address | Built and tested. A site has Getting in; the host gives the street address without a unit |
 | 4 | Van stock and the van's count | Built and tested as phone screens, with counts that wait for signal. Goes on the shell as its tab |
 | 5 | Parts used, picked from the van's list, coming off the van, with Undo | Not built. `addMaterial` takes typed words and does not touch stock: a new tool in the host first |
 | 6 | Photos on a visit | Not built. No pack role can upload a file today: a change to the platform first, then a place on the visit to keep them, then the phone's camera |

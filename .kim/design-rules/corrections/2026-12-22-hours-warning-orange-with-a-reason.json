@@ -4,5 +4,5 @@
   "wrong": "The hours warning wasn't orange, and nothing showed where the day's reason came from.",
   "lesson": "A warning that can be overridden is orange, and a screen shows where the reason for that day is set.",
   "status": "open",
-  "where": "trade/walkthrough/12-the-team.html follows it. The warning is grey in trade/move-a-visit/times-that-work.html and the crew app mockup, and red in the week roster on main."
+  "where": "trade/walkthrough/12-the-team.html, trade/move-a-visit/times-that-work.html and the crew app mockup follow it (the shared orange warning box). The week roster on main still shows it red."
 }

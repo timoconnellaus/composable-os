@@ -36,6 +36,7 @@ import {
   UserPlusIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { useAiOn } from "#/lib/ai";
 import {
   MAIN_NAV,
   type NavItem,
@@ -225,6 +226,7 @@ export function CommandPalette({
   // person (`places.mine`, stage 79 step 7); then what no place holds: the machinery (Assistant,
   // Automations, Trash, System status), notifications and Settings' own pages (U16).
   const mine = useMyPlaces();
+  const aiOn = useAiOn();
   const placed = placeCommands(mine.data ?? { places: [], settings: [] });
   const placedRoutes = new Set<string>([
     ...(mine.data?.places ?? []).flatMap((p) =>
@@ -234,7 +236,11 @@ export function CommandPalette({
   ]);
   // The host's own pages the product leaves out are not offered here either: a Platform page it
   // does not show in Settings (ADR 1430) and a page its kind of business does not have (ADR 1440).
-  const leftOut = new Set<string>(mine.data?.leftOut ?? []);
+  // The AI pages are known from the session too, before `places.mine` answers (ADR 1800).
+  const leftOut = new Set<string>([
+    ...(mine.data?.leftOut ?? []),
+    ...(aiOn ? [] : ["/assistant", "/settings/ai"]),
+  ]);
   /**
    * A core page's older words (`MAIN_NAV`'s keywords: "contacts" for People), and a settings
    * page's older name and words (`SETTINGS_NAV`: "Notes" for Kinds of note, step 11), so each is

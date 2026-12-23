@@ -7,242 +7,254 @@
     {
       "hash": "563dfc0984dab9696043677b50eff03605e82050627eaa90abad7f005cee40c0",
       "at": "2026-12-23T08:00:05.412Z"
+    },
+    {
+      "hash": "8743205792400a4cdebab2b80a8e98e4f6deebffc76764d384858d743fde0b77",
+      "at": "2026-12-23T08:04:46.673Z"
+    },
+    {
+      "hash": "c25eeade3798fd73b3477c627b47ca4ae58aeeda2a0ce4f01b0f1dccd06a5a7a",
+      "at": "2026-12-23T08:16:22.689Z"
+    },
+    {
+      "hash": "c25eeade3798fd73b3477c627b47ca4ae58aeeda2a0ce4f01b0f1dccd06a5a7a",
+      "at": "2026-12-23T08:17:34.178Z"
     }
   ],
   "answers": {
     "rule-1": {
       "is": "met",
-      "how": "Compared with the whole list. It was redrawn for the correction on moving a visit; the grey warning departs from an earlier one, said under it.",
+      "how": "Compared with the whole list. It was redrawn for the correction on moving a visit, and its warning is the orange box; where it departs from others is said under each.",
       "of": "25d659737f96",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:17:34.178Z"
     },
     "rule-2": {
       "is": "departs",
       "how": "It covers clashes, days off, travel, the office's override and Undo. It opens on the sheet, so the schedule before and after isn't shown, nor where hours and days off are set.",
       "of": "0bced9316f0f",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "rule-3": {
       "is": "met",
       "how": "Times come from the crew's visits, days off and usual hours, as in other scheduling apps, and suit any trade.",
       "of": "1d5f209c7fe5",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "rule-4": {
       "is": "met",
       "how": "Choose another time is right under the times that work, and Move anyway is right under the warning it answers.",
       "of": "3c9c981589bd",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-17-one-row-per-class-time": {
       "is": "not for this",
       "how": "The sheet lists single booked visits; none of them repeats on several weekdays.",
       "of": "78414dd992ee",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-18-side-panel-leaves-the-calendar": {
       "is": "departs",
       "how": "The sheet is drawn alone. In the app the same sheet lies over the right of the schedule, so part of the calendar is covered.",
       "of": "167c82cd77df",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-18-add-a-class-in-its-stream": {
       "is": "not for this",
       "how": "Nothing is created inside a group here: a visit already belongs to its job.",
       "of": "27f8bd779c14",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-18-warn-before-a-duplicate": {
       "is": "not for this",
       "how": "No library is saved to from these screens, so there is no copy to warn about.",
       "of": "4ad879a348df",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-18-sessions-follow-the-class-days": {
       "is": "not for this",
       "how": "There is no course of numbered sessions; the days shown are real dates such as Wed 4 Mar.",
       "of": "1f096dcb0642",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-18-new-block-is-not-a-library-block": {
       "is": "not for this",
       "how": "No blank block or template can be made from a visit.",
       "of": "22fb8c94a8ef",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-18-add-a-session-like-a-block": {
       "is": "not for this",
       "how": "The gym builder's sessions and blocks aren't part of a tradie's visit.",
       "of": "e12d3650dcbe",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-18-no-hover": {
       "is": "met",
       "how": "Days and times are chips to press, and warnings are written out on the sheet, so nothing waits for a pointer.",
       "of": "356a9bb534a3",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-18-add-several-without-reopening": {
       "is": "not for this",
       "how": "The office moves one visit and the sheet is done; there is no list to add to.",
       "of": "1de1e920f5df",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-18-command-palette-not-a-sheet": {
       "is": "not for this",
       "how": "Days and times are chosen here, not things from a library.",
       "of": "d27eb49c67eb",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-18-add-with-undo": {
       "is": "met",
       "how": "The visit moves at once with Undo on the notice. Only a time that breaks something asks for Move anyway first.",
       "of": "45394431fe11",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-18-queue-the-next-program": {
       "is": "not for this",
       "how": "A visit has a start and a finish but no run of programs that another follows.",
       "of": "7195492e2c4c",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-20-same-session-every-day": {
       "is": "not for this",
       "how": "A class timetable is where one session is used every day; a visit happens once.",
       "of": "85cbd67812e8",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-20-blocks-from-another-programs-session": {
       "is": "not for this",
       "how": "There are no programs here to borrow blocks from.",
       "of": "fd404cdec67f",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-20-this-programs-days-first": {
       "is": "met",
       "how": "It opens on the visit's own day, and Go to the next day takes the nearest one with a time that works.",
       "of": "25c0f9986d63",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-22-boards-are-each-gyms-own": {
       "is": "not for this",
       "how": "No board, step or trigger is drawn; the visit is already booked.",
       "of": "bf9b3131dfe9",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-22-all-trades-all-pricing": {
       "is": "met",
       "how": "The visit's work is one line of text and its length a number; no trade or price is asked about.",
       "of": "31cbed043cb6",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-22-board-steps-carry-automations": {
       "is": "not for this",
       "how": "Automations sit on a board's steps, and no board is on these screens.",
       "of": "6fd7a9b03872",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-22-one-shared-chat": {
       "is": "not for this",
       "how": "No text is written or read here; the customer is rung on the number shown.",
       "of": "c64c23f39357",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-22-first-and-last-name": {
       "is": "not for this",
       "how": "The sheet shows who the customer and crew are; no name is entered.",
       "of": "e5f670e6523a",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-22-sessions-can-be-named": {
       "is": "not for this",
       "how": "A visit goes by its address and the work to do, so nobody gives it a name.",
       "of": "e2eea605911f",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-22-rename-by-double-click": {
       "is": "not for this",
       "how": "No name on these screens can be changed.",
       "of": "af3b99fc72ce",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-22-start-relative-to-a-date": {
       "is": "not for this",
       "how": "Relative start dates belong to programs; a visit is booked on a set date.",
       "of": "843fe5dd1e0c",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-22-a-page-that-sells-is-rich": {
       "is": "not for this",
       "how": "Staff see these screens at work; nothing is being sold on them.",
       "of": "4e377e056765",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-22-quiet-card-stands-out": {
       "is": "not for this",
       "how": "Cards that go quiet are leads on a CRM board, and every visit here has a time.",
       "of": "a084a0aa6782",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-22-deposit-on-each-quote": {
       "is": "not for this",
       "how": "No quote, price or deposit appears anywhere on these screens.",
       "of": "116bf13beb22",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-22-recordings-start-empty": {
       "is": "met",
       "how": "Each recording opens with no time chosen and an empty reason, then picks a day and a time. There are no lines to add up.",
       "of": "9b271fc64e68",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-22-hours-limit-is-a-warning": {
       "is": "met",
       "how": "A time outside usual hours, on a day off or too close for travel gives a warning, and Move anyway lets the office use it that once.",
       "of": "504832bddea9",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-22-mark-only-optional-fields": {
-      "is": "departs",
-      "how": "Only Reason is marked and Move visit always works, saying Choose a time when none is, but (optional) is as bold and dark as the label.",
+      "is": "met",
+      "how": "Only Reason is marked, with (optional) in light grey beside the label; Move visit always works and says Choose a time when none is.",
       "of": "079419f85eb5",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-22-hours-warning-orange-with-a-reason": {
-      "is": "departs",
-      "how": "The warning is a grey box, not orange. The reason can be given, at the top of the same sheet.",
+      "is": "met",
+      "how": "The warning is the shared orange box, and the reason can be given at the top of the same sheet.",
       "of": "5928566ae79d",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-22-crm-boards-in-the-first-version": {
       "is": "not for this",
       "how": "This is the visit side of the product; its CRM is drawn in trade/crm.",
       "of": "567947db87c5",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-22-consent-the-usual-way": {
       "is": "not for this",
       "how": "Nobody is asked to agree to anything, so there is no consent to set up.",
       "of": "bf4d59689b3b",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-22-consent-yes-or-no": {
       "is": "not for this",
       "how": "Marketing isn't mentioned and no permission for it is collected.",
       "of": "4fad2f6a7125",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-23-move-a-visit-to-times-that-work": {
       "is": "met",
       "how": "Only times that work are offered; Choose another time is a separate step, and a time that puts someone in two places can't be used.",
       "of": "f32f08a50271",
-      "at": "2026-12-23T07:53:44.275Z"
+      "at": "2026-12-23T08:16:22.689Z"
     },
     "2026-12-23-directions-from-the-map-icon": {
       "is": "not for this",
       "how": "This is the office's sheet; nobody starts driving from it.",
       "of": "af8b1fa055fb",
-      "at": "2026-12-23T08:00:05.412Z"
+      "at": "2026-12-23T08:16:22.689Z"
     }
   }
 }

@@ -5,7 +5,13 @@
 // operations (build.*), called like any other from the page. Framework-free so they are tested
 // directly.
 import type { Principal } from "@composable-os/auth";
-import { BUILD_OFF_MESSAGE, productHasBuild, resolveActingUser } from "@composable-os/core";
+import {
+  AI_OFF_MESSAGE,
+  aiOff,
+  BUILD_OFF_MESSAGE,
+  productHasBuild,
+  resolveActingUser,
+} from "@composable-os/core";
 import { z } from "zod";
 import { MAX_POINTED, pointedSchema } from "../../lib/point.ts";
 import { type BuildChat, type BuilderEnv, buildChat } from "./chat.ts";
@@ -44,6 +50,8 @@ async function caller(
   if (!env.BUILDER) return problem(503, "The builder is not available on this deployment");
   // The product's to turn off (ADR 1420): the address answers as one that does not exist.
   if (!productHasBuild()) return problem(404, BUILD_OFF_MESSAGE);
+  // The builder is a chat with a model, so the AI switch (ADR 1800) turns it off too.
+  if (aiOff(env)) return problem(404, AI_OFF_MESSAGE);
   const user = await resolveActingUser(env.DB, principal);
   return { user, chat: buildChat(env) };
 }

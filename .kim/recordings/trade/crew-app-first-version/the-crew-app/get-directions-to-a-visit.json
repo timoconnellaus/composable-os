@@ -1,6 +1,6 @@
 {
   "name": "Get directions to a visit",
-  "description": "On an iPhone: Start driving asks Google Maps or Apple Maps once and opens directions; the map button by the address opens them again; a unit's visit sends only its street address.",
+  "description": "On an iPhone: after Start driving, the map button by the address asks Google Maps or Apple Maps once and opens directions; a unit's visit sends only its street address.",
   "before": [
     {
       "type": "sam@example.com",
@@ -27,20 +27,16 @@
       "pause": 1800
     },
     {
+      "click": "css:[data-name='open directions in maps']",
+      "pause": 1500
+    },
+    {
       "click": "css:[data-name='Apple Maps']",
       "pause": 2500
     },
     {
       "click": "css:[data-name='back to the app']",
       "pause": 1800
-    },
-    {
-      "click": "css:[data-name='open directions in maps']",
-      "pause": 2200
-    },
-    {
-      "click": "css:[data-name='back to the app']",
-      "pause": 1500
     },
     {
       "click": "css:[data-name='back to my day']",
@@ -52,6 +48,10 @@
     },
     {
       "click": "Start driving",
+      "pause": 1500
+    },
+    {
+      "click": "css:[data-name='open directions in maps']",
       "pause": 2800
     },
     {
@@ -60,15 +60,15 @@
     }
   ],
   "video": {
-    "seconds": 28.1,
+    "seconds": 27.7,
     "w": 554,
     "h": 1080,
-    "recordedAt": "2026-12-23T07:35:59.868Z",
-    "flow": "feecb980246a816180dcd074b2db8930e5a9fdc765862ce622d66160311399ef",
+    "recordedAt": "2026-12-23T08:14:09.244Z",
+    "flow": "3874e4b4d0dde3ff1716b1cced6275a98d0085348ba3baaab5acb744c1825954",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/crew-app-first-version/the-crew-app.html": "2742c2c93f18fc1feb1f032da2af119573370f10097e2a319cde5398c0776f64"
+      "mockups/trade/crew-app-first-version/the-crew-app.html": "65682dd807c38fd3bafd435a91a10fe063c3a3880709b364c204c00fe94ca48f"
     }
   }
 }

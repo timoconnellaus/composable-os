@@ -352,6 +352,7 @@ function answers(
     },
     "access.mine": (input) => ({
       operations: input.operations ?? [],
+      ai: true,
       records: (input.records ?? []).map((r) => ({
         object: r.object,
         create: true,

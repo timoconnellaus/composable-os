@@ -1177,6 +1177,7 @@ export const versions: Out<"record.versions"> = {
 export function staffAccess(input: In<"access.mine">): Out<"access.mine"> {
   return {
     operations: input.operations ?? [],
+    ai: true,
     records: (input.records ?? []).map((r) => ({
       object: r.object,
       create: true,

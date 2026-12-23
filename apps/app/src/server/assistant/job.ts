@@ -35,9 +35,11 @@ import {
 } from "@composable-os/agent-core";
 import {
   type ActingUser,
+  AI_OFF_MESSAGE,
   type AssistantTool,
   agentInstructions,
   agentProfiles,
+  aiOff,
   BASE_OPERATIONS,
   type ChatModel,
   conversationRefs,
@@ -546,7 +548,9 @@ class AgentSlice {
     const models = ai.models?.chatModels
       ? await ai.models.chatModels(spec.role as "assistant.subagent")
       : [];
-    if (!models.length) throw new Error("AI is not configured for this deployment");
+    if (!models.length) {
+      throw new Error(aiOff(env) ? AI_OFF_MESSAGE : "AI is not configured for this deployment");
+    }
 
     const usage = work.usage;
     let filledSoFar = work.filled;

@@ -15,6 +15,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { NotebookPenIcon } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useAiOn } from "#/lib/ai";
 import { callOp } from "#/lib/operations";
 import { useOp } from "#/lib/query";
 import type { TimelineItem } from "../record/adapters.ts";
@@ -78,6 +79,7 @@ export function ActivityLine({ text }: { text: string }) {
 /** "Prep brief" on a meeting: a dialog with the AI prep brief, generated when first opened. */
 export function MeetingPrepButton({ id, subject }: { id: string; subject: string | null }) {
   const [open, setOpen] = useState(false);
+  if (!useAiOn()) return null;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>

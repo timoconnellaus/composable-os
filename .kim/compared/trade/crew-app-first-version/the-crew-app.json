@@ -7,242 +7,250 @@
     {
       "hash": "2742c2c93f18fc1feb1f032da2af119573370f10097e2a319cde5398c0776f64",
       "at": "2026-12-23T08:00:04.636Z"
+    },
+    {
+      "hash": "57de233d6c028306526d8a48456b24d005c07c36201bccb2c801e06c606fcc3f",
+      "at": "2026-12-23T08:04:45.126Z"
+    },
+    {
+      "hash": "65682dd807c38fd3bafd435a91a10fe063c3a3880709b364c204c00fe94ca48f",
+      "at": "2026-12-23T08:12:30.926Z"
     }
   ],
   "answers": {
     "rule-1": {
-      "is": "departs",
-      "how": "Compared with the whole list. It departs from the agreed correction on directions: Start driving opens maps. Other departures are said under each.",
+      "is": "met",
+      "how": "Compared with the whole list. It follows the corrections on directions (the map icon, not Start driving), on moving a visit and on the orange warning; where it departs from others is said under each.",
       "of": "25d659737f96",
-      "at": "2026-12-23T08:00:04.636Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "rule-2": {
       "is": "departs",
       "how": "It runs from signing in to a finished visit, with a clash, a day off and a time taken by someone else. It doesn't show where usual hours, days off and the 30 minutes of travel are set, or who overrides them.",
       "of": "0bced9316f0f",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "rule-3": {
       "is": "met",
       "how": "Visits, parts, photos and a van stocktake suit any trade. Only the made-up parts and jobs are electrical.",
       "of": "1d5f209c7fe5",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "rule-4": {
       "is": "departs",
       "how": "Move visit, Parts used and Photos are on the visit, and the map icon is by the address. One line does explain on screen: You can change this in Account.",
       "of": "3c9c981589bd",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-17-one-row-per-class-time": {
       "is": "not for this",
       "how": "My day lists single booked visits; none of them repeats on several weekdays.",
       "of": "78414dd992ee",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-18-side-panel-leaves-the-calendar": {
       "is": "met",
       "how": "Moving a visit is a full screen that lists the crew's other visits that day above the times.",
       "of": "167c82cd77df",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-18-add-a-class-in-its-stream": {
       "is": "not for this",
       "how": "Nothing is created inside a group here: a visit already belongs to its job.",
       "of": "27f8bd779c14",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-18-warn-before-a-duplicate": {
       "is": "not for this",
       "how": "No library is saved to from these screens, so there is no copy to warn about.",
       "of": "4ad879a348df",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-18-sessions-follow-the-class-days": {
       "is": "not for this",
       "how": "There is no course of numbered sessions; the days shown are real dates such as Wed 4 Mar.",
       "of": "1f096dcb0642",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-18-new-block-is-not-a-library-block": {
       "is": "not for this",
       "how": "No blank block or template can be made from a visit.",
       "of": "22fb8c94a8ef",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-18-add-a-session-like-a-block": {
       "is": "not for this",
       "how": "The gym builder's sessions and blocks aren't part of a tradie's visit.",
       "of": "e12d3650dcbe",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-18-no-hover": {
       "is": "met",
       "how": "The page has no hover styles at all; rows, chips and the 48 px map button are all taps.",
       "of": "356a9bb534a3",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-18-add-several-without-reopening": {
       "is": "departs",
       "how": "Using a part goes back to Parts used, so a second part means pressing Add a part again.",
       "of": "1de1e920f5df",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-18-command-palette-not-a-sheet": {
       "is": "departs",
       "how": "Add a part is a full-screen list of the van's parts with no search, then a sheet for the number used.",
       "of": "d27eb49c67eb",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-18-add-with-undo": {
       "is": "met",
       "how": "Using a part and moving a visit both happen at once, with a notice that has Undo.",
       "of": "45394431fe11",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-18-queue-the-next-program": {
       "is": "not for this",
       "how": "A visit has a start and a finish but no run of programs that another follows.",
       "of": "7195492e2c4c",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-20-same-session-every-day": {
       "is": "not for this",
       "how": "A class timetable is where one session is used every day; a visit happens once.",
       "of": "85cbd67812e8",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-20-blocks-from-another-programs-session": {
       "is": "not for this",
       "how": "There are no programs here to borrow blocks from.",
       "of": "fd404cdec67f",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-20-this-programs-days-first": {
       "is": "met",
       "how": "Add a part lists only what is in the person's own van, with how many are left.",
       "of": "25c0f9986d63",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-22-boards-are-each-gyms-own": {
       "is": "not for this",
       "how": "No board, step or trigger is drawn; the visit is already booked.",
       "of": "bf9b3131dfe9",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-22-all-trades-all-pricing": {
       "is": "met",
       "how": "It asks nothing about the trade or its prices: what was done is free text and parts come from the van.",
       "of": "31cbed043cb6",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-22-board-steps-carry-automations": {
       "is": "not for this",
       "how": "Automations sit on a board's steps, and no board is on these screens.",
       "of": "6fd7a9b03872",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-22-one-shared-chat": {
       "is": "not for this",
       "how": "No text is written or read here; the customer is rung on the number shown.",
       "of": "c64c23f39357",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-22-first-and-last-name": {
       "is": "not for this",
       "how": "Account shows the name and doesn't let it be typed; signing in asks only for an email.",
       "of": "e5f670e6523a",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-22-sessions-can-be-named": {
       "is": "not for this",
       "how": "A visit goes by its address and the work to do, so nobody gives it a name.",
       "of": "e2eea605911f",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-22-rename-by-double-click": {
       "is": "not for this",
       "how": "No name on these screens can be changed.",
       "of": "af3b99fc72ce",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-22-start-relative-to-a-date": {
       "is": "not for this",
       "how": "Relative start dates belong to programs; a visit is booked on a set date.",
       "of": "843fe5dd1e0c",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-22-a-page-that-sells-is-rich": {
       "is": "not for this",
       "how": "Staff see these screens at work; nothing is being sold on them.",
       "of": "4e377e056765",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-22-quiet-card-stands-out": {
       "is": "not for this",
       "how": "Cards that go quiet are leads on a CRM board, and every visit here has a time.",
       "of": "a084a0aa6782",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-22-deposit-on-each-quote": {
       "is": "not for this",
       "how": "No quote, price or deposit appears anywhere on these screens.",
       "of": "116bf13beb22",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-22-recordings-start-empty": {
       "is": "departs",
       "how": "Email, code, reason and count all start empty, but the parts recording uses one part, so several lines are never seen adding up.",
       "of": "9b271fc64e68",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-22-hours-limit-is-a-warning": {
       "is": "not for this",
       "how": "The crew is only offered times inside usual hours and can't override; the office's side is times-that-work.",
       "of": "504832bddea9",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-22-mark-only-optional-fields": {
-      "is": "departs",
-      "how": "Only Reason and What was done are marked, and the button always works, but (optional) is as bold and dark as the label, not light grey.",
+      "is": "met",
+      "how": "Only Reason and What was done are marked, with (optional) in light grey beside the label, and the button always works.",
       "of": "079419f85eb5",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-22-hours-warning-orange-with-a-reason": {
-      "is": "not for this",
-      "how": "No warning here can be overridden: they say there is no address, or no time that day.",
+      "is": "met",
+      "how": "Every warning box is the shared orange one. None here can be overridden: they say there is no address, a time was just taken, or no time works that day.",
       "of": "5928566ae79d",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-22-crm-boards-in-the-first-version": {
       "is": "not for this",
       "how": "This is the visit side of the product; its CRM is drawn in trade/crm.",
       "of": "567947db87c5",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-22-consent-the-usual-way": {
       "is": "not for this",
       "how": "Nobody is asked to agree to anything, so there is no consent to set up.",
       "of": "bf4d59689b3b",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-22-consent-yes-or-no": {
       "is": "not for this",
       "how": "Marketing isn't mentioned and no permission for it is collected.",
       "of": "4fad2f6a7125",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-23-move-a-visit-to-times-that-work": {
       "is": "met",
       "how": "Times that work leaves out the crew's other visits, days off, time outside usual hours and 30 minutes of travel, and offers the next day that has one.",
       "of": "f32f08a50271",
-      "at": "2026-12-23T07:53:43.218Z"
+      "at": "2026-12-23T08:12:30.926Z"
     },
     "2026-12-23-directions-from-the-map-icon": {
-      "is": "departs",
-      "how": "Pressing Start driving opens directions here, and it must not. That is being undone. The map icon by the address on the next screen is right, and no Directions button comes before it.",
+      "is": "met",
+      "how": "Start driving marks the visit on the way and stays in the app; the small map icon then shows by the address and opens directions; no Directions button comes before it.",
       "of": "af8b1fa055fb",
-      "at": "2026-12-23T08:00:04.636Z"
+      "at": "2026-12-23T08:12:30.926Z"
     }
   }
 }
