@@ -15,6 +15,7 @@ import {
   type MapsChoice,
 } from "../jobs-native-my-day/directions.ts";
 import { MyDayScreen } from "../jobs-native-my-day/my-day.tsx";
+import type { AddPart, PartsHooks } from "../jobs-native-my-day/parts.tsx";
 import type { AppTab } from "../native-app/app-shell.tsx";
 import { StaffAccount } from "../native-app/staff-account.tsx";
 import { Button } from "../native-base/button.tsx";
@@ -49,12 +50,18 @@ type CrewTab = "day" | "stock" | "account";
 
 export function crewTabs({
   jobs,
+  addPart,
   vanStock,
   storage,
   business,
   name,
 }: {
-  jobs: Parameters<typeof MyDayScreen>[0]["jobs"] & Pick<JobsHooks, "useMyVisits">;
+  /** With the parts hooks too, a visit shows the parts used on its job. */
+  jobs: Parameters<typeof MyDayScreen>[0]["jobs"] &
+    Pick<JobsHooks, "useMyVisits"> &
+    Partial<PartsHooks>;
+  /** The Stock pack's picker of a part from the van (`UsePartScreen`), when the business has Stock. */
+  addPart?: AddPart;
   /** The Stock pack's screen for what the caller holds, when the business has Stock. */
   vanStock?: ReactNode;
   /** Where this phone keeps its maps app. Without it an iPhone asks each time. */
@@ -63,12 +70,17 @@ export function crewTabs({
   name?: string | null;
 }): readonly [AppTab<CrewTab>, ...AppTab<CrewTab>[]] {
   const maps = storage ? mapsChoiceIn(storage) : undefined;
+  const { useMyJob, useAddMaterial, useRemoveMaterial } = jobs;
+  const parts =
+    useMyJob && useAddMaterial && useRemoveMaterial
+      ? { jobs: { useMyJob, useAddMaterial, useRemoveMaterial }, addPart }
+      : undefined;
   return [
     {
       key: "day",
       label: "My day",
       icon: CalendarDays,
-      render: () => (maps ? <MyDayScreen jobs={jobs} maps={maps} /> : <MyDayScreen jobs={jobs} />),
+      render: () => <MyDayScreen jobs={jobs} maps={maps} parts={parts} />,
     },
     ...(vanStock
       ? [

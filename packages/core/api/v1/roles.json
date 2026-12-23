@@ -78,6 +78,7 @@
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.proposeVariation",
+        "x.jobs.removeMaterial",
         "x.jobs.startApproval",
         "x.jobs.startSignOff",
         "x.jobs.writeWorkDone",
@@ -664,6 +665,13 @@
       "label": "Shop stock: see every variant's stock, what is held by orders being paid and what is low.",
       "restricted": false,
       "operations": ["x.shop.stockLevels"]
+    },
+    {
+      "permission": "stockkeeping:use",
+      "pack": "stockkeeping",
+      "label": "Stock: take parts off a van or place they hold as they use them, and put one back. For a tradie or anyone with another role who carries stock.",
+      "restricted": false,
+      "operations": ["x.stockkeeping.putBackMine", "x.stockkeeping.useMine"]
     }
   ],
   "requires": {

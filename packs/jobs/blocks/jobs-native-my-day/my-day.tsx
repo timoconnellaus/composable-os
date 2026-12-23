@@ -14,6 +14,7 @@ import { List } from "../native-base/list.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 import type { MapsChoice } from "./directions.ts";
+import type { PartsOnAVisit } from "./parts.tsx";
 import { type CrewVisit, stateWords, VisitScreen } from "./visit.tsx";
 
 export { reach } from "./reach.ts";
@@ -28,7 +29,15 @@ const about = (visit: CrewVisit) =>
   [visit.job?.title ?? visit.title, visit.client?.name].filter(Boolean).join(" · ");
 
 /** The crew's day, from their visits. */
-export function MyDayScreen({ jobs, maps }: { jobs: Hooks; maps?: MapsChoice }) {
+export function MyDayScreen({
+  jobs,
+  maps,
+  parts,
+}: {
+  jobs: Hooks;
+  maps?: MapsChoice | undefined;
+  parts?: PartsOnAVisit | undefined;
+}) {
   const visits = jobs.useMyVisits(1);
   const [openId, setOpenId] = useState<string | null>(null);
   if (visits.isPending) return <Text tone="muted">Loading your day…</Text>;
@@ -55,6 +64,7 @@ export function MyDayScreen({ jobs, maps }: { jobs: Hooks; maps?: MapsChoice }) 
         total={day.visits.length}
         zone={zone}
         maps={maps}
+        parts={parts}
         onBack={() => setOpenId(null)}
         onChanged={() => visits.refetch?.()}
       />

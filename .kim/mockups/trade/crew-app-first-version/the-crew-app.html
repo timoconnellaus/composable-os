@@ -158,7 +158,7 @@ function timesOn(x, day){
   return out;
 }
 const nextDayWith = (x, day) => DAYS.slice(DAYS.findIndex(d => d[0] === day) + 1).find(d => timesOn(x, d[0]).length);
-const S = { view:"signin", sent:false, email:"", emailMsg:"", codeMsg:"", tab:"day", visit:null, sheet:null, pick:null, qty:1,
+const S = { view:"signin", sent:false, email:"", emailMsg:"", codeMsg:"", tab:"day", visit:null, sheet:null, pick:null, qty:1, find:"",
   maps:null, mapsFor:null, ask:null, toast:null, moveDay:"Tue 3 Mar", moveAt:null, reason:"", moveMsg:"", taken:false, justTaken:false, counting:false, counts:{}, countPart:null, moved:null, clock:["7:12 am","7:31 am","8:40 am"] };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const v = () => VISITS.find(x => x.id === S.visit);
@@ -251,11 +251,20 @@ function parts(){
   </div><div class="foot"><button class="btn" data-a="go" data-view="addpart" data-name="add a part button">Add a part</button></div>${tabs()}`;
 }
 
+// The van's parts whose name has what was typed. A part the van has none of is not pressed.
+function found(){
+  const q = S.find.trim().toLowerCase();
+  const rows = VAN.map((p,i) => [p,i]).filter(([p]) => p.name.toLowerCase().includes(q));
+  if (!rows.length) return `<div class="card empty">No part called "${S.find.trim()}"</div>`;
+  return `<div class="card rows" data-name="parts in the van">${rows.map(([p,i]) => `<button class="row" ${p.n ? `data-a="pick" data-i="${i}"` : `disabled style="cursor:default"`} data-name="${p.name}"><span class="grow"><span class="t">${p.name}</span><div class="muted">${p.n ? `${p.n}${p.unit ? ` ${p.unit.toLowerCase()}` : ""} in Van 1` : "None in Van 1"}</div></span></button>`).join("")}</div>`;
+}
+
 function addpart(){
   return `<div class="scroll">
     <button class="back" data-a="go" data-view="parts" data-name="back to parts used">${I.back}Parts used</button>
-    <div><h1 class="h1">Add a part</h1><div class="muted">From Van 1</div></div>
-    <div class="card rows" data-name="parts in the van">${VAN.map((p,i) => `<button class="row" data-a="pick" data-i="${i}" data-name="${p.name}"><span class="grow"><span class="t">${p.name}</span>${p.unit ? `<div class="muted">${p.unit}</div>` : ""}${p.n === 0 ? `<div class="muted">None left in Van 1</div>` : ""}</span><span class="n">${p.n}</span></button>`).join("")}</div>
+    <h1 class="h1">Add a part</h1>
+    <div class="field"><label for="find">Search Van 1</label><input id="find" type="search" autocomplete="off" value="${S.find}" data-name="search the van"></div>
+    <div id="found">${found()}</div>
   </div>${tabs()}`;
 }
 
@@ -344,7 +353,7 @@ function sheet(){
     const p = VAN[S.pick];
     body = `<div class="top"><h2 class="h2">${p.name}</h2><button class="x" data-a="close" data-name="cancel">Cancel</button></div>
       <div class="stepper" data-name="number used"><button data-a="less" aria-label="One fewer">−</button><span class="v">${S.qty}</span><button data-a="more" aria-label="One more">+</button></div>
-      <div class="muted">${p.n === 0 ? "None left in Van 1" : `${p.n} in Van 1`}</div>
+      <div class="muted">${p.n} in Van 1</div>
       <button class="btn" data-a="use" data-name="use on this job button">Use ${S.qty} on this job</button>`;
   }
   if (S.sheet === "finish") {
@@ -392,7 +401,7 @@ const A = {
   signout(){ S.view = "signin"; S.sent = false; },
   tab(el){ S.tab = el.dataset.tab; S.view = S.tab; S.sheet = null; },
   open(el){ S.visit = +el.dataset.id; S.view = "visit"; },
-  go(el){ S.view = el.dataset.view; },
+  go(el){ S.view = el.dataset.view; if (S.view === "addpart") S.find = ""; },
   drive(){ v().state = "on_the_way"; },
   directions(el){ const id = +el.dataset.id; if (!S.maps && !S.android) { S.ask = { id }; S.sheet = "maps"; return; } S.mapsFor = id; },
   "choose-maps"(){ S.ask = null; S.sheet = "maps"; },
@@ -403,9 +412,10 @@ const A = {
   finished(){ const x = v(); x.done = val("done"); x.state = "done"; x.finished = ["8:36 am","11:10 am","2:20 pm"][x.id - 1]; S.sheet = null; S.view = "day"; },
   pick(el){ S.pick = +el.dataset.i; S.qty = 1; S.sheet = "qty"; },
   less(){ S.qty = Math.max(1, S.qty - 1); },
-  more(){ S.qty += 1; },
-  use(){ const p = VAN[S.pick], x = v(); x.parts.push({ name:p.name, n:S.qty, i:S.pick }); p.n -= S.qty; S.sheet = null; S.view = "parts";
-    S.toast = { text:`${S.qty} ${p.name} used from Van 1`, undo:() => { x.parts.pop(); p.n += x._q; } }; x._q = S.qty; },
+  more(){ S.qty = Math.min(VAN[S.pick].n, S.qty + 1); },
+  // The list stays open: a second part is one more press.
+  use(){ const p = VAN[S.pick], x = v(), used = { name:p.name, n:S.qty, i:S.pick }; x.parts.push(used); p.n -= used.n; S.sheet = null;
+    S.toast = { text:`${used.n} ${p.name} used from Van 1`, undo:() => { x.parts.splice(x.parts.indexOf(used), 1); p.n += used.n; } }; },
   shoot(){ const x = v(); x.photos.push(["7:48 am","7:55 am","8:21 am","8:30 am","8:33 am"][x.photos.length % 5]); },
   move(){ const x = v(); S.view = "move"; S.moveDay = x.day; S.moveAt = null; S.reason = ""; S.moveMsg = ""; S.justTaken = false; },
   "move-day"(el){ S.reason = val("reason"); S.moveDay = el.dataset.day; S.moveAt = null; S.moveMsg = ""; S.justTaken = false; },
@@ -425,6 +435,12 @@ const A = {
   close(){ S.sheet = null; },
   undo(){ S.toast.undo(); S.toast = null; },
 };
+// Typing in the van's search narrows the list under it, and the field keeps the cursor.
+document.getElementById("app").addEventListener("input", e => {
+  if (e.target.id !== "find") return;
+  S.find = e.target.value;
+  document.getElementById("found").innerHTML = found();
+});
 document.getElementById("app").addEventListener("click", e => {
   const el = e.target.closest("[data-a]");
   if (!el) return;
