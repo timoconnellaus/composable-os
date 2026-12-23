@@ -31,7 +31,8 @@ nobody types, a refund that does not restock, and room for receipts, counts and 
   movement that would leave fewer on hand than is held fails its own.
 - **The ledger is `core_stock_movement`** (migration 0930): the record, a **place** (always
   `default` in this stage), a signed quantity, a kind (`opening`, `received`, `sold`, `returned`,
-  `written_off`, `counted`, `adjusted`, `used`), its source (an order line, a record, or a person's
+  `written_off`, `counted`, `adjusted`, `used`; since 2026-12-24 `moved_out` and `moved_in` too,
+  [ADR 1890](1890-stock-moved-between-places.md)), its source (an order line, a record, or a person's
   own correction as `user`), who (null for the host), when, a note and a unit cost for what was
   received. Triggers refuse an update, a delete and an insert over an existing id (so `INSERT OR
   REPLACE`, `REPLACE` and an upsert fail too, issue #269), and a second `opening` for a record. A

@@ -14,5 +14,9 @@
     "types": [],
     "rootDirs": [".", "../../../blocks"]
   },
-  "include": ["stockkeeping-stocktakes/*.tsx", "stockkeeping-stock/*.tsx"]
+  "include": [
+    "stockkeeping-stocktakes/*.tsx",
+    "stockkeeping-stock/*.tsx",
+    "stockkeeping-transfers/*.tsx"
+  ]
 }

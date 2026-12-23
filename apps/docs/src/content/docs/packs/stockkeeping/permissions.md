@@ -12,7 +12,7 @@ A tool with no permission of its own is held by admins and members as any tool i
 
 | Permission | Tools | Restricted | Grantable | Roles holding it | What a grant gives |
 | --- | --- | --- | --- | --- | --- |
-| `stockkeeping:count` | [places](/packs/stockkeeping/tools/#places), [stockList](/packs/stockkeeping/tools/#stocklist), [stockAt](/packs/stockkeeping/tools/#stockat), [stocktakes](/packs/stockkeeping/tools/#stocktakes), [stocktake](/packs/stockkeeping/tools/#stocktake), [startStocktake](/packs/stockkeeping/tools/#startstocktake), [count](/packs/stockkeeping/tools/#count), [finishStocktake](/packs/stockkeeping/tools/#finishstocktake), [undoFinish](/packs/stockkeeping/tools/#undofinish) |   |   | `stockkeeping.stockroom` |   |
+| `stockkeeping:count` | [places](/packs/stockkeeping/tools/#places), [stockList](/packs/stockkeeping/tools/#stocklist), [stockAt](/packs/stockkeeping/tools/#stockat), [stocktakes](/packs/stockkeeping/tools/#stocktakes), [stocktake](/packs/stockkeeping/tools/#stocktake), [startStocktake](/packs/stockkeeping/tools/#startstocktake), [count](/packs/stockkeeping/tools/#count), [finishStocktake](/packs/stockkeeping/tools/#finishstocktake), [undoFinish](/packs/stockkeeping/tools/#undofinish), [setMinimum](/packs/stockkeeping/tools/#setminimum), [transfers](/packs/stockkeeping/tools/#transfers), [askTransfer](/packs/stockkeeping/tools/#asktransfer), [sendTransfer](/packs/stockkeeping/tools/#sendtransfer), [receiveTransfer](/packs/stockkeeping/tools/#receivetransfer), [cancelTransfer](/packs/stockkeeping/tools/#canceltransfer) |   |   | `stockkeeping.stockroom` |   |
 | `stockkeeping:use` | [useMine](/packs/stockkeeping/tools/#usemine), [putBackMine](/packs/stockkeeping/tools/#putbackmine) |   | yes |   | Stock: take parts off a van or place they hold as they use them, and put one back. For a tradie or anyone with another role who carries stock. |
 
 ## Roles
@@ -24,7 +24,7 @@ Sees parts, places and stocktakes, and counts stock. Nothing else: no people, jo
 |  |  |
 | --- | --- |
 | Permissions | `stockkeeping:count` |
-| Reads | `stockkeeping.part`, `stockkeeping.place`, `stockkeeping.stocktake`, `stockkeeping.countline` |
+| Reads | `stockkeeping.part`, `stockkeeping.place`, `stockkeeping.stocktake`, `stockkeeping.countline`, `stockkeeping.minimum`, `stockkeeping.transfer`, `stockkeeping.transferline`, `stockkeeping.arrival`, `stockkeeping.arrivalline` |
 
 ## Who may call, beyond permissions
 
@@ -39,3 +39,6 @@ Sees parts, places and stocktakes, and counts stock. Nothing else: no people, jo
 | [countMine](/packs/stockkeeping/tools/#countmine) | yes |   | yes |   |
 | [useMine](/packs/stockkeeping/tools/#usemine) | yes |   |   |   |
 | [putBackMine](/packs/stockkeeping/tools/#putbackmine) | yes |   |   |   |
+| [sendTransfer](/packs/stockkeeping/tools/#sendtransfer) |   | yes |   |   |
+| [receiveTransfer](/packs/stockkeeping/tools/#receivetransfer) |   | yes |   |   |
+| [cancelTransfer](/packs/stockkeeping/tools/#canceltransfer) |   | yes |   |   |

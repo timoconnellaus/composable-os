@@ -1464,7 +1464,9 @@ export type StockMovementKind =
   | "written_off"
   | "counted"
   | "adjusted"
-  | "used";
+  | "used"
+  | "moved_out"
+  | "moved_in";
 
 /**
  * Migration 0650 (ADR 0540): a family link. While live (`ended_at` null) the guardian, signed in

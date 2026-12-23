@@ -3,51 +3,168 @@
 // numbers are the host's (x.stockkeeping.stockList); an opening stock and a correction are the
 // host's own operations (stock.opening, stock.adjust), which it gives only to whoever may change
 // stock, so this shows its refusal and decides nothing.
+//
+// Below minimum (ADR 1890): the parts a place holds fewer of than its minimum, each with "Move
+// stock in" (move-in.tsx), which asks for a transfer from another place. What was just asked for
+// is said at the top with Undo, which cancels the transfer while it has not been sent.
 
 import {
+  belowWords,
   byPlaceWords,
   changedTo,
   changedWords,
+  everyPlaceWords,
   heldAt,
+  movingWords,
+  namesOf,
+  needs,
   PART_OBJECT,
+  partAt,
   refusalReason,
+  refusalRule,
   refusalWords,
+  rowsBelow,
   type StockChangeHooks,
   type StockListPart,
   type StockScreenHooks,
+  type Transfer,
   totalWords,
+  transferItems,
 } from "@composable-os/pack-stockkeeping/client";
 import { useState } from "react";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
+import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
+import { MoveStockIn } from "./move-in.tsx";
 
 type Stock = StockScreenHooks;
 
 export function Stock({ stockkeeping: stock }: { stockkeeping: Stock }) {
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [view, setView] = useState<"all" | "below">("all");
+  const [moveIn, setMoveIn] = useState<{ partId: string; toId: string } | null>(null);
+  // The transfer just asked for, said at the top with its Undo.
+  const [asked, setAsked] = useState<Transfer | null>(null);
+  const [undoRefusal, setUndoRefusal] = useState<string | null>(null);
   const term = search.trim();
   const list = stock.useStockList(term.length >= 2 ? { search: term } : {});
+  const cancel = stock.useCancelTransfer();
+  const staff = stock.useStaff?.().data?.items;
 
-  if (list.error) return <FieldError>{refusalWords(list.error)}</FieldError>;
+  // A read that failed with nothing to show; one that failed behind a list leaves the list, and
+  // what was just asked for with its Undo, on screen.
+  if (list.error && !list.data) return <FieldError>{refusalWords(list.error)}</FieldError>;
   const data = list.data;
   const parts = data?.parts ?? [];
   const open = parts.find((part) => part.partId === openId) ?? null;
+  const below = data ? rowsBelow(data) : [];
+  const moving = moveIn ? (parts.find((part) => part.partId === moveIn.partId) ?? null) : null;
+
+  async function undo() {
+    if (!asked) return;
+    setUndoRefusal(null);
+    try {
+      await cancel.mutateAsync({ transferId: asked.id });
+      setAsked(null);
+    } catch (error) {
+      // Sent already: its parts have left the place, so it is not taken back from here.
+      setUndoRefusal(
+        refusalRule(error) === "already_sent"
+          ? `${refusalWords(error)}. To put the parts back in ${asked.from.name ?? "the place they left"}, cancel it in Transfers.`
+          : refusalWords(error),
+      );
+      if (refusalRule(error)) setAsked(null);
+    }
+    void list.refetch?.();
+  }
+  const sender = asked ? namesOf(asked.sendBy, staff) : null;
 
   return (
     <div className="flex flex-col gap-6">
+      {asked && (
+        <Alert>
+          <AlertTitle>
+            Transfer asked for: {transferItems(asked)} from {asked.from.name} to {asked.to.name}
+          </AlertTitle>
+          {sender && <AlertDescription>{sender} to send</AlertDescription>}
+          <AlertAction>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={cancel.isPending}
+              onClick={() => void undo()}
+            >
+              Undo
+            </Button>
+          </AlertAction>
+        </Alert>
+      )}
+      {undoRefusal && <FieldError>{undoRefusal}</FieldError>}
       <Field className="max-w-sm">
         <FieldLabel>Find a part</FieldLabel>
         <Input value={search} onChange={(event) => setSearch(event.target.value)} />
       </Field>
+      {data && (
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          aria-label="Show"
+          value={view}
+          onValueChange={(next: string) => next && setView(next === "below" ? "below" : "all")}
+        >
+          <ToggleGroupItem value="all">All places</ToggleGroupItem>
+          <ToggleGroupItem value="below">Below minimum · {below.length}</ToggleGroupItem>
+        </ToggleGroup>
+      )}
       {!data ? (
         <p aria-busy="true">Loading the stock…</p>
       ) : parts.length === 0 ? (
         <EmptyState title={term.length >= 2 ? "No part with that name" : "No parts yet"} />
+      ) : view === "below" ? (
+        below.length === 0 ? (
+          <EmptyState title="Nothing is below minimum" />
+        ) : (
+          <QueueGroup
+            tone="attention"
+            label="Below minimum"
+            count={below.length}
+            rows={below.map(({ part, place, at }, i) => (
+              <WorkRow
+                key={`${part.partId}|${place.id}`}
+                divider={i > 0}
+                className="self-stretch"
+                title={part.name ?? "Part"}
+                hasAttention
+                attention={[belowWords(place.name, at), movingWords(at)]
+                  .filter(Boolean)
+                  .join(" · ")}
+                hasLine
+                line={everyPlaceWords(part, data.places)}
+                fact1={totalWords(part)}
+                hasFact2
+                fact2={part.unit ?? ""}
+                hasFact3={false}
+                // Enough is already on its way: nothing more to ask for.
+                hasAction={needs(at) > 0}
+                action={
+                  <Button
+                    size="sm"
+                    aria-label={`Move stock in: ${part.name ?? "part"}, ${place.name ?? "place"}`}
+                    onClick={() => setMoveIn({ partId: part.partId, toId: place.id })}
+                  >
+                    Move stock in
+                  </Button>
+                }
+              />
+            ))}
+          />
+        )
       ) : (
         <QueueGroup
           label="Parts"
@@ -65,7 +182,7 @@ export function Stock({ stockkeeping: stock }: { stockkeeping: Stock }) {
               className="self-stretch"
               state={part.partId === openId ? "open" : "default"}
               title={part.name ?? "Part"}
-              hasLine={part.at.length > 0}
+              hasLine={byPlaceWords(part, data.places) !== ""}
               line={byPlaceWords(part, data.places)}
               fact1={totalWords(part)}
               // Kept when empty, so every row's total sits in one column.
@@ -85,6 +202,28 @@ export function Stock({ stockkeeping: stock }: { stockkeeping: Stock }) {
               }
             />
           ))}
+        />
+      )}
+      {moving && moveIn && data && (
+        <MoveStockIn
+          // A new sheet for each part and place: its suggestion is made as it opens.
+          key={`${moveIn.partId}|${moveIn.toId}`}
+          stock={stock}
+          part={moving}
+          places={data.places}
+          toId={moveIn.toId}
+          onOpenChange={(next) => !next && setMoveIn(null)}
+          onAsked={(transfer) => {
+            setAsked(transfer);
+            setUndoRefusal(null);
+            setMoveIn(null);
+            void list.refetch?.();
+          }}
+          onRefused={() => void list.refetch?.()}
+          onOpenPart={() => {
+            setOpenId(moveIn.partId);
+            setMoveIn(null);
+          }}
         />
       )}
       {open && data && (
@@ -116,6 +255,9 @@ function PartSheet({
 }) {
   const opening = stock.useOpeningStock();
   const correct = stock.useCorrectStock();
+  const setMinimum = stock.useSetMinimum();
+  const [minimum, setMinimumEntered] = useState("");
+  const [minimumError, setMinimumError] = useState<string | null>(null);
   const [placeId, setPlaceId] = useState<string | null>(null);
   const [entered, setEntered] = useState("");
   const [reason, setReason] = useState("");
@@ -135,6 +277,9 @@ function PartSheet({
     setCorrects(now !== 0);
     setNumberError(null);
     setReasonError(null);
+    const least = partAt(part, id).minimum;
+    setMinimumEntered(least ? String(least) : "");
+    setMinimumError(null);
   };
 
   if (!place) {
@@ -157,7 +302,8 @@ function PartSheet({
                   title={p.name ?? "Place"}
                   hasLine={false}
                   fact1={now ? String(now) : "None"}
-                  hasFact2={false}
+                  hasFact2={partAt(part, p.id).minimum > 0}
+                  fact2={`Minimum ${partAt(part, p.id).minimum}`}
                   hasFact3={false}
                   hasAction
                   action={
@@ -187,6 +333,23 @@ function PartSheet({
     if (number === null) {
       setNumberError("Enter a whole number, 0 or more");
       return;
+    }
+    // Empty: no minimum.
+    const least =
+      minimum.trim() === "" ? 0 : /^\d{1,6}$/.test(minimum.trim()) ? Number(minimum) : null;
+    if (least === null) {
+      setMinimumError("Enter a whole number, or leave it empty");
+      return;
+    }
+    if (least !== partAt(part, place.id).minimum) {
+      try {
+        await setMinimum.mutateAsync({ placeId: place.id, partId: part.partId, minimum: least });
+      } catch (error) {
+        setMinimumError(refusalWords(error));
+        return;
+      }
+      // Saved, whatever becomes of the number below: the list shows it.
+      onChanged();
     }
     if (number === now) {
       // Nothing to write; the list is read again in case the number moved meanwhile.
@@ -243,7 +406,10 @@ function PartSheet({
       description={place.name ?? undefined}
       footer={
         <>
-          <Button disabled={opening.isPending || correct.isPending} onClick={() => void save()}>
+          <Button
+            disabled={opening.isPending || correct.isPending || setMinimum.isPending}
+            onClick={() => void save()}
+          >
             {number === null ? "Save" : `Save ${number} in ${place.name}`}
           </Button>
           <Button variant="outline" onClick={() => setPlaceId(null)}>
@@ -282,6 +448,20 @@ function PartSheet({
           {reasonError && <FieldError>{reasonError}</FieldError>}
         </Field>
       )}
+      <Field need="optional">
+        <FieldLabel>Minimum in {place.name}</FieldLabel>
+        <Input
+          size="touch"
+          inputMode="numeric"
+          value={minimum}
+          aria-invalid={minimumError ? true : undefined}
+          onChange={(event) => {
+            setMinimumEntered(event.target.value);
+            setMinimumError(null);
+          }}
+        />
+        {minimumError && <FieldError>{minimumError}</FieldError>}
+      </Field>
     </ItemSheet>
   );
 }

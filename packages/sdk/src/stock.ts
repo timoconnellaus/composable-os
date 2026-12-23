@@ -35,6 +35,8 @@ export const STOCK_MOVEMENT_KINDS = [
   "counted",
   "adjusted",
   "used",
+  "moved_out",
+  "moved_in",
 ] as const;
 export type StockMovementKind = (typeof STOCK_MOVEMENT_KINDS)[number];
 
@@ -189,8 +191,8 @@ export type StockMove = (typeof STOCK_MOVES)[number];
 
 /** The ledger kinds each move may write; the first is the default. */
 export const STOCK_MOVE_KINDS = {
-  add: ["received", "returned"],
-  remove: ["written_off", "used"],
+  add: ["received", "returned", "moved_in"],
+  remove: ["written_off", "used", "moved_out"],
   set: ["counted"],
 } as const satisfies Record<StockMove, readonly StockMovementKind[]>;
 
@@ -205,8 +207,9 @@ export const STOCK_MOVE_KINDS = {
  *   relation, one record, to another object of this extension with states): that record entering
  *   `when` moves the stock of every live record of this object pointing to it, in one batch (a
  *   count applied moves each of its lines). No declared move leaves `when`: stock moves once.
- * - `kind` is the ledger's kind: `received` (default) or `returned` (a part put back) for add;
- *   `written_off` (default) or `used` for remove; `counted` for set.
+ * - `kind` is the ledger's kind: `received` (default), `returned` (a part put back) or `moved_in`
+ *   (arrived from another place) for add; `written_off` (default), `used` or `moved_out` (sent to
+ *   another place) for remove; `counted` for set.
  * - `unitCost` (add only) is a number field of the cost of one, in minor units; `note` a text
  *   field the ledger keeps.
  * - Every declared move into `when` is by `["host"]`, with the `tools` (humanOnly or
@@ -325,7 +328,7 @@ export function checkObjectStockMoves(
   if (moves.kind !== undefined && !kinds.includes(moves.kind)) {
     contract(
       `${path}.kind`,
-      `A ${moves.move} writes ${kinds.map((k) => `"${k}"`).join(" or ")}, not "${moves.kind}"`,
+      `A ${moves.move} writes ${kinds.map((k) => `"${k}"`).join(", ")}, not "${moves.kind}"`,
     );
   }
   // Whose state moves it: this object's, or the record `through` points to.

@@ -77,6 +77,24 @@ It requires no other pack, and nothing in it knows a trade. Its id is `stockkeep
   permission, and an admin ticks it for an account with another pack's role, such as a tradie.
   Nothing is open to a customer or the public.
 
+- **A minimum is the fewest of a part a place should hold.** `setMinimum` keeps one for a part at
+  a place; 0 clears it. A place is below minimum when it holds fewer, or will once what is asked
+  to leave it has left. The stock list answers each part's minimums and what is moving at each
+  place.
+- **A transfer is asked for, then sent, then received (ADR 1890).** Asking moves no stock.
+  `sendTransfer` takes the parts off the place they leave, and `receiveTransfer` adds what arrived
+  to the place they were going to, each as a [stock move](/reference/behaviours/#stock) the host
+  makes, with ledger rows of the kinds `moved_out` and `moved_in`. In between the parts are in
+  neither place. What arrived can be fewer than was sent, part by part.
+- **A transfer never quietly leaves a place short.** `askTransfer` refuses more than the place has
+  to give, counting what is already asked to leave it. It refuses one that leaves the place below
+  a part's minimum unless it is asked for anyway. The host refuses a send for more than the place
+  holds.
+- **Taking a transfer back.** `cancelTransfer` cancels one that has not been sent: nothing had
+  moved. One already sent is refused unless `putBack` is given, which adds every part back to the
+  place it came from. One already received is refused: the parts go back by a transfer the other
+  way.
+
 ## Main flows
 
 1. **Set up.** An admin adds the places and the parts, names who holds each van, and records each
@@ -90,20 +108,28 @@ It requires no other pack, and nothing in it knows a trade. Its id is `stockkeep
    same counts.
 5. **Read a place.** `stockAt` lists what a place holds; with `search` it finds a part the place
    holds none of. A holder uses `myPlaces` and `myStockAt`.
+6. **Move stock in.** The office sets a part's minimum at each place. On the Stock screen "Below
+   minimum" lists each part a place is short of, with "Move stock in": the place that can spare
+   most and how many are suggested, and both can be changed. "Ask for transfer" makes the
+   transfer, with Undo. On the Transfers screen the office marks it sent, then received.
 
 ## What is built
 
-The seven objects (a part used and a part put back among them), the Stockroom role and fifteen
-tools: `places`, `stockList`, `stockAt`, `stocktakes`, `stocktake`, `startStocktake`, `count`,
-`finishStocktake`, `undoFinish`, `myPlaces`, `myStockAt`, `myStocktake`, `countMine`, `useMine`
-and `putBackMine`. On the phone, `stockkeeping-native-use-part` is the list of a van's parts to
+The twelve objects (a part used, a part put back, a minimum, a transfer and its arrival among
+them), the Stockroom role and twenty-one tools: `places`, `stockList`, `stockAt`, `stocktakes`,
+`stocktake`, `startStocktake`, `count`, `finishStocktake`, `undoFinish`, `myPlaces`, `myStockAt`,
+`myStocktake`, `countMine`, `useMine`, `putBackMine`, `setMinimum`, `transfers`, `askTransfer`,
+`sendTransfer`, `receiveTransfer` and `cancelTransfer`. On the phone, `stockkeeping-native-use-part` is the list of a van's parts to
 use one from, with search and Undo. A stocktake counts up to 500 parts. Tests run the tools against the SDK's test
 host (`packs/stockkeeping/test/`) and against the real host with Postgres
 (`apps/runner/test/stockkeeping.test.ts`).
 
-Two screens for the office. **Stock** lists every part with how many each place holds and the
+Three screens for the office. **Stock** lists every part with how many each place holds and the
 total, finds a part by name, and opens a part beside the page to record its opening stock at a
-place or correct it with why. **Stocktakes** shows the stocktakes not finished and finished, "New
+place, correct it with why, or set its minimum there. Its "Below minimum" list has "Move stock
+in" for each part a place is short of. **Transfers** shows the transfers not received yet and the
+last that ended, and one opened beside the page to mark it sent, mark it received or cancel it.
+Sending and receiving a transfer on a phone is not built yet. **Stocktakes** shows the stocktakes not finished and finished, "New
 stocktake" choosing the place, and one stocktake opened beside the page to count each part, see
 the differences, finish it and undo the finish. Parts, stock places and place holders are lists in
 the Stock place of the menu.

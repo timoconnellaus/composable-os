@@ -683,7 +683,7 @@ describe("the stockMoves declaration", () => {
         'objects.writeoff.stockMoves.on: "name" must be a relation field (one record) to an object of this extension with stock',
         'objects.writeoff.stockMoves.quantity: "name" must be a number field of writeoff',
         "objects.writeoff.stockMoves.unitCost: Only what comes in (add) has a unit cost",
-        'objects.writeoff.stockMoves.kind: A remove writes "written_off" or "used", not "received"',
+        'objects.writeoff.stockMoves.kind: A remove writes "written_off", "used", "moved_out", not "received"',
       ]),
     );
   });
