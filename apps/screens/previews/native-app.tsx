@@ -15,6 +15,7 @@ export default function Preview() {
   return (
     <AppShell
       session={session}
+      onSignedOut={() => {}}
       tabs={[
         {
           key: "account",

@@ -4,7 +4,7 @@ description: "The crew's phone app (agreed mock-up: .kim/mockups/trade/crew-app-
 editUrl: false
 ---
 
-The crew's phone app (agreed mock-up: .kim/mockups/trade/crew-app-first-version/ the-crew-app.html): the tabs a trade's crew gets on the shared app shell (native-app). My day, Van stock when the app has the Stock screens, and Account, where an iPhone's maps app is changed. The app signs staff in (`staffSession`), makes the hooks and starts the shell: &lt;AppShell session={staff} tabs={crewTabs({ jobs, vanStock: &lt;MyStockScreen … /&gt;, storage })} /&gt;
+The crew's phone app (agreed mock-up: .kim/mockups/trade/crew-app-first-version/ the-crew-app.html): the tabs a trade's crew gets on the shared app shell (native-app). My day, Van stock when the app has the Stock screens, and Account, where an iPhone's maps app is changed. The app signs staff in (`staffSession`), makes the hooks and starts the shell: const tabs = useMemo(() =&gt; crewTabs({ jobs, vanStock: &lt;MyStockScreen … /&gt;, storage }), […]); &lt;AppShell session={staff} tabs={tabs} email={kept} onSignedIn={keep} onSignedOut={clear} /&gt;
 
 <img class="cos-screen cos-screen-native" src="/screens/jobs-native-crew-app.png" alt="jobs-native-crew-app, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 

@@ -23,15 +23,21 @@ would leave Tradies to write a second one.
 2. **A session is whatever signs in by code.** The template's customer session and its staff
    session (ADR 0455) both fit: `signedIn`, `requestCode`, `signIn`, `signOut`. A crew account
    signs in as staff and calls the host through its role's client (ADR 0451).
-3. **Signing out always forgets the account on the phone**, whether or not the host could be
-   told, and the app is told so it can clear what it kept in memory.
+3. **Signing out forgets the account on the phone**, whether or not the host could be told, and
+   the app is told so it clears what it kept (its query cache, the email). The call to the host
+   has the refresh's time limit. Only a phone that could not drop its tokens stays signed in, and
+   Account says so. A session the host ended is noticed when the app comes back to the front or
+   a tab is pressed, and sign-in shows.
 4. **A staff app's Account tab is `StaffAccount`**: who is signed in, the business, a product's
-   own rows, Sign out. A customer's app keeps its own account shell (`native-account`).
-5. **A product's tabs are a block of the pack that leads it.** The crew's are
+   own rows, Sign out. A customer's app keeps its own account shell (`native-account`). The email
+   is the one typed at sign-in; the app keeps it and hands it back when it is opened again.
+5. **A tab is drawn in the shell's screen unless its block draws its own** (`ownScreen`, as the
+   Stock pack's van screen does), so no screen scrolls inside another.
+6. **A product's tabs are a block of the pack that leads it.** The crew's are
    `jobs-native-crew-app` (`crewTabs`): My day, Van stock when the app passes the Stock pack's
    screen in, and Account with the iPhone's "Directions open in". A pack's block does not import
    another pack's block; the app joins them.
-6. **What is kept on the phone is given by the app** (a storage shaped like AsyncStorage), never
+7. **What is kept on the phone is given by the app** (a storage shaped like AsyncStorage), never
    reached for by a block.
 
 ## Not decided here

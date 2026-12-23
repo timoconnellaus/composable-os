@@ -262,6 +262,8 @@ describe("the crew's day on the phone", () => {
       root.render(
         <AppShell
           session={session}
+          email="sam@example.com"
+          onSignedOut={() => {}}
           tabs={crewTabs({
             jobs: hooks,
             vanStock: <Text>Van 1</Text>,
@@ -277,6 +279,8 @@ describe("the crew's day on the phone", () => {
     expect(el.textContent).toContain("Van 1");
     await press("Account");
     expect(el.textContent).toContain("Kestrel Electrical");
+    // The email the app kept from the last sign-in: this phone was already signed in.
+    expect(el.textContent).toContain("sam@example.com");
     expect(el.textContent).toContain("Not chosen yet");
     await press("Directions open in");
     await press("Apple Maps");
@@ -289,5 +293,66 @@ describe("the crew's day on the phone", () => {
     await press("Open directions in maps");
     expect(opened).toHaveLength(1);
     expect(opened[0]).toContain("maps.apple.com");
+    // Back in Account the choice is still the one made.
+    await press("Account");
+    expect(el.textContent).toContain("Apple Maps");
+    expect(el.textContent).not.toContain("Not chosen yet");
+  });
+
+  it("without Stock there is no Van stock tab, and Android has no directions row", async () => {
+    Platform.OS = "android";
+    const session = {
+      signedIn: async () => true,
+      requestCode: async () => true,
+      signIn: async () => true,
+      signOut: async () => {},
+    };
+    const storage = { getItem: () => null, setItem: () => {} };
+    await act(async () =>
+      root.render(
+        <AppShell
+          session={session}
+          onSignedOut={() => {}}
+          tabs={crewTabs({ jobs: hooks, storage, business: "Kestrel Electrical" })}
+        />,
+      ),
+    );
+    await settle();
+    expect(el.textContent).toContain("My day");
+    expect(el.textContent).not.toContain("Van stock");
+    await press("Account");
+    expect(el.textContent).toContain("Kestrel Electrical");
+    expect(el.textContent).not.toContain("Directions open in");
+  });
+
+  it("a choice the phone could not keep is not shown as made", async () => {
+    Platform.OS = "ios";
+    const session = {
+      signedIn: async () => true,
+      requestCode: async () => true,
+      signIn: async () => true,
+      signOut: async () => {},
+    };
+    const storage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error("Storage is full");
+      },
+    };
+    await act(async () =>
+      root.render(
+        <AppShell
+          session={session}
+          onSignedOut={() => {}}
+          tabs={crewTabs({ jobs: hooks, storage })}
+        />,
+      ),
+    );
+    await settle();
+    await press("Account");
+    await press("Directions open in");
+    await press("Google Maps");
+    expect(el.textContent).toContain("Not chosen yet");
+    expect(el.textContent).toContain("We could not keep that on this phone. Try again.");
   });
 });

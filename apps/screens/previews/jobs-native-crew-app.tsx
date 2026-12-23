@@ -87,6 +87,7 @@ export default function Preview() {
   return (
     <AppShell
       session={session}
+      onSignedOut={() => {}}
       tabs={crewTabs({ jobs, vanStock: <Text>Van stock</Text>, business: "Kestrel Electrical" })}
     />
   );

@@ -24,6 +24,7 @@ export function StaffAccount({
   onSignOut: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   return (
     <View style={styles.screen}>
       <Text size="title" weight="semibold" accessibilityRole="header">
@@ -35,13 +36,23 @@ export function StaffAccount({
         {business ? <Fact label="Business" value={business} divider /> : null}
         {children}
       </View>
+      {failed ? (
+        <Text tone="danger" accessibilityRole="alert">
+          We could not sign you out. Try again.
+        </Text>
+      ) : null}
       <Button
         label="Sign out"
         quiet
         busy={busy}
         onPress={() => {
           setBusy(true);
-          void onSignOut().finally(() => setBusy(false));
+          setFailed(false);
+          // Signed out, this screen is gone; it is still here only when signing out failed.
+          onSignOut().catch(() => {
+            setFailed(true);
+            setBusy(false);
+          });
         }}
       />
     </View>

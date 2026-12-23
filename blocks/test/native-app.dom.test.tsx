@@ -7,8 +7,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type AppSession, AppShell } from "../native-app/app-shell.tsx";
 import { StaffAccount } from "../native-app/staff-account.tsx";
+import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
-import { inputs } from "./react-native-shim.tsx";
+import { appState, inputs } from "./react-native-shim.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -118,8 +119,10 @@ describe("the phone app's shell", () => {
   });
 
   it("forgets the account on this phone even when the host cannot be told", async () => {
-    const { session } = fakeSession(true);
+    const { session, state } = fakeSession(true);
+    // As the session does it: the tokens are dropped, then the host's silence is reported.
     session.signOut = async () => {
+      state.in = false;
       throw new Error("No signal");
     };
     const cleared = { n: 0 };
@@ -128,5 +131,84 @@ describe("the phone app's shell", () => {
     await press("Sign out");
     expect(cleared.n).toBe(1);
     expect(el.textContent).toContain("Email me a code");
+  });
+
+  it("signing in again after signing out opens the first tab", async () => {
+    const { session } = fakeSession(true);
+    await draw(shell(session, { n: 0 }));
+    await press("Account");
+    await press("Sign out");
+    await type("Email", "dale@example.com");
+    await press("Email me a code");
+    await type("The code we emailed you", "123456");
+    await press("Sign in");
+    expect(el.textContent).toContain("2 visits today");
+    await press("Account");
+    expect(el.textContent).toContain("dale@example.com");
+  });
+
+  it("a phone that cannot read its session shows sign-in", async () => {
+    const { session } = fakeSession(true);
+    session.signedIn = async () => {
+      throw new Error("The secure store is locked");
+    };
+    await draw(shell(session, { n: 0 }));
+    expect(el.textContent).toContain("Email me a code");
+  });
+
+  it("says so and stays when the phone could not forget the account", async () => {
+    const { session } = fakeSession(true);
+    session.signOut = async () => {
+      throw new Error("The secure store refused");
+    };
+    session.signedIn = async () => true;
+    const cleared = { n: 0 };
+    await draw(shell(session, cleared));
+    await press("Account");
+    await press("Sign out");
+    expect(el.textContent).toContain("We could not sign you out. Try again.");
+    expect(el.textContent).toContain("Kestrel Electrical");
+    expect(cleared.n).toBe(0);
+  });
+
+  it("shows sign-in when the host ended the session while the app was away", async () => {
+    const { session, state } = fakeSession(true);
+    const cleared = { n: 0 };
+    await draw(shell(session, cleared));
+    expect(el.textContent).toContain("2 visits today");
+    // A removed account: the refresh was refused and the phone has no tokens left.
+    state.in = false;
+    await act(async () => appState.change("active"));
+    await settle();
+    expect(el.textContent).toContain("Email me a code");
+    expect(el.textContent).not.toContain("2 visits today");
+    expect(cleared.n).toBe(1);
+  });
+
+  it("a tab that draws its own screen is not put inside another", async () => {
+    const { session } = fakeSession(true);
+    await draw(
+      <AppShell
+        session={session}
+        onSignedOut={() => {}}
+        tabs={[
+          { key: "day", label: "My day", render: () => <Text>2 visits today</Text> },
+          {
+            key: "stock",
+            label: "Van stock",
+            ownScreen: true,
+            render: () => (
+              <Screen>
+                <Text>Van 1</Text>
+              </Screen>
+            ),
+          },
+        ]}
+      />,
+    );
+    expect(el.querySelectorAll("rn-scroll")).toHaveLength(1);
+    await press("Van stock");
+    expect(el.textContent).toContain("Van 1");
+    expect(el.querySelectorAll("rn-scroll")).toHaveLength(1);
   });
 });
