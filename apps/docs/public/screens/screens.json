@@ -243,7 +243,7 @@
     "skin": "web",
     "width": 1280,
     "height": 923,
-    "fingerprint": "8cc46c93b53a23d5"
+    "fingerprint": "7e7c411110e1658d"
   },
   "jobs-texts": {
     "skin": "web",
@@ -309,7 +309,7 @@
     "skin": "web",
     "width": 720,
     "height": 832,
-    "fingerprint": "0e7133cf2cf85dda"
+    "fingerprint": "01f1e7b15eabdd22"
   },
   "memberships-native-mine": {
     "skin": "native",
@@ -339,13 +339,13 @@
     "skin": "web",
     "width": 720,
     "height": 1224,
-    "fingerprint": "0246e3e7d8ff61a8"
+    "fingerprint": "764e4bea2ba713d0"
   },
   "native-account": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "010ac2cd6d405248"
+    "fingerprint": "6507337e15a8016b"
   },
   "native-account-attention": {
     "skin": "native",
@@ -363,13 +363,13 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "27f5ab6410d3e4d2"
+    "fingerprint": "3901d3a154319f57"
   },
   "native-account-details": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "22fb56b6366c7886"
+    "fingerprint": "69afd1337f808602"
   },
   "native-account-devices": {
     "skin": "native",
@@ -381,7 +381,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "506970438b3ff204"
+    "fingerprint": "028fd234d52cfe8b"
   },
   "native-account-family": {
     "skin": "native",
@@ -471,13 +471,13 @@
     "skin": "web",
     "width": 1280,
     "height": 1709,
-    "fingerprint": "3ddffdd610c3159e"
+    "fingerprint": "cba8108dde3ebf35"
   },
   "programs-builder": {
     "skin": "web",
     "width": 1280,
     "height": 1340,
-    "fingerprint": "33c73aed9ebdae29"
+    "fingerprint": "60922f415e15f665"
   },
   "programs-class-today": {
     "skin": "web",
@@ -723,13 +723,13 @@
     "skin": "web",
     "width": 1024,
     "height": 925,
-    "fingerprint": "0bb3783b33aa9575"
+    "fingerprint": "1c40fd0aa02ccbe0"
   },
   "signage-slides": {
     "skin": "web",
     "width": 1024,
     "height": 656,
-    "fingerprint": "cd9ed227f4ce60eb"
+    "fingerprint": "f96d35ca14a3ede8"
   },
   "signage-tv": {
     "skin": "web",
@@ -1251,7 +1251,7 @@
     "skin": "web",
     "width": 1024,
     "height": 5902,
-    "fingerprint": "0654c661c3a75786"
+    "fingerprint": "caf8d992d62818eb"
   },
   "web-account-attention": {
     "skin": "web",
