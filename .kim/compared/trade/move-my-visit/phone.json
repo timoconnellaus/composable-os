@@ -3,6 +3,10 @@
     {
       "hash": "4f509a1531f706aedc2db850aa7ea0067a265f69ad911a37f7b4f16971fd19a0",
       "at": "2026-12-23T07:53:41.152Z"
+    },
+    {
+      "hash": "4f509a1531f706aedc2db850aa7ea0067a265f69ad911a37f7b4f16971fd19a0",
+      "at": "2026-12-23T08:00:02.619Z"
     }
   ],
   "answers": {
@@ -234,11 +238,11 @@
       "of": "f32f08a50271",
       "at": "2026-12-23T07:53:41.152Z"
     },
-    "2026-12-23-directions-from-start-driving": {
+    "2026-12-23-directions-from-the-map-icon": {
       "is": "departs",
-      "how": "Start driving leads the card and there is no Directions button, but pressing it isn't drawn here and there is no map icon. The crew app mockup draws both.",
-      "of": "b36bd9837479",
-      "at": "2026-12-23T07:53:41.152Z"
+      "how": "Start driving leads the card with no Directions button before it, but the screen after it isn't drawn, so the map icon is missing. The crew app mockup has the icon.",
+      "of": "af8b1fa055fb",
+      "at": "2026-12-23T08:00:02.619Z"
     }
   }
 }

@@ -3,6 +3,10 @@
     {
       "hash": "15e5622fceaff4f7853974c300971d23ad4ef39c32f8f30f8a879520bc661d75",
       "at": "2026-12-23T07:53:42.175Z"
+    },
+    {
+      "hash": "15e5622fceaff4f7853974c300971d23ad4ef39c32f8f30f8a879520bc661d75",
+      "at": "2026-12-23T08:00:03.388Z"
     }
   ],
   "answers": {
@@ -234,11 +238,11 @@
       "of": "f32f08a50271",
       "at": "2026-12-23T07:53:42.175Z"
     },
-    "2026-12-23-directions-from-start-driving": {
+    "2026-12-23-directions-from-the-map-icon": {
       "is": "departs",
-      "how": "Picture 1 has Start driving first and no Directions button, but no picture shows what it opens or the map icon. The crew app mockup does.",
-      "of": "b36bd9837479",
-      "at": "2026-12-23T07:53:42.175Z"
+      "how": "Picture 1 has Start driving first and no Directions button, but no picture shows the next screen with the map icon by the address.",
+      "of": "af8b1fa055fb",
+      "at": "2026-12-23T08:00:03.388Z"
     }
   }
 }
