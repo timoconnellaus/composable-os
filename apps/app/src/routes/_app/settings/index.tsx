@@ -39,6 +39,7 @@ import {
 import type { ReactNode } from "react";
 import { EmptyState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
+import { useAiOn } from "#/lib/ai";
 import { placeIcon, readMyPlaces, useMyPlaces } from "#/lib/places";
 
 export const Route = createFileRoute("/_app/settings/")({
@@ -177,8 +178,8 @@ const PLATFORM_ICONS: Readonly<Record<string, typeof CoinsIcon>> = {
   zap: ZapIcon,
 };
 
-const PLATFORM_DESCRIPTION =
-  "How the system runs: what is installed, automations, AI, storage and updates.";
+const platformDescription = (ai: boolean) =>
+  `How the system runs: what is installed, automations, ${ai ? "AI, " : ""}storage and updates.`;
 
 /**
  * Platform: the machinery, for admins (U14, U15). The pages are the product's, as `places.mine`
@@ -186,10 +187,11 @@ const PLATFORM_DESCRIPTION =
  */
 function Platform() {
   const places = useMyPlaces();
+  const aiOn = useAiOn();
   const pages = places.data?.platform ?? [];
   if (places.isPending) {
     return (
-      <SettingsSection title="Platform" description={PLATFORM_DESCRIPTION}>
+      <SettingsSection title="Platform" description={platformDescription(aiOn)}>
         <Skeleton className="h-24" />
       </SettingsSection>
     );
@@ -197,7 +199,7 @@ function Platform() {
   // A product that shows none has no Platform section.
   if (!pages.length) return null;
   return (
-    <SettingsSection title="Platform" description={PLATFORM_DESCRIPTION}>
+    <SettingsSection title="Platform" description={platformDescription(aiOn)}>
       {pages.map((page) => (
         <EntryCard
           key={page.id}

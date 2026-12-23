@@ -11,6 +11,7 @@ import {
   type AdjudicatorDeps,
   type AiEnv,
   adjudicatePendingAction,
+  aiOff,
   backfillEmbeddingQueue,
   bedrockOn,
   type CommitEvent,
@@ -67,7 +68,7 @@ export function vectorStoreFor(env: AiAppEnv, db: CrmDb): VectorStore {
 
 /** Local dev and e2e: the stand-in models answer every role (AI_FAKE_MODEL). */
 function usesStandIns(env: AiAppEnv): boolean {
-  return env.AI_FAKE_MODEL === "true" && !bedrockOn(env);
+  return env.AI_FAKE_MODEL === "true" && !aiOff(env) && !bedrockOn(env);
 }
 
 /** The registry-backed model runner, reading admin overrides from the database once per runner. */
@@ -103,6 +104,8 @@ function schedule(work: Promise<unknown>) {
 /** What operations see of the AI environment: which keys exist, never their values. */
 export function aiEnvView(env: AiAppEnv): AiEnv {
   const view: AiEnv = {
+    // The AI switch (ADR 1790): what operations ask before saying what AI can do here.
+    ...(env.COS_AI ? { COS_AI: env.COS_AI } : {}),
     // Whether Bedrock is on, never the AWS keys.
     ...(bedrockOn(env) ? { AI_BEDROCK: "true" } : {}),
     ...(env.AI_MODEL_ROLES ? { AI_MODEL_ROLES: env.AI_MODEL_ROLES } : {}),

@@ -17,6 +17,7 @@ import { EarlierButton } from "#/components/assistant/assistant-panel";
 import { useAssistant } from "#/components/assistant/assistant-provider";
 import { useThread, useThreadVisible } from "#/components/assistant/thread-provider";
 import { VoiceStartButton } from "#/components/assistant/voice";
+import { onlyWithAi } from "#/lib/ai";
 import { errorMessage } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/assistant")({
@@ -24,6 +25,7 @@ export const Route = createFileRoute("/_app/assistant")({
   // `seq` jumps to a message: a memory line's source link (ADR 0342).
   validateSearch: (search: Record<string, unknown>): { seq?: number } =>
     typeof search.seq === "number" ? { seq: search.seq } : {},
+  beforeLoad: onlyWithAi,
   component: AssistantPage,
 });
 

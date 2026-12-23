@@ -9,12 +9,14 @@
 import type { Principal } from "@composable-os/auth";
 import {
   type ActingUser,
+  AI_OFF_MESSAGE,
   type AssistantContext,
+  aiOff,
   assistantContextSchema,
   resolveActingUser,
 } from "@composable-os/core";
 import { z } from "zod";
-import { takeSocket } from "../live/upgrade.ts";
+import { type LiveServerSocket, takeSocket } from "../live/upgrade.ts";
 import { type AssistantEnv, type AssistantThread, assistantThread } from "./thread.ts";
 
 export type AssistantHttpEnv = AssistantEnv;
@@ -55,6 +57,9 @@ async function caller(
   principal: Principal | null,
 ): Promise<Caller | Response> {
   if (!principal) return problem(401, "Sign in to continue");
+  // Turned off (ADR 1790): every address of the assistant answers as one that does not exist,
+  // whatever the page that called it showed.
+  if (aiOff(env)) return problem(404, AI_OFF_MESSAGE);
   if (!env.ASSISTANT) return problem(503, "The assistant is not available on this deployment");
   const user = await resolveActingUser(env.DB, principal);
   return { user, thread: assistantThread(env, user.id) };
@@ -133,16 +138,53 @@ export async function handleStop(
 /** The WebSocket path (handled in src/server/entry.ts, before TanStack Start). */
 export const SOCKET_PATH = "/api/assistant/socket";
 
+/** How often an open socket asks again whether the assistant is still on (ADR 1790). */
+export const SOCKET_RECHECK_MS = 10_000;
+
+/** What `handleSocket` needs to notice AI being turned off while a window is open. */
+export interface SocketRecheck {
+  /** The client's environment as it is now, or null once the client is no longer served. */
+  current: () => Promise<object | null>;
+  /** Tests only; `SOCKET_RECHECK_MS` otherwise. */
+  everyMs?: number;
+}
+
+/**
+ * Closes `socket` once AI is turned off for its client: it holds the environment of the request
+ * that opened it, so without this an open window would go on taking messages. A read that fails
+ * is tried again next time.
+ */
+function closeWhenOff(socket: LiveServerSocket, recheck: SocketRecheck): void {
+  let closed = false;
+  const timer = setInterval(async () => {
+    try {
+      const now = await recheck.current();
+      if (closed || (now && !aiOff(now))) return;
+      clearInterval(timer);
+      socket.close(1008, AI_OFF_MESSAGE);
+    } catch (error) {
+      console.error("assistant: could not read whether AI is still on", error);
+    }
+  }, recheck.everyMs ?? SOCKET_RECHECK_MS);
+  timer.unref?.();
+  socket.onClose(() => {
+    closed = true;
+    clearInterval(timer);
+  });
+}
+
 /**
  * GET /api/assistant/socket (WebSocket upgrade): the person's live connection to their thread.
  * Same-origin only (a cross-site page must not open it with the person's cookies). The web
  * process's HTTP server offers the socket with the request (src/node/upgrade.ts); it is taken here
- * for the signed-in person's thread only.
+ * for the signed-in person's thread only. With `recheck` (a many-client host, whose operator can
+ * change a client's settings while it runs), it is closed once AI is turned off.
  */
 export async function handleSocket(
   request: Request,
   env: AssistantHttpEnv,
   principal: Principal | null,
+  recheck?: SocketRecheck,
 ): Promise<Response> {
   if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
     return problem(426, "Expected a WebSocket upgrade");
@@ -157,6 +199,7 @@ export async function handleSocket(
   if (!accept) return problem(503, "The assistant's socket is not set up here");
   const url = request.url;
   accept((socket) => {
+    if (recheck) closeWhenOff(socket, recheck);
     c.thread.connect(socket, url).catch((error: unknown) => {
       console.error("assistant: a socket could not open", error);
       socket.close(1011, "The assistant failed");

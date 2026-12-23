@@ -7,6 +7,7 @@
 //
 // Free of Worker-only imports and erasable TypeScript: the eval runners import it in plain Node.
 import { redactorFor } from "../ai/redact.ts";
+import { AI_OFF_MESSAGE, type AiSwitchEnv, aiOff } from "../ai/switch.ts";
 import { type JudgePlacementId, placementInfo } from "./placements.ts";
 import { validateAnswers } from "./questions.ts";
 import type {
@@ -38,7 +39,7 @@ export const TYPESAFE_URL = "https://api.typesafe.ai";
 export const SYSTEMONE_PATH = "/v1/systemone";
 
 /** The part of the environment the judge reads. Keys are secrets, never vars. */
-export interface JudgeEnv {
+export interface JudgeEnv extends AiSwitchEnv {
   /** Secret: TypeSafe's API key. */
   TYPESAFE_API_KEY?: string | undefined;
   /** Deploy config: JSON `{ "<placement>": true | false }` over the shipped defaults. */
@@ -76,9 +77,10 @@ export function judgeKeyStatus(env: JudgeEnv): {
 
 /**
  * Where the judge calls, from the environment. Off (no network call ever) when there is no
- * TYPESAFE_API_KEY.
+ * TYPESAFE_API_KEY, and while AI is turned off (COS_AI).
  */
 export function judgeRoute(env: JudgeEnv): JudgeRoute {
+  if (aiOff(env)) return { ready: false, reason: "off", why: AI_OFF_MESSAGE };
   const secret = env.TYPESAFE_API_KEY?.trim() || undefined;
   if (!secret) return { ready: false, reason: "off", why: "No Jev key: TYPESAFE_API_KEY" };
   return {

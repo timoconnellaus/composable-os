@@ -5,6 +5,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { type BoxRelease, releaseVars } from "../src/aws/box.ts";
 import {
   type Deployment,
   FLEET_SECRETS,
@@ -297,7 +298,19 @@ describe("cos fleet install on AWS", () => {
       APP_ORIGIN: "https://staging.example.dev",
       COS_BUCKET: "composable-staging-files",
       COS_SANDBOX_FUNCTION_PREFIX: "composable-staging-sandbox",
+      COS_AI: "on",
     });
+  });
+
+  it("turns AI off on a live fleet only (ADR 1790)", () => {
+    const varsOf = (environment: string) =>
+      releaseVars({
+        deployment,
+        settings: { ...settings, environment },
+        version: "1.0.0",
+      } as unknown as BoxRelease);
+    expect(varsOf("live").COS_AI).toBe("off");
+    expect(varsOf("staging").COS_AI).toBe("on");
   });
 
   it("runs the containers as the module set the box up", async () => {

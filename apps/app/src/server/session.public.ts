@@ -7,6 +7,7 @@ import {
   signInMethods,
 } from "@composable-os/auth";
 import {
+  aiOff,
   holdsPermission,
   loadStaffRights,
   loadSupportGrant,
@@ -36,6 +37,7 @@ export const getSession = createServerFn({ method: "GET" }).handler(async ({ con
   // page that showed the full shell anyway would have every call it made refused by the host.
   const rights = user ? await loadStaffRights(db.query, user.id) : null;
   const packRole = rights?.packRole ?? null;
+  const ai = !aiOff(requestEnv());
   const setup = user?.role === "admin" ? await setupFor(db) : { open: false, screen: false };
   return {
     principal,
@@ -51,7 +53,11 @@ export const getSession = createServerFn({ method: "GET" }).handler(async ({ con
     // Build (ADR 1090) is for the owner and admins of a business whose product has it (ADR 1420):
     // the frame draws its Build link from this, and `/build` is not found without it. Decided
     // here, by the host; the `build.*` operations refuse the same.
-    build: user?.role === "admin" && !packRole && productHasBuild(),
+    // The builder is a chat with a model: without AI there is no Build.
+    build: user?.role === "admin" && !packRole && productHasBuild() && ai,
+    // Whether AI is on here (ADR 1790): the shell hides every way into it when not. The server
+    // refuses the same, whatever a page shows.
+    ai,
     // A support session (ADR 0212): the app shows a banner with when access ends.
     support: user ? await supportSession(db, user) : null,
     signOutUrl: provider.signOutUrl,

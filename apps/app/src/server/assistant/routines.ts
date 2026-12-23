@@ -9,6 +9,7 @@ import type { A2uiPart } from "@composable-os/agent-a2ui";
 import type { MessagePart } from "@composable-os/agent-core";
 import {
   type ActingUser,
+  aiOff,
   errorForLog,
   type InvocationContext,
   invokeByName,
@@ -190,6 +191,12 @@ export function routineDeliveryKind(env: OperationsEnv): JobKind<RoutineDelivery
   return {
     ...ROUTINE_DELIVERY_RULES,
     async handle(batch) {
+      // Turned off (ADR 1790): nobody can open the thread it would go to. Dropped, not failed: a
+      // routine carries on with its next one when AI is turned on again.
+      if (aiOff(env)) {
+        for (const job of batch.jobs) job.ack();
+        return;
+      }
       const threads = assistantThreadsFor(env);
       for (const job of batch.jobs) {
         const { userId, routineId, runId } = job.payload;

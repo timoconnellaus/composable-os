@@ -137,6 +137,12 @@ export interface PlatformEntry {
 }
 
 /**
+ * The pages of Settings → Platform about the AI in the app: the assistant's agents, the models and
+ * the AI reviewer. None is shown while AI is turned off (ADR 1790).
+ */
+export const AI_PLATFORM_PAGES: readonly PlatformPageId[] = ["agents", "ai", "adjudicator"];
+
+/**
  * Settings → Platform for the caller (ADR 1430): the pages the product's menu names, in its
  * order (every page when it names none, and with no product), for an admin; none for anyone else
  * (U14). It arranges what Settings shows and decides no right: each page's operations keep theirs.
@@ -144,9 +150,12 @@ export interface PlatformEntry {
 export function buildPlatform(
   menu: Pick<Menu, "platform"> | null,
   isAdmin: boolean,
+  /** Whether AI is on here (ADR 1790); without it the pages about AI are left out. */
+  ai = true,
 ): PlatformEntry[] {
   if (!isAdmin) return [];
-  return platformPagesOf(menu).map((id) => ({ id, ...PLATFORM_PAGES[id] }));
+  const pages = platformPagesOf(menu).filter((id) => ai || !AI_PLATFORM_PAGES.includes(id));
+  return pages.map((id) => ({ id, ...PLATFORM_PAGES[id] }));
 }
 
 /**
@@ -161,11 +170,18 @@ export function platformLeftOut(menu: Pick<Menu, "platform"> | null): string[] {
 /**
  * The addresses of every page of the host's own the product leaves out, which search does not
  * offer: the pages its kind of business does not have (`without`, ADR 1440), then the Platform
- * pages it does not show (ADR 1430). One list, so the app asks one question of an address.
+ * pages it does not show (ADR 1430), then, with AI turned off (ADR 1790), the assistant and the
+ * pages about AI. One list, so the app asks one question of an address.
  */
-export function pagesLeftOut(menu: Pick<Menu, "platform" | "without"> | null): string[] {
+export function pagesLeftOut(menu: Pick<Menu, "platform" | "without"> | null, ai = true): string[] {
   const without = (menu?.without ?? []).flatMap((id) => CORE_PAGE_PLACES[id]?.route ?? []);
-  return [...new Set([...without, ...platformLeftOut(menu)])];
+  const aiPages = ai
+    ? []
+    : [
+        CORE_PAGE_PLACES.assistant.route,
+        ...AI_PLATFORM_PAGES.map((id) => PLATFORM_PAGES[id].route),
+      ];
+  return [...new Set([...without, ...platformLeftOut(menu), ...aiPages])];
 }
 
 const KIND_ORDER: Readonly<Record<SettingsEntry["kind"], number>> = {

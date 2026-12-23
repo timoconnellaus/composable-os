@@ -8,6 +8,7 @@
 import type { CoreDatabase } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
+import { aiOff } from "../ai/switch.ts";
 import { resolveExtensionOperation } from "../extensions/tools.ts";
 import { getObject } from "../fields/index.ts";
 import { type AnyOperation, defineOperation } from "../operation.ts";
@@ -24,7 +25,7 @@ export const accessMine = defineOperation({
     "What the signed-in person may do, for a screen to offer only that: which of the named pack " +
     "tools (`x.<pack>.<tool>`) they may call, and for each named object whether they may add a " +
     "record and which of the given records they may change and publish. Decided as their own " +
-    "calls would be. Empty for anyone but a person on the staff. Read-only.",
+    "calls would be. Also whether AI is on for this deployment. Empty for anyone but a person on the staff. Read-only.",
   input: z.object({
     operations: z
       .array(z.string().regex(/^x\.[a-z][a-z0-9]*\.[A-Za-z0-9]+$/))
@@ -37,6 +38,8 @@ export const accessMine = defineOperation({
   }),
   output: z.object({
     operations: z.array(z.string()),
+    /** Whether AI is on here (ADR 1790): a screen offers no AI drafting without it. */
+    ai: z.boolean(),
     records: z.array(
       z.object({
         object: z.string(),
@@ -51,7 +54,7 @@ export const accessMine = defineOperation({
   mcp: { expose: false },
   async handler(input, ctx) {
     if (ctx.actor !== "human" || ctx.principal.kind !== "staff") {
-      return { operations: [], records: [] };
+      return { operations: [], ai: false, records: [] };
     }
     const rights = await loadStaffRights(ctx.db, ctx.user.id);
     const operations: string[] = [];
@@ -92,7 +95,7 @@ export const accessMine = defineOperation({
           : [];
       records.push({ object, create, change, publish });
     }
-    return { operations, records };
+    return { operations, ai: !aiOff(ctx.aiEnv ?? {}), records };
   },
 });
 

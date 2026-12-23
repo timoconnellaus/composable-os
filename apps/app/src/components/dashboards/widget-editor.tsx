@@ -31,6 +31,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@composable-os/ui/comp
 import { Textarea } from "@composable-os/ui/components/textarea";
 import { SparklesIcon } from "lucide-react";
 import { useState } from "react";
+import { useAiOn } from "#/lib/ai";
 import { callOp } from "#/lib/operations";
 import { errorMessage } from "#/lib/query";
 import { useSchemaObjects } from "#/lib/schema";
@@ -78,6 +79,7 @@ export function WidgetEditor({
   onCancel: () => void;
   onSave: (widget: WidgetSpec) => void;
 }) {
+  const aiOn = useAiOn();
   const [widget, setWidget] = useState<WidgetSpec>(initial);
   const [tab, setTab] = useState<"describe" | "manual">("manual");
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -187,17 +189,21 @@ export function WidgetEditor({
             {initial.title === "New widget" ? "Add a widget" : `Edit ${initial.title}`}
           </DialogTitle>
           <DialogDescription>
-            Describe the chart you want, or write read-only SQL over the rec_* views yourself.
+            {aiOn
+              ? "Describe the chart you want, or write read-only SQL over the rec_* views yourself."
+              : "Write read-only SQL over the rec_* views."}
           </DialogDescription>
         </DialogHeader>
         <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
-          <TabsList>
-            <TabsTrigger value="describe">
-              <SparklesIcon />
-              Describe a widget
-            </TabsTrigger>
-            <TabsTrigger value="manual">Manual</TabsTrigger>
-          </TabsList>
+          {aiOn && (
+            <TabsList>
+              <TabsTrigger value="describe">
+                <SparklesIcon />
+                Describe a widget
+              </TabsTrigger>
+              <TabsTrigger value="manual">Manual</TabsTrigger>
+            </TabsList>
+          )}
           <TabsContent value="describe" className="grid gap-3 pt-3">
             <FieldLabel htmlFor="widget-prompt">What should it show?</FieldLabel>
             <Textarea

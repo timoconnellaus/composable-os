@@ -110,6 +110,7 @@ export const Route = createFileRoute("/_app")({
       identityProvider,
       support,
       build,
+      ai,
     } = await readSession(context.queryClient);
     if (!principal || !user) {
       throw redirect({ to: "/sign-in", search: { redirect: location.href } });
@@ -143,6 +144,7 @@ export const Route = createFileRoute("/_app")({
       support,
       isAdmin: user.role === "admin",
       build,
+      ai,
       // The product has a setup screen of its own, which an admin sees without the menu.
       setupScreen: setupScreen && user.role === "admin",
     };
@@ -204,29 +206,36 @@ function SetupLayout() {
 }
 
 function FullLayout() {
-  const { user } = Route.useRouteContext();
+  const { user, ai } = Route.useRouteContext();
   useFocusOnNavigate();
+  const shell = (
+    <ReviewProvider role={user.role}>
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm shadow focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        Skip to content
+      </a>
+      <SidebarProvider className="h-dvh overflow-hidden">
+        <FullFrame />
+        {ai && <AssistantPanel canApprove={user.role !== "viewer"} />}
+      </SidebarProvider>
+      <AppOverlays />
+    </ReviewProvider>
+  );
   return (
     <AppCommandsProvider>
-      <AssistantProvider>
-        <ThreadProvider>
-          <VoiceProvider>
-            <ReviewProvider role={user.role}>
-              <a
-                href="#main"
-                className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm shadow focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
-              >
-                Skip to content
-              </a>
-              <SidebarProvider className="h-dvh overflow-hidden">
-                <FullFrame />
-                <AssistantPanel canApprove={user.role !== "viewer"} />
-              </SidebarProvider>
-              <AppOverlays />
-            </ReviewProvider>
-          </VoiceProvider>
-        </ThreadProvider>
-      </AssistantProvider>
+      {ai ? (
+        <AssistantProvider>
+          <ThreadProvider>
+            <VoiceProvider>{shell}</VoiceProvider>
+          </ThreadProvider>
+        </AssistantProvider>
+      ) : (
+        // AI is off (ADR 1790): no assistant is mounted, so its shortcut does nothing and every
+        // "Ask AI" button of a page (ask-buttons.tsx) renders nothing.
+        shell
+      )}
     </AppCommandsProvider>
   );
 }
@@ -364,7 +373,7 @@ function DrawerCloses({ className, children }: { className?: string; children: R
  * counts on Today and on the menu's entries, the support banner and a place's tabs.
  */
 function FullFrame() {
-  const { principal, signOutUrl } = Route.useRouteContext();
+  const { principal, signOutUrl, ai } = Route.useRouteContext();
   const { isMobile } = useSidebar();
   const { badgeOf, pending } = usePlaceBadges();
   const pagePoint = usePagePoint();
@@ -392,7 +401,7 @@ function FullFrame() {
                   <SearchButton className="h-11 w-full justify-start gap-2 px-3 text-muted-foreground" />
                   <DrawerCloses className="flex items-center gap-2">
                     <BuildLink />
-                    <AssistantButton />
+                    {ai && <AssistantButton />}
                   </DrawerCloses>
                   {userMenu}
                 </div>
@@ -403,7 +412,7 @@ function FullFrame() {
                 <SearchButton className="h-9 w-full justify-start gap-2 border-topbar-field-border bg-topbar-field px-3 text-topbar-muted-foreground hover:bg-topbar-muted hover:text-topbar-foreground @max-[64rem]:justify-center @max-[64rem]:px-0 @max-[64rem]:[&>span]:sr-only" />
               ),
               build: <BuildLink />,
-              askAI: <AssistantButton />,
+              askAI: ai ? <AssistantButton /> : undefined,
               review,
               notificationBell: <NotificationBell />,
               userMenu,

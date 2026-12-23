@@ -415,4 +415,18 @@ describe("proposal summaries", () => {
     await executor.describeChange({ ...input, base: "b".repeat(40) });
     expect(calls).toBe(2);
   });
+
+  it("are not made while AI is turned off (ADR 1790)", async () => {
+    const fetched = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("no fetch expected"));
+    const executor = new Executor({
+      ...env,
+      AI_BEDROCK: "true",
+      AWS_ACCESS_KEY_ID: "AKIDTEST",
+      AWS_SECRET_ACCESS_KEY: "test-secret",
+      COS_AI: "off",
+    } as unknown as Env);
+    const change = { id: newExtId("sum"), commit: "c".repeat(40), base: null, prompt: "Describe" };
+    expect(await executor.describeChange(change)).toBeNull();
+    expect(fetched).not.toHaveBeenCalled();
+  });
 });

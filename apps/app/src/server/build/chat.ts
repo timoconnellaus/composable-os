@@ -32,9 +32,11 @@ import {
 } from "@composable-os/agent-core";
 import {
   type ActingUser,
+  AI_OFF_MESSAGE,
   type AssistantEvent,
   type AssistantEventInput,
   type AssistantResultExtras,
+  aiOff,
   BUILD_OFF_MESSAGE,
   type BuildUsage,
   builderInstructions,
@@ -301,6 +303,7 @@ export class BuildChat {
   async #builder(userId: string): Promise<ActingUser> {
     // The product's to turn off (ADR 1420): then no one builds here, whoever asks.
     if (!productHasBuild()) throw new BuildError(404, BUILD_OFF_MESSAGE);
+    if (aiOff(this.#env)) throw new BuildError(404, AI_OFF_MESSAGE);
     const user = await activeUser(this.#db, userId);
     if (!user) throw new BuildError(403, "This account cannot sign in");
     if (!roleHasPermission(user.role, "extensions:manage")) {

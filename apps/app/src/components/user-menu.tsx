@@ -27,6 +27,7 @@ import {
   SunMoon,
 } from "lucide-react";
 import { useState } from "react";
+import { useAiOn } from "../lib/ai.ts";
 import { authClient } from "../lib/auth-client.ts";
 import { initials } from "../lib/format.ts";
 import { ConfirmEmailDialog, useEmailStatus } from "./confirm-email.tsx";
@@ -34,15 +35,20 @@ import { type Theme, useTheme } from "./theme.tsx";
 
 /**
  * A person's own preferences (stage 79 step 11, U15): in the account menu, not in Settings. Each
- * keeps its page and URL.
+ * keeps its page and URL. `ai` ones are the assistant's: left out while AI is off (ADR 1790).
  */
 const PREFERENCES = [
-  { to: "/settings/notifications", label: "Notifications", Icon: Bell },
-  { to: "/settings/voice", label: "Voice", Icon: Mic },
-  { to: "/settings/assistant-memory", label: "What your assistant remembers", Icon: Bookmark },
-  { to: "/settings/assistant-routines", label: "My routines", Icon: Repeat },
-  { to: "/settings/integrations", label: "Your mailbox and calendar", Icon: PlugZap },
-  { to: "/settings/connected-apps", label: "Your connected apps", Icon: Plug },
+  { to: "/settings/notifications", label: "Notifications", Icon: Bell, ai: false },
+  { to: "/settings/voice", label: "Voice", Icon: Mic, ai: true },
+  {
+    to: "/settings/assistant-memory",
+    label: "What your assistant remembers",
+    Icon: Bookmark,
+    ai: true,
+  },
+  { to: "/settings/assistant-routines", label: "My routines", Icon: Repeat, ai: true },
+  { to: "/settings/integrations", label: "Your mailbox and calendar", Icon: PlugZap, ai: false },
+  { to: "/settings/connected-apps", label: "Your connected apps", Icon: Plug, ai: false },
 ] as const;
 
 export function UserMenu({
@@ -63,6 +69,7 @@ export function UserMenu({
   preferences?: boolean;
 }) {
   const { theme, setTheme } = useTheme();
+  const aiOn = useAiOn();
   const emailStatus = useEmailStatus(confirmEmail);
   const [confirming, setConfirming] = useState(false);
 
@@ -110,7 +117,7 @@ export function UserMenu({
             <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
               Your preferences
             </DropdownMenuLabel>
-            {PREFERENCES.map(({ to, label, Icon }) => (
+            {PREFERENCES.filter((p) => aiOn || !p.ai).map(({ to, label, Icon }) => (
               <DropdownMenuItem key={to} asChild>
                 <Link to={to}>
                   <Icon />

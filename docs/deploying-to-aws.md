@@ -397,7 +397,8 @@ only hashed static assets. Certificates and DNS hold names. SES's suppression li
 in Sydney. Bedrock is called with invocation logging off, so it keeps no prompt or reply.
 
 **Outside services.** Each of these is on only when the condition beside it holds, and sees only
-what the table says:
+what the table says. The first four, being AI, are also off for a client whose AI is turned off, as a live
+fleet's is unless the client says on ([ADR 1790](adr/1790-a-switch-that-turns-ai-off.md)):
 
 | Service | On when | Where it runs | What passes through it |
 | --- | --- | --- | --- |
