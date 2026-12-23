@@ -340,6 +340,33 @@ export const objectManifestSchema = z.object({
       suffix: z.string().max(40).optional(),
     })
     .optional(),
+  // How its record page is laid out (ADR 1880).
+  recordPage: z
+    .object({
+      tabs: z
+        .array(
+          z
+            .object({
+              key: z.string().regex(TAB_KEY_RE, TAB_KEY_MESSAGE),
+              label: z.string().trim().min(1).max(60).optional(),
+              holds: z
+                .object({
+                  fields: z.string().trim().min(1).max(60).optional(),
+                  timeline: z.string().trim().min(1).max(60).optional(),
+                  history: z.string().trim().min(1).max(60).optional(),
+                })
+                .strict()
+                .optional(),
+            })
+            .strict(),
+        )
+        .min(1)
+        .max(20),
+      badge: z.string().max(40).optional(),
+      list: z.string().max(60).optional(),
+    })
+    .strict()
+    .optional(),
   // What a line or two about one of its records says besides its title (`record.brief`, ADR 1870).
   brief: z
     .object({

@@ -86,3 +86,26 @@ export function coreRecordSections(object: string): readonly CoreRecordSection[]
   if (object === "person" || object === "organisation") return CORE_RECORD_SECTIONS[object];
   return object.includes(".") ? CORE_RECORD_SECTIONS.record : [];
 }
+
+/** The part of an object's `recordPage` (ADR 1880) that says which tab holds core's sections. */
+export type RecordPageTabs = readonly {
+  key: string;
+  holds?: Readonly<Record<string, string | undefined>> | undefined;
+}[];
+
+/**
+ * Core's sections of `object`'s page, each in the tab its pack's `recordPage` puts it in and with
+ * the heading it gives it there (ADR 1880); one it does not name keeps its own.
+ */
+export function placedRecordSections(
+  object: string,
+  tabs: RecordPageTabs | undefined,
+): readonly CoreRecordSection[] {
+  const sections = coreRecordSections(object);
+  if (!tabs) return sections;
+  return sections.map((section) => {
+    const tab = tabs.find((t) => t.holds?.[section.id]);
+    const label = tab?.holds?.[section.id];
+    return tab && label ? { ...section, tab: tab.key, label } : section;
+  });
+}

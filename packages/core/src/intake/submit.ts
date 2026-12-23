@@ -32,7 +32,7 @@ import {
   liveLinkByToken,
   useLinkStatement,
 } from "./links.ts";
-import { offersFromForm } from "./offers.ts";
+import { marketingAnswer, offersFromForm, yesToMarketing } from "./offers.ts";
 import { linkSubmitter, personAnswers, type Submitter, submitterOf } from "./person.ts";
 import { NO_INTAKE_RUNTIME } from "./runtime.ts";
 
@@ -289,16 +289,6 @@ function destinationValues(
     out[map.field] = answer.kind === "choice" ? (answer.values[0] ?? null) : answer.value;
   }
   return out;
-}
-
-/** Whether the person said yes to a `marketing` consent line of these questions ("keep me updated"). */
-function yesToMarketing(questions: Questions, answers: Answers): boolean {
-  return questions.items.some(
-    (item) =>
-      item.kind === "consent" &&
-      item.purpose === "marketing" &&
-      answers.answers.some((a) => a.key === item.key && "value" in a && a.value === true),
-  );
 }
 
 /** The first rating answer, in the questions' order (for dashboards). */
@@ -570,7 +560,7 @@ export async function submitIntake(
     ) {
       answered[named] = formTitle;
     }
-    await createRecord(
+    const madeId = await createRecord(
       view,
       target,
       {
@@ -580,6 +570,19 @@ export async function submitIntake(
       },
       { by: "host", ...(created ? { checkReferences: false } : {}) },
     );
+    // Where the record came from, on its own timeline, with what they said about marketing.
+    // Answers staff typed in came from staff. A child's link keeps no yes, so none is said.
+    if (target.intake.history && asker !== "staff") {
+      const marketing = marketingAnswer(form.questions, answers, guarded);
+      ctx.postActivity({
+        subject:
+          marketing === null
+            ? target.intake.history
+            : `${target.intake.history}. ${marketing ? "Yes" : "No"} to marketing.`,
+        payload: { kind: "intake", submission: submissionId, marketing },
+        links: [{ object: target.name, id: madeId }],
+      });
+    }
   }
 
   // Staff are told: the form's chosen person, else the admins.

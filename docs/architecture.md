@@ -1690,6 +1690,10 @@ How stage 4a built it:
   `apps/app/src/components/record/record-tabs.tsx`): the page gives core's sections by id, a
   pack's list or record screen is drawn there, a tab's URL value is its key, and a link from
   before named tabs (`?tab=timeline`, `?tab=x:<ext>.<name>`) opens the tab that holds it.
+  A pack's object may lay its own page out (`recordPage`,
+  [ADR 1880](adr/1880-a-pack-lays-out-its-own-record-page.md)): the order of its tabs, where the
+  host's fields, timeline and changes go, the field beside its name and the screen its link back
+  opens. A product's menu still orders and labels the tabs first.
 - **Describe a widget** ([ADR 0059](adr/0059-describe-a-widget.md)): `widget.describe` asks the
   `build` role for a widget, validates
   and previews it; without AI it says so.
@@ -4286,7 +4290,7 @@ for its contract files, its roles file (which lists each pack's parts with `need
 
 **Screens in the admin** (stage 47, [ADR 0660](adr/0660-pack-screens-in-the-admin.md)): a shipped
 pack declares its staff screens (`screens` in its manifest: label, web block and export, the
-`place` it suggests, `onToday` when it is a part of Today's page (ADR 1410), the tools in `opens` that gate it, and `record` for a tab on a record page);
+`place` it suggests, `onToday` when it is a part of Today's page (ADR 1410), the tools in `opens` that gate it, and `record` for a section of a record page's tab, or its header, ADR 1880);
 a runtime extension declaring any is refused. `apps/app/screens-plugin.ts` reads every pack's declaration at build
 time and emits `virtual:cos-screens`, one lazy chunk per screen (a missing block or export fails
 the build; the server's build holds none), so the admin's source names no pack. The core read

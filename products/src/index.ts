@@ -39,6 +39,7 @@ export {
   type CorePageId,
   type CoreRecordSection,
   coreRecordSections,
+  placedRecordSections,
 } from "./core-pages.ts";
 export {
   catalogFromKit,

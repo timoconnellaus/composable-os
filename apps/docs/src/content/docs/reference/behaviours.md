@@ -203,3 +203,9 @@ Declared as `byHand: ByHandSpec` on an object. Declared by: [`bookings.classtype
 What a screen that did not make one of its records says about it in a line or two, besides its title and where it stands (`record.brief`, ADR 1870): a card on a board about a quote says the job's number and its next visit, naming no pack.
 
 Declared as `brief: BriefSpec` on an object. Declared by: [`jobs.job`](/packs/jobs/data-model/), [`jobs.service`](/packs/jobs/data-model/).
+
+## recordPage
+
+How its record page is laid out (ADR 1880): its tabs in order, which of them the host's own sections go in, the field shown beside its name and the pack's screen its list link opens. Without it the page has the tabs its sections name, in the order packs share.
+
+Declared as `recordPage: RecordPageSpec` on an object. Declared by: [`jobs.job`](/packs/jobs/data-model/).

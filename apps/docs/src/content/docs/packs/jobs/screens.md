@@ -16,6 +16,10 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | `customer` | Customer | [jobs-job](/reference/blocks/jobs-job/) (`JobCustomer`) |   | [jobSummary](/packs/jobs/tools/#jobsummary) | `jobs.job`, tab `overview` |
 | `quote` | Quote | [jobs-job](/reference/blocks/jobs-job/) (`JobQuoteSection`) |   | [jobQuote](/packs/jobs/tools/#jobquote) | `jobs.job`, tab `overview` |
 | `pipelines` | Pipelines | [jobs-job](/reference/blocks/jobs-job/) (`JobPipelines`) |   | [jobQuote](/packs/jobs/tools/#jobquote) | `jobs.job`, tab `overview` |
+| `visits` | Visits | [jobs-job](/reference/blocks/jobs-job/) (`JobVisits`) |   | [jobSummary](/packs/jobs/tools/#jobsummary) | `jobs.job`, tab `overview` |
+| `photos` | Photos | [jobs-job](/reference/blocks/jobs-job/) (`JobPhotos`) |   | [jobSummary](/packs/jobs/tools/#jobsummary) | `jobs.job`, tab `photos` |
+| `invoices` | Invoices | [jobs-job](/reference/blocks/jobs-job/) (`JobInvoices`) |   | [jobQuote](/packs/jobs/tools/#jobquote) | `jobs.job`, tab `invoice` |
+| `header` | Next step | [jobs-job](/reference/blocks/jobs-job/) (`JobHeader`) |   | [jobQuote](/packs/jobs/tools/#jobquote) | `jobs.job`, in the page's header |
 | `workOrders` | Work orders | [jobs-work-orders](/reference/blocks/jobs-work-orders/) (`WorkOrders`) | `jobs`, 5 | [jobSummary](/packs/jobs/tools/#jobsummary) |   |
 | `texts` | Texts | [jobs-texts](/reference/blocks/jobs-texts/) (`JobsTexts`) | `jobs`, 6 | [jobSummary](/packs/jobs/tools/#jobsummary) |   |
 | `savedMessages` | Saved messages | [jobs-texts](/reference/blocks/jobs-texts/) (`JobsSavedMessages`) | `jobs`, 90 | [jobSummary](/packs/jobs/tools/#jobsummary) |   |
@@ -26,9 +30,9 @@ Each drawn with dummy data.
 
 ### jobs-job
 
-Web. A job's quote, on the job's own page (stage 104 step 18): its lines with what each comes to, the total and its dates; sending it; and booking the first visit once its customer has accepted. [The block](/reference/blocks/jobs-job/).
+Web. What to do next with a job, in its page's header beside its name (ADR 1880): send its quote, or book its first visit once there is no quote to wait for. [The block](/reference/blocks/jobs-job/).
 
-<img class="cos-screen" src="/screens/jobs-job.png" alt="jobs-job, drawn with dummy data" width="640" height="537" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/jobs-job.png" alt="jobs-job, drawn with dummy data" width="640" height="1191" loading="lazy" decoding="async" />
 
 ### jobs-native-crew-app
 
