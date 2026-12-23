@@ -21,6 +21,7 @@ import {
   newId,
   pkceChallenge,
   signLiveTicket,
+  stopLink,
   verifyLiveTicket,
 } from "@composable-os/core";
 import { clientOf, environmentFor } from "@composable-os/db/client-environment";
@@ -524,6 +525,44 @@ export function productDomainSuite({ product, domain }: { product: string; domai
       expect(await opened.clone().text()).toContain(`Work by ${A.id}`);
       expect(opened.status).toBe(200);
       for (const id of [idA, idB]) expect((await view(B, id)).status).toBe(404);
+    });
+
+    it("the stop link in a routine email or text", async () => {
+      for (const [mine, theirs] of [
+        [A, B],
+        [B, A],
+      ] as const) {
+        const person = await ok<{ id: string }>(
+          await op(mine.staff, "person.create", { givenName: "Stop" }, bearer(mine.staffToken)),
+        );
+        const link = await stopLink(mine.env.DB.query, `https://${mine.staff}`, {
+          person: person.id,
+          channel: "email",
+          scope: "news_and_offers",
+        });
+        const url = new URL(link as string);
+        expect(url.hostname).toBe(mine.staff);
+        const choices = async (c: Customer) =>
+          (
+            await asD1(c.env.DB)
+              .prepare("SELECT person_id FROM core_contact_choice")
+              .all<{ person_id: string }>()
+          ).results.map((row) => row.person_id);
+        const stop = (c: Customer) =>
+          op(
+            c.staff,
+            "contact.stop",
+            { token: url.searchParams.get("t") },
+            { origin: `https://${c.staff}` },
+          );
+        const before = await choices(theirs);
+        // The answer never says whether a token was good; what was written does.
+        await ok(await stop(theirs));
+        expect(await choices(theirs)).toEqual(before);
+        expect(await choices(mine)).not.toContain(person.id);
+        await ok(await stop(mine));
+        expect(await choices(mine)).toContain(person.id);
+      }
     });
 
     it("a paired TV, and a hand-paired code typed at the other", async () => {

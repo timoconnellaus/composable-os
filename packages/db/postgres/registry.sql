@@ -349,6 +349,27 @@ CREATE OR REPLACE FUNCTION registry_product_domains_lock() RETURNS void LANGUAGE
   SELECT pg_advisory_xact_lock(hashtextextended('registry_product_domains', 0));
 $$;
 
+-- The stamp takes the same lock before the version's row, so every write takes the two in one
+-- order: otherwise a client's row and then its hostname, beside another client's hostname, would
+-- each wait for what the other holds.
+CREATE OR REPLACE FUNCTION registry_stamp() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM registry_product_domains_lock();
+  UPDATE registry_meta SET value = value + 1, nonce = substr(md5(gen_random_uuid()::text), 1, 16) WHERE key = 'version';
+  RETURN NULL;
+END;
+$$;
+
+-- `<id>-desk` is the desk name of the client `<id>`, so no client is called that. The operator's
+-- command refuses it already (`clientIdProblem`); this holds for a row written any other way.
+CREATE OR REPLACE FUNCTION registry_clients_no_desk_id() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'a client''s id does not end in -desk: that is another client''s desk name';
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER registry_clients_20_no_desk_id BEFORE INSERT ON registry_clients FOR EACH ROW WHEN (right(NEW.id, 5) = '-desk') EXECUTE FUNCTION registry_clients_no_desk_id();
+
 -- A hostname under a product's domain is its client's own name there and nothing else: `<id>` for
 -- staff, `<id>-desk` for the desk, never a web or preview hostname (ADR 0619, rule (a)).
 CREATE OR REPLACE FUNCTION registry_hostnames_product_domain() RETURNS trigger LANGUAGE plpgsql AS $$

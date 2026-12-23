@@ -29,6 +29,9 @@ eval "$(aws configure export-credentials --profile <profile> --format env)"
 
 ## Once for each product
 
+Staging and live each need a domain of their own for the product. One domain in both would put the
+two environments' customers on one site, and one address can point at only one of them.
+
 ```sh
 cos fleet product-domain set gym gymproduct.example $P --dry-run
 cos fleet product-domain set gym gymproduct.example $P
@@ -123,8 +126,16 @@ the customer.
 
 1. For a new domain, `cos fleet product-domain set gym <new domain> $P`. New customers go there; the
    ones on the old domain stay as they are.
-2. For each customer, `cos client hostname add gym-a gym-a.<new domain> --surface staff $P` (and
+2. `cos client hostname list gym-a $P`. An unverified address left from an earlier move blocks this
+   one: take it off first with `cos client hostname remove gym-a <that address> $P`.
+3. For each customer, `cos client hostname add gym-a gym-a.<new domain> --surface staff $P` (and
    `gym-a-desk.<new domain> --surface desk`), the DNS records, then `verify` as in step 5. The old
    address serves until the new one is verified, and is gone then.
-3. When no customer is left on it: `cos fleet product-domain remove <old domain> $P`, which is refused
-   while one is. Keep the old domain registered: links people still hold point at it.
+4. Delete the old address's DNS records, both kinds, as `verify` says when it finishes.
+5. An admin of the customer opens Settings, Routine email, and changes the site address if it is the
+   old one. Links in its reminders and texts, and the link that stops them, use that address.
+6. When no customer is left on it: `cos fleet product-domain remove <old domain> $P`, which is refused
+   while one is. Keep the old domain registered. Links already sent do not work any more, but if
+   the name lapsed, whoever registered it next could answer them.
+
+A customer on a domain of its own cannot be moved to the product's domain.

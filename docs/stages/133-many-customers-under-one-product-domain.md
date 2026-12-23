@@ -94,10 +94,10 @@ because each customer has its own secrets and its own database schema.
 
 Spec agreed (2026-12-23).
 
-- **Step 1** — in progress — branch `product-domains` — The registry: a product's domains and their rules.
+- **Step 1** — built — PR #PENDING — The registry: a product's domains and their rules.
 
-- **Step 2** — not built — `cos`: the setting, the addresses, sharing and moving.
+- **Step 2** — built — PR #PENDING — `cos`: the setting, the addresses, sharing and moving.
 
-- **Step 3** — not built — Crossover tests under one product domain.
+- **Step 3** — built — PR #PENDING — Crossover tests under one product domain.
 
-- **Step 4** — not built — Docs and the runbook.
+- **Step 4** — built — PR #PENDING — Docs and the runbook.

@@ -857,7 +857,6 @@ async function ownCustomHostname(
 async function attachHostnames(
   ctx: FleetContext,
   id: string,
-  client: NewClient,
   domains: readonly ProductDomain[],
 ): Promise<void> {
   if (!ctx.edge) {
@@ -866,7 +865,9 @@ async function attachHostnames(
     );
     return;
   }
-  for (const h of client.hostnames) {
+  // The registry's rows, not the plan: an add carried on after the product's domain changed keeps
+  // the addresses it was recorded with.
+  for (const h of await listHostnames(ctx.registry, id as ClientId)) {
     if (onOwnDomain(ctx.fleet, h)) {
       await ownCustomHostname(ctx, id as ClientId, h.hostname);
       for (const line of dnsInstructions(ctx, id, h.hostname, h.surface, domains)) ctx.io.out(line);
@@ -932,12 +933,11 @@ export async function addClient(ctx: FleetContext, input: AddInput): Promise<num
     }
     await refuseSharedDomain(ctx, id, client, domains);
   }
-  const hostnames = client.hostnames.map(
-    (h) => `${h.surface} https://${h.hostname}${h.verified === false ? " (unverified)" : ""}`,
-  );
+  const line = (h: { surface: string; hostname: string; verified?: boolean }) =>
+    `  ${h.surface} https://${h.hostname}${h.verified === false ? " (unverified)" : ""}`;
   if (ctx.dryRun) {
     ctx.io.out(`Would add ${id} (${ctx.fleet.environment}, ${client.tier}):`);
-    for (const line of hostnames) ctx.io.out(`  ${line}`);
+    for (const h of client.hostnames) ctx.io.out(line(h));
     ctx.io.out(
       `  its database migrated to schema ${schemaVersionOf(ctx.migrations)}${client.locationHint ? `, placed with hint ${client.locationHint}` : ""}; settings: ${Object.keys(client.settings ?? {}).join(", ") || "the deployment's"}`,
     );
@@ -961,7 +961,7 @@ export async function addClient(ctx: FleetContext, input: AddInput): Promise<num
   await saveOperation(ctx.registry, op.id, { ...op.state, step: "database" });
   // Its hostnames on Cloudflare: the client is still paused, so an attached hostname answers
   // "being updated" until the database is ready.
-  await attachHostnames(ctx, id, client, domains);
+  await attachHostnames(ctx, id, domains);
   if (client.locationHint) await ctx.operator.op("place", { client: id });
   const report = await ctx.operator.op<{
     applied: string[];
@@ -980,11 +980,12 @@ export async function addClient(ctx: FleetContext, input: AddInput): Promise<num
   ctx.io.out(
     `\nAdded ${id} in ${((Date.now() - started) / 1000).toFixed(1)} s, with no Worker uploaded:`,
   );
-  for (const line of hostnames) ctx.io.out(`  ${line}`);
+  const added = await listHostnames(ctx.registry, id);
+  for (const h of added) ctx.io.out(line(h));
   ctx.io.out(REFRESH_NOTE);
   await awaitReachable(
     ctx,
-    client.hostnames.filter((h) => !onOwnDomain(ctx.fleet, h)).map((h) => h.hostname),
+    added.filter((h) => !onOwnDomain(ctx.fleet, h)).map((h) => h.hostname),
   );
   return 0;
 }
@@ -1066,6 +1067,10 @@ async function refuseSharedDomain(
 export type OwnDomainSurface = "web" | "staff" | "desk";
 
 const OWN_DOMAIN_SURFACES: readonly OwnDomainSurface[] = ["web", "staff", "desk"];
+
+/** The DNS of a hostname no longer served: left behind, it names the fleet for nobody. */
+const staleRecords = (hostname: string) =>
+  `  Delete its DNS records: the CNAME ${hostname} and the TXT ${clientTxtName(hostname)}.`;
 
 /**
  * `cos client hostname add|verify|remove|list <id> [<hostname>] [--surface web|staff|desk]`: a
@@ -1153,6 +1158,11 @@ export async function hostnameCommand(
         onOwnDomain(ctx.fleet, h) &&
         !movesFrom(h),
     );
+    if (others.some((h) => h.surface === "staff" && h.primary)) {
+      throw new FleetError(
+        `${id} is on its own domain (${others.map((h) => h.hostname).join(", ")}), and stays there: a customer moves from the fleet's domain or a product's, never from its own`,
+      );
+    }
     if (others.length) {
       throw new FleetError(
         surface === "web"
@@ -1356,6 +1366,12 @@ export async function hostnameCommand(
       }
       await removeHostname(ctx.registry, id, old.hostname);
       ctx.io.out(`  ${old.hostname}: removed, replaced by ${hostname}`);
+      if (!onFleet) ctx.io.out(staleRecords(old.hostname));
+    }
+    if (row.surface === "staff") {
+      ctx.io.out(
+        `  Links in ${id}'s routine emails and texts use the address in its Settings, Routine email: if that is an old address, an admin of ${id} changes it to https://${hostname}.`,
+      );
     }
     await awaitReachable(ctx, [hostname]);
     return 0;
@@ -1376,6 +1392,7 @@ export async function hostnameCommand(
   ctx.io.out(`  ${await edge.removeCustomHostname(hostname, ours, worker)}`);
   await removeHostname(ctx.registry, id, hostname);
   ctx.io.out(`Removed ${hostname} from ${id}. ${REFRESH_NOTE}`);
+  ctx.io.out(staleRecords(hostname));
   return 0;
 }
 
@@ -2171,7 +2188,7 @@ export async function importClient(ctx: FleetContext, input: ImportInput): Promi
     );
   }
   await ctx.operator.op("requeue-embeddings", { client: id });
-  await attachHostnames(ctx, id, client, domains);
+  await attachHostnames(ctx, id, domains);
   await recordSchemaVersion(ctx.registry, id, versionOf(id, report.level));
   await setClientStatus(ctx.registry, id, "active", ["paused"]);
   state.step = "done";

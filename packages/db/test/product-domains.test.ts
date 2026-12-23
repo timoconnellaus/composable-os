@@ -138,6 +138,25 @@ describe("a hostname under a product's domain", () => {
     }
   });
 
+  it("is written beside another client's without either waiting for ever for the other", async () => {
+    await setProductDomain(registry, "gym", GYMS);
+    // One session writes a client, stops, then writes its hostname; the other writes a hostname
+    // in between. Each needs the version's row and the product domains' lock.
+    const added = registry.batch([
+      insertClient(registry, { id: "gym-c" }),
+      registry.prepare("SELECT pg_sleep(0.5)"),
+      insertHostname(registry, `gym-c.${GYMS}`, "gym-c", "staff"),
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const beside = insertHostname(registry, `gym-b.${GYMS}`, "gym-b", "staff").run();
+    const results = await Promise.allSettled([added, beside]);
+    expect(results.map((r) => r.status)).toEqual(["fulfilled", "fulfilled"]);
+  });
+
+  it("is not another client's id: no client is called `<id>-desk`", async () => {
+    await expect(insertClient(registry, { id: "gym-a-desk" }).run()).rejects.toThrow(/desk name/);
+  });
+
   it("is not served when such a row is there all the same", async () => {
     const at = "2026-12-23T00:00:00.000Z";
     const rows: RegistryRows = {
