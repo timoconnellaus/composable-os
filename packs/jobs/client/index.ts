@@ -40,6 +40,7 @@ import type {
   markOnSite,
   markOnTheWay,
   moveMyVisit,
+  moveTimes,
   moveVisit,
   myJob,
   myVisits,
@@ -137,6 +138,7 @@ export type JobsOperations = {
   "x.jobs.crewDays": { kind: "query" } & Io<typeof crewDays>;
   "x.jobs.visitsToArrange": { kind: "query" } & Io<typeof visitsToArrange>;
   "x.jobs.moveVisit": { kind: "mutation" } & Io<typeof moveVisit>;
+  "x.jobs.moveTimes": { kind: "query" } & Io<typeof moveTimes>;
   "x.jobs.moveMyVisit": { kind: "mutation" } & Io<typeof moveMyVisit>;
   "x.jobs.cancelVisit": { kind: "mutation" } & Io<typeof cancelVisit>;
   "x.jobs.assignCrew": { kind: "mutation" } & Io<typeof assignCrew>;
@@ -768,6 +770,7 @@ export const JOBS_HOOKS_CALL = {
   useCrews: ["record.list"],
   useCrewMembers: ["record.list"],
   useMoveVisit: ["x.jobs.moveVisit"],
+  useMoveTimes: ["x.jobs.moveTimes"],
   useMoveMyVisit: ["x.jobs.moveMyVisit"],
   useCancelVisit: ["x.jobs.cancelVisit"],
   useAssignCrew: ["x.jobs.assignCrew"],
@@ -927,6 +930,20 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
       return useQuery({
         ...api.query("x.jobs.crewDays", { crewTeamIds, starts, zone }),
         enabled: enabled && crewTeamIds.length > 0 && starts.length > 0,
+      });
+    },
+    /**
+     * The times a visit can move to on a day, for its whole crew; with `check`, what a time of
+     * the caller's own goes against. Asked only once there is a visit and a day.
+     */
+    useMoveTimes(visitId: string | null, date: string, check?: string | null) {
+      return useQuery({
+        ...api.query("x.jobs.moveTimes", {
+          visitId: visitId ?? "",
+          date,
+          ...(check ? { check } : {}),
+        }),
+        enabled: Boolean(visitId && date),
       });
     },
     /** Move a visit and its crew to another time. */

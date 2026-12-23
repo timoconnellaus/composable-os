@@ -202,6 +202,37 @@ describe("the times a visit can move to", () => {
     expect(answer.next).toBeNull();
   });
 
+  it("judges a time of the office's own: who would be in two places, and who is away", async () => {
+    interface Judged {
+      client: { as: string; name: string | null } | null;
+      title: string | null;
+      checked?: {
+        clash: { staff: string[]; suburb: string | null; visitId: string | null }[];
+        near: { staff: string[] }[];
+        working: boolean;
+        notWorking?: { staffId: string; reason: string }[];
+      };
+    }
+    const judge = (date: string, time: string) =>
+      run<Judged>("x.jobs.moveTimes", { visitId, date, check: at(date, time) }, admin);
+    // 9:30 to 11:00 runs into Sam's 9:00 to 10:00 visit.
+    const clash = await judge(DAY1, "09:30");
+    expect(clash.checked?.clash).toHaveLength(1);
+    expect(clash.checked?.clash[0]).toMatchObject({ staff: [sam.id], suburb: "Tarrow Bend" });
+    expect(clash.checked?.clash[0]?.visitId).toBeTruthy();
+    // Who is rung about the move is the job's customer.
+    expect(clash.client).toMatchObject({ as: "customer" });
+    expect(clash.title).toBeTruthy();
+    // 7:30 to 9:00 ends as that visit starts: no clash, inside the travel gap.
+    const near = await judge(DAY1, "07:30");
+    expect(near.checked).toMatchObject({ clash: [], working: true });
+    expect(near.checked?.near.map((n) => n.staff)).toEqual([[sam.id]]);
+    // Dale is away the next day, told to someone who rosters.
+    const away = await judge(DAY2, "10:00");
+    expect(away.checked).toMatchObject({ clash: [], near: [], working: false });
+    expect(away.checked?.notWorking).toEqual([{ staffId: dale.id, reason: "away" }]);
+  });
+
   it("a tradie on the visit is offered the same times, and is never told who is away", async () => {
     expect(starts(await times(DAY1, sam))).toEqual(starts(await times(DAY1, admin)));
     const none = await times(DAY2, sam);
@@ -289,13 +320,21 @@ describe("the times a visit can move to", () => {
   });
   it("a moved visit keeps who moved it and from when; a tradie cannot move one", async () => {
     // The visit was last left at 11:00 by the office.
-    await run("x.jobs.moveVisit", { visitId, starts: at(DAY1, "13:00") }, admin);
+    await run(
+      "x.jobs.moveVisit",
+      { visitId, starts: at(DAY1, "13:00"), reason: "The tenant is out" },
+      admin,
+    );
     const visit = await run<{ values: Record<string, unknown> }>(
       "record.get",
       { object: "jobs.visit", id: visitId },
       admin,
     );
-    expect(visit.values).toMatchObject({ movedVia: "office", movedBy: admin.id });
+    expect(visit.values).toMatchObject({
+      movedVia: "office",
+      movedBy: admin.id,
+      movedReason: "The tenant is out",
+    });
     expect(new Date(String(visit.values.movedFromStarts)).toISOString()).toBe(at(DAY1, "11:00"));
     expect(new Date(String(visit.values.movedAt)).getTime()).toBeGreaterThan(Date.now() - 60_000);
     // Moving is the office's: the crew's role holds no permission for it.

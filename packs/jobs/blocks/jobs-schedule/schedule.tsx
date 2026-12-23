@@ -37,6 +37,7 @@ type Jobs = Pick<
   | "useJobSummary"
   | "useBookVisit"
   | "useMoveVisit"
+  | "useMoveTimes"
   | "useCancelVisit"
   | "useAssignCrew"
   | "useRemoveCrew"
