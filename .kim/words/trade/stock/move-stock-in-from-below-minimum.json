@@ -15,6 +15,17 @@
       "hash": "c4c6784185b651348e7208793c02b84d5bbf07fa216f7b44c756c5bc167c2640",
       "at": "2026-12-23T20:52:18.251Z",
       "note": "Read every state again. Changed 'Move stock to Warehouse' and 'Warehouse will have 4' to 'the Warehouse', as the notice already says it."
+    },
+    {
+      "hash": "c6973759fdfb65e55d6931f9936cb1672ea53295efe7e673502323b89d9f8f14",
+      "at": "2026-12-23T20:57:50.862Z",
+      "note": "Read every state again after the review. A place now says '2 on the way in' or '2 asked to go out' in place of '2 asked' on both, so in and out can be told apart; added 'Van 1 has 1 to give. Move 1 or fewer.' and 'Tick Move anyway, or choose another place'; one person is named as the sender of a van with two people, as the Transfers drawings do."
+    },
+    {
+      "hash": "cdbeb046cf1c7efd63589dfb35c12c06ecc26a7be3aae59ac8467374500a0696",
+      "at": "2026-12-23T20:59:49.178Z",
+      "note": "The message now clears when Move anyway is ticked; no words changed.",
+      "unchanged": true
     }
   ]
 }

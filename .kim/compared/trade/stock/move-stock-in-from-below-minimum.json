@@ -13,254 +13,263 @@
       "hash": "c4c6784185b651348e7208793c02b84d5bbf07fa216f7b44c756c5bc167c2640",
       "at": "2026-12-23T20:52:19.048Z",
       "unchanged": "Only 'the' added before Warehouse in three lines; nothing an answer rests on changed."
+    },
+    {
+      "hash": "c6973759fdfb65e55d6931f9936cb1672ea53295efe7e673502323b89d9f8f14",
+      "at": "2026-12-23T20:57:52.216Z"
+    },
+    {
+      "hash": "cdbeb046cf1c7efd63589dfb35c12c06ecc26a7be3aae59ac8467374500a0696",
+      "at": "2026-12-23T20:59:50.329Z",
+      "unchanged": "A message clears when the tick is made; nothing an answer rests on changed."
     }
   ],
   "answers": {
     "rule-1": {
       "is": "met",
-      "how": "Both corrections of 24 Dec went on the list before this was drawn (pull request 1122), and this drawing is compared with the whole list here.",
+      "how": "Both corrections of 24 Dec went on the list before this was drawn, and this drawing is compared with the whole list here. They reach main with pull request 1122.",
       "of": "25d659737f96",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "rule-2": {
       "is": "met",
-      "how": "Starts on the Below minimum list before anything is asked, goes through the panel to the list afterwards with its notice and Undo, then the Transfers page with the new transfer. Shows what it does to the place stock is taken from (its own minimum), who sends and who receives, the case where no place can spare any, and Move anyway as the override. Minimums are set on the part, reached by the Open part link in the panel.",
+      "how": "Starts on the Below minimum list before anything is asked, goes through the panel to the list afterwards with its notice and Undo, then the Transfers page with the new transfer. Shows what it does to the place stock is taken from (its own minimum), who sends and who receives, the case where no place can spare any, and Move anyway as the override. Minimums are set on the part, drawn in a-part-open-beside-the-table; the Open part link in this panel is drawn but not wired to that drawing.",
       "of": "0bced9316f0f",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "rule-3": {
       "is": "met",
       "how": "It asks for an ordinary transfer, the same Request, Send, Receive the Transfers drawings already have, so there is one way to move stock. Suggesting the place with the most to spare and the number that reaches the minimum is the usual replenishment default in stock tools; both can be changed. I did not look the other products up again today.",
       "of": "1d5f209c7fe5",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "rule-4": {
       "is": "met",
       "how": "Move stock in sits in the cell that is short, one press from the list, and the panel opens beside the list. On a phone it is a button on the part's card. No words explain the layout.",
       "of": "3c9c981589bd",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-17-one-row-per-class-time": {
       "is": "not for this",
       "how": "Nothing on the stock list repeats over days; a part is one row with a column for each place.",
       "of": "78414dd992ee",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-18-side-panel-leaves-the-calendar": {
       "is": "met",
-      "how": "The Move stock panel opens beside the table, which keeps every column and stays readable, as the agreed part panel on Stock does.",
+      "how": "On a computer the Move stock panel opens beside the table, which keeps every column in view. On a phone there is no room beside it, so the panel opens over the list as a sheet, as every sheet does on a phone.",
       "of": "167c82cd77df",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-18-add-a-class-in-its-stream": {
       "is": "met",
       "how": "The transfer is asked for from inside the row and place that is short, without going to Transfers first.",
       "of": "27f8bd779c14",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-18-warn-before-a-duplicate": {
       "is": "met",
-      "how": "Once a transfer is asked for, the cell shows how many are asked and Move stock in goes away when that covers the shortage, so a second transfer for the same shortage isn't made by accident.",
+      "how": "Once a transfer is asked for, the cell and the panel say how many are on the way in, and Move stock in goes away when that covers the shortage, so a second transfer for the same shortage isn't made by accident.",
       "of": "4ad879a348df",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-18-sessions-follow-the-class-days": {
       "is": "not for this",
       "how": "Stock has no sessions or class days.",
       "of": "1f096dcb0642",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-18-new-block-is-not-a-library-block": {
       "is": "not for this",
       "how": "Nothing here is saved to a library; a transfer is a one-off movement.",
       "of": "22fb8c94a8ef",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-18-add-a-session-like-a-block": {
       "is": "met",
-      "how": "Asking for a transfer from this list uses the same words, notice and Undo as asking for one from a part's panel in the agreed Stock drawing.",
+      "how": "Asking for a transfer from this list ends in the same notice and Undo as asking for one from a part's panel in the agreed Stock drawing. The button reads Ask for transfer, the New transfer form's words, where the part's panel names the number and places on its button.",
       "of": "e12d3650dcbe",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-18-no-hover": {
       "is": "met",
       "how": "Move stock in is a visible button in every short cell and on every phone card; nothing appears on hover.",
       "of": "356a9bb534a3",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-18-add-several-without-reopening": {
       "is": "met",
       "how": "After one transfer is asked for the list stays where it was, so the next short part is one press away.",
       "of": "1de1e920f5df",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-18-command-palette-not-a-sheet": {
       "is": "not for this",
       "how": "Nothing is picked from a library here; the places to take from are at most a handful, listed in the panel.",
       "of": "d27eb49c67eb",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-18-add-with-undo": {
       "is": "met",
       "how": "Ask for transfer acts at once and the notice offers Undo. Only leaving another place below its minimum asks first, with the Move anyway tick.",
       "of": "45394431fe11",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-18-queue-the-next-program": {
       "is": "not for this",
       "how": "A transfer has no end date to queue something after.",
       "of": "7195492e2c4c",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-20-same-session-every-day": {
       "is": "not for this",
       "how": "No sessions on a stock list.",
       "of": "85cbd67812e8",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-20-blocks-from-another-programs-session": {
       "is": "not for this",
       "how": "No programs or blocks in stock.",
       "of": "fd404cdec67f",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-20-this-programs-days-first": {
       "is": "met",
       "how": "Take from lists the places with the most to spare first, and the one suggested is chosen to start with.",
       "of": "25c0f9986d63",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-22-boards-are-each-gyms-own": {
       "is": "met",
       "how": "Places, people and minimums are each business's own data; nothing in the drawing assumes one warehouse and three vans beyond the made-up sample.",
       "of": "bf9b3131dfe9",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-22-all-trades-all-pricing": {
       "is": "met",
-      "how": "Parts, places and minimums work for any trade that carries stock; the sample is a plumber, the first customer is an electrician, and nothing differs.",
+      "how": "Parts, places and minimums work for any trade that carries stock; the sample is a plumber and nothing in the drawing is particular to plumbing.",
       "of": "31cbed043cb6",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-22-board-steps-carry-automations": {
       "is": "not for this",
       "how": "No board is on this screen.",
       "of": "6fd7a9b03872",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-22-one-shared-chat": {
       "is": "not for this",
       "how": "Nobody is texted from this screen; the sender sees the transfer in Transfers.",
       "of": "c64c23f39357",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-22-first-and-last-name": {
       "is": "not for this",
       "how": "No name is typed here; people are shown, not entered.",
       "of": "e5f670e6523a",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-22-sessions-can-be-named": {
       "is": "not for this",
       "how": "A transfer is named by its places and parts, as in the Transfers drawings.",
       "of": "e2eea605911f",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-22-rename-by-double-click": {
       "is": "not for this",
       "how": "Nothing on this screen has a name to change.",
       "of": "af3b99fc72ce",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-22-start-relative-to-a-date": {
       "is": "not for this",
       "how": "A transfer is asked for now; it has no start date.",
       "of": "843fe5dd1e0c",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-22-a-page-that-sells-is-rich": {
       "is": "not for this",
       "how": "An office screen, not a page that sells.",
       "of": "4e377e056765",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-22-quiet-card-stands-out": {
       "is": "met",
       "how": "A short place stays in its row and is marked orange where it is; after a transfer is asked for it stays in the list, marked with how many are asked, until the stock arrives.",
       "of": "a084a0aa6782",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-22-deposit-on-each-quote": {
       "is": "met",
       "how": "The suggested place and number are defaults that can be changed on each transfer.",
       "of": "116bf13beb22",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-22-recordings-start-empty": {
       "is": "departs",
       "how": "The panel opens with the suggestion already filled in, because the owner asked for it to suggest where from and how many. The recordings show the suggestion being changed, and one shows a panel that opens with no place chosen.",
       "of": "9b271fc64e68",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-22-hours-limit-is-a-warning": {
       "is": "met",
       "how": "Taking a place below its own minimum is a warning the office can go past for that transfer, not a refusal.",
       "of": "504832bddea9",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-22-mark-only-optional-fields": {
       "is": "met",
       "how": "No field is marked. Ask for transfer always works and says what is missing: Choose where to take it from, or Tick Move anyway, or move fewer.",
       "of": "079419f85eb5",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-22-hours-warning-orange-with-a-reason": {
       "is": "met",
-      "how": "The warning that can be overridden is the shared orange box and gives its reason: this leaves Van 1 with 1, below its minimum of 2. The minimum is set on the part, opened from the panel.",
+      "how": "The warning that can be overridden is the shared orange box and gives its reason: this leaves Van 1 with 1, below its minimum of 2. Where the minimum is set (the part's own panel) is drawn in a-part-open-beside-the-table, not here; the panel's Open part link stands for it.",
       "of": "5928566ae79d",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-22-crm-boards-in-the-first-version": {
       "is": "not for this",
       "how": "This screen is the stock list and its transfer panel; it has no customers, cards or boards, which is what the CRM correction is about.",
       "of": "567947db87c5",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-22-consent-the-usual-way": {
       "is": "not for this",
       "how": "No consent is asked on a stock screen.",
       "of": "bf4d59689b3b",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-22-consent-yes-or-no": {
       "is": "not for this",
       "how": "The stock list asks nobody whether they want marketing, so there is no Yes and No question to draw.",
       "of": "4fad2f6a7125",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-23-move-a-visit-to-times-that-work": {
       "is": "met",
       "how": "The same shape as moving a visit: only what works is suggested (a place that can spare it), and going past that is a separate tick, Move anyway.",
       "of": "f32f08a50271",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-23-directions-from-the-map-icon": {
       "is": "not for this",
       "how": "No address or directions on this screen.",
       "of": "af8b1fa055fb",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-24-a-list-that-shows-a-shortage": {
       "is": "met",
       "how": "This drawing is that correction: Move stock in on each short place, using the Transfers that are already drawn. Reordering is left out, as the owner said.",
       "of": "dfc1e51c77ba",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     },
     "2026-12-24-an-opened-photo-has-a-download": {
       "is": "not for this",
       "how": "No photos on the stock list.",
       "of": "e8868d513688",
-      "at": "2026-12-23T20:47:58.489Z"
+      "at": "2026-12-23T20:57:52.216Z"
     }
   }
 }

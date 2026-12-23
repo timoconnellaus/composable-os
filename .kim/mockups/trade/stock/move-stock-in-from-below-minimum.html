@@ -98,7 +98,7 @@ td.num,th.num{text-align:right}
 const PLACES = [
   { id:"w", name:"Warehouse", the:"the Warehouse", who:"Pat Marsh" },
   { id:"v1", name:"Van 1", the:"Van 1", who:"Sam Okafor" },
-  { id:"v2", name:"Van 2", the:"Van 2", who:"Dale Nguyen and Liam Kelly" },
+  { id:"v2", name:"Van 2", the:"Van 2", who:"Dale Nguyen and Liam Kelly", sender:"Dale Nguyen" },
   { id:"v3", name:"Van 3", the:"Van 3", who:"Priya Shah" },
 ];
 const P = id => PLACES.find(p => p.id === id);
@@ -112,30 +112,34 @@ const PARTS = [
 ];
 // Transfers asked for and not received yet. The first was there before this screen opened.
 const ASKED = [{ part:"Basin mixer, chrome", from:"v2", to:"v3", n:1, by:"Priya Shah", at:"today 7:50 am", old:true }];
-const S = { view:"stock", open:null, from:null, n:1, anyway:false, msg:"", done:null };
+const S = { view:"stock", open:null, from:null, n:1, typed:false, anyway:false, msg:"", done:null };
+const sender = p => p.sender || p.who;
 
 const count = n => (n === 0 ? "None" : String(n));
 const askedIn = (part, place) => ASKED.filter(a => a.id === part.id && a.to === place).reduce((t, a) => t + a.n, 0);
 const askedOut = (part, place) => ASKED.filter(a => a.id === part.id && a.from === place).reduce((t, a) => t + a.n, 0);
 // How many a place is short, counting what is already on its way.
-const needs = (part, place) => Math.max(0, part.min[place] - part.on[place] - askedIn(part, place));
+const will = (part, place) => part.on[place] + askedIn(part, place) - askedOut(part, place);
+const needs = (part, place) => Math.max(0, part.min[place] - will(part, place));
 // How many a place can give without going below its own minimum.
 const has = (part, place) => part.on[place] - askedOut(part, place);
 const spare = (part, place) => Math.max(0, has(part, place) - part.min[place]);
 const sources = (part, to) => PLACES.filter(p => p.id !== to && has(part, p.id) > 0).sort((a, b) => spare(part, b.id) - spare(part, a.id));
-const shortPlaces = part => PLACES.filter(p => part.on[p.id] < part.min[p.id]);
+const isShort = (part, place) => part.on[place] < part.min[place] || will(part, place) < part.min[place];
+const shortPlaces = part => PLACES.filter(p => isShort(part, p.id));
+const askedWords = (part, place) => { const i = askedIn(part, place), o = askedOut(part, place); return [i ? `${i} on the way in` : "", o ? `${o} asked to go out` : ""].filter(Boolean).join(" · "); };
 const below = () => PARTS.filter(part => shortPlaces(part).length);
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
 function cell(part, p){
   const on = part.on[p.id], inn = askedIn(part, p.id), out = askedOut(part, p.id);
-  const isShort = on < part.min[p.id];
+  const short = isShort(part, p.id);
   const open = S.open && S.open.part === part.id && S.open.to === p.id;
-  let h = isShort ? `<span class="short">${count(on)}<small>minimum ${part.min[p.id]}</small></span>` : `${count(on)}`;
-  if (inn) h += `<span class="asked">${inn} asked</span>`;
-  if (out) h += `<span class="asked">${out} asked</span>`;
-  if (isShort && needs(part, p.id) > 0) h += `<button class="movein ${open ? "on" : ""}" data-a="open" data-part="${part.id}" data-to="${p.id}" data-name="move stock in: ${part.name}, ${p.name}">Move stock in</button>`;
+  let h = short ? `<span class="short">${count(on)}<small>minimum ${part.min[p.id]}</small></span>` : `${count(on)}`;
+  if (inn) h += `<span class="asked">${inn} on the way in</span>`;
+  if (out) h += `<span class="asked">${out} asked to go out</span>`;
+  if (short && needs(part, p.id) > 0) h += `<button class="movein ${open ? "on" : ""}" data-a="open" data-part="${part.id}" data-to="${p.id}" data-name="move stock in: ${part.name}, ${p.name}">Move stock in</button>`;
   return h;
 }
 
@@ -147,7 +151,7 @@ function stockView(){
     <table data-name="parts below minimum"><thead><tr><th>Part</th><th>Unit</th>${PLACES.map(p => `<th class="num">${p.name}</th>`).join("")}<th class="num">All places</th></tr></thead>
       <tbody>${rows.map(part => `<tr><td class="part">${esc(part.name)}</td><td>${part.unit}</td>${PLACES.map(p => `<td class="num">${cell(part, p)}</td>`).join("")}<td class="num">${PLACES.reduce((t, p) => t + part.on[p.id], 0)}</td></tr>`).join("")}</tbody></table>
     <div class="cards" data-name="parts below minimum, phone">${rows.map(part => `<div class="pcard"><div class="part">${esc(part.name)}</div>
-      ${shortPlaces(part).map(p => { const inn = askedIn(part, p.id); return `<div class="line"><span><span class="short">${p.name}: ${count(part.on[p.id]).toLowerCase()}, minimum ${part.min[p.id]}</span>${inn ? `<span class="asked">${inn} asked</span>` : ""}</span>${needs(part, p.id) > 0 ? `<button class="movein" data-a="open" data-part="${part.id}" data-to="${p.id}" data-name="move stock in, phone: ${part.name}, ${p.name}">Move stock in</button>` : ""}</div>`; }).join("")}
+      ${shortPlaces(part).map(p => { const w = askedWords(part, p.id); return `<div class="line"><span><span class="short">${p.name}: ${count(part.on[p.id]).toLowerCase()}, minimum ${part.min[p.id]}</span>${w ? `<span class="asked">${w}</span>` : ""}</span>${needs(part, p.id) > 0 ? `<button class="movein" data-a="open" data-part="${part.id}" data-to="${p.id}" data-name="move stock in, phone: ${part.name}, ${p.name}">Move stock in</button>` : ""}</div>`; }).join("")}
       <div class="muted">${PLACES.map(p => `${p.name}: ${count(part.on[p.id]).toLowerCase()}`).join(" · ")}</div></div>`).join("")}</div>
   </div>`;
 }
@@ -156,21 +160,23 @@ function panel(){
   const part = PARTS.find(x => x.id === S.open.part), to = P(S.open.to);
   const need = needs(part, to.id), from = S.from ? P(S.from) : null, list = sources(part, to.id);
   const canSpare = list.some(p => spare(part, p.id) > 0);
-  const left = from ? has(part, from.id) - S.n : 0;
-  const breaks = from && left < part.min[from.id];
-  const after = part.on[to.id] + askedIn(part, to.id) + S.n;
+  const got = from ? has(part, from.id) : 0, tooMany = from && S.n > got;
+  const left = Math.max(0, got - S.n);
+  const breaks = from && !tooMany && left < part.min[from.id];
+  const after = will(part, to.id) + S.n, toAsked = askedWords(part, to.id);
   return `<aside class="panel" data-name="move stock panel"><div class="pbody">
-    <div class="top"><div><h1 class="h1" style="font-size:20px;line-height:26px">Move stock to ${to.the}</h1><div class="muted">${esc(part.name)} · ${cap(to.the)} has ${count(part.on[to.id]).toLowerCase()}, minimum ${part.min[to.id]}</div></div><button class="x" data-a="close" data-name="close">Close</button></div>
+    <div class="top"><div><h1 class="h1" style="font-size:20px;line-height:26px">Move stock to ${to.the}</h1><div class="muted">${esc(part.name)} · ${cap(to.the)} has ${count(part.on[to.id]).toLowerCase()}, minimum ${part.min[to.id]}${toAsked ? ` · ${toAsked}` : ""}</div></div><button class="x" data-a="close" data-name="close">Close</button></div>
     ${list.length === 0 ? `<div class="warn" data-name="no other place has any">No other place has any.</div>` : `
     <div class="sec"><h2 class="h2">Take from</h2>
       ${canSpare ? "" : `<div class="warn" data-name="nowhere can spare any">Every other place is at or below its own minimum.</div>`}
-      <div class="sec" role="radiogroup" aria-label="Take from" data-name="take from">${list.map(p => { const sp = spare(part, p.id); return `<button class="opt ${S.from === p.id ? "on" : ""}" role="radio" aria-checked="${S.from === p.id}" data-a="from" data-from="${p.id}" data-name="take from ${p.name}"><span class="row"><span>${p.name}</span><span>${has(part, p.id)} on hand</span></span><span class="sub ${sp ? "" : "low"}">${sp ? `Can spare ${sp} · minimum ${part.min[p.id]}` : has(part, p.id) < part.min[p.id] ? `Below its minimum of ${part.min[p.id]}` : `At its minimum of ${part.min[p.id]}`}</span></button>`; }).join("")}</div></div>
+      <div class="sec" role="radiogroup" aria-label="Take from" data-name="take from">${list.map(p => { const sp = spare(part, p.id); return `<button class="opt ${S.from === p.id ? "on" : ""}" role="radio" aria-checked="${S.from === p.id}" data-a="from" data-from="${p.id}" data-name="take from ${p.name}"><span class="row"><span>${p.name}</span><span>${part.on[p.id]} on hand${askedOut(part, p.id) ? ` · ${askedOut(part, p.id)} asked to go out` : ""}</span></span><span class="sub ${sp ? "" : "low"}">${sp ? `Can spare ${sp} · minimum ${part.min[p.id]}` : has(part, p.id) < part.min[p.id] ? `Below its minimum of ${part.min[p.id]}` : `At its minimum of ${part.min[p.id]}`}</span></button>`; }).join("")}</div></div>
     <div class="field"><label for="n">How many</label><div class="step"><button data-a="less" aria-label="One fewer" data-name="one fewer">−</button><input id="n" inputmode="numeric" value="${S.n}" data-name="how many field"><button data-a="more" aria-label="One more" data-name="one more">+</button></div>
       <div class="muted" style="margin-top:8px" data-name="what that leaves">${after >= part.min[to.id] ? `${cap(to.the)} will have ${after}.` : `${cap(to.the)} will have ${after}, still ${part.min[to.id] - after} below its minimum.`}</div></div>
+    ${tooMany ? `<div class="msg" role="alert" data-name="more than the place has">${cap(from.the)} has ${got} to give. Move ${got} or fewer.</div>` : ""}
     ${breaks ? `<div class="warn" role="alert" data-name="leaves the other place short">This leaves ${from.the} with ${count(left).toLowerCase()}, below its minimum of ${part.min[from.id]}.</div>
       <label class="check"><input type="checkbox" id="anyway" ${S.anyway ? "checked" : ""} data-name="move anyway"> Move anyway</label>` : ""}
     ${S.msg ? `<div class="msg" role="alert">${S.msg}</div>` : ""}
-    ${from ? `<div class="sec"><h2 class="h2">Who does it</h2><div class="card"><div class="cline"><b>${from.who}</b><span>Sends it from ${from.the}</span></div><div class="cline"><b>${to.who}</b><span>${to.who.includes(" and ") ? "Receive" : "Receives"} it in ${to.the}</span></div></div></div>` : ""}`}
+    ${from ? `<div class="sec"><h2 class="h2">Who does it</h2><div class="card"><div class="cline"><b>${sender(from)}</b><span>Sends it from ${from.the}</span></div><div class="cline"><b>${to.who}</b><span>${to.who.includes(" and ") ? "Receive" : "Receives"} it in ${to.the}</span></div></div></div>` : ""}`}
     <button class="link" data-name="open the part">Open ${esc(part.name)}</button>
   </div>
   <div class="foot"><button class="btn quiet" data-a="close" data-name="cancel">Cancel</button>${list.length ? `<button class="btn" data-a="ask" data-name="ask for transfer button">Ask for transfer</button>` : ""}</div></aside>`;
@@ -180,7 +186,7 @@ function transfersView(){
   const open = ASKED;
   return `<div class="list"><h1 class="h1">Transfers</h1>
     <h2 class="h2">Transfers not received yet · ${open.length}</h2>
-    ${open.map(a => `<div class="tcard" data-name="transfer ${P(a.from).name} to ${P(a.to).name}"><div><b>${P(a.from).name} to ${P(a.to).name}</b>${a.n} ${esc(a.part)}</div><div class="r muted">Asked for by ${a.by}, ${a.at}<br>${P(a.from).who} to send</div></div>`).join("")}
+    ${open.map(a => `<div class="tcard" data-name="transfer ${P(a.from).name} to ${P(a.to).name}"><div><b>${P(a.from).name} to ${P(a.to).name}</b>${a.n} ${esc(a.part)}</div><div class="r muted">Asked for by ${a.by}, ${a.at}<br>${sender(P(a.from))} to send</div></div>`).join("")}
   </div>`;
 }
 
@@ -194,7 +200,7 @@ function render(){
       <button class="nav" disabled>Stocktakes</button><button class="nav" disabled>Stock settings</button></nav>
     <div class="phonebar"><button class="chip ${S.view === "stock" ? "on" : ""}" data-a="view" data-view="stock" data-name="stock tab, phone">Stock</button><button class="chip ${S.view === "transfers" ? "on" : ""}" data-a="view" data-view="transfers" data-name="transfers tab, phone">Transfers · ${openN}</button></div>
     <div class="main">${S.view === "stock" ? stockView() : transfersView()}${S.view === "stock" && S.open ? panel() : ""}</div>
-    ${S.done ? `<div class="done" role="status" data-name="notice"><div><b>Transfer asked for: ${S.done.n} ${esc(S.done.part)} from ${P(S.done.from).the} to ${P(S.done.to).the}</b><span>${P(S.done.from).who} to send</span></div><button data-a="undo" data-name="undo">Undo</button></div>` : ""}`;
+    ${S.done ? `<div class="done" role="status" data-name="notice"><div><b>Transfer asked for: ${S.done.n} ${esc(S.done.part)} from ${P(S.done.from).the} to ${P(S.done.to).the}</b><span>${sender(P(S.done.from))} to send</span></div><button data-a="undo" data-name="undo">Undo</button></div>` : ""}`;
 }
 
 function suggest(part, to){
@@ -202,25 +208,30 @@ function suggest(part, to){
   if (!best || spare(part, best.id) === 0) return { from:null, n:Math.max(1, needs(part, to)) };
   return { from:best.id, n:Math.max(1, Math.min(needs(part, to), spare(part, best.id))) };
 }
-const keep = () => { const el = document.getElementById("n"); if (el) { const v = parseInt(el.value, 10); S.n = Number.isFinite(v) && v > 0 ? v : 1; } const a = document.getElementById("anyway"); S.anyway = !!(a && a.checked); };
+const keep = () => { const el = document.getElementById("n"); if (el) { const v = parseInt(el.value, 10), n = Number.isFinite(v) && v > 0 ? v : 1; if (n !== S.n) { S.typed = true; S.n = n; S.anyway = false; return; } } const a = document.getElementById("anyway"), on = !!(a && a.checked); if (on !== S.anyway) S.msg = ""; S.anyway = on; };
 const A = {
   view(el){ S.view = el.dataset.view; S.open = null; },
-  open(el){ const part = PARTS.find(x => x.id === el.dataset.part); S.open = { part:part.id, to:el.dataset.to }; Object.assign(S, suggest(part, el.dataset.to), { anyway:false, msg:"" }); },
+  open(el){ const part = PARTS.find(x => x.id === el.dataset.part); S.open = { part:part.id, to:el.dataset.to }; Object.assign(S, suggest(part, el.dataset.to), { typed:false, anyway:false, msg:"" }); },
   close(){ S.open = null; S.msg = ""; },
-  from(el){ S.from = el.dataset.from; S.anyway = false; S.msg = ""; },
-  less(){ S.n = Math.max(1, S.n - 1); S.anyway = false; S.msg = ""; },
-  more(){ S.n += 1; S.anyway = false; S.msg = ""; },
+  // Another place: the number follows what that place can spare, unless the office set its own.
+  from(el){ const part = PARTS.find(x => x.id === S.open.part); S.from = el.dataset.from; S.anyway = false; S.msg = "";
+    if (!S.typed) S.n = Math.max(1, Math.min(needs(part, S.open.to), spare(part, S.from) || 1)); },
+  less(){ S.n = Math.max(1, S.n - 1); S.typed = true; S.anyway = false; S.msg = ""; },
+  more(){ const part = PARTS.find(x => x.id === S.open.part); const top = S.from ? has(part, S.from) : Infinity; S.n = Math.min(top, S.n + 1); S.typed = true; S.anyway = false; S.msg = ""; },
   undo(){ const i = ASKED.indexOf(S.done); if (i >= 0) ASKED.splice(i, 1); S.done = null; },
   ask(){ const part = PARTS.find(x => x.id === S.open.part); S.msg = "";
     if (!S.from) { S.msg = "Choose where to take it from"; return; }
     const got = has(part, S.from);
-    if (S.n > got) { S.msg = `${cap(P(S.from).the)} has ${got}. Move ${got} or fewer`; return; }
-    if (got - S.n < part.min[S.from] && !S.anyway) { S.msg = "Tick Move anyway, or move fewer"; return; }
+    if (S.n > got) return;
+    if (got - S.n < part.min[S.from] && !S.anyway) { S.msg = S.n > 1 ? "Tick Move anyway, or move fewer" : "Tick Move anyway, or choose another place"; return; }
     const a = { id:part.id, part:part.name, from:S.from, to:S.open.to, n:S.n, by:"Jo Marsh", at:"today 9:14 am" };
     ASKED.push(a); S.done = a; S.open = null; },
 };
-document.getElementById("app").addEventListener("click", e => { const el = e.target.closest("[data-a]"); if (!el) return; keep(); A[el.dataset.a](el); render(); });
-document.getElementById("app").addEventListener("change", e => { if (e.target.id === "n" || e.target.id === "anyway") { const was = S.n; keep(); if (e.target.id === "n" && S.n !== was) S.anyway = false; S.msg = ""; render(); } });
+let pressing = false;
+document.addEventListener("pointerdown", () => { pressing = true; });
+document.addEventListener("click", e => { pressing = false; const el = e.target.closest && e.target.closest("[data-a]"); keep(); if (el) A[el.dataset.a](el); render(); });
+// Typed then left by the keyboard: drawn again at once. Left by a press: the press draws it, so the press is not lost.
+document.getElementById("app").addEventListener("change", e => { if (e.target.id !== "n" && e.target.id !== "anyway") return; if (pressing && e.target.id === "n") return; const was = S.n; keep(); if (S.n !== was) S.anyway = false; S.msg = ""; render(); });
 render();
 </script>
 </body>
