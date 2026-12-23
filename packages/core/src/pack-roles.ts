@@ -284,6 +284,17 @@ function mineOf(
               }
             : {}),
           ...(spec.within ? { within: Object.freeze({ ...spec.within }) } : {}),
+          // The tools that may move a reached record's time (ADR 1840).
+          ...(spec.retime
+            ? {
+                retime: Object.freeze({
+                  tools: Object.freeze([...spec.retime.tools]),
+                  by: spec.retime.by,
+                  at: spec.retime.at,
+                  aheadDays: spec.retime.aheadDays,
+                }),
+              }
+            : {}),
           ...(spec.contacts
             ? {
                 contacts: Object.freeze({

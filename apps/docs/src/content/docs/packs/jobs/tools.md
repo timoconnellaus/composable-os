@@ -362,6 +362,32 @@ Who of each crew does not work each day asked about, by their usual hours, befor
 | `crews[].days[].notWorking` | array of string | yes |   | Staff accounts not working that day |
 | `crews[].days[].nobody` | boolean | yes |   | Nobody on the crew works that day |
 
+### moveMyVisit
+
+A tradie moves a visit they are on to another time, from the phone. Only a visit still booked (not started, done, missed or cancelled), and only to a time moveTimes would offer for that day: still to come, on the quarter hour, within the working day, everyone on the visit free, inside their usual hours, nobody away, and the travel gap clear (move_not_offered otherwise; move_not_checked when the host will not answer). There is no moving anyway: that is the office's (moveVisit). The whole crew moves with it, the visit keeps its length, and it keeps who moved it and from when, for the office. A person's own act.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:crew` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `visitId` | string | yes | min length 1, max length 64 |   |
+| `starts` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `visitId` | string | yes |   |   |
+| `starts` | string or null | yes |   |   |
+| `ends` | string or null | yes |   |   |
+
 ### moveTimes
 
 The times a visit can move to on a day (the business's own date), for its whole crew: everyone free, inside their usual hours, nobody away, and the travel gap (a Jobs setting, 30 minutes to start) clear either side of a visit at another site. Answers the crew, what else they have on that day, the times that work, and, when none does, the next day within 14 that has one. When nobody on the visit has usual hours, times from 7 am to 7 pm are offered. A person who rosters is also told who is not working all day and why; nobody else learns that someone is away. For someone on the visit or someone who rosters. Reads only: moveVisit still checks on saving.

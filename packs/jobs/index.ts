@@ -72,10 +72,12 @@ import {
   jobTime,
   LINE,
   MANAGE,
+  MY_MOVE_AHEAD_DAYS,
   markDone,
   markMissed,
   markOnSite,
   markOnTheWay,
+  moveMyVisit,
   moveTimes,
   moveVisit,
   myJob,
@@ -363,7 +365,17 @@ export default defineExtension({
           ...crewReach("visit.job"),
           contacts: { fields: ["customer"], parties: ["tenant"] },
         },
-        [VISIT]: crewReach("visit"),
+        // A tradie moves a visit they are on (the owner, 2026-12-24): the one tool that may,
+        // recorded as theirs (ADR 1840).
+        [VISIT]: {
+          ...crewReach("visit"),
+          retime: {
+            tools: ["moveMyVisit"],
+            by: "movedBy",
+            at: "movedAt",
+            aheadDays: MY_MOVE_AHEAD_DAYS,
+          },
+        },
         [PLACE]: crewReach(),
       },
     },
@@ -751,7 +763,7 @@ export default defineExtension({
           description: "What the customer is told (between 8 and 10).",
         },
         crewNotes: { type: "longText", label: "Notes for the crew" },
-        // The visit's last move, written with the move (moveVisit).
+        // The visit's last move, written with the move (moveVisit, moveMyVisit).
         movedAt: { type: "datetime", label: "Last moved", readOnly: true },
         movedBy: { type: "user", label: "Moved by", readOnly: true },
         movedByName: { type: "text", label: "Moved by (name)", readOnly: true },
@@ -1642,6 +1654,7 @@ export default defineExtension({
     bookVisit,
     bookDays,
     crewDays,
+    moveMyVisit,
     moveTimes,
     moveVisit,
     cancelVisit,

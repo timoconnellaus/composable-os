@@ -3499,7 +3499,11 @@ lead to in its own query (one subquery, the account and the window bound once), 
 for a get or update or in a write's relation values (not found, as for a missing id), refuses creating the object or a naming record and any change to a field
 that decides the reach, and refuses any other operation
 ([ADR 0755](adr/0755-the-mine-reach-for-pack-roles.md): Jobs' crew on the jobs it has a crew place
-on, a week either side of the visit). A tool may name several permissions, any one of which opens it.
+on, a week either side of the visit). One change to a deciding field can be declared: a reach's
+`retime` lets a tool it names, called by the account as a person, move the window's times to a
+time ahead of now, inside the declared days, written with who moved it
+([ADR 1840](adr/1840-a-role-held-to-its-own-records-moves-a-time-through-one-tool.md): a tradie
+moving their own visit to an offered time). A tool may name several permissions, any one of which opens it.
 A pack may declare a tool permission **restricted**
 ([ADR 0625](adr/0625-restricted-pack-permissions.md)): a tool naming only restricted permissions is
 held by admins and by a grant of it, never by a member's or viewer's own role or by a pack role,
