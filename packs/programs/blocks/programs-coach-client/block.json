@@ -3,7 +3,13 @@
   "pack": "programs",
   "skin": "web",
   "operations": ["record.list"],
-  "files": ["coach-client.tsx", "LICENSE"],
+  "files": [
+    "coach-client.tsx",
+    "client-session-view.tsx",
+    "coach-client-view.tsx",
+    "log-set-view.tsx",
+    "LICENSE"
+  ],
   "dependsOn": [
     "programs-session",
     "programs-progress",

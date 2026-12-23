@@ -3,7 +3,7 @@
   "pack": "programs",
   "skin": "native",
   "operations": ["x.programs.progress", "x.programs.history", "settings.timezone"],
-  "files": ["progress-screen.tsx", "LICENSE"],
+  "files": ["progress-screen.tsx", "exercise-progress-view.tsx", "progress-view.tsx", "LICENSE"],
   "dependsOn": ["native-base"],
   "packages": {
     "@composable-os/pack-programs": "*"
