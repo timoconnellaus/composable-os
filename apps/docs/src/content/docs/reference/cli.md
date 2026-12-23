@@ -93,6 +93,11 @@ installing a product with no repository.
                                          shifts); the host checks every date for someone on two
                                          shifts at once and names it; a dry run unless --apply;
                                          staff are invited first, never made (docs/importing.md)
+  cos jobs import <folder> --host <url> [--email <you>] [--apply]
+                                         a trade business's customers, sites, open jobs and visits
+                                         already booked, from a folder of CSV files; checked whole
+                                         before sign-in; nobody is emailed, texted or invited; a
+                                         dry run unless --apply (docs/importing.md)
 ```
 
 ## Reviewing the running app (stage 105; local development and staging only)

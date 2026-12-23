@@ -140314,6 +140314,289 @@
       "pack": "jobs"
     },
     {
+      "name": "x.jobs.importJob",
+      "description": "Brings in one open job from another system, named by the key that system gives it (stage 132). A new key makes the job at the first stage of the Trades pipeline, as enquire does, for a customer or an ordering business already on file, with its site, type of work, way to price and the ordering business's order number. A key seen before changes the job only while it is still as the import left it: a job with a visit, or one that has moved on a stage, is the office's and is left (`left`); a job someone edited is a `conflict` with the fields, and nothing is written. dryRun says what would happen and writes nothing. It sends nothing to anyone. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,200}$",
+            "description": "The job's key in the other system"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "customerId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The Person the work is for"
+          },
+          "organisationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The business that ordered it"
+          },
+          "siteId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "workTypeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The type of work (a visit type)"
+          },
+          "pricing": {
+            "type": "string",
+            "enum": [
+              "callout",
+              "fixed",
+              "quote"
+            ]
+          },
+          "urgent": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 5000
+          },
+          "orderNumber": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "The ordering business's work order number; needs organisationId"
+          },
+          "dryRun": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "title"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "unchanged",
+              "left",
+              "conflict"
+            ]
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What changed, or what someone edited"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "has_visit",
+                  "moved_on",
+                  "edited",
+                  "not_imported"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "jobId",
+          "outcome",
+          "fields",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.crewDays",
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
+        "x.jobs.jobSummary",
+        "x.jobs.jobTime",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
+      ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.importVisit",
+      "description": "Brings in one visit another system had already booked for a later time, named by the key that system gives it (stage 132): booked as bookVisit books, with the people named or a crew, and refused the same way (someone in two places, a crew with nobody working that day). A key seen before is never booked twice and never changed: `unchanged` when the visit is still at that time, `left` when it has since been moved, cancelled or done here, or the other system's time is now another. The day and the time are the business's own (its time zone). dryRun says what would happen, with who of the crew does not work that day, and writes nothing. It sends nothing to anyone. An assistant's booking waits for a person. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,200}$",
+            "description": "The visit's key in the other system"
+          },
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "visitTypeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The day, in the business's time zone"
+          },
+          "start": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "description": "The start on the business's clock: 07:30"
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 1440,
+            "description": "How long; the usual length of its type of work when left out"
+          },
+          "arrivalWindow": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "crewNotes": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "crew": {
+            "default": [],
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "staffId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "lead": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "staffId"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "crewTeamId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "A crew: the people usually on it go on the visit"
+          },
+          "dryRun": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "jobId",
+          "visitTypeId",
+          "date",
+          "start"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "visitId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "created",
+              "unchanged",
+              "left"
+            ]
+          },
+          "starts": {
+            "type": "string",
+            "description": "The instant the day and time are"
+          },
+          "notWorking": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The crew's people who do not work that day"
+          }
+        },
+        "required": [
+          "visitId",
+          "outcome",
+          "starts",
+          "notWorking"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.crewDays",
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
+        "x.jobs.jobSummary",
+        "x.jobs.jobTime",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
+      ],
+      "pack": "jobs"
+    },
+    {
       "name": "x.jobs.jobPrice",
       "description": "What a job comes to so far, by the way it is priced. Call-out then by the hour: its labour and material lines, with the call-out fee and the minutes of labour it includes. Fixed price and quote first: its estimate and variation lines, with the price list's price for its type of work. Agreed is what is approved or billed, draft what is not yet approved; unpriced counts lines with no price (a material the crew recorded). Amounts are integers in minor units (cents), before tax. At most 200 lines counted. Read-only. (Extension tool from Jobs 0.1.0.)",
       "risk": "read",

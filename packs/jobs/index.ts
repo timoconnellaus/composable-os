@@ -62,6 +62,8 @@ import {
   enquire,
   exportUnbilled,
   followQuote,
+  importJob,
+  importVisit,
   JOB,
   jobPrice,
   jobQuote,
@@ -545,6 +547,14 @@ export default defineExtension({
           readOnly: true,
           description: "Set by enquire: the same enquiry sent again finds this job.",
         },
+        importWritten: {
+          type: "longText",
+          label: "Import record",
+          readOnly: true,
+          description:
+            "Set by importJob: what an import last wrote on a job it brought in from another " +
+            "system, so its next run changes the job only while it is still as it left it.",
+        },
       },
       order: [
         "title",
@@ -572,6 +582,7 @@ export default defineExtension({
         "signedOffAt",
         "invoicedAt",
         "requestKey",
+        "importWritten",
       ],
       unique: [{ fields: ["requestKey"] }],
       timelineLinks: ["organisation"],
@@ -780,12 +791,12 @@ export default defineExtension({
             tools: ["markMissed"],
             final: true,
           },
-          // bookVisit and bookDays cancel a visit they just made when its crew cannot all be on it.
+          // bookVisit, bookDays and importVisit cancel a visit they just made when its crew cannot all be on it.
           {
             from: VISIT_OPEN,
             to: "cancelled",
             by: ["host"],
-            tools: ["cancelVisit", "bookVisit", "bookDays"],
+            tools: ["cancelVisit", "bookVisit", "bookDays", "importVisit"],
             final: true,
           },
         ],
@@ -1538,6 +1549,8 @@ export default defineExtension({
   settings: { ...setup.settings, ...SETTINGS },
   tools: {
     enquire,
+    importJob,
+    importVisit,
     jobSummary,
     recordAcceptance,
     bookVisit,
