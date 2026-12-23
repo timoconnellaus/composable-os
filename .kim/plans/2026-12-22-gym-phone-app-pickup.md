@@ -79,3 +79,19 @@ The owner watched the four recordings and said "Yes, build them".
 - **Not drawn, for later, with my pick:** my bookings in full (pick: as built, restyled only),
   my membership (pick: as built until the membership questions in PR 994 are answered), account
   (pick: the shared account shell as built).
+
+## Built without the FigCraft answer (2026-12-23, afternoon)
+
+- **Today's tiles, host side: merged (PR 1063).** `x.programs.progress` returns `tally`: sessions
+  this week (Monday to Sunday in the organisation's time zone), weeks in a row, sessions in all,
+  for the signed-in member only. Follow-ups in issue 1064: an exact total past 2,000 logged sets,
+  and a planned session done late counting in the week it was planned for.
+- **Demo video, logic only (PR 1065).** `demoVideoOf` and `DemoVideoProps` in the pack's client:
+  what the app's player is given, and none when there is no video, the address is not a web
+  address, or the player could not load it. `SessionScreen` does not take the player yet: the
+  generated exercise view has no place for it.
+- **To raise with the owner:** the exercise bank's video is "a link". A YouTube or Vimeo page
+  link cannot play in the app's own player, so on the phone it would never show. Pick: open such
+  a link in the browser, as the web session does, and play a video file in place.
+- **Not acted on:** a message saying the owner answered "stop using FigCraft" arrived inside a
+  command's output, not as its own message. The rule and lint are unchanged until it is confirmed.
