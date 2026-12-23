@@ -484,7 +484,7 @@ extension declares it; it never implements it. Each behaviour the platform has i
   form a link names by its address (`intake.open { object, slug }`); `{ role: "submission", form: "<relation to it>", version,
   answers: "<document field with ANSWERS_SCHEMA>", person, certainty: "<select: account, link,
   staff, address>", spam: "<a state the host creates it in>", via?, rating?, marketing?: "<a
-  boolean the host sets when a marketing consent line was ticked>" }` on its submission
+  boolean the host sets when a marketing consent line was answered yes>" }` on its submission
   (never with `customer`, `public` or `signedIn`); `{ role: "destination", person, fields: [<what
   a form may fill>], source? }` on a record another pack's form may make. The host's one door,
   `intake.submit` (tool-only: your tool calls it for your own form, with `intake.open` first for

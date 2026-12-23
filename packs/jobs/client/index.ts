@@ -38,6 +38,7 @@ import type {
   myJob,
   myVisits,
   removeCrew,
+  removeMaterial,
   visitsToArrange,
   writeWorkDone,
 } from "../tools.ts";
@@ -103,6 +104,7 @@ export type JobsOperations = {
   "x.jobs.markOnSite": { kind: "mutation" } & Io<typeof markOnSite>;
   "x.jobs.markDone": { kind: "mutation" } & Io<typeof markDone>;
   "x.jobs.addMaterial": { kind: "mutation" } & Io<typeof addMaterial>;
+  "x.jobs.removeMaterial": { kind: "mutation" } & Io<typeof removeMaterial>;
   "x.jobs.writeWorkDone": { kind: "mutation" } & Io<typeof writeWorkDone>;
 };
 
@@ -615,6 +617,7 @@ export const JOBS_HOOKS_CALL = {
   useMarkOnSite: ["x.jobs.markOnSite"],
   useMarkDone: ["x.jobs.markDone"],
   useAddMaterial: ["x.jobs.addMaterial"],
+  useRemoveMaterial: ["x.jobs.removeMaterial"],
   useWriteWorkDone: ["x.jobs.writeWorkDone"],
   useSettings: ["extensionSettings.list"],
   useSaveSettings: ["extensionSettings.update"],
@@ -758,6 +761,10 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
     /** A part used on a job, as a line the office prices. */
     useAddMaterial() {
       return useMutation(api.mutation("x.jobs.addMaterial"));
+    },
+    /** Take back a part I recorded on a job by mistake, while the office has not approved it. */
+    useRemoveMaterial() {
+      return useMutation(api.mutation("x.jobs.removeMaterial"));
     },
     /** Jobs settings: the pack's settings, each with its value. */
     useSettings() {

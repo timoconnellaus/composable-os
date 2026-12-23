@@ -200,14 +200,14 @@
   "forms-form": {
     "skin": "web",
     "width": 640,
-    "height": 1021,
-    "fingerprint": "bf1f5f71ec01411b"
+    "height": 1069,
+    "fingerprint": "6f36a6ec6a88519b"
   },
   "forms-native-form": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "330413ee661f69ac"
+    "fingerprint": "27ead17ab7a30b3e"
   },
   "invoicing-invoices": {
     "skin": "web",
@@ -219,43 +219,43 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "626e56b383c5bf2a"
+    "fingerprint": "eed31d0f2a09d4d5"
   },
   "jobs-native-my-day": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "4b3ecf1e190897f1"
+    "fingerprint": "ad323ea263f39683"
   },
   "jobs-native-parts": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "39368e719900b129"
+    "fingerprint": "b3aa14a1760eaf03"
   },
   "jobs-parts": {
     "skin": "web",
     "width": 640,
     "height": 366,
-    "fingerprint": "72a823f33674c3c9"
+    "fingerprint": "fd119c2c5aea388a"
   },
   "jobs-schedule": {
     "skin": "web",
     "width": 1280,
     "height": 923,
-    "fingerprint": "a155deced3e03c4b"
+    "fingerprint": "8cc46c93b53a23d5"
   },
   "jobs-texts": {
     "skin": "web",
     "width": 900,
     "height": 604,
-    "fingerprint": "9e55ce73897d5aa2"
+    "fingerprint": "a3abb521b59a01f9"
   },
   "jobs-work-orders": {
     "skin": "web",
     "width": 1024,
     "height": 495,
-    "fingerprint": "798232de78866043"
+    "fingerprint": "da3b651632e1beb5"
   },
   "knowledge-help-centre": {
     "skin": "web",
@@ -747,31 +747,37 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "5b33068b8e726911"
+    "fingerprint": "c860320b050795a8"
   },
   "stockkeeping-native-parts": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "aa6126095d86101c"
+    "fingerprint": "7a59329131638201"
   },
   "stockkeeping-native-stocktakes": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "fcdadba214f0c14a"
+    "fingerprint": "ba376cc604793026"
+  },
+  "stockkeeping-native-use-part": {
+    "skin": "native",
+    "width": 390,
+    "height": 844,
+    "fingerprint": "0093cd06fc395386"
   },
   "stockkeeping-stock": {
     "skin": "web",
     "width": 960,
     "height": 605,
-    "fingerprint": "4ed776e0d2178280"
+    "fingerprint": "30e9e339d6113db2"
   },
   "stockkeeping-stocktakes": {
     "skin": "web",
     "width": 960,
     "height": 383,
-    "fingerprint": "c90488c56a189113"
+    "fingerprint": "b68671f58c3cead5"
   },
   "ticketing-checkout": {
     "skin": "web",

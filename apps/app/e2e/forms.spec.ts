@@ -121,16 +121,26 @@ test("a visitor fills in a public form on its own page", async ({ page, browser,
   await guest.getByRole("radio", { name: "4 stars" }).check();
   // Shown only once "Yes" is chosen.
   await expect(guest.getByLabel("Where did you train?")).toBeHidden();
-  await guest.getByRole("radio", { name: "Yes" }).check();
+  await guest
+    .getByRole("group", { name: /^Have you trained/ })
+    .getByRole("radio", { name: "Yes" })
+    .check();
   await guest.getByLabel("Where did you train?").fill("A gym in town");
-  await guest.getByLabel("Keep me updated by email").check();
+  const news = guest.getByRole("group", { name: /^Keep me updated by email/ });
+  await expect(news.getByRole("radio", { checked: true })).toHaveCount(0);
+  await news.getByRole("radio", { name: "Yes" }).check();
   await afterFillTime(shownAt);
   await guest.getByRole("button", { name: "Send" }).click();
   await expect(guest.getByRole("status")).toContainText("Thank you");
 
   const [kept, ...more] = await submissions(page, form.id);
   expect(more).toEqual([]);
-  expect(kept?.values).toMatchObject({ via: "page", certainty: "address", rating: 4 });
+  expect(kept?.values).toMatchObject({
+    via: "page",
+    certainty: "address",
+    rating: 4,
+    marketing: true,
+  });
   await guest.context().close();
 });
 
@@ -151,6 +161,11 @@ test("a visitor fills in a form on the business's website (the form block)", asy
   await guest.getByRole("button", { name: "Send" }).click();
   const problems = guest.getByRole("alert");
   await expect(problems).toContainText("Some answers need another look");
+  // The marketing line is Yes and No with neither chosen, and leaving it is not something to fix.
+  const news = guest.getByRole("group", { name: /^Keep me updated by email/ });
+  await expect(news.getByRole("radio")).toHaveCount(2);
+  await expect(news.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(problems.getByRole("link", { name: /Keep me updated/ })).toHaveCount(0);
   await expect(
     problems.getByRole("link", { name: /Your name: Answer this question/ }),
   ).toBeVisible();
@@ -161,7 +176,10 @@ test("a visitor fills in a form on the business's website (the form block)", asy
   await guest.getByLabel("Your name").fill("Sam Site");
   await guest.getByRole("textbox", { name: /^Email/ }).fill(email);
   await guest.getByRole("radio", { name: "Morning" }).check();
-  await guest.getByRole("radio", { name: "No" }).check();
+  await guest
+    .getByRole("group", { name: /^Have you trained/ })
+    .getByRole("radio", { name: "No" })
+    .check();
   await expect(guest.getByLabel("Where did you train?")).toHaveCount(0);
   await afterFillTime(shownAt);
   await guest.getByRole("button", { name: "Send" }).click();

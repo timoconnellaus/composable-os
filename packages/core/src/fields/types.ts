@@ -607,7 +607,7 @@ export interface StockMovesDefinition {
   when: string;
   through?: string | undefined;
   throughObject?: string | undefined;
-  kind: "received" | "written_off" | "used" | "counted";
+  kind: "received" | "returned" | "written_off" | "used" | "counted";
   unitCost?: string | undefined;
   note?: string | undefined;
   /** The relation field to the place, on the record whose state moves the stock (stage 105). */

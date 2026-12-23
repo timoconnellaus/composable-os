@@ -89,6 +89,11 @@ interface Page {
 
 const text = (value: unknown): string | null =>
   value === null || value === undefined || value === "" ? null : String(value);
+/** A user field's value as an id (it may be read as `{ id }`). */
+const idOf = (value: unknown): string | null =>
+  value && typeof value === "object" && "id" in value
+    ? text((value as { id: unknown }).id)
+    : text(value);
 const num = (value: unknown): number | null =>
   value === null || value === undefined || value === "" ? null : Number(value);
 const id = z.string().min(1).max(64);
@@ -2484,7 +2489,8 @@ export const myVisits = defineTool({
 export const myJob = defineTool({
   description:
     "A job as the crew sees it: its title and description, the site's address and hazards, " +
-    "its visits, the materials recorded on it and its variations. Quantities, never prices. " +
+    "its visits, the materials recorded on it (not those taken back) and its variations. " +
+    "Quantities, never prices. " +
     "Read-only.",
   input: z.object({ jobId: id }),
   output: z.object({
@@ -2501,6 +2507,8 @@ export const myJob = defineTool({
         unit: z.string().nullable(),
         state: z.enum(LINE_STATES).nullable(),
         recordedByName: z.string().nullable(),
+        itemCode: z.string().nullable(),
+        mine: z.boolean().describe("The caller recorded it"),
       }),
     ),
     variations: z.array(
@@ -2510,12 +2518,13 @@ export const myJob = defineTool({
         state: z.enum(VARIATION_STATES).nullable(),
       }),
     ),
+    moreMaterials: z.boolean().describe("More materials than the newest 50 shown"),
     truncated: z.boolean().describe("More visits, materials or variations than shown (50 each)"),
   }),
   risk: "read",
   permission: [CREW, MANAGE],
   async handler(input, ctx) {
-    staffOf(ctx);
+    const caller = staffOf(ctx);
     // Under the crew role, the host answers not found for a job the caller is not on.
     const job = await get(ctx, JOB, input.jobId);
     const siteId = text(job.values.site);
@@ -2533,9 +2542,12 @@ export const myJob = defineTool({
           and: [
             { field: "job", op: "eq", value: job.id },
             { field: "kind", op: "eq", value: "material" },
+            // One taken back is not on the job: it neither shows nor counts to the 50.
+            { field: "state", op: "neq", value: "void" },
           ],
         },
-        sort: { field: "createdAt", direction: "asc" },
+        // The newest 50, so what was just recorded is there on a long job.
+        sort: { field: "createdAt", direction: "desc" },
         limit: SUMMARY_LIMIT + 1,
       }),
       ctx.ops.call<Page>("record.list", {
@@ -2551,19 +2563,25 @@ export const myJob = defineTool({
       description: text(job.values.description),
       site: site ? siteOut(site) : null,
       visits: visits.items.slice(0, SUMMARY_LIMIT).map(visitOf),
-      materials: materials.items.slice(0, SUMMARY_LIMIT).map((l) => ({
-        id: l.id,
-        description: text(l.values.description),
-        quantity: num(l.values.quantity),
-        unit: text(l.values.unit),
-        state: (text(l.values.state) as (typeof LINE_STATES)[number] | null) ?? null,
-        recordedByName: text(l.values.recordedByName),
-      })),
+      materials: materials.items
+        .slice(0, SUMMARY_LIMIT)
+        .reverse()
+        .map((l) => ({
+          id: l.id,
+          description: text(l.values.description),
+          quantity: num(l.values.quantity),
+          unit: text(l.values.unit),
+          state: (text(l.values.state) as (typeof LINE_STATES)[number] | null) ?? null,
+          recordedByName: text(l.values.recordedByName),
+          itemCode: text(l.values.itemCode),
+          mine: idOf(l.values.recordedBy) === caller.userId,
+        })),
       variations: variations.items.slice(0, SUMMARY_LIMIT).map((x) => ({
         id: x.id,
         title: text(x.values.title),
         state: (text(x.values.state) as (typeof VARIATION_STATES)[number] | null) ?? null,
       })),
+      moreMaterials: materials.items.length > SUMMARY_LIMIT,
       truncated: [visits, materials, variations].some((p) => p.items.length > SUMMARY_LIMIT),
     };
   },
@@ -2630,7 +2648,7 @@ export const addMaterial = defineTool({
     jobId: id,
     description: words(200),
     quantity: z.number().min(0).max(1_000_000),
-    unit: z.string().trim().max(20).optional(),
+    unit: z.string().trim().max(60).optional(),
     itemCode: z.string().trim().max(100).optional(),
     requestId,
   }),
@@ -2649,6 +2667,48 @@ export const addMaterial = defineTool({
       recordedBy: caller.userId,
       recordedByName: caller.name,
     });
+  },
+});
+
+export const removeMaterial = defineTool({
+  description:
+    "Takes back a material you recorded on a job by mistake, while it is still a draft the " +
+    "office has not approved: the line is voided. Refused for a line someone else recorded " +
+    "(the office voids those with voidLine) and for one approved or on an invoice. A person's " +
+    "own act.",
+  input: z.object({ lineId: id }),
+  output: z.object({ lineId: z.string() }),
+  risk: "write",
+  permission: [CREW, MANAGE],
+  // Leaving draft is a person's act (the line's states): their own, in person.
+  humanOnly: true,
+  async handler(input, ctx) {
+    const caller = staffOf(ctx);
+    const line = await get(ctx, LINE, input.lineId);
+    if (text(line.values.kind) !== "material") {
+      throw new OpsCallError("invalid_input", "This line is not a material");
+    }
+    // As adding one is: under the crew role, the host answers not found for a job the caller
+    // is no longer on.
+    await get(ctx, JOB, idOf(line.values.job) ?? "");
+    if (idOf(line.values.recordedBy) !== caller.userId) {
+      throw new OpsCallError("forbidden", "Someone else recorded this material");
+    }
+    const state = text(line.values.state) ?? "draft";
+    if (state === "void") return { lineId: line.id };
+    if (state !== "draft") {
+      throw refuse(
+        "material_not_draft",
+        "The office has approved this material: ask them to change it",
+      );
+    }
+    await ctx.ops.call<HostRecord>("record.update", {
+      object: LINE,
+      id: line.id,
+      from: "draft",
+      values: { state: "void", voidReason: "voided" },
+    });
+    return { lineId: line.id };
   },
 });
 
