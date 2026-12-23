@@ -217,7 +217,7 @@ function Details({ me, onSaved }: { me: AccountMe; onSaved: () => Promise<void> 
   const [said, setSaid] = useState<string | null>(null);
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const problems = detailsProblems(form);
+    const problems = detailsProblems(me, form);
     if (problems.length) return setSaid(problems.map((p) => p.message).join(". "));
     const input = detailsInput(me, form);
     if (!input) return setSaid("Nothing to save.");
@@ -237,10 +237,9 @@ function Details({ me, onSaved }: { me: AccountMe; onSaved: () => Promise<void> 
   );
   return (
     <form onSubmit={submit} style={{ display: "grid", gap: 8, maxWidth: 360 }}>
-      {field("displayName", "Name")}
       {field("givenName", "First name")}
-      {field("familyName", "Last name")}
-      {field("primaryPhone", "Phone")}
+      {field("familyName", "Last name (optional)")}
+      {field("primaryPhone", "Phone (optional)")}
       <p>{`You sign in with ${me.signInEmail}`}</p>
       <button type="submit">Save</button>
       {said ? <p role="status">{said}</p> : null}

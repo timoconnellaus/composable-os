@@ -23,7 +23,8 @@ export const click = [{ role: "radio", name: "Standard post" }];
 
 /** And starts the address. */
 export const fill = [
-  ["Name", "Sam Rivera"],
+  ["First name", "Sam"],
+  ["Last name", "Rivera"],
   ["Address", "12 Harbour Street"],
 ];
 

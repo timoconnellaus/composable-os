@@ -4,12 +4,16 @@
 import { describe, expect, it } from "vitest";
 import {
   answersFrom,
+  asksForName,
   checkDraft,
   createFormsHooks,
   draftFromFields,
   type FormsClient,
   fieldName,
+  isGroup,
+  nameParts,
   type OpenedForm,
+  type QuestionItem,
   type Questions,
   ratingValues,
   refusalOf,
@@ -125,6 +129,31 @@ describe("plain functions", () => {
     expect(keys({ before: true })).toContain("where");
   });
 
+  it("asks for a name in two boxes and answers it as one name", () => {
+    const name = questions.items.find((q) => q.key === "name") as QuestionItem;
+    expect(asksForName(name)).toBe(true);
+    expect(isGroup(name)).toBe(true);
+    // A text question that is not the person's name stays one box.
+    expect(asksForName({ kind: "text", key: "team", label: "Team name" })).toBe(false);
+    const sent = (value: string | string[]) => answersFrom(questions, { name: value }).name;
+    expect(sent([" Ada ", " King Lovelace "])).toBe("Ada King Lovelace");
+    expect(sent(["Ada", ""])).toBe("Ada");
+    // A required name needs its first name, and says so.
+    expect(sent(["", "Lovelace"])).toBeUndefined();
+    expect(checkDraft(questions, { name: ["", "Lovelace"] })).toMatchObject({
+      ok: false,
+      byKey: { name: "Add a first name" },
+    });
+    // What was typed stays as typed while it is typed; one kept name is split for the boxes.
+    expect(nameParts(["Ada ", ""])).toEqual({ firstName: "Ada ", lastName: "" });
+    expect(nameParts("Ada King Lovelace")).toEqual({ firstName: "Ada", lastName: "King Lovelace" });
+    // A page posts both under one field name; a page opened before there were two posts one.
+    const read = (...values: string[]) =>
+      draftFromFields(questions, (field) => (field === fieldName("name") ? values : [])).name;
+    expect(read("Ada", "Lovelace")).toEqual(["Ada", "Lovelace"]);
+    expect(read("Ada Lovelace")).toBe("Ada Lovelace");
+  });
+
   it("reads a page's posted fields back as a draft", () => {
     const posted = new URLSearchParams([
       [fieldName("name"), "Ada"],
@@ -154,7 +183,7 @@ describe("plain functions", () => {
     expect(checked.ok).toBe(false);
     if (checked.ok) return;
     expect(checked.byKey).toEqual({
-      name: "Answer this question",
+      name: "Add a first name",
       email: "Enter an email address, like name@example.com",
       age: "Enter a number: at least 5",
       terms: "Tick this box to send the form",
@@ -351,7 +380,7 @@ describe("hooks", () => {
     expect(await filler.send({ turnstileToken: "tt" })).toBe(false);
     expect(h.calls).toEqual([]);
     filler = h.render(() => h.hooks.useAnswer(form, { via: "site" }));
-    expect(filler.errors).toMatchObject({ name: "Answer this question" });
+    expect(filler.errors).toMatchObject({ name: "Add a first name" });
 
     filler.set("name", "Ada");
     filler.set("email", "ada@example.com");

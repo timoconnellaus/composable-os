@@ -30,7 +30,7 @@ import {
 import { type ReactNode, useRef, useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
-import { Field } from "../native-base/field.tsx";
+import { Field, fieldLabel } from "../native-base/field.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 import { SignaturePad } from "./signature-pad.tsx";
@@ -91,6 +91,7 @@ export function Agree({
     }
   }
 
+  const whose = forName ? "Your name (as their parent or guardian)" : "Your full name";
   const because = reason ? dueReasonWords(reason) : null;
   return (
     <View style={styles.form}>
@@ -156,13 +157,24 @@ export function Agree({
         <Text style={[styles.body, styles.tickLabel]}>{version.tickLabel}</Text>
       </Pressable>
       {problemOf("ticked") ? <Text style={styles.error}>{problemOf("ticked")}</Text> : null}
+      <Text style={styles.body}>{whose}</Text>
       <Field
-        label={forName ? "Your name (as their parent or guardian)" : "Your full name"}
-        value={form.typedName}
-        autoComplete="name"
+        label="First name"
+        // Heard with whose name it is: those words are drawn apart from the boxes.
+        accessibilityLabel={fieldLabel(`${whose}, First name`, "required", problemOf("firstName"))}
+        value={form.firstName}
+        autoComplete="given-name"
         maxLength={TYPED_NAME_MAX}
-        onChangeText={(typedName) => update({ ...form, typedName })}
-        error={problemOf("typedName")}
+        onChangeText={(firstName) => update({ ...form, firstName })}
+        error={problemOf("firstName")}
+      />
+      <Field
+        label="Last name"
+        need="optional"
+        value={form.lastName}
+        autoComplete="family-name"
+        maxLength={TYPED_NAME_MAX}
+        onChangeText={(lastName) => update({ ...form, lastName })}
       />
       {version.how === "drawn" ? (
         <SignaturePad

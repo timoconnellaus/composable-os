@@ -7,7 +7,7 @@
 // The desk origin is its own hostname (desk.localhost locally), with its own cookies; the staff
 // origin serves none of its pages, and it serves none of the admin's. All text is fixture text.
 import { type APIRequestContext, type Browser, expect, type Page, test } from "@playwright/test";
-import { open, unique } from "./helpers.ts";
+import { fillName, open, unique } from "./helpers.ts";
 
 const PORT = Number(process.env.E2E_PORT ?? 5179);
 const DESK = `http://desk.localhost:${PORT}`;
@@ -187,7 +187,7 @@ test("a member signs at the desk on a tablet-width page", async ({ page, browser
   await expect(desk.page.getByText(/a copy goes to r•••@e•••\.com/)).toBeVisible();
   const form = desk.page.getByRole("form", { name: title });
   await form.getByRole("checkbox").check();
-  await form.getByLabel(/Your (full )?name/).fill("Robin Fixture");
+  await fillName(form, "Robin Fixture");
   await form.getByRole("button", { name: "Agree" }).click();
   await expect(
     desk.page.getByRole("heading", { name: "All done: please hand the device back" }),

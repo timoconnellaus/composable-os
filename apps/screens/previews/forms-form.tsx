@@ -30,6 +30,7 @@ export default function Preview() {
 
 /** The visitor has started: their name and email typed. */
 export const fill = [
-  ["Your name", "Jordan Lee"],
+  ["First name", "Jordan"],
+  ["Last name", "Lee"],
   ["Email", "jordan@example.com"],
 ] as const;
