@@ -604,7 +604,7 @@ The caller's own visits from today for the next days (7 by default, at most 14),
 
 ### myJob
 
-A job as the crew sees it: its title and description, the site's address and hazards, its visits, the materials recorded on it (not those taken back) and its variations. Quantities, never prices. Read-only.
+A job as the crew sees it: its title and description, the site's address and hazards, its visits, the materials recorded on it (not those taken back), its variations and when each photo on it was taken and by whom. Quantities, never prices. Read-only.
 
 |  |  |
 | --- | --- |
@@ -654,6 +654,13 @@ A job as the crew sees it: its title and description, the site's address and haz
 | `variations[].id` | string | yes |   |   |
 | `variations[].title` | string or null | yes |   |   |
 | `variations[].state` | `"proposed"`, `"approved"`, `"declined"`, `"withdrawn"` or null | yes |   |   |
+| `photos` | array of object | yes |   | The newest 50 photos on the job: when and by whom, never the picture |
+| `photos[].id` | string | yes |   |   |
+| `photos[].visitId` | string or null | yes |   |   |
+| `photos[].takenAt` | string or null | yes |   |   |
+| `photos[].takenByName` | string or null | yes |   |   |
+| `photos[].mine` | boolean | yes |   | The caller took it |
+| `morePhotos` | boolean | yes |   | More photos than the newest 50 shown |
 | `moreMaterials` | boolean | yes |   | More materials than the newest 50 shown |
 | `truncated` | boolean | yes |   | More visits, materials or variations than shown (50 each) |
 
@@ -807,6 +814,56 @@ Takes back a material you recorded on a job by mistake, while it is still a draf
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `lineId` | string | yes |   |   |
+
+### addPhoto
+
+Adds a photo to a visit: a picture you have just uploaded (its file id), kept on the visit's job. By someone with a place on the visit, or the office. Pass requestId to make it safe to send again. A person's own act.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:crew`, `jobs:manage` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `visitId` | string | yes | min length 1, max length 64 |   |
+| `fileId` | string | yes | min length 5, max length 64 | The upload's id, from the upload route |
+| `takenAt` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` | When the picture was taken, if the phone knows; within the last 30 days |
+| `requestId` | string |   | min length 8, max length 64 | A key the caller makes once per action and sends again on a retry (a phone with poor signal): the same request finds what the first made instead of making it twice |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `photoId` | string | yes |   |   |
+| `existing` | boolean | yes |   |   |
+
+### removePhoto
+
+Takes a photo you added off a visit: its picture is deleted and the photo no longer shows on the job. Refused for a photo someone else took (the office removes those). A person's own act.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:crew`, `jobs:manage` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `photoId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `photoId` | string | yes |   |   |
 
 ### addLine
 
