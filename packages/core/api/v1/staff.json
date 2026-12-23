@@ -138258,6 +138258,85 @@
       "pack": "jobs"
     },
     {
+      "name": "x.jobs.addPhoto",
+      "description": "Adds a photo to a visit: a picture you have just uploaded (its file id), kept on the visit's job. By someone with a place on the visit, or the office. Pass requestId to make it safe to send again. A person's own act. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "visitId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "fileId": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 64,
+            "description": "The upload's id, from the upload route"
+          },
+          "takenAt": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              }
+            ],
+            "description": "When the picture was taken, if the phone knows; within the last 30 days"
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "description": "A key the caller makes once per action and sends again on a retry (a phone with poor signal): the same request finds what the first made instead of making it twice"
+          }
+        },
+        "required": [
+          "visitId",
+          "fileId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "photoId": {
+            "type": "string"
+          },
+          "existing": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "photoId",
+          "existing"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.crewDays",
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
+        "x.jobs.jobSummary",
+        "x.jobs.jobTime",
+        "x.jobs.moveTimes",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
+      ],
+      "pack": "jobs"
+    },
+    {
       "name": "x.jobs.addPriceListLine",
       "description": "Adds a type of work from the price list to what a job quotes, as a draft estimate line: the type's name and its fixed price, times how many. A type with no fixed price takes the price given, and is refused (price_needed) with neither. Prices are in the base currency, before tax. quoteFor then says the quote from the job's estimate lines. Pass requestId to make it safe to send again. (Extension tool from Jobs 0.1.0.)",
       "risk": "write",
@@ -142093,7 +142172,7 @@
     },
     {
       "name": "x.jobs.myJob",
-      "description": "A job as the crew sees it: its title and description, the site's address and hazards, its visits, the materials recorded on it (not those taken back) and its variations. Quantities, never prices. Read-only. (Extension tool from Jobs 0.1.0.)",
+      "description": "A job as the crew sees it: its title and description, the site's address and hazards, its visits, the materials recorded on it (not those taken back), its variations and when each photo on it was taken and by whom. Quantities, never prices. Read-only. (Extension tool from Jobs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -142374,6 +142453,52 @@
               "additionalProperties": false
             }
           },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "visitId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "takenAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "takenByName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "mine": {
+                  "type": "boolean",
+                  "description": "The caller took it"
+                }
+              },
+              "required": [
+                "id",
+                "visitId",
+                "takenAt",
+                "takenByName",
+                "mine"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The newest 50 photos on the job: when and by whom, never the picture"
+          },
+          "morePhotos": {
+            "type": "boolean",
+            "description": "More photos than the newest 50 shown"
+          },
           "moreMaterials": {
             "type": "boolean",
             "description": "More materials than the newest 50 shown"
@@ -142391,6 +142516,8 @@
           "visits",
           "materials",
           "variations",
+          "photos",
+          "morePhotos",
           "moreMaterials",
           "truncated"
         ],
@@ -143267,6 +143394,56 @@
         },
         "required": [
           "lineId"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.crewDays",
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
+        "x.jobs.jobSummary",
+        "x.jobs.jobTime",
+        "x.jobs.moveTimes",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
+      ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.removePhoto",
+      "description": "Takes a photo you added off a visit: its picture is deleted and the photo no longer shows on the job. Refused for a photo someone else took (the office removes those). A person's own act. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "photoId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "photoId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "photoId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "photoId"
         ],
         "additionalProperties": false
       },

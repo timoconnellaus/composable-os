@@ -28,6 +28,7 @@ import {
   PACK_ROLE_STAFF_READS,
   PACK_ROLE_TEXTS,
   PACK_ROLE_TODAY,
+  PACK_ROLE_UPLOADS,
 } from "./pack-roles.ts";
 import { viewColumnOf } from "./records/columns.ts";
 
@@ -56,6 +57,8 @@ const LIMIT_PASSES: ReadonlySet<string> = new Set([
   ...PACK_ROLE_PEOPLE,
   // Their texts (stage 98): `text.thread` holds the limit itself, as `person.basics` does.
   ...PACK_ROLE_TEXTS,
+  // A waiting upload of the account's own (ADR 0834): it names no record, and never a note.
+  ...PACK_ROLE_UPLOADS,
 ]);
 
 /** Record operations by id the limit passes on an object it is not about (ADR 1001). */

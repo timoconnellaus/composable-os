@@ -42,6 +42,7 @@ import { SETTINGS } from "./settings.ts";
 import {
   addLine,
   addMaterial,
+  addPhoto,
   addPriceListLine,
   approveLine,
   approveVariation,
@@ -89,6 +90,7 @@ import {
   recordAcceptance,
   removeCrew,
   removeMaterial,
+  removePhoto,
   SITE,
   setPricing,
   startApproval,
@@ -352,6 +354,8 @@ export default defineExtension({
         "proposes extra work. Sees no prices.",
       permissions: [CREW],
       read: [JOB, VISIT, PLACE, VISIT_TYPE],
+      // A photo taken on a visit (addPhoto). What is uploaded is not read back by the role.
+      uploads: true,
       mine: {
         // The client's name and phone for its own visits (the owner, 2026-12-10): the job's
         // customer and its tenant, through record.contacts. Nothing else of them, and no price.
@@ -832,6 +836,43 @@ export default defineExtension({
     }),
     // Each crew member's place on a visit, the archetype's crew (`staff.crew`).
     ...crew.objects,
+    photo: {
+      label: "Job photo",
+      plural: "Job photos",
+      icon: "camera",
+      titleField: "name",
+      description:
+        "A photo taken on a visit, kept on its job: the picture, who took it and when. Added " +
+        "by the pack's tool from the phone; read by the office with the job.",
+      navigation: "none",
+      fields: {
+        name: { type: "text", label: "Name", readOnly: true },
+        job: { type: "relation", label: "Job", to: "jobs.job", readOnly: true },
+        visit: { type: "relation", label: "Visit", to: "jobs.visit", readOnly: true },
+        // A record file (ADR 0834): the host attaches the taker's own upload when addPhoto
+        // writes its id, serves it to whoever may read the photo, and deletes it with it.
+        picture: { type: "file", label: "Picture", readOnly: true },
+        takenBy: { type: "user", label: "Taken by", readOnly: true },
+        takenByName: { type: "text", label: "Taken by (name)", readOnly: true },
+        takenAt: { type: "datetime", label: "Taken", readOnly: true },
+        // Taken off the visit by the one who took it (removePhoto): its picture is deleted.
+        state: {
+          type: "select",
+          label: "State",
+          readOnly: true,
+          default: "kept",
+          options: [
+            { value: "kept", label: "Kept" },
+            { value: "removed", label: "Removed", color: "gray" },
+          ],
+        },
+        requestKey: { type: "text", label: "Request key", readOnly: true, internal: true },
+      },
+      indexes: [["job", "takenAt"], ["visit"]],
+      // A press sent twice (poor signal) makes one.
+      unique: [{ fields: ["requestKey"] }],
+      order: ["name", "job", "visit", "picture", "takenByName", "takenAt", "state"],
+    },
     line: {
       label: "Job line",
       plural: "Job lines",
@@ -1594,6 +1635,8 @@ export default defineExtension({
     markMissed,
     addMaterial,
     removeMaterial,
+    addPhoto,
+    removePhoto,
     addLine,
     editLine,
     approveLine,
