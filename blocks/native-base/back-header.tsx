@@ -1,8 +1,9 @@
 import { ChevronLeft } from "lucide-react-native";
-import { type ReactNode, useEffect, useRef } from "react";
-import { BackHandler, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import type { ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Icon } from "./icon.tsx";
 import { theme } from "./theme.ts";
+import { useBack } from "./use-back.ts";
 
 /**
  * The top of a screen opened from another: the way back, named for where it goes ("Van stock"),
@@ -27,16 +28,7 @@ export function BackHeader({
   /** One control beside the title (the map button by a visit's address). */
   beside?: ReactNode;
 }) {
-  const goBack = useRef(onBack);
-  goBack.current = onBack;
-  useEffect(() => {
-    if (Platform.OS !== "android") return;
-    const back = BackHandler.addEventListener("hardwareBackPress", () => {
-      goBack.current();
-      return true;
-    });
-    return () => back.remove();
-  }, []);
+  useBack(onBack);
   return (
     <View style={styles.header}>
       <View style={styles.top}>
