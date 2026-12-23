@@ -26,7 +26,8 @@ import {
   type Week,
 } from "../layout.ts";
 import { t } from "../messages/en.ts";
-import { restText } from "./builder.ts";
+import { WEEKDAYS } from "../timetable.ts";
+import { dayName, restText } from "./builder.ts";
 
 /** The most weeks a program holds (the schema's), for a screen that adds them. */
 export { MAX_WEEKS } from "../layout.ts";
@@ -1571,18 +1572,10 @@ export interface PickerRow {
 
 /**
  * A picker row's key: what it adds, never the list it is in. An exercise shown under both Recent
- * and All is one row ticked in both places, so it is added once (issue #910).
+ * and All is one row (issue #910).
  */
 export function pickerKey(row: PickerRow): string {
   return row.kind === "progression" ? `p:${row.id}` : row.id;
-}
-
-/** The rows ticked once `row` is ticked or unticked, in the order they were ticked. */
-export function pickerTick<R extends PickerRow>(ticked: readonly R[], row: R): R[] {
-  const key = pickerKey(row);
-  return ticked.some((r) => pickerKey(r) === key)
-    ? ticked.filter((r) => pickerKey(r) !== key)
-    : [...ticked, row];
 }
 
 /**
@@ -1602,4 +1595,24 @@ export function nextRuns(
       next.set(r.program, { startDate: r.startDate, endDate: r.endDate });
   }
   return next;
+}
+
+// --- A class's days ------------------------------------------------------------------------------
+
+/**
+ * The days a class runs a session on, from its weekly classes (`x.programs.classQueue`): session 1
+ * of a Tuesday and Thursday class whose Tuesday runs 1 is `Tuesday`. Each day once, Monday first.
+ * Null when no weekly class runs that number, so the session is named by its number.
+ */
+export function classDays(
+  series: readonly { weekdays: readonly string[]; number: number }[],
+  index: number,
+): { short: string; long: string } | null {
+  const on = new Set(series.filter((s) => s.number === index + 1).flatMap((s) => s.weekdays));
+  const days = WEEKDAYS.flatMap((day, i) => (on.has(day) ? [i + 1] : []));
+  if (!days.length) return null;
+  return {
+    short: days.map((d) => dayName(d, true)).join(", "),
+    long: days.map((d) => dayName(d)).join(", "),
+  };
 }

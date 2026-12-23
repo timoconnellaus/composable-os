@@ -102,6 +102,15 @@ Publishing, assigning, the exercise bank and a person's history live elsewhere.
       - A long-press starts reordering.
       - The whole program is a list of weeks, with repeats folded into one striped row.
 
+    - *Changed by the owner's corrections, built 2026-12-23* (`.kim/design-rules/corrections`):
+      - "Add a session" opens the Add box on the new session, as adding a block does.
+      - An exercise is picked in the same Add box as everything else, not in a sheet of its own;
+        Shift+Enter adds one and keeps it open.
+      - A class program's sessions are named by the days its class runs (Tue, Sat), when the class
+        has a weekly timetable and its sessions follow the days.
+      - The program's name changes where it stands, by a double click or from its menu.
+      - A row's grip, add and menu buttons always show, not only when it is pointed at.
+
 ## Consequences
 
 - **The sheet's look gives way to this design** for class programs. Decision 29's rules (no boxes,
