@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | native |
 | Pack | [programs](/packs/programs/screens/) |
 | Add it | `cos add programs-native-session` |
-| Files | `session-screen.tsx`, `LICENSE` |
+| Files | `session-screen.tsx`, `done-view.tsx`, `exercise-view.tsx`, `finish-view.tsx`, `hold-view.tsx`, `session-view.tsx`, `set-view.tsx`, `LICENSE` |
 | Depends on | [native-base](/reference/blocks/native-base/) |
 | Packages | `@composable-os/pack-programs` |
 

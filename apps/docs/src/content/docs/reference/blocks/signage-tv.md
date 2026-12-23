@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [signage](/packs/signage/screens/) |
 | Add it | `cos add signage-tv` |
-| Files | `screen-page.tsx`, `LICENSE` |
+| Files | `screen-page.tsx`, `beep.ts`, `LICENSE` |
 | Depends on | [ui-wall](/reference/blocks/ui-wall/), [signage-views](/reference/blocks/signage-views/) |
 | Packages | `@composable-os/pack-signage` |
 
