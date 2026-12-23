@@ -1,35 +1,15 @@
 {
   "$comment": "The frames check (design/tools/frames.mjs, stage 96): each code screen's view and fixture, and each frame drawn by it, in a state of its fixture and a theme. Sorted by screen, then frame.",
   "screens": {
-    "bookings-booking": {
-      "file": "design/apps/gym.figcraft",
-      "view": "packs/bookings/blocks/bookings-native-timetable/booking-view.tsx#BookingView",
-      "fixture": "apps/screens/previews/frames/bookings-booking.ts"
-    },
-    "bookings-bookings": {
-      "file": "design/apps/gym.figcraft",
-      "view": "packs/bookings/blocks/bookings-native-timetable/bookings-view.tsx#BookingsView",
-      "fixture": "apps/screens/previews/frames/bookings-bookings.ts"
-    },
     "bookings-check-in-pin": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/bookings/blocks/bookings-native-check-in/pin-view.tsx#CheckInPinView",
       "fixture": "apps/screens/previews/frames/bookings-check-in-pin.ts"
     },
-    "bookings-class": {
-      "file": "design/apps/gym.figcraft",
-      "view": "packs/bookings/blocks/bookings-native-timetable/class-view.tsx#ClassView",
-      "fixture": "apps/screens/previews/frames/bookings-class.ts"
-    },
     "bookings-class-list": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/bookings/blocks/bookings-class-list/class-list-view.tsx#ClassListView",
       "fixture": "apps/screens/previews/frames/bookings-class-list.ts"
-    },
-    "bookings-classes": {
-      "file": "design/apps/gym.figcraft",
-      "view": "packs/bookings/blocks/bookings-native-timetable/classes-view.tsx#ClassesView",
-      "fixture": "apps/screens/previews/frames/bookings-classes.ts"
     },
     "bookings-my-bookings": {
       "file": "design/apps/gym.figcraft",
@@ -163,11 +143,6 @@
       "view": "packs/programs/blocks/programs-native-progress/exercise-progress-view.tsx#ExerciseProgressView",
       "fixture": "apps/screens/previews/frames/programs-exercise-progress.ts"
     },
-    "programs-finish": {
-      "file": "design/apps/gym.figcraft",
-      "view": "packs/programs/blocks/programs-native-session/finish-view.tsx#FinishView",
-      "fixture": "apps/screens/previews/frames/programs-finish.ts"
-    },
     "programs-history": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/programs/blocks/programs-native-history/history-view.tsx#HistoryView",
@@ -202,16 +177,6 @@
       "file": "design/apps/gym.figcraft",
       "view": "packs/programs/blocks/programs-native-progress/progress-view.tsx#ProgressView",
       "fixture": "apps/screens/previews/frames/programs-progress.ts"
-    },
-    "programs-session": {
-      "file": "design/apps/gym.figcraft",
-      "view": "packs/programs/blocks/programs-native-session/session-view.tsx#SessionView",
-      "fixture": "apps/screens/previews/frames/programs-session.ts"
-    },
-    "programs-set": {
-      "file": "design/apps/gym.figcraft",
-      "view": "packs/programs/blocks/programs-native-session/set-view.tsx#SetView",
-      "fixture": "apps/screens/previews/frames/programs-set.ts"
     },
     "programs-weeks": {
       "file": "design/apps/gym.figcraft",
@@ -652,36 +617,6 @@
   },
   "frames": [
     {
-      "id": "25553",
-      "screen": "bookings-booking",
-      "state": "main"
-    },
-    {
-      "id": "25485",
-      "screen": "bookings-booking",
-      "state": "late"
-    },
-    {
-      "id": "25263",
-      "screen": "bookings-bookings",
-      "state": "main"
-    },
-    {
-      "id": "25337",
-      "screen": "bookings-bookings",
-      "state": "placeFree"
-    },
-    {
-      "id": "25411",
-      "screen": "bookings-bookings",
-      "state": "cancelledByGym"
-    },
-    {
-      "id": "25621",
-      "screen": "bookings-bookings",
-      "state": "empty"
-    },
-    {
       "id": "82875",
       "screen": "bookings-check-in-pin",
       "state": "main"
@@ -692,26 +627,6 @@
       "state": "turnedOff"
     },
     {
-      "id": "24991",
-      "screen": "bookings-class",
-      "state": "main"
-    },
-    {
-      "id": "25059",
-      "screen": "bookings-class",
-      "state": "notCovered"
-    },
-    {
-      "id": "25127",
-      "screen": "bookings-class",
-      "state": "leave"
-    },
-    {
-      "id": "25195",
-      "screen": "bookings-class",
-      "state": "join"
-    },
-    {
       "id": "16631",
       "screen": "bookings-class-list",
       "state": "checkIn"
@@ -720,31 +635,6 @@
       "id": "16940",
       "screen": "bookings-class-list",
       "state": "main"
-    },
-    {
-      "id": "24219",
-      "screen": "bookings-classes",
-      "state": "main"
-    },
-    {
-      "id": "24370",
-      "screen": "bookings-classes",
-      "state": "noSignal"
-    },
-    {
-      "id": "24523",
-      "screen": "bookings-classes",
-      "state": "undo"
-    },
-    {
-      "id": "24679",
-      "screen": "bookings-classes",
-      "state": "undo"
-    },
-    {
-      "id": "24835",
-      "screen": "bookings-classes",
-      "state": "undo"
     },
     {
       "id": "27770",
@@ -1673,11 +1563,6 @@
       "state": "main"
     },
     {
-      "id": "105373",
-      "screen": "programs-finish",
-      "state": "main"
-    },
-    {
       "id": "106462",
       "screen": "programs-history",
       "state": "main"
@@ -1740,16 +1625,6 @@
     {
       "id": "106465",
       "screen": "programs-progress",
-      "state": "main"
-    },
-    {
-      "id": "105366",
-      "screen": "programs-session",
-      "state": "main"
-    },
-    {
-      "id": "105369",
-      "screen": "programs-set",
       "state": "main"
     },
     {

@@ -332,6 +332,8 @@ export const CLIENT_SETTINGS: Readonly<Record<string, { absent: SettingAbsent; w
   // moves it), and with neither: none, never the deployment's `"*"`.
   COS_PACKS: { absent: "blank", what: "the packs the client has, of those its release carries" },
   COS_ORG_EXTENSIONS: { absent: "empty", what: "the hash of the client's own extensions" },
+  // Whether the client has AI (ADR 1800). None: the deployment's, which is off on a live fleet.
+  COS_AI: { absent: "inherit", what: "whether the client has AI, on or off" },
   AI_MODEL_ROLES: { absent: "inherit", what: "the model roles" },
   AI_PROVIDERS: { absent: "inherit", what: "the optional AI providers" },
   API_ALLOWED_ORIGINS: { absent: "empty", what: "the origins allowed to call the API" },
@@ -580,6 +582,10 @@ export const OPERATOR_SETTINGS: Readonly<
   COS_BUILD_MONTHLY_USD: {
     what: "the builder's model use included each month, in US dollars (none: the host's default)",
     check: buildMonthlyUsdProblem,
+  },
+  COS_AI: {
+    what: "whether the client has AI: on or off (none: the fleet's, which is off on live)",
+    check: (value) => (value === "on" || value === "off" ? null : "on or off"),
   },
   COS_PRODUCT: {
     what: "the product the client runs: its kind of business, its packs and its menu",

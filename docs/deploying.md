@@ -877,6 +877,20 @@ Model roles (ADR 0009, ADR 0150), summaries (ADR 0153) and search by meaning (AD
 Everything works without AI; each feature then says "AI is not configured". Code asks for a role,
 never a model id.
 
+**Turning AI off** ([ADR 1800](adr/1800-a-switch-that-turns-ai-off.md)): with `COS_AI=off` the host
+calls no AI provider, refuses every request to the assistant and the builder's chat, and draws no
+way into them. A live fleet is off and any other fleet is on: `cos fleet install` and `upgrade` set
+it. One client's own setting comes before its fleet's:
+
+```sh
+cos client setting set gyma COS_AI on --env live     # this client has AI
+cos client setting set gyma COS_AI off --env live    # it does not
+cos client setting unset gyma COS_AI --env live      # as its fleet
+```
+
+The host uses the new value within 10 seconds. A page already open may show a button for up to five
+minutes more, and the server refuses it.
+
 **Models are Amazon Bedrock's** ([stage 71](stages/71-models-vectors-mail-on-aws.md), ADR 1310
 decision 23). The host calls Bedrock as the fleet's host role, which stage 70's module allows to
 invoke the catalogue's models and profiles, so Bedrock needs no key. `AI_BEDROCK=true` turns it on;
@@ -930,6 +944,7 @@ and `residency.get` for one client.
 
 | Name | Kind | Purpose |
 | --- | --- | --- |
+| `COS_AI` | var | `on` or `off`: whether there is AI at all, per client on a fleet (none set: the fleet's, `off` on live). Not set anywhere: on. Any other value: off |
 | `AI_BEDROCK` | var | `true`: the host calls Bedrock (set by `cos fleet install`), as the fleet's host role from its credentials file (`COS_AWS_CREDENTIALS_FILE`) |
 | `COS_AWS_CREDENTIALS_FILE` | var | The fleet's host-role credentials file on the box (stage 70), in place of the box's own role |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | secret | A developer's run against Bedrock with their own temporary keys (`.dev.vars`). Never on the box |
@@ -1132,7 +1147,7 @@ cos client remove gym-a $P --env staging
   is as before: its installer signs up at `/setup` right after the deploy.
 - **A running client's settings** (`cos client setting list|set|unset <id> [NAME] [value]`, and
   `cos client add --setting NAME=VALUE`): only `COS_PRODUCT` (at add; later by `cos client
-  product set`), `COS_ADDITIONS`, `COS_CLIENT_NAME`, `COS_BUILD_MONTHLY_USD`,
+  product set`), `COS_ADDITIONS`, `COS_CLIENT_NAME`, `COS_BUILD_MONTHLY_USD`, `COS_AI`,
   `API_ALLOWED_ORIGINS`, `NATIVE_REDIRECT_URIS` and `APPROVAL_EXPIRY_DAYS`, each value checked
   before it is written; replacing or removing one asks for the client's id (or `--yes`). Every other
   setting is refused, at `add` too, with the reason: the deployment's value applies

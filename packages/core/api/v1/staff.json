@@ -288,7 +288,7 @@
     },
     {
       "name": "access.mine",
-      "description": "What the signed-in person may do, for a screen to offer only that: which of the named pack tools (`x.<pack>.<tool>`) they may call, and for each named object whether they may add a record and which of the given records they may change and publish. Decided as their own calls would be. Empty for anyone but a person on the staff. Read-only.",
+      "description": "What the signed-in person may do, for a screen to offer only that: which of the named pack tools (`x.<pack>.<tool>`) they may call, and for each named object whether they may add a record and which of the given records they may change and publish. Decided as their own calls would be. Also whether AI is on for this deployment. Empty for anyone but a person on the staff. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -345,6 +345,9 @@
               "type": "string"
             }
           },
+          "ai": {
+            "type": "boolean"
+          },
           "records": {
             "type": "array",
             "items": {
@@ -381,6 +384,7 @@
         },
         "required": [
           "operations",
+          "ai",
           "records"
         ],
         "additionalProperties": false

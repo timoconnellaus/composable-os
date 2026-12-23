@@ -75,7 +75,7 @@ export function ProgramList({
   const list = programs.usePrograms();
   const draft = programs.useDraft();
   // What the host lets this person do (ADR 1001): a coach starts client programs and does
-  // not draft; staff do both.
+  // not draft; staff do both, and a draft from a brief is offered only where AI is on (ADR 1800).
   const may = programs.useProgramAccess([]);
   const [brief, setBrief] = useState("");
   const [ask, setAsk] = useState("");
@@ -122,7 +122,7 @@ export function ProgramList({
         }}
       />
       {/* Under the view, inside its body's padding (the page gives none around a designed screen). */}
-      {may.draft ? (
+      {may.draft && may.ai ? (
         <div className="flex flex-wrap gap-2 px-6">
           <Input
             aria-label={t("gym.programs.briefForADraft")}

@@ -9,6 +9,7 @@
     "me.family",
     "x.bookings.book",
     "x.bookings.cancel",
+    "x.bookings.leaveWaitlist",
     "me.agreements.due",
     "me.agreements.accept"
   ],
@@ -17,8 +18,6 @@
     "bookings-screen.tsx",
     "classes-view.tsx",
     "class-view.tsx",
-    "bookings-view.tsx",
-    "booking-view.tsx",
     "LICENSE"
   ],
   "dependsOn": ["native-agree", "native-base"],

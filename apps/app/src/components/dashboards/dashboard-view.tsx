@@ -54,6 +54,7 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 import { downloadText } from "#/components/list/export-csv";
+import { useAiOn } from "#/lib/ai";
 import { callOp } from "#/lib/operations";
 import { pointAt } from "#/lib/point";
 import { errorMessage } from "#/lib/query";
@@ -334,6 +335,7 @@ function WidgetCard({
   const navigate = useNavigate();
   const [showSql, setShowSql] = useState(false);
   const assistant = useOptionalAssistant();
+  const aiOn = useAiOn();
   const key = [
     "op",
     "widget.run",
@@ -427,22 +429,24 @@ function WidgetCard({
                 View SQL
               </DropdownMenuItem>
             )}
-            <DropdownMenuItem
-              onSelect={() => {
-                const prompt = assistantPrompt(dashboard, widget, values);
-                if (assistant) {
-                  assistant.ask({ prompt });
-                  return;
-                }
-                void navigator.clipboard
-                  ?.writeText(prompt)
-                  .then(() => toast.success("Prompt copied: paste it into your assistant"))
-                  .catch(() => toast.error("Could not copy"));
-              }}
-            >
-              <CopyIcon />
-              Ask the assistant
-            </DropdownMenuItem>
+            {aiOn && (
+              <DropdownMenuItem
+                onSelect={() => {
+                  const prompt = assistantPrompt(dashboard, widget, values);
+                  if (assistant) {
+                    assistant.ask({ prompt });
+                    return;
+                  }
+                  void navigator.clipboard
+                    ?.writeText(prompt)
+                    .then(() => toast.success("Prompt copied: paste it into your assistant"))
+                    .catch(() => toast.error("Could not copy"));
+                }}
+              >
+                <CopyIcon />
+                Ask the assistant
+              </DropdownMenuItem>
+            )}
             {query.data && (
               <DropdownMenuItem
                 onSelect={() =>

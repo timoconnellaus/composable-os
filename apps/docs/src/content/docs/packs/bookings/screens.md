@@ -65,7 +65,7 @@ Native. A member's code to check in at the door: the code to scan, its digits to
 
 ### bookings-native-timetable
 
-Native. The timetable in the gym's app (stage 31a, decision 9; drawn by ClassesView, ClassView and BookingView, stage 96 step 8): book and cancel with the membership or pass a member already holds. [The block](/reference/blocks/bookings-native-timetable/).
+Native. The timetable in the gym's app (stage 31a, decision 9; drawn by ClassesView and ClassView, both written by hand to match the mock-up the owner agreed, ADR 1770): book and cancel with the membership or pass a member already holds. [The block](/reference/blocks/bookings-native-timetable/).
 
 <img class="cos-screen cos-screen-native" src="/screens/bookings-native-timetable.png" alt="bookings-native-timetable, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 

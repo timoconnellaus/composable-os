@@ -45,6 +45,7 @@ import {
   type Thinking,
   VECTOR_DIMENSIONS,
 } from "./roles.ts";
+import { AI_OFF_MESSAGE, type AiSwitchEnv, aiOff } from "./switch.ts";
 
 export interface ModelMessage {
   role: "system" | "user" | "assistant";
@@ -169,7 +170,7 @@ export interface AiAdminSettings {
 export const EMPTY_AI_SETTINGS: AiAdminSettings = { roles: {} };
 
 /** What the runner reads from the environment. Keys are secrets, never vars. */
-export interface AiEnv {
+export interface AiEnv extends AiSwitchEnv {
   /**
    * "true": the host may call Bedrock, as the box's role (stage 70 grants it the catalogue's
    * models and profiles) or with the AWS keys below. Set by the deploy; off in local development,
@@ -281,8 +282,9 @@ function providerConfig(env: AiEnv): Partial<Record<ProviderId, ProviderConfig>>
   }
 }
 
-/** Is Bedrock on here: the deploy says so, or AWS keys are in the environment? */
+/** Is Bedrock on here: the deploy says so, or AWS keys are in the environment? Never with AI off. */
 export function bedrockOn(env: AiEnv): boolean {
+  if (aiOff(env)) return false;
   return (
     env.AI_BEDROCK?.trim().toLowerCase() === "true" ||
     Boolean(env.AWS_ACCESS_KEY_ID?.trim() && env.AWS_SECRET_ACCESS_KEY?.trim())
@@ -343,6 +345,7 @@ export function providerStatus(
   env: AiEnv,
   provider: ProviderId,
 ): { ready: boolean; reason?: string; keySource?: KeySource } {
+  if (aiOff(env)) return { ready: false, reason: AI_OFF_MESSAGE };
   if (provider === "bedrock") {
     if (bedrockOn(env)) return { ready: true, keySource: "role" };
     if (env.AI_FAKE_MODEL === "true") return { ready: true, keySource: "role" };
@@ -516,6 +519,7 @@ const JSON_OBJECT_OUTPUT = Output.object({
 
 /** Is this runner backed by the deterministic stand-ins? */
 function useFakes(options: ModelRunnerOptions): boolean {
+  if (aiOff(options.env)) return false;
   return !bedrockOn(options.env) && options.env.AI_FAKE_MODEL === "true" && Boolean(options.fakes);
 }
 
@@ -794,12 +798,14 @@ export function withoutKeys(error: unknown, env: AiEnv): Error {
 /**
  * The model runner for an environment: the registry over Bedrock (and any provider the operator set
  * a key for) when Bedrock is on or another provider is configured; the stand-ins when
- * AI_FAKE_MODEL is "true" (local dev and e2e only); otherwise none ("AI is not configured").
+ * AI_FAKE_MODEL is "true" (local dev and e2e only); otherwise none ("AI is not configured"). None
+ * either while AI is turned off (COS_AI), whatever is configured.
  */
 export function modelRunnerFromEnv(
   env: AiEnv,
   options: Omit<ModelRunnerOptions, "env"> = {},
 ): ModelRunner | undefined {
+  if (aiOff(env)) return undefined;
   const configured =
     bedrockOn(env) ||
     Boolean(env.AI_MODEL_ROLES?.trim()) ||

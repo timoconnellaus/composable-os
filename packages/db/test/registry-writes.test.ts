@@ -86,7 +86,7 @@ describe("adding a client", () => {
     ).toEqual([
       'the id: "admin" is reserved',
       "Callback.Fleet.Example is not a canonical hostname",
-      "COS_ROOT_KEY is not a client setting (COS_ADDITIONS, API_ALLOWED_ORIGINS, NATIVE_REDIRECT_URIS, APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME, COS_BUILD_MONTHLY_USD, COS_PRODUCT)",
+      "COS_ROOT_KEY is not a client setting (COS_ADDITIONS, API_ALLOWED_ORIGINS, NATIVE_REDIRECT_URIS, APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME, COS_BUILD_MONTHLY_USD, COS_AI, COS_PRODUCT)",
     ]);
     expect(
       newClientProblems(
@@ -372,5 +372,29 @@ describe("a client's Stripe keys (the owner's payments decision, 2026-11-27)", (
     ).toHaveProperty("TYPESAFE_API_KEY", "ts-key");
     expect(built.STRIPE_SECRET_KEY).toBeUndefined();
     expect(built.STRIPE_WEBHOOK_SECRET).toBeUndefined();
+  });
+});
+
+describe("the AI switch (ADR 1800)", () => {
+  it("is the client's own COS_AI, or with none the deployment's", async () => {
+    await addClientRows(registry, gym("gym-one"));
+    const client = await readClient(registry, "gym-one" as ClientId);
+    if (!client) throw new Error("added");
+    const aiOf = (fleet: object, settings: Record<string, string>) =>
+      (
+        buildClientEnvironment(
+          {
+            ...fleetHost,
+            COS_PROPS_KEY: "registry-writes-test-props-key-0123456789",
+            COS_HOST_ENVIRONMENT: "live",
+            ...fleet,
+          } as never,
+          { client, settings, database: registryHandle, given: {} },
+        ) as { COS_AI?: string }
+      ).COS_AI;
+    expect(aiOf({ COS_AI: "off" }, {})).toBe("off");
+    expect(aiOf({ COS_AI: "off" }, { COS_AI: "on" })).toBe("on");
+    expect(aiOf({ COS_AI: "on" }, { COS_AI: "off" })).toBe("off");
+    expect(aiOf({}, {})).toBeUndefined();
   });
 });
