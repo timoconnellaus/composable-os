@@ -817,6 +817,34 @@ describe("staff", () => {
       missing: [],
     });
   });
+
+  it("give the page where a customer books once the business has set one", async () => {
+    const p = await person();
+    const words = "Hi {first name}, book a time here: {booking link}";
+    const preview = () => invoke("followUp.preview", { words, personId: p.id }, context(member));
+    const offered = async () =>
+      (await invoke("text.saved.list", {}, context(member))).details.map((d) => d.key);
+    expect((await preview()).missing).toEqual(["booking link"]);
+    expect(await offered()).not.toContain("booking link");
+    await invoke(
+      "routineMail.settings.update",
+      { siteOrigin: "https://www.example.com", bookingPage: "/book" },
+      context(admin),
+    );
+    try {
+      expect(await preview()).toMatchObject({
+        text: "Example Gym: Hi Noah, book a time here: www.example.com/book Reply STOP to stop",
+        missing: [],
+      });
+      expect(await offered()).toContain("booking link");
+    } finally {
+      await invoke(
+        "routineMail.settings.update",
+        { siteOrigin: null, bookingPage: null },
+        context(admin),
+      );
+    }
+  });
 });
 
 describe("offers by text", () => {

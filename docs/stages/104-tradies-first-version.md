@@ -348,8 +348,10 @@ What `products/tradies/product.ts` must say, in the private repository:
     the question asks about texts.
 - The reminder is a text at once on Service due, marked as marketing, so only a customer who said
   yes gets it. A person saves it (setup cannot, ADR 1370), and it names the work with a detail:
-  "Hi {first name}, your next service is due: {type of service}." The detail is the type of work's
-  name as the business wrote it, so it reads best after a colon.
+  "Hi {first name}, your next service is due: {type of service}. Book a time here: {booking link}".
+  The type of service is the type of work's name as the business wrote it, so it reads best after a
+  colon. The booking link needs the business's site and its booking page set in Settings, Routine
+  email (ADR 1870); without them the reminder is not sent, and Follow-ups says why.
 - Each type of work that comes round again has its months in Due again after (`dueAgainMonths` on
   the visit type).
 - The booking form on the website is a Forms form whose destination is `jobs.job`, titled as the
@@ -537,14 +539,15 @@ What follows was written before the order changed and still holds.
   type by its own type of work or by a visit on it, as a job booked on the website has only the
   visit's. Nothing comes due while the customer has another open job of that type at that place, a
   later paid one, or a website booking made since that has neither a type nor a visit (it may be this
-  work, and the office has not read it). The first run looks back 31 days, so filling in the
+  work, and the office has not read it). The first run looks back 31 days (or, for a customer whose
+  services are still being noted, to the oldest of those noted in the last 38 days), so filling in the
   months does not text years of customers at once. A visit booked for that type marks the service
   booked, and so does a later paid job of it. A service put in the Trash comes back as **Not
   needed**, so the next morning's check does not make it again, and a service marked Not needed
   sends no reminder and makes no follow-up task. Limits: a visit cancelled after the
   service was booked does not make it due again; a job with no site counts as at any of the
   customer's; the due day is counted in UTC; a job notes one service, though it had visits of two
-  types; work held back for more than 31 days by a website booking left unread is not noted. A
+  types; work held back for more than 31 days by a website booking left unread, or by an open job later cancelled, is not noted. A
   customer with more services due than the 31 days have weeks has every one noted, the longest due
   first, however long that takes. A card about a service marked Not needed stays on Service due
   until staff move it or another service comes due.
@@ -630,4 +633,4 @@ Written for each step when it is started, in its Status bullet's words and its t
 
 - **Step 17** — not built — needs: step 1, step 8, one-screen setup on main — Setting a business up
 
-- **Step 18** — built — PRs #1107, #1108, #1110, #1113, #1116, #1117 — The CRM. Built: a card for each quote and the general board, sheet and set-up (stage 103 steps 13 and 14); a customer's yes accepting the job (step 5); and the job's own page (`packs/jobs/blocks/jobs-job`): **Quote** (the lines, the total and its dates, Send quote, then Book a visit once it is accepted) and **Pipelines** (where the quote's card stands, who looks after it, Open card), both above the job's details (`record.order`, ADR 1000 as noted 2026-12-24). The Pipelines section is listed only where that pack is installed. A screen's write now reads the other open screens again, so the card shows as the quote goes. `apps/app/e2e/jobs-quote.spec.ts` walks it from the job to the customer's yes. Service reminders: each morning Jobs notes the work that is due again (`jobs.service`, a type of work's Due again after), which moves or starts the customer's card on a board and sends the step's text, naming the work, to those who said yes; Follow-ups says why the others got none (ADRs 1370 and 1471 as amended 2026-12-24, migration 2050, `apps/runner/test/jobs-service-reminders.test.ts`). A customer has one card there, so with two services due at once, booking either ends it and the other sends no more. The booking form: a form on the website makes a job (`jobs.job` as a Forms destination), named after the form, with its site made from the address typed (`bookingSite`), and the job's **Customer** section shows their answer to marketing with where, when and the words they read (the Pipelines pack's `pipelines-offers`, which the card's sheet draws too; ADR 1860, `apps/runner/test/jobs-website-booking.test.ts`)
+- **Step 18** — built — PRs #1107, #1108, #1110, #1113, #1116, #1117, #1119, #1120, #1121 — The CRM. Built: a card for each quote and the general board, sheet and set-up (stage 103 steps 13 and 14); a customer's yes accepting the job (step 5); and the job's own page (`packs/jobs/blocks/jobs-job`): **Quote** (the lines, the total and its dates, Send quote, then Book a visit once it is accepted) and **Pipelines** (where the quote's card stands, who looks after it, Open card), both above the job's details (`record.order`, ADR 1000 as noted 2026-12-24). The Pipelines section is listed only where that pack is installed. A screen's write now reads the other open screens again, so the card shows as the quote goes. `apps/app/e2e/jobs-quote.spec.ts` walks it from the job to the customer's yes. Service reminders: each morning Jobs notes the work that is due again (`jobs.service`, a type of work's Due again after), which moves or starts the customer's card on a board and sends the step's text, naming the work, to those who said yes; Follow-ups says why the others got none (ADRs 1370 and 1471 as amended 2026-12-24, migration 2050, `apps/runner/test/jobs-service-reminders.test.ts`). A customer has one card there, so with two services due at once, booking either ends it and the other sends no more. The booking form: a form on the website makes a job (`jobs.job` as a Forms destination), named after the form, with its site made from the address typed (`bookingSite`), and the job's **Customer** section shows their answer to marketing with where, when and the words they read (the Pipelines pack's `pipelines-offers`, which the card's sheet draws too; ADR 1860, `apps/runner/test/jobs-website-booking.test.ts`). A card says the job's number, the visit coming up and who goes, or the last job and what was paid, and the reminder ends with the page where the customer books (ADR 1870).

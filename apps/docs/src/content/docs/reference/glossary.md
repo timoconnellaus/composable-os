@@ -2721,7 +2721,9 @@ _Avoid_: composer, chat box, SMS editor
 (of a text)
 
 A value the host puts into a text for the person it goes to, written between braces:
-`{first name}`, `{business name}`, `{my first name}`. A detail with no value stops the text.
+`{first name}`, `{business name}`, `{my first name}`, and `{booking link}` (the page on the
+business's own site where a customer books, once the business has set it; ADR 1870). A detail with
+no value stops the text.
 _Avoid_: merge field, slot (a saved reply's), variable, placeholder
 
 ### Message blank
@@ -2732,6 +2734,20 @@ a **Detail**, its label between braces (`{day of the visit}`), offered by the **
 when the screen says which record the text is about, and filled by `text.send` as the person
 writing. A blank with nothing to fill it stops the text (ADR 1471).
 _Avoid_: merge field, slot, variable, placeholder, template tag
+
+### Record's brief
+
+The few facts said about a record where another pack mentions it, such as on a pipeline's card: its
+title, its number, where it stands, its price, the next appointment and who goes, or the last
+record it came from and what was paid. The object's pack declares what counts (`brief`), and
+`record.brief` answers it as the reader may see it (ADR 1870).
+_Avoid_: summary, preview, card data
+
+### Numbered field
+
+A field whose value the host gives as a record is made: the next number, after the field's own
+letters (`J-1001`). Nobody writes it, and one number is never given twice (ADR 1870).
+_Avoid_: auto-increment, serial, reference number
 
 ### Saved message
 

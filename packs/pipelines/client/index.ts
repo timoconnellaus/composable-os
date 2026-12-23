@@ -5,7 +5,7 @@
 // It holds no rules. Which step a card may move to, whether a text may go and what a follow-up
 // waits for are the host's; this reads, sends what a person pressed and words what came back.
 import type { ClientHolding, PackClient, UseMutation, UseQuery } from "@composable-os/client";
-import { formatDay, formatMinor, packHooks } from "@composable-os/client";
+import { formatDay, formatDayTime, formatMinor, packHooks } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import { FOLLOW_UP_AFTER } from "../starters.ts";
 import type {
@@ -170,6 +170,10 @@ export interface RecordFacts {
   label: string;
   title: string | null;
   state: { value: string; label: string } | null;
+  /** What people call it by: "J-1884". */
+  number: string | null;
+  /** Its next appointment and who goes; `label` is what it is ("Visit"). */
+  next: { label: string; startsAt: string; zone: string | null; who: string[] } | null;
 }
 
 /** The few facts a card says about the record that put it there (`record.brief`). */
@@ -183,8 +187,13 @@ export interface RecordBrief extends RecordFacts {
   acceptedAt: string | null;
   validUntil: string | null;
   dueOn: string | null;
-  /** What it is for: the job a quote prices. */
-  about: RecordFacts | null;
+  /** What it is for: the job a quote prices, the last job of work that is due (`as`). */
+  about:
+    | (RecordFacts & {
+        as: string | null;
+        paid: { total: number; currency: string; at: string | null } | null;
+      })
+    | null;
 }
 
 export interface StaffUser {
@@ -350,6 +359,7 @@ const SETTLED = new Set(["declined", "withdrawn", "expired", "paid", "credited",
 
 /** "Quote $890.00 including GST · sent Wed 9 Dec · valid until Wed 23 Dec". */
 export function briefWords(brief: RecordBrief): string {
+  if (brief.total === null) return "";
   const day = (at: string) => formatDay(at, { weekday: "short", year: false });
   const settled =
     brief.state && SETTLED.has(brief.state.value) ? brief.state.label.toLowerCase() : null;
@@ -367,6 +377,26 @@ export function briefWords(brief: RecordBrief): string {
   ]
     .filter(Boolean)
     .join(" · ");
+}
+
+/** "$2,310.00 · paid Mon 9 Dec 2025", for a record whose invoices are paid. */
+export function paidWords(brief: RecordBrief): string {
+  const paid = brief.about?.paid;
+  if (!paid) return "";
+  const amount = formatMinor(paid.total, paid.currency);
+  return paid.at ? `${amount} · paid ${formatDay(paid.at, { weekday: "short" })}` : amount;
+}
+
+/** "Visit Mon 14 Dec, 8:00 am · Dale Nguyen", for a record with an appointment to come. */
+export function nextWords(facts: Pick<RecordFacts, "next">): string {
+  const next = facts.next;
+  if (!next) return "";
+  const at = formatDayTime(next.startsAt, {
+    weekday: "short",
+    year: false,
+    ...(next.zone ? { zone: next.zone } : {}),
+  });
+  return [`${next.label} ${at}`, next.who.join(", ")].filter(Boolean).join(" · ");
 }
 
 /** Why a follow-up did not go, with a refusal of offers said in the business's own words. */

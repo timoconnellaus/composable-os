@@ -23,7 +23,8 @@
 // history and no trigger writes a row of its own. Every part is one transaction that also moves
 // `_cos_import.next`, so a part given again is skipped and a part out of order refused. The last
 // part puts the foreign keys back (which checks every row), turns the triggers on, moves each
-// identity past the rows, and checks every table's count against the export's, all in its
+// identity past the rows and each numbered column's sequence (ADR 1870) to where the export's was, so
+// no number is given twice, and checks every table's count against the export's, all in its
 // transaction: any difference and nothing of the last part is kept. Not carried: the `rec_*`
 // views and an extension table's checks, which the reconciler makes (stage 67 step 7).
 //
@@ -87,6 +88,8 @@ export interface SchemaExportPart {
   last: boolean;
   /** On the last part: every table's row count. */
   counts?: Record<string, number>;
+  /** On the last part: where each numbered column's sequence is (ADR 1870), read after its rows. */
+  sequences?: Record<string, { value: number; called: boolean }>;
   /** On the first part: what was exported. */
   source?: SchemaExportSource;
 }
@@ -178,6 +181,18 @@ const EXTENSION_INDEXES = `SELECT c.relname AS table, pg_catalog.pg_get_indexdef
   WHERE n.nspname = current_schema() AND c.relname LIKE 'x\\_%' AND NOT i.indisprimary
   AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_constraint k WHERE k.conindid = i.indexrelid)
   ORDER BY c.relname COLLATE "C", 2`;
+
+/** The sequences the numbered columns of extension tables own (ADR 1870). */
+const EXTENSION_SEQUENCES = `SELECT s.relname AS name
+  FROM pg_catalog.pg_class s JOIN pg_catalog.pg_namespace n ON n.oid = s.relnamespace
+  JOIN pg_catalog.pg_depend d ON d.objid = s.oid AND d.classid = 'pg_catalog.pg_class'::regclass AND d.deptype = 'a'
+  JOIN pg_catalog.pg_class c ON c.oid = d.refobjid
+  WHERE n.nspname = current_schema() AND s.relkind = 'S' AND c.relname LIKE 'x\\_%'
+  ORDER BY s.relname COLLATE "C"`;
+
+async function sequencesOf(db: CrmDb): Promise<string[]> {
+  return (await rows<{ name: string }>(db, EXTENSION_SEQUENCES)).map((s) => s.name);
+}
 
 /** The extension tables (`x_*`) of the schema, as an export carries them. */
 async function extensionTablesOf(db: CrmDb): Promise<ExtensionTable[]> {
@@ -314,6 +329,14 @@ export async function exportSchemaPart(
   if (at.table >= at.tables.length) {
     part.last = true;
     part.counts = at.counts;
+    part.sequences = {};
+    for (const name of await sequencesOf(db)) {
+      const [state] = await rows<{ value: string; called: boolean }>(
+        db,
+        `SELECT last_value::text AS value, is_called AS called FROM ${ident(name)}`,
+      );
+      if (state) part.sequences[name] = { value: Number(state.value), called: state.called };
+    }
     return { part, next: null };
   }
   return { part, next: { ...at, index: at.index + 1 } };
@@ -331,6 +354,9 @@ const TYPE =
   /^(text|bigint|integer|smallint|boolean|date|time without time zone|timestamp with time zone|jsonb|double precision|real|bytea|numeric(\(\d{1,3}(,\d{1,3})?\))?)$/;
 const DEFAULT =
   /^('([^'\\]|'')*'(::(text|jsonb|date|bigint|integer|boolean|numeric|double precision|timestamp with time zone|time without time zone))?|-?\d+(\.\d+)?|\(-?\d+(\.\d+)?\)(::(bigint|integer|numeric|double precision))?|true|false|now\(\)|CURRENT_TIMESTAMP|NULL)$/;
+/** A numbered column's default: a plain prefix and the next of the sequence named (ADR 1870). */
+const NUMBERED =
+  /^\('(?:[^'\\]|'')*'::text \|\| \(?nextval\('(x_[a-z0-9_]{1,61})'::regclass\)\)?(?:::text)?\)$/;
 const INDEX_COLUMN = '"?[a-z_][a-z0-9_]{0,62}"?( (ASC|DESC))?( NULLS (FIRST|LAST))?';
 const WHERE_TOKEN =
   /^(\s+|"?[a-z_][a-z0-9_]{0,62}"?|IS|NOT|NULL|AND|OR|=|<>|\(|\)|true|false|-?\d+|'[a-z0-9_ .-]*'(::text)?)/i;
@@ -357,7 +383,8 @@ export function extensionTableProblem(table: ExtensionTable): string | null {
   for (const c of table.columns) {
     if (!IDENT.test(c.name)) return `${table.name}: a column's name`;
     if (!TYPE.test(c.type)) return `${table.name}.${c.name}: type ${c.type} is not carried`;
-    if (c.default !== null && !DEFAULT.test(c.default)) {
+    const numbered = c.type === "text" && c.default !== null && NUMBERED.test(c.default);
+    if (c.default !== null && !numbered && !DEFAULT.test(c.default)) {
       return `${table.name}.${c.name}: default ${c.default} is not carried`;
     }
   }
@@ -390,8 +417,16 @@ function extensionTableStatements(table: ExtensionTable): CompiledQuery[] {
   if (table.primaryKey.length) {
     columns.push(`PRIMARY KEY (${table.primaryKey.map(ident).join(", ")})`);
   }
+  const numbered = table.columns.flatMap((c) => {
+    const sequence = c.default === null ? undefined : NUMBERED.exec(c.default)?.[1];
+    return sequence ? [{ column: c.name, sequence }] : [];
+  });
   return [
+    ...numbered.map((n) => raw(`CREATE SEQUENCE ${ident(n.sequence)}`)),
     raw(`CREATE TABLE ${ident(table.name)} (${columns.join(", ")})`),
+    ...numbered.map((n) =>
+      raw(`ALTER SEQUENCE ${ident(n.sequence)} OWNED BY ${ident(table.name)}.${ident(n.column)}`),
+    ),
     // An index's table is named by its own schema in the definition: made on the new one's.
     ...table.indexes.map((definition) => raw(definition.replace(/ ON [a-z_][a-z0-9_]*\./, " ON "))),
     ...table.foreignKeys.map((fk) =>
@@ -417,6 +452,11 @@ function partProblem(part: unknown): string | null {
     if (!p.counts || typeof p.counts !== "object") return "the last part has the counts";
     for (const [table, n] of Object.entries(p.counts)) {
       if (!IDENT.test(table) || !Number.isInteger(n) || n < 0) return "a part's counts";
+    }
+    for (const at of Object.values(p.sequences ?? {})) {
+      if (!Number.isSafeInteger(at?.value) || typeof at.called !== "boolean") {
+        return "a part's sequences";
+      }
     }
   }
   if (p.index === 0) {
@@ -546,10 +586,21 @@ export async function importSchemaPart(
   }
   statements.push(raw("UPDATE _cos_import SET next = $1", [part.index + 1]));
   if (part.last) {
+    // Never worked out from the rows: a number whose record was deleted is not given again.
+    const numbering = (await sequencesOf(db)).map((name) => {
+      const at = part.sequences?.[name];
+      if (!at) throw new SchemaTransferError(`the export does not say where ${name} is`);
+      return raw("SELECT setval($1::regclass, $2::bigint, $3::boolean)", [
+        name,
+        at.value,
+        at.called,
+      ]);
+    });
     statements.push(
       raw(RESTORE_FOREIGN_KEYS),
       raw(SET_TRIGGERS(true)),
       raw(MOVE_IDENTITIES),
+      ...numbering,
       checkCounts(tables, part.counts ?? {}),
       raw("DROP TABLE _cos_import"),
       raw("DROP TABLE _cos_import_keys"),

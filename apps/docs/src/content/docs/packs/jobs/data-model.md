@@ -107,7 +107,7 @@ A piece of work for a customer, or an internal project, moving through the stage
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `jobs`, position 30 |
-| Behaviours | [`stages`](/reference/behaviours/#stages), [`workedOn`](/reference/behaviours/#workedon), [`quoted`](/reference/behaviours/#quoted), [`agreements`](/reference/behaviours/#agreements), [`parties`](/reference/behaviours/#parties), [`intake`](/reference/behaviours/#intake), [`unique`](/reference/behaviours/#unique) |
+| Behaviours | [`stages`](/reference/behaviours/#stages), [`workedOn`](/reference/behaviours/#workedon), [`quoted`](/reference/behaviours/#quoted), [`agreements`](/reference/behaviours/#agreements), [`parties`](/reference/behaviours/#parties), [`intake`](/reference/behaviours/#intake), [`brief`](/reference/behaviours/#brief), [`unique`](/reference/behaviours/#unique) |
 | Indexes | `stage`; `pipeline, status`; `status, updatedAt`; `customer`; `site`; `organisation`; `owner, status` |
 | Owner field | `owner` |
 
@@ -115,6 +115,7 @@ A piece of work for a customer, or an internal project, moving through the stage
 
 | Field | Type | Label | Required | Details | Description |
 | --- | --- | --- | --- | --- | --- |
+| `number` | `text` | Job number |   | read-only | Given to each new job in turn. Set by the host. |
 | `title` | `text` | Title | yes |   |   |
 | `customer` | `relation` | Customer |   | to `person` | Who the work is for. Empty for an internal project. |
 | `organisation` | `relation` | Organisation |   | to `organisation` |   |
@@ -294,6 +295,30 @@ A piece of work for a customer, or an internal project, moving through the stage
       "addressGiven"
     ],
     "source": "source"
+  },
+  "brief": {
+    "number": "number",
+    "next": {
+      "object": "jobs.visit",
+      "by": "job",
+      "starts": "starts",
+      "ends": "ends",
+      "zone": "zone",
+      "states": [
+        "booked",
+        "on_the_way",
+        "on_site"
+      ],
+      "who": {
+        "object": "jobs.assignment",
+        "by": "visit",
+        "user": "staff",
+        "lead": "lead",
+        "states": [
+          "booked"
+        ]
+      }
+    }
   },
   "unique": [
     {
@@ -1165,7 +1190,7 @@ Work a customer had done that is due again (a yearly hot water service), counted
 | Plural | Services due |
 | Title field | `title` |
 | Listed in | no menu: reached by links and search |
-| Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
+| Behaviours | [`brief`](/reference/behaviours/#brief), [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
 | Indexes | `customer, state`; `state` |
 
 ### Fields
@@ -1176,6 +1201,7 @@ Work a customer had done that is due again (a yearly hot water service), counted
 | `customer` | `relation` | Customer |   | to `person`; read-only |   |
 | `workType` | `relation` | Type of work |   | to `jobs.visittype`; read-only |   |
 | `job` | `relation` | Last job |   | to `jobs.job`; read-only |   |
+| `nextJob` | `relation` | Next job |   | to `jobs.job`; read-only |   |
 | `dueOn` | `date` | Due |   | read-only |   |
 | `state` | `select` | State |   | one of `due`, `booked`, `notNeeded`; default `"due"` |   |
 
@@ -1184,6 +1210,7 @@ Work a customer had done that is due again (a yearly hot water service), counted
 - `customer` → `person`
 - `workType` → `jobs.visittype`
 - `job` → `jobs.job`
+- `nextJob` → `jobs.job`
 
 ### Behaviour declarations
 
@@ -1192,6 +1219,12 @@ Work a customer had done that is due again (a yearly hot water service), counted
 
 ```json
 {
+  "brief": {
+    "about": [
+      "nextJob",
+      "job"
+    ]
+  },
   "unique": [
     {
       "fields": [

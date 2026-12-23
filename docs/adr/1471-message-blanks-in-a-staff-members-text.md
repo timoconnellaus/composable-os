@@ -7,6 +7,9 @@ ADR 1470 stays kept for the whole design (stage 127, a draft on its own branch: 
 a business's own words, saved replies and journeys); this ADR records the first part of it, built
 ahead of that agreement.
 
+The host's own details gained `{booking link}` on 2026-12-24
+([ADR 1870](1870-an-objects-number-and-its-few-facts.md)).
+
 Adds to [ADR 1320](1320-a-persons-texts-as-one-history.md) (decision 14: the details of a text) and
 builds on [ADR 0590](0590-routine-mail.md) (a slot the host fills from a field),
 [ADR 1141](1141-parties-a-core-record-on-any-object.md) (parties) and
