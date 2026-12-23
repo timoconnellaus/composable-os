@@ -2,15 +2,29 @@
 // interrupted, or killed while it waits on another program.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import { dirname } from "node:path";
-import { test } from "node:test";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { after, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const helper = new URL("./scratch-dir.mjs", import.meta.url).href;
 
-/** Runs a script that makes two folders with a file in each, then does the ending given. */
-async function run(ending, signal) {
+/** Where the programs the scripts start say how far they are: outside the folders under test. */
+const marks = mkdtempSync(join(tmpdir(), "scratch-dir-test-"));
+after(() => rmSync(marks, { recursive: true, force: true }));
+
+/** Waits, ten seconds at most, for what is asked. */
+async function until(what) {
+  for (let i = 0; i < 200 && !what(); i++) await sleep(50);
+  return what();
+}
+
+/**
+ * Runs a script that makes two folders with a file in each, then does the ending given. A signal is
+ * sent once the program the script waits on has made the file `started`.
+ */
+async function run(ending, signal, started) {
   const child = spawn(
     process.execPath,
     [
@@ -34,17 +48,14 @@ async function run(ending, signal) {
   }
   const dirs = JSON.parse(out);
   const existed = dirs.every((dir) => existsSync(dir));
-  if (signal) child.kill(signal);
+  if (signal) {
+    assert.ok(await until(() => existsSync(started)), "the program never started");
+    child.kill(signal);
+  }
   const end = await ended;
   const root = dirname(dirs[0]);
   assert.equal(dirname(dirs[1]), root);
   return { ...end, root, existed };
-}
-
-/** Whether the folder goes within five seconds: the watcher works after the script has ended. */
-async function goes(path) {
-  for (let i = 0; i < 100 && existsSync(path); i++) await sleep(50);
-  return !existsSync(path);
 }
 
 for (const [name, ending, code] of [
@@ -62,17 +73,33 @@ for (const [name, ending, code] of [
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP", "SIGKILL"]) {
   test(`${signal} ends a script waiting on another program at once, and leaves no folder`, async () => {
     // The program outlives the check, so a folder that waited for it would still be there.
-    const end = await run('execFileSync("sleep", ["15"])', signal);
+    const started = join(marks, signal);
+    const program = `touch "${started}"; exec sleep 25`;
+    const end = await run(
+      `execFileSync("sh", ["-c", ${JSON.stringify(program)}])`,
+      signal,
+      started,
+    );
     assert.equal(end.existed, true);
     assert.equal(end.by, signal);
-    assert.equal(await goes(end.root), true);
+    assert.ok(await until(() => !existsSync(end.root)));
   });
 }
 
 test("a program that outlives a killed script and writes again leaves no folder", async () => {
-  const late = 'sleep 0.5; mkdir -p "$0/late"';
-  const end = await run(`execFileSync("sh", ["-c", ${JSON.stringify(late)}, dirs[0]])`, "SIGKILL");
-  assert.equal(await goes(end.root), true);
-  await sleep(700);
-  assert.equal(await goes(end.root), true);
+  const started = join(marks, "late");
+  const wrote = join(marks, "wrote");
+  // It writes once the folder has gone, so only a later sweep can remove what it wrote.
+  const program = [
+    `touch "${started}"`,
+    'while [ -e "$0" ]; do sleep 0.05; done',
+    `mkdir -p "$0/late" && touch "${wrote}"`,
+  ].join("; ");
+  const end = await run(
+    `execFileSync("sh", ["-c", ${JSON.stringify(program)}, dirs[0]])`,
+    "SIGKILL",
+    started,
+  );
+  assert.ok(await until(() => existsSync(wrote)), "the program never wrote again");
+  assert.ok(await until(() => !existsSync(end.root)));
 });

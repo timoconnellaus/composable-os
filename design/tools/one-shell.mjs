@@ -285,7 +285,8 @@ for (const path of screenSlots) {
 }
 renderAll(file, state, join(scratch, "before"));
 const work = join(scratch, "work.figcraft");
-process.on("exit", (code) => {
+// First of the exit handlers: scratchDir's own removes the folder this copies from.
+process.prependListener("exit", (code) => {
   if (code !== 0 && process.env.SHELL_KEEP && existsSync(work)) {
     mkdirSync(process.env.SHELL_KEEP, { recursive: true });
     copyFileSync(work, join(process.env.SHELL_KEEP, "failed.figcraft"));

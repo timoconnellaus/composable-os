@@ -6,7 +6,7 @@
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 const SWEEP =
   'read -r _; [ -e "$1" ] || exit 0; for wait in 0 1 2 4 8 15 30 60; do sleep $wait; rm -rf -- "$1"; done';
@@ -15,7 +15,7 @@ const SWEEP =
 let root;
 
 function processRoot() {
-  const dir = mkdtempSync(join(tmpdir(), "cos-scratch-"));
+  const dir = mkdtempSync(join(resolve(tmpdir()), "cos-scratch-"));
   process.on("exit", () => {
     try {
       rmSync(dir, { recursive: true, force: true });
@@ -32,9 +32,9 @@ function processRoot() {
   });
   // Without the watcher the folder is still removed on exit.
   watcher.on("error", () => {});
-  watcher.stdin.on("error", () => {});
+  watcher.stdin?.on("error", () => {});
   watcher.unref();
-  watcher.stdin.unref();
+  watcher.stdin?.unref();
   return dir;
 }
 
