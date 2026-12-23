@@ -108,7 +108,12 @@ export function SessionView({
       ) : null}
       <ActionBar
         actions={
-          <Button label={t("gym.training.finishSession")} quiet size="large" onPress={finishPress} />
+          <Button
+            label={t("gym.training.finishSession")}
+            quiet
+            size="large"
+            onPress={finishPress}
+          />
         }
       />
     </View>

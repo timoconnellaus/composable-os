@@ -3,8 +3,8 @@
 // suggestion), a done set changed on its own screen; the rest after a set; a timed set's clock;
 // finishing, which says what was not ticked; and the session done. A member's own session, a
 // class's (the level they take), or a coach logging for a client (`personId`). The views are
-// generated from the design (session-view.tsx and the rest, design/apps/gym.figcraft#105366 to
-// #105374); this file holds their data and what each press does.
+// written by hand from the shared phone parts, to match what the owner agreed (ADR 1770); this
+// file holds their data and what each press does.
 //
 // Every change shows at once and goes to the host through the pack's one queue
 // (`useSessionLog`): in order, retried when it fails, flushed when the app goes to the background
@@ -366,18 +366,18 @@ export function SessionScreen({
   const setsDone = `${progress.done} of ${progress.planned} sets done`;
   const nameOf = (id: string) => names.get(id)?.name ?? "Exercise";
   // The rest that is counting, drawn along the foot of the session and of an exercise.
-  const left = restLeft(running, now);
+  const resting = restLeft(running, now);
   const restBar =
-    left !== null && restUntil !== null
+    resting !== null && restUntil !== null
       ? {
-          clock: clockText(left),
-          share: restShare(left, Math.max(restLength, left)),
+          clock: clockText(resting),
+          share: restShare(resting, Math.max(restLength, resting)),
           actions: [
             {
               label: t("gym.session.moreRest"),
               onPress: () => {
                 setRestUntil(restUntil + 15_000);
-                setRestLength(Math.max(restLength, left + 15));
+                setRestLength(Math.max(restLength, resting + 15));
                 setNow(Date.now());
               },
             },
