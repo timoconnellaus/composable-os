@@ -145,7 +145,7 @@ Brings in one visit another system had already booked for a later time, named by
 
 ### jobSummary
 
-One job for the office: its stage, customer, site, billing basis, the facts the host keeps (accepted, signed off, invoiced), its visits with their crew (where it has more than are listed, those still to come first, then the latest before them), its variations and how many lines it has of each kind and state. No prices: what is owed is unbilled's, for those who see prices. Read-only.
+One job for the office: its stage, customer, site, billing basis, the facts the host keeps (accepted, signed off, invoiced), its visits with their crew (where it has more than are listed, those still to come and the latest before them; always in date order), its variations and how many lines it has of each kind and state. No prices: what is owed is unbilled's, for those who see prices. Read-only.
 
 |  |  |
 | --- | --- |
@@ -1259,6 +1259,9 @@ A job's quote as it stands: the accepted one, else the draft being written, else
 | `depositToSet.value` | integer or null | yes |   |   |
 | `jobAccepted` | boolean | yes |   | True once the job holds its Accepted fact |
 | `quoteIds` | array of string | yes |   | Every quote about the job, newest first |
+| `quotes` | array of object | yes |   | The same quotes with the state of each: a job can hold more than one |
+| `quotes[].quoteId` | string | yes |   |   |
+| `quotes[].state` | `"draft"`, `"sent"`, `"accepted"`, `"declined"`, `"expired"`, `"withdrawn"` | yes |   |   |
 
 ### clockIn
 
