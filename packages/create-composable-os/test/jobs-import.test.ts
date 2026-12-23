@@ -1,4 +1,4 @@
-// The folder a trade business brings its customers and jobs in (stage 132 step 2): the six files
+// The folder a trade business brings its customers and jobs in (stage 132 step 2): the seven files
 // read by header, each row with its line, and everything wrong named by file and line before
 // anything signs in: a file, a column or a value the import does not read, a key twice, a key
 // another file names that is not there. Reading only: nothing here calls a host.
@@ -22,6 +22,8 @@ const made = () => readTradeDisk(FOLDER);
 /** The made-up folder with some files replaced, added or (undefined) taken out. */
 function withFiles(changes: Record<string, string | undefined>): Record<string, string> {
   const files: Record<string, string | undefined> = { ...made(), ...changes };
+  // A test that changes the jobs is not about their visits, unless it gives them.
+  if ("jobs.csv" in changes && !("visits.csv" in changes)) files["visits.csv"] = undefined;
   return Object.fromEntries(
     Object.entries(files).filter((entry): entry is [string, string] => entry[1] !== undefined),
   );
@@ -40,7 +42,32 @@ describe("the made-up folder", () => {
       "customers.csv: 3 rows",
       "sites.csv: 3 rows",
       "jobs.csv: 3 rows",
+      "visits.csv: 2 rows",
       "parts.csv: 2 rows",
+    ]);
+    expect(folder.visits).toEqual([
+      {
+        line: 2,
+        key: "V-1",
+        jobKey: "J-1",
+        date: "2031-03-04",
+        start: "07:30",
+        minutes: 90,
+        workType: "Power point",
+        staffEmails: ["sam@example.com", "dale@example.com"],
+        window: "8 to 10 am",
+        notes: "Key with the neighbour at number 9",
+      },
+      {
+        line: 3,
+        key: "V-2",
+        jobKey: "J-2",
+        date: "2031-03-05",
+        start: "13:00",
+        workType: "Safety check",
+        staffEmails: [],
+        crew: "Van 1",
+      },
     ]);
   });
 
@@ -124,23 +151,29 @@ describe("the made-up folder", () => {
       withFiles({ "parts.csv": undefined, "work-types.csv": undefined }),
     );
     expect(folder.problems).toEqual([]);
-    expect(folder.files).toEqual(["businesses.csv", "customers.csv", "sites.csv", "jobs.csv"]);
+    expect(folder.files).toEqual([
+      "businesses.csv",
+      "customers.csv",
+      "sites.csv",
+      "jobs.csv",
+      "visits.csv",
+    ]);
   });
 });
 
 describe("what the folder may hold", () => {
   it("counts the files the import does not read, and never says their names", () => {
     expect(problemsOf({ "invoices.csv": "" })).toEqual([
-      "the folder: 1 file here is not one this import reads (it reads: work-types.csv, businesses.csv, customers.csv, sites.csv, jobs.csv, parts.csv)",
+      "the folder: 1 file here is not one this import reads (it reads: work-types.csv, businesses.csv, customers.csv, sites.csv, jobs.csv, visits.csv, parts.csv)",
     ]);
     expect(problemsOf({ "Mira Tannock.pdf": "", "customer.csv": "", constructor: "" })).toEqual([
-      "the folder: 3 files here are not ones this import reads (it reads: work-types.csv, businesses.csv, customers.csv, sites.csv, jobs.csv, parts.csv)",
+      "the folder: 3 files here are not ones this import reads (it reads: work-types.csv, businesses.csv, customers.csv, sites.csv, jobs.csv, visits.csv, parts.csv)",
     ]);
   });
 
   it("says when none of its files is there", () => {
     expect(tradeProblemLines(readTradeFolder({}).problems)).toEqual([
-      "the folder: none of the files this import reads is here (work-types.csv, businesses.csv, customers.csv, sites.csv, jobs.csv, parts.csv)",
+      "the folder: none of the files this import reads is here (work-types.csv, businesses.csv, customers.csv, sites.csv, jobs.csv, visits.csv, parts.csv)",
     ]);
   });
 
@@ -379,6 +412,89 @@ describe("each file's values", () => {
     ]);
   });
 
+  it("visits: a job, a real day, a time on the clock, who goes, and a type of work from the row or its job", () => {
+    expect(
+      problemsOf({
+        "visits.csv": lines(
+          "key,job_key,date,start,minutes,work_type,staff_emails,crew",
+          "V-1,J-1,2031-02-30,7:30,,,sam@example.com,",
+          "V-2,J-2,04/03/2031,25:00,10,,nobody,",
+          "V-3,J-9,2031-03-04,09:00,,Power point,,",
+          "V-4,,2031-03-04,09:00,,,,Van 1",
+          "V-5,J-1,2031-03-04,9:05,,,,Van 1",
+        ),
+      }),
+    ).toEqual([
+      "visits.csv:2: date must be a day written like 2027-01-12",
+      "visits.csv:3: date must be a day written like 2027-01-12",
+      "visits.csv:3: start must be a time written like 07:30 or 14:00",
+      "visits.csv:3: minutes must be a whole number from 15 to 1440",
+      "visits.csv:3: staff_emails holds something that is not an email address",
+      "visits.csv:3: no work_type here or on its job: one of the two must give it",
+      "visits.csv:4: job_key names a key jobs.csv does not have",
+      "visits.csv:4: no staff_emails and no crew: a visit names who goes",
+      "visits.csv:5: no job_key",
+    ]);
+    // Line 6 has nothing wrong: its job gives the type of work, and 9:05 is 09:05.
+    const folder = readTradeFolder(
+      withFiles({
+        "visits.csv": lines("key,job_key,date,start,crew", "V-5,J-1,2031-03-04,9:05,Van 1"),
+      }),
+    );
+    expect(folder.problems).toEqual([]);
+    expect(folder.visits).toEqual([
+      {
+        line: 2,
+        key: "V-5",
+        jobKey: "J-1",
+        date: "2031-03-04",
+        start: "09:05",
+        staffEmails: [],
+        crew: "Van 1",
+      },
+    ]);
+    expect(
+      problemsOf({ "jobs.csv": undefined, "visits.csv": made()["visits.csv"] }).filter((line) =>
+        line.startsWith("visits.csv"),
+      ),
+    ).toEqual([
+      "visits.csv:2: job_key names a row of jobs.csv, which is not in the folder",
+      "visits.csv:3: job_key names a row of jobs.csv, which is not in the folder",
+    ]);
+  });
+
+  it("customers: an email is on one row only; a business answers same_as as a customer does", () => {
+    expect(
+      problemsOf({
+        "customers.csv": lines(
+          "key,first_name,mobile,email",
+          "C-1,Mira,0491 570 156,mira@example.com",
+          "C-2,Oskar,0491 570 157,MIRA@example.com",
+          "C-3,Pell,,pell@example.com",
+        ),
+        "businesses.csv": lines(
+          "key,name,same_as",
+          "B-1,Harbour Lane Property,NEW",
+          "B-2,Tallow Street Strata,not an id",
+        ),
+      }),
+    ).toEqual([
+      "businesses.csv:3: same_as must be new, or the id the report gave",
+      "customers.csv:3: the same email as line 2: an email is one person's. Keep it on one row, and give the other a mobile",
+    ]);
+    expect(
+      readTradeFolder(
+        withFiles({
+          "businesses.csv": lines(
+            "key,name,same_as",
+            "B-1,Harbour Lane,NEW",
+            "B-2,Tallow,org_01ABC",
+          ),
+        }),
+      ).businesses.map((b) => b.sameAs),
+    ).toEqual(["new", "org_01ABC"]);
+  });
+
   it("work types: a name once, minutes a whole number from 15 to 1440", () => {
     expect(
       problemsOf({
@@ -500,6 +616,7 @@ describe("the folder on disk", () => {
       "jobs.csv",
       "parts.csv",
       "sites.csv",
+      "visits.csv",
       "work-types.csv",
     ]);
     expect(() => readTradeDisk(`${FOLDER}/customers.csv`)).toThrow("is not a folder");
@@ -523,7 +640,7 @@ describe("the folder on disk", () => {
       expect(files["parts.csv"]).toBe("key,name\nP-1,Tape\n");
       expect(files["notes.txt"]).toBe("");
       expect(tradeProblemLines(readTradeFolder(files).problems)).toEqual([
-        "the folder: 4 files here are not ones this import reads (it reads: work-types.csv, businesses.csv, customers.csv, sites.csv, jobs.csv, parts.csv)",
+        "the folder: 4 files here are not ones this import reads (it reads: work-types.csv, businesses.csv, customers.csv, sites.csv, jobs.csv, visits.csv, parts.csv)",
       ]);
     } finally {
       rmSync(dir, { recursive: true });

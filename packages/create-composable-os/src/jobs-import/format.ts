@@ -1,5 +1,5 @@
 // The folder a trade business brings its customers and jobs in (stage 132 step 2, the spec's "The
-// folder"): six CSV files, each row with a key the old system gave it, a row naming another file's
+// folder"): seven CSV files, each row with a key the old system gave it, a row naming another file's
 // row by that key. This reads the files and checks all of it: every column, every value, every
 // key another file names. It calls nothing on a host and writes nothing, so the import (step 3)
 // and its tests run the same check before anyone signs in.
@@ -16,6 +16,7 @@ export const TRADE_FILES = [
   "customers.csv",
   "sites.csv",
   "jobs.csv",
+  "visits.csv",
   "parts.csv",
 ] as const;
 export type TradeFile = (typeof TRADE_FILES)[number];
@@ -58,6 +59,8 @@ export interface BusinessRow extends Row {
   kind?: BusinessKind;
   email?: string;
   phone?: string;
+  /** As a customer's: `new`, or the id of the business on file. */
+  sameAs?: string;
 }
 export interface CustomerRow extends Row {
   firstName: string;
@@ -92,6 +95,19 @@ export interface JobRow extends Row {
   description?: string;
   orderNumber?: string;
 }
+export interface VisitRow extends Row {
+  jobKey: string;
+  /** The day, `2027-01-12`, in the business's time zone. */
+  date: string;
+  /** The start on the business's clock, `07:30`. */
+  start: string;
+  minutes?: number;
+  workType?: string;
+  staffEmails: string[];
+  crew?: string;
+  window?: string;
+  notes?: string;
+}
 export interface PartRow extends Row {
   name: string;
   code?: string;
@@ -106,6 +122,7 @@ export interface TradeFolder {
   customers: CustomerRow[];
   sites: SiteRow[];
   jobs: JobRow[];
+  visits: VisitRow[];
   parts: PartRow[];
   problems: TradeProblem[];
 }
@@ -114,7 +131,7 @@ export interface TradeFolder {
 const COLUMNS: Record<TradeFile, { all: readonly string[]; required: readonly string[] }> = {
   "work-types.csv": { all: ["name", "minutes", "pricing"], required: ["name"] },
   "businesses.csv": {
-    all: ["key", "name", "kind", "email", "phone"],
+    all: ["key", "name", "kind", "email", "phone", "same_as"],
     required: ["key", "name"],
   },
   "customers.csv": {
@@ -161,6 +178,21 @@ const COLUMNS: Record<TradeFile, { all: readonly string[]; required: readonly st
     ],
     required: ["key", "title"],
   },
+  "visits.csv": {
+    all: [
+      "key",
+      "job_key",
+      "date",
+      "start",
+      "minutes",
+      "work_type",
+      "staff_emails",
+      "crew",
+      "window",
+      "notes",
+    ],
+    required: ["key", "job_key", "date", "start"],
+  },
   "parts.csv": { all: ["key", "name", "code", "unit"], required: ["key", "name"] },
 };
 
@@ -182,6 +214,8 @@ const LENGTHS: Record<string, number> = {
   order_number: 100,
   code: 100,
   unit: 40,
+  crew: 200,
+  window: 100,
 };
 
 const KEY = /^[A-Za-z0-9._:-]{1,200}$/;
@@ -311,6 +345,7 @@ const REFERENCES: Partial<Record<TradeFile, Record<string, TradeFile>>> = {
     business_key: "businesses.csv",
     site_key: "sites.csv",
   },
+  "visits.csv": { job_key: "jobs.csv" },
 };
 
 /** The keys a file holds as it was written; null when the folder does not hold the file. */
@@ -455,6 +490,11 @@ export function readTradeFolder(files: Readonly<Record<string, string>>): TradeF
     },
   );
 
+  const sameAsOf = (value: string, problem: (message: string) => void) => {
+    if (value && !SAME_AS.test(value)) problem("same_as must be new, or the id the report gave");
+    return value.toLowerCase() === "new" ? "new" : value;
+  };
+
   const businesses = rowsOf<BusinessRow>(
     "businesses.csv",
     files,
@@ -465,6 +505,7 @@ export function readTradeFolder(files: Readonly<Record<string, string>>): TradeF
       const phone = cell("phone");
       if (phone && !isPhone(phone)) problem("phone is not a phone number");
       return filled({
+        sameAs: sameAsOf(cell("same_as"), problem),
         line,
         key: keyOf(cell("key"), "key", problem),
         name: text("name"),
@@ -475,6 +516,8 @@ export function readTradeFolder(files: Readonly<Record<string, string>>): TradeF
     },
   );
 
+  // An email is one person's on the host: the line that first had each.
+  const emailLine = new Map<string, number>();
   const customers = rowsOf<CustomerRow>(
     "customers.csv",
     files,
@@ -484,6 +527,15 @@ export function readTradeFolder(files: Readonly<Record<string, string>>): TradeF
       const email = cell("email");
       if (!mobile && !email) problem("no mobile and no email: a customer needs one of them");
       if (email && !isEmail(email)) problem("email is not an email address");
+      else if (email) {
+        const seen = emailLine.get(email.toLowerCase());
+        if (seen === undefined) emailLine.set(email.toLowerCase(), line);
+        else {
+          problem(
+            `the same email as line ${seen}: an email is one person's. Keep it on one row, and give the other a mobile`,
+          );
+        }
+      }
       if (mobile && !isPhone(mobile)) {
         problem("mobile is not a phone number");
       }
@@ -493,10 +545,7 @@ export function readTradeFolder(files: Readonly<Record<string, string>>): TradeF
         .filter(Boolean);
       if (tags.length > 20) problem("tags holds more than 20");
       if (tags.some((tag) => tag.length > 50)) problem("a tag is longer than 50 characters");
-      const sameAs = cell("same_as");
-      if (sameAs && !SAME_AS.test(sameAs)) {
-        problem("same_as must be new, or the id the report gave");
-      }
+      const sameAs = sameAsOf(cell("same_as"), problem);
       return {
         ...filled({
           line,
@@ -507,7 +556,7 @@ export function readTradeFolder(files: Readonly<Record<string, string>>): TradeF
           email: email.toLowerCase(),
           businessKey: keyOf(cell("business_key"), "business_key", problem),
           notes: text("notes"),
-          sameAs: sameAs.toLowerCase() === "new" ? "new" : sameAs,
+          sameAs,
         }),
         tags: [...new Set(tags)],
       };
@@ -563,6 +612,70 @@ export function readTradeFolder(files: Readonly<Record<string, string>>): TradeF
     };
   });
 
+  // A visit's type of work is its own or its job's: what each job's row gives, as written.
+  const jobTypes = new Map<string, string>();
+  {
+    const table = parseCsv((files["jobs.csv"] ?? "").replace(/^\uFEFF/, ""));
+    const names = (table[0]?.cells ?? []).map(columnName);
+    const [key, type] = [names.indexOf("key"), names.indexOf("work_type")];
+    for (const row of table.slice(1)) {
+      if (key >= 0) jobTypes.set((row.cells[key] ?? "").trim(), (row.cells[type] ?? "").trim());
+    }
+  }
+  const visits = rowsOf<VisitRow>("visits.csv", files, problems, (cell, problem, text, line) => {
+    const date = cell("date");
+    const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    const real = day && new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) === date;
+    if (date && !real) problem("date must be a day written like 2027-01-12");
+    const start = cell("start");
+    const clock = /^(\d{1,2}):(\d{2})$/.exec(start);
+    const onClock = clock && Number(clock[1]) < 24 && Number(clock[2]) < 60;
+    if (start && !onClock) problem("start must be a time written like 07:30 or 14:00");
+    const minutes = cell("minutes");
+    const n = Number(minutes);
+    if (minutes && !(/^\d{1,4}$/.test(minutes) && n >= 15 && n <= 1440)) {
+      problem("minutes must be a whole number from 15 to 1440");
+    }
+    const staffEmails = [
+      ...new Set(
+        cell("staff_emails")
+          .split(";")
+          .map((email) => email.trim().toLowerCase())
+          .filter(Boolean),
+      ),
+    ];
+    if (staffEmails.some((email) => !isEmail(email))) {
+      problem("staff_emails holds something that is not an email address");
+    }
+    if (staffEmails.length > 10) problem("staff_emails holds more than 10");
+    const crew = text("crew");
+    if (!staffEmails.length && !crew) {
+      problem("no staff_emails and no crew: a visit names who goes");
+    }
+    const workType = text("work_type");
+    const jobKey = keyOf(cell("job_key"), "job_key", problem);
+    if (!workType && jobKey && jobTypes.has(jobKey) && !jobTypes.get(jobKey)) {
+      problem("no work_type here or on its job: one of the two must give it");
+    }
+    const notes = cell("notes");
+    if (notes.length > 2000) problem("notes is longer than 2000 characters");
+    return {
+      ...filled({
+        line,
+        key: keyOf(cell("key"), "key", problem),
+        jobKey,
+        date,
+        start: onClock ? `${clock[1]?.padStart(2, "0")}:${clock[2]}` : start,
+        minutes: minutes ? n : undefined,
+        workType,
+        crew,
+        window: text("window"),
+        notes,
+      }),
+      staffEmails,
+    };
+  });
+
   const parts = rowsOf<PartRow>("parts.csv", files, problems, (cell, problem, text, line) =>
     filled({
       line,
@@ -583,7 +696,17 @@ export function readTradeFolder(files: Readonly<Record<string, string>>): TradeF
     const [fb, lb] = order(b);
     return fa - fb || la - lb;
   });
-  return { files: present, workTypes, businesses, customers, sites, jobs, parts, problems };
+  return {
+    files: present,
+    workTypes,
+    businesses,
+    customers,
+    sites,
+    jobs,
+    visits,
+    parts,
+    problems,
+  };
 }
 
 /** What the folder holds, a line a file: "customers.csv: 3 rows". */
@@ -594,6 +717,7 @@ export function tradeFolderLines(folder: TradeFolder): string[] {
     "customers.csv": folder.customers.length,
     "sites.csv": folder.sites.length,
     "jobs.csv": folder.jobs.length,
+    "visits.csv": folder.visits.length,
     "parts.csv": folder.parts.length,
   };
   return folder.files.map(
