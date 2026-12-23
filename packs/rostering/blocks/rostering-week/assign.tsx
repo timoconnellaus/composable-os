@@ -10,6 +10,7 @@
 // other shift, nobody_qualified, the cut-off, a locked pay period, someone who no longer rosters).
 // Why a shift was not worked is forgotten once the call is over and when the page is left.
 import {
+  canGoPast,
   dateIn,
   forgetAfter,
   type RosteringHooks,
@@ -18,9 +19,10 @@ import {
   refusalNext,
   rosterRefusal,
   shiftTime,
-  warningLabel,
+  warningSetIn,
 } from "@composable-os/pack-rostering/client";
 import { type FormEvent, useId, useState } from "react";
+import { Alert, AlertDescription } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
@@ -60,17 +62,20 @@ export function Assign({
   const headingId = useId();
   const reasonId = useId();
   useForgetOnLeave(() => setReason(""));
+  const data = candidates.data;
+  const listed = new Set(data?.people.map((p) => p.account));
   const busy = assign.isPending || follow.isPending || offer.isPending || notWorked.isPending;
 
   async function act(
-    what: () => Promise<{ warnings?: { message: string }[] } | unknown>,
+    what: () => Promise<{ warnings?: RosterShift["warnings"] } | unknown>,
     said: string,
   ) {
     setRefusal(null);
     setDone(null);
     try {
-      const answer = (await what()) as { warnings?: { message: string }[] } | undefined;
-      const warnings = answer?.warnings ?? [];
+      const answer = (await what()) as { warnings?: RosterShift["warnings"] } | undefined;
+      // A listed person's own row says their warnings, so only the rest are said here.
+      const warnings = (answer?.warnings ?? []).filter((w) => !w.account || !listed.has(w.account));
       setDone(
         warnings.length
           ? `${said} With warnings: ${warnings.map((w) => w.message).join(" ")}`
@@ -104,7 +109,6 @@ export function Assign({
     setReason("");
   }
 
-  const data = candidates.data;
   const groups = data
     ? [
         { title: "Could take it", people: data.people.filter((p) => p.eligible) },
@@ -190,6 +194,23 @@ export function Assign({
               ) : null}
             </div>
           ) : null}
+          {/* The person on it, when they are not in the list below: a listed person's row says it.
+              `shift` is as it was when opened, so a warning about someone since taken off is left out. */}
+          {(shift.warnings ?? [])
+            .filter(
+              (w) =>
+                canGoPast(w.code) &&
+                w.account !== null &&
+                w.account === data.current.account &&
+                !listed.has(w.account),
+            )
+            .map((w) => (
+              <Alert key={`${w.code}:${w.account ?? ""}`} variant="warning" role="note">
+                <AlertDescription>
+                  {[w.message, warningSetIn(w.code)].filter(Boolean).join(" ")}
+                </AlertDescription>
+              </Alert>
+            ))}
           <div className="flex flex-wrap gap-2">
             {data.current.account ? (
               <Button
@@ -243,11 +264,10 @@ export function Assign({
                         {p.warnings.map((w) => (
                           <span
                             key={w.code}
-                            className="ml-1 rounded border px-1 text-xs"
-                            title={w.message}
+                            className="mt-1 block rounded border border-warning-border bg-warning-bg px-1.5 py-0.5 text-xs text-warning-foreground"
                             data-warning={w.code}
                           >
-                            {warningLabel(w.code)}
+                            {[w.message, warningSetIn(w.code)].filter(Boolean).join(" ")}
                           </span>
                         ))}
                         {p.clash ? (
