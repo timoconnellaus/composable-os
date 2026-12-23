@@ -19,7 +19,7 @@
 import type { CoreDatabase, CrmDb } from "@composable-os/db";
 import { jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { TEXT_MAX_SEGMENTS, textSegments, wrapText } from "@composable-os/sdk";
-import { type Kysely, sql } from "kysely";
+import { type ExpressionBuilder, type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { offersChoice, offersYesCounts } from "../contact/offers.ts";
 import { newId } from "../ids.ts";
@@ -221,7 +221,6 @@ async function forgetOnYes(
   db: Db,
   of: {
     group?: string | undefined;
-    notPlan?: string | undefined;
     record?: { object: string; id: string } | undefined;
     personId?: string | undefined;
     /** Only where the step says a reply stops them. */
@@ -234,7 +233,6 @@ async function forgetOnYes(
     .set({ on_yes: 0, updated_at: now })
     .where("on_yes", "=", 1);
   if (of.group) query = query.where("group_key", "=", of.group);
-  if (of.notPlan) query = query.where("plan_key", "<>", of.notPlan);
   if (of.record) {
     query = query
       .where("record_object", "=", of.record.object)
@@ -281,9 +279,36 @@ export function followUpsOnYes(db: Db, personId: string, now: string) {
   ] as const;
 }
 
+/** What a card left behind when it reached `input`'s step: its other steps' and earlier rounds'. */
+function lineLeft(
+  eb: ExpressionBuilder<CoreDatabase, "core_follow_up">,
+  input: Pick<FollowUpStart, "group" | "plan" | "record">,
+) {
+  const otherStep = eb.and([eb("group_key", "=", input.group), eb("plan_key", "<>", input.plan)]);
+  if (!input.record) return otherStep;
+  return eb.or([
+    otherStep,
+    eb.and([
+      eb("record_object", "=", input.record.object),
+      eb("record_id", "=", input.record.id),
+      eb("group_key", "<>", input.group),
+    ]),
+  ]);
+}
+
+/** A person said no: nothing waits for a yes any more. The statement for the same batch. */
+export function followUpsOnNo(db: Db, personId: string, now: string) {
+  return db
+    .updateTable("core_follow_up")
+    .set({ on_yes: 0, updated_at: now })
+    .where("person_id", "=", personId)
+    .where("on_yes", "=", 1);
+}
+
 /**
  * Lines up a plan's follow-ups for a card that reached its step, and stops what was still due
- * for the card from any other step. Run twice for the same card and step it lines up nothing
+ * for the card from any other step, and from any earlier round of the same card (a quote revised
+ * while its card was still on the step). Run twice for the same card and step it lines up nothing
  * more: a follow-up goes once per card and step.
  */
 export async function startFollowUps(
@@ -300,11 +325,15 @@ export async function startFollowUps(
       settled_at: now,
       updated_at: now,
     })
-    .where("group_key", "=", input.group)
-    .where("plan_key", "<>", input.plan)
+    .where((eb) => lineLeft(eb, input))
     .where("status", "in", ["due", "held"])
     .executeTakeFirst();
-  await forgetOnYes(db, { group: input.group, notPlan: input.plan }, now);
+  await db
+    .updateTable("core_follow_up")
+    .set({ on_yes: 0, updated_at: now })
+    .where((eb) => lineLeft(eb, input))
+    .where("on_yes", "=", 1)
+    .execute();
   const plan = await loadFollowUpPlan(db, input.plan);
   if (!plan.items.length) return { started: 0, stopped: Number(stopped.numUpdatedRows) };
   // The one text that answers the enquiry: an at-once text of the first step of a card the
@@ -1006,7 +1035,13 @@ export async function sendFollowUpNow(
       db,
       row.id,
       row.status,
-      { status: "not_sent", reason: decided.reason, detail: decided.detail, settled_by: userId },
+      {
+        status: "not_sent",
+        reason: decided.reason,
+        detail: decided.detail,
+        settled_by: userId,
+        on_yes: decided.reason === "no_consent" ? 1 : 0,
+      },
       now,
     );
     return { status: "not_sent", reason: decided.reason, detail: decided.detail };

@@ -872,7 +872,7 @@ takes one off (`attended` unticked back to `booked`). `day` names the date it is
 datetime of the object or `relation.field` one hop on (`class.startsAt`): the tally counts on that
 day, not the day it was written; left out, the write's clock.
 A quote and an invoice are the host's, and so are their signals: `quote.sent`, `quote.accepted`,
-`quote.declined` and `invoice.paid`. Never declare your own copy of one.
+`quote.declined`, `quote.withdrawn`, `quote.expired` and `invoice.paid`. Never declare your own copy of one.
 
 A **shipped pack** may declare the blanks a message about one of its records can hold
 (`messageBlanks`, `MessageBlanksObjectSpec` in `message-blanks.ts`, ADR 1471): `messageBlanks: {

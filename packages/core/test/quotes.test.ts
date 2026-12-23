@@ -520,6 +520,16 @@ describe("with the quote terms published at the quote point", () => {
       "quote.declined": `quote:${first.quote.id}`,
       "quote.accepted": `quote:${second.quote.id}`,
     });
+    const third = await send((await draft({}, { personId: who })).id);
+    // Replaced by a revised one: the new quote's own signal is all there is to say.
+    const revised = await run<Quote>("quote.reviseAs", { id: third.quote.id }, staff());
+    const fourth = await send(revised.id);
+    expect(await signals()).not.toHaveProperty("quote.withdrawn");
+    await run("quote.withdraw", { id: fourth.quote.id }, staff());
+    expect(await signals()).toMatchObject({
+      "quote.sent": `quote:${fourth.quote.id}`,
+      "quote.withdrawn": `quote:${fourth.quote.id}`,
+    });
   });
 
   it("the signals are listed beside the packs' own", async () => {

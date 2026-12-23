@@ -140,6 +140,22 @@ export const quoteObject = defineObject({
       state: "state",
       enters: ["declined"],
     },
+    {
+      id: "quote.withdrawn",
+      label: "Quote withdrawn",
+      description: "A quote is withdrawn. One that a revised quote replaced doesn't count.",
+      person: "personId",
+      state: "state",
+      enters: ["withdrawn"],
+    },
+    {
+      id: "quote.expired",
+      label: "Quote expired",
+      description: "A quote passes its valid-until date with no answer.",
+      person: "personId",
+      state: "state",
+      enters: ["expired"],
+    },
   ],
   fields: [
     { name: "id", label: "ID", type: "id", column: "id", filterable: true, sortable: true },

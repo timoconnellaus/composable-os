@@ -455,6 +455,35 @@ describe("what is due", () => {
     }
   });
 
+  it("a card's new round stops what its earlier round had lined up, and a yes sends one", async () => {
+    await sendOnOwn(true);
+    const key = await plan([TEXT_2D]);
+    for (const asked of [true, false]) {
+      const p = await person();
+      if (asked) await sayYes(p.id);
+      const card = { object: "pipelines.card", id: unique("card") };
+      const [first, second] = [`pipelines.card:${card.id}:1`, `pipelines.card:${card.id}:2`];
+      const from = (group: string, at: string) =>
+        invoke(
+          "followUp.start",
+          { plan: key, group, personId: p.id, label: "New", record: card },
+          { ...asPack(), clock: () => new Date(at) },
+        );
+      await from(first, later(0));
+      if (!asked) await run(later(2881));
+      await from(second, later(2900));
+      if (asked) {
+        expect(await rows(first)).toMatchObject([{ status: "not_sent", reason: "moved" }]);
+        expect(await run(later(2900 + 2881))).toMatchObject({ sent: 1 });
+      } else {
+        await run(later(2900 + 2881));
+        await sayYes(p.id);
+        expect(await rows(first)).toMatchObject([{ status: "not_sent" }]);
+        expect(await rows(second)).toMatchObject([{ status: "due" }]);
+      }
+    }
+  });
+
   it("a step a person marked as not marketing sends its later texts without a yes, never past a STOP", async () => {
     await sendOnOwn(true);
     const key = `pipelines.step:${unique("s")}`;
@@ -825,6 +854,30 @@ describe("offers by text", () => {
     await terms(false);
   });
 
+  it("a no ends the wait for a yes, and a yes given stands over one from terms", async () => {
+    await sendOnOwn(true);
+    const key = await plan([TEXT_2D]);
+    const p = await person();
+    const g = group();
+    await start(key, g, p.id);
+    await run(later(2881));
+    await sayYes(p.id, "no");
+    await sayYes(p.id);
+    expect(await rows(g)).toMatchObject([{ status: "not_sent", reason: "no_consent" }]);
+
+    await terms(true);
+    const t = await person();
+    expect(await accept(t.id)).toBe(true);
+    await terms(false);
+    const waiting = group();
+    await start(key, waiting, t.id);
+    await run(later(2881));
+    expect(await rows(waiting)).toMatchObject([{ reason: "no_consent" }]);
+    await sayYes(t.id);
+    expect(await offers(t.id)).toMatchObject({ answer: "yes", how: "staff_on_request" });
+    expect(await rows(waiting)).toMatchObject([{ status: "due" }]);
+  });
+
   it("is read by people only, and never across two businesses", async () => {
     const p = await person();
     await sayYes(p.id);
@@ -970,11 +1023,13 @@ describe("a card that was deleted", () => {
         .code,
     ).toBe("forbidden");
     expect(await invoke("followUp.stop", { record, detail: "Card deleted" }, asPack())).toEqual({
-      stopped: 2,
+      stopped: 1,
     });
     expect(await run(later(2881))).toMatchObject({ sent: 0 });
     expect(await texts(p.id)).toEqual([]);
-    expect(await rows(first)).toMatchObject([{ status: "not_sent", reason: "ended" }]);
+    // The first round's stopped when the second began.
+    expect(await rows(first)).toMatchObject([{ status: "not_sent", reason: "moved" }]);
+    expect(await rows(second)).toMatchObject([{ status: "not_sent", reason: "ended" }]);
   });
 });
 

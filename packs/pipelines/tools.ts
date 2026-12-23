@@ -796,6 +796,14 @@ export async function placing<T>(move: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Refuses a person's card on a pipeline that has a card for each record. */
+const cardsByRecord = (pipeline: Rec, field: string) =>
+  new OpsCallError(
+    "invalid_input",
+    `Cards on ${text(pipeline.values.name) ?? "this pipeline"} are added by themselves`,
+    { rule: "cards_by_record", field },
+  );
+
 export const cardAdd = defineTool({
   description:
     "Adds an enquiry: puts a person on a pipeline's step. Give an existing person's id, or a " +
@@ -851,11 +859,7 @@ export const cardAdd = defineTool({
         })
       : null;
     if (pipeline && oneCardFor(pipeline) === "record") {
-      throw new OpsCallError(
-        "invalid_input",
-        `Cards on ${text(pipeline.values.name) ?? "this pipeline"} are added by themselves`,
-        { rule: "cards_by_record", field: "stepId" },
-      );
+      throw cardsByRecord(pipeline, "stepId");
     }
     const by = staffName(ctx);
     const movedWhy = by ? `Added by ${by}` : null;
@@ -1107,6 +1111,19 @@ export const pipelineSave = defineTool({
   output: pipelineSchema,
   async handler(input, ctx) {
     let pipelineId = input.id ?? null;
+    if (pipelineId && input.oneCardFor) {
+      const saved = await ctx.ops.call<Rec>("record.get", {
+        object: "pipelines.pipeline",
+        id: pipelineId,
+      });
+      if (oneCardFor(saved) !== input.oneCardFor) {
+        throw new OpsCallError(
+          "invalid_input",
+          "What a pipeline has a card for is chosen when it is made",
+          { field: "oneCardFor" },
+        );
+      }
+    }
     const before = pipelineId ? await stepsOf(ctx, pipelineId) : [];
     const kept = new Set([...input.steps, ...input.ends].map((s) => s.id).filter(Boolean));
     const unknown = [...kept].find((id) => !before.some((s) => s.id === id));
@@ -1281,6 +1298,20 @@ export const stepRemove = defineTool({
         if (placed?.moved) await followStep(ctx, placed.id);
       }
     }
+    // One that came while the others were moving: the step stays, to be removed again.
+    if (on.items.length) {
+      const late = await ctx.ops.call<Page>("record.list", {
+        object: "pipelines.card",
+        filter: { field: "step", op: "eq", value: input.stepId },
+        limit: 1,
+      });
+      if (late.items.length) {
+        throw new OpsCallError("conflict", `Another card reached ${name}. Remove it again`, {
+          rule: "step_in_use",
+          stepId: input.stepId,
+        });
+      }
+    }
     await ctx.ops.call("record.delete", { object: "pipelines.step", id: input.stepId });
     return { removed: true, moved: on.items.length };
   },
@@ -1344,6 +1375,17 @@ export const sourceSave = defineTool({
   }),
   output: z.object({ id: z.string() }),
   async handler(input, ctx) {
+    if (input.startStepId) {
+      const start = await ctx.ops.call<Rec>("record.get", {
+        object: "pipelines.step",
+        id: input.startStepId,
+      });
+      const pipeline = await ctx.ops.call<Rec>("record.get", {
+        object: "pipelines.pipeline",
+        id: text(start.values.pipeline) ?? "",
+      });
+      if (oneCardFor(pipeline) === "record") throw cardsByRecord(pipeline, "startStepId");
+    }
     const values = {
       ...(input.name ? { name: input.name } : {}),
       ...(input.startStepId !== undefined ? { start: input.startStepId } : {}),

@@ -2169,7 +2169,8 @@ record and the signal's id and record on the event; it is filed under `person`, 
 automation must read. `journey.signals` lists what the installed packs declare. Pipelines moves
 a card this way and names no other pack: Bookings adds `appointmentBooked` for it. A quote and an
 invoice declare theirs in the host's field registry (`packages/core/src/fields/invoice.ts`:
-`quote.sent`, `quote.accepted`, `quote.declined`, `invoice.paid`), and the event names the record a
+`quote.sent`, `quote.accepted`, `quote.declined`, `quote.withdrawn`,
+`quote.expired`, `invoice.paid`), and the event names the record a
 revised one takes the place of.
 
 **Measures** (stage 82 step 1, [ADR 1020](adr/1020-rules-automations-a-business-edits-and-pipelines.md),

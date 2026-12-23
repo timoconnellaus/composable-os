@@ -149,6 +149,8 @@ const NOAH: Row = {
 function host(extra: Record<string, Row[]> = {}, people: Row[] = [NOAH]) {
   const followUps: { operation: string; input: Record<string, unknown> }[] = [];
   const activities: Record<string, unknown>[] = [];
+  /** Set, the next `followUp.start` fails once. */
+  const failStart = { next: false };
   let made = 0;
   const options: TestHostOptions = {
     records: {
@@ -169,6 +171,10 @@ function host(extra: Record<string, Row[]> = {}, people: Row[] = [NOAH]) {
         })),
       }),
       "followUp.start": (input) => {
+        if (failStart.next) {
+          failStart.next = false;
+          throw new Error("The host did not answer");
+        }
         followUps.push({ operation: "start", input });
         return { started: 1 };
       },
@@ -250,7 +256,7 @@ function host(extra: Record<string, Row[]> = {}, people: Row[] = [NOAH]) {
       return { personId: person.id, id };
     },
   });
-  return { test, followUps, activities };
+  return { test, followUps, activities, failStart };
 }
 
 /** Something a pack says happened to Noah, as the host tells the pack. */
@@ -967,6 +973,38 @@ describe("a card for each record (test host)", () => {
     // The old quote moves nothing now.
     await quote(h, "quote.declined", "qte_1");
     expect(cards(h)[0]).toMatchObject({ step: "stp_sent" });
+  });
+
+  it("lines up a revised quote's follow-ups on a second try when the first failed there", async () => {
+    const h = host(QUOTES);
+    await quote(h, "quote.sent", "qte_1");
+    h.followUps.length = 0;
+    h.failStart.next = true;
+    expect((await quote(h, "quote.sent", "qte_2", "qte_1")).error).not.toBeNull();
+    expect(h.followUps).toEqual([]);
+    expect((await quote(h, "quote.sent", "qte_2", "qte_1")).error).toBeNull();
+    expect(h.followUps).toMatchObject([
+      { operation: "start", input: { group: expect.stringMatching(/:2$/) } },
+    ]);
+    // Again finds it lined up already.
+    await quote(h, "quote.sent", "qte_2", "qte_1");
+    expect(h.followUps).toHaveLength(1);
+  });
+
+  it("no source starts there, and what it has a card for is not changed", async () => {
+    const h = host(QUOTES);
+    await expect(
+      h.test.runTool("sourceSave", { name: "Website", startStepId: "stp_sent" }),
+    ).rejects.toThrow(/Cards on Quotes are added by themselves/);
+    await expect(
+      h.test.runTool("pipelineSave", {
+        id: "pip_q",
+        name: "Quotes",
+        oneCardFor: "person",
+        steps: [{ id: "stp_sent", name: "Quote sent" }],
+        ends: [{ id: "stp_yes", name: "Accepted", type: "won" }],
+      }),
+    ).rejects.toThrow(/chosen when it is made/);
   });
 
   it("takes no card added by hand", async () => {

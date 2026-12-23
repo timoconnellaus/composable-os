@@ -39,7 +39,7 @@ import {
   valueProblem,
 } from "../contact/index.ts";
 import { ForbiddenError, NotFoundError, OperationError, ValidationError } from "../errors.ts";
-import { followUpsOnYes } from "../follow-ups/index.ts";
+import { followUpsOnNo, followUpsOnYes } from "../follow-ups/index.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import type { CustomerPrincipal } from "../principals.ts";
 import { type RoutineKind, routineKinds } from "../routine-mail/index.ts";
@@ -226,7 +226,10 @@ async function writeChoices(ctx: HandlerContext, w: Written): Promise<number> {
       }
     }
     const current = inForce?.get(key);
-    if (current?.value === c.value) continue;
+    // A yes a person gives stands over one taken from accepted terms, which counts only while the
+    // business's setting says so.
+    const overTerms = c.value === "yes" && current?.how === "terms" && w.how !== "terms";
+    if (current?.value === c.value && !overTerms) continue;
     if (
       !w.mayLiftStop &&
       allows(c.value) &&
@@ -253,8 +256,9 @@ async function writeChoices(ctx: HandlerContext, w: Written): Promise<number> {
       }),
     );
     // A follow-up that did not go because nobody had asked them goes now.
-    if (c.scope === "news_and_offers" && c.channel === "text" && c.value === "yes") {
-      ctx.write(...followUpsOnYes(ctx.db, w.personId, ctx.now));
+    if (c.scope === "news_and_offers" && c.channel === "text") {
+      if (c.value === "yes") ctx.write(...followUpsOnYes(ctx.db, w.personId, ctx.now));
+      else ctx.write(followUpsOnNo(ctx.db, w.personId, ctx.now));
     }
     written += 1;
   }

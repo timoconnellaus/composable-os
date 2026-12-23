@@ -98,7 +98,12 @@ export async function advance(
         target = steps.find((s, i) => i > at && waits(s)) ?? null;
       }
       const step = target ? byId.get(target.id) : null;
-      if (!step) return null;
+      if (!step) {
+        // Already on the step that waits for it: a try that put the card there and failed before
+        // its follow-ups were lined up is finished here. Lined up already, nothing happens.
+        const here = steps.find((s) => s.id === text(card?.values.step));
+        return card && byRecord && waits(here) ? { id: card.id, moved: false } : null;
+      }
       return placeCard(ctx, {
         existing: card,
         personId,
@@ -110,9 +115,9 @@ export async function advance(
         restart,
       });
     });
-    if (placed?.moved) {
-      await followStep(ctx, placed.id);
-      moved.push(placed.id);
+    if (placed) {
+      const followed = await followStep(ctx, placed.id);
+      if (placed.moved || followed) moved.push(placed.id);
     }
   }
   return moved;

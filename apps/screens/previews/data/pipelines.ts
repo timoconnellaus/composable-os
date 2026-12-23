@@ -76,6 +76,7 @@ function card(
     next: null,
     replied: false,
     quietDays: null,
+    about: null,
     ...more,
   };
 }
@@ -128,14 +129,27 @@ export const board: Board = {
     { id: "pip_enquiries", name: "Enquiries" },
     { id: "pip_online", name: "Online coaching" },
   ],
-  pipeline: { id: "pip_enquiries", name: "Enquiries", newCardsGoTo: null, steps },
+  pipeline: {
+    id: "pip_enquiries",
+    name: "Enquiries",
+    newCardsGoTo: null,
+    oneCardFor: "person",
+    steps,
+  },
   cards,
   more: false,
   now: NOW_ISO,
 };
 
 export const pipelinesList: PipelineSummary[] = [
-  { id: "pip_enquiries", name: "Enquiries", newCardsGoTo: "usr_sam", steps, open: 10 },
+  {
+    id: "pip_enquiries",
+    name: "Enquiries",
+    newCardsGoTo: "usr_sam",
+    oneCardFor: "person",
+    steps,
+    open: 10,
+  },
 ];
 
 export const newStepPlan: FollowUpPlan = {

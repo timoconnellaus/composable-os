@@ -99,8 +99,8 @@ the code as they are.
 
 A quote and an invoice are the host's own records ([ADR 0730](0730-quotes-invoices-and-credit-notes-as-core-records.md)), so no pack could declare
 what happens to them, and a board could not follow a quote without a second record of it. The host
-declares four, on the same terms as a pack's: `quote.sent`, `quote.accepted`, `quote.declined`,
-and `invoice.paid` (an invoice paid in full; a deposit's does not count). They are recorded in the
+declares six, on the same terms as a pack's: `quote.sent`, `quote.accepted`, `quote.declined`,
+`quote.withdrawn` (not a quote that a revised one replaced), `quote.expired` and `invoice.paid` (an invoice paid in full; a deposit's does not count). They are recorded in the
 batch of the write, stand for a journey, a measure and a `signal` trigger, and are listed by
 `journey.signals` beside the packs'.
 

@@ -17,7 +17,7 @@ import {
 } from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
-import { followUpsOnYes } from "../follow-ups/index.ts";
+import { followUpsOnNo, followUpsOnYes } from "../follow-ups/index.ts";
 import { answerStatements } from "../journeys/measures.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { type HandlerContext, type RecordChange, recordHostChange } from "../operation.ts";
@@ -559,6 +559,7 @@ export async function submitIntake(
       }),
     );
     if (offers.yes) ctx.write(...followUpsOnYes(ctx.db, submitter.personId, ctx.now));
+    else ctx.write(followUpsOnNo(ctx.db, submitter.personId, ctx.now));
   }
 
   // A destination record (a Lead), filled from the questions that map to it.
