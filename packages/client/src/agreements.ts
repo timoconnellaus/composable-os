@@ -14,6 +14,7 @@
 // They live in a block's memory until that call, and the block forgets them after it.
 import { formatDayTime } from "./display.ts";
 import { type ClientHolding, type PackClient, packHooks } from "./hooks.ts";
+import { joinName } from "./names.ts";
 
 // --- What the host answers ------------------------------------------------------------------------
 
@@ -463,7 +464,9 @@ export function runText(run: AgreementRun): string {
 /** What the person has given so far, before they agree. In memory only. */
 export interface AgreeForm {
   ticked: boolean;
-  typedName: string;
+  /** Their name in its two boxes: the host keeps them joined, as the name typed. */
+  firstName: string;
+  lastName: string;
   /** Each question's answer by key: yes, no, or not answered yet, and a note on a yes. */
   answers: Record<string, { yes: boolean | null; note: string }>;
 }
@@ -471,7 +474,7 @@ export interface AgreeForm {
 export function emptyAgreeForm(version: Pick<AgreementVersion, "questions">): AgreeForm {
   const answers: AgreeForm["answers"] = {};
   for (const q of version.questions ?? []) answers[q.key] = { yes: null, note: "" };
-  return { ticked: false, typedName: "", answers };
+  return { ticked: false, firstName: "", lastName: "", answers };
 }
 
 /** A field the person still has to fill in: the box, the name, an answer, a note, the signature. */
@@ -500,10 +503,10 @@ export function agreeProblems(
     }
   }
   if (!form.ticked) problems.push({ field: "ticked", message: "Tick the box to agree" });
-  const name = form.typedName.trim();
-  if (!name) problems.push({ field: "typedName", message: "Type your name" });
-  else if (name.length > TYPED_NAME_MAX) {
-    problems.push({ field: "typedName", message: "A name is at most 200 characters" });
+  if (!form.firstName.trim()) {
+    problems.push({ field: "firstName", message: "Add your first name" });
+  } else if (joinName(form.firstName, form.lastName).length > TYPED_NAME_MAX) {
+    problems.push({ field: "firstName", message: "A name is at most 200 characters" });
   }
   if (version.how === "drawn" && !signatureEnough(signature)) {
     problems.push({ field: "signature", message: "Draw your signature in the box" });
@@ -517,7 +520,10 @@ export function agreeInput(
   form: AgreeForm,
   signature: Signature | null,
 ): AgreeInput {
-  const input: AgreeInput = { versionId: version.id, typedName: form.typedName.trim() };
+  const input: AgreeInput = {
+    versionId: version.id,
+    typedName: joinName(form.firstName, form.lastName),
+  };
   if (version.how === "drawn" && signature) input.signature = signature;
   if (version.questions?.length) {
     input.answers = version.questions.map((q) => {

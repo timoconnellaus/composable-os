@@ -30,10 +30,9 @@ type Hooks = Pick<AccountHooks, "useMe" | "useUpdateMe"> &
     Pick<AccountHooks, "useBirthday" | "useSetBirthday" | "useChangeEmail" | "useConfirmEmail">
   >;
 
-// Each field's need (screen standard E2): a name is all an account must have.
+// Each field's need (screen standard E2): a first name is all an account must have.
 const FIELDS: { key: keyof DetailsForm; label: string; missing?: string }[] = [
-  { key: "displayName", label: "Name", missing: "Enter your name" },
-  { key: "givenName", label: "First name" },
+  { key: "givenName", label: "First name", missing: "Add your first name" },
   { key: "familyName", label: "Last name" },
   { key: "primaryPhone", label: "Phone" },
 ];
@@ -64,7 +63,7 @@ export function YourDetails({
 
   async function save() {
     setSaid(null);
-    const found = detailsProblems(shown);
+    const found = detailsProblems(person, shown);
     setProblems(Object.fromEntries(found.map((p) => [p.field, p.message])));
     if (found.length) return;
     const input = detailsInput(person, shown);

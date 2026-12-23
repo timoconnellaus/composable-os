@@ -16,12 +16,14 @@
 // address before the token is out), and the token taken out at once with `takeLinkToken`.
 import {
   askedYesOrNo,
+  asksForName,
   type DraftValue,
   type Filler,
   type FormsHooks,
   HONEYPOT_FIELD,
   isAsked,
   isGroup,
+  nameParts,
   type OpenedForm,
   type QuestionItem,
   ratingLabel,
@@ -244,6 +246,50 @@ export function Question({
       </fieldset>
     );
   }
+  if (asksForName(item)) {
+    // One name asked in two boxes under the question's own words, answered as one name.
+    const { firstName, lastName } = nameParts(value);
+    const max = item.kind === "text" ? (item.max ?? 200) : 200;
+    return (
+      <fieldset className="grid gap-2">
+        <legend className="mb-1 whitespace-pre-line text-sm font-medium">
+          {item.label}
+          <Required on={item.required} />
+        </legend>
+        <Notes item={item} error={error} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-2">
+            <FieldLabel htmlFor={`${id}-0`}>First name</FieldLabel>
+            <Input
+              id={`${id}-0`}
+              value={firstName}
+              autoComplete="given-name"
+              maxLength={max}
+              aria-invalid={invalid}
+              aria-describedby={describes}
+              aria-required={item.required || undefined}
+              onChange={(e) => onChange([e.target.value, lastName])}
+            />
+          </div>
+          <div className="grid gap-2">
+            <FieldLabel htmlFor={`${id}-1`}>
+              <span>
+                Last name
+                {item.required ? <Required on={false} /> : null}
+              </span>
+            </FieldLabel>
+            <Input
+              id={`${id}-1`}
+              value={lastName}
+              autoComplete="family-name"
+              maxLength={max}
+              onChange={(e) => onChange([firstName, e.target.value])}
+            />
+          </div>
+        </div>
+      </fieldset>
+    );
+  }
   const text = typeof value === "string" ? value : "";
   const common = {
     id,
@@ -252,10 +298,6 @@ export function Question({
     "aria-describedby": describes,
     "aria-required": item.required || undefined,
   };
-  const auto =
-    item.map?.to === "person"
-      ? ({ name: "name", email: "email", phone: "tel" } as const)[item.map.field]
-      : undefined;
   return (
     <div className="grid gap-2">
       <FieldLabel htmlFor={id}>
@@ -296,9 +338,7 @@ export function Question({
                   ? "decimal"
                   : undefined
           }
-          autoComplete={
-            auto ?? (item.kind === "email" ? "email" : item.kind === "phone" ? "tel" : undefined)
-          }
+          autoComplete={item.kind === "email" ? "email" : item.kind === "phone" ? "tel" : undefined}
           maxLength={item.kind === "text" ? (item.max ?? 200) : undefined}
           step={item.kind === "number" ? (item.integer ? 1 : "any") : undefined}
           min={item.kind === "number" ? item.min : undefined}
