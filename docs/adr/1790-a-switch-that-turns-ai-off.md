@@ -25,9 +25,11 @@ a live fleet at all.
    runner (`ai/client.ts`, with the runner's proposal summaries and `codemode:ai` through it), the
    judge (`judge/jev.ts`) and the speech providers. A key or `AI_BEDROCK` changes nothing.
 4. **Off, the doors are closed.** Every address of the assistant and of the builder's chat answers
-   404, "AI is turned off here". A routine's message is dropped. An assistant window already open
-   has its connection closed at the next check, every 10 seconds, because a connection keeps the
-   settings it was opened with.
+   404, "AI is turned off here". A routine's message is dropped, and the tidy-up of an idle thread
+   makes nothing. What outlives the request that started it keeps the settings of that moment, so
+   it asks for the client's settings of now (`current` on the assistant's and the builder's hubs,
+   given by `src/node/host.ts`): an open assistant window every 10 seconds, its connection closed
+   when AI is off, and a builder message that waited its turn before it runs.
 5. **Off, the ways in are not drawn.** `places.mine` leaves the assistant and the AI pages out of
    the menu, `access.mine` answers `ai: false` for a pack's own screens, and the session tells the
    staff app, which leaves out the Ask AI buttons, the panel, summaries, prep briefs, the AI pages
@@ -35,6 +37,8 @@ a live fleet at all.
 
 ## Consequences
 
+- An agent working in the background stops at its next part and is marked failed, "AI is turned off
+  here". Turning AI on again does not resume it.
 - A reply already being written when the switch is turned off finishes. New messages are refused
   within 10 seconds, and within about 20 seconds in a window that was already open.
 - The staff app keeps its session for up to five minutes, so a page left open may still show a

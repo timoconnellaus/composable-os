@@ -20,6 +20,7 @@ import {
   handleStream,
   handleTurn,
 } from "../src/server/assistant/http.ts";
+import { createAssistantHub } from "../src/server/assistant/hub.ts";
 import { routineDeliveryKind } from "../src/server/assistant/routines.ts";
 import { speechProviders } from "../src/server/assistant/voice.ts";
 import {
@@ -29,6 +30,7 @@ import {
   handleBuildStream,
   handleBuildTurn,
 } from "../src/server/build/http.ts";
+import { createBuilderHub } from "../src/server/build/hub.ts";
 import { runOperation } from "../src/server/operations.ts";
 import { openWindow } from "./assistant-helpers.ts";
 import { rawSql } from "./database.ts";
@@ -111,15 +113,15 @@ describe("with AI off", () => {
   it("closes a window already open once it is turned off, and not before", async () => {
     let now: object | null = withAi("on");
     let reads = 0;
-    const recheck = {
-      everyMs: 10,
+    const hub = createAssistantHub({
       current: async () => {
         reads += 1;
         if (reads === 2) throw new Error("the registry could not be read");
         return now;
       },
-    };
-    const window = await openWindow(await owner(), { on: withAi("on"), recheck });
+    });
+    const on = { ...withAi("on"), ASSISTANT: hub } as AppEnv;
+    const window = await openWindow(await owner(), { on, recheckMs: 10 });
     await vi.waitFor(() => expect(reads).toBeGreaterThan(3));
     expect(window.closed).toBeNull();
     now = withAi("off");
@@ -128,12 +130,58 @@ describe("with AI off", () => {
     const after = reads;
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(reads).toBeLessThanOrEqual(after + 1);
-    const gone = await openWindow(await owner(), {
-      on: withAi("on"),
-      recheck: { everyMs: 10, current: async () => null },
-    });
+    now = null;
+    const gone = await openWindow(await owner(), { on, recheckMs: 10 });
     await vi.waitFor(() => expect(gone.closed).not.toBeNull());
   });
+
+  it.each(["off", "on", "gone"])(
+    "a builder message that waited runs on the setting of now: %s",
+    async (then) => {
+      const principal = await owner();
+      let now: object | null = null;
+      const asked: string[] = [];
+      const hub = createBuilderHub({
+        current: async (scope) => {
+          asked.push(scope);
+          return now;
+        },
+      });
+      const on = { ...withAi("on"), BUILDER: hub } as AppEnv;
+      now = then === "gone" ? null : { ...withAi(then), BUILDER: hub };
+      const entry = hub.entry("single");
+      const text = `Waited ${then} ${Date.now()}`;
+      const first = await handleBuildTurn(
+        post("/api/build/turn", { text: `First ${text}` }),
+        on,
+        principal,
+      );
+      expect(first.status).toBe(200);
+      const second = await handleBuildTurn(post("/api/build/turn", { text }), on, principal);
+      expect(second.status).toBe(202);
+      await first.text();
+      await vi.waitFor(() => {
+        expect(asked).toEqual(["single"]);
+        expect(entry.waiting).toEqual([]);
+      });
+      const turns = async () =>
+        rawSql.all<{ status: string; error: string | null }>(
+          "SELECT t.status, t.error FROM core_build_turn t JOIN core_build_message m ON m.turn = t.turn AND m.role = 'user' WHERE m.parts::text LIKE ?",
+          `%"${text}"%`,
+        );
+      if (then === "gone") {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(await turns()).toEqual([]);
+        return;
+      }
+      await vi.waitFor(async () => {
+        const [turn] = await turns();
+        expect(turn).toMatchObject(
+          then === "on" ? { status: "done" } : { status: "error", error: AI_OFF_MESSAGE },
+        );
+      });
+    },
+  );
 
   it("has no speech provider and no judge, whatever keys are set", () => {
     const keys = { AI_KEY_ASSEMBLYAI: "k", TYPESAFE_API_KEY: "k" };

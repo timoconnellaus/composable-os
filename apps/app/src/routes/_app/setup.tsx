@@ -85,7 +85,7 @@ function SetupPage() {
   const productName = useProductName();
   const { isAdmin, ai } = Route.useRouteContext();
   // The step about AI is not asked while AI is off (ADR 1790); one left on it carries on after it.
-  const steps = ai ? STEPS : STEPS.filter((s) => s !== "ai");
+  const steps: readonly Step[] = ai ? STEPS : STEPS.filter((s) => s !== "ai");
   const navigate = useNavigate();
   const status = useOp("setup.status", {});
   const save = useOpMutation("setup.save", { invalidates: ["setup."] });

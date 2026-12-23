@@ -37,7 +37,7 @@ export const getSession = createServerFn({ method: "GET" }).handler(async ({ con
   // page that showed the full shell anyway would have every call it made refused by the host.
   const rights = user ? await loadStaffRights(db.query, user.id) : null;
   const packRole = rights?.packRole ?? null;
-  const ai = !aiOff(requestEnv());
+  const ai = !aiOff(requestEnv() as { COS_AI?: string });
   const setup = user?.role === "admin" ? await setupFor(db) : { open: false, screen: false };
   return {
     principal,

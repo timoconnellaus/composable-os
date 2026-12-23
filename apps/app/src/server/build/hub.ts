@@ -5,6 +5,7 @@
 // Durable Object was evicted.
 import type { AssistantEvent } from "@composable-os/core";
 import type { Pointed } from "../../lib/point.ts";
+import type { CurrentEnvironment } from "../assistant/hub.ts";
 
 /** One line of a reply's checklist: a change its turn recorded. */
 export interface ChecklistLine {
@@ -47,12 +48,15 @@ export interface BuildEntry {
 export interface BuilderHub {
   /** The business's chat, by its client scope (made on first use). */
   entry(scope: string): BuildEntry;
+  /** Given by the host (src/node/host.ts); absent, a scope's environment never changes. */
+  readonly current?: CurrentEnvironment | undefined;
 }
 
 /** The process's builder chats. */
-export function createBuilderHub(): BuilderHub {
+export function createBuilderHub(options: { current?: CurrentEnvironment } = {}): BuilderHub {
   const entries = new Map<string, BuildEntry>();
   return {
+    current: options.current,
     entry(scope) {
       let found = entries.get(scope);
       if (!found) {

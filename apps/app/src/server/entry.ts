@@ -29,7 +29,6 @@ import {
   servesManyClients,
   unknownHostResponse,
 } from "@composable-os/db/client-entries";
-import { clientForRequest } from "@composable-os/db/client-environment";
 import { type FrontEnv, frontFetch } from "@composable-os/db/front";
 import { runAdjudicatorCron } from "./adjudicator.ts";
 import { runEmbeddingCron } from "./ai.ts";
@@ -98,31 +97,15 @@ export interface AppParts {
   start: (request: Request) => Response | Promise<Response>;
 }
 
-async function assistantSocket(
-  request: Request,
-  env: Env,
-  current: CurrentEnv | undefined,
-): Promise<Response> {
+async function assistantSocket(request: Request, env: Env): Promise<Response> {
   const result = await authorize(request, env, { handlerType: "router" });
   if (!result.ok) return result.response;
-  return handleSocket(
-    request,
-    env as unknown as AssistantHttpEnv,
-    result.principal,
-    current && { current },
-  );
+  return handleSocket(request, env as unknown as AssistantHttpEnv, result.principal);
 }
 
 async function apiResponse(request: Request, env: ApiEnv): Promise<Response> {
   return (await handleApi(request, env)) ?? new Response("Not found", { status: 404 });
 }
-
-/**
- * The client's environment as the registry has it now, or null once the client is not served: for
- * what outlives its request (an open socket). A single-client deployment has none: its one
- * environment never changes while it runs.
- */
-type CurrentEnv = () => Promise<Env | null>;
 
 /** One request on its environment: the real `env`, or the client's the entry decided. */
 export function dispatch(
@@ -130,9 +113,8 @@ export function dispatch(
   env: Env,
   ctx: ExecutionContext,
   parts: AppParts,
-  current?: CurrentEnv,
 ): Response | Promise<Response> {
-  return runAsRequest(() => dispatchOne(request, env, ctx, parts, current));
+  return runAsRequest(() => dispatchOne(request, env, ctx, parts));
 }
 
 function dispatchOne(
@@ -140,7 +122,6 @@ function dispatchOne(
   env: Env,
   ctx: ExecutionContext,
   parts: AppParts,
-  current?: CurrentEnv,
 ): Response | Promise<Response> {
   // Staff sign-in codes go out as the host's own mail (ADR 0455), for whichever route asks.
   provideStaffCodes(env, staffCodesFor(env as unknown as ApiEnv));
@@ -156,7 +137,7 @@ function dispatchOne(
   if (isSupportRoute(pathname)) return handleSupportRoute(request, env);
   // The assistant thread's WebSocket (ADR 0340) is taken here for the person's thread (stage 72
   // step 3): TanStack Start does not take a socket. Identity is enforced here the same way.
-  if (pathname === SOCKET_PATH) return assistantSocket(request, env, current);
+  if (pathname === SOCKET_PATH) return assistantSocket(request, env);
   // A signed agreement's PDF and a version's blank form (stage 44 step 4, ADR 0645): the
   // operations decide who may have one; the route draws it. Before the surface, as media is.
   if (isAgreementPdfPath(pathname)) {
@@ -278,11 +259,7 @@ export async function hostFetch(
   if (writeOriginRefusal(request, clientEnv as unknown as WriteOriginEnv, env as WriteOriginHost)) {
     return writeOriginResponse();
   }
-  const hostname = new URL(request.url).hostname;
-  return staffAnswer(request, clientEnv, ctx, parts, async () => {
-    const now = await clientForRequest(env, hostname);
-    return now.served ? now.env : null;
-  });
+  return staffAnswer(request, clientEnv, ctx, parts);
 }
 
 /**
@@ -294,11 +271,8 @@ async function staffAnswer(
   clientEnv: Env,
   ctx: ExecutionContext,
   parts: AppParts,
-  current?: CurrentEnv,
 ): Promise<Response> {
-  const response = await runInClientEnv(clientEnv, () =>
-    dispatch(request, clientEnv, ctx, parts, current),
-  );
+  const response = await runInClientEnv(clientEnv, () => dispatch(request, clientEnv, ctx, parts));
   return withStaffHeaders(request, response);
 }
 
