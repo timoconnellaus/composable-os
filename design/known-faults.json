@@ -261,9 +261,6 @@
       "cut through": 3,
       "cut through, on a phone": 2
     },
-    "packs/jobs/blocks/jobs-schedule/move-view.tsx#MoveVisitView": {
-      "cut off at the side, on a phone": 1
-    },
     "packs/rostering/blocks/rostering-settings/settings-view.tsx#TeamSettingsView": {
       "cut off at the side": 1
     },
