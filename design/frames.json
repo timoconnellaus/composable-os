@@ -41,11 +41,6 @@
       "view": "apps/screens/waiting/jobs/agency.tsx#AgencyView",
       "fixture": "apps/screens/waiting/jobs/agency.fixture.ts"
     },
-    "jobs-customer-jobs": {
-      "file": "design/apps/trade.figcraft",
-      "view": "packs/jobs/blocks/jobs-work-orders/customer-jobs-view.tsx#CustomerJobsView",
-      "fixture": "apps/screens/previews/frames/jobs-customer-jobs.ts"
-    },
     "waiting-jobs-new-property": {
       "file": "design/apps/trade.figcraft",
       "view": "apps/screens/waiting/jobs/new-property.tsx#NewPropertyView",
@@ -832,28 +827,6 @@
       "id": "52531",
       "screen": "waiting-jobs-agency",
       "state": "mainPhone"
-    },
-    {
-      "id": "217821",
-      "screen": "jobs-customer-jobs",
-      "state": "main"
-    },
-    {
-      "id": "218361",
-      "screen": "jobs-customer-jobs",
-      "state": "mainPhone"
-    },
-    {
-      "id": "224803",
-      "screen": "jobs-customer-jobs",
-      "state": "main",
-      "theme": "dark"
-    },
-    {
-      "id": "225130",
-      "screen": "jobs-customer-jobs",
-      "state": "mainPhone",
-      "theme": "dark"
     },
     {
       "id": "45652",

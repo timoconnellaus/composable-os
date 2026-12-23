@@ -540,8 +540,6 @@ What follows was written before the order changed and still holds.
   the mark; an urgent job is first in its group there. The product's menu chooses the lists: with
   work ordered by other businesses on, Work orders (`only="ordered"`) and Customer jobs; with it
   off, one list.
-- **A fault to fix in the shared row:** a work order row with no name and no line under its title
-  draws a lone dot there.
 - **Running the real-host tests here:** `node scripts/bundle.mjs` in `apps/runner`, then
   `pnpm exec vitest run --config vitest.node.config.ts test/jobs.test.ts`.
 - **After merging `main`:** keep this branch's `apps/docs/public/screens/screens.json`, then run
