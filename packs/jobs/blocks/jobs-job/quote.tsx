@@ -54,9 +54,15 @@ export function quoteDates(quote: NonNullable<JobQuote["quote"]>): string {
 }
 
 function messageOf(error: unknown): string {
+  if ((error as { name?: unknown } | null)?.name === "NetworkError") {
+    return "We could not connect. Check your connection and try again.";
+  }
   const message = (error as { message?: unknown } | null)?.message;
   return typeof message === "string" && message ? message : "That did not work. Try again.";
 }
+
+/** Whether two answers from the host say the same. */
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /** Why a job has no quote to send, from the host's rule. */
 function whyNot(error: unknown): string {
@@ -115,8 +121,24 @@ export function JobQuoteSection({
   if (held.isPending) return <p aria-busy="true">Loading…</p>;
   if (held.error || !held.data) return <FieldError>We could not load the quote.</FieldError>;
 
-  const read = async () =>
-    ((await held.refetch?.()) as { data?: JobQuote } | undefined)?.data?.quote ?? null;
+  const read = async () => {
+    const answer = ((await held.refetch?.()) ?? {}) as { data?: JobQuote; error?: unknown };
+    if (answer.error || !answer.data)
+      throw answer.error ?? new Error("We could not load the quote.");
+    return answer.data.quote;
+  };
+
+  /**
+   * Whether the job and its quote are still what the page shows. The page may have been open while
+   * the job's customer changed or someone else sent a quote, and what is sent is what was read.
+   */
+  async function asShown(): Promise<boolean> {
+    const [now, answer] = await Promise.all([read(), supplied.refetch?.()]);
+    if (!same(now, quote)) return false;
+    const says = (answer ?? {}) as Pick<typeof supplied, "data" | "error">;
+    if (says.error) throw says.error;
+    return same(says.data?.create, supplied.data?.create);
+  }
 
   /** Writes the draft where there is none, and sends it, unless its deposit needs a look first. */
   async function press() {
@@ -125,16 +147,23 @@ export function JobQuoteSection({
     setSaid(null);
     setProblem(null);
     try {
-      let draft = quote?.state === "draft" ? quote : null;
+      if (!(await asShown())) {
+        setProblem("This job has changed since you opened it. Check the quote before you send it.");
+        return;
+      }
+      let draft = quote;
       if (!draft) {
         if (!supplied.data) return;
         await create.mutateAsync(supplied.data.create);
         draft = await read();
+        if (draft?.state !== "draft") {
+          setProblem("The quote was not sent. Try again.");
+          return;
+        }
         // Said beside the button now: the next press sends it.
-        if (draft?.state !== "draft" || draft.depositWarning) return;
+        if (draft.depositWarning) return;
       }
       const sent = await send.mutateAsync({ id: draft.quoteId, version: draft.version });
-      await read();
       const email = sent.email;
       setSaid(
         email?.status === "waiting"
@@ -144,10 +173,10 @@ export function JobQuoteSection({
             : "Quote sent",
       );
     } catch (error) {
-      setProblem(messageOf(error));
-      // What was written before it failed is shown, and the next press goes on from it.
-      await read();
+      setProblem(whyNot(error));
     } finally {
+      // What was written is shown, whether or not it went, and the next press goes on from it.
+      await held.refetch?.();
       setBusy(false);
     }
   }
@@ -155,7 +184,13 @@ export function JobQuoteSection({
   const visits = (job.data?.visits ?? []).filter((v) => v.state !== "cancelled");
   const toBook = Boolean(job.data && job.data.status === "open" && !visits.length);
   const outOfStep = open && supplied.data?.inStep === false;
-  const maySend = quote ? quote.state === "draft" : Boolean(supplied.data);
+  // A draft made out to somebody else is put right on the quote itself, never sent from here.
+  const wrongCustomer = open && supplied.data?.sameCustomer === false;
+  const maySend =
+    (!quote || quote.state === "draft") &&
+    Boolean(supplied.data) &&
+    !supplied.error &&
+    !wrongCustomer;
   const money = quote?.currency ?? currency.data?.baseCurrency;
 
   if (!quote && supplied.isPending) return <p aria-busy="true">Loading…</p>;
@@ -191,6 +226,14 @@ export function JobQuoteSection({
         <p className="text-sm text-muted-foreground">
           The job's prices have changed since this quote was written.
         </p>
+      )}
+      {wrongCustomer && (
+        <p className="text-sm text-muted-foreground">
+          The job's customer has changed since this quote was written.
+        </p>
+      )}
+      {quote?.state === "draft" && Boolean(supplied.error) && (
+        <p className="text-sm text-muted-foreground">{whyNot(supplied.error)}</p>
       )}
       {quote?.state === "draft" && quote.depositWarning && (
         <Alert>

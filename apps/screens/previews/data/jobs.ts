@@ -242,6 +242,7 @@ export const jobQuoteFor: JobsOperations["x.jobs.quoteFor"]["output"] = {
   netTotal: 80_000,
   current: { quoteId: "qte_1", state: "sent" },
   inStep: true,
+  sameCustomer: true,
 };
 
 export const jobCards: PipelinesOperations["x.pipelines.cardsAbout"]["output"] = {

@@ -1155,7 +1155,7 @@ Adds a type of work from the price list to what a job quotes, as a draft estimat
 
 ### quoteFor
 
-What a quote for a job says, from its estimate lines, ready to hand to quote.create as it stands: whom it is for (the job's organisation with its customer as contact, else the customer), the site, the job it is about, its title, each line's words, quantity and price in minor units before tax, and the business's usual deposit. Also the job's draft or sent quote if it has one, and whether that quote still says what the job's lines say. This writes nothing and sends nothing: a person who may write quotes makes the draft with quote.create, changes it with the quote operations, and sends it. Refused for a job charged by the hour, one the customer has accepted, one with no estimate lines, a line with no price, or no customer. Read-only.
+What a quote for a job says, from its estimate lines, ready to hand to quote.create as it stands: whom it is for (the job's organisation with its customer as contact, else the customer), the site, the job it is about, its title, each line's words, quantity and price in minor units before tax, and the business's usual deposit. Also the job's draft or sent quote if it has one, whether that quote still says what the job's lines say, and whether it is to the job's customer. This writes nothing and sends nothing: a person who may write quotes makes the draft with quote.create, changes it with the quote operations, and sends it. Refused for a job charged by the hour, one the customer has accepted, one with no estimate lines, a line with no price, or no customer. Read-only.
 
 |  |  |
 | --- | --- |
@@ -1199,6 +1199,7 @@ What a quote for a job says, from its estimate lines, ready to hand to quote.cre
 | `current.quoteId` | string | yes |   |   |
 | `current.state` | `"draft"`, `"sent"`, `"accepted"`, `"declined"`, `"expired"`, `"withdrawn"` | yes |   |   |
 | `inStep` | boolean or null | yes |   | Whether the current quote's lines are the job's lines; null with no quote |
+| `sameCustomer` | boolean or null | yes |   | Whether the current quote is to the job's customer; null with no quote |
 
 ### jobQuote
 

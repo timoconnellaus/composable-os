@@ -229,6 +229,7 @@ interface Supplied {
   netTotal: number;
   current: { quoteId: string; state: string } | null;
   inStep: boolean | null;
+  sameCustomer: boolean | null;
 }
 interface Seen {
   quote: {
@@ -414,6 +415,7 @@ describe("quotes for a job (stage 104 step 5)", () => {
       netTotal: 242000,
       current: null,
       inStep: null,
+      sameCustomer: null,
     });
     // It wrote nothing: no quote, and nothing on the job or its lines.
     expect(made.store.quotes).toHaveLength(0);
@@ -481,7 +483,19 @@ describe("quotes for a job (stage 104 step 5)", () => {
     const made = await quotedJob({ deposit: "10" });
     const { quoteId } = await draftFrom(made);
     const same = await made.host.runTool<Supplied>("quoteFor", { jobId: "job_1" });
-    expect(same).toMatchObject({ current: { quoteId, state: "draft" }, inStep: true });
+    expect(same).toMatchObject({
+      current: { quoteId, state: "draft" },
+      inStep: true,
+      sameCustomer: true,
+    });
+    const written = made.store.quotes[0];
+    if (!written) throw new Error("no quote");
+    written.billTo = { personId: "per_2" };
+    expect(await made.host.runTool<Supplied>("quoteFor", { jobId: "job_1" })).toMatchObject({
+      inStep: true,
+      sameCustomer: false,
+    });
+    written.billTo = { personId: "per_1" };
     await made.host.runTool("addLine", {
       jobId: "job_1",
       kind: "estimate",

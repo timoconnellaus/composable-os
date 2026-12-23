@@ -39,6 +39,7 @@ const SUPPLIED = {
   netTotal: 75_000,
   current: null,
   inStep: null,
+  sameCustomer: null,
 };
 const links = {
   screen: (key: string, record?: string) => `/s/jobs/${key}?record=${record}`,
@@ -79,8 +80,11 @@ function office(start: Quote | null, over: Record<string, unknown> = {}) {
     return { email: { status: "sent", reason: null } };
   });
   const jobs = {
-    useJobQuote: () => ({ ...answered(answer()), refetch: async () => ({ data: answer() }) }),
-    useQuoteFor: () => answered(SUPPLIED),
+    useJobQuote: () => ({ ...answered(answer()), refetch: async () => answered(answer()) }),
+    useQuoteFor: () => ({
+      ...answered(SUPPLIED),
+      refetch: async () => answered(SUPPLIED),
+    }),
     useCreateQuote: () => ({ mutateAsync: create }),
     useSendQuote: () => ({ mutateAsync: send }),
     useJobSummary: (id: string | null) => answered(id ? { status: "open", visits: [] } : undefined),
@@ -113,6 +117,9 @@ describe("a job's quote", () => {
     (jobs as unknown as Record<string, unknown>).useJobQuote = () => ({
       ...answered({ quote: written ? over : null, quoteIds: [], jobAccepted: false }),
       refetch: async () => {
+        if (!create.mock.calls.length) {
+          return { data: { quote: null, quoteIds: [], jobAccepted: false } };
+        }
         written = true;
         return { data: { quote: over, quoteIds: ["qte_1"], jobAccepted: false } };
       },
@@ -124,6 +131,42 @@ describe("a job's quote", () => {
     await press("Send quote");
     expect(create).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("a job whose customer has changed since the page opened sends nothing", async () => {
+    const moved = { ...SUPPLIED, create: { ...SUPPLIED.create, billTo: { personId: "per_2" } } };
+    const { jobs, create, send } = office(null, {
+      useQuoteFor: () => ({ ...answered(SUPPLIED), refetch: async () => answered(moved) }),
+    });
+    await mount(<JobQuoteSection jobs={jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    expect(create).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    expect(said()).toContain("This job has changed since you opened it.");
+  });
+
+  it("a quote someone else has sent since the page opened is not sent twice", async () => {
+    const { jobs, create, send } = office(null);
+    const theirs = { ...QUOTE, state: "sent" } as Quote;
+    (jobs as unknown as Record<string, unknown>).useJobQuote = () => ({
+      ...answered({ quote: null, quoteIds: [], jobAccepted: false }),
+      refetch: async () => answered({ quote: theirs, quoteIds: ["qte_1"], jobAccepted: false }),
+    });
+    await mount(<JobQuoteSection jobs={jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    expect(create).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    expect(said()).toContain("Check the quote before you send it.");
+  });
+
+  it("a draft to the job's previous customer is not offered for sending", async () => {
+    const { jobs } = office(QUOTE, {
+      useQuoteFor: () => answered({ ...SUPPLIED, sameCustomer: false }),
+    });
+    await mount(<JobQuoteSection jobs={jobs} jobId="job_1" links={links} />);
+    expect(said()).toContain("The job's customer has changed since this quote was written.");
+    expect(button("Send quote")).toBeUndefined();
+    expect(button("Open quote")).toBeDefined();
   });
 
   it("says why it did not go", async () => {

@@ -143274,7 +143274,7 @@
     },
     {
       "name": "x.jobs.quoteFor",
-      "description": "What a quote for a job says, from its estimate lines, ready to hand to quote.create as it stands: whom it is for (the job's organisation with its customer as contact, else the customer), the site, the job it is about, its title, each line's words, quantity and price in minor units before tax, and the business's usual deposit. Also the job's draft or sent quote if it has one, and whether that quote still says what the job's lines say. This writes nothing and sends nothing: a person who may write quotes makes the draft with quote.create, changes it with the quote operations, and sends it. Refused for a job charged by the hour, one the customer has accepted, one with no estimate lines, a line with no price, or no customer. Read-only. (Extension tool from Jobs 0.1.0.)",
+      "description": "What a quote for a job says, from its estimate lines, ready to hand to quote.create as it stands: whom it is for (the job's organisation with its customer as contact, else the customer), the site, the job it is about, its title, each line's words, quantity and price in minor units before tax, and the business's usual deposit. Also the job's draft or sent quote if it has one, whether that quote still says what the job's lines say, and whether it is to the job's customer. This writes nothing and sends nothing: a person who may write quotes makes the draft with quote.create, changes it with the quote operations, and sends it. Refused for a job charged by the hour, one the customer has accepted, one with no estimate lines, a line with no price, or no customer. Read-only. (Extension tool from Jobs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -143469,6 +143469,13 @@
               "boolean",
               "null"
             ]
+          },
+          "sameCustomer": {
+            "description": "Whether the current quote is to the job's customer; null with no quote",
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
         "required": [
@@ -143477,7 +143484,8 @@
           "lineTotals",
           "netTotal",
           "current",
-          "inStep"
+          "inStep",
+          "sameCustomer"
         ],
         "additionalProperties": false
       },

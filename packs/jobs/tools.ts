@@ -4101,6 +4101,7 @@ interface HostQuote {
   sentAt: string | null;
   acceptedAt?: string | null;
   version: number;
+  billTo: { personId: string | null; organisationId?: string | null };
 }
 interface QuoteRow {
   id: string;
@@ -4320,7 +4321,8 @@ export const quoteFor = defineTool({
     "stands: whom it is for (the job's organisation with its customer as contact, else the " +
     "customer), the site, the job it is about, its title, each line's words, quantity and " +
     "price in minor units before tax, and the business's usual deposit. Also the job's draft " +
-    "or sent quote if it has one, and whether that quote still says what the job's lines say. " +
+    "or sent quote if it has one, whether that quote still says what the job's lines say, and " +
+    "whether it is to the job's customer. " +
     "This writes nothing and sends nothing: a person who may write quotes makes the draft " +
     "with quote.create, changes it with the quote operations, and sends it. Refused for a job " +
     "charged by the hour, one the customer has accepted, one with no estimate lines, a line " +
@@ -4362,6 +4364,10 @@ export const quoteFor = defineTool({
       .boolean()
       .nullable()
       .describe("Whether the current quote's lines are the job's lines; null with no quote"),
+    sameCustomer: z
+      .boolean()
+      .nullable()
+      .describe("Whether the current quote is to the job's customer; null with no quote"),
   }),
   risk: "read",
   permission: PRICES,
@@ -4434,6 +4440,10 @@ export const quoteFor = defineTool({
           );
         })
       : null;
+    const sameCustomer = current
+      ? current.billTo.personId === customer &&
+        (current.billTo.organisationId ?? null) === (organisation ?? null)
+      : null;
     const lineTotals = wanted.map((l) => minor((l.quantity * l.unitPrice) / 100));
     return {
       jobId: job.id,
@@ -4450,6 +4460,7 @@ export const quoteFor = defineTool({
       netTotal: lineTotals.reduce((sum, t) => sum + t, 0),
       current: current ? { quoteId: current.id, state: current.state } : null,
       inStep,
+      sameCustomer,
     };
   },
 });
