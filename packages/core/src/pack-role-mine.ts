@@ -17,6 +17,9 @@
 //   - record.update writing a field that decides the reach (`who`, a path's relation, the live
 //     states' field, the window's datetimes, and the record's datetimes the host copies onto them
 //     by `staffed.timesFrom`, ADR 0756), on any object: refused;
+//     except a move of the window's times that the reach declares (`retime`, ADR 1840): only
+//     from a tool it names, called by the account as a person, to a time ahead of now and inside
+//     the declared days, and written with who moved it and when;
 //   - the host's calls on one record at a record point (`agreement.record.*`, ADR 0753): held as
 //     record.get, so the record must be reached;
 //   - a tool runs (its own calls are held in turn), and so do the account's own core operations
@@ -27,6 +30,7 @@ import { type Kysely, type RawBuilder, type SqlBool, sql } from "kysely";
 import { ForbiddenError, NotFoundError } from "./errors.ts";
 import { getObject } from "./fields/index.ts";
 import type { ObjectDefinition } from "./fields/types.ts";
+import type { ExtensionCaller } from "./operation.ts";
 import {
   fitObjectOf,
   PACK_ROLE_CORE_READS,
@@ -99,6 +103,16 @@ export interface MineReach {
    * party roles.
    */
   readonly contacts?: { readonly fields?: readonly string[]; readonly parties?: readonly string[] };
+  /**
+   * The tools of the object's extension that may move a reached record of this object to
+   * another time, and the fields that record the move as the holder's (ADR 1840).
+   */
+  readonly retime?: {
+    readonly tools: readonly string[];
+    readonly by: string;
+    readonly at: string;
+    readonly aheadDays: number;
+  };
 }
 
 /** The limit one call carries: the account it is for, and the role's reach by object. */
@@ -302,6 +316,68 @@ function decidingFields(limit: MineLimit, objectName: string): Set<string> {
   return fields;
 }
 
+/**
+ * Whether an update of `objectName` writing `deciding` is the one move of a record's time a role
+ * may make (ADR 1840). Every part must hold, and anything unclear is no:
+ *   - the call is made by the object's own extension, inside the run of a tool the object's
+ *     reach names in `retime`, a person's own (`humanOnly`), called by the account the limit is
+ *     for, as a person (the runtime's own record of the run, never the input);
+ *   - the fields that decide the reach among those written are only the window's datetimes that
+ *     the host copies from this object (or `through`'s own, when it is this object): never who
+ *     is named, a relation of the path, or the state;
+ *   - each new time is a real instant still to come and no further than `aheadDays` ahead;
+ *   - the same write records the move: `by` is the account the limit is for, and `at` is set.
+ * That the record is reached now is held by the caller, before this.
+ */
+function retimes(
+  limit: MineLimit,
+  objectName: string,
+  values: Record<string, unknown>,
+  deciding: readonly string[],
+  now: number,
+  caller: ExtensionCaller | undefined,
+): boolean {
+  const reach = Object.hasOwn(limit.reach, objectName) ? limit.reach[objectName] : undefined;
+  const retime = reach?.retime;
+  const tool = caller?.tool;
+  if (!reach || !retime || !reach.within || !caller || !tool) return false;
+  if (!objectName.startsWith(`${caller.id}.`) || !retime.tools.includes(tool.name)) return false;
+  if (tool.humanOnly !== true) return false;
+  if (tool.calledBy?.account !== limit.userId || tool.calledBy.actor !== "human") return false;
+  const times = new Set(
+    reach.through === objectName
+      ? [reach.within.from, reach.within.to].filter((n): n is string => n !== undefined)
+      : timesFromSources(reach, objectName),
+  );
+  if (times.size === 0 || !deciding.every((f) => times.has(f))) return false;
+  // A field any reach counts as more than a time (who is named, the state, a path's relation)
+  // is never moved this way.
+  const never = new Set<string>();
+  for (const other of Object.values(limit.reach)) {
+    if (other.through === objectName) {
+      never.add(other.who);
+      if (other.live) never.add(other.live.field);
+    }
+    let current = getObject(other.through);
+    for (const step of other.path) {
+      if (!current) break;
+      if (current.name === objectName) never.add(step);
+      const to = fieldOf(current, step)?.options?.to;
+      current = to ? getObject(to) : undefined;
+    }
+  }
+  if (deciding.some((f) => never.has(f))) return false;
+  const latest = now + retime.aheadDays * DAY_MS;
+  for (const field of deciding) {
+    const value = values[field];
+    const at = typeof value === "string" ? Date.parse(value) : Number.NaN;
+    if (!Number.isFinite(at) || at <= now || at > latest) return false;
+  }
+  if (values[retime.by] !== limit.userId) return false;
+  const at = values[retime.at];
+  return typeof at === "string" && Number.isFinite(Date.parse(at));
+}
+
 /** Whether `objectName` is a `through` object of the limit: its new records would name someone. */
 const namesHolders = (limit: MineLimit, objectName: string) =>
   Object.values(limit.reach).some((reach) => reach.through === objectName);
@@ -317,6 +393,8 @@ export async function holdRoleMine(
   operation: string,
   input: unknown,
   now: number,
+  /** The extension code making the call, as the runtime set it (never from input). */
+  caller?: ExtensionCaller | undefined,
 ): Promise<void> {
   if (!limit) return;
   const refuse = (why: string, details: Record<string, unknown> = {}) =>
@@ -387,7 +465,7 @@ export async function holdRoleMine(
   if (operation === "record.update") {
     const values = (record.values ?? {}) as Record<string, unknown>;
     const deciding = [...decidingFields(limit, object)].filter((f) => Object.hasOwn(values, f));
-    if (deciding.length) {
+    if (deciding.length && !retimes(limit, object, values, deciding, now, caller)) {
       throw refuse(`${deciding.join(", ")} of ${object} decide what it reaches`, {
         object,
         fields: deciding,

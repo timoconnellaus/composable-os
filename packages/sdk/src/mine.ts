@@ -35,6 +35,17 @@ export interface MineSpec {
    * them. Jobs' crew on a job: `{ fields: ["customer"], parties: ["tenant"] }`.
    */
   contacts?: { fields?: readonly string[]; parties?: readonly string[] };
+  /**
+   * The one exception to "a role does not change the times that decide what it reaches" (ADR
+   * 1840): the tools of this extension, each a person's own (`humanOnly`) under a permission the
+   * role holds, that may move a reached record of this object to another time. The host lets
+   * such a tool's write through only for a record its holder reaches now, only its window's
+   * datetimes, only to a time still to come and at most `aheadDays` ahead, and only when the
+   * same write records the move as the holder's: `by` (a read-only user field of the object) set
+   * to the account, and `at` (a read-only datetime field) set. Jobs' crew on a visit:
+   * `{ tools: ["moveMyVisit"], by: "movedBy", at: "movedAt", aheadDays: 21 }`.
+   */
+  retime?: { tools: readonly string[]; by: string; at: string; aheadDays: number };
 }
 
 const fieldName = z.string().max(40);
@@ -53,6 +64,15 @@ export const mineManifestSchema = z
       .object({
         fields: z.array(fieldName).min(1).max(10).optional(),
         parties: z.array(z.string().min(1).max(40)).min(1).max(10).optional(),
+      })
+      .strict()
+      .optional(),
+    retime: z
+      .object({
+        tools: z.array(z.string().min(1).max(80)).min(1).max(5),
+        by: fieldName,
+        at: fieldName,
+        aheadDays: z.number().int().min(1).max(366),
       })
       .strict()
       .optional(),
@@ -196,6 +216,52 @@ export function checkRoleMine(
           `${at}.live`,
           `${spec.through}'s states.follows moves a record from a state outside live into one in it: who reaches whose records is a person's to change`,
         );
+      }
+    }
+    // A tool that moves a reached record's time (ADR 1840): narrow by declaration.
+    if (spec.retime) {
+      const reached = own(object);
+      const staffed = through.staffed;
+      const link = staffed?.timesFrom ? fieldOf(through, staffed.timesFrom) : undefined;
+      const times = [spec.within?.from, spec.within?.to].filter((n): n is string => !!n);
+      const followed =
+        spec.through === object ||
+        (link?.to === object &&
+          !!staffed &&
+          times.every((n) => n === staffed.starts || n === staffed.ends));
+      if (!spec.within || !followed) {
+        contract(
+          `${at}.retime`,
+          `Only an object whose datetimes are the reach's window is moved: ${spec.through} itself, or the record its times follow (staffed.timesFrom)`,
+        );
+      }
+      for (const [i, name] of spec.retime.tools.entries()) {
+        const tool = Object.hasOwn(m.tools, name) ? m.tools[name] : undefined;
+        const holds = tool
+          ? (Array.isArray(tool.permission) ? tool.permission : [tool.permission]).some(
+              (p) => typeof p === "string" && role.permissions.includes(p),
+            )
+          : false;
+        if (!tool) {
+          contract(`${at}.retime.tools.${i}`, `"${name}" is not a tool of this extension`);
+        } else if (tool.humanOnly !== true || tool.risk !== "write" || !holds) {
+          contract(
+            `${at}.retime.tools.${i}`,
+            `"${name}" must be a person's own write (humanOnly, risk write) under a permission this role holds`,
+          );
+        }
+      }
+      for (const [key, type] of [
+        ["by", "user"],
+        ["at", "datetime"],
+      ] as const) {
+        const field = reached ? fieldOf(reached, spec.retime[key]) : undefined;
+        if (field?.type !== type || field.many || field.readOnly !== true) {
+          contract(
+            `${at}.retime.${key}`,
+            `"${spec.retime[key]}" must be a read-only ${type} field of ${object}: the move is recorded by the tool, never typed`,
+          );
+        }
       }
     }
     // The People a reached record names (record.contacts): its relations to a Person, its roles.
