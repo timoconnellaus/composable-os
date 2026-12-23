@@ -256,8 +256,8 @@ function SiteCard() {
                 defaultValue={site ?? ""}
               />
             </Field>
-            <Field className="grid flex-1 basis-40 gap-2">
-              <FieldLabel htmlFor="routine-booking-page">Booking page (optional)</FieldLabel>
+            <Field need="optional" className="grid flex-1 basis-40 gap-2">
+              <FieldLabel htmlFor="routine-booking-page">Booking page</FieldLabel>
               <Input
                 id="routine-booking-page"
                 name="bookingPage"
