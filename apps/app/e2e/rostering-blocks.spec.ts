@@ -315,6 +315,11 @@ test("a person marks time away; the rosterer sees the warning and a colleague do
     // The rosterer's week warns about it.
     await mount(page, block("rostering-week", "RosterWeek", { from: day }));
     await expect(page.locator(`[data-shift="${id}"] [data-warning="unavailable"]`)).toBeVisible();
+    // The open shift says why, and where that is set.
+    await page.locator(`[data-shift="${id}"]`).click();
+    await expect(
+      page.getByText(`${ann.name} said they are not available then. Set in “Time off”.`),
+    ).toHaveCount(1);
     // Ben's week shows the shift and nothing of Ann's time off: no warning at all.
     await mount(ben.page, block("rostering-week", "RosterWeek", { from: day }));
     const seen = ben.page.locator(`[data-shift="${id}"]`);

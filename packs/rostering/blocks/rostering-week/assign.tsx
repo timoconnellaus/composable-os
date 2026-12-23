@@ -10,6 +10,7 @@
 // other shift, nobody_qualified, the cut-off, a locked pay period, someone who no longer rosters).
 // Why a shift was not worked is forgotten once the call is over and when the page is left.
 import {
+  canGoPast,
   dateIn,
   forgetAfter,
   type RosteringHooks,
@@ -18,9 +19,10 @@ import {
   refusalNext,
   rosterRefusal,
   shiftTime,
-  warningLabel,
+  warningSetIn,
 } from "@composable-os/pack-rostering/client";
 import { type FormEvent, useId, useState } from "react";
+import { Alert, AlertDescription } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
@@ -105,6 +107,9 @@ export function Assign({
   }
 
   const data = candidates.data;
+  const onRow = new Set<string>(
+    data?.people.find((p) => p.account === data.current.account)?.warnings.map((w) => w.code),
+  );
   const groups = data
     ? [
         { title: "Could take it", people: data.people.filter((p) => p.eligible) },
@@ -190,6 +195,16 @@ export function Assign({
               ) : null}
             </div>
           ) : null}
+          {/* What the person on it is warned of. Their own row says the rest, so it isn't said twice. */}
+          {(shift.warnings ?? [])
+            .filter((w) => canGoPast(w.code) && !onRow.has(w.code))
+            .map((w) => (
+              <Alert key={`${w.code}:${w.account ?? ""}`} variant="warning" role="note">
+                <AlertDescription>
+                  {[w.message, warningSetIn(w.code)].filter(Boolean).join(" ")}
+                </AlertDescription>
+              </Alert>
+            ))}
           <div className="flex flex-wrap gap-2">
             {data.current.account ? (
               <Button
@@ -243,11 +258,10 @@ export function Assign({
                         {p.warnings.map((w) => (
                           <span
                             key={w.code}
-                            className="ml-1 rounded border px-1 text-xs"
-                            title={w.message}
+                            className="mt-1 block rounded border border-warning-border bg-warning-bg px-1.5 py-0.5 text-xs text-warning-foreground"
                             data-warning={w.code}
                           >
-                            {warningLabel(w.code)}
+                            {[w.message, warningSetIn(w.code)].filter(Boolean).join(" ")}
                           </span>
                         ))}
                         {p.clash ? (
