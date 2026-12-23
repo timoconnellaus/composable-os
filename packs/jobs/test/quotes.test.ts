@@ -1,7 +1,6 @@
 // Stage 104 step 5: quotes for a job, Jobs' side. The quote is core's (stage 35): these tests
 // stand core's quote operations in with a small store, and check what Jobs supplies for
-// quote.create, the deposit and its warning, and a job catching up with a quote its customer
-// accepted. The same against the real host: apps/runner/test/jobs-quotes.test.ts.
+// quote.create, the deposit and its warning, and the job moving on once its customer has accepted. The same against the real host: apps/runner/test/jobs-quotes.test.ts.
 import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
 import extension from "../index.ts";
@@ -224,7 +223,6 @@ interface Seen {
   } | null;
   depositToSet: { kind: string; value: number | null } | null;
   jobAccepted: boolean;
-  toFollow: boolean;
 }
 
 /** job_1 with two estimate lines: a switchboard at $1,850 and two fans from the price list. */
@@ -321,13 +319,13 @@ describe("quotes for a job (stage 104 step 5)", () => {
     const { host } = hostWith();
     expect(host.issues).toEqual([]);
     expect(Object.keys(host.manifest.objects).filter((o) => /quote/i.test(o))).toEqual([]);
-    // Money is for those who see prices; catching a job up is the office's.
+    // Money is for those who see prices; what an acceptance changes is the host's to write.
     expect(host.manifest.tools.addPriceListLine?.permission).toBe("jobs:prices");
     expect(host.manifest.tools.quoteFor?.permission).toBe("jobs:prices");
     expect(host.manifest.tools.quoteFor?.risk).toBe("read");
     expect(host.manifest.tools.jobQuote?.permission).toBe("jobs:prices");
     expect(host.manifest.tools.jobQuote?.risk).toBe("read");
-    expect(host.manifest.tools.followQuote?.permission).toBe("jobs:manage");
+    expect(Object.keys(host.manifest.tools)).not.toContain("followQuote");
     // Jobs reads a quote and nothing more: writing, sending and deciding one stay core's.
     expect(
       host.manifest.permissions.operations.filter((o) => o.startsWith("quote.")).sort(),
@@ -506,7 +504,6 @@ describe("quotes for a job (stage 104 step 5)", () => {
       quote: null,
       depositToSet: null,
       jobAccepted: false,
-      toFollow: false,
     });
     const { quoteId } = await draftFrom(made);
     const draft = await made.host.runTool<Seen>("jobQuote", { jobId: "job_1" });
@@ -518,7 +515,6 @@ describe("quotes for a job (stage 104 step 5)", () => {
         deposit: { kind: "percent", percent: 10, amount: 26620 },
         depositWarning: null,
       },
-      toFollow: false,
     });
     // A deposit for this quote alone: what it would come to, the warning, and what to hand to
     // quote.update. Nothing is changed by asking.
@@ -552,75 +548,47 @@ describe("quotes for a job (stage 104 step 5)", () => {
     const half = await other.host.runTool<Seen>("jobQuote", { jobId: "job_1" });
     expect(half.quote?.deposit.amount).toBe(133100);
     expect(half.quote?.depositWarning).toBeNull();
-    // Once the customer accepts, the job has yet to catch up.
+    // Accepted: the quote says so. The job's own fact is the host's to write (`quoted`).
     made.store.send(quoteId);
     made.store.accept(quoteId);
     expect(await made.host.runTool<Seen>("jobQuote", { jobId: "job_1" })).toMatchObject({
       quote: { state: "accepted", number: "Q-0041" },
       jobAccepted: false,
-      toFollow: true,
     });
   });
 
-  it("an accepted quote moves the job: the fact, its lines approved, the Accepted stage", async () => {
-    const made = await quotedJob({ deposit: "10" });
-    const { host, store } = made;
-    const { quoteId } = await draftFrom(made);
-    type Followed = {
-      followed: boolean;
-      quoteState: string | null;
-      acceptedAt: string | null;
-      stage: string | null;
-      approvedLines: string[];
-      linesNotOnQuote: number;
-      notMoved: string | null;
-    };
-    // Nothing happens while the customer has not decided.
-    store.send(quoteId);
-    expect(await host.runTool<Followed>("followQuote", { jobId: "job_1" })).toMatchObject({
-      followed: false,
-      quoteState: "sent",
-      acceptedAt: null,
-      stage: "stg_sent",
+  it("says what the host changes on a job when its customer accepts", () => {
+    const { host } = hostWith();
+    expect(host.manifest.objects.job?.quoted).toEqual({
+      acceptedAt: "acceptedAt",
+      acceptedBy: { field: "acceptedBy", value: "quote" },
+      acceptedHow: "acceptedHow",
+      lines: { object: "line", from: "draft", only: { field: "kind", value: "estimate" } },
     });
-    expect(row(host, JOB, "job_1").acceptedAt).toBeUndefined();
-    // Work added after the quote went out is not what the customer accepted.
-    await host.runTool("addLine", {
-      jobId: "job_1",
-      kind: "estimate",
-      description: "Extra power point",
-      quantity: 1,
-      unitPrice: 95,
-    });
-    store.accept(quoteId, "2031-06-04T02:00:00.000Z");
-    const followed = await host.runTool<Followed>("followQuote", { jobId: "job_1" });
-    expect(followed).toMatchObject({
-      followed: true,
-      quoteState: "accepted",
-      acceptedAt: "2031-06-04T02:00:00.000Z",
-      stage: "stg_accepted",
-      linesNotOnQuote: 1,
-      notMoved: null,
-    });
-    expect(followed.approvedLines).toHaveLength(2);
-    expect(row(host, JOB, "job_1")).toMatchObject({
+  });
+
+  /** job_1 as the host leaves it once its quote is accepted, in `stage`. */
+  const accepted = (stage: string, more: Record<string, unknown> = {}) => {
+    const rows = records();
+    const job = rows[JOB]?.[0];
+    if (!job) throw new Error("no job");
+    Object.assign(job, {
       acceptedAt: "2031-06-04T02:00:00.000Z",
       acceptedBy: "quote",
       acceptedHow: "Quote Q-0041",
-      stage: "stg_accepted",
+      stage,
+      ...more,
     });
-    expect(lines(host).map((l) => [l.description, l.state])).toEqual([
-      ["Switchboard upgrade", "approved"],
-      ["Ceiling fan install", "approved"],
-      ["Extra power point", "draft"],
-    ]);
-    // Sent again it changes nothing, and a job moved on since is not pulled back.
-    host.records
-      .get(JOB)
-      ?.set("job_1", { ...row(host, JOB, "job_1"), id: "job_1", stage: "stg_booked" });
-    const again = await host.runTool<Followed>("followQuote", { jobId: "job_1" });
-    expect(again).toMatchObject({ followed: false, stage: "stg_booked" });
-    expect(again.approvedLines).toHaveLength(2);
+    return hostWith({}, rows).host;
+  };
+
+  it("an accepted quote moves the job to the next stage that needs it accepted", async () => {
+    const host = accepted("stg_sent");
+    const run = await host.runAutomation("quoteAccepted", { record: { object: JOB, id: "job_1" } });
+    expect(run.error).toBeNull();
+    expect(run.undeclared).toEqual([]);
+    expect(run.value).toEqual({ moved: true });
+    expect(row(host, JOB, "job_1").stage).toBe("stg_accepted");
     // Once accepted, the way the job is priced and its quote both stay.
     expect(await refused(host.runTool("setPricing", { jobId: "job_1", pricing: "callout" }))).toBe(
       "accepted",
@@ -628,21 +596,18 @@ describe("quotes for a job (stage 104 step 5)", () => {
     expect(await refused(host.runTool("quoteFor", { jobId: "job_1" }))).toBe("accepted");
   });
 
-  it("leaves an acceptance the office recorded first as it is", async () => {
-    const made = await quotedJob();
-    const { quoteId } = await draftFrom(made);
-    made.store.send(quoteId);
-    await made.host.runTool("recordAcceptance", {
-      jobId: "job_1",
-      how: "Phone call",
-      estimateLines: [],
-    });
-    made.store.accept(quoteId);
-    const out = await made.host.runTool<{ followed: boolean }>("followQuote", { jobId: "job_1" });
-    expect(out.followed).toBe(false);
-    expect(row(made.host, JOB, "job_1")).toMatchObject({
-      acceptedBy: "office",
-      acceptedHow: "Phone call",
-    });
+  it("leaves a job already past that stage, or no longer open, where it is", async () => {
+    for (const [stage, more] of [
+      ["stg_accepted", {}],
+      ["stg_booked", {}],
+      ["stg_sent", { status: "lost" }],
+    ] as const) {
+      const host = accepted(stage, more);
+      const run = await host.runAutomation("quoteAccepted", {
+        record: { object: JOB, id: "job_1" },
+      });
+      expect(run.value).toEqual({ moved: false });
+      expect(row(host, JOB, "job_1").stage).toBe(stage);
+    }
   });
 });

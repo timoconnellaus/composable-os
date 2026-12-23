@@ -275,6 +275,11 @@ export interface ObjectDefinition {
   workedOn?: WorkedOnDefinition;
   /** Extension objects: its records are lines an invoice takes, once (stage 39, ADR 0757). */
   billable?: BillableDefinition;
+  /**
+   * Extension objects: what a customer accepting a quote about the record changes on it (stage
+   * 104, ADR 1850), its lines' object by its registry name.
+   */
+  quoted?: import("@composable-os/sdk").QuotedSpec;
   /** Extension objects: a claim on a thing (a room) for the record's time (stage 49, ADR 0765). */
   occupies?: OccupiesDefinition;
   /**

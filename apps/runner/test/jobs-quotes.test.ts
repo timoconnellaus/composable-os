@@ -4,15 +4,18 @@
 // estimate lines is taken by quote.create as it stands; the quote is found again by what it is
 // about; the deposit is the business's usual one, and one for this quote alone is checked against
 // the state's limit; writing the quote needs core's own permission, which Jobs' account never
-// holds; and a job is left alone while its quote is not accepted.
+// holds; and a customer accepting the quote by its link accepts the job (ADR 1850): the host writes
+// the fact and approves the lines the quote carried, and the job's stage follows.
 import {
   type ActingUser,
   type ExtensionHost,
   type InvocationContext,
   invokeByName,
+  memoryEventSink,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { dispatch, runWorkflows } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, createMember, db, host, unique } from "./helpers.ts";
 
@@ -56,6 +59,8 @@ let office: ActingUser;
 /** jobs:prices, no invoices:write. */
 let pricer: ActingUser;
 let customer: string;
+/** The version of the quote terms the customer accepts. */
+let terms: string;
 
 const staff = (user: ActingUser): InvocationContext => ({
   actor: "human",
@@ -133,7 +138,38 @@ interface Seen {
     depositWarning: { code: string; limitPercent: number; limitAmount: number } | null;
   } | null;
   depositToSet: { kind: string; value: number | null } | null;
-  toFollow: boolean;
+  jobAccepted: boolean;
+}
+
+/** Published quote terms, attached where a customer accepts a quote: without them none is sent. */
+async function quoteTerms(): Promise<string> {
+  const as = staff(admin);
+  const { id } = await run<{ id: string }>(
+    "agreement.create",
+    { title: unique("Fixture quote terms"), kind: "terms" },
+    as,
+  );
+  const draft = await run<{ hash: string; rev: number }>(
+    "agreement.draft.save",
+    {
+      id,
+      body: {
+        blocks: [
+          { type: "paragraph", content: [{ type: "text", text: "Fixture terms: not real." }] },
+        ],
+      },
+      tickLabel: "I have read this fixture",
+      how: "typed",
+    },
+    as,
+  );
+  const { version } = await run<{ version: { id: string } }>(
+    "agreement.publish",
+    { documentId: id, draftHash: draft.hash, draftRev: draft.rev, number: 1, change: "small" },
+    as,
+  );
+  await run("agreement.attach", { documentId: id, points: ["quote"] }, as);
+  return version.id;
 }
 
 /** The office's two steps: what Jobs supplies, then core's quote.create as the person. */
@@ -184,6 +220,7 @@ beforeAll(async () => {
     { extension: "jobs", values: { state: "NSW", deposit: "10" } },
     staff(admin),
   );
+  terms = await quoteTerms();
   office = await staffAccount("Olive Office", ["jobs:prices", "invoices:write"]);
   pricer = await staffAccount("Pat Pricer", ["jobs:prices"]);
   customer = (
@@ -261,7 +298,6 @@ describe("quotes for a job (stage 104 step 5)", () => {
         deposit: { kind: "percent", percent: 10, amount: 26620 },
         depositWarning: null,
       },
-      toFollow: false,
     });
     const asked = await run<Seen>(
       "x.jobs.jobQuote",
@@ -299,30 +335,115 @@ describe("quotes for a job (stage 104 step 5)", () => {
     expect(Number(count.n)).toBe(0);
   });
 
-  it("does nothing to the job while its quote is not accepted", async () => {
-    const job = await quotedJob("Waiting switchboard");
-    const quote = await draftQuote(job.jobId);
-    const before = await run<{
-      followed: boolean;
-      quoteId: string | null;
-      quoteState: string | null;
-      approvedLines: string[];
-    }>("x.jobs.followQuote", { jobId: job.jobId }, staff(office));
-    expect(before).toEqual(
-      expect.objectContaining({
-        followed: false,
-        quoteId: quote.id,
-        quoteState: "draft",
-        approvedLines: [],
-      }),
+  /** Sends a draft and returns the quote with the token of its link, caught as the host drew it. */
+  async function sendQuote(quote: { id: string; version: number }) {
+    const drawn: string[] = [];
+    const real = crypto.getRandomValues.bind(crypto);
+    const spy = vi.spyOn(crypto, "getRandomValues").mockImplementation(((array: Uint8Array) => {
+      const out = real(array);
+      if (array instanceof Uint8Array && array.length === 32) {
+        drawn.push([...array].map((b) => b.toString(16).padStart(2, "0")).join(""));
+      }
+      return out;
+    }) as typeof crypto.getRandomValues);
+    try {
+      const sent = await run<Quote & { number: string }>(
+        "quote.send",
+        { id: quote.id, version: quote.version },
+        staff(admin),
+      );
+      return { sent, tokens: drawn };
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  /** The customer accepts on their own page, by the link, and what follows from it runs. */
+  async function acceptByLink(quoteId: string, tokens: string[]) {
+    const hash = (await rawSql.first(
+      "SELECT token_hash FROM core_quote WHERE id = ?",
+      quoteId,
+    )) as {
+      token_hash: string;
+    };
+    const token = await opens(tokens, hash.token_hash);
+    const events = memoryEventSink();
+    await invokeByName(
+      "quote.accept",
+      { quoteId, token, versionId: terms, typedName: "Casey Customer" },
+      {
+        principal: { kind: "public" },
+        db,
+        extensionHost: shippedHost,
+        events,
+      },
     );
+    await runWorkflows(() => dispatch(events.messages));
+  }
+
+  async function opens(tokens: string[], hash: string) {
+    for (const token of tokens) {
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+      const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      if (hex === hash) return token;
+    }
+    throw new Error("the send's token was not found");
+  }
+
+  const stageName = async (jobId: string) => {
+    const { values } = await get(JOB, jobId);
+    return (await get("jobs.stage", String(values.stage))).values.name;
+  };
+
+  it("a customer accepting by the link accepts the job, approves what was quoted and moves it on", async () => {
+    const job = await quotedJob("Accepted online");
+    const { sent, tokens } = await sendQuote(await draftQuote(job.jobId));
+    // Sent, and not yet accepted: the job says nothing of it.
     expect((await get(JOB, job.jobId)).values.acceptedAt ?? null).toBeNull();
     for (const id of job.lines) expect((await get(LINE, id)).values.state).toBe("draft");
-    // The accepted half is in packs/jobs/test/quotes.test.ts. Here the database lets a quote be
-    // accepted only with its customer's acceptance (core_quote_accepted), which is made by the
-    // quote's link: that journey belongs with the customer's page (stage 104 step 6).
-    await expect(
-      rawSql.run("UPDATE core_quote SET state = 'accepted' WHERE id = ?", quote.id),
-    ).rejects.toThrow();
+    // Work added after the quote went out is not what the customer accepted.
+    const extra = await run<{ lineId: string }>(
+      "x.jobs.addLine",
+      {
+        jobId: job.jobId,
+        kind: "estimate",
+        description: "Extra power point",
+        quantity: 1,
+        unitPrice: 95,
+      },
+      staff(office),
+    );
+    await acceptByLink(sent.id, tokens);
+
+    const { values } = await get(JOB, job.jobId);
+    expect(values).toMatchObject({ acceptedBy: "quote", acceptedHow: `Quote ${sent.number}` });
+    expect(values.acceptedAt).toBeTruthy();
+    for (const id of job.lines) expect((await get(LINE, id)).values.state).toBe("approved");
+    expect((await get(LINE, extra.lineId)).values.state).toBe("draft");
+    expect(await stageName(job.jobId)).toBe("Accepted");
+    expect(await run<Seen>("x.jobs.jobQuote", { jobId: job.jobId }, staff(office))).toMatchObject({
+      quote: { state: "accepted" },
+      jobAccepted: true,
+    });
+  });
+
+  it("an acceptance the office recorded first stays as the office recorded it", async () => {
+    const job = await quotedJob("Accepted by phone");
+    const { sent, tokens } = await sendQuote(await draftQuote(job.jobId));
+    await run(
+      "x.jobs.recordAcceptance",
+      { jobId: job.jobId, how: "Phone call", estimateLines: [] },
+      staff(admin),
+    );
+    const before = await get(JOB, job.jobId);
+    await acceptByLink(sent.id, tokens);
+    const after = await get(JOB, job.jobId);
+    expect(after.values).toMatchObject({
+      acceptedAt: before.values.acceptedAt,
+      acceptedBy: "office",
+      acceptedHow: "Phone call",
+      stage: before.values.stage,
+    });
+    for (const id of job.lines) expect((await get(LINE, id)).values.state).toBe("draft");
   });
 });

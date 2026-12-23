@@ -1200,7 +1200,7 @@ What a quote for a job says, from its estimate lines, ready to hand to quote.cre
 
 ### jobQuote
 
-A job's quote as it stands: the accepted one, else the draft being written, else the one the customer holds, else the newest. Its number, state, totals, valid-until and deposit, with a warning where the deposit is over the state's limit for home building work at this price, and whether the job has caught up with an accepted quote (followQuote does that). Give a deposit to see what it would come to on this quote and whether it is over the limit, with the value to hand to quote.update: nothing is changed here. Null where the job has no quote. Amounts are integers in minor units (cents). Read-only.
+A job's quote as it stands: the accepted one, else the draft being written, else the one the customer holds, else the newest. Its number, state, totals, valid-until and deposit, with a warning where the deposit is over the state's limit for home building work at this price, and whether the job is accepted. Give a deposit to see what it would come to on this quote and whether it is over the limit, with the value to hand to quote.update: nothing is changed here. Null where the job has no quote. Amounts are integers in minor units (cents). Read-only.
 
 |  |  |
 | --- | --- |
@@ -1245,38 +1245,6 @@ A job's quote as it stands: the accepted one, else the draft being written, else
 | `depositToSet.kind` | `"none"`, `"percent"`, `"amount"` | yes |   |   |
 | `depositToSet.value` | integer or null | yes |   |   |
 | `jobAccepted` | boolean | yes |   | True once the job holds its Accepted fact |
-| `toFollow` | boolean | yes |   | True when the customer accepted the quote and the job does not say so yet |
-
-### followQuote
-
-Brings a job in step with its quote once the customer has accepted it: sets the job's Accepted fact as the quote's (when the customer accepted, and the quote's number), approves the draft estimate lines the quote carries, and moves the job to the stage named, or to the next stage of its pipeline that needs the job accepted. It records what the customer did on the quote's own page and takes nobody's word, so it does nothing while the quote is not accepted, and nothing on a decline: whether a declined job is lost is the office's to say. Lines the accepted quote does not carry stay drafts and are counted, for the office to put right. Safe to send again.
-
-|  |  |
-| --- | --- |
-| Risk | `write` |
-| Audiences | `staff` |
-| Permission | `jobs:manage` |
-
-#### Input
-
-| Field | Type | Required | Limits | Description |
-| --- | --- | --- | --- | --- |
-| `jobId` | string | yes | min length 1, max length 64 |   |
-| `stageId` | string |   | min length 1, max length 64 | A stage to move the job to, in place of the usual one |
-
-#### Output
-
-| Field | Type | Required | Limits | Description |
-| --- | --- | --- | --- | --- |
-| `jobId` | string | yes |   |   |
-| `quoteId` | string or null | yes |   |   |
-| `quoteState` | `"draft"`, `"sent"`, `"accepted"`, `"declined"`, `"expired"`, `"withdrawn"` or null | yes |   |   |
-| `followed` | boolean | yes |   | True when this call set the job's Accepted fact |
-| `acceptedAt` | string or null | yes |   |   |
-| `stage` | string or null | yes |   |   |
-| `notMoved` | string or null | yes |   | Why the job stayed in its stage, where it did |
-| `approvedLines` | array of string | yes |   |   |
-| `linesNotOnQuote` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Draft estimate lines the quote does not carry |
 
 ### clockIn
 
@@ -1691,7 +1659,14 @@ What is owed and not yet billed, as a CSV file for the accounting system: one ro
 
 ## Automations
 
-None.
+### quoteAccepted
+
+**Move a job on when its quote is accepted.** When a customer accepts a job's quote, moves the job to the next stage of its pipeline that needs the job accepted. A job already past it, or no longer open, stays where it is.
+
+|  |  |
+| --- | --- |
+| Trigger | fieldChanged on jobs.job, field acceptedAt |
+| Steps | `move` Move the job to its Accepted stage |
 
 ## Core operations it may call
 

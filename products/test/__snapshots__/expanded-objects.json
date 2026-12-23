@@ -7798,7 +7798,7 @@
         "type": "datetime"
       },
       "acceptedAt": {
-        "description": "When the customer accepted the work. Set by the office's record of it (recordAcceptance) until quotes are built; the Accepted stage needs it.",
+        "description": "When the customer accepted the work: their quote, or the office's record of it (recordAcceptance). The Accepted stage needs it.",
         "label": "Accepted at",
         "readOnly": true,
         "type": "datetime"
@@ -7820,7 +7820,7 @@
         "type": "select"
       },
       "acceptedHow": {
-        "description": "What the office recorded (a signed paper estimate, a phone call).",
+        "description": "The quote's number, or what the office recorded (a signed paper estimate, a phone call).",
         "label": "How it was accepted",
         "readOnly": true,
         "type": "text"
@@ -7909,6 +7909,22 @@
       "order": 30
     },
     "plural": "Jobs",
+    "quoted": {
+      "acceptedAt": "acceptedAt",
+      "acceptedBy": {
+        "field": "acceptedBy",
+        "value": "quote"
+      },
+      "acceptedHow": "acceptedHow",
+      "lines": {
+        "from": "draft",
+        "object": "line",
+        "only": {
+          "field": "kind",
+          "value": "estimate"
+        }
+      }
+    },
     "stages": {
       "closedDate": "closedAt",
       "defaultGroupSetting": "defaultPipeline",

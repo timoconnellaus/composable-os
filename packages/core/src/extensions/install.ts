@@ -849,6 +849,15 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
         message: `A runtime extension cannot declare ${name} lines an invoice takes. ${why}`,
       });
     }
+    // A customer's acceptance written on a record, and its lines approved to bill (ADR 1850).
+    if (object.quoted) {
+      issues.push({
+        stage: "contract",
+        code: "outside_audience",
+        path: `objects.${name}.quoted`,
+        message: `A runtime extension cannot declare what a customer accepting a quote changes on ${name}. ${why}`,
+      });
+    }
     // Who looks after whom opens a pack role's reach to a Person's records (ADRs 0831, 0889).
     if (object.team) {
       issues.push({

@@ -39,6 +39,7 @@ export * from "./parties.ts";
 export * from "./parts.ts";
 export * from "./permissions.ts";
 export * from "./questions.ts";
+export * from "./quoted.ts";
 export * from "./recurring.ts";
 export * from "./renamed.ts";
 export * from "./restricted-fields.ts";

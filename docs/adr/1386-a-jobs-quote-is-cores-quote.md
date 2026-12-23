@@ -50,6 +50,10 @@ hears that its customer accepted.
    office recorded first stands. A decline moves nothing: whether the job is lost is the office's
    to say.
 
+   *Amended 2026-12-24:* `followQuote` is gone. The host sets the fact and approves the lines in
+   the acceptance's own batch, by the job's `quoted` declaration, and an automation of Jobs moves
+   the job on ([ADR 1850](1850-a-customer-accepting-a-quote-accepts-the-record-it-is-about.md)).
+
 ## Consequences
 
 - A trades quote and a gym quote are the same record, read by the same screens and the same

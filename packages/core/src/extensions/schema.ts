@@ -25,6 +25,7 @@ import {
   isRestrictedField,
   type LocatedManifest,
   type OccupiesManifest,
+  type QuotedManifest,
   RECURRING_HORIZON_DAYS,
   type RecurringScheduleManifest,
   type SellableManifest,
@@ -128,6 +129,8 @@ export interface ObjectDefinitionJson {
   workedOn?: WorkedOnManifest;
   /** Lines an invoice takes, once (stage 39, ADR 0757), as declared. */
   billable?: BillableManifest;
+  /** What a customer accepting a quote changes on it (stage 104, ADR 1850), as declared. */
+  quoted?: QuotedManifest;
   /** A claim on a thing (stage 49, ADR 0765), as declared. */
   occupies?: OccupiesManifest;
   /** Which location each record is at (stage 64, ADR 0911), as declared. */
@@ -1194,6 +1197,19 @@ function billableDefinition(
   };
 }
 
+/** The quoted declaration (ADR 1850), its lines' object by its registry name. */
+function quotedDefinition(object: ObjectState): Pick<ObjectDefinition, "quoted"> {
+  const declared = object.definition.quoted;
+  if (!declared) return {};
+  const { lines, ...rest } = declared;
+  return {
+    quoted: {
+      ...rest,
+      ...(lines ? { lines: { ...lines, object: `${object.extensionId}.${lines.object}` } } : {}),
+    },
+  };
+}
+
 /** `located` and `agree` (ADR 0911), each path with the object a relation names. */
 function locatedDefinition(
   object: ObjectState,
@@ -1690,6 +1706,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...staffedDefinition(object, own),
       ...workedOnDefinition(object, own),
       ...billableDefinition(object, own),
+      ...quotedDefinition(object),
       ...occupiesDefinition(object, own),
       ...locatedDefinition(object, own),
       ...(object.definition.calendarEntry

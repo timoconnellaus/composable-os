@@ -4234,6 +4234,15 @@ off the draft gives it back; a void, or a credit note for the whole line, releas
 again). While on an invoice, the pack cannot void it (`on_invoice`).
 _Avoid_: claim for this outside invoices (a **claim** is places taken from a capacity)
 
+### Quoted
+
+(record)
+
+A record that its customer accepts by accepting a quote about it, declared `quoted` by its object
+(a job, stage 104 step 18, ADR 1850). The host sets its accepted fact and approves the lines the
+quote carried, in the acceptance's own batch.
+_Avoid_: followed, synced
+
 ### Void
 
 (an invoice)

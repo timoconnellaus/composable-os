@@ -140527,129 +140527,6 @@
       "pack": "jobs"
     },
     {
-      "name": "x.jobs.followQuote",
-      "description": "Brings a job in step with its quote once the customer has accepted it: sets the job's Accepted fact as the quote's (when the customer accepted, and the quote's number), approves the draft estimate lines the quote carries, and moves the job to the stage named, or to the next stage of its pipeline that needs the job accepted. It records what the customer did on the quote's own page and takes nobody's word, so it does nothing while the quote is not accepted, and nothing on a decline: whether a declined job is lost is the office's to say. Lines the accepted quote does not carry stay drafts and are counted, for the office to put right. Safe to send again. (Extension tool from Jobs 0.1.0.)",
-      "risk": "write",
-      "audiences": [
-        "staff"
-      ],
-      "kind": "mutation",
-      "input": {
-        "type": "object",
-        "properties": {
-          "jobId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64
-          },
-          "stageId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64,
-            "description": "A stage to move the job to, in place of the usual one"
-          }
-        },
-        "required": [
-          "jobId"
-        ],
-        "additionalProperties": {}
-      },
-      "output": {
-        "type": "object",
-        "properties": {
-          "jobId": {
-            "type": "string"
-          },
-          "quoteId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "quoteState": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "draft",
-                  "sent",
-                  "accepted",
-                  "declined",
-                  "expired",
-                  "withdrawn"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "followed": {
-            "type": "boolean",
-            "description": "True when this call set the job's Accepted fact"
-          },
-          "acceptedAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "stage": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "notMoved": {
-            "description": "Why the job stayed in its stage, where it did",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "approvedLines": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "linesNotOnQuote": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991,
-            "description": "Draft estimate lines the quote does not carry"
-          }
-        },
-        "required": [
-          "jobId",
-          "quoteId",
-          "quoteState",
-          "followed",
-          "acceptedAt",
-          "stage",
-          "notMoved",
-          "approvedLines",
-          "linesNotOnQuote"
-        ],
-        "additionalProperties": false
-      },
-      "invalidates": [
-        "x.jobs.crewDays",
-        "x.jobs.exportUnbilled",
-        "x.jobs.jobPrice",
-        "x.jobs.jobQuote",
-        "x.jobs.jobSummary",
-        "x.jobs.jobTime",
-        "x.jobs.moveTimes",
-        "x.jobs.myJob",
-        "x.jobs.myVisits",
-        "x.jobs.quoteFor",
-        "x.jobs.unbilled",
-        "x.jobs.visitsToArrange"
-      ],
-      "pack": "jobs"
-    },
-    {
       "name": "x.jobs.importJob",
       "description": "Brings in one open job from another system, named by the key that system gives it (stage 132). A new key makes the job at the first stage of the Trades pipeline, as enquire does, for a customer or an ordering business already on file, with its site, type of work, way to price and the ordering business's order number. A key seen before changes the job only while it is still as the import left it: a job with a visit, or one that has moved on a stage, is the office's and is left (`left`); a job someone edited is a `conflict` with the fields, and nothing is written. dryRun says what would happen and writes nothing. It sends nothing to anyone. (Extension tool from Jobs 0.1.0.)",
       "risk": "write",
@@ -141106,7 +140983,7 @@
     },
     {
       "name": "x.jobs.jobQuote",
-      "description": "A job's quote as it stands: the accepted one, else the draft being written, else the one the customer holds, else the newest. Its number, state, totals, valid-until and deposit, with a warning where the deposit is over the state's limit for home building work at this price, and whether the job has caught up with an accepted quote (followQuote does that). Give a deposit to see what it would come to on this quote and whether it is over the limit, with the value to hand to quote.update: nothing is changed here. Null where the job has no quote. Amounts are integers in minor units (cents). Read-only. (Extension tool from Jobs 0.1.0.)",
+      "description": "A job's quote as it stands: the accepted one, else the draft being written, else the one the customer holds, else the newest. Its number, state, totals, valid-until and deposit, with a warning where the deposit is over the state's limit for home building work at this price, and whether the job is accepted. Give a deposit to see what it would come to on this quote and whether it is over the limit, with the value to hand to quote.update: nothing is changed here. Null where the job has no quote. Amounts are integers in minor units (cents). Read-only. (Extension tool from Jobs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -141344,18 +141221,13 @@
           "jobAccepted": {
             "type": "boolean",
             "description": "True once the job holds its Accepted fact"
-          },
-          "toFollow": {
-            "type": "boolean",
-            "description": "True when the customer accepted the quote and the job does not say so yet"
           }
         },
         "required": [
           "jobId",
           "quote",
           "depositToSet",
-          "jobAccepted",
-          "toFollow"
+          "jobAccepted"
         ],
         "additionalProperties": false
       },

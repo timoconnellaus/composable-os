@@ -38,6 +38,7 @@
 // notes wait for a field only some staff read (ADR 0756).
 // Lines are `billable` (step 8, ADR 0757): stage 35's invoices take approved lines, once.
 import { adopt, adoptAlongside, archetypes, defineExtension } from "@composable-os/sdk";
+import { jobAutomations } from "./automations.ts";
 import { SETTINGS } from "./settings.ts";
 import {
   addLine,
@@ -62,7 +63,6 @@ import {
   editLine,
   enquire,
   exportUnbilled,
-  followQuote,
   importJob,
   importVisit,
   JOB,
@@ -395,6 +395,14 @@ export default defineExtension({
       // Time is recorded against a job while its stage is open (stage 58 step 7); whoever
       // manages jobs reads it. The job keeps no hours of its own.
       workedOn: { live: ["open"], title: "title", readers: MANAGE },
+      // The customer accepting the job's quote accepts the job, and the estimate lines the quote
+      // carried (stage 104 step 18, ADR 1850): written by the host as they accept.
+      quoted: {
+        acceptedAt: "acceptedAt",
+        acceptedBy: { field: "acceptedBy", value: "quote" },
+        acceptedHow: "acceptedHow",
+        lines: { object: "line", from: "draft", only: { field: "kind", value: "estimate" } },
+      },
       // The customer signs the finished work off (stage 39 step 4, ADR 0753): asked for each job,
       // on the business's phone (whoever is there for them) or by their link. It covers what was
       // done, where and when, and the changes they approved: no prices, no lines.
@@ -532,8 +540,8 @@ export default defineExtension({
           label: "Accepted at",
           readOnly: true,
           description:
-            "When the customer accepted the work. Set by the office's record of it " +
-            "(recordAcceptance) until quotes are built; the Accepted stage needs it.",
+            "When the customer accepted the work: their quote, or the office's record of it " +
+            "(recordAcceptance). The Accepted stage needs it.",
         },
         acceptedBy: {
           type: "select",
@@ -549,7 +557,8 @@ export default defineExtension({
           type: "text",
           label: "How it was accepted",
           readOnly: true,
-          description: "What the office recorded (a signed paper estimate, a phone call).",
+          description:
+            "The quote's number, or what the office recorded (a signed paper estimate, a phone call).",
         },
         acceptedByName: { type: "text", label: "Acceptance recorded by", readOnly: true },
         signedOffAt: {
@@ -1681,7 +1690,6 @@ export default defineExtension({
     addPriceListLine,
     quoteFor,
     jobQuote,
-    followQuote,
     clockIn,
     clockOut,
     jobTime,
@@ -1697,6 +1705,7 @@ export default defineExtension({
     unbilled,
     exportUnbilled,
   },
+  automations: jobAutomations,
   // The Jobs office's screens (stage 96 step 2), generated from the trades designs: the work orders
   // list, the open jobs by stage. Gated by the office's read of a job (jobSummary, staff who manage
   // jobs); the host refuses anything else the screen asks.

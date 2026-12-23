@@ -107,7 +107,7 @@ A piece of work for a customer, or an internal project, moving through the stage
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `jobs`, position 30 |
-| Behaviours | [`stages`](/reference/behaviours/#stages), [`workedOn`](/reference/behaviours/#workedon), [`agreements`](/reference/behaviours/#agreements), [`parties`](/reference/behaviours/#parties), [`unique`](/reference/behaviours/#unique) |
+| Behaviours | [`stages`](/reference/behaviours/#stages), [`workedOn`](/reference/behaviours/#workedon), [`quoted`](/reference/behaviours/#quoted), [`agreements`](/reference/behaviours/#agreements), [`parties`](/reference/behaviours/#parties), [`unique`](/reference/behaviours/#unique) |
 | Indexes | `stage`; `pipeline, status`; `status, updatedAt`; `customer`; `site`; `organisation`; `owner, status` |
 | Owner field | `owner` |
 
@@ -133,9 +133,9 @@ A piece of work for a customer, or an internal project, moving through the stage
 | `workDone` | `longText` | Work done |   |   | What was done, in the customer's words: written by the crew or the office before the customer signs the work off, and held once they have. |
 | `lostReason` | `select` | Lost reason |   | one of `price`, `competitor`, `timing`, `noResponse`, `cancelledByCustomer`, `notForUs`, `other` | Required to move a job to a lost stage. |
 | `closedAt` | `datetime` | Closed |   | read-only | Set when the job enters a won or lost stage; cleared when it reopens. |
-| `acceptedAt` | `datetime` | Accepted at |   | read-only | When the customer accepted the work. Set by the office's record of it (recordAcceptance) until quotes are built; the Accepted stage needs it. |
+| `acceptedAt` | `datetime` | Accepted at |   | read-only | When the customer accepted the work: their quote, or the office's record of it (recordAcceptance). The Accepted stage needs it. |
 | `acceptedBy` | `select` | Accepted by |   | one of `quote`, `office`; read-only | A quote the customer accepted, or the office on the customer's word. |
-| `acceptedHow` | `text` | How it was accepted |   | read-only | What the office recorded (a signed paper estimate, a phone call). |
+| `acceptedHow` | `text` | How it was accepted |   | read-only | The quote's number, or what the office recorded (a signed paper estimate, a phone call). |
 | `acceptedByName` | `text` | Acceptance recorded by |   | read-only |   |
 | `signedOffAt` | `datetime` | Signed off at |   | read-only | When the customer signed the work off. The Signed off stage needs it. |
 | `invoicedAt` | `datetime` | Invoiced at |   | read-only | When an invoice was issued for it. The Invoiced stage needs it. |
@@ -183,6 +183,22 @@ A piece of work for a customer, or an internal project, moving through the stage
     ],
     "title": "title",
     "readers": "jobs:manage"
+  },
+  "quoted": {
+    "acceptedAt": "acceptedAt",
+    "acceptedBy": {
+      "field": "acceptedBy",
+      "value": "quote"
+    },
+    "acceptedHow": "acceptedHow",
+    "lines": {
+      "object": "line",
+      "from": "draft",
+      "only": {
+        "field": "kind",
+        "value": "estimate"
+      }
+    }
   },
   "agreements": {
     "point": "signoff",

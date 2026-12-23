@@ -23,6 +23,7 @@ import type { MessageBlanksObjectSpec } from "./message-blanks.ts";
 import type { MineSpec } from "./mine.ts";
 import type { OccupiesSpec } from "./occupies.ts";
 import type { PartiesSpec } from "./parties.ts";
+import type { QuotedSpec } from "./quoted.ts";
 import type { RecurringScheduleSpec } from "./recurring.ts";
 import type { RoutineMailModule, RoutineMailSpec } from "./routine-mail.ts";
 import type { SellableSpec } from "./sellable.ts";
@@ -448,6 +449,12 @@ export interface ObjectSpec {
    * issued and gives it back when the invoice is voided.
    */
   billable?: BillableSpec;
+  /**
+   * A quote about the record changes it when the customer accepts (see QuotedSpec, ADR 1850): a
+   * job. The host sets the accepted fact and approves the lines the quote carried, in the
+   * acceptance's own batch.
+   */
+  quoted?: QuotedSpec;
   /**
    * Who on the staff looks after the Person a record is about (see TeamSpec, ADR 0831): the
    * accounts in its user fields while it is live. A pack role's `looksAfter` reaches records
