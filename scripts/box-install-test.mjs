@@ -247,9 +247,10 @@ function startFakeAws() {
   });
 }
 
-function cos(args, port) {
+// Not spawnSync: the fake AWS that `cos` calls is served by this process, which must go on answering.
+async function cos(args, port) {
   console.log(`$ cos ${args.join(" ")}`);
-  const run = spawnSync("node", ["packages/create-composable-os/dist/cli.js", ...args], {
+  const child = spawn("node", ["packages/create-composable-os/dist/cli.js", ...args], {
     stdio: "inherit",
     env: {
       ...process.env,
@@ -261,7 +262,11 @@ function cos(args, port) {
       AWS_REGION: deployment.region,
     },
   });
-  if (run.status !== 0) throw new Error(`cos ${args[0]} ${args[1]} failed (${run.status})`);
+  const status = await new Promise((resolve, reject) => {
+    child.on("error", reject);
+    child.on("close", resolve);
+  });
+  if (status !== 0) throw new Error(`cos ${args[0]} ${args[1]} failed (${status})`);
 }
 
 async function main() {
@@ -271,7 +276,7 @@ async function main() {
   const common = ["--env", "staging", "--host", values.host, "--version", version];
   const from = ["--bundle-dir", bundleDir, "--unverified"];
   try {
-    cos(
+    await cos(
       [
         "fleet",
         "install",
@@ -289,7 +294,7 @@ async function main() {
     // No payments setting anywhere: none was made, and the fleet runs.
     const names = [...parameters.keys()].join(" ");
     if (/STRIPE/i.test(names)) throw new Error(`a payments setting was made: ${names}`);
-    cos(["fleet", "upgrade", ...common, ...from, "--again"], port);
+    await cos(["fleet", "upgrade", ...common, ...from, "--again"], port);
     record = JSON.parse(parameters.get(`/${name}/release`));
     if (record.previous?.version !== version)
       throw new Error("the upgrade recorded no previous release");
