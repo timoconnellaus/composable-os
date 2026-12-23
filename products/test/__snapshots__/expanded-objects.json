@@ -7939,6 +7939,7 @@
         "description",
         "addressGiven"
       ],
+      "history": "Booking request from the website",
       "person": "customer",
       "role": "destination",
       "source": "source"
@@ -7985,6 +7986,32 @@
           "value": "estimate"
         }
       }
+    },
+    "recordPage": {
+      "badge": "stage",
+      "list": "workOrders",
+      "tabs": [
+        {
+          "holds": {
+            "fields": "Details",
+            "history": "Changes",
+            "timeline": "History"
+          },
+          "key": "overview"
+        },
+        {
+          "key": "visits"
+        },
+        {
+          "key": "quote"
+        },
+        {
+          "key": "invoice"
+        },
+        {
+          "key": "photos"
+        }
+      ]
     },
     "stages": {
       "closedDate": "closedAt",

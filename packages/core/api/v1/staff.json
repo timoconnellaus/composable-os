@@ -105133,11 +105133,19 @@
                         },
                         "as": {
                           "type": "string"
+                        },
+                        "at": {
+                          "type": "string",
+                          "enum": [
+                            "tab",
+                            "header"
+                          ]
                         }
                       },
                       "required": [
                         "object",
-                        "as"
+                        "as",
+                        "at"
                       ],
                       "additionalProperties": false
                     },
@@ -121783,7 +121791,7 @@
     },
     {
       "name": "view.recordViews",
-      "description": "List the tabs and side panels extensions add to an object's record page: each is a view spec (table, board, calendar or gallery) of another object, to be filtered to records whose `relation` field equals the record's id. Also lists the record actions (extension tools shown as buttons on the page, such as Convert to deal), and `pageTabs`: the page's tabs in order, each a question about the record (Bookings, Payments) holding its sections from the host and every installed pack, ordered and named by the business's preset. Read-only.",
+      "description": "List the tabs and side panels extensions add to an object's record page: each is a view spec (table, board, calendar or gallery) of another object, to be filtered to records whose `relation` field equals the record's id. Also lists the record actions (extension tools shown as buttons on the page, such as Convert to deal), and `pageTabs`: the page's tabs in order, each a question about the record (Bookings, Payments) holding its sections from the host and every installed pack, ordered and named by the business's preset or the record's own pack. `headers` are the screens drawn beside the record's name, `badge` the field shown there and `list` the screen its records are listed on. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -123282,13 +123290,80 @@
               ],
               "additionalProperties": false
             }
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "order": {
+                  "type": "number"
+                },
+                "pack": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "as": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "order",
+                "pack",
+                "key",
+                "as"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "badge": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "list": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "route": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "label",
+                  "route"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "tabs",
           "panels",
           "actions",
-          "pageTabs"
+          "pageTabs",
+          "headers",
+          "badge",
+          "list"
         ],
         "additionalProperties": false,
         "$defs": {

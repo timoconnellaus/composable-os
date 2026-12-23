@@ -128,7 +128,7 @@ List the saved views you can use, optionally for one object: your own, every sha
 
 ## view.recordViews
 
-List the tabs and side panels extensions add to an object's record page: each is a view spec (table, board, calendar or gallery) of another object, to be filtered to records whose `relation` field equals the record's id. Also lists the record actions (extension tools shown as buttons on the page, such as Convert to deal), and `pageTabs`: the page's tabs in order, each a question about the record (Bookings, Payments) holding its sections from the host and every installed pack, ordered and named by the business's preset. Read-only.
+List the tabs and side panels extensions add to an object's record page: each is a view spec (table, board, calendar or gallery) of another object, to be filtered to records whose `relation` field equals the record's id. Also lists the record actions (extension tools shown as buttons on the page, such as Convert to deal), and `pageTabs`: the page's tabs in order, each a question about the record (Bookings, Payments) holding its sections from the host and every installed pack, ordered and named by the business's preset or the record's own pack. `headers` are the screens drawn beside the record's name, `badge` the field shown there and `list` the screen its records are listed on. Read-only.
 
 |  |  |
 | --- | --- |
@@ -188,6 +188,17 @@ List the tabs and side panels extensions add to an object's record page: each is
 | `pageTabs[].key` | string | yes |   |   |
 | `pageTabs[].label` | string | yes |   |   |
 | `pageTabs[].sections` | array of object | yes |   |   |
+| `headers` | array of object | yes |   |   |
+| `headers[].id` | string | yes |   |   |
+| `headers[].label` | string | yes |   |   |
+| `headers[].order` | number | yes |   |   |
+| `headers[].pack` | string | yes |   |   |
+| `headers[].key` | string | yes |   |   |
+| `headers[].as` | string | yes |   |   |
+| `badge` | string or null | yes |   |   |
+| `list` | object or null | yes |   |   |
+| `list.label` | string | yes |   |   |
+| `list.route` | string | yes |   |   |
 
 ## view.update
 

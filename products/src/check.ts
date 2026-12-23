@@ -32,8 +32,8 @@
 // setup key reused for another kind or a released call changed, and a released part dropped
 // without `retiredFeatures` (stage 91).
 import { glossaryIssues } from "@composable-os/sdk/messages";
-import type { Catalog, PackFacts } from "./catalog.ts";
-import { CORE_PAGES, CORE_ROLE_KEYS, CORE_SCREEN_KEYS, coreRecordSections } from "./core-pages.ts";
+import { type Catalog, coreTabsOf, type PackFacts } from "./catalog.ts";
+import { CORE_PAGES, CORE_ROLE_KEYS, CORE_SCREEN_KEYS } from "./core-pages.ts";
 import { platformProblems } from "./platform-pages.ts";
 import {
   isProductTheme,
@@ -539,7 +539,7 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
       if (labels.has(tab.label)) issue(at, `two tabs are "${tab.label}" (U26)`);
       labels.add(tab.label);
     }
-    const named = new Set<string>(coreRecordSections(object).map((section) => section.tab));
+    const named = new Set<string>(coreTabsOf(catalog.packs, object));
     for (const pack of product.packs) {
       for (const key of catalog.packs[pack]?.recordTabs[object] ?? []) named.add(key);
     }

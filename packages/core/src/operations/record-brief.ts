@@ -191,6 +191,7 @@ async function nextOf(
       .distinctOn(by)
       .where(sql<SqlBool>`${sql.ref(by)} IN ${jsonList(ids)}`)
       .where(over, ">", ctx.now)
+      .where(starts, "is not", null)
       .orderBy(by)
       .orderBy(starts)
       .orderBy("id");

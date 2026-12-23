@@ -110,6 +110,7 @@ test("a quote sent from its job has a card, and the customer's yes makes the job
     unitPrice: 800,
   });
 
+  const header = page.locator('[data-screen="jobs/header"]');
   const quote = page.locator('[data-screen="jobs/quote"]');
   const pipelines = page.locator('[data-screen="jobs/pipelines"]');
 
@@ -117,8 +118,15 @@ test("a quote sent from its job has a card, and the customer's yes makes the job
     await page.goto(`/x/jobs.job/${jobId}`);
     await expect(pipelines.getByText("Not on a pipeline yet")).toBeVisible({ timeout: 30_000 });
     await expect(quote.getByText("$800.00").first()).toBeVisible();
-    await quote.getByRole("button", { name: "Send quote" }).click();
-    await expect(quote.getByRole("status")).toContainText("Quote sent", { timeout: 30_000 });
+    await expect(page.getByRole("tab")).toHaveText([
+      "Overview",
+      "Visits",
+      "Quote",
+      "Invoice",
+      "Photos",
+    ]);
+    await header.getByRole("button", { name: "Send quote" }).click();
+    await expect(header.getByRole("status")).toContainText("Quote sent", { timeout: 30_000 });
     await expect(quote.getByText("Total including GST")).toBeVisible();
     await expect(quote.getByText("$880.00").first()).toBeVisible();
   });
@@ -167,7 +175,7 @@ test("a quote sent from its job has a card, and the customer's yes makes the job
   await scene(page, "The card has moved by itself, and the job is ready to book", async () => {
     await page.goto(`/x/jobs.job/${jobId}`);
     await expect(pipelines.getByText("Accepted · since today")).toBeVisible({ timeout: 60_000 });
-    await quote.getByRole("link", { name: "Book a visit" }).click();
+    await header.getByRole("link", { name: "Book a visit" }).click();
     const choose = page.getByRole("dialog", { name: "Book a visit" });
     await expect(choose.getByText(work, { exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(choose.getByRole("button", { name: "Choose a time" })).toBeEnabled();

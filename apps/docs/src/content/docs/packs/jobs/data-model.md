@@ -107,7 +107,7 @@ A piece of work for a customer, or an internal project, moving through the stage
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `jobs`, position 30 |
-| Behaviours | [`stages`](/reference/behaviours/#stages), [`workedOn`](/reference/behaviours/#workedon), [`quoted`](/reference/behaviours/#quoted), [`agreements`](/reference/behaviours/#agreements), [`parties`](/reference/behaviours/#parties), [`intake`](/reference/behaviours/#intake), [`brief`](/reference/behaviours/#brief), [`unique`](/reference/behaviours/#unique) |
+| Behaviours | [`stages`](/reference/behaviours/#stages), [`workedOn`](/reference/behaviours/#workedon), [`quoted`](/reference/behaviours/#quoted), [`agreements`](/reference/behaviours/#agreements), [`parties`](/reference/behaviours/#parties), [`intake`](/reference/behaviours/#intake), [`recordPage`](/reference/behaviours/#recordpage), [`brief`](/reference/behaviours/#brief), [`unique`](/reference/behaviours/#unique) |
 | Indexes | `stage`; `pipeline, status`; `status, updatedAt`; `customer`; `site`; `organisation`; `owner, status` |
 | Owner field | `owner` |
 
@@ -294,7 +294,34 @@ A piece of work for a customer, or an internal project, moving through the stage
       "description",
       "addressGiven"
     ],
-    "source": "source"
+    "source": "source",
+    "history": "Booking request from the website"
+  },
+  "recordPage": {
+    "tabs": [
+      {
+        "key": "overview",
+        "holds": {
+          "fields": "Details",
+          "timeline": "History",
+          "history": "Changes"
+        }
+      },
+      {
+        "key": "visits"
+      },
+      {
+        "key": "quote"
+      },
+      {
+        "key": "invoice"
+      },
+      {
+        "key": "photos"
+      }
+    ],
+    "badge": "stage",
+    "list": "workOrders"
   },
   "brief": {
     "number": "number",
@@ -1495,9 +1522,9 @@ A charge-out rate for labour (standard, after hours, an apprentice's).
 | Kind | Key | On | In the tab | Label |
 | --- | --- | --- | --- | --- |
 | tab | `jobVisits` | `jobs.job` | `visits` | Visits |
-| tab | `jobOrder` | `jobs.job` | `order` | Work order |
-| tab | `jobLines` | `jobs.job` | `lines` | Lines |
-| tab | `jobVariations` | `jobs.job` | `variations` | Variations |
+| tab | `jobOrder` | `jobs.job` | `quote` | Work order |
+| tab | `jobLines` | `jobs.job` | `quote` | Lines |
+| tab | `jobVariations` | `jobs.job` | `quote` | Variations |
 | tab | `visitCrew` | `jobs.visit` | `crew` | Crew |
 | tab | `crewMembers` | `jobs.crewteam` | `members` | Members |
 | tab | `visitTypePrice` | `jobs.visittype` | `price` | Fixed price |
