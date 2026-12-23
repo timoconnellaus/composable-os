@@ -201,7 +201,7 @@ interface FirstAdminPlan {
 /** What `cos client add` was given, as `addClient` takes it. */
 function addInputOf(id: string, flags: Flags): AddInput {
   return {
-    id: id,
+    id,
     ...(str(flags, "tier") ? { tier: str(flags, "tier") as "standard" | "bespoke" } : {}),
     ...(str(flags, "repository") ? { repository: str(flags, "repository") as string } : {}),
     ...(str(flags, "location") ? { locationHint: str(flags, "location") as string } : {}),

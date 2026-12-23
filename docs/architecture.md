@@ -353,7 +353,11 @@ client's id.
   web target (`WebTarget`) with the client fixed from the registry; today its one target is a
   holding page, and stage 75 step 5
   adds the client's published version. Since there is no Public Suffix listing of the fleet's
-  domain, three rules keep clients apart there: client code runs only on a client's own domain
+  domain, three rules keep clients apart there, and under every **product's domain** (stage 133,
+  [ADR 1810](adr/1810-a-products-domain-shared-by-its-customers.md): `registry_product_domains`,
+  whose clients are at `<id>.<domain>` and `<id>-desk.<domain>` and nowhere else, held to that by
+  the registry's triggers and again by the host as it reads): client code runs only on a client's
+  own domain
   (where, since stage 67 step 13, the client's staff and desk hostnames may be too, as tenants
   served as the staff and desk surfaces; ADR 0619, amended 2026-12-09);
   on a many-client host every state-changing request comes from the exact same origin
