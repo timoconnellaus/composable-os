@@ -32,8 +32,8 @@ import {
   choicesInForce,
   contactDecision,
   isPurposeScope,
-  OFFERS_HOW_WORDS,
   offersAnswers,
+  offersFrom,
   readStopToken,
   STOP_HOWS,
   valueProblem,
@@ -258,7 +258,7 @@ async function writeChoices(ctx: HandlerContext, w: Written): Promise<number> {
     // A follow-up that did not go because nobody had asked them goes now.
     if (c.scope === "news_and_offers" && c.channel === "text") {
       if (c.value === "yes") ctx.write(...followUpsOnYes(ctx.db, w.personId, ctx.now));
-      else ctx.write(followUpsOnNo(ctx.db, w.personId, ctx.now));
+      else ctx.write(...followUpsOnNo(ctx.db, w.personId, ctx.now));
     }
     written += 1;
   }
@@ -566,21 +566,7 @@ export const contactOffers = defineOperation({
       .execute();
     const ids = seen.map((row) => String(row.id));
     const answers = await offersAnswers(ctx.db, ids);
-    const staffIds = [
-      ...new Set(
-        answers
-          .filter((a) => a.byId && (a.how === "staff_on_request" || a.how === "staff_from_paper"))
-          .map((a) => a.byId as string),
-      ),
-    ];
-    const staff = staffIds.length
-      ? await ctx.db
-          .selectFrom("core_user")
-          .select(["id", "name"])
-          .where("id", "in", staffIds)
-          .execute()
-      : [];
-    const names = new Map(staff.map((u) => [u.id, u.name]));
+    const from = await offersFrom(ctx.db, answers);
     const items = [];
     for (const a of answers) {
       let stopped = false;
@@ -593,16 +579,11 @@ export const contactOffers = defineOperation({
         });
         stopped = !decided.send && decided.reason === "suppressed";
       }
-      const by = a.byId ? names.get(a.byId) : null;
       items.push({
         personId: a.personId,
         answer: a.answer,
         how: a.how,
-        from: a.how
-          ? a.how === "staff_on_request" && by
-            ? `Asked by ${by}`
-            : OFFERS_HOW_WORDS[a.how]
-          : null,
+        from: from.get(a.personId) ?? null,
         at: a.at,
         wording: a.wording,
         stopped,

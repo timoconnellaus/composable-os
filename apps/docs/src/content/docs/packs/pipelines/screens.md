@@ -35,9 +35,9 @@ Web. Campaigns (stage 103 step 7, ADR 1370 decision 13): one text written once f
 
 ### pipelines-offers
 
-Web. A person's answer to offers by text (marketing, in a trade's words): yes or no with where it came from, when and the words they were shown, or not asked, with the button that records what they say. [The block](/reference/blocks/pipelines-offers/).
+Web. A person's answer to offers by text (marketing, in a trade's words): yes or no with where it came from, when and the words they were shown, or not asked, with the button that records what they say now, unless they stopped these themselves. [The block](/reference/blocks/pipelines-offers/).
 
-<img class="cos-screen" src="/screens/pipelines-offers.png" alt="pipelines-offers, drawn with dummy data" width="560" height="142" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/pipelines-offers.png" alt="pipelines-offers, drawn with dummy data" width="560" height="242" loading="lazy" decoding="async" />
 
 ### pipelines-setup
 

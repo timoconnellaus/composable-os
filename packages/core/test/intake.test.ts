@@ -10,7 +10,7 @@ import {
   type Questions,
   validateManifest,
 } from "@composable-os/sdk";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -1059,6 +1059,261 @@ describe("the offers by text question (stage 103)", () => {
     expect(await choices(person?.id as string)).toEqual([
       { value: "yes", how: "staff_on_request", wording: WORDS, by_id: extAccount.id },
     ]);
+  });
+});
+
+describe("the newest no to marketing wins, whoever typed it", () => {
+  // These send many forms: the hour's limit starts afresh for the tests after them.
+  afterAll(() => {
+    later(2 * 3_600_000);
+  });
+  const WORDS = "Can we text you about offers?";
+  const asked = (): Questions => ({
+    items: [
+      ...questions().items,
+      { kind: "yesNo", key: "offers", label: WORDS, required: true, offers: true },
+    ],
+  });
+  let seq = 0;
+  const mobile = () => `+61 4${String(Date.now()).slice(-5)}${String(++seq).padStart(3, "0")}`;
+  /** Somebody on file, who said yes to offers on every channel at the desk. */
+  async function onFile(said: "yes" | "no" | null = "yes", number: string = mobile()) {
+    const email = `${unique("onfile")}@example.com`.toLowerCase();
+    const person = await invoke(
+      "person.create",
+      { displayName: unique("On File"), emails: [{ email }], phones: [{ number }] },
+      context(admin),
+    );
+    if (said) await record(person.id, said);
+    return { id: person.id, email, number };
+  }
+  const record = (personId: string, value: "yes" | "no") =>
+    invoke(
+      "person.contact.record",
+      {
+        personId,
+        choices: (["text", "email", "push"] as const).map((channel) => ({
+          scope: "news_and_offers" as const,
+          channel,
+          value,
+        })),
+        how: "staff_on_request",
+        reason: "Asked at the desk",
+        wording: WORDS,
+      },
+      { ...context(admin), clock: () => later(1) },
+    );
+  const register = (personId: string, channel = "text") =>
+    rawSql.all<{ value: string; how: string; reason: string | null; wording: string | null }>(
+      "SELECT value, how, reason, wording FROM core_contact_choice WHERE person_id = ? AND channel = ? AND scope = 'news_and_offers' ORDER BY at, seq",
+      personId,
+      channel,
+    );
+  const latest = async (personId: string, channel = "text") =>
+    (await register(personId, channel)).at(-1);
+  const submitAsStaff = (form: string, answers: Record<string, unknown>) =>
+    invoke(
+      "intake.submit",
+      { object: FORM, id: form, answers },
+      { ...asStaffTool(), clock: () => later(1) },
+    );
+
+  it("a no from an unsigned form that gives their address ends the yes on file", async () => {
+    const form = await makeForm({ title: "Book a plumber", questions: asked() });
+    const p = await onFile();
+    expect((await send(PUBLIC, form, { email: p.email.toUpperCase(), offers: false })).ok).toBe(
+      true,
+    );
+    expect(await register(p.id)).toEqual([
+      expect.objectContaining({ value: "yes" }),
+      { value: "no", how: "form", reason: "“Book a plumber” form, not signed in", wording: WORDS },
+    ]);
+    const { items } = await invoke("contact.offers", { personIds: [p.id] }, context(admin));
+    expect(items).toMatchObject([
+      { answer: "no", from: "“Book a plumber” form, not signed in", wording: WORDS },
+    ]);
+    // Asked again and answered no again: it is on the register once.
+    await send(PUBLIC, form, { email: p.email, offers: false });
+    expect(await register(p.id)).toHaveLength(2);
+  });
+
+  it("an unsigned yes neither lifts a no, renews a yes nor answers for somebody not asked", async () => {
+    const form = await makeForm({ questions: asked() });
+    for (const said of ["no", "yes", null] as const) {
+      const p = await onFile(said);
+      const before = await register(p.id);
+      expect((await send(PUBLIC, form, { email: p.email, offers: true })).ok).toBe(true);
+      expect(await register(p.id), String(said)).toEqual(before);
+    }
+    // What they answered is on the submission, for staff to ask about.
+    const [row] = await submissionsOf(form);
+    expect(JSON.stringify(row?.answers)).toContain('"offers"');
+  });
+
+  it("a no counts for the person whose mobile was typed, and a new address with it is a new person", async () => {
+    const form = await makeForm({ questions: asked() });
+    const p = await onFile();
+    const local = p.number.replace("+61 4", "04");
+    const other = `${unique("other")}@example.com`.toLowerCase();
+    await send(PUBLIC, form, { email: other, phone: local, offers: false });
+    expect(await latest(p.id)).toMatchObject({ value: "no" });
+    const made = await personByEmail(other);
+    expect(await latest(made?.id as string)).toMatchObject({ value: "no" });
+  });
+
+  it("a yes with a mobile somebody on file holds waits on the submission", async () => {
+    const form = await makeForm({ questions: asked() });
+    const p = await onFile("no");
+    const other = `${unique("other")}@example.com`.toLowerCase();
+    await send(PUBLIC, form, { email: other, phone: p.number, offers: true });
+    expect(await latest(p.id)).toMatchObject({ value: "no", how: "staff_on_request" });
+    const made = await personByEmail(other);
+    expect(await register(made?.id as string)).toEqual([]);
+  });
+
+  it("a no counts for everyone who shares the address", async () => {
+    const form = await makeForm({ questions: asked() });
+    const p = await onFile();
+    const q = await onFile();
+    const [box, at] = p.email.split("@");
+    await rawSql.run(
+      "UPDATE core_person_emails SET email = ? WHERE person_id = ?",
+      `${box}+two@${at}`,
+      q.id,
+    );
+    await send(PUBLIC, form, { email: `${box}+three@${at}`, offers: false });
+    expect(await latest(p.id)).toMatchObject({ value: "no" });
+    expect(await latest(q.id)).toMatchObject({ value: "no" });
+  });
+
+  it("a no counts when the form was sent so often it is kept as spam", async () => {
+    const form = await makeForm({ questions: asked() });
+    const p = await onFile();
+    for (let i = 0; i < 5; i++) await send(PUBLIC, form, { email: p.email, offers: true });
+    await send(PUBLIC, form, { email: p.email, offers: false });
+    const kept = await submissionsOf(form);
+    expect(kept.at(-1)).toMatchObject({ status: "spam" });
+    expect(await latest(p.id)).toMatchObject({ value: "no", how: "form" });
+  });
+
+  it("a stop is the person's own and stays as they made it", async () => {
+    const form = await makeForm({ questions: asked() });
+    const p = await onFile(null);
+    await rawSql.run(
+      "INSERT INTO core_contact_choice (id, person_id, channel, scope, value, how, at) VALUES (?, ?, 'text', 'news_and_offers', 'no', 'stop_reply', ?)",
+      unique("cch"),
+      p.id,
+      new Date(clockMs).toISOString(),
+    );
+    await send(PUBLIC, form, { email: p.email, offers: false });
+    expect(await register(p.id)).toMatchObject([{ how: "stop_reply" }]);
+  });
+
+  it("signed in, their own yes and no both count, and say so without 'not signed in'", async () => {
+    const form = await makeForm({ title: "Free trial", questions: asked() });
+    const p = await onFile("no");
+    const customerId = unique("cus").toLowerCase();
+    const now = new Date().toISOString();
+    await rawSql.run(
+      "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
+      customerId,
+      p.id,
+      p.email,
+      now,
+      now,
+    );
+    const me: CustomerPrincipal = { kind: "customer", customerId, personId: p.id };
+    expect((await send(me, form, { email: p.email, offers: true })).ok).toBe(true);
+    expect(await latest(p.id)).toMatchObject({ value: "yes", reason: "“Free trial” form" });
+    expect((await send(me, form, { email: p.email, offers: false })).ok).toBe(true);
+    expect(await latest(p.id)).toMatchObject({ value: "no", reason: "“Free trial” form" });
+  });
+
+  it("a no from somebody known counts for their second record too: signed in, by staff or on their link", async () => {
+    const form = await makeForm({ questions: asked() });
+    const second = async () => {
+      const number = mobile();
+      return { p: await onFile("yes", number), twin: await onFile("yes", number), number };
+    };
+    const a = await second();
+    const customerId = unique("cus").toLowerCase();
+    const now = new Date().toISOString();
+    await rawSql.run(
+      "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
+      customerId,
+      a.p.id,
+      a.p.email,
+      now,
+      now,
+    );
+    const me: CustomerPrincipal = { kind: "customer", customerId, personId: a.p.id };
+    await send(me, form, { email: a.p.email, phone: a.number, offers: false });
+    expect(await latest(a.p.id)).toMatchObject({ value: "no" });
+    expect(await latest(a.twin.id)).toMatchObject({ value: "no" });
+
+    const b = await second();
+    await submitAsStaff(form, { email: b.p.email, phone: b.number, offers: false });
+    expect(await latest(b.p.id)).toMatchObject({ value: "no", how: "staff_on_request" });
+    expect(await latest(b.twin.id)).toMatchObject({ value: "no", how: "staff_on_request" });
+
+    const c = await second();
+    const linked = await makeForm({ answeredBy: "links", questions: asked() });
+    const made = await ensureLink(db.query, {
+      personId: c.p.id,
+      formObject: FORM,
+      formId: linked,
+      recordObject: "bookings.booking",
+      recordId: unique("rec_b"),
+      madeFor: unique("feedback:run"),
+      days: 7,
+      now,
+    });
+    if ("refused" in made) throw new Error("no link");
+    const sent = await call(
+      "intake.submit",
+      {
+        object: FORM,
+        id: linked,
+        link: await linkToken(db.query, made.id, c.p.id, now),
+        answers: { email: c.p.email, phone: c.number, offers: false },
+      },
+      asCaller(PUBLIC, later(5000)),
+    );
+    expect(sent.ok).toBe(true);
+    expect(await latest(c.p.id)).toMatchObject({ value: "no" });
+    expect(await latest(c.twin.id)).toMatchObject({ value: "no" });
+  });
+
+  it("a yes staff type into a form never lifts a stop, and lifts a plain no", async () => {
+    const form = await makeForm({ questions: asked() });
+    const p = await onFile(null);
+    await rawSql.run(
+      "INSERT INTO core_contact_choice (id, person_id, channel, scope, value, how, at) VALUES (?, ?, 'text', 'news_and_offers', 'no', 'stop_reply', ?)",
+      unique("cch"),
+      p.id,
+      new Date(clockMs).toISOString(),
+    );
+    await submitAsStaff(form, { email: p.email, offers: true });
+    expect(await register(p.id)).toMatchObject([{ how: "stop_reply" }]);
+    const q = await onFile("no");
+    await submitAsStaff(form, { email: q.email, offers: true });
+    expect(await latest(q.id)).toMatchObject({ value: "yes", how: "staff_on_request" });
+  });
+
+  it("no to 'keep me updated', which names no channel, is a no on every channel", async () => {
+    const form = await makeForm();
+    const p = await onFile();
+    await send(PUBLIC, form, { email: p.email, news: false });
+    for (const channel of ["text", "email", "push"]) {
+      expect(await latest(p.id, channel), channel).toMatchObject({
+        value: "no",
+        wording: "Keep me updated by email",
+      });
+    }
+    // Left unanswered, it says nothing.
+    const q = await onFile();
+    await send(PUBLIC, form, { email: q.email });
+    expect(await register(q.id)).toHaveLength(1);
   });
 });
 

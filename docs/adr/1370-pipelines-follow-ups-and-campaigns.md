@@ -248,3 +248,31 @@ one to the next: a hot water service for one, a gutter clean for another.
   what the first step's counts), the card starts on that one. Two moves that count the same things
   start on the first step. So a customer
   whose service comes due is on Service due whether or not they had a card on Job done.
+
+## Amended 2026-12-24: the newest no wins, whoever typed it
+
+A customer on file who answered a public form without signing in had their answer about marketing
+kept on the submission only, so a no there did nothing and an earlier yes went on being used. The
+owner's decision: marketing after someone says no isn't acceptable. For every product's forms
+(`packages/core/src/intake/offers.ts`):
+
+- **A no counts for everyone on file the form names**: by the email typed (as one mailbox, everyone
+  who shares it) or the mobile typed. Signed in or not, on a personal link, and also when the
+  answers are kept as spam. Somebody can end another person's marketing texts this way. That
+  costs a question to put right; the other mistake texts someone who said no. A no or a stop already
+  in force stays as it is. A record in the Trash is not on file: one restored later has the answer it
+  went there with.
+- **A yes from an unconfirmed address never counts for somebody on file**: it turns nothing on,
+  renews nothing, and stays on the submission for staff to ask about. Nor does it count for a new
+  person whose mobile somebody on file already has.
+- **"Keep me updated" answered no** (a `marketing` consent line, which names no channel) is a no to
+  news and offers by text, email and push, by the same rule; a yes to the offers question on the
+  same form keeps texts. Left unanswered, it says nothing.
+- **It takes effect at once.** The no is written in the submission's own batch, and with it every
+  marketing text lined up for the person moves to Not sent, "said no"; texts a plan marks as about
+  their own quote or job, and staff's tasks, stay. Campaigns ask the register at sending, as before.
+- **Where the answer came from is kept** with it (the choice's `reason`): the form's name, and "not
+  signed in" where nothing confirmed who typed it. `contact.offers` and `followUp.list` give it
+  as `from`; the job, the card and the Follow-ups list show it.
+- Staff may change an answer after asking (the "Change answer" button), but never lift a stop, which
+  is the person's own. Nor does a yes staff type into a form for them: it stays on the submission.

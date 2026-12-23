@@ -397,6 +397,9 @@ for someone; a staff-entered submission (`x.forms.enter`) has no marketing line.
 stage 30's and 36's. Whether the wording is enough, and how long to keep it, is for the business to
 confirm with its lawyer.
 
+A **no** (amended 2026-12-24) is written on the consent register at once, on every channel, for
+everyone on file with the address or mobile typed, signed in or not ([ADR 1370](../adr/1370-pipelines-follow-ups-and-campaigns.md)).
+
 ### Operations and tools
 
 | Name | Audience | Who may | Risk | What |

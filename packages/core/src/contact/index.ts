@@ -100,6 +100,8 @@ export async function recordFromForm(
     how: "form" | "checkout" | "staff_on_request";
     at: string;
     byId?: string | null;
+    /** Which form, in words (`formReason`). */
+    reason?: string | null;
   },
 ) {
   const wording = answer.wording.trim();
@@ -117,15 +119,18 @@ export async function recordFromForm(
     how: answer.how,
     at: answer.at,
     byId: answer.byId ?? null,
+    reason: answer.reason ?? null,
     wording,
   });
 }
 
 export {
+  formReason,
   OFFERS_HOW_WORDS,
   type OffersAnswer,
   offersAnswers,
   offersChoice,
+  offersFrom,
   offersYesCounts,
   recordFromTerms,
 } from "./offers.ts";

@@ -111,7 +111,8 @@ roster as everyone's shifts.
   after the form, comes from the website, and keeps the description and the address they typed
   (**Address given**). Its site is the customer's own at that address, or a new one; where two of theirs fit, the office chooses. With no email
   there is no customer and no job; the form's answers are kept either way. With Pipelines
-  installed, the job's page shows what the customer answered about offers, where and when.
+  installed, the job's page shows what the customer answered about offers, where and when. A no counts
+  at once even when they booked without signing in; a yes from a customer already on file does not.
 - **A crew follows its people's hours.** Booking a crew (`bookVisit`, `bookDays` with
   `crewTeamId`) puts on its people who work that day, by the hours the host keeps for each
   (`staffing.hours.list`): someone with usual hours and none that day is left off, and the answer

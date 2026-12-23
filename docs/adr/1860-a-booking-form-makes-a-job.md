@@ -55,10 +55,11 @@ customer answered about marketing.
   Person there is no job. The recordings' form asks only for a mobile.
 - No job is made where several people share the email address (the submission is kept and the admins
   are told), or where the answer is held as spam (it is kept as spam and nobody is told).
-- Somebody already on file who books without signing in has their answer about marketing kept on the
-  submission, not on their record: an address typed into a public form does not prove who typed it.
-  The job shows what is on file, "Not asked" or their earlier answer, which may differ from what
-  they said on the form, and an earlier yes goes on being used.
+- Somebody already on file who books without signing in: a **no** to marketing counts at once, and a
+  **yes** stays on the submission for staff to ask about, since an address typed into a public form
+  does not prove who typed it (amended 2026-12-24, [ADR 1370](1370-pipelines-follow-ups-and-campaigns.md);
+  before, both stayed on the submission and an earlier yes went on being used). The job shows the
+  answer in force and where it came from.
 - Anyone who types a customer's email puts a job and a site on that customer's record, and a new
   mobile they type stays on the submission. The admins' notice says "From an unconfirmed address"
   and opens the submission; the job itself does not say so, and has no link to it.

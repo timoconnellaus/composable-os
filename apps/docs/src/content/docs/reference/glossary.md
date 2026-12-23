@@ -5387,7 +5387,10 @@ _Avoid_: blast, broadcast
 
 A Person's yes or no to promotional texts on the **consent register** (`news_and_offers`, channel
 text), with the words they were shown: from a form's question, from staff's record, or from
-accepted terms while the business's setting allows it. A no or STOP always wins.
+accepted terms while the business's setting allows it. The newest no and STOP always win: a no on a
+form counts for everyone on file it names, signed in or not, while a yes from somebody the host
+could not confirm stays on the submission. Kept with where it came from ("“Free trial” form, not
+signed in").
 
 ### Weekly limit
 

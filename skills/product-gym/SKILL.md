@@ -68,6 +68,10 @@ spell the gym's words out. The menu labels are the gym's words too, written out 
 `<pack>.<key>`: for Pipelines, the offers question ("Want free trials and offers by text?"), the
 line about terms and the hint for an ending's name. A pack's screen is given its own.
 
+A no to offers on any of the gym's forms counts at once for the member it names, signed in or not;
+a yes from somebody on file who did not sign in stays on the submission for staff to ask about
+(ADR 1370, amended 2026-12-24).
+
 ## Screens
 
 The staff app is in slices (stage 86, ADR 1080): links across the top, the open slice's places as
