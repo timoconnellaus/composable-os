@@ -31,6 +31,7 @@ Through its hooks; the host decides what each caller may do.
 - [`x.pipelines.cardUpdate`](/packs/pipelines/tools/#cardupdate)
 - [`x.pipelines.contactLog`](/packs/pipelines/tools/#contactlog)
 - [`user.list`](/reference/operations/user/#userlist)
+- [`record.brief`](/reference/operations/record/#recordbrief)
 - [`contact.offers`](/reference/operations/contact/#contactoffers)
 - [`person.contact.record`](/reference/operations/person/#personcontactrecord)
 - [`followUp.list`](/reference/operations/followup/#followuplist)

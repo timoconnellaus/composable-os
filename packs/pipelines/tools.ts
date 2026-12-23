@@ -349,11 +349,17 @@ export const pipelines = defineTool({
   description:
     "Lists the business's pipelines in order, each with its steps and endings (what moves a card " +
     "to each, and after how many days without contact a card there is quiet) and how many open " +
-    "cards it has. Read-only.",
+    "cards it has, in all and on each step. Read-only.",
   risk: "read",
   input: z.object({}),
   output: z.object({
-    items: z.array(pipelineSchema.extend({ open: z.number().int() })),
+    items: z.array(
+      pipelineSchema.extend({
+        open: z.number().int(),
+        /** Open cards on each step, by the step's id; a step with none is left out. */
+        onSteps: z.record(z.string(), z.number().int()),
+      }),
+    ),
   }),
   async handler(_input, ctx) {
     const list = await pipelinesList(ctx);
@@ -371,6 +377,11 @@ export const pipelines = defineTool({
         },
         BOARD_MAX,
       );
+      const onSteps: Record<string, number> = {};
+      for (const one of open.items) {
+        const step = text(one.values.step);
+        if (step) onSteps[step] = (onSteps[step] ?? 0) + 1;
+      }
       items.push({
         id: pipeline.id,
         name: text(pipeline.values.name) ?? "",
@@ -378,6 +389,7 @@ export const pipelines = defineTool({
         oneCardFor: oneCardFor(pipeline),
         steps,
         open: open.items.length,
+        onSteps,
       });
     }
     return { items };

@@ -12,7 +12,7 @@ Each tool is called as `x.pipelines.<tool>`. Its description is the one a model 
 
 ### pipelines
 
-Lists the business's pipelines in order, each with its steps and endings (what moves a card to each, and after how many days without contact a card there is quiet) and how many open cards it has. Read-only.
+Lists the business's pipelines in order, each with its steps and endings (what moves a card to each, and after how many days without contact a card there is quiet) and how many open cards it has, in all and on each step. Read-only.
 
 |  |  |
 | --- | --- |
@@ -40,6 +40,7 @@ No fields.
 | `items[].steps[].movesOn` | string or null | yes |   |   |
 | `items[].steps[].quietDays` | number | yes |   |   |
 | `items[].open` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `items[].onSteps` | map of integer | yes |   |   |
 
 ### board
 

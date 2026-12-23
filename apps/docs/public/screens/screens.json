@@ -459,19 +459,19 @@
     "skin": "web",
     "width": 1280,
     "height": 535,
-    "fingerprint": "dbc4ed4ad2b90086"
+    "fingerprint": "300352ce3c02f7ea"
   },
   "pipelines-campaigns": {
     "skin": "web",
     "width": 1024,
     "height": 715,
-    "fingerprint": "7fec58aa73282f87"
+    "fingerprint": "aa9925ee851c1f93"
   },
   "pipelines-setup": {
     "skin": "web",
     "width": 1024,
-    "height": 867,
-    "fingerprint": "58f1bc53440755bb"
+    "height": 928,
+    "fingerprint": "27dcc24891e01b3b"
   },
   "programs-bank": {
     "skin": "web",

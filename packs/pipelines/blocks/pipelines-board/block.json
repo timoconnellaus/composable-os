@@ -11,6 +11,7 @@
     "x.pipelines.cardUpdate",
     "x.pipelines.contactLog",
     "user.list",
+    "record.brief",
     "contact.offers",
     "person.contact.record",
     "followUp.list",

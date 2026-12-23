@@ -6,6 +6,53 @@ sidebar:
 editUrl: false
 ---
 
+## record.brief
+
+What to say about records in a line or two: each one's title and where it stands (its state or stage), for a quote or an invoice its total with tax and its dates, and the title and standing of the record that a quote or an invoice is about (a job). A record that is gone, or that the caller may not read, is left out. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `records` | array of object | yes | at most 200 |   |
+| `records[].object` | string | yes | max length 64, pattern `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9]*)?$` | Object type: person, organisation, task or an extension object (&lt;ext&gt;.&lt;object&gt;) |
+| `records[].id` | string | yes | min length 1, max length 64 | Record id, e.g. per_… |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].object` | string | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].label` | string | yes |   |   |
+| `items[].title` | string or null | yes |   |   |
+| `items[].state` | object or null | yes |   |   |
+| `items[].state.value` | string | yes |   |   |
+| `items[].state.label` | string | yes |   |   |
+| `items[].total` | number or null | yes |   |   |
+| `items[].currency` | string or null | yes |   |   |
+| `items[].tax` | string or null | yes |   |   |
+| `items[].sentAt` | string or null | yes |   |   |
+| `items[].acceptedAt` | string or null | yes |   |   |
+| `items[].validUntil` | string or null | yes |   |   |
+| `items[].dueOn` | string or null | yes |   |   |
+| `items[].about` | object or null | yes |   |   |
+| `items[].about.object` | string | yes |   |   |
+| `items[].about.id` | string | yes |   |   |
+| `items[].about.label` | string | yes |   |   |
+| `items[].about.title` | string or null | yes |   |   |
+| `items[].about.state` | object or null | yes |   |   |
+| `items[].about.state.value` | string | yes |   |   |
+| `items[].about.state.label` | string | yes |   |   |
+
 ## record.cancelSchedule
 
 Drop the scheduled publish of a record of a publishable object. What is live stays live. Not found when nothing is scheduled. A person with the publish permission does it at once. An AI assistant, MCP client, automation or extension may call it too: then it never happens at once, under any approval policy. It waits for a person with the publish permission to approve it (the result says it is pending), and is refused on approval if the record changed since it was asked for. The account it acts for must hold the publish permission to ask.
