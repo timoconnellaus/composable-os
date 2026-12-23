@@ -518,6 +518,23 @@ describe("a job's next step", () => {
     expect(said()).toBe(EMAIL_UNKNOWN);
   });
 
+  it("still unsays it after another press while offline", async () => {
+    const { at, draw, jobs, send } = line(QUOTE);
+    send.mockRejectedValue(dropped());
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    at.up = false;
+    await press("Send quote");
+    await draw();
+    expect(said()).toContain("The quote was not sent.");
+    expect(send).toHaveBeenCalledTimes(2);
+    at.up = true;
+    at.quote = { ...QUOTE, state: "sent", version: 4 } as Quote;
+    await jobs.useJobQuote("job_1").refetch();
+    await draw();
+    expect(said()).toBe(EMAIL_UNKNOWN);
+  });
+
   it("a new quote that is written but cannot be read yet is said to be written", async () => {
     const { at, create, draw, jobs } = line({ ...QUOTE, state: "declined" } as Quote);
     create.mockImplementation(async () => {

@@ -287,6 +287,8 @@ export function JobHeader({
         setProblem(`The quote was not sent. ${whyNot(error)}`);
       }
     } finally {
+      // Nothing yet says what became of the last send, so it may still go.
+      if (before && sending.current === before) setDoubted(before.id);
       // What was written is shown, whether or not it went, and the next press goes on from it.
       if (!settled) await read().catch(() => null);
       setBusy(false);
