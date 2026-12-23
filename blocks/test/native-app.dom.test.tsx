@@ -11,6 +11,7 @@ import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
+import { useWholeScreen } from "../native-base/whole-screen.ts";
 import { appState, inputs, Platform, phoneBack } from "./react-native-shim.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -92,6 +93,24 @@ function Stock() {
     <BackHeader back="Van stock" title="Light switch" onBack={() => setPart(false)} />
   ) : (
     <Button label="Light switch" onPress={() => setPart(true)} />
+  );
+}
+
+/** A tab whose first screen keeps something, and opens a screen that takes the whole phone. */
+function Classes() {
+  const [opened, setOpened] = useState(false);
+  const [asked, setAsked] = useState(0);
+  useWholeScreen(opened);
+  return (
+    <Screen>
+      <Text>{`Asked ${asked}`}</Text>
+      <Button label="Ask" onPress={() => setAsked((n) => n + 1)} />
+      {opened ? (
+        <BackHeader back="Classes" title="Lift" onBack={() => setOpened(false)} />
+      ) : (
+        <Button label="Open Lift" onPress={() => setOpened(true)} />
+      )}
+    </Screen>
   );
 }
 
@@ -261,5 +280,35 @@ describe("the phone app's shell", () => {
     expect(el.textContent).toContain("See the van");
     // On the first tab the phone answers it: out of the app.
     expect(await back()).toBe(false);
+  });
+
+  it("a screen that takes the whole phone hides the tabs, and leaving it brings them back", async () => {
+    const { session } = fakeSession(true);
+    for (const inset of [undefined, 24]) {
+      await draw(
+        <AppShell
+          key={String(inset)}
+          session={session}
+          onSignedOut={() => {}}
+          {...(inset === undefined ? {} : { inset })}
+          tabs={[
+            { key: "classes", label: "Timetable", ownScreen: true, render: () => <Classes /> },
+            { key: "account", label: "Account", render: () => <Text>Your details</Text> },
+          ]}
+        />,
+      );
+      expect(el.textContent).toContain("Account");
+      await press("Ask");
+      await press("Open Lift");
+      expect(el.textContent).not.toContain("Account");
+      // The same screen all along: what it kept is still there.
+      expect(el.textContent).toContain("Asked 1");
+      await act(async () =>
+        el.querySelector<HTMLElement>('[data-label="Back to Classes"]')?.click(),
+      );
+      expect(el.textContent).toContain("Asked 1");
+      await press("Account");
+      expect(el.textContent).toContain("Your details");
+    }
   });
 });
