@@ -3,7 +3,10 @@
 // back to what had it when it opened, though it was opened from code and not by its own Trigger;
 // a caller's own onCloseAutoFocus is still called, and may send focus elsewhere; one opened with
 // nothing focused, or whose opener has left the page, opens and closes without throwing and
-// without pulling focus onto anything. Pressed as a person presses it, in happy-dom under Node.
+// without pulling focus onto anything. And a menu: its trigger gets focus back when it closes, but
+// not from something the person has moved to since (a popover opened straight after an item is
+// picked closed itself when the trigger took focus). Pressed as a person presses it, in happy-dom
+// under Node.
 import { act, type ReactNode, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -15,6 +18,12 @@ import {
   AlertDialogTitle,
 } from "../ui-alert-dialog/alert-dialog.tsx";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui-dialog/dialog.tsx";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../ui-dropdown-menu/dropdown-menu.tsx";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "../ui-sheet/sheet.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -207,5 +216,91 @@ describe("focus when a dialog closes", () => {
     await pressEscape();
     expect(dialogOpen()).toBe(false);
     expect(document.activeElement).not.toBe(opener);
+  });
+});
+
+/** A card's menu beside another control, as the program builder's card has its rest clock. */
+function Menu({ onPick }: { onPick?: () => void }) {
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger>More</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem onSelect={onPick}>Rounds</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <button type="button">Rest</button>
+    </>
+  );
+}
+
+const key = (name: string) =>
+  act(async () => {
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }),
+    );
+  });
+
+async function openMenu() {
+  button("More").focus();
+  await key("Enter");
+  await settle();
+  expect(document.querySelector('[role="menu"]')).not.toBeNull();
+}
+
+/** A menu inside a dialog that is open from the first render. */
+function MenuInDialog() {
+  return (
+    <Dialog open>
+      <DialogContent>
+        <DialogTitle>A row</DialogTitle>
+        <DialogDescription>Its actions.</DialogDescription>
+        <Menu />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+describe("focus when a menu closes", () => {
+  it("inside a dialog, goes back to its trigger too", async () => {
+    render(<MenuInDialog />);
+    await settle();
+    await openMenu();
+    await pressEscape();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(document.activeElement).toBe(button("More"));
+    // The dialog is still open: Escape closed the menu alone.
+    expect(dialogOpen()).toBe(true);
+  });
+
+  it("goes back to its trigger when nothing else has taken it", async () => {
+    render(<Menu />);
+    await openMenu();
+    await pressEscape();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(document.activeElement).toBe(button("More"));
+  });
+
+  it("stays on what the person moved to straight after picking an item", async () => {
+    const picked = vi.fn();
+    render(<Menu onPick={picked} />);
+    await openMenu();
+    const item = document.querySelector('[role="menuitem"]') as HTMLElement;
+    item.focus();
+    // The clock held, so the menu's giving back of focus waits as it does in a browser.
+    vi.useFakeTimers();
+    try {
+      await key("Enter");
+      expect(picked).toHaveBeenCalledTimes(1);
+      expect(document.querySelector('[role="menu"]')).toBeNull();
+      // Before the menu has given focus back: the next control is pressed.
+      button("Rest").focus();
+      await act(async () => {
+        vi.advanceTimersByTime(50);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(document.activeElement).toBe(button("Rest"));
   });
 });
