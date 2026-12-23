@@ -30,6 +30,7 @@ export function Stepper({
   max,
   step = 1,
   caption,
+  text,
   size,
 }: {
   /** What is counted, read with the number: "PVC trap 50 mm". */
@@ -39,6 +40,8 @@ export function Stepper({
   min?: number;
   max?: number;
   step?: number;
+  /** The number as it is drawn and read, when it has a unit: "67.5 kg". */
+  text?: string;
   /** Under a large number: "2 in Van 1". */
   caption?: string | null;
   size?: "large";
@@ -51,7 +54,8 @@ export function Stepper({
     const next = stepperNext(value, direction, limits);
     if (next !== value) onChange(next);
   };
-  const words = caption ? `${value}, ${caption}` : String(value);
+  const shown = text ?? String(value);
+  const words = caption ? `${shown}, ${caption}` : shown;
   return (
     <View style={[styles.stepper, large ? styles.largeStepper : null]}>
       <Pressable
@@ -76,7 +80,7 @@ export function Stepper({
         }}
         style={[styles.number, large ? styles.largeNumber : null]}
       >
-        <Text style={[styles.value, large ? styles.largeValue : null]}>{value}</Text>
+        <Text style={[styles.value, large ? styles.largeValue : null]}>{shown}</Text>
         {large && caption ? <Text style={styles.caption}>{caption}</Text> : null}
       </View>
       <Pressable
