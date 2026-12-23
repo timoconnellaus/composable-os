@@ -112,7 +112,7 @@ The owner answered "Yes stop using figcraft" (confirmed by the relay in its own 
   ready, fills a dial and stops itself at its length (the owner's approved behaviour).
 - **Session done merged (PR 1069).** It says "Heaviest and longest" and "up from" last time, not
   "Personal best": the session's read has only the last time, not an all-time best.
-- **Demo video (PR 1070) and Today (PR 1071):** open, reviewed, merging in turn.
+- **Demo video merged (PR 1070, a93dad1cb) and Today merged (PR 1071, ed530b698).**
 - **Not changed, with my pick:**
   - Bookings: "Book" stays. The word is one key shared with the web timetable's row button, and
     the class view is generated; "Book class" on the phone only means taking that view over. Pick:
