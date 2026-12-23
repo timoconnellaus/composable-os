@@ -83,6 +83,13 @@ screen pictures up to date in the same PR: [`apps/docs/README.md`](apps/docs/REA
   real Postgres (stage 68), the rest in workerd (`@cloudflare/vitest-plugin`) until stage 68 moves
   them.
 - TypeScript strict; no `any` without a comment saying why. `Env` types come from `wrangler types`.
+- Drawn screens: CI reads every screen in `design/mockups.json` for text contrast (light and dark),
+  controls under 44 by 44 on a phone, and text cut off or out of its box, and every shared part with
+  axe-core. A new fault fails; `design/known-faults.json` holds the old ones and only shrinks. After
+  screen work run `node design/tools/screens-check.mjs <screen>` and
+  `node design/tools/parts-a11y.mjs --check` ([`design/README.md`](design/README.md), Checking the
+  screens). Not checked, so for you and the review: a screen or state not in the list, text over a
+  picture, a real phone's drawing, dark for the phone parts, and what the screen says.
 - E2E: CI on a pull request runs none (the nightly full suite does, ADR 1170); locally run your area's specs (`pnpm --filter @composable-os/app exec playwright test
   <spec>`); one test per user journey (CONTRIBUTING.md, End-to-end tests).
 - Branch, open a PR against `main`, keep commits focused. Never commit account IDs, secrets or

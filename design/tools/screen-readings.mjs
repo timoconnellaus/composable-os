@@ -242,16 +242,19 @@ export async function readContrast() {
     resultTypes: ["violations", "incomplete", "passes"],
   });
   const nodes = (results) => results.flatMap((result) => result.nodes);
+  // Text the very colour of what is behind it axe leaves undecided, as if it were hidden on purpose.
+  const unseen = (node) => node.any[0]?.data?.messageKey === "equalRatio";
+  const faults = [...nodes(violations), ...nodes(incomplete).filter(unseen)];
   return {
-    read: nodes(violations).length + nodes(passes).length,
+    read: faults.length + nodes(passes).length,
     // Text over a picture, or lying under something: axe cannot say, so nobody has checked it.
-    undecided: nodes(incomplete).length,
-    found: nodes(violations).map((node) => {
+    undecided: nodes(incomplete).filter((node) => !unseen(node)).length,
+    found: faults.map((node) => {
       const el = document.querySelector(node.target[0]);
       const { fgColor, bgColor, contrastRatio, expectedContrastRatio } = node.any[0].data;
       return {
         fault: `${fgColor} on ${bgColor}`,
-        detail: `${contrastRatio} to 1, needs ${expectedContrastRatio.split(":")[0]}`,
+        detail: `${contrastRatio} to 1, needs ${String(expectedContrastRatio).split(":")[0]}`,
         name: (el?.innerText || el?.value || el?.getAttribute("placeholder") || "")
           .replace(/\s+/g, " ")
           .trim()

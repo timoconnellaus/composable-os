@@ -11,12 +11,15 @@ older screens were drawn in, is gone (ADR 1830); its files are in the git histor
 | --- | --- |
 | `mockups.json` | Every designed screen: the view that draws it, the state of its fixture, its width and the shell around it |
 | `parts.json` | The shared parts the accessibility check reads, and the variants each is drawn in |
+| `known-faults.json` | The faults the screens and parts had when their checks began (2026-12-24). It only shrinks |
 | `tokens/` | The themes' values, in [`tokens.css`](tokens/README.md) |
 | `apps/<product>/` | A product's sample story (`story.md`), the options the owner chose between (`OPTIONS.md`), the guesses to ask about (`GUESSES.md`), and the pictures he agreed. The pictures are records: they are not redrawn when a screen changes |
 | `tools/mockups.mjs` | Draws every screen in `mockups.json` from the code into `.kim/mockups` |
+| `tools/screens-check.mjs` | Reads every screen in `mockups.json` for contrast, small targets on a phone, and cut-off text |
 | `tools/parts-a11y.mjs` | Reads every part in `parts.json` with axe-core |
 | `tools/native-brands.mjs` | Writes the phone's themes from `tokens/tokens.css`; `--check` runs in `pnpm lint` |
 | `tools/harness.mjs`, `tools/walk.mjs` | What the tools share: the pages that draw a screen or a part, and pressing through a mock-up |
+| `tools/screens.mjs`, `tools/screen-readings.mjs`, `tools/known-faults.mjs` | The list of screens, how each check reads one, and the counting against `known-faults.json` |
 
 ## Drawing the screens
 
@@ -35,6 +38,43 @@ by name, with what is open in it). Copy the entry of a screen of the same kind. 
 
 To show a change left the screens alone, draw them before and after and compare the pages.
 
+## Checking the screens
+
+```sh
+node design/tools/screens-check.mjs                  # every screen
+node design/tools/screens-check.mjs library-phone    # the screens whose name, folder or entry matches
+node design/tools/screens-check.mjs --all            # and the known faults, screen by screen
+node design/tools/screens-check.mjs --update         # after fixing one: takes it off the list
+```
+
+It draws every screen in `mockups.json` and reads it for three things:
+
+| Check | What fails |
+| --- | --- |
+| Contrast, in light and in dark | Text under 4.5 to 1 against what is behind it, or 3 to 1 for large text (axe-core) |
+| Targets, on a screen 440 wide or less | A control with less than 44 by 44 to press. The extra room a control has round it (`hitSlop`, a label, a pseudo-element) counts. A link inside a sentence does not |
+| Text | Words sliced or cut off at an edge, run out of the box drawn round them, or off the side of the screen; and a heading, label, button or tab shortened to "…". Another field may end in "…" (U48) |
+
+**The known faults.** `known-faults.json` counts each fault by the view that draws it. One more than
+its count fails, and so does one fewer until `--update` lowers the count, so a fault that is fixed
+stays fixed. `--update` never adds a fault or raises a total. A screen drawn in several states counts
+its worst one, so a new state of a screen with an old fault passes.
+
+**In CI** the Screens job runs this and the parts check, on a pull request when the change can alter
+a drawing (`scripts/ci-screens.mjs`) and every night.
+
+**What they do not see**, so the review looks for it:
+
+- a screen, or a state of one, with no entry in `mockups.json`, and what is below the bottom of a
+  long page's picture;
+- text over a picture or partly under something else: axe cannot decide, and the run says how many;
+- the app itself: the drawings use sample data and a drawn copy of the staff shell, and a phone app's
+  screens are drawn in the browser, not on a phone;
+- the contrast of icons, borders and the edges of controls;
+- the phone parts in dark, drawn alone (their screens are read in dark);
+- whether the right words are there, the right field is the one that shortens, and the layout is the
+  agreed one.
+
 ## Checking the parts
 
 ```sh
@@ -42,14 +82,16 @@ node design/tools/parts-a11y.mjs                 # every web part, light
 node design/tools/parts-a11y.mjs --dark          # in dark
 node design/tools/parts-a11y.mjs --native        # the phone parts too
 node design/tools/parts-a11y.mjs Button Badge    # these parts
+node design/tools/parts-a11y.mjs --check         # all of them against known-faults.json, as CI does
+node design/tools/parts-a11y.mjs --update        # after fixing one: takes it off the list
 ```
 
 It draws each variant and reads it for names, roles, ARIA and contrast (U23). A part or a variant
 added to `packages/ui` is added to `parts.json` in the same pull request. A finding that comes from
 drawing a part alone (a checkbox with no label round it) is recorded by its rule in the part's
 `meant`, with the reason. What is left is a part to fix, or a sample in `apps/screens/parts` that
-gives a control no name. Both tools need the install and Playwright's Chromium, so neither is in
-`pnpm lint`.
+gives a control no name; `known-faults.json` holds those there already are. The tools need the
+install and Playwright's Chromium, so they run in CI's Screens job and not in `pnpm lint`.
 
 ## Themes
 

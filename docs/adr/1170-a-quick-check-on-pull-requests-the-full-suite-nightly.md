@@ -113,6 +113,13 @@ type-checking 22 dependencies, then its three suites one after another).
   typecheck, core 2/3, three runner shards), one over its eight, so one waits a few minutes at
   night; a pull request's quick check asks for at most five.
 
+### Note (2026-12-24): the drawn screens on a pull request
+The quick check has one more job, Screens: every designed screen and shared part drawn in Chromium
+and read for contrast, small targets on a phone and cut-off text ([ADR 1830](1830-figcraft-is-retired-and-every-view-is-hand-owned.md), note of the
+same day). It is not a Playwright suite: it starts no app and no database. It takes CITIME on a
+GitHub runner, beside the unit shards, and runs on a pull request only when the change can alter a
+drawing (`scripts/ci-screens.mjs`). The full suite always runs it.
+
 ## Consequences
 - A pull request's check is lint, typecheck and, usually, a few unit shards: minutes, and the fast
   lane holds at most typecheck and the critical unit shards a change reaches.

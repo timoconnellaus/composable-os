@@ -22,6 +22,7 @@
 // apps/screens); not part of pnpm lint, which has neither: CI's "Screens" job runs --check.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { openParts, ROOT, rest } from "./harness.mjs";
 import { compare, count, lowered, readKnown, total, writeKnown } from "./known-faults.mjs";
@@ -60,18 +61,24 @@ const meantBy = new Map(parts.map((part) => [part.name, part.meant ?? {}]));
 const harness = await openParts({
   warm: [...new Set(parts.map((part) => part.ref.split("#")[0]))],
 });
-await harness.page.addScriptTag({ content: axeSource });
 
 /** What axe finds wrong with the part as it is drawn now. */
-const violations = () =>
-  harness.page.evaluate(
+const violations = (page) =>
+  page.evaluate(
     async ({ tags, off }) => {
       const results = await window.axe.run(document, {
         runOnly: { type: "tag", values: tags },
         rules: Object.fromEntries(off.map((id) => [id, { enabled: false }])),
-        resultTypes: ["violations"],
+        resultTypes: ["violations", "incomplete"],
       });
-      return results.violations.map((x) => ({
+      // Text the very colour of what is behind it axe leaves undecided: nobody can read it.
+      const unseen = results.incomplete
+        .filter((x) => x.id === "color-contrast")
+        .map((x) => ({
+          ...x,
+          nodes: x.nodes.filter((n) => n.any[0]?.data?.messageKey === "equalRatio"),
+        }));
+      return [...results.violations, ...unseen].map((x) => ({
         id: x.id,
         impact: x.impact,
         help: x.help,
@@ -91,26 +98,23 @@ const violations = () =>
 const findings = [];
 let drawn = 0;
 const failed = [];
-for (const part of parts) {
-  if (only.length && !only.includes(part.name)) continue;
-  if (part.native && !withNative) continue;
+/** One part's variants, drawn one after another on one page. */
+async function readPart(part, { page, render }) {
   for (const variant of part.variants) {
     const label = part.name + labelOf(variant.values);
-    const result = await harness
-      .render({
-        ...variant,
-        ref: part.ref,
-        name: part.name,
-        props: variant.props ?? {},
-        native: part.native === true,
-        alone: part.alone,
-      })
-      .catch((error) => ({ ok: false, error: String(error) }));
+    const result = await render({
+      ...variant,
+      ref: part.ref,
+      name: part.name,
+      props: variant.props ?? {},
+      native: part.native === true,
+      alone: part.alone,
+    }).catch((error) => ({ ok: false, error: String(error) }));
     if (!result.ok) {
       failed.push(`${label}: ${String(result.error).split("\n")[0]}`);
       continue;
     }
-    await rest(harness.page);
+    await rest(page);
     drawn++;
     // The page keeps the last theme read. A phone part's is set as its page loads: light alone.
     const themes = checking
@@ -119,11 +123,11 @@ for (const part of parts) {
         : ["light", "dark"]
       : [dark ? "dark" : "light"];
     for (const theme of themes) {
-      await harness.page.evaluate(
+      await page.evaluate(
         (on) => document.documentElement.classList.toggle("dark", on),
         theme === "dark",
       );
-      for (const x of await violations())
+      for (const x of await violations(page))
         for (const n of x.nodes)
           findings.push({
             part: part.name,
@@ -138,6 +142,16 @@ for (const part of parts) {
     }
   }
 }
+const queue = parts.filter(
+  (part) => (!only.length || only.includes(part.name)) && (!part.native || withNative),
+);
+await Promise.all(
+  Array.from({ length: Math.min(4, availableParallelism(), queue.length) }, async (_, i) => {
+    const on = i ? await harness.another() : harness;
+    await on.page.addScriptTag({ content: axeSource });
+    for (let part = queue.shift(); part; part = queue.shift()) await readPart(part, on);
+  }),
+);
 await harness.close();
 
 const line = (f) => `${f.label}: ${f.rule} (${f.impact}): ${f.summary || f.help}: ${f.html}`;

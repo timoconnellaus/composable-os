@@ -147,7 +147,7 @@ export async function openParts({ warm = [] } = {}) {
     await page.waitForTimeout(3000);
     await goto("parts.html");
   }
-  return {
+  const drawOn = (page) => ({
     page,
     async render(spec) {
       // A breakpoint is the window's width: the part's md: classes follow it. A part that fills
@@ -161,6 +161,15 @@ export async function openParts({ warm = [] } = {}) {
       // The pointer rests in the window's far corner, off the part: one at the top left would hover it.
       await page.mouse.move(wide - 1, high - 1);
       return page.evaluate((s) => window.__renderPart(s), spec);
+    },
+  });
+  return {
+    ...drawOn(page),
+    /** One more page to draw on, beside the first. */
+    async another() {
+      const more = await newPage();
+      await more.goto("parts.html");
+      return drawOn(more.page);
     },
     close,
   };
