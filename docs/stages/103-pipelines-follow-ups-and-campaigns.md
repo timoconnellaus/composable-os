@@ -233,7 +233,7 @@ Working in parallel).
 
 - **Step 12** — built — PR #1049 — The six Pipelines screens follow the one rule for a form's fields (ADR 1317): only an optional field is marked, a required one carries its missing words inside a `Form`, and no button waits for a missing field. One way to reach a new enquiry is asked at Mobile. `packs/pipelines/test/blocks.dom.test.tsx` presses the source and enquiry forms
 
-- **Step 13** — built — A card for each record, and a yes that sends what waited (ADR 1370 as amended 2026-12-24): `pipeline.oneCardFor`, a card's own record and the two uniqueness rules (`whenEmpty`, ADR 0502); the host's signals for a quote and an invoice (ADR 0802 as amended); a revised quote keeps its card; `stepRemove` with `moveCardsTo`; a text not sent for want of an answer goes when the person says yes (migration 2030). The screens for them are the next step
+- **Step 13** — built — PR #1107 — A card for each record, and a yes that sends what waited (ADR 1370 as amended 2026-12-24): `pipeline.oneCardFor`, a card's own record and the two uniqueness rules (`whenEmpty`, ADR 0502); the host's signals for a quote and an invoice (ADR 0802 as amended); a revised quote keeps its card; `stepRemove` with `moveCardsTo`; a text not sent for want of an answer goes when the person says yes (migration 2030). The screens for them are the next step
 
 ## Deviations
 
