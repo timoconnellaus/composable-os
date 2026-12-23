@@ -5,13 +5,13 @@
       "#6a6d80 on #0f132e": 2
     },
     "apps/screens/waiting/programs/picture.tsx#PictureView": {
-      "#f3f4fb on #636cc2": 9
+      "#f3f4fb on #636cc2": 1
     }
   },
   "contrast, light": {
     "apps/screens/waiting/feedback/review.tsx#ReviewView": {
-      "#787e9a on #f2f3f8": 2,
-      "#7b819b on #ffffff": 2
+      "#787e9a on #f2f3f8": 1,
+      "#7b819b on #ffffff": 1
     },
     "apps/screens/waiting/programs/class-builder.tsx#ClassBuilderScreen": {
       "#9a9ead on #fafafc": 2,
@@ -21,7 +21,7 @@
       "#c4f23a on #ffffff": 1
     },
     "packs/programs/blocks/programs-builder/builder-view.tsx#BuilderView": {
-      "#c4f23a on #ffffff": 3
+      "#c4f23a on #ffffff": 1
     },
     "the staff shell": {
       "#5a6182 on #0b1437": 1,
@@ -167,13 +167,13 @@
     },
     "apps/screens/waiting/bookings/class-page.tsx#ClassPageView": {
       "a 24 high": 1,
-      "button 20 high": 5,
-      "button 32 high": 2,
+      "button 20 high": 1,
+      "button 32 high": 1,
       "button too narrow, 36 high": 1
     },
     "apps/screens/waiting/feedback/review.tsx#ReviewView": {
       "button 36 high": 1,
-      "button too narrow, 32 high": 2
+      "button too narrow, 32 high": 1
     },
     "apps/screens/waiting/jobs/agency.tsx#AgencyView": {
       "tab too narrow": 1
@@ -182,7 +182,7 @@
       "tab too narrow": 1
     },
     "apps/screens/waiting/jobs/job-report.tsx#JobReportView": {
-      "checkbox too narrow, 16 high": 3,
+      "checkbox too narrow, 16 high": 1,
       "tab too narrow": 1
     },
     "apps/screens/waiting/jobs/work-order-over-limit.tsx#WorkOrderOverLimitView": {
@@ -199,7 +199,7 @@
       "a 20 high": 1,
       "button 24 high": 2,
       "button 32 high": 1,
-      "button too narrow, 24 high": 5,
+      "button too narrow, 24 high": 2,
       "button too narrow, 32 high": 2,
       "input 36 high": 1
     },
@@ -207,51 +207,48 @@
       "a 20 high": 1
     },
     "apps/screens/waiting/stock/ask-warehouse.tsx#AskWarehouseView": {
-      "slider 24 high": 3
+      "slider 24 high": 1
     },
     "apps/screens/waiting/stock/deliveries.tsx#DeliveriesView": {
-      "slider 24 high": 2
+      "slider 24 high": 1
     },
     "apps/screens/waiting/stock/delivery.tsx#DeliveryView": {
       "slider 24 high": 1
     },
     "apps/screens/waiting/stock/load-list.tsx#LoadListView": {
-      "slider 24 high": 4
+      "slider 24 high": 1
     },
     "apps/screens/waiting/stock/new-transfer.tsx#NewTransferView": {
-      "slider 24 high": 2
+      "slider 24 high": 1
     },
     "packs/programs/blocks/programs-builder/builder-view.tsx#BuilderView": {
-      "button 16 high": 2,
+      "button 16 high": 1,
       "button 20 high": 1,
-      "button 24 high": 3,
-      "button 30 high": 6,
-      "button 32 high": 3,
+      "button 24 high": 2,
+      "button 30 high": 2,
+      "button 32 high": 2,
       "button 36 high": 1,
-      "button too narrow, 24 high": 3
+      "button too narrow, 24 high": 1
     },
     "packs/programs/blocks/programs-builder/new-program.tsx#NewProgram": {
       "a 20 high": 1,
-      "button too narrow": 3,
+      "button too narrow": 1,
       "combobox 36 high": 1
     },
     "packs/programs/blocks/programs-native-class-today/class-levels-view.tsx#ClassLevelsView": {
-      "tab 40 high": 3
+      "tab 40 high": 2
     }
   },
   "text": {
-    "apps/screens/waiting/bookings/kiosk.tsx#KioskView": {
-      "cut off at the side": 1
-    },
     "apps/screens/waiting/jobs/plan-day.tsx#PlanDayView": {
-      "cut through": 6,
-      "cut through, on a phone": 3
+      "cut through": 2,
+      "cut through, on a phone": 1
     },
     "apps/screens/waiting/programs/members-programs.tsx#MembersProgramsView": {
       "cut off at the side": 1
     },
     "apps/screens/waiting/programs/picture.tsx#PictureView": {
-      "cut off at the side": 10
+      "cut off at the side": 3
     },
     "apps/screens/waiting/stock/office-stock.tsx#OfficeStockView": {
       "runs out of its box, on a phone": 1
@@ -261,8 +258,8 @@
     },
     "packs/jobs/blocks/jobs-schedule/day-view.tsx#DayByPersonView": {
       "cut off at the side, on a phone": 1,
-      "cut through": 8,
-      "cut through, on a phone": 4
+      "cut through": 3,
+      "cut through, on a phone": 2
     },
     "packs/jobs/blocks/jobs-schedule/move-view.tsx#MoveVisitView": {
       "cut off at the side, on a phone": 1
@@ -272,7 +269,7 @@
     },
     "the staff shell": {
       "cut off at the side": 2,
-      "cut off at the side, on a phone": 2
+      "cut off at the side, on a phone": 1
     }
   }
 }

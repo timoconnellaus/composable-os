@@ -17,6 +17,12 @@ test("a view drawn in several states counts its worst, and a shared fault is its
   assert.equal(total(found), 3);
 });
 
+test("rows drawn by the same code count once", () => {
+  const row = { ...small, made: "button.h-6<li" };
+  const found = count([{ where: "a", findings: [row, row, row, { ...small, made: "button<div" }] }]);
+  assert.deepEqual(found, { a: { "button 24 high": 2 } });
+});
+
 test("a known fault passes, one more of it fails, and so does a new kind or place", () => {
   const known = { a: { x: 2 } };
   assert.deepEqual(compare({ a: { x: 2 } }, known), { more: [], fewer: [] });

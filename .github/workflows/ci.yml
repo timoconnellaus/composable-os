@@ -338,7 +338,7 @@ jobs:
           playwright: "@composable-os/screens"
       - run: node design/tools/screens-check.mjs
       # Also when a screen failed: one run shows every fault.
-      - if: always()
+      - if: ${{ !cancelled() }}
         run: node design/tools/parts-a11y.mjs --check
 
   # The npm packages a client repo installs (ADR 0423), as the release's build job makes them:

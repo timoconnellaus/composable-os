@@ -57,8 +57,10 @@ It draws every screen in `mockups.json` and reads it for three things:
 
 **The known faults.** `known-faults.json` counts each fault by the view that draws it. One more than
 its count fails, and so does one fewer until `--update` lowers the count, so a fault that is fixed
-stays fixed. `--update` never adds a fault or raises a total. A screen drawn in several states counts
-its worst one, so a new state of a screen with an old fault passes.
+stays fixed. `--update` never adds a fault or raises a total. Rows drawn by the same code count once,
+and a screen drawn in several states counts its worst one, so a longer list or a new state of a
+screen with an old fault passes. Each variant of a shared part counts, so a new variant with an old
+fault is a new finding.
 
 **In CI** the Screens job runs this and the parts check, on a pull request when the change can alter
 a drawing (`scripts/ci-screens.mjs`) and every night.
@@ -70,6 +72,12 @@ a drawing (`scripts/ci-screens.mjs`) and every night.
 - text over a picture or partly under something else: axe cannot decide, and the run says how many;
 - the app itself: the drawings use sample data and a drawn copy of the staff shell, and a phone app's
   screens are drawn in the browser, not on a phone;
+- a new fault that looks like a known one on the same screen: the same colours, or the same size of
+  control, drawn by the same code or in a state with fewer of them than the worst;
+- a line of words wholly past an edge, a placeholder cut short, a control half covered by another, and
+  small links in a row with a "·" between them;
+- how a brand's own font fits: Ghetto Movement's headings are in Impact, which the repository does
+  not have, so each computer draws them in what it has;
 - the contrast of icons, borders and the edges of controls;
 - the phone parts in dark, drawn alone (their screens are read in dark);
 - whether the right words are there, the right field is the one that shortens, and the layout is the

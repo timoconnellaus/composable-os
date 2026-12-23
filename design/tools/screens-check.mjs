@@ -86,6 +86,7 @@ async function check({ name, where, spec }, screen) {
     read.texts += n;
     read.undecided += undecided;
     note(`contrast, ${theme}`, found);
+    if (n + undecided === 0) failed.push(`${name}: there is nothing written on it`);
   };
   if (!(await draw(spec))) return;
   // What is cut off or too small is so in both themes: read once.
@@ -152,7 +153,7 @@ for (const [what, title] of Object.entries(CHECKS)) {
   };
   for (const at of more)
     problems.push(
-      `${title}: ${seen(at)}${at.was ? `: ${at.now} of them, ${at.was} known before` : ""}`,
+      `${title}: ${seen(at)}${at.was ? `: ${at.now} different ones, ${at.was} known before` : ""}`,
     );
   for (const { where, fault, now, was: n } of fewer)
     problems.push(

@@ -14,6 +14,13 @@ export function prepare() {
     const inShell = document.querySelector("[data-shell-page]") && el?.closest("#frame");
     return inShell && !el.closest("[data-shell-page]") ? "the staff shell" : undefined;
   };
+  /** The code that drew it, near enough: its tag and classes, and those round it. Rows of one list are the same. */
+  window.__madeAs = (el) => {
+    const out = [];
+    for (let up = el; up && up !== document.body; up = up.parentElement)
+      out.push(`${up.tagName}.${up.getAttribute("class") ?? ""}`);
+    return out.join("<");
+  };
 }
 
 /**
@@ -93,6 +100,8 @@ export function readTargets(size) {
     if (inSentence(el)) continue;
     const at = reach(el);
     if (!at || full(at)) continue;
+    // A tick box is pressed by its label too.
+    if ([...(el.labels ?? [])].some((label) => full(label.getBoundingClientRect()))) continue;
     const outer = el.parentElement?.closest(CONTROLS);
     if (outer && full(reach(outer))) continue;
     const small = [
@@ -105,6 +114,7 @@ export function readTargets(size) {
       detail: `${at.width} by ${at.height}`,
       name: nameOf(el),
       shared: window.__sharedPlace(el),
+      made: window.__madeAs(el),
     });
   }
   return found;
@@ -118,16 +128,23 @@ export function readTargets(size) {
  * may not.
  */
 export function readText() {
-  const SLACK = 1.5;
+  // Letters differ by less than this between a Mac and CI's Linux, and what is really cut by more.
+  const SLACK = 1;
   const WHOLE =
     'h1, h2, h3, h4, h5, h6, label, button, a, [role="tab"], [role="button"], [role="heading"]';
   const found = [];
   const seen = new Set();
   const tidy = (words) => words.replace(/\s+/g, " ").trim();
-  const add = (el, words, fault) => {
+  const add = (el, words, fault, detail) => {
     if (seen.has(el)) return;
     seen.add(el);
-    found.push({ fault, name: tidy(words).slice(0, 60), shared: window.__sharedPlace(el) });
+    found.push({
+      fault,
+      detail,
+      name: tidy(words).slice(0, 60),
+      shared: window.__sharedPlace(el),
+      made: window.__madeAs(el),
+    });
   };
   const bottom = document.getElementById("frame").getBoundingClientRect().bottom;
   const painted = (cs) =>
@@ -171,6 +188,12 @@ export function readText() {
     const ink = pen.measureText(tidy(shown));
     const lines = [...range.getClientRects()]
       .filter((r) => r.width > 0)
+      // The space a line wraps at hangs past its end as a box of its own, with nothing drawn in it.
+      .filter((r, i, all) => {
+        const before = all[i - 1];
+        const hangs = before && before.top === r.top && Math.abs(before.right - r.left) < 0.1;
+        return !(hangs && r.width <= pen.measureText(" ").width + 0.5);
+      })
       .map((r) => {
         const base = r.top + ink.fontBoundingBoxAscent;
         return {
@@ -202,7 +225,8 @@ export function readText() {
           (l.bottom > box.top + SLACK && l.top < box.top - SLACK),
       );
       if (through && /hidden|clip/.test(cs.overflowY)) {
-        add(el, words, "cut through");
+        const over = Math.max(...lines.map((l) => Math.max(l.bottom - box.bottom, box.top - l.top)));
+        add(el, words, "cut through", `by ${over.toFixed(1)} px`);
         break;
       }
       const dots =
@@ -210,13 +234,18 @@ export function readText() {
         (below && cs.webkitLineClamp !== "none");
       if (dots) {
         const whole = el.closest(WHOLE);
-        if (whole && tidy(whole.innerText) === tidy(words)) add(el, words, "shortened");
+        const only =
+          whole &&
+          (up.contains(whole) || tidy(whole.innerText) === tidy(up.innerText)) &&
+          tidy(whole.innerText).includes(tidy(words));
+        if (only) add(el, words, "shortened");
         // The clipping is spoken for: what is outside this box is not drawn.
         scrolls = true;
         break;
       }
       if (sideways && /hidden|clip/.test(cs.overflowX)) {
-        add(el, words, "cut off at the side");
+        const over = Math.max(...lines.map((l) => Math.max(l.right - box.right, box.left - l.left)));
+        add(el, words, "cut off at the side", `by ${over.toFixed(1)} px`);
         break;
       }
       if (!onCard && cs.display !== "inline" && painted(cs)) {
@@ -262,6 +291,7 @@ export async function readContrast() {
           .trim()
           .slice(0, 60),
         shared: window.__sharedPlace(el),
+        made: window.__madeAs(el),
       };
     }),
   };

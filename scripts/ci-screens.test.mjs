@@ -12,6 +12,8 @@ test("a screen, a part, a token or the lists run the job", () => {
     "design/tokens/tokens.css",
     "design/mockups.json",
     "design/known-faults.json",
+    "packages/sdk/src/display.ts",
+    "apps/app/pack-blocks-plugin.ts",
     "pnpm-lock.yaml",
     ".github/workflows/ci.yml",
   ])

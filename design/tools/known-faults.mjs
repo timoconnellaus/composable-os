@@ -6,8 +6,8 @@
 //   { "<check>": { "<where>": { "<fault>": n } } }
 //
 // `where` is the view that draws the screen, a shared thing drawn round many (the staff shell, a
-// toast), or a shared part. A view drawn in several states counts the state with the most, so a new
-// state of a screen with an old fault passes.
+// toast), or a shared part. Rows drawn by the same code count once, and a view drawn in several
+// states counts the state with the most, so a longer list or a new state with an old fault passes.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "./harness.mjs";
@@ -38,15 +38,20 @@ const sum = (faults = {}) => Object.values(faults).reduce((a, b) => a + b, 0);
 export const total = (places = {}) => Object.values(places).reduce((n, f) => n + sum(f), 0);
 
 /**
- * One check's findings, counted: `drawings` is `[{ where, findings: [{ fault, shared? }] }]`, one
- * for each time something was drawn. A place drawn more than once counts the drawing with the most.
+ * One check's findings, counted: `drawings` is `[{ where, findings: [{ fault, shared?, made? }] }]`,
+ * one for each time something was drawn. Findings made the same (rows of one list) count once, and a
+ * place drawn more than once counts the drawing with the most.
  */
 export function count(drawings) {
   const out = {};
   for (const { where, findings } of drawings) {
     const here = {};
-    for (const { fault, shared } of findings) {
+    const counted = new Set();
+    for (const { fault, shared, made } of findings) {
       const place = shared ?? where;
+      const one = JSON.stringify([place, fault, made]);
+      if (made && counted.has(one)) continue;
+      counted.add(one);
       here[place] ??= {};
       here[place][fault] = (here[place][fault] ?? 0) + 1;
     }
