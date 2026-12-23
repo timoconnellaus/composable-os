@@ -6,6 +6,7 @@
     "x.jobs.jobQuote",
     "x.jobs.quoteFor",
     "x.jobs.jobSummary",
+    "x.jobs.jobPhotos",
     "quote.create",
     "quote.send",
     "settings.get",
@@ -30,8 +31,9 @@
     "pipelines-offers",
     "ui-alert",
     "ui-button",
+    "ui-empty-state",
     "ui-field",
-    "ui-photo",
+    "ui-item-sheet",
     "ui-record",
     "ui-table"
   ],

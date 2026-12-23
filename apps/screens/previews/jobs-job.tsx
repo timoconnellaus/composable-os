@@ -22,6 +22,7 @@ import {
   jobCards,
   jobContacts,
   jobPage,
+  jobPhotos,
   jobPicture,
   jobQuote,
   jobQuoteFor,
@@ -39,6 +40,7 @@ const jobs = createJobsHooks(
     "settings.get": { baseCurrency: "AUD" },
     "record.contacts": jobContacts,
     "record.list": jobRecords,
+    "x.jobs.jobPhotos": jobPhotos,
     "user.list": jobStaff,
   }),
 );
