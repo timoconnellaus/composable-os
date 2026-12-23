@@ -15,9 +15,6 @@
 name: Install test on a box
 
 on:
-  # TEMPORARY while this branch is tried; removed before the merge.
-  push:
-    branches: [box-test-by-hand]
   workflow_dispatch:
   workflow_call:
     inputs:
