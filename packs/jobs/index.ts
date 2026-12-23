@@ -66,6 +66,7 @@ import {
   importJob,
   importVisit,
   JOB,
+  jobPhotos,
   jobPrice,
   jobQuote,
   jobSummary,
@@ -1785,6 +1786,7 @@ export default defineExtension({
     enquire,
     importJob,
     importVisit,
+    jobPhotos,
     jobSummary,
     recordAcceptance,
     bookVisit,
@@ -1911,6 +1913,16 @@ export default defineExtension({
       record: { object: "jobs.job", as: "jobId", tab: "overview", order: -10 },
       opens: ["jobQuote"],
       uses: ["pipelines"],
+    },
+    // The job's photos on its page (stage 104): what the crew took on each visit, a photo opened
+    // with Download and the next and previous one. Gated by the office's read of the photos.
+    photos: {
+      label: "Photos",
+      block: "jobs-job",
+      export: "JobPhotos",
+      width: "standard",
+      record: { object: "jobs.job", as: "jobId", tab: "photos", order: 20 },
+      opens: ["jobPhotos"],
     },
     workOrders: {
       label: "Work orders",

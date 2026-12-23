@@ -31,6 +31,7 @@ import type {
   cancelVisit,
   crewDays,
   enquire,
+  jobPhotos,
   jobQuote,
   jobSummary,
   markDone,
@@ -98,6 +99,7 @@ export type JobsOperations = {
   };
   "settings.get": { kind: "query"; input: Record<string, never>; output: { baseCurrency: string } };
   "x.jobs.jobSummary": { kind: "query" } & Io<typeof jobSummary>;
+  "x.jobs.jobPhotos": { kind: "query" } & Io<typeof jobPhotos>;
   "x.jobs.jobQuote": { kind: "query" } & Io<typeof jobQuote>;
   "x.jobs.quoteFor": { kind: "query" } & Io<typeof quoteFor>;
   /** Core's quote operations: a person writes and sends a quote as themselves, never a pack. */
@@ -153,6 +155,7 @@ export type VisitsToArrange = Out<"x.jobs.visitsToArrange">;
 export type MoveVisitInput = In<"x.jobs.moveVisit">;
 export type MoveVisitAnswer = Out<"x.jobs.moveVisit">;
 export type JobSummary = Out<"x.jobs.jobSummary">;
+export type JobPhotos = Out<"x.jobs.jobPhotos">;
 
 /** The visit object's name on the host. */
 export const VISIT_OBJECT = "jobs.visit";
@@ -627,6 +630,7 @@ export const JOBS_HOOKS_CALL = {
   useJobStages: ["record.list"],
   useVisitTypes: ["record.list"],
   useJobSummary: ["x.jobs.jobSummary"],
+  useJobPhotos: ["x.jobs.jobPhotos"],
   useJobQuote: ["x.jobs.jobQuote"],
   useQuoteFor: ["x.jobs.quoteFor"],
   useCreateQuote: ["quote.create"],
@@ -702,6 +706,10 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
         ...api.query("x.jobs.jobSummary", { jobId: jobId ?? "" }),
         enabled: Boolean(jobId),
       });
+    },
+    /** A job's photos for the office, newest first, each with its visit's times. */
+    useJobPhotos(jobId: string) {
+      return useQuery(api.query("x.jobs.jobPhotos", { jobId }));
     },
     /** A job's quote as it stands, and every quote about the job. */
     useJobQuote(jobId: string) {

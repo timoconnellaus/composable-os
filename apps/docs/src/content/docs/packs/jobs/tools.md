@@ -143,6 +143,42 @@ Brings in one visit another system had already booked for a later time, named by
 | `starts` | string | yes |   | The instant the day and time are |
 | `notWorking` | array of string | yes |   | The crew's people who do not work that day |
 
+### jobPhotos
+
+A job's photos for the office, newest first: each one's picture (a record file's id; the host serves it at /api/files/&lt;id&gt; to whoever may read the photo), when it was taken and by whom, and the times of the visit it was taken on. Not those taken off a visit. The newest 100. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `jobs:manage` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes |   |   |
+| `title` | string or null | yes |   | The job's title |
+| `zone` | string | yes |   | The business's time zone, for a visit that names none |
+| `photos` | array of object | yes |   |   |
+| `photos[].id` | string | yes |   |   |
+| `photos[].picture` | string or null | yes |   | The record file's id; null when it is gone |
+| `photos[].takenAt` | string or null | yes |   |   |
+| `photos[].sent` | boolean | yes |   | takenAt is when it was sent: the picture did not say when it was taken |
+| `photos[].takenByName` | string or null | yes |   |   |
+| `photos[].visit` | object or null | yes |   |   |
+| `photos[].visit.id` | string | yes |   |   |
+| `photos[].visit.starts` | string or null | yes |   |   |
+| `photos[].visit.ends` | string or null | yes |   |   |
+| `photos[].visit.zone` | string or null | yes |   |   |
+| `more` | boolean | yes |   | More photos than the newest 100 shown |
+
 ### jobSummary
 
 One job for the office: its stage, customer, site, billing basis, the facts the host keeps (accepted, signed off, invoiced), its visits with their crew, its variations and how many lines it has of each kind and state. No prices: what is owed is unbilled's, for those who see prices. Read-only.

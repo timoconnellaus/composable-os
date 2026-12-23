@@ -1,0 +1,9 @@
+{
+  "checks": [
+    {
+      "hash": "3653c4813f02eeccb29a1a5f89e120af6ff9d6a43359de5af6fa47867bdb09cb",
+      "at": "2026-12-23T21:36:18.527Z",
+      "note": "Read every word in each state: 'Photo', 'Previous', '1 of 3', 'Next', 'Taken', 'Taken by', 'Visit', 'Download', the headings and the times. Added Previous, Next, the count and Download. The visit's times now read as the app writes a range ('7:30 am–8:30 am'). Nothing else to change."
+    }
+  ]
+}
