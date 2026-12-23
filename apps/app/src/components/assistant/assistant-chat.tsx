@@ -244,7 +244,7 @@ function Meta({
             variant="ghost"
             size="inline"
             type="button"
-            className="rounded p-0.5 opacity-0 group-hover/msg:opacity-100 hover:text-foreground focus-visible:opacity-100 h-auto font-normal"
+            className="rounded p-0.5 hover:text-foreground h-auto font-normal"
             aria-label={`Delete ${label}`}
             data-testid="assistant-delete"
             onClick={() => onDelete(seq)}
@@ -311,11 +311,7 @@ export function Transcript({
           switch (item.kind) {
             case "user":
               row = (
-                <li
-                  className="group/msg flex flex-col items-end"
-                  data-testid="assistant-user"
-                  {...seqAttr}
-                >
+                <li className="flex flex-col items-end" data-testid="assistant-user" {...seqAttr}>
                   <div
                     className={cn(
                       "max-w-[85%] rounded-lg bg-primary px-3 py-2 text-sm whitespace-pre-wrap text-primary-foreground",
@@ -341,7 +337,7 @@ export function Transcript({
             case "assistant": {
               const { say, shown } = splitSpoken(item.text);
               row = (
-                <li className="group/msg" data-testid="assistant-reply" {...seqAttr}>
+                <li data-testid="assistant-reply" {...seqAttr}>
                   <span className="sr-only">{name}: </span>
                   <Markdown>{shown || say || ""}</Markdown>
                   <SpokenLine say={shown ? say : null} item={item} />
@@ -366,7 +362,7 @@ export function Transcript({
               break;
             case "card":
               row = (
-                <li className="group/msg" data-testid="assistant-card" {...seqAttr}>
+                <li data-testid="assistant-card" {...seqAttr}>
                   <Card part={item.part} />
                   <Meta
                     at={item.at}
