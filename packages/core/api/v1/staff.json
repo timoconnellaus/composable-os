@@ -141757,6 +141757,34 @@
               "type": "string"
             },
             "description": "Every quote about the job, newest first"
+          },
+          "quotes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "quoteId": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "sent",
+                    "accepted",
+                    "declined",
+                    "expired",
+                    "withdrawn"
+                  ]
+                }
+              },
+              "required": [
+                "quoteId",
+                "state"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The same quotes with the state of each: a job can hold more than one"
           }
         },
         "required": [
@@ -141764,7 +141792,8 @@
           "quote",
           "depositToSet",
           "jobAccepted",
-          "quoteIds"
+          "quoteIds",
+          "quotes"
         ],
         "additionalProperties": false
       },
@@ -141773,7 +141802,7 @@
     },
     {
       "name": "x.jobs.jobSummary",
-      "description": "One job for the office: its stage, customer, site, billing basis, the facts the host keeps (accepted, signed off, invoiced), its visits with their crew, its variations and how many lines it has of each kind and state. No prices: what is owed is unbilled's, for those who see prices. Read-only. (Extension tool from Jobs 0.1.0.)",
+      "description": "One job for the office: its stage, customer, site, billing basis, the facts the host keeps (accepted, signed off, invoiced), its visits with their crew (where it has more than are listed, the one its crew is on, those still to come and as many before them as fit; always in date order), its variations and how many lines it has of each kind and state. No prices: what is owed is unbilled's, for those who see prices. Read-only. (Extension tool from Jobs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"

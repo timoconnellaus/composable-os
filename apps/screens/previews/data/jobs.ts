@@ -230,6 +230,7 @@ export const jobQuote: JobsOperations["x.jobs.jobQuote"]["output"] = {
     version: 2,
   },
   quoteIds: ["qte_1"],
+  quotes: [{ quoteId: "qte_1", state: "sent" }],
   depositToSet: null,
   jobAccepted: false,
 };

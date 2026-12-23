@@ -181,7 +181,7 @@ A job's photos for the office, newest first: each one's picture (a record file's
 
 ### jobSummary
 
-One job for the office: its stage, customer, site, billing basis, the facts the host keeps (accepted, signed off, invoiced), its visits with their crew, its variations and how many lines it has of each kind and state. No prices: what is owed is unbilled's, for those who see prices. Read-only.
+One job for the office: its stage, customer, site, billing basis, the facts the host keeps (accepted, signed off, invoiced), its visits with their crew (where it has more than are listed, the one its crew is on, those still to come and as many before them as fit; always in date order), its variations and how many lines it has of each kind and state. No prices: what is owed is unbilled's, for those who see prices. Read-only.
 
 |  |  |
 | --- | --- |
@@ -1328,6 +1328,9 @@ A job's quote as it stands: the accepted one, else the draft being written, else
 | `depositToSet.value` | integer or null | yes |   |   |
 | `jobAccepted` | boolean | yes |   | True once the job holds its Accepted fact |
 | `quoteIds` | array of string | yes |   | Every quote about the job, newest first |
+| `quotes` | array of object | yes |   | The same quotes with the state of each: a job can hold more than one |
+| `quotes[].quoteId` | string | yes |   |   |
+| `quotes[].state` | `"draft"`, `"sent"`, `"accepted"`, `"declined"`, `"expired"`, `"withdrawn"` | yes |   |   |
 
 ### clockIn
 

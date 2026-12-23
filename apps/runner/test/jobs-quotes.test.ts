@@ -286,6 +286,73 @@ describe("quotes for a job (stage 104 step 5)", () => {
     expect(moved).toMatchObject({ current: { quoteId: quote.id }, inStep: false });
   });
 
+  it("supplies a new quote once the last one was withdrawn, and the new draft is the job's", async () => {
+    const job = await quotedJob("Second try");
+    const first = await draftQuote(job.jobId);
+    const sent = await run<Quote>(
+      "quote.send",
+      { id: first.id, version: first.version },
+      staff(admin),
+    );
+    await run("quote.withdraw", { id: first.id, version: sent.version }, staff(admin));
+    const seen = () => run<Seen>("x.jobs.jobQuote", { jobId: job.jobId }, staff(office));
+    expect(await seen()).toMatchObject({ quote: { quoteId: first.id, state: "withdrawn" } });
+    const supplied = await run<Supplied>("x.jobs.quoteFor", { jobId: job.jobId }, staff(office));
+    expect(supplied).toMatchObject({ netTotal: 242000, current: null });
+    const next = await run<Quote>("quote.create", supplied.create, staff(office));
+    expect(await seen()).toMatchObject({
+      quote: { quoteId: next.id, state: "draft" },
+      quoteIds: [next.id, first.id],
+      quotes: [
+        { quoteId: next.id, state: "draft" },
+        { quoteId: first.id, state: "withdrawn" },
+      ],
+    });
+  });
+
+  it("the job's summary finds the visit still to come past the most it lists", async () => {
+    const job = await quotedJob("Many visits");
+    const { id: visitTypeId } = await run<{ id: string }>(
+      "record.create",
+      { object: "jobs.visittype", values: { name: unique("Visit") } },
+      staff(admin),
+    );
+    const book = (starts: Date) =>
+      run<{ visitId: string }>(
+        "x.jobs.bookVisit",
+        {
+          jobId: job.jobId,
+          visitTypeId,
+          starts: starts.toISOString(),
+          ends: new Date(starts.getTime() + 3_600_000).toISOString(),
+        },
+        staff(admin),
+      );
+    const { visitId } = await book(new Date(Date.UTC(2025, 0, 1, 1)));
+    // The same visit on each of the next 51 days, without booking each.
+    await rawSql.run(
+      `INSERT INTO x_jobs_visit
+       SELECT copy.* FROM x_jobs_visit v
+       CROSS JOIN generate_series(1, 51) AS n
+       CROSS JOIN LATERAL jsonb_populate_record(v, jsonb_build_object(
+         'id', v.id || '_' || n,
+         'starts', to_char(timestamp '2025-01-01 01:00' + n * interval '1 day', 'YYYY-MM-DD"T"HH24:MI:SS".000Z"'),
+         'ends', to_char(timestamp '2025-01-01 02:00' + n * interval '1 day', 'YYYY-MM-DD"T"HH24:MI:SS".000Z"')
+       )) AS copy
+       WHERE v.id = ?`,
+      visitId,
+    );
+    const next = await book(new Date(Date.now() + 7 * 86_400_000));
+    const summary = await run<{ visits: { id: string }[]; moreVisits: boolean }>(
+      "x.jobs.jobSummary",
+      { jobId: job.jobId },
+      staff(admin),
+    );
+    expect(summary.visits).toHaveLength(50);
+    expect(summary.visits.at(-1)?.id).toBe(next.visitId);
+    expect(summary.moreVisits).toBe(true);
+  });
+
   it("reads the deposit on the job's quote and warns over the state's limit, changing nothing", async () => {
     const job = await quotedJob("Deposit");
     const quote = await draftQuote(job.jobId);

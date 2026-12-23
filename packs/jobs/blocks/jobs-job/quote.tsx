@@ -51,6 +51,16 @@ function messageOf(error: unknown): string {
   return typeof message === "string" && message ? message : "That did not work. Try again.";
 }
 
+/** Whether a quote came to nothing: the customer said no, it ran out, or it was withdrawn. */
+export const hasEnded = (quote: JobQuote["quote"]): boolean =>
+  quote?.state === "declined" || quote?.state === "expired" || quote?.state === "withdrawn";
+
+/** Whether a call failed with no answer from the host about it, so it may have been done. */
+export function lostAnswer(error: unknown): boolean {
+  const failed = error as { name?: unknown; code?: unknown } | null;
+  return failed?.name === "NetworkError" || failed?.code === "internal";
+}
+
 /** Why a job has no quote to send, from the host's rule. */
 export function whyNot(error: unknown): string {
   const rule = (error as { details?: { rule?: string } } | null)?.details?.rule;
@@ -96,8 +106,11 @@ export function JobQuoteSection({
   const quote = held.data?.quote ?? null;
   // A quote its customer has not answered is checked against the job's prices as they are now.
   const open = quote?.state === "draft" || quote?.state === "sent";
-  const supplied = jobs.useQuoteFor(jobId, held.data !== undefined && (!quote || open));
+  const ended = hasEnded(quote);
+  const supplied = jobs.useQuoteFor(jobId, held.data !== undefined && (!quote || open || ended));
   const currency = jobs.useCurrency();
+  // Why a draft cannot go, or why a new quote cannot follow one that came to nothing.
+  const stopped = (quote?.state === "draft" || ended) && Boolean(supplied.error);
 
   if (held.isPending) return <p aria-busy="true">Loading…</p>;
   if (held.error || !held.data) return <FieldError>We could not load the quote.</FieldError>;
@@ -146,9 +159,7 @@ export function JobQuoteSection({
           The job's customer has changed since this quote was written.
         </p>
       )}
-      {quote?.state === "draft" && Boolean(supplied.error) && (
-        <p className="text-sm text-muted-foreground">{whyNot(supplied.error)}</p>
-      )}
+      {stopped && <p className="text-sm text-muted-foreground">{whyNot(supplied.error)}</p>}
       {quote?.state === "draft" && quote.depositWarning && (
         <Alert>
           <AlertTitle>Check the deposit</AlertTitle>
