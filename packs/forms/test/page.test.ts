@@ -117,6 +117,10 @@ describe("a form's own page", () => {
     expect(html).toContain('data-show-q="before" data-show-is="yes"');
     // The business's words are text, never markup.
     expect(html).toContain("Keep me &lt;updated&gt;");
+    // Marketing is asked with Yes and No, neither chosen.
+    expect(html).toContain('type="radio" id="f-news-0" name="a.news" value="yes"');
+    expect(html).toContain('type="radio" id="f-news-1" name="a.news" value="no"');
+    expect(html).not.toMatch(/<input[^>]* checked/);
     expect(html).toContain('name="website" tabindex="-1"');
     expect(Object.fromEntries(hidden(html))).toMatchObject({
       _id: "rec_form",
@@ -190,7 +194,7 @@ describe("a form's own page", () => {
       input: {
         id: "rec_form",
         version: 2,
-        answers: { name: "Ada", email: "ada@example.com", before: false, news: false },
+        answers: { name: "Ada", email: "ada@example.com", before: false },
         via: "page",
         shown: "v1.shown",
         turnstileToken: "tt",
@@ -286,7 +290,7 @@ describe("a personal link's page (the security review of PR #458)", () => {
     expect(calls.at(-1)?.input).toEqual({
       id: "rec_form",
       version: 2,
-      answers: { name: "Ada", email: "ada@example.com", news: false },
+      answers: { name: "Ada", email: "ada@example.com" },
       link: TOKEN,
     });
   });

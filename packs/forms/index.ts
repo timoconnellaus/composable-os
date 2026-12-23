@@ -261,7 +261,7 @@ export default defineExtension({
           type: "boolean",
           label: "Asked to hear from us",
           description:
-            "They ticked a “keep me updated” line. The words they saw are the version's.",
+            "They said yes to a “keep me updated” line. The words they saw are the version's.",
         },
         via: {
           type: "select",

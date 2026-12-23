@@ -39,7 +39,7 @@ export function destinationObjectOf(name: unknown): DestinationObject | null {
 /**
  * A submission's fields only the host writes (ADR 0720): what was answered, to which version, how
  * sure the host is of the submitter, which way it came, and whether a "keep me updated" line was
- * ticked (only the person ticks one, decision 10). Its Person stays staff's to set (after
+ * answered yes (only the person can say yes, decision 10). Its Person stays staff's to set (after
  * a merge, an address several People had) and its state staff's to move.
  */
 export function intakeHostFields(object: ObjectDefinition): Set<string> {

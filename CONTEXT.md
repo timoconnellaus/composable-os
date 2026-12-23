@@ -3996,7 +3996,8 @@ only by a person (`notSpam`); an AI may only suggest spam.
 _Avoid_: response, entry, lead (only for `leads.lead`), ticket (Ticketing's)
 
 **Consent line** (stage 29)
-A tick box on a form whose exact words are kept with the version. A ticked `marketing` line ("keep
+A line on a form that a person agrees to, whose exact words are kept with the version: a tick box, or
+Yes and No with neither chosen to start with when its purpose is `marketing`. A yes to a `marketing` line ("keep
 me updated") marks the submission (`marketing`), set only by the host and never by staff or an AI;
 the Forms pack lists them in "Asked to hear from us" until Notifications keeps a consent register.
 _Avoid_: opt-in flag, subscription (a paid plan's)

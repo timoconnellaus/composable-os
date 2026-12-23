@@ -8,7 +8,8 @@
 // (camelCase, unique in the form). The questions: `text` (short, or `long` for several lines, with
 // a maximum length), `email`, `phone`, `number` (min, max, whole), `choice` (single or `multiple`,
 // up to 50 options), `date`, `rating` (`stars`, 1 to 5, or `ten`, 0 to 10), `yesNo`, and `consent`
-// (a tick box: its exact `words`, its `purpose`: contact, marketing or other). The non-questions:
+// (its exact `words`, its `purpose`: contact, marketing or other; a `marketing` one is asked with Yes
+// and No, neither chosen to start with, and the others are a tick box). The non-questions:
 // `heading` and `paragraph` (rich text's inline runs). There is no health kind, no signature and no
 // payment: those are Agreements' (stage 44) and orders'. A `file` kind is added with the trades work.
 //
@@ -59,6 +60,14 @@ export const QUESTION_DISPLAY_KINDS = ["heading", "paragraph"] as const;
 /** What a consent line is for. Only `marketing` lines are "keep me updated". */
 export const CONSENT_PURPOSES = ["contact", "marketing", "other"] as const;
 export type ConsentPurpose = (typeof CONSENT_PURPOSES)[number];
+
+/**
+ * Whether a question is asked with a Yes and a No, neither chosen to start with: a yes or no
+ * question, and a marketing consent line, which is never a tick box.
+ */
+export function askedYesOrNo(item: { kind: string; purpose?: string }): boolean {
+  return item.kind === "yesNo" || (item.kind === "consent" && item.purpose === "marketing");
+}
 
 /** The Person's fields a question may fill (only where empty: the host's rule, ADR 0721). */
 export const QUESTION_PERSON_FIELDS = ["name", "email", "phone"] as const;
@@ -172,7 +181,8 @@ const items: Record<QuestionKind, DocumentObjectNode> = {
     words: prose(1000, {
       min: 1,
       multiline: true,
-      description: "The exact words beside the tick box, kept with every answer to this version",
+      description:
+        "The exact words the person answers, kept with every answer to this version: beside a tick box, or above Yes and No for marketing",
     }),
     purpose: { type: "choice", options: CONSENT_PURPOSES },
     required: flag("The form is not sent unless it is ticked (never for marketing)"),
