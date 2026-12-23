@@ -52,3 +52,18 @@ an agent adding a shared part had to list it in the design library's records.
 - Older ADRs, stage specs and research notes still say FigCraft. They are records of their time and
   stay as written, with a dated note where this decision replaces them.
 - The deleted files stay in the git history.
+
+## Note (2026-12-24): three of the checks are back
+
+The owner asked for simple versions of three checks that went with the design files: contrast on a
+whole screen in light and dark, controls too small to press on a phone, and text that is cut off or
+runs out of its box. `design/tools/screens-check.mjs` reads them off every screen in
+`design/mockups.json` as the code draws it, contrast with axe-core. Nothing reads a design file.
+
+- The faults there were on that day, and the shared parts' axe findings, are in
+  `design/known-faults.json`. A new one fails, and the list only shrinks. No screen was changed.
+- CI's Screens job runs both ([ADR 1170](1170-a-quick-check-on-pull-requests-the-full-suite-nightly.md),
+  note of the same day).
+- Still for the review: the wording and sample story of a design, a dark drawing for each staff area,
+  the equal cards and group counts of U50 and U51, and what `design/README.md` (Checking the screens)
+  says these checks cannot see.

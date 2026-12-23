@@ -80,7 +80,8 @@ A job's page (stage 104 step 18, from the CRM recordings the owner agreed on 202
 ([ADR 1880](../../docs/adr/1880-a-pack-lays-out-its-own-record-page.md)). Overview has **Customer**,
 **Quote**, **Pipelines** (where the quote's card stands, with a link to it) and **Visits** above the
 job's details and history. The button beside the job's name is the next step: Send quote, then Book
-a visit once the customer accepts. All are Jobs' `jobs-job` block. The badge there is the job's
+a visit once the customer accepts, or New quote after one that was declined, ran out or was
+withdrawn. All are Jobs' `jobs-job` block. The badge there is the job's
 stage. Only Overview was drawn; what the other tabs hold was not. The Quotes board itself is the Pipelines pack's, with Tradies' own steps
 as setup: one card for each quote. An opened photo (the drawings the owner agreed on 2026-12-24) has
 Download and Previous and Next between the job's photos, which sit under each visit's day and who

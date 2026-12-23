@@ -42,6 +42,7 @@ import {
   labourWords,
   lineKey,
   minor,
+  ON_SITE_OVER,
   overDepositLimit,
   PRICING,
   type Pricing,
@@ -686,11 +687,54 @@ const visitOut = z.object({
 /** The most visits, variations and lines a job's answer lists. */
 export const SUMMARY_LIMIT = 50;
 
+/**
+ * The visits listed for a job with more than fit: the one its crew is on, those still to come,
+ * soonest first, then the latest before them that were not cancelled, in the order they happen.
+ */
+async function visitsNearNow(ctx: ExtensionContext, jobId: string): Promise<HostRecord[]> {
+  const now = new Date().toISOString();
+  const list = (when: readonly object[], direction: "asc" | "desc") =>
+    ctx.ops.call<Page>("record.list", {
+      object: VISIT,
+      filter: { and: [{ field: "job", op: "eq", value: jobId }, ...when] },
+      sort: { field: "starts", direction },
+      limit: SUMMARY_LIMIT,
+    });
+  const [there, toCome, before] = await Promise.all([
+    // A crew still on site past the visit's end is there now, unless it was left unmarked.
+    list(
+      [
+        { field: "state", op: "eq", value: "on_site" },
+        { field: "ends", op: "gte", value: new Date(Date.now() - ON_SITE_OVER).toISOString() },
+      ],
+      "desc",
+    ),
+    list(
+      [
+        { field: "state", op: "in", value: ["booked", "on_the_way", "on_site"] },
+        { field: "ends", op: "gte", value: now },
+      ],
+      "asc",
+    ),
+    list(
+      [
+        { field: "state", op: "neq", value: "cancelled" },
+        { field: "starts", op: "lt", value: now },
+      ],
+      "desc",
+    ),
+  ]);
+  const found = new Map([...there.items, ...toCome.items, ...before.items].map((v) => [v.id, v]));
+  const at = (v: HostRecord) => Date.parse(text(v.values.starts) ?? "");
+  return [...found.values()].slice(0, SUMMARY_LIMIT).sort((a, b) => at(a) - at(b));
+}
+
 export const jobSummary = defineTool({
   description:
     "One job for the office: its stage, customer, site, billing basis, the facts the host keeps " +
-    "(accepted, signed off, invoiced), its visits with their crew, its variations and how many " +
-    "lines it has of each kind and state. No prices: what is owed is unbilled's, for those who " +
+    "(accepted, signed off, invoiced), its visits with their crew (where it has more than are " +
+    "listed, the one its crew is on, those still to come and as many before them as fit; always in date order), its variations " +
+    "and how many lines it has of each kind and state. No prices: what is owed is unbilled's, for those who " +
     "see prices. Read-only.",
   input: z.object({ jobId: id }),
   output: z.object({
@@ -755,7 +799,8 @@ export const jobSummary = defineTool({
         limit: 200,
       }),
     ]);
-    const shown = visits.items.slice(0, SUMMARY_LIMIT);
+    const moreVisits = visits.items.length > SUMMARY_LIMIT;
+    const shown = moreVisits ? await visitsNearNow(ctx, job.id) : visits.items;
     const crew = shown.length
       ? await ctx.ops.call<Page>("record.list", {
           object: PLACE,
@@ -798,7 +843,7 @@ export const jobSummary = defineTool({
             state: text(p.values.state),
           })),
       })),
-      moreVisits: visits.items.length > SUMMARY_LIMIT,
+      moreVisits,
       variations: variations.items.slice(0, SUMMARY_LIMIT).map((x) => ({
         id: x.id,
         title: text(x.values.title),
@@ -4351,7 +4396,7 @@ async function quotesOf(ctx: ExtensionContext, jobId: string) {
   const draft = of("draft");
   const sent = of("sent");
   return {
-    ids: page.items.map((q) => q.id),
+    all: page.items,
     accepted,
     draft,
     sent,
@@ -4703,17 +4748,22 @@ export const jobQuote = defineTool({
       .describe("The deposit asked about, as quote.update takes it; null where none was given"),
     jobAccepted: z.boolean().describe("True once the job holds its Accepted fact"),
     quoteIds: z.array(z.string()).describe("Every quote about the job, newest first"),
+    quotes: z
+      .array(z.object({ quoteId: z.string(), state: z.enum(QUOTE_STATES) }))
+      .describe("The same quotes with the state of each: a job can hold more than one"),
   }),
   risk: "read",
   permission: PRICES,
   async handler(input, ctx) {
     staffOf(ctx);
     const job = await get(ctx, JOB, input.jobId);
-    const { current, ids: quoteIds } = await quotesOf(ctx, job.id);
+    const { current, all } = await quotesOf(ctx, job.id);
+    const quoteIds = all.map((q) => q.id);
+    const quotes = all.map((q) => ({ quoteId: q.id, state: q.state as QuoteState }));
     const jobAccepted = text(job.values.acceptedAt) !== null;
     const asked = input.deposit ? depositAs(input.deposit.kind, input.deposit.value) : null;
     if (!current) {
-      return { jobId: job.id, quote: null, depositToSet: asked, jobAccepted, quoteIds };
+      return { jobId: job.id, quote: null, depositToSet: asked, jobAccepted, quoteIds, quotes };
     }
     const quote = await ctx.ops.call<HostQuote>("quote.get", { id: current.id });
     const { jobId: _job, ...out } = quoteOf(
@@ -4727,6 +4777,7 @@ export const jobQuote = defineTool({
       depositToSet: asked,
       jobAccepted,
       quoteIds,
+      quotes,
     };
   },
 });

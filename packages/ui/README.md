@@ -215,5 +215,6 @@ What the parts do for U23, so a screen does not have to:
   is named by the card's own words.
 - **Scrolling by keyboard.** A `Table` wider than its place and a `ScrollArea` take focus while
   their content runs past them.
-- **The check.** `node design/tools/parts-a11y.mjs` reads every part's variants with axe-core
+- **The check.** `node design/tools/parts-a11y.mjs` reads every part's variants with axe-core,
+  and CI fails on a finding that is not a known one
   ([`design/README.md`](../../design/README.md)).

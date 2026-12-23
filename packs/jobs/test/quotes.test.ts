@@ -543,6 +543,7 @@ describe("quotes for a job (stage 104 step 5)", () => {
       depositToSet: null,
       jobAccepted: false,
       quoteIds: [],
+      quotes: [],
     });
     const { quoteId } = await draftFrom(made);
     const draft = await made.host.runTool<Seen>("jobQuote", { jobId: "job_1" });
@@ -565,6 +566,7 @@ describe("quotes for a job (stage 104 step 5)", () => {
         version: 3,
       },
       quoteIds: [quoteId],
+      quotes: [{ quoteId, state: "draft" }],
     });
     // A deposit for this quote alone: what it would come to, the warning, and what to hand to
     // quote.update. Nothing is changed by asking.

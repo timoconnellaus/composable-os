@@ -147,7 +147,9 @@ pnpm --filter @composable-os/app exec playwright test deals --project=desktop
   the unit shards the change reaches, each limited to the packages it reaches
   (`scripts/ci-unit-shards.mjs --matrix --changed`: turbo's affected packages and their
   dependents, plus a package whose turbo.json `inputs` name a changed file; a change outside
-  every package runs every shard). No npm packages job and no Playwright.
+  every package runs every shard). **Screens**, the checks that read the drawn screens and the shared
+  parts, runs when the change can alter one (`scripts/ci-screens.mjs`). No npm packages job and no
+  Playwright suite.
 - **The full suite**, everything below, when `nightly.yml` calls it every night (15:00 UTC) or
   `release.yml` calls it for a tag whose commit has no green night. A failing night opens (or
   comments on) an issue labelled `nightly-failure` with the commits since the last green night;
@@ -174,6 +176,9 @@ fast-lane runners:
   layout, balanced by measured time; CI's matrix is generated from it. The last shard takes every
   package the others don't name, so a new package is tested without touching the layout, and
   `pnpm lint` fails if a package with a `test` script would run in no shard or in two.
+- **Screens**: every screen in `design/mockups.json` read for contrast, small targets on a phone and
+  cut-off text, and every shared part with axe-core
+  ([`design/README.md`](design/README.md), Checking the screens).
 - **npm packages**: what the release's build job does for npm, on every change: the release
   bundle, every package's tarball (`scripts/release/npm-packages.ts`, where a pack's type
   declarations are emitted, which `pnpm typecheck` does not do), a fresh client repo made and
@@ -181,7 +186,7 @@ fast-lane runners:
 - **E2E**: the app's Playwright suite in four shards, the control plane's, and the landing page's.
 
 Two jobs only gather results: **Lint, typecheck, unit tests** (lint and typecheck passed; the unit
-shards and the npm packages passed or did not run) and, in the full suite only, **E2E smoke
+shards, the screens and the npm packages passed or did not run) and, in the full suite only, **E2E smoke
 (Playwright)** (the e2e shards and the control plane).
 
 ### Where the jobs run

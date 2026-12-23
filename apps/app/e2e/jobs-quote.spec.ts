@@ -125,8 +125,19 @@ test("a quote sent from its job has a card, and the customer's yes makes the job
       "Invoice",
       "Photos",
     ]);
+    // The answer to the send is lost on its way back: the host has sent the quote all the same.
+    const sends: (string | undefined)[] = [];
+    await page.route("**/api/v1/op/quote.send", async (route) => {
+      sends.push(route.request().headers()["idempotency-key"]);
+      if (sends.length > 1) return route.continue();
+      await route.fetch();
+      return route.abort("connectionreset");
+    });
     await header.getByRole("button", { name: "Send quote" }).click();
     await expect(header.getByRole("status")).toContainText("Quote sent", { timeout: 30_000 });
+    expect(sends).toHaveLength(2);
+    expect(sends[1]).toBe(sends[0]);
+    await page.unroute("**/api/v1/op/quote.send");
     await expect(quote.getByText("Total including GST")).toBeVisible();
     await expect(quote.getByText("$880.00").first()).toBeVisible();
   });

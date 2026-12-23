@@ -536,6 +536,59 @@ describe("jobSummary", () => {
     });
     expect(JSON.stringify(out)).not.toContain("unitPrice");
   });
+
+  it("finds the visits still to come on a job with more than it lists", async () => {
+    const DAY = 86_400_000;
+    const at = (days: number, hours = 0) =>
+      new Date(Date.now() + days * DAY + hours * 3_600_000).toISOString();
+    const visit = (id: string, days: number, state: string) => ({
+      id,
+      job: "job_1",
+      state,
+      starts: at(days),
+      ends: at(days, 1),
+    });
+    const { host } = hostWith({
+      ...base(),
+      [VISIT]: [
+        ...Array.from({ length: 70 }, (_, i) => visit(`old_${i + 1}`, -(i + 1), "done")),
+        visit("off", 1, "cancelled"),
+        visit("next", 2, "booked"),
+        visit("later", 9, "booked"),
+      ],
+    });
+    const out = await host.runTool<{ visits: { id: string }[]; moreVisits: boolean }>(
+      "jobSummary",
+      { jobId: "job_1" },
+    );
+    const ids = out.visits.map((v) => v.id);
+    expect(ids).toHaveLength(50);
+    expect(ids.slice(-3)).toEqual(["old_1", "next", "later"]);
+    expect(ids[0]).toBe("old_48");
+    expect(out.moreVisits).toBe(true);
+  });
+
+  it("keeps the visit its crew is on now, however many are still to come", async () => {
+    const at = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+    const visit = (id: string, from: number, state: string) => ({
+      id,
+      job: "job_1",
+      state,
+      starts: at(from),
+      ends: at(from + 1),
+    });
+    const { host } = hostWith({
+      ...base(),
+      [VISIT]: [
+        visit("left", -72, "on_site"),
+        visit("now", -3, "on_site"),
+        ...Array.from({ length: 60 }, (_, i) => visit(`next_${i + 1}`, 24 * (i + 1), "booked")),
+      ],
+    });
+    const out = await host.runTool<{ visits: { id: string }[] }>("jobSummary", { jobId: "job_1" });
+    expect(out.visits).toHaveLength(50);
+    expect(out.visits.slice(0, 2).map((v) => v.id)).toEqual(["now", "next_1"]);
+  });
 });
 
 describe("recordAcceptance", () => {
