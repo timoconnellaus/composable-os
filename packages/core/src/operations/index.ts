@@ -92,6 +92,7 @@ import { orderOperations } from "./order.ts";
 import { organisationOperations } from "./organisation.ts";
 import { outsideOperations } from "./outside.ts";
 import { partyOperations } from "./party.ts";
+import { peopleImportOperations } from "./people-import.ts";
 import { personOperations } from "./person.ts";
 import { personBasicsOperations } from "./person-basics.ts";
 import { personCodeOperations } from "./person-code.ts";
@@ -189,6 +190,7 @@ export const coreOperations = [
   ...mediaOperations,
   ...mediaVideoOperations,
   ...recordImportOperations,
+  ...peopleImportOperations,
   ...extensionOperations,
   ...extensionAuthoringOperations,
   ...codeOperations,
