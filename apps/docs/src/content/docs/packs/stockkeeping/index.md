@@ -71,6 +71,10 @@ It requires no other pack, and nothing in it knows a trade. Its id is `stockkeep
   counts, finishes and undoes a finish, at any place. A place's holder reads that place's stock and
   counts it while a stocktake of it is open, through tools every staff account may call, which
   answer only for a place the caller holds. A holder neither starts nor finishes a stocktake.
+  With `stockkeeping:use` a holder takes a part off their place as they use it (`useMine`) and
+  puts back one taken by mistake within ten minutes (`putBackMine`); the host moves the stock as
+  the use is made, and refuses more than the place has (ADR 1800). Admins and members hold that
+  permission, and an admin ticks it for an account with another pack's role, such as a tradie.
   Nothing is open to a customer or the public.
 
 ## Main flows
@@ -89,9 +93,11 @@ It requires no other pack, and nothing in it knows a trade. Its id is `stockkeep
 
 ## What is built
 
-The five objects, the Stockroom role and thirteen tools: `places`, `stockList`, `stockAt`, `stocktakes`, `stocktake`,
-`startStocktake`, `count`, `finishStocktake`, `undoFinish`, `myPlaces`, `myStockAt`, `myStocktake`
-and `countMine`. A stocktake counts up to 500 parts. Tests run the tools against the SDK's test
+The seven objects (a part used and a part put back among them), the Stockroom role and fifteen
+tools: `places`, `stockList`, `stockAt`, `stocktakes`, `stocktake`, `startStocktake`, `count`,
+`finishStocktake`, `undoFinish`, `myPlaces`, `myStockAt`, `myStocktake`, `countMine`, `useMine`
+and `putBackMine`. On the phone, `stockkeeping-native-use-part` is the list of a van's parts to
+use one from, with search and Undo. A stocktake counts up to 500 parts. Tests run the tools against the SDK's test
 host (`packs/stockkeeping/test/`) and against the real host with Postgres
 (`apps/runner/test/stockkeeping.test.ts`).
 

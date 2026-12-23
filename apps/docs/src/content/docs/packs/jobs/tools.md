@@ -648,6 +648,8 @@ A job as the crew sees it: its title and description, the site's address and haz
 | `materials[].unit` | string or null | yes |   |   |
 | `materials[].state` | `"draft"`, `"approved"`, `"billed"`, `"void"` or null | yes |   |   |
 | `materials[].recordedByName` | string or null | yes |   |   |
+| `materials[].itemCode` | string or null | yes |   |   |
+| `materials[].mine` | boolean | yes |   | The caller recorded it |
 | `variations` | array of object | yes |   |   |
 | `variations[].id` | string | yes |   |   |
 | `variations[].title` | string or null | yes |   |   |
@@ -781,6 +783,29 @@ Records a material used on a job: what, how many and in what unit (and a catalog
 | --- | --- | --- | --- | --- |
 | `lineId` | string | yes |   |   |
 | `existing` | boolean | yes |   |   |
+
+### removeMaterial
+
+Takes back a material you recorded on a job by mistake, while it is still a draft the office has not approved: the line is voided. Refused for a line someone else recorded (the office voids those with voidLine) and for one approved or on an invoice. A person's own act.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:crew`, `jobs:manage` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `lineId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `lineId` | string | yes |   |   |
 
 ### addLine
 

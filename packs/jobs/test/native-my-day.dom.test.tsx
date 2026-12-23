@@ -8,11 +8,13 @@ import { act, type ComponentProps, useCallback, useEffect, useState } from "reac
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AppShell } from "../../../blocks/native-app/app-shell.tsx";
+import { Button } from "../../../blocks/native-base/button.tsx";
 import { Text } from "../../../blocks/native-base/text.tsx";
 import { inputs, opened, Platform } from "../../../blocks/test/react-native-shim.tsx";
 import { crewTabs } from "../blocks/jobs-native-crew-app/crew-app.tsx";
 import type { MapsApp } from "../blocks/jobs-native-my-day/directions.ts";
 import { MyDayScreen } from "../blocks/jobs-native-my-day/my-day.tsx";
+import type { AddPart, PartsOnAVisit } from "../blocks/jobs-native-my-day/parts.tsx";
 import jobs from "../index.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -144,6 +146,89 @@ const draw = async (maps?: ComponentProps<typeof MyDayScreen>["maps"]) => {
   await settle();
 };
 const stateOf = (id: string) => host.records.get(VISIT)?.get(id)?.state;
+
+const partsHooks = {
+  useMyJob: (jobId: string | null) => useTool("myJob", { jobId }),
+  useAddMaterial: () => useAct("addMaterial"),
+  useRemoveMaterial: () => useAct("removeMaterial"),
+} as unknown as PartsOnAVisit["jobs"];
+const LINE = "jobs.line";
+
+describe("parts used on a visit", () => {
+  // The app's picker of a part from the van, stood in for by two buttons: the Stock pack's
+  // screen is tested in its own pack.
+  const picker: AddPart = ({ usedOn, on, back, onBack, onUsed, onPutBack }) => {
+    const part = {
+      useId: "use-key-0001",
+      name: "Double power point 10 A",
+      code: "DPP10",
+      unit: null,
+      quantity: 2,
+    };
+    return (
+      <>
+        <Text>{`From the van for ${usedOn}`}</Text>
+        <Button label={`Use 2 ${on}`} onPress={() => void onUsed(part)} />
+        <Button label="Undo" onPress={() => void onPutBack(part)} />
+        <Button label={back} onPress={onBack} />
+      </>
+    );
+  };
+  const lines = () =>
+    [...(host.records.get(LINE)?.values() ?? [])].map((l) => [l.description, l.quantity, l.state]);
+
+  it("records a part from the van on the job, and takes it back on Undo", async () => {
+    await act(async () =>
+      root.render(<MyDayScreen jobs={hooks} parts={{ jobs: partsHooks, addPart: picker }} />),
+    );
+    await settle();
+    await press("88 Placeholder Parade");
+    await press("Parts used");
+    expect(el.textContent).toContain("No parts used yet");
+    await press("Add a part");
+    // Only the street address is the van's to keep: the unit stays in the app.
+    expect(el.textContent).toContain("From the van for 88 Placeholder Parade, Tarrow Bend");
+    await press("Use 2 on this job");
+    expect(lines()).toEqual([["Double power point 10 A", 2, "draft"]]);
+    expect([...(host.records.get(LINE)?.values() ?? [])][0]).toMatchObject({
+      kind: "material",
+      itemCode: "DPP10",
+      recordedBy: SAM.userId,
+    });
+    // Sent again, the job still has one line.
+    await press("Use 2 on this job");
+    expect(lines()).toHaveLength(1);
+    // Back on the list, the part is there with how many.
+    await press("Parts used");
+    expect(el.textContent).toContain("Double power point 10 A");
+    expect(el.textContent).not.toContain("No parts used yet");
+    // Undo in the picker takes that line back off the job.
+    await press("Add a part");
+    await press("Undo");
+    expect(lines()).toEqual([["Double power point 10 A", 2, "void"]]);
+    await press("Parts used");
+    expect(el.textContent).toContain("No parts used yet");
+  });
+
+  it("is read-only where the app has no picker, and absent without the hooks", async () => {
+    host.records.get(LINE)?.clear();
+    await host.runTool(
+      "addMaterial",
+      { jobId: "job_1", description: "Cable", quantity: 30, unit: "m", requestId: "req-mat-0009" },
+      { caller: { ...SAM, userId: "usr_dale", name: "Dale" } },
+    );
+    await act(async () => root.render(<MyDayScreen jobs={hooks} parts={{ jobs: partsHooks }} />));
+    await settle();
+    await press("88 Placeholder Parade");
+    await press("Parts used");
+    expect(el.textContent).toContain("Cable");
+    expect(el.textContent).toContain("Dale");
+    expect(pressable("Add a part")).toBe(false);
+    await act(async () => root.render(<MyDayScreen jobs={hooks} />));
+    await settle();
+    expect(pressable("Parts used")).toBe(false);
+  });
+});
 
 describe("the crew's day on the phone", () => {
   it("lists the day's visits and takes one from Start driving to Finish visit", async () => {

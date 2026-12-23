@@ -764,7 +764,8 @@ Something quoted, added, used or owed on a job: an estimate line, a variation's 
         ],
         "tools": [
           "voidLine",
-          "editLine"
+          "editLine",
+          "removeMaterial"
         ],
         "final": true
       }

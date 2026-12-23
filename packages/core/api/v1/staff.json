@@ -142306,6 +142306,16 @@
                     "string",
                     "null"
                   ]
+                },
+                "itemCode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "mine": {
+                  "type": "boolean",
+                  "description": "The caller recorded it"
                 }
               },
               "required": [
@@ -142314,7 +142324,9 @@
                 "quantity",
                 "unit",
                 "state",
-                "recordedByName"
+                "recordedByName",
+                "itemCode",
+                "mine"
               ],
               "additionalProperties": false
             }
@@ -143196,6 +143208,56 @@
         "required": [
           "placeId",
           "state"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.crewDays",
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
+        "x.jobs.jobSummary",
+        "x.jobs.jobTime",
+        "x.jobs.moveTimes",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
+      ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.removeMaterial",
+      "description": "Takes back a material you recorded on a job by mistake, while it is still a draft the office has not approved: the line is voided. Refused for a line someone else recorded (the office voids those with voidLine) and for one approved or on an invoice. A person's own act. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "lineId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lineId"
         ],
         "additionalProperties": false
       },
@@ -175119,6 +175181,57 @@
       "pack": "stockkeeping"
     },
     {
+      "name": "x.stockkeeping.putBackMine",
+      "description": "Puts back a part you took off your place by mistake, within 10 minutes of using it: the host adds it to the place again, by a ledger row of its own. Once for a use; sent again, nothing changes. Refused for a use that is not yours. A person's own act. (Extension tool from Stock 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "useId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "useId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "putBackId": {
+            "type": "string"
+          },
+          "onHand": {
+            "type": "number",
+            "description": "What the place has of the part now"
+          }
+        },
+        "required": [
+          "putBackId",
+          "onHand"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.places",
+        "x.stockkeeping.stockAt",
+        "x.stockkeeping.stockList",
+        "x.stockkeeping.stocktake",
+        "x.stockkeeping.stocktakes"
+      ],
+      "pack": "stockkeeping"
+    },
+    {
       "name": "x.stockkeeping.startStocktake",
       "description": "Starts a stocktake of one stock place (the warehouse, a van). A place has one stocktake not finished at a time: a second is refused, naming who started the first and when. Changes no stock: counting and finishing do the rest. A person's act: an assistant's call waits for one. (Extension tool from Stock 0.1.0.)",
       "risk": "write",
@@ -175896,6 +176009,81 @@
         },
         "required": [
           "stocktakeId"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.places",
+        "x.stockkeeping.stockAt",
+        "x.stockkeeping.stockList",
+        "x.stockkeeping.stocktake",
+        "x.stockkeeping.stocktakes"
+      ],
+      "pack": "stockkeeping"
+    },
+    {
+      "name": "x.stockkeeping.useMine",
+      "description": "Takes some of one part off a stock place you hold (your van) because you used it: the host takes it off the place as the use is made. usedOn says what it was used on, in words (a job's address). Refused for a place you do not hold, and for more than the place has. Safe to send twice (requestId). A person's own act. (Extension tool from Stock 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "placeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "partId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000,
+            "description": "Whole units, one or more"
+          },
+          "usedOn": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "description": "A key made once for this use where it was pressed: sent again, nothing changes"
+          }
+        },
+        "required": [
+          "placeId",
+          "partId",
+          "quantity",
+          "requestId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "useId": {
+            "type": "string"
+          },
+          "onHand": {
+            "type": "number",
+            "description": "What the place has of the part now"
+          }
+        },
+        "required": [
+          "useId",
+          "onHand"
         ],
         "additionalProperties": false
       },

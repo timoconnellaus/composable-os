@@ -182,8 +182,10 @@ roster as everyone's shifts.
    `travelGapMinutes`, 30 to start) clear either side of a visit at another site. `moveVisit`
    says what a move goes against, and with `onlyIfClear` refuses it instead.
 4. **A day on site.** The crew reads `myVisits` and `myJob`, marks the visit with `markOnTheWay`,
-   `markOnSite` and `markDone` (or `markMissed`), records materials with `addMaterial` and proposes
-   extra work with `proposeVariation`. On the phone (`jobs-native-my-day`) the day lists the
+   `markOnSite` and `markDone` (or `markMissed`), records materials with `addMaterial` (taking
+   back their own draft with `removeMaterial`) and proposes extra work with `proposeVariation`.
+   A visit's Parts used lists the job's materials; where the app has the Stock pack's picker, a
+   part chosen from the van is recorded on the job as it comes off the van (ADR 1800). On the phone (`jobs-native-my-day`) the day lists the
    visits; a visit has one main button, Start driving, then Start visit, then Finish visit, which
    asks what was done. Once on the way, a map button opens directions to the site's street
    address (no unit; a lot has none); a site's Getting in note says how to find it. Finish visit
@@ -215,7 +217,7 @@ beside its job; crews and
 their members, and a job booked for whole days (one visit a day, one bar); and the
 tools `enquire`, `jobSummary`, `recordAcceptance`, `bookVisit`, `bookDays`, `visitsToArrange`, `moveTimes`, `moveVisit`,
 `cancelVisit`, `assignCrew`, `removeCrew`, `myVisits`, `myJob`, `markOnTheWay`, `markOnSite`,
-`markDone`, `markMissed`, `addMaterial`, `addLine`, `editLine`, `approveLine`, `voidLine`,
+`markDone`, `markMissed`, `addMaterial`, `removeMaterial`, `addLine`, `editLine`, `approveLine`, `voidLine`,
 `proposeVariation`, `approveVariation`, `declineVariation`, `withdrawVariation`, `writeWorkDone`,
 `startApproval`, `startSignOff`, `unbilled` and `exportUnbilled`; `importJob` and `importVisit`,
 which bring in a job and a visit already booked from another system by its key (stage 132); time on a job (ADR 1384): a job

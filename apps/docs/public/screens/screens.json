@@ -219,43 +219,43 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "685fa28ccfc7a0a2"
+    "fingerprint": "4848ee8f6f7cfc29"
   },
   "jobs-native-my-day": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "5ea5eddefadebe5c"
+    "fingerprint": "6a859c85583d4ef6"
   },
   "jobs-native-parts": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "0c2d2171225c1a46"
+    "fingerprint": "698dfe482f54ad23"
   },
   "jobs-parts": {
     "skin": "web",
     "width": 640,
     "height": 366,
-    "fingerprint": "6aaa314abe9e2b6f"
+    "fingerprint": "f0dec49ae75f4acb"
   },
   "jobs-schedule": {
     "skin": "web",
     "width": 1280,
     "height": 923,
-    "fingerprint": "e80f697bac42ec51"
+    "fingerprint": "feafaaf788d08b70"
   },
   "jobs-texts": {
     "skin": "web",
     "width": 900,
     "height": 604,
-    "fingerprint": "cad869d239483331"
+    "fingerprint": "7f8fa2349475f3c8"
   },
   "jobs-work-orders": {
     "skin": "web",
     "width": 1024,
     "height": 495,
-    "fingerprint": "3c3fe50beef0e6e0"
+    "fingerprint": "d466f1105e27960d"
   },
   "knowledge-help-centre": {
     "skin": "web",
@@ -747,31 +747,37 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "fd228a2af383c7c7"
+    "fingerprint": "2825029390a3dc1f"
   },
   "stockkeeping-native-parts": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "7975efbf23aff28c"
+    "fingerprint": "c3b7d9677564afe3"
   },
   "stockkeeping-native-stocktakes": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "7a3c13b5b1a9a226"
+    "fingerprint": "98b2d2e63932b113"
+  },
+  "stockkeeping-native-use-part": {
+    "skin": "native",
+    "width": 390,
+    "height": 844,
+    "fingerprint": "6baf93facb6323c4"
   },
   "stockkeeping-stock": {
     "skin": "web",
     "width": 960,
     "height": 605,
-    "fingerprint": "b0a9df400f1d93c2"
+    "fingerprint": "d076f067ba48b3a8"
   },
   "stockkeeping-stocktakes": {
     "skin": "web",
     "width": 960,
     "height": 383,
-    "fingerprint": "3b8fca3c1c5d534d"
+    "fingerprint": "08c6b711c789272f"
   },
   "ticketing-checkout": {
     "skin": "web",

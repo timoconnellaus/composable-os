@@ -8811,7 +8811,8 @@
           "to": "void",
           "tools": [
             "voidLine",
-            "editLine"
+            "editLine",
+            "removeMaterial"
           ]
         }
       ]
@@ -19185,6 +19186,249 @@
       {
         "fields": [
           "undoes"
+        ]
+      }
+    ]
+  },
+  "stockkeeping.use": {
+    "description": "Some of one part taken from one place and used (on a job, from a van). Made only by the pack's tools; being used takes it off the place.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "readOnly": true,
+        "type": "text"
+      },
+      "part": {
+        "label": "Part",
+        "readOnly": true,
+        "to": "stockkeeping.part",
+        "type": "relation"
+      },
+      "place": {
+        "label": "Place",
+        "readOnly": true,
+        "to": "stockkeeping.place",
+        "type": "relation"
+      },
+      "quantity": {
+        "label": "How many",
+        "min": 1,
+        "readOnly": true,
+        "type": "number"
+      },
+      "usedOn": {
+        "description": "What it was used on, in words: a job's address or number.",
+        "label": "Used on",
+        "readOnly": true,
+        "type": "text"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Being taken",
+            "value": "taking"
+          },
+          {
+            "label": "Used",
+            "value": "used"
+          }
+        ],
+        "type": "select"
+      },
+      "usedBy": {
+        "label": "Used by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "usedByName": {
+        "label": "Used by (name)",
+        "readOnly": true,
+        "type": "text"
+      },
+      "usedAt": {
+        "label": "Used",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "requestKey": {
+        "internal": true,
+        "label": "Request key",
+        "readOnly": true,
+        "type": "text"
+      }
+    },
+    "icon": "package-minus",
+    "indexes": [
+      [
+        "place",
+        "usedAt"
+      ],
+      [
+        "part"
+      ],
+      [
+        "usedBy",
+        "usedAt"
+      ]
+    ],
+    "label": "Part used",
+    "navigation": "none",
+    "plural": "Parts used",
+    "states": {
+      "create": {
+        "requires": [
+          "part",
+          "place",
+          "quantity"
+        ]
+      },
+      "field": "state",
+      "initial": "taking",
+      "moves": [
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "taking",
+          "to": "used",
+          "tools": [
+            "useMine"
+          ]
+        }
+      ]
+    },
+    "stockMoves": {
+      "kind": "used",
+      "move": "remove",
+      "note": "usedOn",
+      "on": "part",
+      "place": "place",
+      "quantity": "quantity",
+      "when": "used"
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "requestKey"
+        ]
+      }
+    ]
+  },
+  "stockkeeping.putback": {
+    "description": "A part used by mistake, put back where it came from. Made only by the pack's tool, once for a use; being put back adds it to the place again.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "readOnly": true,
+        "type": "text"
+      },
+      "use": {
+        "label": "Use",
+        "readOnly": true,
+        "to": "stockkeeping.use",
+        "type": "relation"
+      },
+      "part": {
+        "label": "Part",
+        "readOnly": true,
+        "to": "stockkeeping.part",
+        "type": "relation"
+      },
+      "place": {
+        "label": "Place",
+        "readOnly": true,
+        "to": "stockkeeping.place",
+        "type": "relation"
+      },
+      "quantity": {
+        "label": "How many",
+        "min": 1,
+        "readOnly": true,
+        "type": "number"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Being put back",
+            "value": "putting"
+          },
+          {
+            "label": "Put back",
+            "value": "back"
+          }
+        ],
+        "type": "select"
+      },
+      "putBackBy": {
+        "label": "Put back by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "putBackByName": {
+        "label": "Put back by (name)",
+        "readOnly": true,
+        "type": "text"
+      },
+      "putBackAt": {
+        "label": "Put back",
+        "readOnly": true,
+        "type": "datetime"
+      }
+    },
+    "icon": "package-plus",
+    "indexes": [
+      [
+        "use"
+      ],
+      [
+        "part"
+      ]
+    ],
+    "label": "Part put back",
+    "navigation": "none",
+    "plural": "Parts put back",
+    "states": {
+      "create": {
+        "requires": [
+          "use",
+          "part",
+          "place",
+          "quantity"
+        ]
+      },
+      "field": "state",
+      "initial": "putting",
+      "moves": [
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "putting",
+          "to": "back",
+          "tools": [
+            "putBackMine"
+          ]
+        }
+      ]
+    },
+    "stockMoves": {
+      "kind": "returned",
+      "move": "add",
+      "on": "part",
+      "place": "place",
+      "quantity": "quantity",
+      "when": "back"
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "use"
         ]
       }
     ]

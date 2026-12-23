@@ -240,6 +240,174 @@ One count of one place. Made, counted and finished only by the pack's tools; fin
 
 </details>
 
+## Part used (`stockkeeping.use`)
+
+Some of one part taken from one place and used (on a job, from a van). Made only by the pack's tools; being used takes it off the place.
+
+|  |  |
+| --- | --- |
+| Plural | Parts used |
+| Title field | `name` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states), [`stockMoves`](/reference/behaviours/#stockmoves) |
+| Indexes | `place, usedAt`; `part`; `usedBy, usedAt` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name |   | read-only |   |
+| `part` | `relation` | Part |   | to `stockkeeping.part`; read-only |   |
+| `place` | `relation` | Place |   | to `stockkeeping.place`; read-only |   |
+| `quantity` | `number` | How many |   | min 1; read-only |   |
+| `usedOn` | `text` | Used on |   | read-only | What it was used on, in words: a job's address or number. |
+| `state` | `select` | State |   | one of `taking`, `used` |   |
+| `usedBy` | `user` | Used by |   | read-only |   |
+| `usedByName` | `text` | Used by (name) |   | read-only |   |
+| `usedAt` | `datetime` | Used |   | read-only |   |
+| `requestKey` | `text` | Request key |   | read-only |   |
+
+### Relations
+
+- `part` → `stockkeeping.part`
+- `place` → `stockkeeping.place`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "requestKey"
+      ]
+    }
+  ],
+  "states": {
+    "field": "state",
+    "initial": "taking",
+    "create": {
+      "requires": [
+        "part",
+        "place",
+        "quantity"
+      ]
+    },
+    "moves": [
+      {
+        "from": "taking",
+        "to": "used",
+        "by": [
+          "host"
+        ],
+        "tools": [
+          "useMine"
+        ],
+        "final": true
+      }
+    ]
+  },
+  "stockMoves": {
+    "move": "remove",
+    "on": "part",
+    "quantity": "quantity",
+    "when": "used",
+    "kind": "used",
+    "place": "place",
+    "note": "usedOn"
+  }
+}
+```
+
+</details>
+
+## Part put back (`stockkeeping.putback`)
+
+A part used by mistake, put back where it came from. Made only by the pack's tool, once for a use; being put back adds it to the place again.
+
+|  |  |
+| --- | --- |
+| Plural | Parts put back |
+| Title field | `name` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states), [`stockMoves`](/reference/behaviours/#stockmoves) |
+| Indexes | `use`; `part` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name |   | read-only |   |
+| `use` | `relation` | Use |   | to `stockkeeping.use`; read-only |   |
+| `part` | `relation` | Part |   | to `stockkeeping.part`; read-only |   |
+| `place` | `relation` | Place |   | to `stockkeeping.place`; read-only |   |
+| `quantity` | `number` | How many |   | min 1; read-only |   |
+| `state` | `select` | State |   | one of `putting`, `back` |   |
+| `putBackBy` | `user` | Put back by |   | read-only |   |
+| `putBackByName` | `text` | Put back by (name) |   | read-only |   |
+| `putBackAt` | `datetime` | Put back |   | read-only |   |
+
+### Relations
+
+- `use` → `stockkeeping.use`
+- `part` → `stockkeeping.part`
+- `place` → `stockkeeping.place`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "use"
+      ]
+    }
+  ],
+  "states": {
+    "field": "state",
+    "initial": "putting",
+    "create": {
+      "requires": [
+        "use",
+        "part",
+        "place",
+        "quantity"
+      ]
+    },
+    "moves": [
+      {
+        "from": "putting",
+        "to": "back",
+        "by": [
+          "host"
+        ],
+        "tools": [
+          "putBackMine"
+        ],
+        "final": true
+      }
+    ]
+  },
+  "stockMoves": {
+    "move": "add",
+    "on": "part",
+    "quantity": "quantity",
+    "when": "back",
+    "kind": "returned",
+    "place": "place"
+  }
+}
+```
+
+</details>
+
 ## Count (`stockkeeping.countline`)
 
 One part counted in one stocktake: what was counted, what the place held, and the number the place is set to when the stocktake is finished.

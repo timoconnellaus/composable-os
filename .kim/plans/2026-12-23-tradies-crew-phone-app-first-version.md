@@ -169,7 +169,7 @@ What is already there to build it from:
 | 2 | My day as a list of the day's visits, and the visit screen with Start driving, Start visit, Finish visit and what was done | Built and tested (`jobs-native-my-day`) |
 | 3 | Directions: the map button once on the way, Android's default, the iPhone's choice kept on the phone and changed in Account, Getting in, no address | Built and tested. A site has Getting in; the host gives the street address without a unit |
 | 4 | Van stock and the van's count | Built and tested as phone screens, with counts that wait for signal. Goes on the shell as its tab |
-| 5 | Parts used, picked from the van's list, coming off the van, with Undo | Not built. `addMaterial` takes typed words and does not touch stock: a new tool in the host first |
+| 5 | Parts used, picked from the van's list, coming off the van, with Undo | Built and tested (ADR 1800): the Stock pack takes the part off the van and puts it back, the visit's Parts used records it on the job. The picker has search and stays open for a second part. Each tradie needs "Stock: take parts off a van" ticked once |
 | 6 | Photos on a visit | Not built. No pack role can upload a file today: a change to the platform first, then a place on the visit to keep them, then the phone's camera |
 | 7 | Marks, parts and photos waiting for signal | Not built: the mark tools take no request id yet |
 | 8 | A build a phone can install: Android first, then iPhone | The workflow exists; no app has been through it |
