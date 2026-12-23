@@ -134,6 +134,7 @@ const SIGNAL_WORDS: Record<string, string> = {
   "memberships.ended": "Membership ended",
   "quotes.accepted": "Quote accepted",
   "work.serviceDue": "Service due",
+  "work.serviceBooked": "Service booked",
 };
 const SOURCES: Row[] = [
   { id: "src_walkin", name: "Walk-in", how: "staff", start: "stp_new", position: 1 },
@@ -170,6 +171,7 @@ function host(extra: Record<string, Row[]> = {}, people: Row[] = [NOAH]) {
           description: null,
           pack: id.split(".")[0],
           startsOver: id === "work.serviceDue",
+          sameRecord: id === "work.serviceBooked",
         })),
       }),
       "followUp.start": (input) => {
@@ -974,6 +976,21 @@ describe("a board whose first steps wait for the same thing (test host)", () => 
     expect(cards(h)).toEqual([expect.objectContaining({ step: "stp_again", status: "won" })]);
     await tell(h, "work.serviceDue");
     expect(cards(h)).toEqual([expect.objectContaining({ step: "stp_due", status: "open" })]);
+  });
+
+  it("a booking for one service leaves a card another service brought where it is", async () => {
+    const h = host(PAST);
+    await tell(h, "work.serviceDue", "Hot water service due");
+    const booked = (id: string) =>
+      h.test.runAutomation("signalled", {
+        record: { object: "person", id: "per_noah" },
+        signal: { id: "work.serviceBooked", record: { object: "work.service", id } },
+      });
+    expect((await booked("srv_2")).error).toBeNull();
+    expect(cards(h)).toEqual([expect.objectContaining({ step: "stp_due", status: "open" })]);
+    expect(h.followUps.filter((f) => f.operation === "stop")).toHaveLength(0);
+    await booked("srv_1");
+    expect(cards(h)).toEqual([expect.objectContaining({ step: "stp_again", status: "won" })]);
   });
 
   it("a card moved back by hand has no service behind it, so its texts name none", async () => {

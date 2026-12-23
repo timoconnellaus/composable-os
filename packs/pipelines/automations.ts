@@ -44,7 +44,8 @@ export interface SignalRecord extends RecordRef {
  * the card's history says happened; `record` is what it happened by. On a pipeline with a card
  * for each record only that record's card moves, never another of the same person's.
  * `startsOver` is the signal's own word that each record is a matter of its own: a person's card
- * already on the step that waits for it starts that step again, for the new record.
+ * already on the step that waits for it starts that step again, for the new record. `sameRecord` is
+ * its word that it is only about its own record: a card another of them brought stays.
  */
 export async function advance(
   ctx: ExtensionContext,
@@ -52,7 +53,7 @@ export async function advance(
   signal: string,
   why: string,
   record: SignalRecord | null = null,
-  startsOver = false,
+  { startsOver = false, sameRecord = false }: { startsOver?: boolean; sameRecord?: boolean } = {},
 ): Promise<string[]> {
   const heard = (await movesList(ctx)).filter((move) => move.signals.includes(signal));
   if (!heard.length) return [];
@@ -110,7 +111,14 @@ export async function advance(
         }
       } else {
         const at = steps.findIndex((s) => s.id === text(card?.values.step));
-        target = steps.find((s, i) => i > at && waits(s)) ?? null;
+        // The hot water service booked while the card is about the gutter clean: not this card's.
+        const anothers =
+          sameRecord &&
+          !byRecord &&
+          !!record &&
+          text(card.values.aboutObject) === record.object &&
+          text(card.values.aboutId) !== record.id;
+        target = anothers ? null : (steps.find((s, i) => i > at && waits(s)) ?? null);
         // A gutter clean due while the card still waits on the hot water service.
         const here = steps[at];
         if (!target && startsOver && !byRecord && record && here && waits(here)) {
@@ -240,6 +248,7 @@ interface Declared {
   /** What the card's history says, when the record has no words of its own. */
   label: string;
   startsOver?: boolean;
+  sameRecord?: boolean;
 }
 
 /** A signal as the pack that makes it declares it. */
@@ -278,7 +287,10 @@ export const signalled = defineAutomation({
       const declared = await declaredSignal(ctx, signal);
       const why = text(event.signal?.words) ?? declared?.label ?? "Moved by itself";
       return {
-        moved: await advance(ctx, personId, signal, why, by ?? null, declared?.startsOver === true),
+        moved: await advance(ctx, personId, signal, why, by ?? null, {
+          startsOver: declared?.startsOver === true,
+          sameRecord: declared?.sameRecord === true,
+        }),
       };
     });
   },

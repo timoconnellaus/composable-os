@@ -105,6 +105,9 @@ export const quoteAccepted = defineAutomation({
 const DUE_WINDOW_DAYS = 31;
 /** Services made in one run for one type of work, oldest first; the rest wait for the next day. */
 export const DUE_BATCH = 100;
+/** A customer has one service noted in this many days, so each gets its own reminder: a board has
+ * one card for them, and the next service's reminder takes the place of one not sent yet. */
+const NEXT_SERVICE_DAYS = 7;
 
 /** `iso` moved by whole months, on the last day of a month too short for its day. */
 export function addMonths(iso: string, months: number): string {
@@ -139,9 +142,10 @@ const NOT_KNOWN = (job: string) =>
 
 /**
  * Paid jobs of the type `?1` closed from `?2` to `?3`, for a customer still on file (not in the
- * Trash) with nothing of that type in hand or since, and no service made for the job already. An
- * open job made since, that nothing says the type of, may be this work asked for (a booking on the
- * website the office has not read): it holds the reminder back until its visit is booked.
+ * Trash) with nothing of that type in hand or since, no service made for the job already, and none
+ * made for the customer since `?4`. A booking on the website since, that nothing says the type of,
+ * may be this work asked for: it holds the reminder back until the office books its visit. A job
+ * the office took itself holds nothing back.
  */
 export const DUE_SQL = `
 SELECT j.id AS id, j.customer AS customer, j.closed_at AS closed_at
@@ -149,13 +153,16 @@ FROM rec_x_jobs_job j
 JOIN rec_person p ON p.id = j.customer
 WHERE ${IS_TYPE("j", "?1")} AND j.status = 'won'
   AND j.closed_at >= ?2 AND j.closed_at < ?3
-  AND NOT EXISTS (SELECT 1 FROM rec_x_jobs_service s WHERE s.job = j.id)
+  AND NOT EXISTS (
+    SELECT 1 FROM rec_x_jobs_service s
+    WHERE s.job = j.id OR (s.customer = j.customer AND s.created_at > ?4))
   AND NOT EXISTS (
     SELECT 1 FROM rec_x_jobs_job n
     WHERE n.customer = j.customer AND n.id <> j.id AND ${SAME_PLACE("n", "j")}
       AND ((${IS_TYPE("n", "?1")}
           AND (n.status = 'open' OR (n.status = 'won' AND n.closed_at > j.closed_at)))
-        OR (n.status = 'open' AND n.created_at > j.closed_at AND ${NOT_KNOWN("n")})))
+        OR (n.status = 'open' AND n.source = 'website' AND n.created_at > j.closed_at
+          AND ${NOT_KNOWN("n")})))
 ORDER BY j.closed_at, j.id
 LIMIT ${DUE_BATCH}`;
 
@@ -234,6 +241,8 @@ export const servicesDue = defineAutomation({
       });
       const now = new Date();
       const from = new Date(now.getTime() - DUE_WINDOW_DAYS * 86_400_000).toISOString();
+      const lately = new Date(now.getTime() - NEXT_SERVICE_DAYS * 86_400_000).toISOString();
+      const noted = new Set<string>();
       let due = 0;
       let skipped = 0;
       for (const type of types.items) {
@@ -243,10 +252,17 @@ export const servicesDue = defineAutomation({
           rows: { id: string; customer: string; closed_at: string }[];
         }>("query.sql", {
           sql: DUE_SQL,
-          params: [type.id, addMonths(from, -months), addMonths(now.toISOString(), -months)],
+          params: [
+            type.id,
+            addMonths(from, -months),
+            addMonths(now.toISOString(), -months),
+            lately,
+          ],
           maxRows: DUE_BATCH,
         });
         for (const job of rows) {
+          // Two of one customer's jobs in this run: the later one waits its week.
+          if (noted.has(job.customer)) continue;
           try {
             await ctx.ops.call("record.create", {
               object: SERVICE,
@@ -258,6 +274,7 @@ export const servicesDue = defineAutomation({
                 dueOn: addMonths(new Date(job.closed_at).toISOString(), months).slice(0, 10),
               },
             });
+            noted.add(job.customer);
             due += 1;
           } catch (error) {
             // One for a job: another run made it. One the host will not take (its customer put in

@@ -61,6 +61,12 @@ export interface JourneySignalSpec {
    * it. Left out, a card already there stays as it is.
    */
   startsOver?: boolean;
+  /**
+   * It is only about its own record (the hot water service booked): a person's card that another
+   * record of the same object brought there (the gutter clean) is not moved by it. Left out, it
+   * moves the person's card whatever brought it.
+   */
+  sameRecord?: boolean;
 }
 
 const NAME = /^[a-z][a-zA-Z0-9]{0,39}$/;
@@ -80,6 +86,7 @@ export const journeySignalSchema = z
     day: z.string().min(1).max(81).optional(),
     says: z.string().min(1).max(40).optional(),
     startsOver: z.boolean().optional(),
+    sameRecord: z.boolean().optional(),
   })
   .strict();
 export type JourneySignalManifest = z.infer<typeof journeySignalSchema>;

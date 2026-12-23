@@ -1820,12 +1820,14 @@ export default defineExtension({
       person: "customer",
       enters: ["booked"],
       created: false,
+      sameRecord: true,
     },
   },
   messageBlanks: {
     service: {
       label: "The service due",
       person: "customer",
+      over: ["notNeeded"],
       blanks: { type: { label: "Type of service", field: "workType.name" } },
     },
   },

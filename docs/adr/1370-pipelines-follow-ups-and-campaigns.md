@@ -254,3 +254,7 @@ one to the next: a hot water service for one, a gutter clean for another.
   card already waiting on the step for it starts that step again, about the new record, and what
   the earlier one had lined up stops. The same record told twice changes nothing. A signal that
   does not declare it leaves such a card alone, as before.
+- **A signal may be only about its own record.** One that declares `sameRecord` (a service booked)
+  leaves a card that another record of the same object brought there, so booking the hot water
+  service does not end the gutter clean's reminder. A card about something else, or about
+  nothing, moves as before.

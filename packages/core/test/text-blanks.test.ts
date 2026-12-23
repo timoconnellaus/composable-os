@@ -64,6 +64,20 @@ const pack = () =>
           zone: { type: "text", label: "Time zone" },
           arrival: { type: "text", label: "Arrival window" },
           person: { type: "relation", label: "Person", to: "person" },
+          state: {
+            type: "select",
+            label: "State",
+            default: "open",
+            options: [
+              { value: "open", label: "Open" },
+              { value: "off", label: "Called off" },
+            ],
+          },
+        },
+        states: {
+          field: "state",
+          initial: "open",
+          moves: [{ from: "open", to: "off", by: ["staff"] }],
         },
       },
       note: {
@@ -78,6 +92,7 @@ const pack = () =>
         label: "The visit",
         person: "person",
         parties: ["tenant"],
+        over: ["off"],
         blanks: {
           what: { label: "What needs fixing", field: "title", max: 80 },
           day: { label: "Day of the visit", field: "startsAt", format: "date", zone: "zone" },
@@ -471,10 +486,38 @@ describe("a follow-up sent for a record (stage 104 step 18)", () => {
     ] as const) {
       const row = await reached(amy.id, { kind: "text", words: text }, record);
       expect(row).toMatchObject({ status: "not_sent", reason: "missing_detail" });
-      expect(row?.detail).toMatch(/^nothing to put in \{(arrival window|what needs fixing)\}: /);
+      expect(row?.detail).toMatch(
+        /^(nothing to put in \{(arrival window|what needs fixing)\}: |Visit deleted$)/,
+      );
     }
     expect(handed).toHaveLength(0);
     expect(await bodies(amy.id)).toEqual([]);
+  });
+
+  it("sends nothing about a record that is over or deleted, though its words hold no blank", async () => {
+    const amy = await person();
+    const off = await visit(amy.id);
+    await invoke(
+      "record.update",
+      { object: `${ext}.visit`, id: off.id, values: { state: "off" } },
+      context(member),
+    );
+    const deleted = await visit(amy.id);
+    await invoke("record.delete", { object: `${ext}.visit`, id: deleted.id }, context(member));
+    handed.length = 0;
+    for (const [id, detail] of [
+      [off.id, "Visit marked Called off"],
+      [deleted.id, "Visit deleted"],
+    ] as const) {
+      expect(
+        await reached(amy.id, { kind: "text", words: "See you soon." }, about(id)),
+      ).toMatchObject({ status: "not_sent", reason: "missing_detail", detail });
+    }
+    expect(handed).toHaveLength(0);
+    const open = await visit(amy.id);
+    expect(
+      await reached(amy.id, { kind: "text", words: "See you soon." }, about(open.id)),
+    ).toMatchObject({ status: "sent" });
   });
 
   it("fills a task's words where it can, and makes the task all the same where it cannot", async () => {

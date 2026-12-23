@@ -31,6 +31,7 @@ import {
   declaredBlankKeys,
   fillTextBlanks,
   mayHoldBlanks,
+  recordOver,
   type TextBlank,
   textBlanks,
 } from "../texts/blanks.ts";
@@ -649,6 +650,9 @@ export async function followUpDecision(
       detail: "the name texts begin with is not set",
     };
   }
+  // The matter is over (a service marked not needed): whatever the words, there is nothing to say.
+  const over = text.subject ? await recordOver(orgReader(db), text.subject) : null;
+  if (over) return { send: false, reason: "missing_detail", detail: over };
   const values = await textDetailValues(db, text.personId, await ownerName(db, text.ownerId));
   const blanks = await fillSubjectBlanks(db, text.personId, text.words, text.subject ?? null);
   if (blanks.missing) {

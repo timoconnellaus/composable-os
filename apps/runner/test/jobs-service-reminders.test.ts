@@ -362,7 +362,7 @@ describe("work a customer needs again (stage 104 step 18)", () => {
     );
     await runWorkflows(() => dispatch(booked.messages));
   };
-  /** A job as a website booking makes it: a customer and no type of work. */
+  /** A job with a customer and no type of work. */
   const untyped = async (customerId: string) =>
     (
       await run<{ id: string }>("record.create", {
@@ -370,6 +370,29 @@ describe("work a customer needs again (stage 104 step 18)", () => {
         values: { title: "Booked on the website", customer: customerId },
       })
     ).id;
+  /** The same as a form on the website makes it: where it came from is the host's to write. */
+  const fromWebsite = async (customerId: string) => {
+    const id = await untyped(customerId);
+    await rawSql.run("UPDATE x_jobs_job SET source = 'website' WHERE id = ?", id);
+    return id;
+  };
+  /** A customer's services so far, as if noted eight days ago. */
+  const weekOn = (customerId: string) =>
+    rawSql.run(
+      "UPDATE x_jobs_service SET created_at = ? WHERE customer = ?",
+      ago(0, 8),
+      customerId,
+    );
+  const drop = async (personId: string) => {
+    const [service] = await list("jobs.service", "customer", personId);
+    const deleted = await withEvents(
+      admin,
+      "record.delete",
+      { object: "jobs.service", id: service?.id },
+      { extensionHost: shippedHost },
+    );
+    await runWorkflows(() => dispatch(deleted.messages));
+  };
   const stateOf = async (personId: string) =>
     (await list("jobs.service", "customer", personId)).map((s) => s.values.state);
 
@@ -378,18 +401,25 @@ describe("work a customer needs again (stage 104 step 18)", () => {
     await job(web, hotWater, ago(12, 1));
     await daily();
     expect(await stateOf(web)).toEqual(["due"]);
-    await bookVisit(await untyped(web), hotWater);
+    await bookVisit(await fromWebsite(web), hotWater);
     expect(await stateOf(web)).toEqual(["booked"]);
 
     // One not read yet holds the reminder back; a visit for other work lets it go.
     const waiting = await customer("Waiting", "yes");
     await job(waiting, hotWater, ago(12, 1));
-    const unread = await untyped(waiting);
+    const unread = await fromWebsite(waiting);
     await daily();
     expect(await stateOf(waiting)).toEqual([]);
     await bookVisit(unread, gutters);
     await daily();
     expect(await stateOf(waiting)).toEqual(["due"]);
+
+    // One the office took is not a booking waiting to be read: it holds nothing back.
+    const office = await customer("Office", "yes");
+    await job(office, hotWater, ago(12, 1));
+    await untyped(office);
+    await daily();
+    expect(await stateOf(office)).toEqual(["due"]);
   }, 120_000);
 
   it("a second service reminds a customer who did not answer the first", async () => {
@@ -399,6 +429,10 @@ describe("work a customer needs again (stage 104 step 18)", () => {
     const before = handed.length;
     await runFollowUpsDue({ db, integrations }, at());
     await job(quiet, gutters, ago(6, 1));
+    // Not in the same week: it would take the place of a reminder that had not gone.
+    await daily();
+    expect(await list("jobs.service", "customer", quiet)).toHaveLength(1);
+    await weekOn(quiet);
     await daily();
     // One offer a day at most: the second goes the next day.
     await runFollowUpsDue({ db, integrations }, at());
@@ -421,16 +455,65 @@ describe("work a customer needs again (stage 104 step 18)", () => {
     expect(await stateOf(walkUp)).toEqual(["due"]);
     await job(walkUp, hotWater, ago(0), last.siteId);
 
-    const [service] = await list("jobs.service", "customer", other);
-    const deleted = await withEvents(
-      admin,
-      "record.delete",
-      { object: "jobs.service", id: service?.id },
-      { extensionHost: shippedHost },
-    );
-    await runWorkflows(() => dispatch(deleted.messages));
+    await drop(other);
     await daily();
     expect(await stateOf(walkUp)).toEqual(["booked"]);
     expect(await stateOf(other)).toEqual(["notNeeded"]);
+  }, 120_000);
+
+  it("two services due on one morning are noted a week apart, and booking one leaves the other", async () => {
+    const both = await customer("Both", "yes");
+    const first = await job(both, hotWater, ago(12, 1));
+    await job(both, gutters, ago(6, 1), first.siteId);
+    await daily();
+    expect(await stateOf(both)).toEqual(["due"]);
+    await weekOn(both);
+    await daily();
+    expect(await stateOf(both)).toEqual(["due", "due"]);
+    const services = await list("jobs.service", "customer", both);
+    const about = (await cardOf(both))?.values.aboutId;
+    const [earlier, later] = [
+      services.find((s) => s.id !== about),
+      services.find((s) => s.id === about),
+    ];
+
+    const typeOf = (s: Rec | undefined) => s?.values.workType as string;
+    const book = async (type: string) =>
+      bookVisit((await job(both, type, undefined, first.siteId)).jobId, type);
+    await book(typeOf(earlier));
+    expect((await cardOf(both))?.values).toMatchObject({
+      step: steps["Service due"],
+      status: "open",
+      aboutId: later?.id,
+    });
+    const before = handed.length;
+    await runFollowUpsDue({ db, integrations }, at());
+    expect(handed.slice(before).filter((h) => h.body.includes("Hi Both"))).toHaveLength(1);
+    await book(typeOf(later));
+    expect((await cardOf(both))?.values.status).toBe("won");
+  }, 120_000);
+
+  it("a service marked not needed sends no reminder", async () => {
+    const trashed = await customer("Trashed", "yes");
+    const marked = await customer("Marked", "yes");
+    await job(trashed, hotWater, ago(12, 1));
+    await job(marked, hotWater, ago(12, 1));
+    await daily();
+    expect((await followUps(trashed)).map((f) => f.status)).toEqual(["due"]);
+    await drop(trashed);
+    const [service] = await list("jobs.service", "customer", marked);
+    await run("record.update", {
+      object: "jobs.service",
+      id: service?.id,
+      values: { state: "notNeeded" },
+    });
+    const before = handed.length;
+    await runFollowUpsDue({ db, integrations }, at());
+    expect(handed.slice(before).filter((h) => /Hi (Trashed|Marked)/.test(h.body))).toEqual([]);
+    for (const p of [trashed, marked]) {
+      expect(await followUps(p)).toEqual([
+        { status: "not_sent", reason: "missing_detail", detail: "Service due marked Not needed" },
+      ]);
+    }
   }, 120_000);
 });

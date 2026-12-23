@@ -84,9 +84,10 @@ roster as everyone's shifts.
 - **Service due** (`jobs.service`): work a customer had done that is due again. A type of work says
   how many months after a job is paid the next one is due (**Due again after**), and a check each
   morning notes the customers it has come round for, leaving out anyone with a newer job of that
-  type at that place. A job's type is its own or that of a visit on it. It is **booked** once a
+  type at that place, or a website booking nobody has read. One a customer a week: a second waits
+  seven days. A job's type is its own or that of a visit on it. It is **booked** once a
   visit of the type is booked on a new job, or a newer job of the type is paid, and **not needed**
-  when the office says so or puts it in the Trash. A crew account does not read it.
+  when the office says so or puts it in the Trash, and then no reminder is sent for it. A crew account does not read it.
 - **Trade**: what the business does (plumbing and gas, electrical, painting and the rest), chosen
   in the settings. Each trade has a word for its people and a list of the types of work a new
   business of that trade starts with (`packs/jobs/trades.ts`).

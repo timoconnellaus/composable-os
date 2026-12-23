@@ -1430,6 +1430,12 @@ export const journeySignalsList = defineOperation({
             "Each record that makes it is a matter of its own: a card already on the step that " +
               "waits for it starts that step again",
           ),
+        sameRecord: z
+          .boolean()
+          .describe(
+            "It is only about its own record: a card another record of the same object brought is " +
+              "not moved by it",
+          ),
         blanks: z
           .array(z.object({ key: z.string(), group: z.string() }))
           .describe(
@@ -1455,7 +1461,13 @@ export const journeySignalsList = defineOperation({
         label?: string | null;
         journeySignals?: Record<
           string,
-          { label: string; description?: string; object: string; startsOver?: boolean }
+          {
+            label: string;
+            description?: string;
+            object: string;
+            startsOver?: boolean;
+            sameRecord?: boolean;
+          }
         >;
         messageBlanks?: MessageBlanksManifest;
         objects?: Record<string, { label?: string }>;
@@ -1471,6 +1483,7 @@ export const journeySignalsList = defineOperation({
           description: signal.description ?? null,
           pack: extensionLabel(manifest?.label),
           startsOver: signal.startsOver === true,
+          sameRecord: signal.sameRecord === true,
           blanks: Object.values(declared?.blanks ?? {}).map((blank) => ({
             key: messageBlankKey(blank.label),
             group,
@@ -1488,6 +1501,7 @@ export const journeySignalsList = defineOperation({
           description: signal.description ?? null,
           pack: object.plural ?? object.label,
           startsOver: false,
+          sameRecord: false,
           blanks: [],
         });
       }
