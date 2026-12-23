@@ -1,0 +1,248 @@
+{
+  "checks": [
+    {
+      "hash": "bec6030a49494d5e86d33e73727982c807c3a45bb567130b2983c15926024dfc",
+      "at": "2026-12-23T20:40:11.614Z"
+    },
+    {
+      "hash": "bec6030a49494d5e86d33e73727982c807c3a45bb567130b2983c15926024dfc",
+      "at": "2026-12-23T20:40:49.530Z"
+    }
+  ],
+  "answers": {
+    "rule-1": {
+      "is": "met",
+      "how": "Read against all 35 corrections on the list; each has its own answer for this page",
+      "of": "25d659737f96",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "rule-2": {
+      "is": "departs",
+      "how": "Runs from the notification to both agreements done. A parent has no No button: one who doesn't want to leaves it, which no-answer-yet draws",
+      "of": "0bced9316f0f",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "rule-3": {
+      "is": "met",
+      "how": "Nothing here is one gym's own: the document names, the questions and the class are each gym's, and paper still works",
+      "of": "1d5f209c7fe5",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "rule-4": {
+      "is": "met",
+      "how": "The notification opens the agreement itself, not the front of the app",
+      "of": "3c9c981589bd",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-17-one-row-per-class-time": {
+      "is": "not for this",
+      "how": "The member's class list shows bookable dates, not the gym's weekly set-up of a class",
+      "of": "78414dd992ee",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-18-side-panel-leaves-the-calendar": {
+      "is": "not for this",
+      "how": "A phone screen with no calendar and no side panel to cover one",
+      "of": "167c82cd77df",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-18-add-a-class-in-its-stream": {
+      "is": "not for this",
+      "how": "A member books a class here; nobody adds a class to a stream",
+      "of": "27f8bd779c14",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-18-warn-before-a-duplicate": {
+      "is": "not for this",
+      "how": "Nothing is saved to a library, so no second copy can be made",
+      "of": "4ad879a348df",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-18-sessions-follow-the-class-days": {
+      "is": "not for this",
+      "how": "No program sessions are drawn, only one class on one evening",
+      "of": "1f096dcb0642",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-18-new-block-is-not-a-library-block": {
+      "is": "not for this",
+      "how": "There are no program blocks on a member's booking screens",
+      "of": "22fb8c94a8ef",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-18-add-a-session-like-a-block": {
+      "is": "not for this",
+      "how": "Members add neither sessions nor blocks when they book",
+      "of": "e12d3650dcbe",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-18-no-hover": {
+      "is": "met",
+      "how": "Every control is a visible button, box or field that is pressed; no hover state carries anything",
+      "of": "356a9bb534a3",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-18-add-several-without-reopening": {
+      "is": "not for this",
+      "how": "There is no picker; the person books the one class they opened",
+      "of": "1de1e920f5df",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-18-command-palette-not-a-sheet": {
+      "is": "met",
+      "how": "Each step is a whole screen with a way back, not a sheet over the class",
+      "of": "d27eb49c67eb",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-18-add-with-undo": {
+      "is": "not for this",
+      "how": "A signed agreement is kept for good, so it is read and signed rather than undone",
+      "of": "45394431fe11",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-18-queue-the-next-program": {
+      "is": "not for this",
+      "how": "Programs and what follows them are the coach's screens",
+      "of": "7195492e2c4c",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-20-same-session-every-day": {
+      "is": "not for this",
+      "how": "The training inside the class is not shown or set here",
+      "of": "85cbd67812e8",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-20-blocks-from-another-programs-session": {
+      "is": "not for this",
+      "how": "Nothing is copied from another program in a booking",
+      "of": "fd404cdec67f",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-20-this-programs-days-first": {
+      "is": "not for this",
+      "how": "No command palette and no program days appear on this phone screen",
+      "of": "25c0f9986d63",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-22-boards-are-each-gyms-own": {
+      "is": "not for this",
+      "how": "No contacts, boards or steps are drawn in the members' app",
+      "of": "bf9b3131dfe9",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-22-all-trades-all-pricing": {
+      "is": "not for this",
+      "how": "A gym screen that shows no price and no trade work",
+      "of": "31cbed043cb6",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-22-board-steps-carry-automations": {
+      "is": "not for this",
+      "how": "There is no board here whose columns could carry automations",
+      "of": "6fd7a9b03872",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-22-one-shared-chat": {
+      "is": "not for this",
+      "how": "No message is written or read on these screens",
+      "of": "c64c23f39357",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-22-first-and-last-name": {
+      "is": "met",
+      "how": "The parent types First name and Last name in two boxes",
+      "of": "e5f670e6523a",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-22-sessions-can-be-named": {
+      "is": "not for this",
+      "how": "Program sessions, the thing that is named, are not on these screens",
+      "of": "e2eea605911f",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-22-rename-by-double-click": {
+      "is": "not for this",
+      "how": "A member cannot rename anything while booking",
+      "of": "af3b99fc72ce",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-22-start-relative-to-a-date": {
+      "is": "not for this",
+      "how": "No program start date is chosen when a class is booked",
+      "of": "843fe5dd1e0c",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-22-a-page-that-sells-is-rich": {
+      "is": "not for this",
+      "how": "Nothing is sold; the member already holds a membership that covers the class",
+      "of": "4e377e056765",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-22-quiet-card-stands-out": {
+      "is": "not for this",
+      "how": "No pipeline cards, so none can go quiet",
+      "of": "a084a0aa6782",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-22-deposit-on-each-quote": {
+      "is": "not for this",
+      "how": "There are no quotes or deposits in booking a class",
+      "of": "116bf13beb22",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-22-recordings-start-empty": {
+      "is": "met",
+      "how": "The recording opens on empty boxes and shows each one filled in",
+      "of": "9b271fc64e68",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-22-hours-limit-is-a-warning": {
+      "is": "not for this",
+      "how": "No staff member's hours are planned here",
+      "of": "504832bddea9",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-22-mark-only-optional-fields": {
+      "is": "met",
+      "how": "Only the note on a Yes answer is marked, as (optional); Agree always works and goes to what was missed",
+      "of": "079419f85eb5",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-22-hours-warning-orange-with-a-reason": {
+      "is": "not for this",
+      "how": "No roster and so no hours warning to colour or explain",
+      "of": "5928566ae79d",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-22-crm-boards-in-the-first-version": {
+      "is": "not for this",
+      "how": "The members' app is no part of the CRM's first version",
+      "of": "567947db87c5",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-22-consent-the-usual-way": {
+      "is": "met",
+      "how": "Read, tick, name and sign: the same steps an adult member already takes",
+      "of": "bf4d59689b3b",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-22-consent-yes-or-no": {
+      "is": "not for this",
+      "how": "No marketing question is asked here; the waiver tick is an agreement, not marketing consent",
+      "of": "4fad2f6a7125",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-23-move-a-visit-to-times-that-work": {
+      "is": "not for this",
+      "how": "A booking is for a fixed class time; no crew visit is moved",
+      "of": "f32f08a50271",
+      "at": "2026-12-23T20:40:49.530Z"
+    },
+    "2026-12-23-directions-from-the-map-icon": {
+      "is": "not for this",
+      "how": "The class is at the member's own gym; there is no visit to drive to",
+      "of": "af8b1fa055fb",
+      "at": "2026-12-23T20:40:49.530Z"
+    }
+  }
+}

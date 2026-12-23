@@ -1,0 +1,31 @@
+{
+  "name": "The teen is told and books",
+  "description": "The teen is told the agreements are done and books the class.",
+  "steps": [
+    {
+      "wait": 2000
+    },
+    {
+      "click": "css:.note",
+      "pause": 2500
+    },
+    {
+      "click": "Book class",
+      "pause": 4000
+    }
+  ],
+  "video": {
+    "seconds": 13.1,
+    "w": 554,
+    "h": 1080,
+    "recordedAt": "2026-12-23T20:41:53.436Z",
+    "flow": "5f6702f0676398046aeede546307789deb308fd335eb634d7b3b13c8bd6aa4f4",
+    "files": {
+      "mockups/gym/ask-a-parent/ask.css": "c455e2e5c870ffc0db2c74751e3631cc67b26b119d36b242f3dec7a5f613a4e9",
+      "mockups/gym/ask-a-parent/ask.js": "013830999c06441a55635a9df5218f720b484eab71bd2b64352112a853a02374",
+      "mockups/gym/ask-a-parent/teen-books.html": "2b474bd2520c001ed03bd439836d30869e6f383cfffeb88a096933be62263ed2",
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729"
+    }
+  }
+}

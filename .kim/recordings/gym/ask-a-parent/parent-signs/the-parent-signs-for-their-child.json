@@ -1,0 +1,76 @@
+{
+  "name": "The parent signs for their child",
+  "description": "The parent opens the notification, signs the waiver and answers the health questions for their child.",
+  "steps": [
+    {
+      "wait": 1500
+    },
+    {
+      "click": "css:.note",
+      "pause": 1800
+    },
+    {
+      "click": "css:[role=checkbox]"
+    },
+    {
+      "scroll": "down"
+    },
+    {
+      "type": "Hannah",
+      "into": "First name"
+    },
+    {
+      "type": "Okafor",
+      "into": "Last name"
+    },
+    {
+      "drag": "css:canvas",
+      "by": [
+        110,
+        -30
+      ]
+    },
+    {
+      "click": "css:.foot .btn",
+      "pause": 1200
+    },
+    {
+      "click": "css:[data-act=no][data-i=\"0\"]"
+    },
+    {
+      "click": "css:[data-act=yes][data-i=\"1\"]"
+    },
+    {
+      "type": "Left wrist",
+      "into": "css:textarea"
+    },
+    {
+      "click": "css:[data-act=no][data-i=\"2\"]"
+    },
+    {
+      "scroll": "down"
+    },
+    {
+      "click": "css:[role=checkbox]",
+      "pause": 500
+    },
+    {
+      "click": "css:.foot .btn",
+      "pause": 3000
+    }
+  ],
+  "video": {
+    "seconds": 31.1,
+    "w": 554,
+    "h": 1080,
+    "recordedAt": "2026-12-23T20:41:24.309Z",
+    "flow": "5153664c3663afe302a1e28a9bbc891bec5f55f34f4e20e3bae5ce72c3524b6e",
+    "files": {
+      "mockups/gym/ask-a-parent/ask.css": "c455e2e5c870ffc0db2c74751e3631cc67b26b119d36b242f3dec7a5f613a4e9",
+      "mockups/gym/ask-a-parent/ask.js": "013830999c06441a55635a9df5218f720b484eab71bd2b64352112a853a02374",
+      "mockups/gym/ask-a-parent/parent-signs.html": "bec6030a49494d5e86d33e73727982c807c3a45bb567130b2983c15926024dfc",
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729"
+    }
+  }
+}

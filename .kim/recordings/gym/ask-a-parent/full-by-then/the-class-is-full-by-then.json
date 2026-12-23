@@ -1,0 +1,31 @@
+{
+  "name": "The class is full by then",
+  "description": "The parent has agreed but the class has filled, so the teen joins the waitlist.",
+  "steps": [
+    {
+      "wait": 2500
+    },
+    {
+      "click": "css:.note",
+      "pause": 4000
+    },
+    {
+      "click": "Join the waitlist",
+      "pause": 4500
+    }
+  ],
+  "video": {
+    "seconds": 15.6,
+    "w": 554,
+    "h": 1080,
+    "recordedAt": "2026-12-23T20:42:48.641Z",
+    "flow": "aef82bac3bac0aa38007c91c2e37f43b47912508c25cf497ae6a7cd22b7e29ec",
+    "files": {
+      "mockups/gym/ask-a-parent/ask.css": "c455e2e5c870ffc0db2c74751e3631cc67b26b119d36b242f3dec7a5f613a4e9",
+      "mockups/gym/ask-a-parent/ask.js": "013830999c06441a55635a9df5218f720b484eab71bd2b64352112a853a02374",
+      "mockups/gym/ask-a-parent/full-by-then.html": "b03fbe6d4c7c44ab496b092b95493bf125f3f3da1c1a8eff01217678ac5b0c54",
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729"
+    }
+  }
+}

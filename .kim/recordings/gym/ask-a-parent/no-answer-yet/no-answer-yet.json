@@ -1,0 +1,27 @@
+{
+  "name": "No answer yet",
+  "description": "The parent has not agreed yet, so the teen asks again.",
+  "steps": [
+    {
+      "wait": 4000
+    },
+    {
+      "click": "Ask again",
+      "pause": 5500
+    }
+  ],
+  "video": {
+    "seconds": 13.4,
+    "w": 554,
+    "h": 1080,
+    "recordedAt": "2026-12-23T20:42:28.187Z",
+    "flow": "16f160cd3c30859b9ae3e48704af37e896b95d281dbcb967a706a6944edf9efb",
+    "files": {
+      "mockups/gym/ask-a-parent/ask.css": "c455e2e5c870ffc0db2c74751e3631cc67b26b119d36b242f3dec7a5f613a4e9",
+      "mockups/gym/ask-a-parent/ask.js": "013830999c06441a55635a9df5218f720b484eab71bd2b64352112a853a02374",
+      "mockups/gym/ask-a-parent/no-answer-yet.html": "0b87d8ee54b77c3d7d572c870b67d85d2b05e6f7e8b42d1766ae125d8b1995c0",
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729"
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "name": "A teen asks a parent",
+  "description": "A member under 18 cannot agree for themselves, so they ask the parent linked to them.",
+  "steps": [
+    {
+      "wait": 1000
+    },
+    {
+      "click": "Book class",
+      "pause": 3000
+    },
+    {
+      "click": "Ask a parent",
+      "pause": 3500
+    },
+    {
+      "click": "Back to class",
+      "pause": 3500
+    }
+  ],
+  "video": {
+    "seconds": 15.9,
+    "w": 554,
+    "h": 1080,
+    "recordedAt": "2026-12-23T20:40:48.733Z",
+    "flow": "92e2a5d2ca36902b7d23a462f0b93164b7a746a3e01cc3f81ecff830364ccb16",
+    "files": {
+      "mockups/gym/ask-a-parent/ask-a-parent.html": "fcc566732d49afc11444e41efdbea32e3d18e7d724a0d8ea2d4faf7f58be1ed1",
+      "mockups/gym/ask-a-parent/ask.css": "c455e2e5c870ffc0db2c74751e3631cc67b26b119d36b242f3dec7a5f613a4e9",
+      "mockups/gym/ask-a-parent/ask.js": "013830999c06441a55635a9df5218f720b484eab71bd2b64352112a853a02374",
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729"
+    }
+  }
+}

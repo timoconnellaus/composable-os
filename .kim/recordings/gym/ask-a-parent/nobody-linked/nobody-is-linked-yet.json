@@ -1,0 +1,31 @@
+{
+  "name": "Nobody is linked yet",
+  "description": "No parent is linked to the teen, so the gym is asked to link one.",
+  "steps": [
+    {
+      "wait": 1000
+    },
+    {
+      "click": "Book class",
+      "pause": 3500
+    },
+    {
+      "click": "Ask the gym to link them",
+      "pause": 4500
+    }
+  ],
+  "video": {
+    "seconds": 13.4,
+    "w": 554,
+    "h": 1080,
+    "recordedAt": "2026-12-23T20:42:10.475Z",
+    "flow": "b2e969854fc84186fc9ef1b67762193d2a7246549191b3e33b7a45f8a7695fda",
+    "files": {
+      "mockups/gym/ask-a-parent/ask.css": "c455e2e5c870ffc0db2c74751e3631cc67b26b119d36b242f3dec7a5f613a4e9",
+      "mockups/gym/ask-a-parent/ask.js": "013830999c06441a55635a9df5218f720b484eab71bd2b64352112a853a02374",
+      "mockups/gym/ask-a-parent/nobody-linked.html": "9813a201fc95ea130fd6e554ca58caeb9de3f4230494947e18eb8a282abf67e3",
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729"
+    }
+  }
+}
