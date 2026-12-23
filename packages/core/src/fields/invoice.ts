@@ -112,6 +112,35 @@ export const quoteObject = defineObject({
   // terms here, and the customer accepts them with each quote, by its link. Never "due" for a
   // person (agreements/due.ts, PER_DOCUMENT_POINTS): no purchase or booking asks it.
   agreements: { point: "quote", label: "Accepting a quote", suggests: ["terms"] },
+  // What happens to a quote happens to its customer (ADR 0802, amended 2026-12-24): a journey
+  // starts on these and a card on a board moves by them, as by a pack's own signals.
+  signals: [
+    {
+      id: "quote.sent",
+      label: "Quote sent",
+      description: "A quote is sent to them.",
+      person: "personId",
+      state: "state",
+      enters: ["sent"],
+      replaces: "replacesQuoteId",
+    },
+    {
+      id: "quote.accepted",
+      label: "Quote accepted",
+      description: "They accept a quote.",
+      person: "personId",
+      state: "state",
+      enters: ["accepted"],
+    },
+    {
+      id: "quote.declined",
+      label: "Quote declined",
+      description: "They decline a quote.",
+      person: "personId",
+      state: "state",
+      enters: ["declined"],
+    },
+  ],
   fields: [
     { name: "id", label: "ID", type: "id", column: "id", filterable: true, sortable: true },
     text("number", "Number", "number"),
@@ -143,6 +172,17 @@ export const invoiceObject = defineObject({
   source: "rec_invoice",
   titleField: "number",
   defaultSort: { field: "createdAt", direction: "desc" },
+  signals: [
+    {
+      id: "invoice.paid",
+      label: "Invoice paid",
+      description: "They pay an invoice in full. A deposit doesn't count.",
+      person: "personId",
+      state: "state",
+      enters: ["paid"],
+      only: { field: "kind", in: ["standard", "final"] },
+    },
+  ],
   fields: [
     { name: "id", label: "ID", type: "id", column: "id", filterable: true, sortable: true },
     text("number", "Number", "number"),

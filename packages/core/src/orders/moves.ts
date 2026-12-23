@@ -735,6 +735,11 @@ async function liveTwin(
     }
     const stateColumn = stateField ? columnOf(stateField) : null;
     if (stateColumn && rule.states?.length) q = q.where(stateColumn, "in", [...rule.states]);
+    if (rule.whenEmpty !== undefined) {
+      const column = columnOf(rule.whenEmpty);
+      if (!column || (values[rule.whenEmpty] ?? null) !== null) continue;
+      q = q.where(column, "is", null);
+    }
     if (await q.executeTakeFirst()) return true;
   }
   return false;

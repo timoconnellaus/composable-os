@@ -39,6 +39,7 @@ import {
   valueProblem,
 } from "../contact/index.ts";
 import { ForbiddenError, NotFoundError, OperationError, ValidationError } from "../errors.ts";
+import { followUpsOnYes } from "../follow-ups/index.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import type { CustomerPrincipal } from "../principals.ts";
 import { type RoutineKind, routineKinds } from "../routine-mail/index.ts";
@@ -251,6 +252,10 @@ async function writeChoices(ctx: HandlerContext, w: Written): Promise<number> {
         wording: c.value === "yes" ? (w.wording?.trim() ?? null) : null,
       }),
     );
+    // A follow-up that did not go because nobody had asked them goes now.
+    if (c.scope === "news_and_offers" && c.channel === "text" && c.value === "yes") {
+      ctx.write(...followUpsOnYes(ctx.db, w.personId, ctx.now));
+    }
     written += 1;
   }
   return written;

@@ -94,3 +94,17 @@ reconcile, and a dropped object's rows go with its table.
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
 the code as they are.
+
+## Amended 2026-12-24: quotes and invoices have signals too
+
+A quote and an invoice are the host's own records ([ADR 0730](0730-quotes-invoices-and-credit-notes-as-core-records.md)), so no pack could declare
+what happens to them, and a board could not follow a quote without a second record of it. The host
+declares four, on the same terms as a pack's: `quote.sent`, `quote.accepted`, `quote.declined`,
+and `invoice.paid` (an invoice paid in full; a deposit's does not count). They are recorded in the
+batch of the write, stand for a journey, a measure and a `signal` trigger, and are listed by
+`journey.signals` beside the packs'.
+
+Three things a host signal may say that a pack's does not yet: the `state` field it reads (a quote
+is not a staged object), `only` for a field's values it counts on, and `replaces`, the field that
+names the record this one takes the place of. A trigger's event carries that id, so a pack can
+follow a revised quote without reading quotes.

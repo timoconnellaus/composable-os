@@ -479,7 +479,7 @@ Change journeys' settings: whether they send on their own, the weekly cap (1 to 
 
 ## journey.signals
 
-What installed packs say can happen to a person (their journey signals: “Class booked”, “Membership started”, “Quote accepted”): each one's id (&lt;pack&gt;.&lt;name&gt;), its words and the pack that declares it. What a journey starts on and what moves a card on a board are chosen from these. Read-only.
+What can happen to a person: what installed packs say (their journey signals: “Class booked”, “Membership started”) and what the platform's own quotes and invoices do (“Quote accepted”): each one's id, its words and the pack or records it comes from. What a journey starts on and what moves a card on a board are chosen from these. Read-only.
 
 |  |  |
 | --- | --- |
@@ -499,7 +499,7 @@ No fields.
 | `items[].id` | string | yes |   |   |
 | `items[].label` | string | yes |   |   |
 | `items[].description` | string or null | yes |   |   |
-| `items[].pack` | string | yes |   | The pack's name |
+| `items[].pack` | string | yes |   | The pack's name, or the platform's records it is about |
 
 ## journey.stop
 

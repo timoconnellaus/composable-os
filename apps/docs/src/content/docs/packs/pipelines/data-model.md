@@ -29,6 +29,7 @@ A board: steps in order that a person's card moves through, and where a card end
 | `name` | `text` | Name | yes |   |   |
 | `position` | `number` | Order |   | min 0 |   |
 | `newCardsGoTo` | `user` | New cards go to |   |   | Who looks after a new card. Empty: whoever adds it, or no one. |
+| `oneCardFor` | `select` | One card for |   | one of `person`, `record`; default `"person"` | Each person: one card however often something happens to them. Each record: a card for every quote (or whatever its first step waits for), so one person may have several. Such cards are added by themselves, never by hand. |
 
 ## Step (`pipelines.step`)
 
@@ -60,7 +61,7 @@ One column of a pipeline: a step a card sits on, or an ending that closes it. It
 
 ## Card (`pipelines.card`)
 
-One person on one pipeline: the step they are on, who looks after them and the last note. A person has one card on a pipeline; a card that ended and is moved back to a step is open again.
+One person on one pipeline: the step they are on, who looks after them and the last note. A person has one card on a pipeline, or one for each record where the pipeline says so; a card that ended and is moved back to a step is open again.
 
 |  |  |
 | --- | --- |
@@ -83,13 +84,16 @@ One person on one pipeline: the step they are on, who looks after them and the l
 | `owner` | `user` | Looked after by |   |   |   |
 | `source` | `relation` | Source |   | to `pipelines.source` |   |
 | `note` | `longText` | Last note |   |   |   |
+| `aboutObject` | `text` | About (kind) |   |   | The kind of record that last moved the card by itself. |
+| `aboutId` | `text` | About |   |   | The record that last moved the card by itself. |
+| `recordKey` | `text` | Card for |   |   | The one record this card is for, on a pipeline with a card for each. |
 | `closedAt` | `datetime` | Ended |   | read-only |   |
 | `stepSince` | `datetime` | On this step since |   |   | When the card reached its step. |
 | `movedBy` | `select` | Moved by |   | one of `hand`, `itself` | What moved the card to its step: a person, or something that happened. |
 | `movedWhy` | `text` | How it moved |   |   | What happened, in words: “Quote accepted”. |
 | `lastContactAt` | `datetime` | Last contact by staff |   |   | The last call, email or message a staff member logged. |
 | `lastContactKind` | `select` | Last contact |   | one of `call`, `text`, `email`, `message` |   |
-| `round` | `number` | Round |   | min 1 | Goes up each time a card that ended is opened again. |
+| `round` | `number` | Round |   | min 1 | Goes up each time a card that ended is opened again, or its record is replaced. |
 | `followedStep` | `text` | Follow-ups started for |   |   | The step and round whose follow-ups were last lined up. |
 
 ### Relations
@@ -122,6 +126,13 @@ One person on one pipeline: the step they are on, who looks after them and the l
       "fields": [
         "person",
         "pipeline"
+      ],
+      "whenEmpty": "recordKey"
+    },
+    {
+      "fields": [
+        "pipeline",
+        "recordKey"
       ]
     }
   ]

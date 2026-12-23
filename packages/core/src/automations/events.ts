@@ -57,7 +57,11 @@ export function recordEventChange(change: RecordChange): RecordEventChange | nul
 
 /** The journey signals a change was, for `signal` triggers; nothing when it was none. */
 function signalled(change: RecordChange): Pick<RecordEventChange, "signals"> {
-  const signals = signalsOf([change]).map((row) => ({ id: row.signal, person: row.person }));
+  const signals = signalsOf([change]).map((row) => ({
+    id: row.signal,
+    person: row.person,
+    ...(row.replaces ? { replaces: row.replaces } : {}),
+  }));
   return signals.length ? { signals } : {};
 }
 

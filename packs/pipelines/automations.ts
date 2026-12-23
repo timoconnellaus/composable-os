@@ -10,16 +10,21 @@
 // business's (`pipelines.move`) that lists the signals counting as it. When one happens to a
 // person, their open card on that pipeline goes forward to the next step that names it, never
 // back. A person with no card there gets one only when the pipeline's first step names it, and a
-// card that ended comes back only to that first step.
+// card that ended comes back only to that first step. A pipeline may instead have a card for each
+// record (each quote): then what happens by that record moves its own card and no other.
 import { type AutomationEvent, defineAutomation, type ExtensionContext } from "@composable-os/sdk";
 import {
+  cardFor,
   followStep,
   inOrder,
   listAll,
   movesList,
+  oneCardFor,
   placeCard,
   placing,
   type Rec,
+  type RecordRef,
+  type StepOut,
   stepOf,
 } from "./tools.ts";
 
@@ -28,63 +33,82 @@ const STEP = "pipelines.step";
 
 const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
 
+/** The record that made a signal, and the one it takes the place of (a revised quote's old one). */
+export interface SignalRecord extends RecordRef {
+  replaces?: string | undefined;
+}
+
 /**
  * Moves the person's cards on for a signal they had. Returns the cards it moved. `why` is what
- * the card's history says happened.
+ * the card's history says happened; `record` is what it happened by. On a pipeline with a card
+ * for each record only that record's card moves, never another of the same person's.
  */
 export async function advance(
   ctx: ExtensionContext,
   personId: string,
   signal: string,
   why: string,
+  record: SignalRecord | null = null,
 ): Promise<string[]> {
   const waiting = new Set(
     (await movesList(ctx)).filter((move) => move.signals.includes(signal)).map((move) => move.id),
   );
   if (!waiting.size) return [];
-  const named = {
-    items: (
-      await Promise.all(
-        [...waiting].map((id) =>
-          listAll(ctx, STEP, { field: "movesOn", op: "eq", value: id }, 200),
-        ),
-      )
-    ).flatMap((page) => page.items),
-  };
+  const named = (
+    await Promise.all(
+      [...waiting].map((id) => listAll(ctx, STEP, { field: "movesOn", op: "eq", value: id }, 200)),
+    )
+  ).flatMap((page) => page.items);
   const pipelineIds = [
-    ...new Set(named.items.map((s) => text(s.values.pipeline)).filter((id): id is string => !!id)),
+    ...new Set(named.map((s) => text(s.values.pipeline)).filter((id): id is string => !!id)),
   ];
   const moved: string[] = [];
   for (const pipelineId of pipelineIds) {
-    const all = await listAll(ctx, STEP, { field: "pipeline", op: "eq", value: pipelineId }, 200);
+    const [pipeline, all] = await Promise.all([
+      ctx.ops.call<Rec>("record.get", { object: "pipelines.pipeline", id: pipelineId }),
+      listAll(ctx, STEP, { field: "pipeline", op: "eq", value: pipelineId }, 200),
+    ]);
+    const byRecord = oneCardFor(pipeline) === "record";
+    if (byRecord && !record) continue;
     const byId = new Map(all.items.map((s) => [s.id, s]));
     const steps = inOrder(all.items.map(stepOf));
+    const waits = (s: StepOut | undefined) => !!s?.movesOn && waiting.has(s.movesOn);
     // Read and moved in one go, again if the card moved in between: a signal that lost the race
     // looks at where the card is now, so it never takes it back.
     const placed = await placing(async () => {
-      const found = await ctx.ops.call<{ items: Rec[] }>("record.list", {
-        object: CARD,
-        filter: {
-          and: [
-            { field: "person", op: "eq", value: personId },
-            { field: "pipeline", op: "eq", value: pipelineId },
-          ],
-        },
-        limit: 1,
-      });
-      const card = found.items[0];
+      let card = await cardFor(ctx, pipelineId, byRecord && record ? { record } : { personId });
+      // A revised quote is the same piece of work: the card of the one it replaces starts over
+      // on the step that waits for it, wherever it had got to.
+      let restart = false;
+      if (!card && byRecord && record?.replaces) {
+        card = await cardFor(ctx, pipelineId, {
+          record: { object: record.object, id: record.replaces },
+        });
+        restart = card !== null;
+      }
       const first = steps[0];
-      let target = null;
-      if (card?.values.status !== "open") {
+      let target: StepOut | null = null;
+      if (restart) {
+        target = steps.find((s) => s.type === "open" && waits(s)) ?? null;
+      } else if (card?.values.status !== "open") {
         // No card, or one that ended: only the pipeline's first step takes them.
-        if (first && first.type === "open" && first.movesOn && waiting.has(first.movesOn))
-          target = first;
+        if (first?.type === "open" && waits(first)) target = first;
       } else {
-        const at = steps.findIndex((s) => s.id === text(card.values.step));
-        target = steps.find((s, i) => i > at && !!s.movesOn && waiting.has(s.movesOn)) ?? null;
+        const at = steps.findIndex((s) => s.id === text(card?.values.step));
+        target = steps.find((s, i) => i > at && waits(s)) ?? null;
       }
       const step = target ? byId.get(target.id) : null;
-      return step ? placeCard(ctx, { personId, step, movedBy: "itself", movedWhy: why }) : null;
+      if (!step) return null;
+      return placeCard(ctx, {
+        existing: card,
+        personId,
+        step,
+        movedBy: "itself",
+        movedWhy: why,
+        about: record,
+        record: byRecord ? record : null,
+        restart,
+      });
     });
     if (placed?.moved) {
       await followStep(ctx, placed.id);
@@ -211,12 +235,14 @@ export const signalled = defineAutomation({
   async run(event: AutomationEvent, step, ctx) {
     const personId = text(event.record?.id);
     const signal = text(event.signal?.id);
+    const by = event.signal?.record;
     if (!personId || !signal) return { moved: [] };
     return step.do("move", async () => {
       // Read only when a step waits for this signal: most signals move nothing.
       const waits = (await movesList(ctx)).some((move) => move.signals.includes(signal));
       if (!waits) return { moved: [] };
-      return { moved: await advance(ctx, personId, signal, await signalWords(ctx, signal)) };
+      const why = await signalWords(ctx, signal);
+      return { moved: await advance(ctx, personId, signal, why, by ?? null) };
     });
   },
 });

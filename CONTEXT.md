@@ -2377,7 +2377,8 @@ journey can start or stop on: a record of one of its objects created, or enterin
 (`memberships.started`, `bookings.attended`). The host records, in the batch of the write that made
 it, the last time each Person had each signal (`core_person_signal`), with who stood behind that
 write and whether it was a bulk one; readable only as the Person is, in no view or export, gone
-with an erase (stage 53, ADR 0802).
+with an erase (stage 53, ADR 0802). The host declares its own for a quote and an invoice
+(`quote.sent`, `quote.accepted`, `quote.declined`, `invoice.paid`).
 _Avoid_: event (Ticketing's), trigger (an automation's)
 
 **Measure**
@@ -4306,8 +4307,8 @@ The three checks that the code draws what the library draws (stage 95, ADR 1210)
 is recorded with its reason in `design/parts-checks.json` (a part's `intended`).
 
 **Board** (the Pipelines pack; a **card**, a **step**, a **move**)
-A business's own pipeline of people (`pipelines.pipeline`): **steps** it names and orders, and one
-open **card** per person on each. A **move** (`pipelines.move`) is a record naming the **signals**
+A business's own pipeline (`pipelines.pipeline`): **steps** it names and orders, and one **card**
+per person on each, or one per record (each quote), as the pipeline says when it is made. A **move** (`pipelines.move`) is a record naming the **signals**
 of other packs that count as one thing happening ("when they book a class"); a step names the move
 that brings a card to it. The pack ships no board, source or move: a product's setup makes the
 first ones and the business changes them (stage 103, ADR 1370). Not the Deals pack's **Pipeline**.
@@ -4317,7 +4318,8 @@ _Avoid_: funnel, lead stage
 A plan (`core_follow_up_plan`) is what the host does after something starts it (a card reaching a
 step): texts and staff tasks, each after a wait. A **follow-up** (`core_follow_up`) is one of them
 due for one person. A plan's texts are marketing unless a person marks the plan as about the
-person's own enquiry, quote or job; a marketing text goes only with a yes to **offers by text**.
+person's own enquiry, quote or job; a marketing text goes only with a yes to **offers by text**. One not
+sent because nobody had asked goes when they say yes, if their card is still on the step.
 A reply stops the rest unless the plan says otherwise (stage 103, ADR 1370).
 _Avoid_: sequence, drip, cadence
 

@@ -233,6 +233,8 @@ Working in parallel).
 
 - **Step 12** — built — PR #1049 — The six Pipelines screens follow the one rule for a form's fields (ADR 1317): only an optional field is marked, a required one carries its missing words inside a `Form`, and no button waits for a missing field. One way to reach a new enquiry is asked at Mobile. `packs/pipelines/test/blocks.dom.test.tsx` presses the source and enquiry forms
 
+- **Step 13** — built — A card for each record, and a yes that sends what waited (ADR 1370 as amended 2026-12-24): `pipeline.oneCardFor`, a card's own record and the two uniqueness rules (`whenEmpty`, ADR 0502); the host's signals for a quote and an invoice (ADR 0802 as amended); a revised quote keeps its card; `stepRemove` with `moveCardsTo`; a text not sent for want of an answer goes when the person says yes (migration 2030). The screens for them are the next step
+
 ## Deviations
 
 - **Pipeline settings are reached from a board, not from Member settings.** A slice's settings
@@ -274,7 +276,8 @@ Each is built as the plan recommends; say which to change.
 
 1. **The Automations screen stays beside follow-ups** (plan, "Still open"). Kept.
 2. **The question is about texts only.** An offer by email still needs its own yes.
-3. **Recording a yes later does not bring back a follow-up already skipped.**
+3. **Recording a yes later sends the last follow-up that waited for it** (answered 2026-12-22 by
+   the trades recordings; built in step 13). One a person skipped does not come back.
 4. **A follow-up sent by itself is not contact**, so a new enquiry nobody has spoken to goes
    quiet while its follow-ups run.
 5. **Quiet is counted in whole days**, not working days, and raises no task or notice.

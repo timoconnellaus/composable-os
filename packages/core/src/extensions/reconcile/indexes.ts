@@ -38,13 +38,16 @@ export function uniqueIndexes(state: SchemaState, object: ObjectState, ext: stri
     const columns = rule.fields.map(columnOf);
     const stateColumn =
       rule.states && object.definition.states ? columnOf(object.definition.states.field) : null;
+    const emptyColumn = rule.whenEmpty === undefined ? null : columnOf(rule.whenEmpty);
     if (columns.some((c) => c === null) || (rule.states && !stateColumn)) return;
+    if (rule.whenEmpty !== undefined && !emptyColumn) return;
     const named = (columns as string[]).map((c) => ident(c));
     const filled = named.map((c) => `${c} IS NOT NULL`);
     const states = rule.states
       ? [`${ident(stateColumn as string)} IN (${rule.states.map(sqlString).join(", ")})`]
       : [];
-    const where = ["deleted_at IS NULL", ...filled, ...states].join(" AND ");
+    const empty = emptyColumn ? [`${ident(emptyColumn)} IS NULL`] : [];
+    const where = ["deleted_at IS NULL", ...filled, ...states, ...empty].join(" AND ");
     // A rule that folds (ADR 0864) is another index: gaining `fold` checks the live records again.
     const hashed = rule.fold ? `${where}|fold` : where;
     // Fitted (naming.ts `fitName`): a name that fits is unchanged, so no index is renamed.

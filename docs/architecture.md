@@ -2167,7 +2167,10 @@ A signal also starts automations (ADR 1370 as amended 2026-12-22): a trigger of 
 optionally only some signals, runs once for each signal a write recorded, with the Person as its
 record and the signal's id and record on the event; it is filed under `person`, which the
 automation must read. `journey.signals` lists what the installed packs declare. Pipelines moves
-a card this way and names no other pack: Bookings adds `appointmentBooked` for it.
+a card this way and names no other pack: Bookings adds `appointmentBooked` for it. A quote and an
+invoice declare theirs in the host's field registry (`packages/core/src/fields/invoice.ts`:
+`quote.sent`, `quote.accepted`, `quote.declined`, `invoice.paid`), and the event names the record a
+revised one takes the place of.
 
 **Measures** (stage 82 step 1, [ADR 1020](adr/1020-rules-automations-a-business-edits-and-pipelines.md),
 `packages/sdk/src/measures.ts`, `packages/core/src/journeys/measures.ts`, migration 1610). A

@@ -407,6 +407,54 @@ describe("what is due", () => {
     expect(listed.items).toMatchObject([{ reason: "said_no", why: "Said no to offers by text" }]);
   });
 
+  it("what did not go because nobody had asked goes on a yes, one a card", async () => {
+    await sendOnOwn(true);
+    const key = await plan([TEXT_2D, { ...TEXT_2D, id: "nudge2", after: 4320 }]);
+    const p = await person();
+    const g = group();
+    await start(key, g, p.id);
+    expect(await run(later(2881))).toMatchObject({ notSent: 1 });
+    expect(await run(later(4321))).toMatchObject({ notSent: 1 });
+    expect((await rows(g)).map((r) => r.reason)).toEqual(["no_consent", "no_consent"]);
+    await sayYes(p.id);
+    const now = new Date().toISOString();
+    expect((await rows(g)).map((r) => r.status).sort()).toEqual(["due", "not_sent"]);
+    // Midday, whatever the time is while the test runs.
+    const noon = `${new Date(Date.parse(now) + 86_400_000).toISOString().slice(0, 10)}T02:00:00.000Z`;
+    expect(await run(noon)).toMatchObject({ sent: 1 });
+    expect(await texts(p.id)).toHaveLength(1);
+    // Once: a second yes finds nothing left to send.
+    await sayYes(p.id, "no");
+    await sayYes(p.id);
+    expect((await rows(g)).filter((r) => r.status === "due")).toHaveLength(0);
+  });
+
+  it("a yes sends nothing for a card that moved on, ended or stopped on a reply", async () => {
+    await sendOnOwn(true);
+    const key = await plan([TEXT_2D]);
+    const other = `pipelines.step:${unique("empty")}`;
+    const left = [
+      async (g: string, id: string) => {
+        await start(other, g, id, later(2900), "Booked");
+      },
+      async (g: string) => {
+        await invoke("followUp.stop", { group: g, detail: "Booked" }, asPack());
+      },
+      async (_g: string, id: string) => {
+        await followUpsOnReply(db, id, null, later(2900));
+      },
+    ];
+    for (const leave of left) {
+      const p = await person();
+      const g = group();
+      await start(key, g, p.id);
+      await run(later(2881));
+      await leave(g, p.id);
+      await sayYes(p.id);
+      expect(await rows(g)).toMatchObject([{ status: "not_sent", reason: "no_consent" }]);
+    }
+  });
+
   it("a step a person marked as not marketing sends its later texts without a yes, never past a STOP", async () => {
     await sendOnOwn(true);
     const key = `pipelines.step:${unique("s")}`;

@@ -490,6 +490,50 @@ describe("with the quote terms published at the quote point", () => {
     expect(told[0]?.body).toContain("We went with someone else");
   });
 
+  // The journey signals a pipeline waits for (stage 104 step 18, ADR 0802).
+  it("being sent, accepted and declined are each the person's own signal", async () => {
+    const who = (
+      await run<{ id: string }>(
+        "person.create",
+        { givenName: "Sam", emails: [{ email: `${unique("sam")}@example.com` }] },
+        staff(),
+      )
+    ).id;
+    const signals = async () =>
+      Object.fromEntries(
+        (
+          await rawSql.all<{ signal: string; object_type: string; record_id: string }>(
+            "SELECT signal, object_type, record_id FROM core_person_signal WHERE person_id = ?",
+            who,
+          )
+        ).map((row) => [row.signal, `${row.object_type}:${row.record_id}`]),
+      );
+    const made = await draft({}, { personId: who });
+    expect(await signals()).toEqual({});
+    const first = await send(made.id);
+    expect(await signals()).toEqual({ "quote.sent": `quote:${first.quote.id}` });
+    await decline(first.quote.id, first.token);
+    const second = await send((await draft({}, { personId: who })).id);
+    await accept(second.quote.id, second.token);
+    expect(await signals()).toEqual({
+      "quote.sent": `quote:${second.quote.id}`,
+      "quote.declined": `quote:${first.quote.id}`,
+      "quote.accepted": `quote:${second.quote.id}`,
+    });
+  });
+
+  it("the signals are listed beside the packs' own", async () => {
+    const listed = await run<{ items: { id: string; label: string }[] }>(
+      "journey.signals",
+      {},
+      staff(),
+    );
+    const ids = listed.items.map((item) => item.id);
+    for (const id of ["quote.sent", "quote.accepted", "quote.declined", "invoice.paid"]) {
+      expect(ids).toContain(id);
+    }
+  });
+
   describe("withdraw and revise (criterion 6)", () => {
     it("a withdrawn quote's token decides nothing", async () => {
       const { quote, token } = await send((await draft()).id);

@@ -268,7 +268,10 @@ describe("pipelines (test host)", () => {
   it("passes the contract checks", () => {
     const { test } = host();
     expect(test.issues).toEqual([]);
-    expect(test.manifest.objects.card?.unique).toEqual([{ fields: ["person", "pipeline"] }]);
+    expect(test.manifest.objects.card?.unique).toEqual([
+      { fields: ["person", "pipeline"], whenEmpty: "recordKey" },
+      { fields: ["pipeline", "recordKey"] },
+    ]);
     expect(test.manifest.objects.card?.stages).toMatchObject({ field: "step", status: "status" });
   });
 
@@ -538,7 +541,10 @@ describe("pipelines (test host)", () => {
     await expect(h.test.runTool("stepRemove", { stepId: asked?.id })).rejects.toThrow(
       /Move the cards on Asked/,
     );
-    expect(await h.test.runTool("stepRemove", { stepId: quoted?.id })).toEqual({ removed: true });
+    expect(await h.test.runTool("stepRemove", { stepId: quoted?.id })).toEqual({
+      removed: true,
+      moved: 0,
+    });
     const after = await h.test.runTool<{ items: { id: string; steps: { name: string }[] }[] }>(
       "pipelines",
       {},
@@ -701,7 +707,7 @@ describe("pipelines automations (test host)", () => {
     table.values = () => {
       const seen = [...values()];
       reads += 1;
-      if (reads === 2) {
+      if (reads === 1) {
         const card = seen[0] as Row;
         table.set(card.id, { ...card, step: "stp_came", movedWhy: "Class attended" });
       }
@@ -709,7 +715,7 @@ describe("pipelines automations (test host)", () => {
     };
     const run = await happened(h, "bookings.booked");
     expect(run.error).toBeNull();
-    expect(reads).toBeGreaterThanOrEqual(3);
+    expect(reads).toBeGreaterThanOrEqual(2);
     expect(cards(h)[0]).toMatchObject({ step: "stp_came", movedWhy: "Class attended" });
   });
 
@@ -860,5 +866,130 @@ describe("pipelines automations (test host)", () => {
         ends: [{ name: "Lost", type: "lost" }],
       },
     ]);
+  });
+});
+
+// A pipeline with a card for each quote: one customer may have several, and each quote moves its own.
+describe("a card for each record (test host)", () => {
+  const QUOTES: Record<string, Row[]> = {
+    "pipelines.pipeline": [{ id: "pip_q", name: "Quotes", position: 1, oneCardFor: "record" }],
+    "pipelines.step": [
+      ["stp_sent", "Quote sent", 1, "open", "mov_sent"],
+      ["stp_followed", "Followed up", 2, "open", null],
+      ["stp_yes", "Accepted", 101, "won", "mov_yes"],
+      ["stp_no", "Declined", 102, "lost", "mov_no"],
+    ].map(([id, name, position, type, movesOn]) => ({
+      id: id as string,
+      name,
+      pipeline: "pip_q",
+      position,
+      type,
+      movesOn,
+      quietDays: 0,
+    })),
+    "pipelines.move": [
+      ["mov_sent", "when a quote is sent", "quote.sent"],
+      ["mov_yes", "when the customer accepts the quote", "quote.accepted"],
+      ["mov_no", "when the customer declines the quote", "quote.declined"],
+    ].map(([id, name, signal], i) => ({
+      id: id as string,
+      key: id,
+      name,
+      signals: { items: [signal] },
+      position: i + 1,
+    })),
+    "pipelines.source": [],
+  };
+  const quote = (h: ReturnType<typeof host>, signal: string, id: string, replaces?: string) =>
+    h.test.runAutomation("signalled", {
+      record: { object: "person", id: "per_noah" },
+      signal: {
+        id: signal,
+        record: { object: "quote", id, ...(replaces ? { replaces } : {}) },
+      },
+    });
+
+  it("adds a card for each quote sent, and an answer moves only its own", async () => {
+    const h = host(QUOTES);
+    for (const id of ["qte_1", "qte_2"]) {
+      const run = await quote(h, "quote.sent", id);
+      expect(run.error).toBeNull();
+      expect(run.undeclared).toEqual([]);
+    }
+    expect(cards(h)).toHaveLength(2);
+    // Sent twice (a retry) is the same card.
+    await quote(h, "quote.sent", "qte_1");
+    expect(cards(h)).toHaveLength(2);
+    await quote(h, "quote.accepted", "qte_2");
+    const board = await h.test.runTool<{
+      pipeline: { oneCardFor: string };
+      cards: { stepId: string; about: { object: string; id: string } }[];
+    }>("board", { pipelineId: "pip_q" });
+    expect(board.pipeline.oneCardFor).toBe("record");
+    expect(cards(h).map((c) => [c.aboutId, c.step, c.status])).toEqual([
+      ["qte_1", "stp_sent", "open"],
+      ["qte_2", "stp_yes", "won"],
+    ]);
+    expect(board.cards.find((c) => c.stepId === "stp_sent")?.about).toEqual({
+      object: "quote",
+      id: "qte_1",
+    });
+  });
+
+  it("a quote with no card is not started by its answer", async () => {
+    const h = host(QUOTES);
+    await quote(h, "quote.accepted", "qte_9");
+    expect(cards(h)).toEqual([]);
+  });
+
+  it("a revised quote keeps its card, which starts over with its follow-ups", async () => {
+    const h = host(QUOTES);
+    await quote(h, "quote.sent", "qte_1");
+    const first = cards(h)[0] as Row;
+    await h.test.runTool("cardMove", { cardId: first.id, stepId: "stp_followed" });
+    h.followUps.length = 0;
+    await quote(h, "quote.sent", "qte_2", "qte_1");
+    expect(cards(h)).toHaveLength(1);
+    expect(cards(h)[0]).toMatchObject({
+      id: first.id,
+      step: "stp_sent",
+      round: 2,
+      aboutId: "qte_2",
+      recordKey: "quote:qte_2",
+    });
+    expect(h.followUps.filter((f) => f.operation === "start")).toHaveLength(1);
+    // Revised again while still on that step: the follow-ups start again too.
+    h.followUps.length = 0;
+    const again = await quote(h, "quote.sent", "qte_3", "qte_2");
+    expect(again.error).toBeNull();
+    expect(cards(h)[0]).toMatchObject({ id: first.id, step: "stp_sent", round: 3 });
+    expect(h.followUps.filter((f) => f.operation === "start")).toHaveLength(1);
+    // The old quote moves nothing now.
+    await quote(h, "quote.declined", "qte_1");
+    expect(cards(h)[0]).toMatchObject({ step: "stp_sent" });
+  });
+
+  it("takes no card added by hand", async () => {
+    const h = host(QUOTES);
+    await expect(
+      h.test.runTool("cardAdd", { personId: "per_noah", stepId: "stp_sent" }),
+    ).rejects.toThrow(/Cards on Quotes are added by themselves/);
+  });
+
+  it("removes a step and moves its cards, an ending's only to an ending", async () => {
+    const h = host(QUOTES);
+    await quote(h, "quote.sent", "qte_1");
+    await quote(h, "quote.sent", "qte_2");
+    await quote(h, "quote.declined", "qte_2");
+    await expect(
+      h.test.runTool("stepRemove", { stepId: "stp_no", moveCardsTo: "stp_followed" }),
+    ).rejects.toThrow(/another ending/);
+    expect(
+      await h.test.runTool("stepRemove", { stepId: "stp_sent", moveCardsTo: "stp_followed" }),
+    ).toEqual({ removed: true, moved: 1 });
+    expect(cards(h).find((c) => c.aboutId === "qte_1")).toMatchObject({
+      step: "stp_followed",
+      movedBy: "hand",
+    });
   });
 });
