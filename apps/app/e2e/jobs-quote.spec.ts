@@ -123,6 +123,14 @@ test("a quote sent from its job has a card, and the customer's yes makes the job
     await expect(quote.getByText("$880.00").first()).toBeVisible();
   });
 
+  await scene(page, "The job keeps what the customer says about offers", async () => {
+    const said = page.locator('[data-screen="jobs/customer"]');
+    await expect(said.getByText("Not asked")).toBeVisible({ timeout: 30_000 });
+    await said.getByRole("button", { name: "Record answer" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Yes please" }).click();
+    await expect(said.getByText(/^Yes · Asked by /)).toBeVisible({ timeout: 30_000 });
+  });
+
   await scene(page, "The job says where the quote's card is, and opens it", async () => {
     await expect(pipelines.getByText(pipeline)).toBeVisible({ timeout: 60_000 });
     await expect(pipelines.getByText("Quote sent · since today")).toBeVisible();
