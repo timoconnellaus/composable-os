@@ -285,6 +285,11 @@ describe("record.brief", () => {
     expect(new Date(one?.next?.startsAt as string).getTime()).toBeLessThan(Date.now());
     const other = await make(JOB, { name: "No visit" });
     expect((await brief([{ object: JOB, id: other }]))[0]?.next).toBeNull();
+    // One with no end is coming up until it starts.
+    await make(VISIT, { name: "Started", job: other, starts: hours(-1), state: "booked" });
+    expect((await brief([{ object: JOB, id: other }]))[0]?.next).toBeNull();
+    await make(VISIT, { name: "Open end", job: other, starts: hours(3), state: "booked" });
+    expect((await brief([{ object: JOB, id: other }]))[0]?.next?.label).toBe("Visit");
   });
 
   it("says the last job of work that is due and what was paid for it, then the next job", async () => {
@@ -337,6 +342,13 @@ describe("record.brief", () => {
       id: next,
       as: "Next job",
       paid: null,
+    });
+    // A next job in the Trash says nothing: the last one is said again.
+    await invokeByName("record.delete", { object: JOB, id: next }, context(admin));
+    expect((await brief([{ object: DUE, id: due }]))[0]?.about).toMatchObject({
+      id: last,
+      as: "Last job",
+      paid: { total },
     });
   });
 

@@ -1390,6 +1390,10 @@ function validateWhole(
       if (field.default !== undefined || field.defaultSetting !== undefined) {
         contract(`${path}.${fieldName}`, "Only fields of your own objects take a default");
       }
+      if (field.numbered) {
+        // The host numbers a record as it is made, in its own table (ADR 1870).
+        contract(`${path}.${fieldName}`, "Only fields of your own objects can be numbered");
+      }
       if (field.type === "slug") {
         // A slug is unique in its object's own table (ADR 0442): an object's address is its own.
         contract(`${path}.${fieldName}`, "Only fields of your own objects can be a slug");

@@ -587,4 +587,46 @@ describe("reconciler: a field the host numbers (ADR 1870)", () => {
     const changed = await plan(manifest(id, { objects: { project: numbered({ prefix: "Q-" }) } }));
     expect(changed.issues.map((i) => i.path)).toEqual([expect.stringMatching(/number\.numbered$/)]);
   });
+
+  it("refuses to number a field of another type that is there", async () => {
+    const id = extId("numtype");
+    const select = {
+      type: "select" as const,
+      label: "Number",
+      options: [{ value: "a", label: "A" }],
+    };
+    await reconcile(
+      manifest(id, {
+        objects: {
+          project: { ...projectObject, fields: { ...projectObject.fields, number: select } },
+        },
+      }),
+    );
+    const changed = await plan(manifest(id, { objects: { project: numbered({ prefix: "P-" }) } }));
+    expect(changed.issues.map((i) => i.path)).toEqual([expect.stringMatching(/number\.numbered$/)]);
+  });
+
+  it("goes on from the last number when the object or the field is renamed, the old name free", async () => {
+    const id = extId("numname");
+    await reconcile(manifest(id, { objects: { project: numbered({ prefix: "P-" }) } }));
+    await make(id, { name: "One" });
+    const { number, ...rest } = numbered({ prefix: "P-" }).fields as Record<string, object>;
+    const renamed = {
+      ...projectObject,
+      renamedFrom: "project",
+      fields: { ...rest, code: { ...number, renamedFrom: "number" } },
+    };
+    await reconcile(
+      manifest(id, {
+        objects: { job: renamed as never, project: numbered({ prefix: "N-", from: 5 }) },
+      }),
+    );
+    const job = await invoke(
+      "record.create",
+      { object: `${id}.job`, values: { name: "Two" } },
+      context(admin),
+    );
+    expect(job.values.code).toBe("P-1002");
+    expect((await make(id, { name: "New" })).values.number).toBe("N-5");
+  });
 });

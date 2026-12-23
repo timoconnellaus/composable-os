@@ -57,6 +57,7 @@ import {
   numberingDdl,
   numberingDefault,
   numberingOwner,
+  numberingRename,
   objectTableColumns,
   postgresColumnType,
   raw,
@@ -285,6 +286,12 @@ export function planFromState(
         }
         for (const field of next.fields) {
           if (field.object === oldName) {
+            if (field.tableName === old.tableName && field.columnName) {
+              const { columnName: column, definition } = field;
+              tableDdl.push(
+                ...numberingRename([old.tableName, column], [table, column], definition),
+              );
+            }
             field.object = name;
             if (field.tableName === old.tableName) field.tableName = table;
             field.updatedAt = now;
@@ -436,6 +443,11 @@ export function planFromState(
             const column = columnName(local);
             tableDdl.push(
               `ALTER TABLE ${ident(old.tableName)} RENAME COLUMN ${ident(old.columnName)} TO ${column}`,
+              ...numberingRename(
+                [old.tableName, old.columnName],
+                [old.tableName, column],
+                old.definition,
+              ),
             );
             old.columnName = column;
           }
@@ -484,6 +496,16 @@ export function planFromState(
           existing.hiddenAt = null;
           changes.push({ kind: "restore_field", object: target, field: name });
         }
+        if (JSON.stringify(existing.definition.numbered) !== JSON.stringify(spec.numbered)) {
+          // The column fills itself from a sequence made with it (ADR 1870).
+          issues.push({
+            code: "lossy_type_change",
+            path: `${path}.numbered`,
+            message: `The numbering of ${target}.${name} is set when the field is added`,
+            suggestion: "Add a new numbered field instead",
+          });
+          continue;
+        }
         if (existing.type !== spec.type) {
           const formulaSwap = (existing.type === "formula") !== (spec.type === "formula");
           const manyChange = (existing.definition.many ?? false) !== (spec.many ?? false);
@@ -528,15 +550,6 @@ export function planFromState(
             path: `${path}.many`,
             message: `Changing ${target}.${name} between one and many could lose data`,
             suggestion: "Add a new relation field instead",
-          });
-          continue;
-        } else if (JSON.stringify(existing.definition.numbered) !== JSON.stringify(spec.numbered)) {
-          // The column fills itself from a sequence made with it (ADR 1870).
-          issues.push({
-            code: "lossy_type_change",
-            path: `${path}.numbered`,
-            message: `The numbering of ${target}.${name} is set when the field is added`,
-            suggestion: "Add a new numbered field instead",
           });
           continue;
         } else if (!sameDefinition(existing.definition, storedDefinition(spec))) {

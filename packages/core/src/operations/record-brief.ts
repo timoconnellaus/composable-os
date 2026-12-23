@@ -179,7 +179,11 @@ async function nextOf(
     const by = made && columnOf(made, spec.by);
     const starts = made && columnOf(made, spec.starts);
     if (!spec || !made || !by || !starts) continue;
-    const over = (spec.ends && columnOf(made, spec.ends)) || starts;
+    const ends = spec.ends && columnOf(made, spec.ends);
+    // One with no end is over once it starts.
+    const over = ends
+      ? sql<string>`coalesce(${sql.ref(ends)}, ${sql.ref(starts)})`
+      : sql<string>`${sql.ref(starts)}`;
     const state = among(made.states ? columnOf(made, made.states.field) : null, spec.states);
     let soonest = (ctx.db as AnyDb)
       .selectFrom(visibleSource(ctx, made))
@@ -299,22 +303,29 @@ export const recordBrief = defineOperation({
   mcp: { expose: false },
   async handler(input, ctx) {
     const rows = await rowsOf(ctx, input.records);
-    const aboutOf = new Map<string, Ref & { as: string | null }>();
+    type About = Ref & { as: string | null };
+    const mayBeAbout = new Map<string, About[]>();
     for (const [key, { object, row }] of rows) {
+      const refs: About[] = [];
       for (const name of object.brief?.about ?? []) {
         const field = object.fields.find((f) => f.name === name);
         const to = field?.options?.to;
         const id = fieldValue(object, row, name);
-        if (field && to && id) {
-          aboutOf.set(key, { object: to, id, as: field.label });
-          break;
-        }
+        if (field && to && id) refs.push({ object: to, id, as: field.label });
       }
       const about = fieldValue(object, row, "aboutObject");
       const id = fieldValue(object, row, "aboutId");
-      if (!object.extension && about && id) aboutOf.set(key, { object: about, id, as: null });
+      if (!object.extension && about && id) refs.push({ object: about, id, as: null });
+      mayBeAbout.set(key, refs);
     }
-    const all = new Map([...rows, ...(await rowsOf(ctx, [...aboutOf.values()]))]);
+    const found = await rowsOf(ctx, [...mayBeAbout.values()].flat());
+    // The first that is there: a job in the Trash is not what the record is about.
+    const aboutOf = new Map<string, About>();
+    for (const [key, refs] of mayBeAbout) {
+      const about = refs.find((ref) => found.has(keyOf(ref)));
+      if (about) aboutOf.set(key, about);
+    }
+    const all = new Map([...rows, ...found]);
 
     // A stage is a record of its own: its name is what the state is called.
     const stageRefs: Ref[] = [];

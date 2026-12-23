@@ -85,6 +85,16 @@ export function numberingOwner(table: string, column: string, spec: FieldManifes
   return [`ALTER SEQUENCE ${sequenceName(table, column)} OWNED BY ${table}.${ident(column)}`];
 }
 
+/** The sequence is named after its table and column, so it is renamed with either. */
+export function numberingRename(
+  from: readonly [table: string, column: string],
+  to: readonly [table: string, column: string],
+  spec: FieldManifest,
+): string[] {
+  if (!spec.numbered) return [];
+  return [`ALTER SEQUENCE ${sequenceName(...from)} RENAME TO ${sequenceName(...to)}`];
+}
+
 /**
  * A numbered field's column fills itself (ADR 1870), so a record made by any path has its number,
  * and adding the column numbers the records already there.

@@ -19,11 +19,12 @@ at all. The agreed reminder also ends with the page where the customer books.
    made at once never share one. Nobody can write it, a pack's own code included. Records that were
    there before the field get numbers when it is added, in no promised order. A write that fails
    leaves a gap. The field is read-only, plain text, and cannot be made numbered, or stop being,
-   once it exists.
+   once it exists. A client moved to another host takes the sequence with it, so a number is never
+   given twice, that of a deleted record included.
 2. **An object may declare its brief**: which field is its number; which of the pack's objects hold
    its appointments (when each starts and ends, the states that still count, and who goes); and
    which related records stand for it when it has no lines of its own (a service: the next job,
-   else the job it came from).
+   else the job it came from; one in the Trash is passed over).
 3. **`record.brief` answers from the declaration**, through the reader's own visibility. An
    appointment the reader may not see is not said. What was paid is asked only of a related record,
    less what was refunded, and only for a person who may read invoices.

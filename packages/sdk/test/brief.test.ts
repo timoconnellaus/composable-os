@@ -110,4 +110,15 @@ describe("an object's brief", () => {
     expect(issues(undefined, { ...NUMBER, type: "number" })).toEqual(at);
     expect(issues(undefined, { ...NUMBER, default: "J-1" })).toEqual(at);
   });
+
+  it("does not number a field added to another object", () => {
+    const extension = defineExtension({
+      id: "work",
+      version: "1.0.0",
+      contractVersion: 1,
+      fields: { person: { number: NUMBER } },
+    } as never);
+    const result = validateManifest(toManifest(extension));
+    expect(result.issues.map((i) => i.path)).toEqual(["fields.person.number"]);
+  });
 });
