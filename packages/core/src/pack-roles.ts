@@ -118,6 +118,24 @@ export const PACK_ROLE_TEXTS: readonly string[] = ["text.thread"];
 export const PACK_ROLE_CONTACTS = "record.contacts";
 
 /**
+ * Whether the people on a record can all work at some times (`staffing.fit`, ADR 1770): reached by
+ * a pack role only for a record (`together`) of an object its "mine" reach (ADR 0755) covers, and
+ * never for accounts it names itself. The record is held by the reach (`holdRoleMine`), as
+ * `record.get` is, and the operation itself asks that the holder is one of the people.
+ */
+export const PACK_ROLE_FIT = "staffing.fit";
+
+/** The object `staffing.fit` is asked about, when it names a record and no accounts. */
+export function fitObjectOf(input: unknown): string | null {
+  const { accounts, together } = (input ?? {}) as {
+    accounts?: unknown;
+    together?: { object?: unknown } | null;
+  };
+  if (accounts !== undefined) return null;
+  return typeof together?.object === "string" ? together.object : null;
+}
+
+/**
  * The record operations a pack role reaches on an object it makes or changes itself (`writes`,
  * ADR 1001), held there by `holdRoleWrites`: never a delete, a batch or an import.
  */
@@ -682,6 +700,7 @@ export function packRoleReaches(role: HeldPackRole, op: AnyOperation): boolean {
   if (PACK_ROLE_PEOPLE.includes(op.name)) return role.people === "basics";
   if (PACK_ROLE_TEXTS.includes(op.name)) return readsItsPeoplesTexts(role);
   if (op.name === PACK_ROLE_CONTACTS) return Object.values(role.mine ?? {}).some((r) => r.contacts);
+  if (op.name === PACK_ROLE_FIT) return Object.keys(role.mine ?? {}).length > 0;
   const writes = Object.keys(role.writes ?? {}).length > 0;
   if (writes && PACK_ROLE_WRITES.includes(op.name)) return true;
   return (role.read.length > 0 || writes) && PACK_ROLE_READS.includes(op.name);
@@ -897,6 +916,11 @@ export function packRoleAllows(role: HeldPackRole, op: AnyOperation, input: unkn
   if (op.name === PACK_ROLE_CONTACTS) {
     const object = (input as { object?: unknown } | null)?.object;
     return typeof object === "string" && Boolean(role.mine?.[object]?.contacts);
+  }
+  // Whether a reached record's people can work at some times (staffing.fit): only by the record.
+  if (op.name === PACK_ROLE_FIT) {
+    const object = fitObjectOf(input);
+    return object !== null && Boolean(role.mine?.[object]);
   }
   // A published version every staff account reads (ADR 0701): only of a staff-read object.
   if (PACK_ROLE_STAFF_READS.includes(op.name)) return namesStaffRead(input);

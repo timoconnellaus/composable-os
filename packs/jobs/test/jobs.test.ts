@@ -38,6 +38,11 @@ function hostWith(
         calls.push(input);
         return sql(input);
       },
+      // A move asks the host what it would go against (ADR 1770); here it will not say.
+      "extensionSettings.list": () => ({ items: [{ extension: "jobs", values: {} }] }),
+      "staffing.fit": () => {
+        throw Object.assign(new Error("Only someone who rosters asks"), { code: "forbidden" });
+      },
       ...operations,
     },
   });

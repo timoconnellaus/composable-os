@@ -1545,18 +1545,373 @@ async function place(
   }
 }
 
+// --- The times a visit can move to (ADR 1770) ----------------------------------------------------
+// A time works when everyone on the visit is free, inside their usual hours and not away, with the
+// business's travel gap clear either side of a visit at another site. The host answers who is
+// working and what else they have on (`staffing.fit`); which visits share a site is Jobs' to know.
+// The write still decides: the host refuses anyone in two places at once whatever was offered.
+
+interface Fit {
+  people: { account: string; name: string; usualHours: boolean }[];
+  shifts: { account: string; object: string; id: string; starts: string; ends: string }[];
+  truncated: boolean;
+  candidates: {
+    starts: string;
+    ends: string;
+    working: boolean;
+    notWorking?: { account: string; reason: "outside_hours" | "away" }[];
+  }[];
+}
+
+/** One other thing someone on the visit has on: a visit (its site, where the caller reaches it) or another shift. */
+interface Busy {
+  key: string;
+  starts: number;
+  ends: number;
+  staff: string[];
+  visitId: string | null;
+  siteId: string | null;
+  address: string | null;
+}
+
+/** The time kept clear either side of a visit at another site (Jobs settings), in milliseconds. */
+async function travelGapOf(ctx: ExtensionContext): Promise<number> {
+  try {
+    const minutes = num((await settingsOf(ctx)).travelGapMinutes);
+    return (minutes ?? 30) * 60_000;
+  } catch (error) {
+    // A crew account does not read settings: the default stands for it.
+    if (error instanceof OpsCallError && error.code === "forbidden") return 30 * 60_000;
+    throw error;
+  }
+}
+
+/**
+ * The host's answer for a visit's people over a window, or null when the caller neither rosters
+ * nor is on the visit (the host then decides on the write alone, as it does for hours).
+ */
+async function fitOf(
+  ctx: ExtensionContext,
+  visitId: string,
+  from: number,
+  to: number,
+  candidates: { starts: number; ends: number }[],
+): Promise<Fit | null> {
+  const iso = (ms: number) => new Date(ms).toISOString();
+  try {
+    return await ctx.ops.call<Fit>("staffing.fit", {
+      together: { object: VISIT, id: visitId },
+      from: iso(from),
+      to: iso(to),
+      candidates: candidates.map((c) => ({ starts: iso(c.starts), ends: iso(c.ends) })),
+    });
+  } catch (error) {
+    if (error instanceof OpsCallError && error.code === "forbidden") return null;
+    throw error;
+  }
+}
+
+/** What else the visit's people have on, one row a visit, with the site of each the caller reaches. */
+async function busyOf(ctx: ExtensionContext, fit: Fit): Promise<Busy[]> {
+  const places = await byIds(
+    ctx,
+    PLACE,
+    fit.shifts.filter((s) => s.object === PLACE).map((s) => s.id),
+  );
+  const visits = await byIds(
+    ctx,
+    VISIT,
+    [...places.values()].map((p) => String(p.values.visit)),
+  );
+  const jobs = await byIds(
+    ctx,
+    JOB,
+    [...visits.values()].map((v) => String(v.values.job)),
+  );
+  const sites = await byIds(
+    ctx,
+    SITE,
+    [...jobs.values()].map((j) => text(j.values.site)).filter((x): x is string => x !== null),
+  );
+  const rows = new Map<string, Busy>();
+  for (const shift of fit.shifts) {
+    const place = shift.object === PLACE ? places.get(shift.id) : undefined;
+    const visit = place ? visits.get(String(place.values.visit)) : undefined;
+    const job = visit ? jobs.get(String(visit.values.job)) : undefined;
+    const siteId = job ? text(job.values.site) : null;
+    const site = siteId ? sites.get(siteId) : undefined;
+    const key = visit ? `${VISIT}:${visit.id}` : `${shift.object}:${shift.id}`;
+    const row = rows.get(key);
+    if (row) {
+      if (!row.staff.includes(shift.account)) row.staff.push(shift.account);
+      continue;
+    }
+    rows.set(key, {
+      key,
+      starts: Date.parse(shift.starts),
+      ends: Date.parse(shift.ends),
+      staff: [shift.account],
+      visitId: visit?.id ?? null,
+      siteId,
+      address: site ? siteOut(site).address : null,
+    });
+  }
+  return [...rows.values()].sort((a, b) => a.starts - b.starts || a.key.localeCompare(b.key));
+}
+
+/** What stands against a span: who would be in two places, and who is inside the travel gap. */
+function against(
+  span: { starts: number; ends: number },
+  busy: readonly Busy[],
+  siteId: string | null,
+  gap: number,
+) {
+  const clash: Busy[] = [];
+  const near: Busy[] = [];
+  for (const other of busy) {
+    if (span.starts < other.ends && span.ends > other.starts) clash.push(other);
+    else if (
+      !(siteId !== null && other.siteId === siteId) &&
+      span.starts < other.ends + gap &&
+      span.ends > other.starts - gap
+    ) {
+      near.push(other);
+    }
+  }
+  return { clash, near };
+}
+
+/** The steps a day's times are offered at, and the hours offered when nobody has usual hours. */
+const MOVE_DAY = { first: "05:00", last: "21:00", plainFirst: "07:00", plainLast: "19:00" };
+/** How many days on `moveTimes` looks for the next day with a time. */
+export const MOVE_LOOK_AHEAD_DAYS = 14;
+
+export const moveTimes = defineTool({
+  description:
+    "The times a visit can move to on a day (the business's own date), for its whole crew: " +
+    "everyone free, inside their usual hours, nobody away, and the travel gap (a Jobs setting, " +
+    "30 minutes to start) clear either side of a visit at another site. Answers the crew, what " +
+    "else they have on that day, the times that work, and, when none does, the next day within " +
+    `${MOVE_LOOK_AHEAD_DAYS} that has one. When nobody on the visit has usual hours, times from ` +
+    "7 am to 7 pm are offered. A person who rosters is also told who is not working all day " +
+    "and why; nobody else learns that someone is away. For someone on the visit or someone who " +
+    "rosters. Reads only: moveVisit still checks on saving.",
+  input: z.object({
+    visitId: id,
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "a date, YYYY-MM-DD"),
+    stepMinutes: z.union([z.literal(15), z.literal(30), z.literal(60)]).default(30),
+  }),
+  output: z.object({
+    visitId: z.string(),
+    date: z.string(),
+    zone: z.string(),
+    minutes: z.number().describe("The visit's length"),
+    travelGapMinutes: z.number(),
+    crew: z.array(z.object({ staffId: z.string(), name: z.string() })),
+    others: z.array(
+      z.object({
+        starts: z.string(),
+        ends: z.string(),
+        staff: z.array(z.string()),
+        visitId: z.string().nullable(),
+        address: z.string().nullable().describe("The site, where the caller may read it"),
+        sameSite: z.boolean(),
+      }),
+    ),
+    times: z.array(z.object({ starts: z.string(), ends: z.string() })),
+    notWorking: z
+      .array(z.object({ staffId: z.string(), reason: z.enum(["outside_hours", "away"]) }))
+      .optional()
+      .describe("Who is not working at any time that day: only to a person who rosters"),
+    next: z
+      .string()
+      .nullable()
+      .describe("The next date with a time that works, when this has none"),
+  }),
+  risk: "read",
+  permission: [CREW, SCHEDULE],
+  async handler(input, ctx) {
+    staffOf(ctx);
+    const visit = await get(ctx, VISIT, input.visitId);
+    // The business's zone is one of the few things a crew account reads of the host.
+    const zone =
+      text(visit.values.zone) ??
+      (await ctx.ops.call<{ timezone: string }>("settings.timezone", {})).timezone;
+    const startMs = Date.parse(String(visit.values.starts));
+    const endMs = Date.parse(String(visit.values.ends));
+    const length = endMs > startMs ? endMs - startMs : 3_600_000;
+    const job = await get(ctx, JOB, String(visit.values.job));
+    const siteId = text(job.values.site);
+    const gap = await travelGapOf(ctx);
+    const step = input.stepMinutes * 60_000;
+    const now = Date.now();
+    const iso = (ms: number) => new Date(ms).toISOString();
+    const at = (date: string, time: string) => Date.parse(instantOn(date, time, zone));
+
+    const day = async (date: string) => {
+      const candidates: { starts: number; ends: number }[] = [];
+      const last = at(date, MOVE_DAY.last);
+      for (
+        let t = at(date, MOVE_DAY.first);
+        t + length <= last && candidates.length < 64;
+        t += step
+      ) {
+        if (t > now && t !== startMs) candidates.push({ starts: t, ends: t + length });
+      }
+      const fit = await fitOf(
+        ctx,
+        visit.id,
+        at(date, "00:00"),
+        at(dateAfter(date, 1), "00:00"),
+        candidates,
+      );
+      if (!fit) {
+        throw new OpsCallError(
+          "forbidden",
+          "Only someone on the visit, or someone who rosters, sees the times it can move to",
+          { rule: "move_times_reader" },
+        );
+      }
+      const busy = await busyOf(ctx, fit);
+      // Nobody with usual hours: the ordinary working day, not the small hours.
+      const plain = !fit.people.some((p) => p.usualHours);
+      const from = at(date, MOVE_DAY.plainFirst);
+      const until = at(date, MOVE_DAY.plainLast);
+      const times = fit.candidates
+        .map((c) => ({
+          starts: Date.parse(c.starts),
+          ends: Date.parse(c.ends),
+          working: c.working,
+        }))
+        .filter((c) => c.working && (!plain || (c.starts >= from && c.ends <= until)))
+        .filter((c) => {
+          const stands = against(c, busy, siteId, gap);
+          return !stands.clash.length && !stands.near.length;
+        });
+      const told = fit.candidates.every((c) => c.notWorking !== undefined);
+      const notWorking = told
+        ? fit.people.flatMap((p) => {
+            const reasons = fit.candidates.map(
+              (c) => c.notWorking?.find((n) => n.account === p.account)?.reason,
+            );
+            const first = reasons[0];
+            return reasons.length && first && reasons.every((r) => r !== undefined)
+              ? [
+                  {
+                    staffId: p.account,
+                    reason: reasons.includes("away") ? ("away" as const) : first,
+                  },
+                ]
+              : [];
+          })
+        : undefined;
+      return { fit, busy, times, notWorking };
+    };
+
+    const asked = await day(input.date);
+    let next: string | null = null;
+    if (!asked.times.length) {
+      for (let on = 1; on <= MOVE_LOOK_AHEAD_DAYS && next === null; on += 1) {
+        const date = dateAfter(input.date, on);
+        if ((await day(date)).times.length) next = date;
+      }
+    }
+    return {
+      visitId: visit.id,
+      date: input.date,
+      zone,
+      minutes: Math.round(length / 60_000),
+      travelGapMinutes: Math.round(gap / 60_000),
+      crew: asked.fit.people.map((p) => ({ staffId: p.account, name: p.name })),
+      others: asked.busy.map((b) => ({
+        starts: iso(b.starts),
+        ends: iso(b.ends),
+        staff: b.staff,
+        visitId: b.visitId,
+        address: b.address,
+        sameSite: siteId !== null && b.siteId === siteId,
+      })),
+      times: asked.times.map((t) => ({ starts: iso(t.starts), ends: iso(t.ends) })),
+      ...(asked.notWorking ? { notWorking: asked.notWorking } : {}),
+      next,
+    };
+  },
+});
+
+/**
+ * What a move to a time would go against, short of anyone being in two places (the host refuses
+ * that itself): someone outside their usual hours or away, or a visit at another site inside the
+ * travel gap. Empty when the caller may not ask, or for a whole-day visit.
+ */
+async function moveCautions(
+  ctx: ExtensionContext,
+  visit: HostRecord,
+  starts: number,
+  ends: number,
+): Promise<z.infer<typeof warningOut>[]> {
+  if (visit.values.wholeDay === true) return [];
+  const gap = await travelGapOf(ctx);
+  const fit = await fitOf(ctx, visit.id, starts - gap, ends + gap, [{ starts, ends }]);
+  if (!fit) return [];
+  const name = (account: string) =>
+    fit.people.find((p) => p.account === account)?.name ?? "Someone on the visit";
+  const out: z.infer<typeof warningOut>[] = [];
+  const judged = fit.candidates[0];
+  if (judged && !judged.working) {
+    if (judged.notWorking) {
+      for (const who of judged.notWorking) {
+        out.push({
+          code: who.reason,
+          account: who.account,
+          message:
+            who.reason === "away"
+              ? `${name(who.account)} is away then.`
+              : `${name(who.account)} does not usually work then.`,
+        });
+      }
+    } else {
+      out.push({
+        code: "not_working",
+        account: null,
+        message: "Someone on the visit is not working then.",
+      });
+    }
+  }
+  const job = await get(ctx, JOB, String(visit.values.job));
+  const stands = against({ starts, ends }, await busyOf(ctx, fit), text(job.values.site), gap);
+  const minutes = Math.round(gap / 60_000);
+  for (const other of stands.near) {
+    for (const account of other.staff) {
+      out.push({
+        code: "travel_gap",
+        account,
+        message: `${name(account)} has another visit at another site within ${minutes} minutes of this one.`,
+      });
+    }
+  }
+  return out;
+}
+
 export const moveVisit = defineTool({
   description:
     "Moves a visit to another time. Its whole crew moves with it in the same write; if anyone " +
     "would then be in two places at once, nothing moves and the refusal names them. Answers " +
-    "each crew member's warnings. The end keeps the visit's length unless given. An " +
-    "assistant's move waits for a person.",
+    "each crew member's warnings, with who would be outside their usual hours, and whose other " +
+    "visit at another site is inside the travel gap (outside_hours, travel_gap, not_working). " +
+    "With onlyIfClear, any of those, or someone away, refuses the move instead " +
+    "(move_not_clear), naming each: the caller shows them and asks again without it to move " +
+    "anyway. The end keeps the visit's length unless given. An assistant's move waits for a " +
+    "person.",
   input: z.object({
     visitId: id,
     starts: instant,
     ends: instant.optional(),
     zone: z.string().max(64).optional(),
     arrivalWindow: z.string().trim().max(100).optional(),
+    onlyIfClear: z
+      .boolean()
+      .optional()
+      .describe("Move only when the time works for the whole crew; otherwise refuse and say why"),
   }),
   output: z.object({
     visitId: z.string(),
@@ -1571,13 +1926,20 @@ export const moveVisit = defineTool({
     staffOf(ctx);
     endsAfterStart(input.starts, input.ends);
     let ends = input.ends;
+    const visit = await get(ctx, VISIT, input.visitId);
     if (!ends) {
-      const visit = await get(ctx, VISIT, input.visitId);
       const length =
         Date.parse(String(visit.values.ends)) - Date.parse(String(visit.values.starts));
       ends = new Date(
         Date.parse(input.starts) + (Number.isFinite(length) ? length : 3_600_000),
       ).toISOString();
+    }
+    const cautions = await moveCautions(ctx, visit, Date.parse(input.starts), Date.parse(ends));
+    if (input.onlyIfClear && cautions.length) {
+      throw new OpsCallError("conflict", "That time does not work for everyone on the visit", {
+        rule: "move_not_clear",
+        cautions,
+      });
     }
     const moved = await ctx.ops.call<HostRecord>("record.update", {
       object: VISIT,
@@ -1593,7 +1955,8 @@ export const moveVisit = defineTool({
       visitId: moved.id,
       starts: text(moved.values.starts),
       ends: text(moved.values.ends),
-      warnings: warningsOf(moved),
+      // Someone away comes back from the host's own write (`unavailable`), to those it tells.
+      warnings: [...warningsOf(moved), ...cautions.filter((c) => c.code !== "away")],
     };
   },
 });

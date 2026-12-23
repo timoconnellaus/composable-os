@@ -74,6 +74,7 @@
         "x.jobs.markMissed",
         "x.jobs.markOnSite",
         "x.jobs.markOnTheWay",
+        "x.jobs.moveTimes",
         "x.jobs.myJob",
         "x.jobs.myVisits",
         "x.jobs.proposeVariation",

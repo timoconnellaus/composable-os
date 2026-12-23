@@ -361,9 +361,54 @@ Who of each crew does not work each day asked about, by their usual hours, befor
 | `crews[].days[].notWorking` | array of string | yes |   | Staff accounts not working that day |
 | `crews[].days[].nobody` | boolean | yes |   | Nobody on the crew works that day |
 
+### moveTimes
+
+The times a visit can move to on a day (the business's own date), for its whole crew: everyone free, inside their usual hours, nobody away, and the travel gap (a Jobs setting, 30 minutes to start) clear either side of a visit at another site. Answers the crew, what else they have on that day, the times that work, and, when none does, the next day within 14 that has one. When nobody on the visit has usual hours, times from 7 am to 7 pm are offered. A person who rosters is also told who is not working all day and why; nobody else learns that someone is away. For someone on the visit or someone who rosters. Reads only: moveVisit still checks on saving.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `jobs:crew`, `jobs:schedule` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `visitId` | string | yes | min length 1, max length 64 |   |
+| `date` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `stepMinutes` | `15` or `30` or `60` |   | default `30` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `visitId` | string | yes |   |   |
+| `date` | string | yes |   |   |
+| `zone` | string | yes |   |   |
+| `minutes` | number | yes |   | The visit's length |
+| `travelGapMinutes` | number | yes |   |   |
+| `crew` | array of object | yes |   |   |
+| `crew[].staffId` | string | yes |   |   |
+| `crew[].name` | string | yes |   |   |
+| `others` | array of object | yes |   |   |
+| `others[].starts` | string | yes |   |   |
+| `others[].ends` | string | yes |   |   |
+| `others[].staff` | array of string | yes |   |   |
+| `others[].visitId` | string or null | yes |   |   |
+| `others[].address` | string or null | yes |   | The site, where the caller may read it |
+| `others[].sameSite` | boolean | yes |   |   |
+| `times` | array of object | yes |   |   |
+| `times[].starts` | string | yes |   |   |
+| `times[].ends` | string | yes |   |   |
+| `notWorking` | array of object |   |   | Who is not working at any time that day: only to a person who rosters |
+| `notWorking[].staffId` | string | yes |   |   |
+| `notWorking[].reason` | `"outside_hours"`, `"away"` | yes |   |   |
+| `next` | string or null | yes |   | The next date with a time that works, when this has none |
+
 ### moveVisit
 
-Moves a visit to another time. Its whole crew moves with it in the same write; if anyone would then be in two places at once, nothing moves and the refusal names them. Answers each crew member's warnings. The end keeps the visit's length unless given. An assistant's move waits for a person.
+Moves a visit to another time. Its whole crew moves with it in the same write; if anyone would then be in two places at once, nothing moves and the refusal names them. Answers each crew member's warnings, with who would be outside their usual hours, and whose other visit at another site is inside the travel gap (outside_hours, travel_gap, not_working). With onlyIfClear, any of those, or someone away, refuses the move instead (move_not_clear), naming each: the caller shows them and asks again without it to move anyway. The end keeps the visit's length unless given. An assistant's move waits for a person.
 
 |  |  |
 | --- | --- |
@@ -381,6 +426,7 @@ Moves a visit to another time. Its whole crew moves with it in the same write; i
 | `ends` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` |   |
 | `zone` | string |   | max length 64 |   |
 | `arrivalWindow` | string |   | max length 100 |   |
+| `onlyIfClear` | boolean |   |   | Move only when the time works for the whole crew; otherwise refuse and say why |
 
 #### Output
 
@@ -1551,5 +1597,7 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`staffing.time.forRecord`](/reference/operations/staffing/#staffingtimeforrecord)
 - [`staffing.hours.list`](/reference/operations/staffing/#staffinghourslist)
 - [`staffing.me`](/reference/operations/staffing/#staffingme)
+- [`staffing.fit`](/reference/operations/staffing/#staffingfit)
+- [`settings.timezone`](/reference/operations/settings/#settingstimezone)
 
 Host modules it asks for: `ops`.
