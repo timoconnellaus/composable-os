@@ -68,7 +68,10 @@ const partWords = (part: Pick<PickedPart, "quantity" | "name">) => `${part.quant
 /** A material's unit is at most this long on a job (addMaterial). */
 const UNIT_LENGTH = 60;
 
-/** The visit's "Parts used" row, with how many kinds of part are on the job. */
+/**
+ * The visit's "Parts" row, with how many kinds of part are used on the job. The row's label
+ * column takes one short word (PickRow), so "used" goes with the number.
+ */
 export function PartsRow({
   parts,
   jobId,
@@ -82,8 +85,15 @@ export function PartsRow({
   const used = (job.data?.materials ?? []).filter((m) => m.state !== "void");
   return (
     <PickRow
-      label="Parts used"
-      value={job.data ? `${used.length}${job.data.moreMaterials ? "+" : ""}` : ""}
+      label="Parts"
+      hasDetail={false}
+      value={
+        job.data
+          ? used.length
+            ? `${used.length}${job.data.moreMaterials ? "+" : ""} used`
+            : "None used"
+          : ""
+      }
       onPress={onPress}
     />
   );
