@@ -111,6 +111,7 @@ export function Transfers({ stockkeeping: stock }: { stockkeeping: TransfersHook
       )}
       {open && (
         <TransferSheet
+          key={open.id}
           stock={stock}
           transfer={open}
           staff={staff}

@@ -411,8 +411,10 @@ async function describe(
       askedAt: text(v.askedAt),
       sentByName: text(v.sentByName),
       sentAt: text(v.sentAt),
-      endedByName: arrival ? text(arrival.values.byName) : text(v.cancelledByName),
-      endedAt: arrival ? text(arrival.values.at) : text(v.cancelledAt),
+      endedByName: arrival
+        ? text(arrival.values.byName)
+        : (text(v.endedByName) ?? text(v.cancelledByName)),
+      endedAt: arrival ? text(arrival.values.at) : (text(v.endedAt) ?? text(v.cancelledAt)),
       sendBy: holding.get(from) ?? [],
       receiveBy: holding.get(to) ?? [],
       lines: own.sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "")),
@@ -466,6 +468,20 @@ export const transfers = defineTool({
 // ---------------------------------------------------------------------------------------------
 // Asking for one
 
+/**
+ * A short fixed-length mark of a text (two FNV-1a sums and its length): enough to tell one set of
+ * lines from another under one key. Not a secret and not for anything that must not collide.
+ */
+function digest(value: string) {
+  let a = 0x811c9dc5;
+  let b = 0x01000193;
+  for (let i = 0; i < value.length; i++) {
+    a = Math.imul(a ^ value.charCodeAt(i), 0x01000193);
+    b = Math.imul(b ^ value.charCodeAt(value.length - 1 - i), 0x811c9dc5);
+  }
+  return `${(a >>> 0).toString(16)}-${(b >>> 0).toString(16)}-${value.length}`;
+}
+
 const nameOf = (record: HostRecord | undefined, otherwise: string) =>
   text(record?.values.name) ?? otherwise;
 
@@ -515,10 +531,13 @@ export const askTransfer = defineTool({
     }
     // What the key asks for: the same key with other parts or numbers is refused, so a transfer is
     // only ever what was judged when it was made.
-    const asked = [...wanted]
-      .map(([partId, quantity]) => `${partId}:${quantity}`)
-      .sort()
-      .join(",");
+    // Kept as a digest: a fixed length, however many parts.
+    const asked = digest(
+      [...wanted]
+        .map(([partId, quantity]) => `${partId}:${quantity}`)
+        .sort()
+        .join(","),
+    );
     const mine = () =>
       one(ctx, TRANSFER, { field: "requestKey", op: "eq", value: input.requestId });
     /** Writes the lines a transfer not ready lacks, then makes it ready: the lists show it. */
@@ -678,12 +697,14 @@ export const sendTransfer = defineTool({
         levelsAt(ctx, fromId, partIds),
         minimumsOf(ctx, partIds),
       ]);
-      for (const line of lines) {
+      const leftOf = (line: HostRecord) =>
+        (held.get(idOf(line.values.part) ?? "") ?? 0) - num(line.values.quantity);
+      // Holding fewer than it sends is the host's refusal, below, and comes before any minimum.
+      for (const line of lines.some((l) => leftOf(l) < 0) ? [] : lines) {
         const partId = idOf(line.values.part) ?? "";
         const minimum = minimums.get(partId)?.get(fromId) ?? 0;
-        const left = (held.get(partId) ?? 0) - num(line.values.quantity);
-        // Fewer than it sends is the host's refusal, below.
-        if (!minimum || left < 0 || left >= minimum) continue;
+        const left = leftOf(line);
+        if (!minimum || left >= minimum) continue;
         if (!input.anyway) {
           const place = await get(ctx, PLACE, fromId);
           throw refuse(
@@ -871,6 +892,19 @@ async function end(
       // Still this call's, just before the move: a call that took it over has its own lines.
       const now = await mine();
       if (now?.id !== arrival.id || text(now.values.token) !== token) throw busy();
+      // And its lines are what this call asked for: none written by a call that lost it.
+      const written = await all(ctx, ARRIVAL_LINE, {
+        field: "arrival",
+        op: "eq",
+        value: arrival.id,
+      });
+      const asked = [...wanted].filter(([, quantity]) => quantity > 0);
+      if (
+        written.length !== asked.length ||
+        written.some((l) => wanted.get(idOf(l.values.part) ?? "") !== num(l.values.quantity))
+      ) {
+        throw busy();
+      }
       await ctx.ops.call("record.update", {
         object: ARRIVAL,
         id: arrival.id,

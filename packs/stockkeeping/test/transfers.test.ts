@@ -201,7 +201,7 @@ describe("asking for a transfer", () => {
       to: VAN,
       state: "asked",
       askedBy: JO.userId,
-      asked: `${HOSE}:2`,
+      asked: "c4639b87-bf564869-10",
       requestKey: "request-left",
     });
     const open = () =>
@@ -450,7 +450,7 @@ describe("taking one back, sending and receiving", () => {
       { caller: JO },
     );
     expect(lists.open).toEqual([]);
-    expect(lists.ended.map((t) => t.state)).toEqual(["received"]);
+    expect(lists.ended).toMatchObject([{ state: "received", endedByName: "Jo" }]);
   });
 
   it("leaves an arrival someone is making this minute alone", async () => {
