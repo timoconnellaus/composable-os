@@ -9,13 +9,32 @@
     "quote.create",
     "quote.send",
     "settings.get",
+    "record.list",
+    "record.contacts",
     "x.pipelines.cardsAbout",
     "user.list",
     "contact.offers",
     "person.contact.record"
   ],
-  "files": ["quote.tsx", "pipelines.tsx", "customer.tsx", "LICENSE"],
-  "dependsOn": ["pipelines-offers", "ui-alert", "ui-button", "ui-field", "ui-record"],
+  "files": [
+    "header.tsx",
+    "quote.tsx",
+    "pipelines.tsx",
+    "customer.tsx",
+    "visits.tsx",
+    "photos.tsx",
+    "invoices.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "pipelines-offers",
+    "ui-alert",
+    "ui-button",
+    "ui-field",
+    "ui-photo",
+    "ui-record",
+    "ui-table"
+  ],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-jobs": "*",
