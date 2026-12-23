@@ -19,7 +19,9 @@ test("a view drawn in several states counts its worst, and a shared fault is its
 
 test("rows drawn by the same code count once", () => {
   const row = { ...small, made: "button.h-6<li" };
-  const found = count([{ where: "a", findings: [row, row, row, { ...small, made: "button<div" }] }]);
+  const found = count([
+    { where: "a", findings: [row, row, row, { ...small, made: "button<div" }] },
+  ]);
   assert.deepEqual(found, { a: { "button 24 high": 2 } });
 });
 

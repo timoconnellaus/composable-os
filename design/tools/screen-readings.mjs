@@ -225,7 +225,9 @@ export function readText() {
           (l.bottom > box.top + SLACK && l.top < box.top - SLACK),
       );
       if (through && /hidden|clip/.test(cs.overflowY)) {
-        const over = Math.max(...lines.map((l) => Math.max(l.bottom - box.bottom, box.top - l.top)));
+        const over = Math.max(
+          ...lines.map((l) => Math.max(l.bottom - box.bottom, box.top - l.top)),
+        );
         add(el, words, "cut through", `by ${over.toFixed(1)} px`);
         break;
       }
@@ -244,7 +246,9 @@ export function readText() {
         break;
       }
       if (sideways && /hidden|clip/.test(cs.overflowX)) {
-        const over = Math.max(...lines.map((l) => Math.max(l.right - box.right, box.left - l.left)));
+        const over = Math.max(
+          ...lines.map((l) => Math.max(l.right - box.right, box.left - l.left)),
+        );
         add(el, words, "cut off at the side", `by ${over.toFixed(1)} px`);
         break;
       }
