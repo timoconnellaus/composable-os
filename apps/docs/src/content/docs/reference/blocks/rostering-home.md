@@ -4,7 +4,7 @@ description: "Team home (stage 96 step 4): what the team needs from the office t
 editUrl: false
 ---
 
-Team home (stage 96 step 4): what the team needs from the office today. Tiles for who is working today, the timesheets and the time off waiting, and last week's rostered hours; then the time off to answer, the timesheets to approve and who is away this week. The view is generated from the design (home-view.tsx, design/apps/trade.figcraft#220436); this file holds its data: the host's own reads (x.rostering.me, week, timeWaiting, leavePending, awayList), nothing worked out here that the host decides. Times are the business's (the roster's zone), never the device's.
+Team home (stage 96 step 4): what the team needs from the office today. Tiles for who is working today, the timesheets and the time off waiting, and last week's rostered hours; then the time off to answer, the timesheets to approve and who is away this week. The view (home-view.tsx) draws it; this file holds its data: the host's own reads (x.rostering.me, week, timeWaiting, leavePending, awayList), nothing worked out here that the host decides. Times are the business's (the roster's zone), never the device's.
 
 <img class="cos-screen" src="/screens/rostering-home.png" alt="rostering-home, drawn with dummy data" width="1440" height="1045" loading="lazy" decoding="async" />
 

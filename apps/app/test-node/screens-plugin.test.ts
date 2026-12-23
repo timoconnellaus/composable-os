@@ -168,7 +168,7 @@ describe("the screens registry (ADR 0660)", () => {
   it("names the screens that draw their own page header, so the page draws none (one title)", async () => {
     const screens = await resolveScreens(ROOT);
     const own = screens.filter((s) => s.ownHeader).map((s) => `${s.pack}/${s.key}`);
-    // A screen whose generated view (--page) holds the PageHeader, with its title and actions.
+    // A screen whose own view holds the PageHeader, with its title and actions.
     expect(own).toContain("programs/bank");
     expect(own).toContain("programs/builder");
     expect(own).toContain("bookings/timetable");

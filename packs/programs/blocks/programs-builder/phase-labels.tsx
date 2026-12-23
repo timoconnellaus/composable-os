@@ -1,8 +1,7 @@
-// The gym's phases as labels (stage 93 step 21, decision 47, ADR 1300), drawn as gym.figcraft's
-// Programs page, "Class builder": "Phases, the picker", "Phases, the editor" and "The phase menu",
-// from the parts in "Class builder parts" (PhaseLabel, PhaseOption, ColourSwatch, PhaseEditor).
-// One list for the gym, like labels: a phase tile picks one (PhasePicker), a phase is changed once
-// for every program (PhaseEditor), and a tile's menu changes that run of weeks (PhaseMenu).
+// The gym's phases as labels (stage 93 step 21, decision 47, ADR 1300), as the class builder's
+// mock-ups draw them. One list for the gym, like labels: a phase tile picks one (PhasePicker), a
+// phase is changed once for every program (PhaseEditor), and a tile's menu changes that run of
+// weeks (PhaseMenu).
 //
 // Each opens where it is placed: the caller puts it inside the tile it belongs to (an element that
 // is `relative`), and it opens under the tile's bottom left, as AnchoredMenu does. It holds no

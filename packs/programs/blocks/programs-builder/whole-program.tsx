@@ -1,8 +1,7 @@
-// The whole program and one session across the weeks (stage 93 step 21, decision 57, ADR 1300),
-// drawn as gym.figcraft's Programs page, "Class builder": "The whole program" (with its dark and
-// phone frames) and "One session across the weeks", from the parts in "Class builder parts"
-// (PhaseLabel, WeekLabel, SessionPill, ProgramCell, CellLine, PhaseBand, RepeatCell, WeekRow,
-// SessionNumber, BlockHeader, AcrossCell, LevelBars).
+// The whole program and one session across the weeks (stage 93 step 21, decision 57, ADR 1300), as
+// the class builder's mock-ups draw them, from these parts (PhaseLabel, WeekLabel, SessionPill,
+// ProgramCell, CellLine, PhaseBand, RepeatCell, WeekRow, SessionNumber, BlockHeader, AcrossCell,
+// LevelBars).
 //
 // The page's body: the builder draws its header (the program's name, the whole program's button
 // and its menu) and the body around it (BodyDesktopGap16, BodyPhoneGap12). On a desk it is a grid

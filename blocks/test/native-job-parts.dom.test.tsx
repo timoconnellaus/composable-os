@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-// The native base layer's parts from the design library (stage 95), pressed as a person presses
-// them (happy-dom under Node; React Native drawn by react-native-shim.tsx): rows that tick, count
-// and choose, the segments, the keypad and the number its keys leave, a notice's one press, a
+// The native base layer's parts (stage 95), pressed as a person
+// presses them (happy-dom under Node; React Native drawn by react-native-shim.tsx): rows that tick,
+// count and choose, the segments, the keypad and the number its keys leave, a notice's one press, a
 // session's item and its sets, a run's stop, and the photo and camera of the coach's path.
 import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";

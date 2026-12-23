@@ -1,6 +1,5 @@
-// The sample data of MyResultsView's frames (design/apps/gym.figcraft#191326), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of MyResultsView's mock-ups: each one's rows and data, in the operation's output
+// shape.
 import type { MyResultsViewProps } from "./my-results.tsx";
 
 export const fixture = {

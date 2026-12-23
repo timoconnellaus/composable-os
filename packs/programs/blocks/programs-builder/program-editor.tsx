@@ -1,14 +1,13 @@
 // The program builder (stage 96 step 11, redrawn as the sheet 2026-12-12; a class program's is the
-// class builder, class-builder.tsx, stage 93 step 21): the designed screens
-// over one program's working copy. BuilderView (gym.figcraft, "Session") is the open program, its
-// session drawn by hand in its place and edited where it stands (builder-parts.tsx), for a class
-// or for one person (where that person stands on each exercise is the host's
-// `x.programs.standing`); NewProgram ("New program") starts one; WeeksView ("Weeks")
-// the weeks side by side, a row filled across them; HistoryView (#163233) its versions and the
-// changes not yet published. It holds no rules: what a layout may hold is the host's schema (a
-// refused save comes back as faults, shown on the card they are on and under "to check"), who may
-// publish is the host's (offered from `access.mine`), and assigning makes its dates in the host.
-// Every value comes through the pack's client.
+// class builder, class-builder.tsx, stage 93 step 21): the designed screens over one program's
+// working copy. BuilderView is the open program, its session drawn by hand in its place and edited
+// where it stands (builder-parts.tsx), for a class or for one person (where that person stands on
+// each exercise is the host's `x.programs.standing`); NewProgram ("New program") starts one;
+// WeeksView ("Weeks") the weeks side by side, a row filled across them; HistoryView its versions
+// and the changes not yet published. It holds no rules: what a layout may hold is the host's schema
+// (a refused save comes back as faults, shown on the card they are on and under "to check"), who
+// may publish is the host's (offered from `access.mine`), and assigning makes its dates in the
+// host. Every value comes through the pack's client.
 
 import { formatClock, formatDay, plural, type ScreenLinks } from "@composable-os/client";
 import type { ProgramSetup } from "@composable-os/pack-programs/client";
@@ -271,8 +270,8 @@ export function ProgramEditor({
 
 /**
  * The sheet (stage 96 step 11): the builder a client's and an online program had before stage 101.
- * The app no longer opens it; it is kept while its agreed frames (gym.figcraft, "Session",
- * "Weeks", "History") are still drawn from it.
+ * The app no longer opens it; it is kept while its agreed mock-ups (the session, the weeks, the
+ * history) are still drawn from it.
  */
 export function SheetEditor({
   programs,

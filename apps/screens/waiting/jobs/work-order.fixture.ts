@@ -1,6 +1,5 @@
-// The sample data of WorkOrderView's frames (design/apps/trade.figcraft#29265), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of WorkOrderView's mock-ups: each one's rows and data, in the operation's output
+// shape.
 import type { WorkOrderViewProps } from "./work-order.tsx";
 
 export const fixture = {

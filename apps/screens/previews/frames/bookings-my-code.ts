@@ -1,6 +1,5 @@
-// The sample data of MyCodeView's frames (design/apps/gym.figcraft#82871), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of MyCodeView's mock-ups: each one's rows and data, in the operation's output
+// shape.
 import { createElement } from "react";
 import type { MyCodeViewProps } from "../../../../packs/bookings/blocks/bookings-native-check-in/my-code-view.tsx";
 import { patternUrl } from "./check-in-pattern.ts";

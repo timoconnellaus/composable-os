@@ -85,11 +85,11 @@ opened from the bookmark menu in the chat). Its moments (`JOBS_TEXT_MOMENTS`) an
 (`JOBS_TEXT_STARTERS`, `packs/jobs/client/texts.ts`) are written for every trade: none names a
 plumber or an electrician. A trades product's setup makes each starter with `text.saved.starter`.
 Not built yet: the chat inside the work order, moving a visit and the technician's day (their
-views are generated from the design file and still show the fixed draft), and a technician
+views still show the fixed draft), and a technician
 reading a customer's chat (only admins and members read texts).
 
 Settings (2026-12-11, `docs/design/decisions.md`): each slice has one set-up page made of
-sentences (the Set-up page pattern, `SettingSentence`), drawn in `design/apps/trade.figcraft`
+sentences (the Set-up page pattern, `SettingSentence`), drawn
 at desk and phone widths, light and dark. Jobs settings and Stock settings are drawn and wait for
 their packs (`apps/screens/waiting/`). Team settings is built: Rostering's `rostering-settings`
 block, last in the Team menu, its sentences saved through `extensionSettings.update` and its

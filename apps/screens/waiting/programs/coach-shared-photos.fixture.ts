@@ -1,6 +1,5 @@
-// The sample data of CoachSharedPhotosView's frames (design/apps/gym.figcraft#194146), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of CoachSharedPhotosView's mock-ups: each one's rows and data, in the operation's
+// output shape.
 import picture from "./assets/3925389d7a4e3c4b.png";
 import type { CoachSharedPhotosViewProps } from "./coach-shared-photos.tsx";
 

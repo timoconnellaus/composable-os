@@ -1,6 +1,5 @@
-// The sample data of JobReportEmailView's frames (design/apps/trade.figcraft#56658), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of JobReportEmailView's mock-ups: each one's rows and data, in the operation's
+// output shape.
 import before from "./assets/1f2221347f717451.jpg";
 import after from "./assets/9de77fec4f941009.jpg";
 import type { JobReportEmailViewProps } from "./job-report-email.tsx";
