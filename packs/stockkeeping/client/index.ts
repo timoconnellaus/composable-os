@@ -22,7 +22,7 @@ import {
   type UseQuery,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
-import { isBelow, NO_STOCK, type PlaceStock } from "../minimums.ts";
+import { canGive, isBelow, NO_STOCK, type PlaceStock, spare, willHave } from "../minimums.ts";
 import type {
   count,
   countMine,
@@ -200,6 +200,37 @@ export function movingWords(stock: Pick<PlaceStock, "in" | "out"> = NO_STOCK): s
 /** A part at a place below its minimum: "Van 2: none, minimum 2". */
 export function belowWords(place: string | null, stock: PlaceStock): string {
   return `${place ?? "Place"}: ${countWords(stock.onHand).toLowerCase()}, minimum ${stock.minimum}`;
+}
+
+/** Each place a part is below its minimum at: one row of the list below minimum. */
+export function rowsBelow(list: { parts: StockListPart[]; places: StockList["places"] }) {
+  return list.parts.flatMap((part) =>
+    placesBelow(part, list.places).map((place) => ({ part, place, at: partAt(part, place.id) })),
+  );
+}
+
+/** Every place's number of a part, none included: "Warehouse: 14 · Van 2: none". */
+export function everyPlaceWords(part: StockListPart, places: StockList["places"]): string {
+  return places
+    .map((place) => `${place.name ?? "Place"}: ${countWords(heldAt(part, place.id)).toLowerCase()}`)
+    .join(" · ");
+}
+
+/** What a place can give of a part: "Can spare 6 · minimum 8", or why it can spare none. */
+export function spareWords(at: PlaceStock): string {
+  const can = spare(at);
+  if (can > 0) return at.minimum ? `Can spare ${can} · minimum ${at.minimum}` : `Can spare ${can}`;
+  return canGive(at) < at.minimum
+    ? `Below its minimum of ${at.minimum}`
+    : `At its minimum of ${at.minimum}`;
+}
+
+/** What a place will hold once `more` have come: "Van 2 will have 1, still 1 below its minimum." */
+export function willHaveWords(place: string, at: PlaceStock, more: number): string {
+  const after = willHave(at) + more;
+  return after >= at.minimum
+    ? `${place} will have ${after}.`
+    : `${place} will have ${after}, still ${at.minimum - after} below its minimum.`;
 }
 
 /** What a transfer moves: "2 PVC trap 50 mm" for one part, else "4 parts, 7 items". */

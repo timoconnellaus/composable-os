@@ -13,19 +13,18 @@ import {
   byPlaceWords,
   changedTo,
   changedWords,
-  countWords,
+  everyPlaceWords,
   heldAt,
   movingWords,
   namesOf,
   needs,
   PART_OBJECT,
   partAt,
-  placesBelow,
   refusalReason,
   refusalRule,
   refusalWords,
+  rowsBelow,
   type StockChangeHooks,
-  type StockList,
   type StockListPart,
   type StockScreenHooks,
   type Transfer,
@@ -44,19 +43,6 @@ import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.ts
 import { MoveStockIn } from "./move-in.tsx";
 
 type Stock = StockScreenHooks;
-
-/** Each place a part is below its minimum at: one row of the list below minimum. */
-function rowsBelow(list: Pick<StockList, "parts" | "places">) {
-  return list.parts.flatMap((part) =>
-    placesBelow(part, list.places).map((place) => ({ part, place, at: partAt(part, place.id) })),
-  );
-}
-
-/** Every place's number of a part, none included: "Warehouse: 14 · Van 2: none". */
-const everyPlace = (part: StockListPart, places: StockList["places"]) =>
-  places
-    .map((place) => `${place.name ?? "Place"}: ${countWords(heldAt(part, place.id)).toLowerCase()}`)
-    .join(" · ");
 
 export function Stock({ stockkeeping: stock }: { stockkeeping: Stock }) {
   const [search, setSearch] = useState("");
@@ -157,7 +143,7 @@ export function Stock({ stockkeeping: stock }: { stockkeeping: Stock }) {
                   .filter(Boolean)
                   .join(" · ")}
                 hasLine
-                line={everyPlace(part, data.places)}
+                line={everyPlaceWords(part, data.places)}
                 fact1={totalWords(part)}
                 hasFact2
                 fact2={part.unit ?? ""}
@@ -458,8 +444,8 @@ function PartSheet({
           {reasonError && <FieldError>{reasonError}</FieldError>}
         </Field>
       )}
-      <Field>
-        <FieldLabel>Minimum in {place.name} (optional)</FieldLabel>
+      <Field need="optional">
+        <FieldLabel>Minimum in {place.name}</FieldLabel>
         <Input
           size="touch"
           inputMode="numeric"

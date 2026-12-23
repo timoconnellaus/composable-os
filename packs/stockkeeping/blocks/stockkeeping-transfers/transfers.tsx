@@ -63,12 +63,14 @@ export function Transfers({ stockkeeping: stock }: { stockkeeping: TransfersHook
       hasAttention={shortWords(transfer) !== ""}
       attention={shortWords(transfer)}
       hasLine
-      line={transferItems(transfer)}
-      fact1={
-        ended ? sentWords({ sentByName: transfer.sentByName, sentAt: null }) : progress(transfer)
-      }
-      hasFact2={ended || waitingOn(transfer, staff) !== null}
-      fact2={ended ? endedWords(transfer) : (waitingOn(transfer, staff) ?? "")}
+      // Who and when sit in the line, where there is room for them at any width.
+      line={[
+        transferItems(transfer),
+        ended ? sentWords({ sentByName: transfer.sentByName, sentAt: null }) : progress(transfer),
+      ].join(" · ")}
+      hasFact1={ended || waitingOn(transfer, staff) !== null}
+      fact1={ended ? endedWords(transfer) : (waitingOn(transfer, staff) ?? "")}
+      hasFact2={false}
       hasFact3={false}
       hasAction
       action={

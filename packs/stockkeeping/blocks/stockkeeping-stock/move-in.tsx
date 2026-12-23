@@ -18,9 +18,10 @@ import {
   type StockList,
   type StockListPart,
   spare,
+  spareWords,
   suggestMove,
   type Transfer,
-  willHave,
+  willHaveWords,
 } from "@composable-os/pack-stockkeeping/client";
 import { useId, useRef, useState } from "react";
 import { Alert, AlertTitle } from "../ui-alert/alert.tsx";
@@ -31,16 +32,6 @@ import { Input } from "../ui-input/input.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { OptionCard } from "../ui-option-card/option-card.tsx";
 import { RadioGroup } from "../ui-radio-group/radio-group.tsx";
-
-/** What a place can give of a part: "Can spare 6 · minimum 8", or why it can spare none. */
-function spareWords(stock: ReturnType<typeof partAt>): string {
-  const can = spare(stock);
-  if (can > 0)
-    return stock.minimum ? `Can spare ${can} · minimum ${stock.minimum}` : `Can spare ${can}`;
-  return canGive(stock) < stock.minimum
-    ? `Below its minimum of ${stock.minimum}`
-    : `At its minimum of ${stock.minimum}`;
-}
 
 export function MoveStockIn({
   stock,
@@ -96,7 +87,6 @@ export function MoveStockIn({
   const has = from ? canGive(from.stock) : 0;
   const tooMany = from !== null && number !== null && number > has;
   const breaks = from !== null && number !== null && !tooMany && leavesBelow(from.stock, number);
-  const after = willHave(toStock) + (number ?? 0);
   const anySpare = sources.some((source) => spare(source.stock) > 0);
   const moving = movingWords(toStock);
 
@@ -250,9 +240,7 @@ export function MoveStockIn({
             </div>
             {number !== null && number > 0 && (
               <p className="text-sm text-muted-foreground">
-                {after >= toStock.minimum
-                  ? `${toName} will have ${after}.`
-                  : `${toName} will have ${after}, still ${toStock.minimum - after} below its minimum.`}
+                {willHaveWords(toName, toStock, number)}
               </p>
             )}
             {tooMany && from && (

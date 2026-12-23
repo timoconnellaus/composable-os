@@ -771,43 +771,43 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "d786e19c558f92cb"
+    "fingerprint": "7fa6fae829c40f34"
   },
   "stockkeeping-native-parts": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "8380312a0eb6645c"
+    "fingerprint": "eb6d4338acd2d8f0"
   },
   "stockkeeping-native-stocktakes": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "903b2715ed3e0c9e"
+    "fingerprint": "cec1b10d6fb2df56"
   },
   "stockkeeping-native-use-part": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "132f157544c07791"
+    "fingerprint": "744f6b07733f9456"
   },
   "stockkeeping-stock": {
     "skin": "web",
     "width": 960,
     "height": 671,
-    "fingerprint": "47788ab4da5b3a4a"
+    "fingerprint": "52d9970136f8675e"
   },
   "stockkeeping-stocktakes": {
     "skin": "web",
     "width": 960,
     "height": 383,
-    "fingerprint": "31d021d12aa10ede"
+    "fingerprint": "8b7e1494f772c08b"
   },
   "stockkeeping-transfers": {
     "skin": "web",
     "width": 960,
     "height": 386,
-    "fingerprint": "9885d61fb09a7fcb"
+    "fingerprint": "29d97abc7effe8cc"
   },
   "ticketing-checkout": {
     "skin": "web",
