@@ -152,7 +152,12 @@ app. A class or a session takes the whole phone, with its own button along the f
 publishes its own branded app; the exercise video and the buzz after a rest or a timed set are
 that app's to give. What a member must agree to before a class is asked for on the way from
 "Book class", one document at a time, and the last button books; it is also in Account. A member
-under 18 is told a parent or guardian agrees for them.
+under 18 presses **Ask a parent**: the host emails each parent or guardian linked to them, the class's
+page says who it waits for, and the member books it themselves once told. After two hours it can ask
+again. With nobody linked it asks the gym to link one. The parent agrees in Account, Agreements, in
+words that name the child ("Does Mia have an injury that is still healing?"), which the gym writes
+beside each health question; only that parent and staff who read health forms see the answers (ADR
+1890).
 
 `absorbs`: Bookings' suggested place is the Timetable.
 

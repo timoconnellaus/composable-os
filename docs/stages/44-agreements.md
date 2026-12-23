@@ -77,7 +77,9 @@ place before members pay or train on the new system (decision 13).
 
 Follow-ups merged after the steps: a child's paper form copy goes to the guardian staff pick (PR
 #301, migration 0857, ADR 0648); an agreement step in the Ticketing and Courses checkouts (PR #356,
-issue #292); staff-given enrolments and hand-made tickets are asked (PR #357, issue #281).
+issue #292); staff-given enrolments and hand-made tickets are asked (PR #357, issue #281); a child
+asks a parent or guardian to agree, and words for a parent that name the child (migration 2060, ADR
+1890).
 
 **This is not legal advice, and the platform ships no legal wording.** A business writes its own
 documents, with its own advice. This stage records what a person agreed to, how and when, and stops
