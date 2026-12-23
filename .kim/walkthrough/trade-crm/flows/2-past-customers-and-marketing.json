@@ -1,7 +1,7 @@
 [
   {
     "name": "A customer says yes to marketing",
-    "description": "Hannah Reid books on the website and ticks the box for service reminders and offers; the job it makes shows her yes, where and when she gave it, and the words she saw.",
+    "description": "Hannah Reid books on the website and answers Yes to service reminders and offers; the job it makes shows her yes, where and when she gave it, and the words she saw.",
     "steps": [
       {
         "wait": 2000
@@ -36,7 +36,7 @@
         "pause": 1200
       },
       {
-        "click": "css:[data-name='marketing box'] button",
+        "click": "css:[data-name='marketing yes']",
         "pause": 2500
       },
       {
