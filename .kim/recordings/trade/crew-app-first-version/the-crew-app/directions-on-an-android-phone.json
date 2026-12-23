@@ -1,6 +1,6 @@
 {
   "name": "Directions on an Android phone",
-  "description": "On Android nothing is asked: the map button opens the phone's own maps app.",
+  "description": "On Android nothing is asked: Start driving opens the phone's own maps app, and the map button opens it again.",
   "before": [
     {
       "type": "sam@example.com",
@@ -27,11 +27,15 @@
     },
     {
       "click": "Start driving",
+      "pause": 2800
+    },
+    {
+      "click": "css:[data-name='back to the app']",
       "pause": 1500
     },
     {
       "click": "css:[data-name='open directions in maps']",
-      "pause": 2800
+      "pause": 2200
     },
     {
       "click": "css:[data-name='back to the app']",
@@ -39,15 +43,15 @@
     }
   ],
   "video": {
-    "seconds": 13.5,
+    "seconds": 16.4,
     "w": 554,
     "h": 1080,
-    "recordedAt": "2026-12-23T04:54:39.004Z",
-    "flow": "153646903d50662c2d5dc1a47b4f8164c7f1d7fcdecef21958f5adf4bdfaeae0",
+    "recordedAt": "2026-12-23T07:35:28.945Z",
+    "flow": "e1b9cb353c6fc4d0c13d5aca64c573c659a2a14aed355e7f45cd307cc4c600ee",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/crew-app-first-version/the-crew-app.html": "fa07fec37817261d78725198b90ca444929596c820c3826ab3e5d80af7b049d5"
+      "mockups/trade/crew-app-first-version/the-crew-app.html": "2742c2c93f18fc1feb1f032da2af119573370f10097e2a319cde5398c0776f64"
     }
   }
 }
