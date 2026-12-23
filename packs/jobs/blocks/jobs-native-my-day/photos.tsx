@@ -6,7 +6,8 @@
 // the list is read-only.
 //
 // The crew's role reads when a photo was taken and by whom, never the picture (ADR 0834, amended 2026-12-23): a tile
-// shows the picture only for one taken on this phone while the visit is open.
+// shows the picture only for one taken on this phone while the day is open. A picture that did
+// not send waits on the day's own memory (`kept`), so it is still owed after the visit is left.
 import { formatClock, isRefusal } from "@composable-os/client";
 import type { JobsHooks } from "@composable-os/pack-jobs/client";
 import { Image as Picture } from "lucide-react-native";
@@ -51,21 +52,49 @@ interface Sending {
   photo: PickedPhoto;
   /** The host's id for the picture once it has it. */
   fileId?: string;
+  /** When the phone got it. */
+  at: string;
   /** Not on the visit yet, and nothing in flight. */
   waiting: boolean;
+  /** A call for it is in flight: a second press sends nothing. */
+  running?: boolean;
+  /** The host had lost a picture sent earlier, and it was sent once more. */
+  resent?: boolean;
 }
 
-/** What outlives this screen while the visit is open: pictures on their way, and the ones sent. */
+/** What outlives this screen while the day is open: pictures on their way, and the ones sent. */
 interface Kept {
   sending: Sending[];
   /** Photo id to the picture on this phone. */
   shown: Record<string, string>;
+  /** What the host last turned down, said until the next press. */
+  failed: string | null;
+  /** The screens drawing this now. */
+  watching: Set<() => void>;
 }
 
 const keptIn = (holder: { current: unknown }): Kept => {
-  if (!holder.current) holder.current = { sending: [], shown: {} } satisfies Kept;
+  if (!holder.current) {
+    holder.current = { sending: [], shown: {}, failed: null, watching: new Set() } satisfies Kept;
+  }
   return holder.current as Kept;
 };
+const told = (kept: Kept) => {
+  for (const draw of kept.watching) draw();
+};
+/** Draws again whenever what is kept changes, whichever screen changed it. */
+function useKept(holder: { current: unknown }): Kept {
+  const kept = keptIn(holder);
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const draw = () => redraw((n) => n + 1);
+    kept.watching.add(draw);
+    return () => {
+      kept.watching.delete(draw);
+    };
+  }, [kept]);
+  return kept;
+}
 
 const newKey = () => {
   // Read off globalThis: a phone's types have no `crypto` of their own.
@@ -84,6 +113,9 @@ const turnedDown = (error: unknown) => {
   );
 };
 const said = (error: unknown) => (error instanceof Error && error.message ? error.message : "");
+/** The host no longer has a picture sent earlier (it keeps one a day): the tool's invalid input. */
+const pictureGone = (error: unknown) =>
+  (error as { details?: { code?: unknown } } | null)?.details?.code === "invalid_input";
 const count = (n: number) => (n === 1 ? "1 photo" : `${n} photos`);
 
 /** The visit's "Photos" row, with how many are on this visit. */
@@ -91,19 +123,24 @@ export function PhotosRow({
   photos,
   jobId,
   visitId,
+  kept: holder,
   onPress,
 }: {
   photos: PhotosOnAVisit;
   jobId: string;
   visitId: string;
+  kept: { current: unknown };
   onPress: () => void;
 }) {
   const job = photos.jobs.useMyJob(jobId);
+  const kept = useKept(holder);
   const here = (job.data?.photos ?? []).filter((p) => p.visitId === visitId);
+  const owed = kept.sending.length;
+  const on = job.data ? `${here.length}${job.data.morePhotos ? "+" : ""}` : "";
   return (
     <PickRow
       label="Photos"
-      value={job.data ? `${here.length}${job.data.morePhotos ? "+" : ""}` : ""}
+      value={owed > 0 ? `${on ? `${on} · ` : ""}${owed} not sent` : on}
       onPress={onPress}
     />
   );
@@ -124,15 +161,15 @@ export function PhotosScreen({
   /** The job, in words, under the title. */
   about?: string | undefined;
   zone: string;
-  /** The visit screen's, so a picture on its way is still here when this screen is opened again. */
+  /** The day's, for this visit: a picture on its way is still owed when this screen is left. */
   kept: { current: unknown };
   onBack: () => void;
 }) {
   const job = photos.jobs.useMyJob(jobId);
   const add = photos.jobs.useAddPhoto();
-  const kept = keptIn(holder);
-  // The list lives on the visit's ref; this draws it again when it changes.
-  const [, redraw] = useState(0);
+  // The list lives on the day's memory: every screen showing it draws again when it changes.
+  const kept = useKept(holder);
+  const changed = () => told(kept);
   const live = useRef(true);
   useEffect(() => {
     live.current = true;
@@ -140,52 +177,79 @@ export function PhotosScreen({
       live.current = false;
     };
   }, []);
-  const changed = () => {
-    if (live.current) redraw((n) => n + 1);
-  };
   const [opening, setOpening] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
+  // One camera at a time: a second tap before the screen draws again opens nothing.
+  const picking = useRef(false);
   const { take, choose, upload } = photos;
+  const fail = (words: string | null) => {
+    kept.failed = words;
+    changed();
+  };
 
   const send = async (item: Sending) => {
-    if (!upload) return;
+    if (!upload || item.running) return;
+    item.running = true;
     item.waiting = false;
     changed();
     try {
-      // A picture the host already has is not sent again: only the visit is asked again.
-      item.fileId ??= await upload(item.photo);
-      const made = await add.mutateAsync({ visitId, fileId: item.fileId, requestId: item.key });
-      kept.shown[made.photoId] = item.photo.uri;
+      for (;;) {
+        // A picture the host already has is not sent again: only the visit is asked again.
+        item.fileId ??= await upload(item.photo);
+        try {
+          const made = await add.mutateAsync({
+            visitId,
+            fileId: item.fileId,
+            takenAt: item.at,
+            requestId: item.key,
+          });
+          kept.shown[made.photoId] = item.photo.uri;
+          break;
+        } catch (error) {
+          // Sent long ago and the host has cleared it: the phone still has it, so once more.
+          if (!pictureGone(error) || item.resent) throw error;
+          item.resent = true;
+          delete item.fileId;
+        }
+      }
       kept.sending = kept.sending.filter((s) => s.key !== item.key);
       void job.refetch?.();
     } catch (error) {
       if (turnedDown(error)) {
         // Judged and refused: sending the same again would be refused again.
         kept.sending = kept.sending.filter((s) => s.key !== item.key);
-        if (live.current) setFailed(`A photo was not added. ${said(error)}`.trim());
+        kept.failed = "A photo could not be added to this visit.";
       } else {
         item.waiting = true;
       }
     }
+    item.running = false;
     changed();
+  };
+  /** One after another: a phone on a weak signal sends one picture at a time. */
+  const sendAll = async (items: readonly Sending[]) => {
+    // All of them are on their way from this press, so a second press finds none waiting.
+    for (const item of items) item.waiting = false;
+    changed();
+    for (const item of items) await send(item);
   };
 
   const pick = async (from: () => Promise<readonly PickedPhoto[]>, refusal: string) => {
-    if (opening) return;
-    setFailed(null);
+    if (picking.current) return;
+    picking.current = true;
+    fail(null);
     setOpening(true);
     let picked: readonly PickedPhoto[] = [];
     try {
       picked = await from();
-    } catch (error) {
-      setFailed(said(error) || refusal);
+    } catch {
+      fail(refusal);
     }
+    picking.current = false;
     if (live.current) setOpening(false);
-    const items = picked.map((photo) => ({ key: newKey(), photo, waiting: false }));
+    const at = new Date().toISOString();
+    const items = picked.map((photo) => ({ key: newKey(), photo, at, waiting: false }));
     kept.sending = [...kept.sending, ...items];
-    changed();
-    // One after another: a phone on a weak signal sends one picture at a time.
-    for (const item of items) await send(item);
+    await sendAll(items);
   };
 
   const here = (job.data?.photos ?? []).filter((p) => p.visitId === visitId);
@@ -202,7 +266,7 @@ export function PhotosScreen({
       {job.error && !job.data ? (
         <Text tone="danger">{said(job.error) || "We could not load the photos."}</Text>
       ) : null}
-      {job.data && here.length === 0 && kept.sending.length === 0 ? (
+      {job.data && !job.data.morePhotos && here.length === 0 && kept.sending.length === 0 ? (
         <EmptyState title="No photos on this visit yet" />
       ) : null}
       {job.data?.morePhotos ? <Text tone="muted">Showing the newest 50 on this job</Text> : null}
@@ -246,14 +310,12 @@ export function PhotosScreen({
           message={`${count(waiting.length)} not sent yet`}
           action="Try again"
           onAction={() => {
-            setFailed(null);
-            void (async () => {
-              for (const item of waiting) await send(item);
-            })();
+            fail(null);
+            void sendAll(waiting);
           }}
         />
       ) : null}
-      {failed ? <Text accessibilityRole="alert">{failed}</Text> : null}
+      {kept.failed ? <Text accessibilityRole="alert">{kept.failed}</Text> : null}
       {take && upload ? (
         <Button
           label="Take a photo"

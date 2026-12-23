@@ -30,6 +30,15 @@ let host: TestHost;
 let el: HTMLElement;
 let root: Root;
 
+// The test host runs one tool at a time (it keeps who is calling in one place), so calls that a
+// screen makes at once are queued here, as separate requests would be on a real host.
+let line: Promise<unknown> = Promise.resolve();
+function runTool<T>(name: string, input: unknown): Promise<T> {
+  const run = line.then(() => host.runTool<T>(name, input as never, { caller: SAM }));
+  line = run.catch(() => undefined);
+  return run;
+}
+
 function useTool<T>(name: string, input: unknown) {
   const [state, setState] = useState<{ data?: T; error: unknown; isPending: boolean }>({
     error: null,
@@ -38,7 +47,7 @@ function useTool<T>(name: string, input: unknown) {
   const key = JSON.stringify(input);
   const refetch = useCallback(async () => {
     try {
-      const data = await host.runTool<T>(name, JSON.parse(key), { caller: SAM });
+      const data = await runTool<T>(name, JSON.parse(key));
       setState({ data, error: null, isPending: false });
     } catch (error) {
       setState({ error, isPending: false });
@@ -59,7 +68,7 @@ const useAct = (name: string) => ({
       signal.unsent -= 1;
       throw offline();
     }
-    const out = await host.runTool(name, input as never, { caller: SAM });
+    const out = await runTool(name, input);
     if (signal.lost > 0) {
       signal.lost -= 1;
       throw offline();
@@ -345,8 +354,12 @@ describe("photos on a visit", () => {
     await press("Take a photo");
     expect(photos()).toEqual([]);
     expect(el.textContent).toContain("1 photo not sent yet");
-    // Still owed after leaving the screen and coming back.
+    // Still owed after leaving the screen, and the visit, and coming back: the row says so.
     await press("Visit");
+    expect(el.textContent).toContain("0 · 1 not sent");
+    await press("My day");
+    await press("88 Placeholder Parade");
+    expect(el.textContent).toContain("0 · 1 not sent");
     await press("Photos");
     expect(el.textContent).toContain("1 photo not sent yet");
     // The picture reaches the host, and the answer about the visit is lost.
@@ -361,6 +374,23 @@ describe("photos on a visit", () => {
     expect(el.textContent).not.toContain("not sent yet");
   });
 
+  it("two presses of Try again send each waiting photo once", async () => {
+    await open({ jobs: photosHooks, ...camera });
+    signal.unsent = 2;
+    await press("Choose from your photos");
+    expect(el.textContent).toContain("2 photos not sent yet");
+    const again = [...el.querySelectorAll<HTMLElement>("rn-pressable")].filter((node) =>
+      (node.textContent ?? "").includes("Try again"),
+    );
+    await act(async () => {
+      again.at(-1)?.click();
+      again.at(-1)?.click();
+    });
+    await settle();
+    expect(photos()).toHaveLength(2);
+    expect(sent).toEqual(["photo-1.jpg", "photo-2.jpg"]);
+  });
+
   it("says when the host turns a photo down, and does not keep asking", async () => {
     await open({
       // A tool's refusal reaches the phone as the host hands it on: inside its own error.
@@ -368,7 +398,7 @@ describe("photos on a visit", () => {
         ...photosHooks,
         useAddPhoto: () => ({
           mutateAsync: (input: unknown) =>
-            host.runTool("addPhoto", input as never, { caller: SAM }).catch((error) => {
+            runTool("addPhoto", input).catch((error) => {
               throw Object.assign(new Error(error.message), {
                 code: "extension_error",
                 details: { code: error.code },
@@ -382,7 +412,7 @@ describe("photos on a visit", () => {
     });
     await press("Take a photo");
     expect(photos()).toEqual([]);
-    expect(el.textContent).toContain("A photo was not added.");
+    expect(el.textContent).toContain("A photo could not be added to this visit.");
     expect(el.textContent).not.toContain("not sent yet");
   });
 
