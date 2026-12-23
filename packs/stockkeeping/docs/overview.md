@@ -69,7 +69,7 @@ It requires no other pack, and nothing in it knows a trade. Its id is `stockkeep
   answer only for a place the caller holds. A holder neither starts nor finishes a stocktake.
   With `stockkeeping:use` a holder takes a part off their place as they use it (`useMine`) and
   puts back one taken by mistake within ten minutes (`putBackMine`); the host moves the stock as
-  the use is made, and refuses more than the place has (ADR 1800). Admins and members hold that
+  the use is made, and refuses more than the place has (ADR 1810). Admins and members hold that
   permission, and an admin ticks it for an account with another pack's role, such as a tradie.
   Nothing is open to a customer or the public.
 
