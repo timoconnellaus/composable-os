@@ -1,0 +1,59 @@
+{
+  "name": "Start and finish a visit",
+  "description": "Opens the first visit, starts driving, starts the visit, then finishes it with a line on what was done.",
+  "before": [
+    {
+      "type": "sam@example.com",
+      "into": "Email"
+    },
+    {
+      "click": "Email me a code"
+    },
+    {
+      "type": "482913",
+      "into": "Code"
+    },
+    {
+      "click": "css:[data-name='sign in button']"
+    }
+  ],
+  "steps": [
+    {
+      "click": "css:[data-name='visit 1']",
+      "pause": 2200
+    },
+    {
+      "click": "Start driving",
+      "pause": 1500
+    },
+    {
+      "click": "Start visit",
+      "pause": 1500
+    },
+    {
+      "click": "Finish visit",
+      "pause": 1000
+    },
+    {
+      "type": "Fitted two double power points and tested both.",
+      "into": "What was done (optional)",
+      "pause": 1000
+    },
+    {
+      "click": "css:.sheet [data-name='finish visit button']",
+      "pause": 2500
+    }
+  ],
+  "video": {
+    "seconds": 19.5,
+    "w": 554,
+    "h": 1080,
+    "recordedAt": "2026-12-23T03:13:55.179Z",
+    "flow": "b607af594aa708673a6310cd35c29248f8be0139bb291aa6d7a7d6dc7c58ff6b",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/crew-app-first-version/the-crew-app.html": "14ed1c0d7049ee89acb3c36839a9f932003135aa2364d94c9d6c758c02b3fad9"
+    }
+  }
+}

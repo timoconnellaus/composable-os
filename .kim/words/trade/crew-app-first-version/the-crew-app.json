@@ -1,0 +1,15 @@
+{
+  "checks": [
+    {
+      "hash": "556277c4dd959a5b1eb9d6fa1bbc3767949fc5ed9df7c0d2f536a914587f0385",
+      "at": "2026-12-23T03:10:43.087Z",
+      "note": "Checked every state against ux-writing and the Jobs and Stock words already in the app. Changed: parts are used 'on this job' (as the built screens say), the line under My day after a move now reads 'moved to Wed 4 Mar, 9:00 am', and 'Send another code' now answers with 'We sent another code'."
+    },
+    {
+      "hash": "14ed1c0d7049ee89acb3c36839a9f932003135aa2364d94c9d6c758c02b3fad9",
+      "at": "2026-12-23T03:12:35.591Z",
+      "note": "The notice moved from the top of the screen to above the buttons so it no longer covers Back; no words changed.",
+      "unchanged": true
+    }
+  ]
+}
