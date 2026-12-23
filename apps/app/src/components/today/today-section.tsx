@@ -1,6 +1,6 @@
 // One section of Today: its heading, how much is left in it, a way to the full page, its content.
-// The part is packages/ui's (TodaySection, from the design library); this names it for the page:
-// the section's id, its heading's (which a tile jumps to and focuses), and its count's test id.
+// The part is packages/ui's (TodaySection); this names it for the page: the section's id, its
+// heading's (which a tile jumps to and focuses), and its count's test id.
 import { TodaySection as TodaySectionPart } from "@composable-os/ui/components/today";
 import type { ReactNode } from "react";
 

@@ -1,6 +1,5 @@
-// The sample data of MemberProfilesView's frames (design/apps/gym.figcraft#170682), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of MemberProfilesView's mock-ups: each one's rows and data, in the operation's
+// output shape.
 import type { MemberProfilesViewProps } from "./member-profiles.tsx";
 
 export const fixture = {

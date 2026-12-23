@@ -1,6 +1,4 @@
 // A small trend: one line over a floor, its latest point marked (a member's progress, at a glance).
-// Written by hand from the gym file's drawing (design/apps/gym.figcraft, "TrendLine"): a drawing has
-// no layout for the generator to read.
 
 import { useState } from "react";
 import { type LayoutChangeEvent, StyleSheet, View } from "react-native";

@@ -1,6 +1,5 @@
-// The sample data of ClientSessionView's frames (design/apps/gym.figcraft#108210), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of ClientSessionView's mock-ups: each one's rows and data, in the operation's
+// output shape.
 import type { ClientSessionViewProps } from "../../../../packs/programs/blocks/programs-coach-client/client-session-view.tsx";
 
 export const fixture = {

@@ -4,12 +4,6 @@
     "lib": ["ES2023"],
     "types": ["react-native"]
   },
-  "include": [
-    "src/fake.ts",
-    "src/assets.d.ts",
-    "previews/native-*.tsx",
-    "previews/*-native-*.tsx",
-    "gen-proof/native-*.tsx"
-  ],
+  "include": ["src/fake.ts", "src/assets.d.ts", "previews/native-*.tsx", "previews/*-native-*.tsx"],
   "exclude": []
 }

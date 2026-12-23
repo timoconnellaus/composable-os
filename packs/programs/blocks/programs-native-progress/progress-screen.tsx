@@ -1,9 +1,8 @@
 // A person's progress, for the mobile app (stage 41; its look stage 96 step 10): sessions done of
 // those planned, this week's, and per exercise the best the host worked out; pressing an exercise
-// shows its trend and each day's heaviest set. The views are generated from the design
-// (design/apps/gym.figcraft#106465, #106466); this file holds their data: the host's reads
-// (x.programs.progress, x.programs.history, the person's sessions this week), nothing worked out
-// here that the host decides.
+// shows its trend and each day's heaviest set. The views draw it; this file holds their data: the
+// host's reads (x.programs.progress, x.programs.history, the person's sessions this week), nothing
+// worked out here that the host decides.
 import { addDays, formatDay, plural, weekOf } from "@composable-os/client";
 import {
   type HistoryOut,

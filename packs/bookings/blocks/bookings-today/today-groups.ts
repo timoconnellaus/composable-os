@@ -1,6 +1,6 @@
 // Today's classes for the front desk (stage 96 step 7), from the day view the host gives
-// (x.bookings.day): the rows the generated view (today-classes.tsx) draws. Display only: which
-// classes the day lists, and who may read it, are the host's.
+// (x.bookings.day): the rows the view (today-classes.tsx) draws. Display only: which classes the
+// day lists, and who may read it, are the host's.
 import { formatClock } from "@composable-os/client";
 import type { DayView } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";

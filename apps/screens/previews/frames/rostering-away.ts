@@ -1,6 +1,5 @@
-// The sample data of TimeOffView's frames (design/apps/trade.figcraft#242757), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of TimeOffView's mock-ups: each one's rows and data, in the operation's output
+// shape.
 import type { TimeOffViewProps } from "../../../../packs/rostering/blocks/rostering-away/away-view.tsx";
 
 export const fixture = {

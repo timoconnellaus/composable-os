@@ -1,5 +1,4 @@
-// The list of a customer's jobs, as agreed (design/apps/trade.figcraft#217821 and #218361); owned by hand
-// since 2026-12-24 (ADR 1770): a job with no name to show leaves the name and its dot out.
+// The list of a customer's jobs. A job with no name to show leaves the name and its dot out.
 import { t } from "@composable-os/pack-jobs/messages";
 import { PlusIcon } from "lucide-react";
 import type { ComponentProps } from "react";

@@ -1,5 +1,5 @@
 // The memberships queue (stage 96 step 9): the host's subscriptions that need someone, grouped as
-// the generated view draws them, each row named by the person who holds it.
+// the view draws them, each row named by the person who holds it.
 import { describe, expect, it } from "vitest";
 import {
   groupOf,

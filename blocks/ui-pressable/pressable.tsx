@@ -12,11 +12,10 @@ import type {
 } from "react";
 
 /**
- * What a part's hand-written export gives a layer of its generated look (design/tools/gen.mjs
- * --press): the press and what says it to a screen reader. With `href` the layer is a link, drawn
- * with the caller's `link` component (the app's router link; an anchor without); with `onClick`
- * and no `href` it is a button; with neither, it is the plain layer and takes only what
- * describes it (`aria-current`, `role`).
+ * What a part gives a layer of its look that may be pressed: the press and what says it to a screen
+ * reader. With `href` the layer is a link, drawn with the caller's `link` component (the app's
+ * router link; an anchor without); with `onClick` and no `href` it is a button; with neither, it is
+ * the plain layer and takes only what describes it (`aria-current`, `role`).
  */
 export interface PressProps extends AriaAttributes {
   /** Where the layer goes: it is a link then. */
@@ -43,9 +42,9 @@ export interface PressProps extends AriaAttributes {
 }
 
 /**
- * A layer of a generated part that may be pressed: a button when its part is given a press, with
- * the focus ring every pressed thing shows; otherwise the plain layer, so a part that is only read
- * holds no button.
+ * A layer of a part that may be pressed: a button when its part is given a press, with the focus
+ * ring every pressed thing shows; otherwise the plain layer, so a part that is only read holds no
+ * button.
  */
 export function Pressable({
   press,
