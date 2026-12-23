@@ -66,6 +66,7 @@ import {
   importJob,
   importVisit,
   JOB,
+  jobPhotos,
   jobPrice,
   jobQuote,
   jobSummary,
@@ -1804,6 +1805,7 @@ export default defineExtension({
     enquire,
     importJob,
     importVisit,
+    jobPhotos,
     jobSummary,
     recordAcceptance,
     bookVisit,
@@ -1939,14 +1941,15 @@ export default defineExtension({
       record: { object: "jobs.job", as: "jobId", tab: "overview", order: -10 },
       opens: ["jobSummary"],
     },
-    // The photos the crew took, on a tab of their own.
+    // The photos the crew took, on a tab of their own: under each visit's day and who took them,
+    // a photo opened with Download and the next and previous one.
     photos: {
       label: "Photos",
       block: "jobs-job",
       export: "JobPhotos",
       width: "standard",
       record: { object: "jobs.job", as: "jobId", tab: "photos" },
-      opens: ["jobSummary"],
+      opens: ["jobPhotos"],
     },
     // The invoices core keeps about the job: its quote's deposit and the rest of what is owed.
     invoices: {

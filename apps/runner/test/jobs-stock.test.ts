@@ -350,6 +350,29 @@ describe("a tradie with a van, a job and a stocktake", () => {
         sent: true,
       }),
     ]);
+    // The office is given the job's photos with each picture's file and its visit's times; the
+    // tradie's role is not (it never reads a picture back).
+    const listed = await run<{
+      photos: {
+        id: string;
+        picture: string | null;
+        sent: boolean;
+        takenByName: string | null;
+        visit: { id: string; starts: string | null } | null;
+      }[];
+      more: boolean;
+    }>("x.jobs.jobPhotos", { jobId: job.jobId }, office);
+    expect(listed.more).toBe(false);
+    expect(listed.photos).toEqual([
+      expect.objectContaining({
+        id: photo.photoId,
+        picture: fileId,
+        sent: true,
+        takenByName: tradie.name,
+        visit: expect.objectContaining({ id: visitId, starts: expect.any(String) }),
+      }),
+    ]);
+    expect(await refused(run("x.jobs.jobPhotos", { jobId: job.jobId }, tradie))).toBe("forbidden");
     // The office reads the picture with the job; the tradie's role does not read it back.
     expect(
       (await invokeByName("file.serve", { id: fileId }, staff(office, { media } as never))) as {
@@ -417,5 +440,11 @@ describe("a tradie with a van, a job and a stocktake", () => {
     await run("x.jobs.removePhoto", { photoId: photo.photoId }, tradie);
     await run("x.jobs.removePhoto", { photoId: photo.photoId }, tradie);
     expect((await photos()).map((p) => p.id)).toEqual([officePhoto.photoId]);
+    // One taken off a visit is not among the job's photos in the office either.
+    expect(
+      (
+        await run<{ photos: { id: string }[] }>("x.jobs.jobPhotos", { jobId: job.jobId }, office)
+      ).photos.map((p) => p.id),
+    ).toEqual([officePhoto.photoId]);
   });
 });
