@@ -54,6 +54,9 @@ import {
   columnDdl,
   hasColumn,
   jsonIds,
+  numberingDdl,
+  numberingDefault,
+  numberingOwner,
   objectTableColumns,
   postgresColumnType,
   raw,
@@ -240,6 +243,7 @@ export function planFromState(
       ...(object.replacedBy ? { replacedBy: object.replacedBy } : {}),
       ...(object.titleDefault ? { titleDefault: object.titleDefault } : {}),
       ...(object.byHand ? { byHand: object.byHand } : {}),
+      ...(object.brief ? { brief: object.brief } : {}),
       ...(object.calendar ? { calendar: object.calendar } : {}),
       ...(object.archetype ? { archetype: object.archetype } : {}),
       ...(object.parties ? { parties: { roles: object.parties.roles } } : {}),
@@ -309,11 +313,17 @@ export function planFromState(
       continue;
     }
     const table = objectTable(ext, local);
-    const columns = Object.entries(object.fields)
-      .filter(([, field]) => hasColumn(field))
-      .map(([field, spec]) => columnDdl(columnName(field), spec) + stateDefault(object, field));
+    const held = Object.entries(object.fields).filter(([, field]) => hasColumn(field));
+    const columns = held.map(
+      ([field, spec]) =>
+        columnDdl(columnName(field), spec) +
+        stateDefault(object, field) +
+        numberingDefault(table, columnName(field), spec),
+    );
+    tableDdl.push(...held.flatMap(([field, spec]) => numberingDdl(table, columnName(field), spec)));
     tableDdl.push(
       `CREATE TABLE ${table} (${objectTableColumns()}${columns.length ? `, ${columns.join(", ")}` : ""})`,
+      ...held.flatMap(([field, spec]) => numberingOwner(table, columnName(field), spec)),
     );
     knownTables.add(table);
     next.objects.push({
@@ -520,6 +530,15 @@ export function planFromState(
             suggestion: "Add a new relation field instead",
           });
           continue;
+        } else if (JSON.stringify(existing.definition.numbered) !== JSON.stringify(spec.numbered)) {
+          // The column fills itself from a sequence made with it (ADR 1870).
+          issues.push({
+            code: "lossy_type_change",
+            path: `${path}.numbered`,
+            message: `The numbering of ${target}.${name} is set when the field is added`,
+            suggestion: "Add a new numbered field instead",
+          });
+          continue;
         } else if (!sameDefinition(existing.definition, storedDefinition(spec))) {
           changes.push({ kind: "update_field", object: target, field: name });
         }
@@ -545,7 +564,9 @@ export function planFromState(
         }
         const declaring = own ? manifest.objects[target.slice(ext.length + 1)] : undefined;
         tableDdl.push(
-          `ALTER TABLE ${table} ADD COLUMN ${columnDdl(column, spec)}${stateDefault(declaring, local)}`,
+          ...numberingDdl(table, column, spec),
+          `ALTER TABLE ${table} ADD COLUMN ${columnDdl(column, spec)}${stateDefault(declaring, local)}${numberingDefault(table, column, spec)}`,
+          ...numberingOwner(table, column, spec),
         );
         // A time zone added to records that already exist is the deployment's zone, as a new
         // record's is (ADR 0460): no record is left without one, so a required zone never makes

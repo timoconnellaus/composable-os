@@ -55,6 +55,46 @@ export function stateDefault(object: ObjectManifest | undefined, field: string):
   return states?.field === field ? ` DEFAULT '${states.initial.replace(/'/g, "''")}'` : "";
 }
 
+/**
+ * The sequence a numbered field's column takes its numbers from (ADR 1870). Within Postgres's 63
+ * characters, so its name is never cut.
+ */
+export function sequenceName(table: string, column: string): string {
+  const name = `${table}_${column}_seq`;
+  if (name.length <= 63) return ident(name);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < name.length; i += 1) {
+    hash = Math.imul(hash ^ name.charCodeAt(i), 0x01000193) >>> 0;
+  }
+  return ident(`${name.slice(0, 50)}_${hash.toString(16).padStart(8, "0")}_seq`);
+}
+
+/** The first number of a numbered field that names none. */
+const FIRST_NUMBER = 1001;
+
+/** `CREATE SEQUENCE …` for each numbered field of a table, before the column that uses it. */
+export function numberingDdl(table: string, column: string, spec: FieldManifest): string[] {
+  if (!spec.numbered) return [];
+  const from = Math.trunc(spec.numbered.from ?? FIRST_NUMBER);
+  return [`CREATE SEQUENCE ${sequenceName(table, column)} START WITH ${from}`];
+}
+
+/** The sequence goes with its column: dropped with it, or with the table. */
+export function numberingOwner(table: string, column: string, spec: FieldManifest): string[] {
+  if (!spec.numbered) return [];
+  return [`ALTER SEQUENCE ${sequenceName(table, column)} OWNED BY ${table}.${ident(column)}`];
+}
+
+/**
+ * A numbered field's column fills itself (ADR 1870), so a record made by any path has its number,
+ * and adding the column numbers the records already there.
+ */
+export function numberingDefault(table: string, column: string, spec: FieldManifest): string {
+  if (!spec.numbered) return "";
+  const prefix = sqlString(spec.numbered.prefix ?? "");
+  return ` DEFAULT (${prefix} || nextval('${sequenceName(table, column)}'))`;
+}
+
 /** The definition stored for a field (without volatile keys). */
 export function storedDefinition(field: FieldManifest): FieldManifest {
   const { renamedFrom: _renamed, ...rest } = field;

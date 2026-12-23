@@ -533,3 +533,58 @@ describe("reconciler: titleDefault fills untitled records (ADR 0246, amended 202
     expect(await titleOf(fromCourse)).toBe("Front row");
   });
 });
+
+describe("reconciler: a field the host numbers (ADR 1870)", () => {
+  const numbered = (numbering?: { prefix?: string; from?: number }) => ({
+    ...projectObject,
+    fields: {
+      ...projectObject.fields,
+      ...(numbering
+        ? {
+            number: {
+              type: "text" as const,
+              label: "Number",
+              readOnly: true,
+              numbered: numbering,
+            },
+          }
+        : {}),
+    },
+  });
+  const make = (id: string, values: Record<string, unknown>) =>
+    invoke("record.create", { object: `${id}.project`, values }, context(admin));
+
+  it("gives each new record the next number, and refuses one that is given", async () => {
+    const id = extId("num");
+    await reconcile(manifest(id, { objects: { project: numbered({ prefix: "P-", from: 70 }) } }));
+    const made = [await make(id, { name: "One" }), await make(id, { name: "Two" })];
+    expect(made.map((r) => r.values.number)).toEqual(["P-70", "P-71"]);
+    await expect(make(id, { name: "Three", number: "P-9" })).rejects.toThrow(/set by the host/);
+    const [one] = made;
+    await expect(
+      invoke(
+        "record.update",
+        { object: `${id}.project`, id: one?.id as string, values: { number: "P-9" } },
+        context(admin),
+      ),
+    ).rejects.toThrow(/set by the host/);
+  });
+
+  it("numbers the records already there when the field is added, then goes on from them", async () => {
+    const id = extId("numadd");
+    await reconcile(manifest(id, { objects: { project: numbered() } }));
+    const before = await Promise.all(["A", "B", "C"].map((name) => make(id, { name })));
+    await reconcile(manifest(id, { objects: { project: numbered({ prefix: "P-" }) } }));
+    const page = await invoke("record.list", { object: `${id}.project` }, context(admin));
+    expect(page.items).toHaveLength(before.length);
+    expect(page.items.map((r) => r.values.number).sort()).toEqual(["P-1001", "P-1002", "P-1003"]);
+    expect((await make(id, { name: "D" })).values.number).toBe("P-1004");
+  });
+
+  it("refuses to change or take away the numbering of a field that is there", async () => {
+    const id = extId("numfix");
+    await reconcile(manifest(id, { objects: { project: numbered({ prefix: "P-" }) } }));
+    const changed = await plan(manifest(id, { objects: { project: numbered({ prefix: "Q-" }) } }));
+    expect(changed.issues.map((i) => i.path)).toEqual([expect.stringMatching(/number\.numbered$/)]);
+  });
+});

@@ -8,6 +8,7 @@ import { checkArchetypeMark } from "../archetypes/mark.ts";
 import { checkAutomation, laterObject } from "../automation-check.ts";
 import { checkObjectBehaviour } from "../behaviour.ts";
 import { checkObjectBillable } from "../billable.ts";
+import { checkObjectBrief } from "../brief.ts";
 import { checkObjectByHand } from "../by-hand.ts";
 import { checkObjectCalendarEntry } from "../calendar-entry.ts";
 import { checkObjectCapacity, checkObjectClaims } from "../capacity.ts";
@@ -508,6 +509,22 @@ function validateWhole(
           );
         }
       }
+      if (field.numbered) {
+        if (field.type !== "text" || !field.readOnly) {
+          contract(`${path}.numbered`, "Only a read-only text field is numbered by the host");
+        } else if (
+          field.default !== undefined ||
+          field.defaultSetting !== undefined ||
+          field.snapshotOf !== undefined ||
+          field.format !== undefined ||
+          field.restricted !== undefined
+        ) {
+          contract(
+            `${path}.numbered`,
+            "A numbered field takes no default, format, snapshotOf or restricted: the host fills it",
+          );
+        }
+      }
       if (field.internal && field.required) {
         contract(
           `${path}.internal`,
@@ -639,6 +656,7 @@ function validateWhole(
       }
     }
     checkObjectByHand(m, name, object, contract);
+    checkObjectBrief(m, name, object, contract);
     for (const [fieldName, field] of Object.entries(object.fields)) {
       const fieldPath = `${path}.fields.${fieldName}`;
       if (field.default !== undefined) {

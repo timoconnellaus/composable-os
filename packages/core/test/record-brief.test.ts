@@ -11,6 +11,8 @@ const ext = extId("brief");
 const JOB = `${ext}.job`;
 const STEP = `${ext}.step`;
 const VISIT = `${ext}.visit`;
+const PLACE = `${ext}.place`;
+const DUE = `${ext}.due`;
 
 interface Brief {
   object: string;
@@ -23,7 +25,16 @@ interface Brief {
   tax: string | null;
   sentAt: string | null;
   validUntil: string | null;
-  about: { object: string; id: string; title: string | null; state: unknown } | null;
+  number: string | null;
+  next: { label: string; startsAt: string; zone: string | null; who: string[] } | null;
+  about: {
+    object: string;
+    id: string;
+    title: string | null;
+    state: unknown;
+    as: string | null;
+    paid: { total: number; currency: string; at: string | null } | null;
+  } | null;
 }
 
 let admin: ActingUser;
@@ -73,8 +84,49 @@ beforeAll(async () => {
             step: { type: "relation", label: "Step", to: STEP },
             // A field named as a quote's is, meaning something of the pack's own.
             total: { type: "number", label: "Total" },
+            number: {
+              type: "text",
+              label: "Number",
+              readOnly: true,
+              numbered: { prefix: "J-", from: 1884 },
+            },
+          },
+          brief: {
+            number: "number",
+            next: {
+              object: VISIT,
+              by: "job",
+              starts: "starts",
+              ends: "ends",
+              zone: "zone",
+              states: ["booked"],
+              who: { object: PLACE, by: "visit", user: "staff", lead: "lead" },
+            },
           },
           stages: { field: "step", stage: { type: "type", order: "position" } },
+        },
+        // Work that comes round again: about the next job of it, else the last.
+        due: {
+          label: "Due",
+          plural: "Due",
+          titleField: "name",
+          fields: {
+            name: { type: "text", label: "Name", required: true },
+            last: { type: "relation", label: "Last job", to: JOB },
+            next: { type: "relation", label: "Next job", to: JOB },
+          },
+          brief: { about: ["next", "last"] },
+        },
+        place: {
+          label: "Place",
+          plural: "Places",
+          titleField: "name",
+          fields: {
+            name: { type: "text", label: "Name", required: true },
+            visit: { type: "relation", label: "Visit", to: VISIT },
+            staff: { type: "user", label: "Staff" },
+            lead: { type: "boolean", label: "Leads" },
+          },
         },
         visit: {
           label: "Visit",
@@ -82,6 +134,10 @@ beforeAll(async () => {
           titleField: "name",
           fields: {
             name: { type: "text", label: "Name", required: true },
+            job: { type: "relation", label: "Job", to: JOB },
+            starts: { type: "datetime", label: "Starts" },
+            ends: { type: "datetime", label: "Ends" },
+            zone: { type: "timezone", label: "Zone" },
             state: {
               type: "select",
               label: "State",
@@ -199,6 +255,89 @@ describe("record.brief", () => {
       ["Person", "Ann", null, null],
     ]);
     expect(items.every((i) => i.about === null)).toBe(true);
+  });
+
+  it("says a job's number and its next visit not over yet, with who leads it first", async () => {
+    const job = await make(JOB, { name: "Fix the tap" });
+    const hours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+    const visit = (name: string, from: number, state = "booked") =>
+      make(VISIT, {
+        name,
+        job,
+        starts: hours(from),
+        ends: hours(from + 2),
+        zone: "Australia/Sydney",
+        state,
+      });
+    await visit("Over", -5);
+    await visit("Later", 50);
+    const now = await visit("On now", -1);
+    const [mate, lead] = [await createUser("member"), await createUser("member")];
+    await make(PLACE, { name: "a", visit: now, staff: mate.id });
+    await make(PLACE, { name: "b", visit: now, staff: lead.id, lead: true });
+    const [one] = await brief([{ object: JOB, id: job }]);
+    expect(one?.number).toMatch(/^J-\d{4}$/);
+    expect(one?.next).toMatchObject({
+      label: "Visit",
+      zone: "Australia/Sydney",
+      who: [lead.name, mate.name],
+    });
+    expect(new Date(one?.next?.startsAt as string).getTime()).toBeLessThan(Date.now());
+    const other = await make(JOB, { name: "No visit" });
+    expect((await brief([{ object: JOB, id: other }]))[0]?.next).toBeNull();
+  });
+
+  it("says the last job of work that is due and what was paid for it, then the next job", async () => {
+    const last = await make(JOB, { name: "New hot water system" });
+    const due = await make(DUE, { name: "Hot water service due", last });
+    const pay = async (price: number) => {
+      const draft = (await invokeByName(
+        "invoice.create",
+        {
+          billTo: { personId, address: "1 Ring Street" },
+          about: { object: JOB, id: last },
+          lines: [{ description: "Work", quantity: 1, unitPrice: price }],
+        },
+        context(admin),
+      )) as { id: string; version: number };
+      const issued = (await invokeByName(
+        "invoice.issue",
+        { id: draft.id, version: draft.version },
+        context(admin),
+      )) as { version: number; total: number };
+      await invokeByName(
+        "invoice.recordPayment",
+        {
+          invoiceId: draft.id,
+          amount: issued.total,
+          kind: "transfer",
+          receivedOn: new Date().toISOString().slice(0, 10),
+          version: issued.version,
+        },
+        context(admin),
+      );
+      return issued.total;
+    };
+    expect((await brief([{ object: DUE, id: due }]))[0]?.about?.paid).toBeNull();
+    const total = (await pay(200_000)) + (await pay(10_000));
+    const [one] = await brief([{ object: DUE, id: due }]);
+    expect(one).toMatchObject({
+      title: "Hot water service due",
+      total: null,
+      about: {
+        id: last,
+        as: "Last job",
+        title: "New hot water system",
+        paid: { total, currency: "AUD", at: expect.any(String) },
+      },
+    });
+    const next = await make(JOB, { name: "Service" });
+    await invokeByName("record.update", { object: DUE, id: due, values: { next } }, context(admin));
+    expect((await brief([{ object: DUE, id: due }]))[0]?.about).toMatchObject({
+      id: next,
+      as: "Next job",
+      paid: null,
+    });
   });
 
   it("leaves out a record in the Trash, one that never was and an object not installed", async () => {

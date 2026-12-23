@@ -2,7 +2,8 @@
 // make, for a card on a board that a quote put there: what the record is called, where it stands,
 // and for a quote or an invoice its amount and dates. A quote or an invoice is itself about
 // something (a job), so that record's title and state come with it. Any object answers, by what it
-// declares (its title, its states or stages), so the screen that asks names no pack.
+// declares (its title, its states or stages, and its `brief`, ADR 1870: its number, its next
+// appointment, the record it is really about), so the screen that asks names no pack.
 import { type SqlBool, sql } from "kysely";
 import { z } from "zod";
 import { getObject } from "../fields/index.ts";
@@ -11,6 +12,7 @@ import { defineOperation, type HandlerContext } from "../operation.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { jsonList } from "../records/common.ts";
 import { recordRefSchema } from "../records/links.ts";
+import { loadTimezone } from "../settings.ts";
 import { visibleSource } from "../visibility/index.ts";
 import type { AnyDb } from "./record-shape.ts";
 
@@ -25,6 +27,17 @@ const factsSchema = z.object({
   title: z.string().nullable(),
   /** Its state or its stage, in words; null for an object with neither. */
   state: z.object({ value: z.string(), label: z.string() }).nullable(),
+  /** What people call it by ("J-1884"), when its object says which field that is. */
+  number: z.string().nullable(),
+  /** Its next appointment, not over yet, and who goes; `label` is what it is ("Visit"). */
+  next: z
+    .object({
+      label: z.string(),
+      startsAt: z.string(),
+      zone: z.string().nullable(),
+      who: z.array(z.string()),
+    })
+    .nullable(),
 });
 type Facts = z.infer<typeof factsSchema>;
 
@@ -38,8 +51,18 @@ export const recordBriefSchema = factsSchema.extend({
   acceptedAt: z.string().nullable(),
   validUntil: z.string().nullable(),
   dueOn: z.string().nullable(),
-  /** What it is for, when it is about another record: the job a quote prices. */
-  about: factsSchema.nullable(),
+  /**
+   * What it is for, when it is about another record: the job a quote prices. `as` is what that
+   * record is to it, when its object says ("Last job"); `paid` the invoices paid for it.
+   */
+  about: factsSchema
+    .extend({
+      as: z.string().nullable(),
+      paid: z
+        .object({ total: z.number(), currency: z.string(), at: z.string().nullable() })
+        .nullable(),
+    })
+    .nullable(),
 });
 export type RecordBrief = z.infer<typeof recordBriefSchema>;
 
@@ -126,13 +149,149 @@ function standing(object: ObjectDefinition): { field: string; stages: string | n
   return name && object.fields.some((f) => f.name === name) ? { field: name, stages: null } : null;
 }
 
+const columnOf = (object: ObjectDefinition, name: string) => {
+  const field = object.fields.find((f) => f.name === name);
+  return field ? viewColumnOf(field) : null;
+};
+
+/** `field IN (values)`, or no condition when none are listed. */
+const among = (column: string | null, values: readonly string[] | undefined) =>
+  column && values ? sql<SqlBool>`${sql.ref(column)} IN ${jsonList([...values])}` : null;
+
+/** The next appointment of each record whose object declares them, by `object:id`. */
+async function nextOf(
+  ctx: HandlerContext,
+  found: Iterable<{ object: ObjectDefinition; row: Row }>,
+) {
+  const byObject = new Map<string, { object: ObjectDefinition; ids: string[] }>();
+  for (const { object, row } of found) {
+    if (!object.brief?.next) continue;
+    const group = byObject.get(object.name) ?? { object, ids: [] };
+    group.ids.push(String(row.id));
+    byObject.set(object.name, group);
+  }
+  const next = new Map<string, NonNullable<Facts["next"]>>();
+  if (!byObject.size) return next;
+  const { timezone: home } = await loadTimezone(ctx.db);
+  for (const { object, ids } of byObject.values()) {
+    const spec = object.brief?.next;
+    const made = spec && getObject(spec.object);
+    const by = made && columnOf(made, spec.by);
+    const starts = made && columnOf(made, spec.starts);
+    if (!spec || !made || !by || !starts) continue;
+    const over = (spec.ends && columnOf(made, spec.ends)) || starts;
+    const state = among(made.states ? columnOf(made, made.states.field) : null, spec.states);
+    let soonest = (ctx.db as AnyDb)
+      .selectFrom(visibleSource(ctx, made))
+      .selectAll()
+      .distinctOn(by)
+      .where(sql<SqlBool>`${sql.ref(by)} IN ${jsonList(ids)}`)
+      .where(over, ">", ctx.now)
+      .orderBy(by)
+      .orderBy(starts)
+      .orderBy("id");
+    if (state) soonest = soonest.where(state);
+    const rows = (await soonest.execute()) as Row[];
+    const who = await whoGoes(
+      ctx,
+      spec.who,
+      rows.map((row) => String(row.id)),
+    );
+    for (const row of rows) {
+      next.set(keyOf({ object: object.name, id: String(row[by]) }), {
+        label: made.label,
+        startsAt: new Date(row[starts] as string).toISOString(),
+        zone: spec.zone ? (fieldValue(made, row, spec.zone) ?? home) : null,
+        who: who.get(String(row.id)) ?? [],
+      });
+    }
+  }
+  return next;
+}
+
+/** The names of who goes to each appointment, whoever leads it first. */
+async function whoGoes(
+  ctx: HandlerContext,
+  spec: NonNullable<NonNullable<ObjectDefinition["brief"]>["next"]>["who"],
+  ids: readonly string[],
+) {
+  const names = new Map<string, string[]>();
+  const place = spec && getObject(spec.object);
+  const by = place && columnOf(place, spec.by);
+  const user = place && columnOf(place, spec.user);
+  if (!spec || !place || !by || !user || !ids.length) return names;
+  const lead = spec.lead ? columnOf(place, spec.lead) : null;
+  const state = among(place.states ? columnOf(place, place.states.field) : null, spec.states);
+  let places = (ctx.db as AnyDb)
+    .selectFrom(visibleSource(ctx, place))
+    .selectAll()
+    .where(sql<SqlBool>`${sql.ref(by)} IN ${jsonList([...ids])}`)
+    .orderBy("id");
+  if (state) places = places.where(state);
+  const rows = (await places.execute()) as Row[];
+  if (!rows.length) return names;
+  const users = await ctx.db
+    .selectFrom("core_user")
+    .select(["id", "name"])
+    .where(sql<SqlBool>`id IN ${jsonList(rows.map((row) => String(row[user])))}`)
+    .execute();
+  const nameOf = new Map(users.map((u) => [u.id, u.name]));
+  const leads = (row: Row) => (lead && row[lead] ? 0 : 1);
+  for (const row of rows.sort((a, b) => leads(a) - leads(b))) {
+    const name = nameOf.get(String(row[user]));
+    const at = String(row[by]);
+    if (name) names.set(at, [...(names.get(at) ?? []), name]);
+  }
+  return names;
+}
+
+type Paid = NonNullable<NonNullable<RecordBrief["about"]>["paid"]>;
+
+/**
+ * What was paid for each record: the payments on its paid invoices, less any refunded, and when
+ * the last was paid. Only those in the last one's currency are added up.
+ */
+async function paidFor(ctx: HandlerContext, refs: readonly Ref[]) {
+  const paid = new Map<string, Paid>();
+  const invoice = getObject("invoice");
+  if (!refs.length || !invoice) return paid;
+  const invoices = (await (ctx.db as AnyDb)
+    .selectFrom(visibleSource(ctx, invoice))
+    .select(["about_object", "about_id", "order_id", "currency"])
+    .where(sql<SqlBool>`about_id IN ${jsonList(refs.map((ref) => ref.id))}`)
+    .where("state", "=", "paid")
+    .execute()) as Row[];
+  const orders = await rowsOf(
+    ctx,
+    invoices.map((row) => ({ object: "order", id: String(row.order_id) })),
+  );
+  const payments = invoices.flatMap((row) => {
+    const order = orders.get(keyOf({ object: "order", id: String(row.order_id) }))?.row;
+    if (!order) return [];
+    return {
+      key: keyOf({ object: String(row.about_object), id: String(row.about_id) }),
+      total: Number(order.paid) - Number(order.refunded),
+      currency: String(row.currency),
+      at: order.paid_at ? new Date(order.paid_at as string).toISOString() : null,
+    };
+  });
+  payments.sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
+  for (const { key, ...one } of payments) {
+    const last = paid.get(key);
+    if (!last) paid.set(key, one);
+    else if (last.currency === one.currency) last.total += one.total;
+  }
+  return paid;
+}
+
 export const recordBrief = defineOperation({
   name: "record.brief",
   description:
     "What to say about records in a line or two: each one's title and where it stands (its " +
-    "state or stage), for a quote or an invoice its total with tax and its dates, and the " +
-    "title and standing of the record that a quote or an invoice is about (a job). A record " +
-    "that is gone, or that the caller may not read, is left out. Read-only.",
+    "state or stage), its number and its next appointment when it has them, for a quote or an " +
+    "invoice its total with tax and its dates, and the same of the record it is about (the job " +
+    "a quote is for, the last job of work that is due), with what was paid for that one. A " +
+    "record that is gone, or that the caller may not read, is left out. Read-only.",
   input: z.object({ records: z.array(recordRefSchema).max(BRIEFS_MAX) }),
   output: z.object({ items: z.array(recordBriefSchema) }),
   permission: "records:read",
@@ -140,11 +299,20 @@ export const recordBrief = defineOperation({
   mcp: { expose: false },
   async handler(input, ctx) {
     const rows = await rowsOf(ctx, input.records);
-    const aboutOf = new Map<string, Ref>();
+    const aboutOf = new Map<string, Ref & { as: string | null }>();
     for (const [key, { object, row }] of rows) {
+      for (const name of object.brief?.about ?? []) {
+        const field = object.fields.find((f) => f.name === name);
+        const to = field?.options?.to;
+        const id = fieldValue(object, row, name);
+        if (field && to && id) {
+          aboutOf.set(key, { object: to, id, as: field.label });
+          break;
+        }
+      }
       const about = fieldValue(object, row, "aboutObject");
       const id = fieldValue(object, row, "aboutId");
-      if (!object.extension && about && id) aboutOf.set(key, { object: about, id });
+      if (!object.extension && about && id) aboutOf.set(key, { object: about, id, as: null });
     }
     const all = new Map([...rows, ...(await rowsOf(ctx, [...aboutOf.values()]))]);
 
@@ -155,7 +323,15 @@ export const recordBrief = defineOperation({
       const id = at?.stages ? fieldValue(object, row, at.field) : null;
       if (at?.stages && id) stageRefs.push({ object: at.stages, id });
     }
-    const stages = await rowsOf(ctx, stageRefs);
+    const [stages, next, paid] = await Promise.all([
+      rowsOf(ctx, stageRefs),
+      nextOf(ctx, all.values()),
+      // A quote's own amount says it: only what an extension's record is about is asked for.
+      paidFor(
+        ctx,
+        [...aboutOf.values()].filter((ref) => ref.as !== null),
+      ),
+    ]);
 
     const factsOf = (ref: Ref): Facts | null => {
       const found = all.get(keyOf(ref));
@@ -178,6 +354,8 @@ export const recordBrief = defineOperation({
         label: object.label,
         title: titleOf(object, row),
         state: value && label ? { value, label } : null,
+        number: fieldValue(object, row, object.brief?.number),
+        next: next.get(keyOf(ref)) ?? null,
       };
     };
 
@@ -195,6 +373,7 @@ export const recordBrief = defineOperation({
         found.object.extension ? null : fieldValue(found.object, found.row, name);
       const total = own("total");
       const about = aboutOf.get(key);
+      const aboutFacts = about ? factsOf(about) : null;
       items.push({
         ...facts,
         total: total === null ? null : Number(total),
@@ -204,7 +383,10 @@ export const recordBrief = defineOperation({
         acceptedAt: own("acceptedAt"),
         validUntil: own("validUntil"),
         dueOn: own("dueOn"),
-        about: about ? factsOf(about) : null,
+        about:
+          about && aboutFacts
+            ? { ...aboutFacts, as: about.as, paid: paid.get(keyOf(about)) ?? null }
+            : null,
       });
     }
     return { items };
