@@ -55,12 +55,12 @@
     "seconds": 17.3,
     "w": 554,
     "h": 1080,
-    "recordedAt": "2026-12-23T04:56:28.537Z",
+    "recordedAt": "2026-12-23T08:07:46.909Z",
     "flow": "35589473ee563904d03581bd2b3e283e11cc64de3720fcfb73a7fa602d4cea79",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/crew-app-first-version/the-crew-app.html": "fa07fec37817261d78725198b90ca444929596c820c3826ab3e5d80af7b049d5"
+      "mockups/trade/crew-app-first-version/the-crew-app.html": "57de233d6c028306526d8a48456b24d005c07c36201bccb2c801e06c606fcc3f"
     }
   }
 }

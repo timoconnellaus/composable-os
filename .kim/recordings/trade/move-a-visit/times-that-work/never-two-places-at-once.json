@@ -21,15 +21,15 @@
     }
   ],
   "video": {
-    "seconds": 14,
+    "seconds": 14.1,
     "w": 598,
     "h": 1080,
-    "recordedAt": "2026-12-23T04:58:36.292Z",
+    "recordedAt": "2026-12-23T08:08:59.344Z",
     "flow": "e4a384359831397311199409e4e0e06e9457abc48249def28485806a8d7c7e4a",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/move-a-visit/times-that-work.html": "563dfc0984dab9696043677b50eff03605e82050627eaa90abad7f005cee40c0"
+      "mockups/trade/move-a-visit/times-that-work.html": "8743205792400a4cdebab2b80a8e98e4f6deebffc76764d384858d743fde0b77"
     }
   }
 }

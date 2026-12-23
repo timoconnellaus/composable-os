@@ -4,7 +4,7 @@
   "wrong": "The crew's visit had no way to open directions, then had a Directions button before Start driving.",
   "lesson": "Start driving comes first and does not open maps. The next screen has a small map icon beside the address that opens directions in the phone's own maps app. There is no Directions button before Start driving.",
   "status": "open",
-  "where": "trade/crew-app-first-version/the-crew-app.html on main and the app being built open directions when Start driving is pressed (#1075). That is a departure and is being undone. trade/walkthrough/04 has it too.",
+  "where": "trade/crew-app-first-version/the-crew-app.html and the built visit screen (jobs-native-my-day) follow it again: the change that opened maps from Start driving (#1075, and the same in #1073) is undone. The drawing is waiting to be agreed. trade/walkthrough/04 still opens maps from Start driving.",
   "lostOnce": true,
   "replaces": "Start driving itself opens directions (2026-12-22)."
 }
