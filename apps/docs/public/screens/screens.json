@@ -200,14 +200,14 @@
   "forms-form": {
     "skin": "web",
     "width": 640,
-    "height": 1021,
-    "fingerprint": "d6c8383cc3b9ff05"
+    "height": 1069,
+    "fingerprint": "79bf148bf7b9a12a"
   },
   "forms-native-form": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "537826017feb95a5"
+    "fingerprint": "4420a0810ebb0c54"
   },
   "invoicing-invoices": {
     "skin": "web",

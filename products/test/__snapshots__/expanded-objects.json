@@ -6249,7 +6249,7 @@
                           "type": "use"
                         },
                         "words": {
-                          "description": "The exact words beside the tick box, kept with every answer to this version",
+                          "description": "The exact words the person answers, kept with every answer to this version: beside a tick box, or above Yes and No for marketing",
                           "max": 1000,
                           "min": 1,
                           "multiline": true,
@@ -7057,7 +7057,7 @@
         "type": "number"
       },
       "marketing": {
-        "description": "They ticked a “keep me updated” line. The words they saw are the version's.",
+        "description": "They said yes to a “keep me updated” line. The words they saw are the version's.",
         "label": "Asked to hear from us",
         "type": "boolean"
       },

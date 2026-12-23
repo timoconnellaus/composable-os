@@ -5,7 +5,7 @@
 // What it shows: a signed-in member finds a form by its address and sends answers, kept as one
 // submission linked to their Person; a visitor finds a public form, and with no Turnstile secret
 // on this runner their answers are refused and the admins told (criterion 8); staff enter answers
-// (certainty staff) and cannot tick "keep me updated" for someone (criterion 16); the inbox moves;
+// (certainty staff) and cannot say yes to "keep me updated" for someone (criterion 16); the inbox moves;
 // spam is markSpam's and notSpam's, which the assistant may only ask for (ADR 0552); opening a form
 // is a person's; a pack-role account reads no form or submission (criterion 17, record reads).
 import {
@@ -299,7 +299,7 @@ describe("answering a form", () => {
 });
 
 describe("staff and the inbox", () => {
-  it("staff enter answers: certainty staff, and only the person ticks 'keep me updated'", async () => {
+  it("staff enter answers: certainty staff, and only the person says yes to 'keep me updated'", async () => {
     const form = await makeForm({ answeredBy: "staff", kind: "staff", title: unique("Incident") });
     const email = `${unique("caller")}@example.com`;
     await run(
@@ -313,7 +313,7 @@ describe("staff and the inbox", () => {
     const ticked = await refusal(
       run("x.forms.enter", { formId: form.id, answers: { email, news: true } }, staff(admin)),
     );
-    expect(JSON.stringify(ticked)).toContain("Only the person may tick this");
+    expect(JSON.stringify(ticked)).toContain("Only the person can say yes to this");
     // And no staff write makes a submission, or marks one.
     expect(
       (

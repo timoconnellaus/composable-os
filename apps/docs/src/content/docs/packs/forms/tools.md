@@ -57,7 +57,7 @@ Send answers to a form the caller may answer (from `form`). The host checks the 
 | --- | --- | --- | --- | --- |
 | `id` | string | yes | min length 1, max length 64 | The form (forms.form record id) |
 | `version` | integer | yes | &gt; 0, ≤ 9007199254740991 | The version `form` showed |
-| `answers` | map of any | yes |   | The answers by question key: text, email, phone and date as strings (a date YYYY-MM-DD), number and rating as numbers, a choice as a string or a list of strings, yes/no and a tick box as true or false. Leave out what was not answered. |
+| `answers` | map of any | yes |   | The answers by question key: text, email, phone and date as strings (a date YYYY-MM-DD), number and rating as numbers, a choice as a string or a list of strings, yes/no and a consent line as true or false. Leave out what was not answered. |
 | `via` | `"site"`, `"app"`, `"page"` |   |   | Which way in: the business's website, its app, or the form's own page |
 | `turnstileToken` | string |   | max length 4096 | A visitor's Turnstile token |
 | `shown` | string |   | max length 200 | `form`'s shown token |
@@ -116,7 +116,7 @@ Send answers by a signed-in member's own personal link (or a child's they are a 
 | `linkId` | string | yes | min length 1, max length 64 | The personal link's id, from Needs your attention |
 | `id` | string | yes | min length 1, max length 64 | The form (forms.form record id) |
 | `version` | integer | yes | &gt; 0, ≤ 9007199254740991 | The version `linkedForm` showed |
-| `answers` | map of any | yes |   | The answers by question key: text, email, phone and date as strings (a date YYYY-MM-DD), number and rating as numbers, a choice as a string or a list of strings, yes/no and a tick box as true or false. Leave out what was not answered. |
+| `answers` | map of any | yes |   | The answers by question key: text, email, phone and date as strings (a date YYYY-MM-DD), number and rating as numbers, a choice as a string or a list of strings, yes/no and a consent line as true or false. Leave out what was not answered. |
 | `honeypot` | string |   | max length 1000 | The hidden field a person leaves empty |
 
 #### Output
@@ -127,7 +127,7 @@ Send answers by a signed-in member's own personal link (or a child's they are a 
 
 ### enter
 
-Enter answers on someone's behalf (a phone call, a paper form) or fill in a staff form (an incident report), for any published form. The submission is marked as entered by staff, and the person is found or made from the email answered, filling only their empty fields. Staff cannot tick a 'keep me updated' line for someone: only the person can.
+Enter answers on someone's behalf (a phone call, a paper form) or fill in a staff form (an incident report), for any published form. The submission is marked as entered by staff, and the person is found or made from the email answered, filling only their empty fields. Staff cannot say yes to a 'keep me updated' line for someone: only the person can.
 
 |  |  |
 | --- | --- |
@@ -141,7 +141,7 @@ Enter answers on someone's behalf (a phone call, a paper form) or fill in a staf
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `formId` | string | yes | min length 1, max length 64 | The form (forms.form record id) |
-| `answers` | map of any | yes |   | The answers by question key: text, email, phone and date as strings (a date YYYY-MM-DD), number and rating as numbers, a choice as a string or a list of strings, yes/no and a tick box as true or false. Leave out what was not answered. |
+| `answers` | map of any | yes |   | The answers by question key: text, email, phone and date as strings (a date YYYY-MM-DD), number and rating as numbers, a choice as a string or a list of strings, yes/no and a consent line as true or false. Leave out what was not answered. |
 
 #### Output
 
