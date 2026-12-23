@@ -283,6 +283,8 @@ set-up screen is not built.
   `apps/app/src/components/today/get-started.tsx`; the rules are the host's (ADR 0167, amended
   2026-12-22).
 - `products/gym/demo/`: the demo gym (its class program and client programs in `training.ts`).
+  Its website's enquiry form keeps the name (asked as First name and Last name) and the email on
+  the person who sends it: an enquiry makes a new person, or joins the one with that email.
 - `products/gym/scenarios/`: scenario tests.
 - `products/released.json`: the release's packs per product; a pack a product drops is retired here.
 

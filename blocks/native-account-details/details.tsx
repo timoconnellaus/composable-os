@@ -63,7 +63,7 @@ export function YourDetails({
 
   async function save() {
     setSaid(null);
-    const found = detailsProblems(shown);
+    const found = detailsProblems(person, shown);
     setProblems(Object.fromEntries(found.map((p) => [p.field, p.message])));
     if (found.length) return;
     const input = detailsInput(person, shown);

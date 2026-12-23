@@ -8,8 +8,10 @@ export function joinName(firstName: string, lastName: string): string {
 }
 
 /**
- * The two boxes for someone kept with one name, for them to check: the first word, then the rest.
- * When one of the two is already known, the other is what is left of the whole name.
+ * The two boxes for someone kept with one name, for them to check: every word of that name is in
+ * one of them. The first and last names already known say where it divides (whatever their
+ * capitals), and a middle name stays with the first; where neither fits, the first word, then the
+ * rest. An email address standing in for a name is no name, so both boxes open empty.
  */
 export function splitName(
   whole: string,
@@ -18,18 +20,14 @@ export function splitName(
   const name = whole.trim();
   const first = known.firstName?.trim() ?? "";
   const last = known.lastName?.trim() ?? "";
-  if (first && last) return { firstName: first, lastName: last };
-  if (first) {
-    return {
-      firstName: first,
-      lastName: name.startsWith(`${first} `) ? name.slice(first.length).trim() : "",
-    };
+  if (!name || /^\S+@\S+$/.test(name)) return { firstName: first, lastName: last };
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  if (last && same(name, last)) return { firstName: "", lastName: name };
+  if (last && same(name.slice(-last.length - 1), ` ${last}`)) {
+    return { firstName: name.slice(0, -last.length).trim(), lastName: name.slice(-last.length) };
   }
-  if (last) {
-    return {
-      firstName: name.endsWith(` ${last}`) ? name.slice(0, -last.length).trim() : "",
-      lastName: last,
-    };
+  if (first && same(`${name} `.slice(0, first.length + 1), `${first} `)) {
+    return { firstName: name.slice(0, first.length), lastName: name.slice(first.length).trim() };
   }
   const space = name.search(/\s/);
   return space < 0

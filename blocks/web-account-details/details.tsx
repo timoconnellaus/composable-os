@@ -91,7 +91,7 @@ export function YourDetails({
     event.preventDefault();
     setSaid(null);
     setError(null);
-    const found = detailsProblems(shown);
+    const found = detailsProblems(person, shown);
     setProblems(Object.fromEntries(found.map((p) => [p.field, p.message])));
     if (found.length) return;
     const input = detailsInput(person, shown);

@@ -785,12 +785,12 @@ export interface DetailsForm {
   primaryPhone: string;
 }
 
-/** The longest values the host takes (it checks again). */
-export const DETAILS_MAX = { givenName: 100, familyName: 100, primaryPhone: 50 };
+/** The longest values the host takes (it checks again): the two names joined are at most 200. */
+export const DETAILS_MAX = { givenName: 100, familyName: 99, primaryPhone: 50 };
 
 type DetailsOf = Pick<AccountMe, keyof DetailsForm | "displayName">;
 
-/** The form as it opens: someone kept with one name sees it in the two boxes. */
+/** The form as it opens: the name shown everywhere, in the two boxes. */
 export function detailsForm(me: DetailsOf): DetailsForm {
   const name = splitName(me.displayName, { firstName: me.givenName, lastName: me.familyName });
   return {
@@ -800,16 +800,26 @@ export function detailsForm(me: DetailsOf): DetailsForm {
   };
 }
 
-/** What is wrong before saving, field by field (the host checks again). */
+/** Whether a box holds something other than what it opened with. */
+function changedDetail(me: DetailsOf, form: DetailsForm, field: keyof DetailsForm): boolean {
+  return form[field].trim() !== detailsForm(me)[field].trim();
+}
+
+/**
+ * What is wrong before saving, field by field (the host checks again). Only what the person
+ * changed is checked, so a name kept without a first name never holds back a new phone number.
+ */
 export function detailsProblems(
+  me: DetailsOf,
   form: DetailsForm,
 ): { field: keyof DetailsForm; message: string }[] {
   const problems: { field: keyof DetailsForm; message: string }[] = [];
-  if (!form.givenName.trim()) {
+  const renamed = changedDetail(me, form, "givenName") || changedDetail(me, form, "familyName");
+  if (renamed && !form.givenName.trim()) {
     problems.push({ field: "givenName", message: "Add your first name" });
   }
   for (const field of Object.keys(DETAILS_MAX) as (keyof DetailsForm)[]) {
-    if (form[field].trim().length > DETAILS_MAX[field]) {
+    if (changedDetail(me, form, field) && form[field].trim().length > DETAILS_MAX[field]) {
       problems.push({ field, message: `At most ${DETAILS_MAX[field]} characters` });
     }
   }
@@ -818,16 +828,18 @@ export function detailsProblems(
 
 /**
  * The `me.update` input: only what changed, an emptied field as null. Null when nothing did. A
- * changed name goes as both names and as the name shown, which is the two joined.
+ * changed name goes as the name shown, the two joined, with each name that changed or that the
+ * host did not have.
  */
 export function detailsInput(me: DetailsOf, form: DetailsForm): AccountDetailsInput | null {
   const input: AccountDetailsInput = {};
-  const opened = detailsForm(me);
   const givenName = form.givenName.trim();
   const familyName = form.familyName.trim();
-  if (givenName !== opened.givenName || familyName !== opened.familyName) {
-    input.givenName = givenName || null;
-    input.familyName = familyName || null;
+  const givenChanged = changedDetail(me, form, "givenName");
+  const familyChanged = changedDetail(me, form, "familyName");
+  if (givenChanged || familyChanged) {
+    if (givenChanged || !me.givenName) input.givenName = givenName || null;
+    if (familyChanged || !me.familyName) input.familyName = familyName || null;
     input.displayName = joinName(givenName, familyName);
   }
   const phone = form.primaryPhone.trim() || null;

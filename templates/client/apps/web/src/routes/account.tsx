@@ -217,7 +217,7 @@ function Details({ me, onSaved }: { me: AccountMe; onSaved: () => Promise<void> 
   const [said, setSaid] = useState<string | null>(null);
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const problems = detailsProblems(form);
+    const problems = detailsProblems(me, form);
     if (problems.length) return setSaid(problems.map((p) => p.message).join(". "));
     const input = detailsInput(me, form);
     if (!input) return setSaid("Nothing to save.");

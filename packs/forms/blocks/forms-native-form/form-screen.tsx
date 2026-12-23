@@ -27,7 +27,7 @@ import {
 import { type ComponentType, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
-import { Field, OPTIONAL } from "../native-base/field.tsx";
+import { Field, fieldLabel, OPTIONAL } from "../native-base/field.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -183,7 +183,11 @@ export function NativeQuestion({
         {item.help ? <Text tone="muted">{item.help}</Text> : null}
         <Field
           label="First name"
-          missing={error ?? ""}
+          // Heard with the question: its words are drawn apart from the boxes.
+          accessibilityLabel={fieldLabel(`${item.label}, First name`, need, error)}
+          {...(item.required
+            ? { need: "required" as const, missing: error ?? "" }
+            : { need: undefined })}
           error={error ?? null}
           value={firstName}
           autoComplete="given-name"

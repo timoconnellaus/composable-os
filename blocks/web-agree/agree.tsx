@@ -195,6 +195,7 @@ export function Agree({
               autoComplete="given-name"
               maxLength={TYPED_NAME_MAX}
               value={form.firstName}
+              aria-required
               aria-invalid={problemOf("firstName") ? true : undefined}
               aria-describedby={
                 problemOf("firstName") ? `${fieldId("firstName")}-error` : undefined
