@@ -133,6 +133,7 @@ const SIGNAL_WORDS: Record<string, string> = {
   "memberships.passStarted": "Pass started",
   "memberships.ended": "Membership ended",
   "quotes.accepted": "Quote accepted",
+  "work.serviceDue": "Service due",
 };
 const SOURCES: Row[] = [
   { id: "src_walkin", name: "Walk-in", how: "staff", start: "stp_new", position: 1 },
@@ -168,6 +169,7 @@ function host(extra: Record<string, Row[]> = {}, people: Row[] = [NOAH]) {
           label,
           description: null,
           pack: id.split(".")[0],
+          startsOver: id === "work.serviceDue",
         })),
       }),
       "followUp.start": (input) => {
@@ -924,6 +926,42 @@ describe("a board whose first steps wait for the same thing (test host)", () => 
       subject: { object: "work.service", id: "srv_1" },
       enquiry: false,
     });
+  });
+
+  it("another service starts the step over for a card already on it; the same one told twice does not", async () => {
+    const h = host(PAST);
+    await tell(h, "work.serviceDue", "Hot water service due");
+    const due = (id: string) =>
+      h.test.runAutomation("signalled", {
+        record: { object: "person", id: "per_noah" },
+        signal: {
+          id: "work.serviceDue",
+          record: { object: "work.service", id },
+          words: "Gutter clean due",
+        },
+      });
+    expect((await due("srv_2")).error).toBeNull();
+    expect(cards(h)).toEqual([
+      expect.objectContaining({
+        step: "stp_due",
+        status: "open",
+        aboutId: "srv_2",
+        movedWhy: "Gutter clean due",
+      }),
+    ]);
+    const starts = () => h.followUps.filter((f) => f.operation === "start");
+    expect(starts()).toHaveLength(2);
+    expect(starts()[1]?.input).toMatchObject({ subject: { object: "work.service", id: "srv_2" } });
+    const group = starts()[1]?.input.group;
+    await due("srv_2");
+    expect(
+      new Set(
+        starts()
+          .slice(1)
+          .map((f) => f.input.group),
+      ),
+    ).toEqual(new Set([group]));
+    expect(cards(h)).toHaveLength(1);
   });
 
   it("a paid job starts them on the first step; the service moves that card on; then it comes back", async () => {

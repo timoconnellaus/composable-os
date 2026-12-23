@@ -122,39 +122,64 @@ const SAME_PLACE = (a: string, b: string) =>
   `(${a}.site IS NULL OR ${b}.site IS NULL OR ${a}.site = ${b}.site)`;
 
 /**
+ * Whether a job is of a type: its own, or that of a visit made on it. A job made by a booking form
+ * on the website has no type of its own; its visit says what the work is.
+ */
+const IS_TYPE = (job: string, type: string) =>
+  `(${job}.work_type = ${type} OR EXISTS (
+    SELECT 1 FROM rec_x_jobs_visit tv
+    WHERE tv.job = ${job}.id AND tv.visit_type = ${type}
+      AND tv.state NOT IN ('missed', 'cancelled')))`;
+
+/** Whether nothing yet says what a job is: no type, and no visit. */
+const NOT_KNOWN = (job: string) =>
+  `(${job}.work_type IS NULL AND NOT EXISTS (
+    SELECT 1 FROM rec_x_jobs_visit kv
+    WHERE kv.job = ${job}.id AND kv.state NOT IN ('missed', 'cancelled')))`;
+
+/**
  * Paid jobs of the type `?1` closed from `?2` to `?3`, for a customer still on file (not in the
- * Trash) with nothing of that type in hand or since, and no service made for the job already.
+ * Trash) with nothing of that type in hand or since, and no service made for the job already. An
+ * open job made since, that nothing says the type of, may be this work asked for (a booking on the
+ * website the office has not read): it holds the reminder back until its visit is booked.
  */
 export const DUE_SQL = `
 SELECT j.id AS id, j.customer AS customer, j.closed_at AS closed_at
 FROM rec_x_jobs_job j
 JOIN rec_person p ON p.id = j.customer
-WHERE j.work_type = ?1 AND j.status = 'won'
+WHERE ${IS_TYPE("j", "?1")} AND j.status = 'won'
   AND j.closed_at >= ?2 AND j.closed_at < ?3
   AND NOT EXISTS (SELECT 1 FROM rec_x_jobs_service s WHERE s.job = j.id)
   AND NOT EXISTS (
     SELECT 1 FROM rec_x_jobs_job n
-    WHERE n.customer = j.customer AND n.work_type = j.work_type AND n.id <> j.id
-      AND ${SAME_PLACE("n", "j")}
-      AND (n.status = 'open' OR (n.status = 'won' AND n.closed_at > j.closed_at)))
+    WHERE n.customer = j.customer AND n.id <> j.id AND ${SAME_PLACE("n", "j")}
+      AND ((${IS_TYPE("n", "?1")}
+          AND (n.status = 'open' OR (n.status = 'won' AND n.closed_at > j.closed_at)))
+        OR (n.status = 'open' AND n.created_at > j.closed_at AND ${NOT_KNOWN("n")})))
 ORDER BY j.closed_at, j.id
 LIMIT ${DUE_BATCH}`;
 
-/** Services still due whose customer has an open job of that type with a visit on it. */
+/**
+ * Services still due whose customer has the work booked again (an open job with a visit on it, the
+ * job or the visit of that type), or has had it done since without a visit here.
+ */
 const BOOKED_SQL = `
 SELECT s.id AS id
 FROM rec_x_jobs_service s
 JOIN rec_x_jobs_job o ON o.id = s.job
 WHERE s.state = 'due' AND EXISTS (
   SELECT 1 FROM rec_x_jobs_job n
-  JOIN rec_x_jobs_visit v ON v.job = n.id AND v.state NOT IN ('missed', 'cancelled')
-  WHERE n.customer = s.customer AND n.work_type = s.work_type AND n.id <> s.job
-    AND n.status = 'open' AND ${SAME_PLACE("n", "o")}`;
+  WHERE n.customer = s.customer AND n.id <> s.job AND ${SAME_PLACE("n", "o")}
+    AND ${IS_TYPE("n", "s.work_type")}
+    AND ((n.status = 'won' AND n.closed_at > o.closed_at)
+      OR (n.status = 'open' AND EXISTS (
+        SELECT 1 FROM rec_x_jobs_visit v
+        WHERE v.job = n.id AND v.state NOT IN ('missed', 'cancelled')))))`;
 
 /** Marks booked every service whose work is booked again: one customer's, or everyone's. */
 async function markBooked(ctx: ExtensionContext, customer: string | null): Promise<number> {
   const { rows } = await ctx.ops.call<{ rows: { id: string }[] }>("query.sql", {
-    sql: `${BOOKED_SQL})${customer ? " AND s.customer = ?1" : ""} ORDER BY s.id LIMIT ${DUE_BATCH}`,
+    sql: `${BOOKED_SQL}${customer ? " AND s.customer = ?1" : ""} ORDER BY s.id LIMIT ${DUE_BATCH}`,
     params: customer ? [customer] : [],
     maxRows: DUE_BATCH,
   });
@@ -210,6 +235,7 @@ export const servicesDue = defineAutomation({
       const now = new Date();
       const from = new Date(now.getTime() - DUE_WINDOW_DAYS * 86_400_000).toISOString();
       let due = 0;
+      let skipped = 0;
       for (const type of types.items) {
         const months = num(type.values.dueAgainMonths) ?? 0;
         const name = text(type.values.name) ?? type.title;
@@ -236,11 +262,13 @@ export const servicesDue = defineAutomation({
           } catch (error) {
             // One for a job: another run made it. One the host will not take (its customer put in
             // the Trash this moment) is left out: one customer never costs the others theirs.
+            // Counted, so a run that leaves people out says so.
             if (!isConflict(error) && !isRefused(error)) throw error;
+            if (!isConflict(error)) skipped += 1;
           }
         }
       }
-      return { due, booked };
+      return { due, booked, skipped };
     });
   },
 });
@@ -268,6 +296,49 @@ export const serviceBooked = defineAutomation({
       const job = await ctx.ops.call<HostRecord>("record.get", { object: JOB, id: jobId });
       const customer = text(job.values.customer);
       return { booked: customer ? await markBooked(ctx, customer) : 0 };
+    });
+  },
+});
+
+export const serviceDeleted = defineAutomation({
+  label: "Keep a deleted service as not needed",
+  description:
+    "When a service due is put in the Trash, brings it back as Not needed: the check each " +
+    "morning would otherwise note the same work again.",
+  trigger: { type: "record", object: SERVICE, on: ["deleted"] },
+  rails: { debounceSeconds: 0 },
+  steps: [
+    {
+      name: "keep",
+      label: "Mark the service not needed",
+      reads: [SERVICE],
+      calls: ["record.restore"],
+      writes: [{ object: SERVICE, action: "update" }],
+    },
+  ],
+  async run(event, step, ctx) {
+    const id = event.record?.id;
+    if (!id) return { kept: false };
+    return step.do("keep", async () => {
+      try {
+        await ctx.ops.call("record.restore", { object: SERVICE, id });
+      } catch (error) {
+        // Restored already, by a person or an earlier try; or gone for good.
+        if (!isRefused(error)) throw error;
+      }
+      try {
+        await ctx.ops.call("record.update", {
+          object: SERVICE,
+          id,
+          values: { state: "notNeeded" },
+          from: "due",
+        });
+        return { kept: true };
+      } catch (error) {
+        // Booked, or not needed already: it stays as it is.
+        if (!isConflict(error) && !isRefused(error)) throw error;
+        return { kept: false };
+      }
     });
   },
 });
@@ -328,7 +399,12 @@ export function isSiteTyped(typed: string, site: Record<string, unknown>): boole
   const flat = addressWords(site.line2);
   const name = addressWords(site.name);
   // A flat's site is often named by its street line, which says nothing of the flat.
-  const named = !flat.length || !startsWith(name, line);
+  // And a name that is itself an address ("12 High St") says nothing of a site that has another.
+  const elsewhere =
+    line.length > 0 &&
+    /^\d/.test(name[0] ?? "") &&
+    !(startsWith(name, line) || startsWith(line, name));
+  const named = !elsewhere && (!flat.length || !startsWith(name, line));
   if (named && name.join(" ") === words.join(" ")) return true;
   const places = [site.suburb, site.region, site.postcode, site.country]
     .map(addressWords)
@@ -402,10 +478,19 @@ export const bookingSite = defineAutomation({
           object: SITE,
           values: { name: address, line1: address, customer },
         }));
+      // The office may have chosen one while this was looking.
+      const now = await ctx.ops.call<HostRecord>("record.get", { object: JOB, id });
+      if (text(now.values.site)) return { made: !known };
       await ctx.ops.call("record.update", { object: JOB, id, values: { site: site.id } });
       return { made: !known };
     });
   },
 });
 
-export const jobAutomations = { quoteAccepted, servicesDue, serviceBooked, bookingSite };
+export const jobAutomations = {
+  quoteAccepted,
+  servicesDue,
+  serviceBooked,
+  serviceDeleted,
+  bookingSite,
+};

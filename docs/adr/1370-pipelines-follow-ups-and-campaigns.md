@@ -248,3 +248,9 @@ one to the next: a hot water service for one, a gutter clean for another.
   what the first step's counts), the card starts on that one. Two moves that count the same things
   start on the first step. So a customer
   whose service comes due is on Service due whether or not they had a card on Job done.
+- **A signal may start a card's step over.** A customer who does not answer the reminder for one
+  service stays on Service due, and the next service would find their card already there and say
+  nothing. A signal that declares `startsOver` says each record is a matter of its own: a person's
+  card already waiting on the step for it starts that step again, about the new record, and what
+  the earlier one had lined up stops. The same record told twice changes nothing. A signal that
+  does not declare it leaves such a card alone, as before.

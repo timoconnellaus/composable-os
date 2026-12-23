@@ -108,3 +108,10 @@ Three things a host signal may say that a pack's does not yet: the `state` field
 is not a staged object), `only` for a field's values it counts on, and `replaces`, the field that
 names the record this one takes the place of. A trigger's event carries that id, so a pack can
 follow a revised quote without reading quotes.
+
+## Amended 2026-12-24: a signal may start a step over
+
+`startsOver` on a pack's signal says each record is a matter of its own (a gutter clean due after a
+hot water service). The host keeps nothing more for it: `journey.signals` lists it, and a board
+reads it when the person's card is already on the step that waits for the signal
+([ADR 1370](1370-pipelines-follow-ups-and-campaigns.md)). Journeys and measures are unchanged.

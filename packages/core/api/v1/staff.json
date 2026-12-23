@@ -63084,6 +63084,10 @@
                   "type": "string",
                   "description": "The pack's name, or the platform's records it is about"
                 },
+                "startsOver": {
+                  "type": "boolean",
+                  "description": "Each record that makes it is a matter of its own: a card already on the step that waits for it starts that step again"
+                },
                 "blanks": {
                   "type": "array",
                   "items": {
@@ -63110,6 +63114,7 @@
                 "label",
                 "description",
                 "pack",
+                "startsOver",
                 "blanks"
               ],
               "additionalProperties": false

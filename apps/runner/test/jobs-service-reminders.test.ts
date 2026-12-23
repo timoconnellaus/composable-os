@@ -351,4 +351,86 @@ describe("work a customer needs again (stage 104 step 18)", () => {
       reason: "missing_detail",
     });
   }, 120_000);
+
+  const at = () => new Date(Date.now() + 60_000).toISOString();
+  const bookVisit = async (jobId: string, visitTypeId: string) => {
+    const booked = await withEvents(
+      admin,
+      "x.jobs.bookVisit",
+      { jobId, visitTypeId, starts: new Date(Date.now() + 5 * 86_400_000).toISOString() },
+      { extensionHost: shippedHost },
+    );
+    await runWorkflows(() => dispatch(booked.messages));
+  };
+  /** A job as a website booking makes it: a customer and no type of work. */
+  const untyped = async (customerId: string) =>
+    (
+      await run<{ id: string }>("record.create", {
+        object: "jobs.job",
+        values: { title: "Booked on the website", customer: customerId },
+      })
+    ).id;
+  const stateOf = async (personId: string) =>
+    (await list("jobs.service", "customer", personId)).map((s) => s.values.state);
+
+  it("a job with no type of its own is what its visit is", async () => {
+    const web = await customer("Web", "yes");
+    await job(web, hotWater, ago(12, 1));
+    await daily();
+    expect(await stateOf(web)).toEqual(["due"]);
+    await bookVisit(await untyped(web), hotWater);
+    expect(await stateOf(web)).toEqual(["booked"]);
+
+    // One not read yet holds the reminder back; a visit for other work lets it go.
+    const waiting = await customer("Waiting", "yes");
+    await job(waiting, hotWater, ago(12, 1));
+    const unread = await untyped(waiting);
+    await daily();
+    expect(await stateOf(waiting)).toEqual([]);
+    await bookVisit(unread, gutters);
+    await daily();
+    expect(await stateOf(waiting)).toEqual(["due"]);
+  }, 120_000);
+
+  it("a second service reminds a customer who did not answer the first", async () => {
+    const quiet = await customer("Quiet", "yes");
+    await job(quiet, hotWater, ago(12, 1));
+    await daily();
+    const before = handed.length;
+    await runFollowUpsDue({ db, integrations }, at());
+    await job(quiet, gutters, ago(6, 1));
+    await daily();
+    // One offer a day at most: the second goes the next day.
+    await runFollowUpsDue({ db, integrations }, at());
+    expect((await followUps(quiet)).map((f) => f.status)).toEqual(["sent", "due"]);
+    const tomorrow = new Date(Date.now() + 86_400_000 + 120_000).toISOString();
+    await runFollowUpsDue({ db, integrations }, tomorrow);
+    const words = handed.slice(before).filter((h) => h.body.includes("Hi Quiet"));
+    expect(words).toHaveLength(2);
+    expect(words[1]?.body).toContain("time for your next one: Gutter clean.");
+    expect(await list("pipelines.card", "person", quiet)).toHaveLength(1);
+    expect((await cardOf(quiet))?.values.movedWhy).toBe("Gutter clean due");
+  }, 120_000);
+
+  it("work paid without a visit here is booked, and a deleted service is not made again", async () => {
+    const walkUp = await customer("Walkup", "yes");
+    const last = await job(walkUp, hotWater, ago(12, 1));
+    const other = await customer("Other", "yes");
+    await job(other, hotWater, ago(12, 1));
+    await daily();
+    expect(await stateOf(walkUp)).toEqual(["due"]);
+    await job(walkUp, hotWater, ago(0), last.siteId);
+
+    const [service] = await list("jobs.service", "customer", other);
+    const deleted = await withEvents(
+      admin,
+      "record.delete",
+      { object: "jobs.service", id: service?.id },
+      { extensionHost: shippedHost },
+    );
+    await runWorkflows(() => dispatch(deleted.messages));
+    await daily();
+    expect(await stateOf(walkUp)).toEqual(["booked"]);
+    expect(await stateOf(other)).toEqual(["notNeeded"]);
+  }, 120_000);
 });

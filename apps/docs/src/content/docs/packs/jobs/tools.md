@@ -1700,6 +1700,15 @@ What is owed and not yet billed, as a CSV file for the accounting system: one ro
 | Trigger | record on jobs.visit (created) |
 | Steps | `booked` Mark the customer's service booked |
 
+### serviceDeleted
+
+**Keep a deleted service as not needed.** When a service due is put in the Trash, brings it back as Not needed: the check each morning would otherwise note the same work again.
+
+|  |  |
+| --- | --- |
+| Trigger | record on jobs.service (deleted) |
+| Steps | `keep` Mark the service not needed |
+
 ### bookingSite
 
 **Make the site for a website booking.** When a booking form on the website makes a job, makes the job's site from the address the customer typed, or uses the site they already have there. Where two of their sites fit, the office chooses.

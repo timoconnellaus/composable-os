@@ -967,6 +967,8 @@ describe("a destination (criterion 12)", () => {
     };
     expect(await subjectOf("   ")).toBe("Book a trial");
     expect(await subjectOf("a".repeat(3000))).toBe("a".repeat(1000));
+    // The cut never leaves half an emoji behind.
+    expect(await subjectOf(`${"a".repeat(999)}${"😀".repeat(20)}`)).toBe("a".repeat(999));
   });
 });
 

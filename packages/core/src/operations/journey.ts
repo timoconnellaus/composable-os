@@ -1424,6 +1424,12 @@ export const journeySignalsList = defineOperation({
         label: z.string(),
         description: z.string().nullable(),
         pack: z.string().describe("The pack's name, or the platform's records it is about"),
+        startsOver: z
+          .boolean()
+          .describe(
+            "Each record that makes it is a matter of its own: a card already on the step that " +
+              "waits for it starts that step again",
+          ),
         blanks: z
           .array(z.object({ key: z.string(), group: z.string() }))
           .describe(
@@ -1447,7 +1453,10 @@ export const journeySignalsList = defineOperation({
     for (const row of rows) {
       const manifest = jsonColumn(row.manifest) as {
         label?: string | null;
-        journeySignals?: Record<string, { label: string; description?: string; object: string }>;
+        journeySignals?: Record<
+          string,
+          { label: string; description?: string; object: string; startsOver?: boolean }
+        >;
         messageBlanks?: MessageBlanksManifest;
         objects?: Record<string, { label?: string }>;
       } | null;
@@ -1461,6 +1470,7 @@ export const journeySignalsList = defineOperation({
           label: signal.label,
           description: signal.description ?? null,
           pack: extensionLabel(manifest?.label),
+          startsOver: signal.startsOver === true,
           blanks: Object.values(declared?.blanks ?? {}).map((blank) => ({
             key: messageBlankKey(blank.label),
             group,
@@ -1477,6 +1487,7 @@ export const journeySignalsList = defineOperation({
           label: signal.label,
           description: signal.description ?? null,
           pack: object.plural ?? object.label,
+          startsOver: false,
           blanks: [],
         });
       }

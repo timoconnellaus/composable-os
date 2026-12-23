@@ -55,6 +55,12 @@ export interface JourneySignalSpec {
    * service due"): what a card's history shows in place of `label`. Empty on a record, the label.
    */
   says?: string;
+  /**
+   * Each record is a matter of its own (a gutter clean due after a hot water service): a person's
+   * card already on the step that waits for this starts that step again, and its follow-ups with
+   * it. Left out, a card already there stays as it is.
+   */
+  startsOver?: boolean;
 }
 
 const NAME = /^[a-z][a-zA-Z0-9]{0,39}$/;
@@ -73,6 +79,7 @@ export const journeySignalSchema = z
     leaves: z.array(state).min(1).max(20).optional(),
     day: z.string().min(1).max(81).optional(),
     says: z.string().min(1).max(40).optional(),
+    startsOver: z.boolean().optional(),
   })
   .strict();
 export type JourneySignalManifest = z.infer<typeof journeySignalSchema>;
