@@ -2021,6 +2021,7 @@ export const moveVisit = defineTool({
         ends,
         ...(input.zone ? { zone: input.zone } : {}),
         ...(input.arrivalWindow !== undefined ? { arrivalWindow: input.arrivalWindow } : {}),
+        ...lastMove(ctx, visit, "office", input.starts, ends),
       },
     });
     return {
@@ -2032,6 +2033,43 @@ export const moveVisit = defineTool({
     };
   },
 });
+
+/**
+ * What a visit keeps of its last move, written with the move itself: who moved it, when, from
+ * where (the owner, 2026-12-23: the office sees who moved what, from when to when). Every move
+ * is the office's today; a tradie's own move from the phone is not built.
+ */
+function lastMove(
+  ctx: ExtensionContext,
+  visit: HostRecord,
+  via: "office",
+  starts: string,
+  ends: string,
+) {
+  const same = (a: unknown, b: unknown) => Date.parse(String(a)) === Date.parse(String(b));
+  // Sent again, or only the arrival window changed: the visit did not move.
+  if (same(visit.values.starts, starts) && same(visit.values.ends, ends)) return {};
+  // Put back where it was moved from (the Schedule's Undo): it is as if it never moved.
+  if (same(visit.values.movedFromStarts, starts) && same(visit.values.movedFromEnds, ends)) {
+    return {
+      movedAt: null,
+      movedBy: null,
+      movedByName: null,
+      movedVia: null,
+      movedFromStarts: null,
+      movedFromEnds: null,
+    };
+  }
+  const by = staffOf(ctx);
+  return {
+    movedAt: new Date().toISOString(),
+    movedBy: by.userId,
+    movedByName: by.name,
+    movedVia: via,
+    movedFromStarts: text(visit.values.starts),
+    movedFromEnds: text(visit.values.ends),
+  };
+}
 
 /** Moves a visit from where it is now to `to` (ADR 0437): of two at once, one moves it. */
 async function moveVisitState(ctx: ExtensionContext, visitId: string, to: string) {
