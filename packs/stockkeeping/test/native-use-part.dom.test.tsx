@@ -62,11 +62,23 @@ function useTool<T>(name: string, input: unknown, enabled = true) {
 }
 /** How many answers are lost on the way back: the host has acted, the phone hears nothing. */
 let lost = 0;
+/** How many calls do not reach the host at all. */
+let unsent = 0;
 const offline = () => Object.assign(new Error("Network request failed"), { name: "NetworkError" });
 const useAct = (name: string) => ({
   isPending: false,
   mutateAsync: async (input: unknown) => {
-    const out = await host.runTool(name, input as never, { caller: KIM });
+    if (unsent > 0) {
+      unsent -= 1;
+      throw offline();
+    }
+    // A tool's refusal reaches the phone as the host hands it on: inside its own error.
+    const out = await host.runTool(name, input as never, { caller: KIM }).catch((error) => {
+      throw Object.assign(new Error(error.message), {
+        code: "extension_error",
+        details: { ...error.details, code: error.code, message: error.message },
+      });
+    });
     moveStock();
     if (lost > 0) {
       lost -= 1;
@@ -84,6 +96,7 @@ const hooks = {
 
 beforeEach(() => {
   lost = 0;
+  unsent = 0;
   held.clear();
   moved.clear();
   held.set(`${VAN}|${HOSE}`, 6);
@@ -268,6 +281,54 @@ describe("using a part from the van on the phone", () => {
     expect(held.get(`${VAN}|${TAPE}`)).toBe(0);
     expect(used).toEqual([expect.objectContaining({ name: "PTFE tape", quantity: 1 })]);
     expect(el.textContent).toContain("1 PTFE tape used from Van 2");
+  });
+
+  it("says a part is not back in the van while Undo is half done, and finishes it", async () => {
+    const back: UsedPart[] = [];
+    act(() =>
+      root.render(
+        <UsePartScreen
+          stockkeeping={hooks}
+          back="Parts used"
+          onBack={() => {}}
+          onPutBack={async (part) => void back.push(part)}
+        />,
+      ),
+    );
+    await settle();
+    await press("PTFE tape");
+    await press("Use 1");
+    // Off the job, and the van is not reached.
+    unsent = 1;
+    await press("Undo");
+    expect(back).toHaveLength(1);
+    expect(held.get(`${VAN}|${TAPE}`)).toBe(1);
+    expect(el.textContent).toContain("1 PTFE tape is not back in Van 2 yet");
+    expect(el.textContent).not.toContain("Undo");
+    // It is still said after the time to undo, and still finished.
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 9.8 * 60_000);
+    await press("Try again");
+    clock.mockRestore();
+    expect(held.get(`${VAN}|${TAPE}`)).toBe(2);
+    expect(el.textContent).not.toContain("not back in Van 2");
+  });
+
+  it("says so when a press sent again from the list is turned down", async () => {
+    act(() =>
+      root.render(<UsePartScreen stockkeeping={hooks} back="Parts used" onBack={() => {}} />),
+    );
+    await settle();
+    await press("PTFE tape");
+    unsent = 1;
+    await press("Use 1");
+    await press("Close");
+    expect(el.textContent).toContain("No signal when you used 1 PTFE tape");
+    // Someone else has used the van's last two meanwhile.
+    held.set(`${VAN}|${TAPE}`, 0);
+    await press("Try again");
+    expect(el.textContent).toContain("1 PTFE tape was not used. Van 2 has 0 of PTFE tape");
+    expect(el.textContent).not.toContain("No signal when you used");
+    expect(host.records.get(USED)?.size ?? 0).toBe(0);
   });
 
   it("offers no Undo once the time to put a part back has gone", async () => {

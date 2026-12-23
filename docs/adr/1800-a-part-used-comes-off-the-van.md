@@ -43,9 +43,10 @@ pack's block may not import another's.
 6. **Undo takes the part off the job first, then puts it back on the van.** If the job refuses
    (the office has approved the line) the part stays used on both and the screen says why. Each
    part used keeps its own Undo until just before the ten minutes end (`useMine` answers the
-   time), so the job's line is not taken back for a part the van would then refuse. Should the
-   van still refuse (the holder was taken off it in between), the screen says the part is not
-   back on it.
+   time), so the job's line is not taken back for a part the van would then refuse. An Undo
+   that took the part off the job and has not reached the van stays on the picker as "not back
+   in the van yet" with Try again, past the ten minutes; should the van refuse it (the holder
+   was taken off it in between), the picker keeps saying the part is not back, with why.
 7. **The picker stays open** after a part is used, with a search over the van's parts, so several
    parts are added without opening it again (the owner's corrections of 18 December).
 
@@ -55,7 +56,9 @@ pack's block may not import another's.
   second call fails. The picker and the Parts used screen then say the part is not on the job
   yet, with Try again, which is safe to press (the use's id is the job's key). That is kept
   while the screen is open, not through the app closing; the office sees the use in the part's
-  history either way. Queuing both for a phone with no signal is piece 7.
+  history either way. Queuing both for a phone with no signal is piece 7, and is the
+  real answer to every case here where one write lands and the other does not: until then the
+  phone remembers them only while the visit's Parts used is open.
 - A use or a put-back that has moved stock can still be put in the Trash by an office account
   with the right to write records, which frees its key (issue #1084). The crew role cannot.
 - A use is not tied to the job by a relation, only by words (`usedOn`). Costing a job from the

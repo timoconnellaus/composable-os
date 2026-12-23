@@ -16,7 +16,7 @@ import {
   refusalWords,
   type UsePartHooks,
 } from "@composable-os/pack-stockkeeping/client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
@@ -71,6 +71,8 @@ interface Recent extends UsedPart {
   waiting: string | null;
   /** Undo was pressed: only Undo goes on from here. */
   undoing: boolean;
+  /** Undo took it off what it was used for and the place then refused it: said, and left. */
+  stuck: string | null;
 }
 interface Kept {
   attempts: Attempt[];
@@ -163,7 +165,7 @@ export function UsePartScreen({
       m.recent = m.recent.map((u) => (u.useId === used.useId ? { ...u, waiting } : u));
     });
   };
-  const send = async (attempt: Attempt) => {
+  const send = async (attempt: Attempt, from: "sheet" | "notice" = "sheet") => {
     if (busy) return;
     setBusy(true);
     setRefusal(null);
@@ -192,7 +194,13 @@ export function UsePartScreen({
       change((m) => {
         forget(m);
         m.recent = [
-          { ...used, until: Date.parse(made.putBackUntil), waiting: null, undoing: false },
+          {
+            ...used,
+            until: Date.parse(made.putBackUntil),
+            waiting: null,
+            undoing: false,
+            stuck: null,
+          },
           ...m.recent.filter((u) => u.useId !== used.useId),
         ];
       });
@@ -202,7 +210,8 @@ export function UsePartScreen({
     } catch (error) {
       // Turned down, nothing came off the place and the next press is a new one. With no
       // answer the part may be off it: the same key is sent until the host says.
-      if (countRefused(error)) change(forget);
+      const judged = countRefused(error);
+      if (judged) change(forget);
       else {
         change((m) => {
           m.attempts = m.attempts.map((a) =>
@@ -210,7 +219,15 @@ export function UsePartScreen({
           );
         });
       }
-      setRefusal(why(error));
+      // Said where the press was: in the sheet, or on the list with the part named.
+      if (from === "sheet") setRefusal(why(error));
+      else {
+        setFailed(
+          judged
+            ? `${attempt.quantity} ${attempt.part.name ?? "Part"} was not used. ${why(error)}`
+            : why(error),
+        );
+      }
     }
     setBusy(false);
   };
@@ -238,7 +255,8 @@ export function UsePartScreen({
   const canUndo = (used: Recent) => Date.now() < used.until - UNDO_MARGIN_MS;
   const undo = async (used: Recent) => {
     if (busy) return;
-    if (!canUndo(used)) {
+    // One already begun goes on past its time: the host answers a put-back that landed.
+    if (!used.undoing && !canUndo(used)) {
       redraw((n) => n + 1);
       return;
     }
@@ -251,6 +269,7 @@ export function UsePartScreen({
     const drop = (m: Kept) => {
       m.recent = m.recent.filter((u) => u.useId !== used.useId);
     };
+    const notBack = `${used.quantity} ${used.name} is not back in ${used.place}`;
     try {
       // Off what it was used for first: if that is refused, the part stays used on both.
       set(true);
@@ -267,11 +286,13 @@ export function UsePartScreen({
       change(drop);
       await Promise.resolve(held.refetch?.()).catch(() => undefined);
     } catch (error) {
+      // Off what it was used for and refused by the place: kept on the list, so it is still
+      // said when the picker is opened again.
       if (countRefused(error)) {
-        change(drop);
-        setFailed(
-          `${used.quantity} ${used.name} is not back in ${used.place}. ${refusalWords(error)}`,
-        );
+        const stuck = `${notBack}. ${refusalWords(error)}`;
+        change((m) => {
+          m.recent = m.recent.map((u) => (u.useId === used.useId ? { ...u, stuck } : u));
+        });
       } else setFailed(why(error));
     }
     setBusy(false);
@@ -279,7 +300,13 @@ export function UsePartScreen({
   const unanswered = memory.attempts.filter(
     (a) => a.unanswered && !(part && a.part.partId === part.partId && a.placeId === place?.id),
   );
-  const recent = memory.recent.filter((u) => canUndo(u) || (u.waiting && !u.undoing));
+  const recent = memory.recent.filter((u) => u.undoing || u.waiting || canUndo(u));
+  // Opened again: a part still owed to what it was used for is told once more, since the
+  // screen that opened the picker may have sent it meanwhile. Safe to hear twice.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, as the picker opens.
+  useEffect(() => {
+    for (const used of memory.recent) if (used.waiting && !used.undoing) void tell(used);
+  }, []);
 
   return (
     <>
@@ -348,22 +375,37 @@ export function UsePartScreen({
           tone="failed"
           message={`No signal when you used ${attempt.quantity} ${attempt.part.name ?? "Part"}`}
           action="Try again"
-          onAction={() => void send(attempt)}
+          onAction={() => void send(attempt, "notice")}
         />
       ))}
       {recent.map((used) => (
         <View key={used.useId}>
-          {used.waiting && !used.undoing ? (
-            <Notice
-              tone="failed"
-              message={used.waiting}
-              action="Try again"
-              onAction={() => void again(used)}
-            />
-          ) : null}
-          {canUndo(used) ? (
-            <Notice message={usedWords(used)} action="Undo" onAction={() => void undo(used)} />
-          ) : null}
+          {used.stuck ? (
+            <Notice tone="failed" message={used.stuck} hasAction={false} />
+          ) : used.undoing ? (
+            busy ? null : (
+              <Notice
+                tone="failed"
+                message={`${used.quantity} ${used.name} is not back in ${used.place} yet`}
+                action="Try again"
+                onAction={() => void undo(used)}
+              />
+            )
+          ) : (
+            <>
+              {used.waiting ? (
+                <Notice
+                  tone="failed"
+                  message={used.waiting}
+                  action="Try again"
+                  onAction={() => void again(used)}
+                />
+              ) : null}
+              {canUndo(used) ? (
+                <Notice message={usedWords(used)} action="Undo" onAction={() => void undo(used)} />
+              ) : null}
+            </>
+          )}
         </View>
       ))}
 

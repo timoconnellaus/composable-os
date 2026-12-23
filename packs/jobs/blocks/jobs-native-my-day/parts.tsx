@@ -153,6 +153,9 @@ export function PartsUsedScreen({
       onUsed,
       kept,
       onPutBack: async (part) => {
+        // From here the picker owns it: Try again on this screen would find the line this
+        // may be voiding and call it added.
+        setWaiting((all) => all.filter((p) => p.useId !== part.useId));
         let lineId = lines.current.get(part.useId);
         if (!lineId) {
           // The answer that carried the line was lost: the same key finds it. A job that
