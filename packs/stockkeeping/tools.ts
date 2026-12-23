@@ -27,12 +27,18 @@ export const HOLDER = "stockkeeping.holder";
 export const PART = "stockkeeping.part";
 export const STOCKTAKE = "stockkeeping.stocktake";
 export const LINE = "stockkeeping.countline";
+export const USED = "stockkeeping.use";
+export const PUTBACK = "stockkeeping.putback";
 export const COUNT = "stockkeeping:count";
+/** Taking a part off a place you hold as you use it, and putting one back. */
+export const USE = "stockkeeping:use";
 
 /** The most parts one stocktake counts: the host moves that many lines in one batch. */
 export const STOCKTAKE_MAX_LINES = 500;
 /** How long after finishing a stocktake its finish can be undone (U20). */
 export const UNDO_MINUTES = 10;
+/** How long after using a part it can be put back with Undo (U20). */
+export const PUT_BACK_MINUTES = 10;
 
 interface HostRecord {
   id: string;
@@ -1277,5 +1283,185 @@ export const undoFinish = defineTool({
     const other = await openAt(ctx, placeId);
     if (!other) throw undone();
     return { stocktakeId: other.id };
+  },
+});
+
+// ---------------------------------------------------------------------------------------------
+// Using a part from a place you hold, and putting one back
+
+const one = async (ctx: ExtensionContext, object: string, filter: Filter) =>
+  (await ctx.ops.call<Page>("record.list", { object, filter, limit: 1 })).items[0] ?? null;
+
+/** The host's refusal of a removal past what the place holds, said in the pack's words. */
+const tooFew = (part: HostRecord, place: HostRecord, onHand: number) =>
+  refuse(
+    "not_enough",
+    `${text(place.values.name) ?? "This place"} has ${onHand} of ${
+      text(part.values.name) ?? "this part"
+    }`,
+    { onHand },
+  );
+
+export const useMine = defineTool({
+  description:
+    "Takes some of one part off a stock place you hold (your van) because you used it: the " +
+    "host takes it off the place as the use is made. usedOn says what it was used on, in " +
+    "words (a job's address). Refused for a place you do not hold, and for more than the " +
+    "place has. Safe to send twice (requestId). A person's own act.",
+  input: z.object({
+    placeId: id,
+    partId: id,
+    quantity: z.number().int().min(1).max(100_000).describe("Whole units, one or more"),
+    usedOn: z.string().trim().max(200).optional(),
+    requestId: z
+      .string()
+      .trim()
+      .min(8)
+      .max(64)
+      .describe("A key made once for this use where it was pressed: sent again, nothing changes"),
+  }),
+  output: z.object({
+    useId: z.string(),
+    onHand: z.number().describe("What the place has of the part now"),
+  }),
+  risk: "write",
+  permission: USE,
+  humanOnly: true,
+  async handler(input, ctx) {
+    const staff = await mustHold(ctx, input.placeId);
+    const [place, part] = await Promise.all([
+      get(ctx, PLACE, input.placeId),
+      get(ctx, PART, input.partId),
+    ]);
+    const now = async () => (await levelsAt(ctx, place.id, [part.id])).get(part.id) ?? 0;
+    const mine = () => one(ctx, USED, { field: "requestKey", op: "eq", value: input.requestId });
+    const take = async (use: HostRecord) => {
+      if (use.values.state !== "used") {
+        try {
+          await ctx.ops.call<HostRecord>("record.update", {
+            object: USED,
+            id: use.id,
+            from: "taking",
+            values: { state: "used" },
+          });
+        } catch (error) {
+          // The host refuses to take more than the place has, in the batch of the move.
+          if ((error as { details?: { rule?: string } })?.details?.rule === "stock") {
+            throw tooFew(part, place, await now());
+          }
+          // Sent twice at once: the other call made the move.
+          const again = await mine();
+          if (again?.values.state !== "used") throw error;
+        }
+      }
+      return { useId: use.id, onHand: await now() };
+    };
+    const before = await mine();
+    // The key is the phone's; a use it names is finished only for the one who made it.
+    if (before) {
+      if (idOf(before.values.usedBy) !== staff.userId) {
+        throw new OpsCallError("forbidden", "This use is someone else's");
+      }
+      return take(before);
+    }
+    const onHand = await now();
+    if (onHand < input.quantity) throw tooFew(part, place, onHand);
+    let made: HostRecord;
+    try {
+      made = await ctx.ops.call<HostRecord>("record.create", {
+        object: USED,
+        values: {
+          name: text(part.values.name) ?? "Part",
+          part: part.id,
+          place: place.id,
+          quantity: input.quantity,
+          ...(input.usedOn ? { usedOn: input.usedOn } : {}),
+          usedBy: staff.userId,
+          usedByName: staff.name,
+          usedAt: new Date().toISOString(),
+          requestKey: input.requestId,
+        },
+      });
+    } catch (error) {
+      if (codeOf(error) !== "conflict") throw error;
+      const again = await mine();
+      if (!again || idOf(again.values.usedBy) !== staff.userId) throw error;
+      made = again;
+    }
+    return take(made);
+  },
+});
+
+export const putBackMine = defineTool({
+  description:
+    `Puts back a part you took off your place by mistake, within ${PUT_BACK_MINUTES} minutes ` +
+    "of using it: the host adds it to the place again, by a ledger row of its own. Once for " +
+    "a use; sent again, nothing changes. Refused for a use that is not yours. A person's own act.",
+  input: z.object({ useId: id }),
+  output: z.object({
+    putBackId: z.string(),
+    onHand: z.number().describe("What the place has of the part now"),
+  }),
+  risk: "write",
+  permission: USE,
+  humanOnly: true,
+  async handler(input, ctx) {
+    const staff = staffOf(ctx);
+    const use = await get(ctx, USED, input.useId);
+    if (idOf(use.values.usedBy) !== staff.userId) {
+      throw new OpsCallError("forbidden", "This use is someone else's");
+    }
+    if (use.values.state !== "used") throw refuse("not_used", "This part was not taken");
+    const place = idOf(use.values.place) ?? "";
+    const part = idOf(use.values.part) ?? "";
+    const mine = () => one(ctx, PUTBACK, { field: "use", op: "eq", value: use.id });
+    const now = async () => (await levelsAt(ctx, place, [part])).get(part) ?? 0;
+    const put = async (back: HostRecord) => {
+      if (back.values.state !== "back") {
+        try {
+          await ctx.ops.call<HostRecord>("record.update", {
+            object: PUTBACK,
+            id: back.id,
+            from: "putting",
+            values: { state: "back" },
+          });
+        } catch (error) {
+          const again = await mine();
+          if (again?.values.state !== "back") throw error;
+        }
+      }
+      return { putBackId: back.id, onHand: await now() };
+    };
+    const before = await mine();
+    if (before) return put(before);
+    const usedAt = Date.parse(String(use.values.usedAt ?? ""));
+    if (!(Date.now() - usedAt <= PUT_BACK_MINUTES * 60_000)) {
+      throw refuse(
+        "too_late",
+        `A part can be put back for ${PUT_BACK_MINUTES} minutes after it is used. Ask the office to correct the stock.`,
+      );
+    }
+    let made: HostRecord;
+    try {
+      made = await ctx.ops.call<HostRecord>("record.create", {
+        object: PUTBACK,
+        values: {
+          name: text(use.values.name) ?? "Part",
+          use: use.id,
+          part,
+          place,
+          quantity: num(use.values.quantity),
+          putBackBy: staff.userId,
+          putBackByName: staff.name,
+          putBackAt: new Date().toISOString(),
+        },
+      });
+    } catch (error) {
+      if (codeOf(error) !== "conflict") throw error;
+      const again = await mine();
+      if (!again) throw error;
+      made = again;
+    }
+    return put(made);
   },
 });

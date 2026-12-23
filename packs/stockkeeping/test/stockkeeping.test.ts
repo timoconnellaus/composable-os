@@ -11,7 +11,16 @@
 import { createTestHost, type TestHost } from "@composable-os/sdk/testing";
 import { beforeEach, describe, expect, it } from "vitest";
 import stock from "../index.ts";
-import { LINE, PART, PLACE, STOCKTAKE, UNDO_MINUTES } from "../tools.ts";
+import {
+  LINE,
+  PART,
+  PLACE,
+  PUT_BACK_MINUTES,
+  PUTBACK,
+  STOCKTAKE,
+  UNDO_MINUTES,
+  USED,
+} from "../tools.ts";
 
 const SAM = { kind: "staff", userId: "usr_sam", name: "Sam" } as const;
 const KIM = { kind: "staff", userId: "usr_kim", name: "Kim" } as const;
@@ -670,5 +679,109 @@ describe("a place's holder", () => {
       .map(([name]) => name)
       .sort();
     expect(open).toEqual(["countMine", "myPlaces", "myStockAt", "myStocktake"]);
+  });
+});
+
+describe("a part used from a place you hold", () => {
+  /** What the host does as a use is made or a part put back: the place's stock moves once. */
+  const moved = new Set<string>();
+  function settle() {
+    for (const [object, state, sign] of [
+      [USED, "used", -1],
+      [PUTBACK, "back", 1],
+    ] as const) {
+      for (const [recordId, row] of host.records.get(object) ?? []) {
+        if (row.state !== state || moved.has(recordId)) continue;
+        moved.add(recordId);
+        move(String(row.place), String(row.part), sign * Number(row.quantity));
+      }
+    }
+  }
+  beforeEach(() => moved.clear());
+  const use = async (
+    input: { placeId?: string; partId?: string; quantity?: number; requestId?: string } = {},
+    caller: typeof SAM | typeof KIM = KIM,
+  ) => {
+    const out = await host.runTool<{ useId: string; onHand: number }>(
+      "useMine",
+      {
+        placeId: VAN,
+        partId: HOSE,
+        quantity: 2,
+        usedOn: "12 Example Street",
+        requestId: "use-key-0001",
+        ...input,
+      },
+      { caller },
+    );
+    settle();
+    return out;
+  };
+  const putBack = async (useId: string, caller: typeof SAM | typeof KIM = KIM) => {
+    const out = await host.runTool<{ putBackId: string }>("putBackMine", { useId }, { caller });
+    settle();
+    return out;
+  };
+
+  it("takes it off the van once, however often the press is sent", async () => {
+    const first = await use();
+    expect(level(VAN, HOSE)).toBe(4);
+    const again = await use();
+    expect(again.useId).toBe(first.useId);
+    expect(level(VAN, HOSE)).toBe(4);
+    expect(host.records.get(USED)?.get(first.useId)).toMatchObject({
+      state: "used",
+      quantity: 2,
+      usedOn: "12 Example Street",
+      usedByName: "Kim",
+    });
+  });
+
+  it("is refused for more than the van has, saying how many it has", async () => {
+    expect(await refusal(use({ quantity: 7 }))).toMatchObject({
+      code: "conflict",
+      message: "Van 2 has 6 of Flexi hose 450 mm",
+      rule: "not_enough",
+      onHand: 6,
+    });
+    expect(level(VAN, HOSE)).toBe(6);
+    expect(host.records.get(USED)?.size ?? 0).toBe(0);
+  });
+
+  it("is refused for a place the caller does not hold", async () => {
+    expect(await refusal(use({ placeId: WAREHOUSE }))).toMatchObject({ code: "forbidden" });
+    expect(await refusal(use({}, SAM))).toMatchObject({ code: "forbidden" });
+    expect(level(VAN, HOSE)).toBe(6);
+  });
+
+  it("puts it back once, and only for the one who used it", async () => {
+    const { useId } = await use();
+    expect(await refusal(putBack(useId, SAM))).toMatchObject({ code: "forbidden" });
+    const back = await putBack(useId);
+    expect(level(VAN, HOSE)).toBe(6);
+    expect((await putBack(useId)).putBackId).toBe(back.putBackId);
+    expect(level(VAN, HOSE)).toBe(6);
+    expect(host.records.get(PUTBACK)?.size).toBe(1);
+  });
+
+  it("is not put back after the time to undo has gone", async () => {
+    const { useId } = await use();
+    const row = host.records.get(USED)?.get(useId);
+    if (row) row.usedAt = new Date(Date.now() - (PUT_BACK_MINUTES + 1) * 60_000).toISOString();
+    expect(await refusal(putBack(useId))).toMatchObject({
+      code: "conflict",
+      rule: "too_late",
+    });
+    expect(level(VAN, HOSE)).toBe(4);
+  });
+
+  it("moves stock only through tools a person calls with the permission", () => {
+    for (const name of ["useMine", "putBackMine"] as const) {
+      expect(stock.tools?.[name]).toMatchObject({
+        humanOnly: true,
+        permission: "stockkeeping:use",
+      });
+    }
+    expect(stock.grantable).toEqual(["stockkeeping:use"]);
   });
 });

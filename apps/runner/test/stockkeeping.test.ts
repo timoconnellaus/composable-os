@@ -416,6 +416,66 @@ describe("who can do what (AC 7, 10)", () => {
     );
   });
 
+  it("a holder granted stockkeeping:use takes a part off their van and puts it back", async () => {
+    const { van, warehouse, hose } = await stocked();
+    await create("stockkeeping.holder", { place: van, staff: tradie.id, name: tradie.name });
+    const use = (input: Record<string, unknown> = {}) =>
+      tool<{ useId: string; onHand: number }>(
+        "useMine",
+        { placeId: van, partId: hose, quantity: 2, usedOn: "12 Example Street", ...input },
+        tradie,
+      );
+    // A crew account of another pack's role has no Stock permission until an admin ticks it.
+    expect((await refusal(use({ requestId: unique("use-") }))).code).toBe("forbidden");
+    await run(
+      "user.setPermissions",
+      { id: tradie.id, permissions: ["stockkeeping:use"] },
+      staff(admin),
+    );
+    const requestId = unique("use-");
+    const used = await use({ requestId });
+    expect(used.onHand).toBe(4);
+    expect(await at(hose, van)).toBe(4);
+    // Sent again, nothing more is taken.
+    expect((await use({ requestId })).useId).toBe(used.useId);
+    expect(await at(hose, van)).toBe(4);
+    expect((await ledger(hose, van))[0]).toMatchObject({ kind: "used", quantity: -2 });
+    // More than the van has, and a place they do not hold: the tool's own refusals.
+    const tooMany = await refusal(use({ quantity: 5, requestId: unique("use-") }));
+    expect(tooMany.details).toMatchObject({ rule: "not_enough", onHand: 4 });
+    expect((await refusal(use({ placeId: warehouse, requestId: unique("use-") }))).inner).toBe(
+      "forbidden",
+    );
+    expect(await at(hose, warehouse)).toBe(10);
+    // A record write never takes stock: nobody makes a use by hand, and the tool's own is
+    // moved only by the tool.
+    expect(
+      (
+        await refusal(
+          run(
+            "record.create",
+            { object: "stockkeeping.use", values: { part: hose, place: van, quantity: 1 } },
+            staff(admin),
+          ),
+        )
+      ).code,
+    ).toBeDefined();
+    expect(await at(hose, van)).toBe(4);
+
+    const back = await tool<{ putBackId: string; onHand: number }>(
+      "putBackMine",
+      { useId: used.useId },
+      tradie,
+    );
+    expect(back.onHand).toBe(6);
+    expect((await ledger(hose, van))[0]).toMatchObject({ kind: "returned", quantity: 2 });
+    // Once for a use.
+    expect(
+      (await tool<{ putBackId: string }>("putBackMine", { useId: used.useId }, tradie)).putBackId,
+    ).toBe(back.putBackId);
+    expect(await at(hose, van)).toBe(6);
+  });
+
   it("the stockroom role counts and reads no person", async () => {
     expect((await refusal(run("person.list", {}, staff(storeperson)))).code).toBe("forbidden");
     expect(
