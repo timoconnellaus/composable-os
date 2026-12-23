@@ -113,14 +113,15 @@ The owner answered "Yes stop using figcraft" (confirmed by the relay in its own 
 - **Session done merged (PR 1069).** It says "Heaviest and longest" and "up from" last time, not
   "Personal best": the session's read has only the last time, not an all-time best.
 - **Demo video merged (PR 1070, a93dad1cb) and Today merged (PR 1071, ed530b698).**
-- **Not changed, with my pick:**
-  - Bookings: "Book" stays. The word is one key shared with the web timetable's row button, and
-    the class view is generated; "Book class" on the phone only means taking that view over. Pick:
-    leave it, or take it over when Bookings next changes.
-  - The line "Booked with <membership>." above the Book button stays: it says which membership
-    pays. The mock-up had only the row.
-  - The session overview, the finish list and the change-a-set screen are still the generated
-    ones. The mock-up shows the rest bar on the overview too; that needs the overview taken over.
+- **Bookings merged (PR 1080, a6fa88c65):** Classes, a class, Bookings and a booking, by hand: one
+  list view and one class view. "Book class" is the phone's own word. A booking goes through at
+  the press with Undo on the list; a cancel asks on the page; the waitlist's join and leave come
+  from the host's numbers (leaving uses `x.bookings.leaveWaitlist`). The line "Booked with your
+  membership or pass." stays, a difference from the mock-up for the owner to see.
+- **Session overview, finish list and change-a-set (PR 1082):** by hand; the rest bar shows on the
+  overview; the foot is "Finish session". This also puts back the way to finish a session, which
+  PR 1068 had lost.
+- **What the host does not say yet** (why some things differ from the mock-up) is issue #1085.
 - **Before members can install:** the app shell (sign-in by emailed code, tabs, account), the gym
   app passing its video player and buzz, a build signed under the gym's store accounts, and a run
   on a real phone. The Tradies session proposes to build the shell once for both; the owner to
