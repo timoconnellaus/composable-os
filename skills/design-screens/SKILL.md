@@ -71,11 +71,10 @@ while rounds are still running (they would have to be rewritten each round).
 2. **Write the docs:** an ADR for the decisions, the stage spec's section with its acceptance
    criteria, `CONTEXT.md` for new words and `docs/architecture.md` when the shape changed. Run
    them through `avoid-ai-writing`.
-3. **Draw the frames in FigCraft** from the agreed mockups, following
-   [`design/README.md`](../../design/README.md): library instances only, no raw values, 1280 and
-   390, `node design/check.mjs` passing, PNGs exported beside the file. Open the file in FigCraft
-   for the owner (`open -a FigCraft <file>`) and get the frames agreed. Mockups never stand in for
-   frames.
+3. **No FigCraft frames** (the owner, 2026-12-23, ADR 1770). The agreed mockups are the design:
+   the screens are written by hand from the shared parts to match them, and the PR shows each
+   built screen beside its mockup. A screen whose view is still generated from a frame is taken
+   over as [`design/README.md`](../../design/README.md) says.
 4. **Build with Opus agents,** in this order:
    - **The data first:** layout, operations, pure client logic and their tests. Its acceptance
      criteria include the rules the host enforces (ADRs 0401, 0404), not only what the screen

@@ -79,7 +79,9 @@ export function checkLinks() {
       const ref = `${file}#${name}`;
       unknownCodeOnly.delete(ref);
       if (used.has(ref) || codeOnly[ref]) continue;
-      problems.push(`${ref}: no part in the design library links to it`);
+      problems.push(
+        `${ref}: no part in the design library links to it (a new part needs none: list it as codeOnly in design/parts-checks.json with the mock-up it was agreed in, ADR 1770)`,
+      );
     }
   }
   for (const ref of unknownCodeOnly)

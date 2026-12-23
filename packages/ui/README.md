@@ -13,6 +13,9 @@ Import components as `@composable-os/ui/components/<name>` and the theme as `@co
 Every component here is also a FigCraft component in [`design/library.figcraft`](../../design/README.md),
 linked to its code, and screens are designed from those. A PR that adds or changes a component
 (a variant, a size, a state, a new export) changes its FigCraft component in the same PR.
+Since 2026-12-23 (ADR 1770) a new component needs no FigCraft component: it is listed under
+`codeOnly` in [`design/parts-checks.json`](../../design/parts-checks.json) with the mock-up it
+was agreed in. A component that has one is still checked against it.
 
 Every app screen is drawn in Inter, bundled with the app (`@fontsource-variable/inter`, nothing
 fetched from another origin), so it looks the same on every platform and matches the designs; the

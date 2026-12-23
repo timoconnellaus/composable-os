@@ -595,6 +595,12 @@ component workbench is dropped. The PR links the agreed frame and its exported p
 a mockup. A pattern is still agreed running, once, and the owner still passes every built screen
 in a `kim review`, checked against its frame.
 
+**Amended 2026-12-23 (owner, ADR 1770):** FigCraft is out of the flow. The design a screen is built
+from is the mock-up the owner agreed, drawn from the shared parts; no frame is drawn for a new or
+changed screen, and its view is written by hand from the shared parts. The PR links the agreed
+mock-up and shows the built screen beside it. A view still generated from a frame is held to that
+frame until its screen changes.
+
 **Example:** "orders to send" drawn as a queue with each order's picture, buyer, what to pack and
 "Mark sent", agreed, then built. A list that appears because the shipment object exists breaks it.
 
