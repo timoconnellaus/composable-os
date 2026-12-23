@@ -43,7 +43,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { useIsMobile } from "../ui-hooks/use-mobile.ts";
 import { Input } from "../ui-input/input.tsx";
 import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
@@ -190,11 +190,11 @@ function NameDialog({
   return (
     <Dialog open onOpenChange={(o) => (o ? null : onClose())}>
       <DialogContent className="sm:max-w-md" data-cos="dialog:programs.libraryitem.new">
-        <form
+        <Form
           className="contents"
           onSubmit={async (e) => {
             e.preventDefault();
-            if (!typed || pending) return;
+            if (pending) return;
             setPending(true);
             try {
               await onSave(typed);
@@ -210,7 +210,11 @@ function NameDialog({
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
           </DialogHeader>
-          <Field data-invalid={problem ? true : undefined}>
+          <Field
+            need="required"
+            missing={t("gym.programs.nameNeeded")}
+            data-invalid={problem ? true : undefined}
+          >
             <FieldLabel htmlFor="library-item-name">{t("gym.programs.name")}</FieldLabel>
             <Input
               id="library-item-name"
@@ -229,11 +233,11 @@ function NameDialog({
             <Button type="button" variant="outline" onClick={onClose}>
               {t("gym.programs.cancel")}
             </Button>
-            <Button type="submit" disabled={!typed || pending}>
+            <Button type="submit" disabled={pending}>
               {action}
             </Button>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

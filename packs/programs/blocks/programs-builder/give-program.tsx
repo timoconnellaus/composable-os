@@ -132,7 +132,7 @@ export function GiveProgram({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t("gym.programs.cancel")}
             </Button>
-            <Button type="submit" disabled={!start || assign.isPending}>
+            <Button type="submit" disabled={assign.isPending}>
               {t("gym.programs.assign")}
             </Button>
           </DialogFooter>

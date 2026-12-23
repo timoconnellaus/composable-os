@@ -23,7 +23,7 @@ import { t } from "@composable-os/pack-programs/messages";
 import { useMemo, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui-card/card.tsx";
-import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, FieldLegend, FieldSet, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { Picker } from "../ui-picker/picker.tsx";
 import {
@@ -322,124 +322,129 @@ function ExerciseForm({
       <CardHeader>
         <CardTitle>{exercise ? `Edit ${String(v.name ?? "")}` : "New exercise"}</CardTitle>
       </CardHeader>
-      <CardContent className="grid gap-3 text-sm">
-        <Field className="gap-1">
-          <FieldLabel htmlFor="exercise-name">Name</FieldLabel>
-          <Input id="exercise-name" value={name} onChange={(e) => setName(e.target.value)} />
-        </Field>
-        <Field className="gap-1">
-          <FieldLabel htmlFor="exercise-video">Demo video (a link)</FieldLabel>
-          <Input id="exercise-video" value={video} onChange={(e) => setVideo(e.target.value)} />
-        </Field>
-        <Field className="gap-1">
-          <FieldLabel htmlFor="exercise-cues">Coaching cues</FieldLabel>
-          <Textarea
-            id="exercise-cues"
-            className="min-h-16"
-            value={cues}
-            onChange={(e) => setCues(e.target.value)}
-          />
-        </Field>
-        <Field className="gap-1">
-          <FieldLabel htmlFor="exercise-type">{t("gym.programs.trainingType")}</FieldLabel>
-          <Select
-            value={type}
-            onValueChange={(next) => {
-              setType(next);
-              // A new exercise is measured as its type is, until someone says otherwise.
-              if (!exercise) setMeasure(defaultMeasure(next));
-              if (secondType === next) setSecondType("");
-            }}
-          >
-            <SelectTrigger id="exercise-type">
-              <SelectValue placeholder={t("gym.programs.noType")} />
-            </SelectTrigger>
-            <SelectContent>
-              {typeOptions().map((o) => (
-                <SelectItem key={o.value} value={o.value}>
-                  {o.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field className="gap-1">
-          <FieldLabel htmlFor="exercise-second-type">{t("gym.programs.secondType")}</FieldLabel>
-          <Select
-            value={secondType || "none"}
-            onValueChange={(next) => setSecondType(next === "none" ? "" : next)}
-          >
-            <SelectTrigger id="exercise-second-type">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">{t("gym.programs.noSecondType")}</SelectItem>
-              {typeOptions()
-                .filter((o) => o.value !== type)
-                .map((o) => (
+      <CardContent>
+        <Form
+          className="grid gap-3 text-sm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          <Field need="required" missing={t("gym.programs.nameNeeded")} className="gap-1">
+            <FieldLabel htmlFor="exercise-name">Name</FieldLabel>
+            <Input id="exercise-name" value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <Field need="optional" className="gap-1">
+            <FieldLabel htmlFor="exercise-video">Link to a demo video</FieldLabel>
+            <Input id="exercise-video" value={video} onChange={(e) => setVideo(e.target.value)} />
+          </Field>
+          <Field need="optional" className="gap-1">
+            <FieldLabel htmlFor="exercise-cues">Coaching cues</FieldLabel>
+            <Textarea
+              id="exercise-cues"
+              className="min-h-16"
+              value={cues}
+              onChange={(e) => setCues(e.target.value)}
+            />
+          </Field>
+          <Field need="optional" className="gap-1">
+            <FieldLabel htmlFor="exercise-type">{t("gym.programs.trainingType")}</FieldLabel>
+            <Select
+              value={type}
+              onValueChange={(next) => {
+                setType(next);
+                // A new exercise is measured as its type is, until someone says otherwise.
+                if (!exercise) setMeasure(defaultMeasure(next));
+                if (secondType === next) setSecondType("");
+              }}
+            >
+              <SelectTrigger id="exercise-type">
+                <SelectValue placeholder={t("gym.programs.noType")} />
+              </SelectTrigger>
+              <SelectContent>
+                {typeOptions().map((o) => (
                   <SelectItem key={o.value} value={o.value}>
                     {o.label}
                   </SelectItem>
                 ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        <FieldSet className="gap-1">
-          <FieldLegend variant="label" className="mb-0 text-muted-foreground text-xs">
-            {t("gym.programs.bodyAreas")}
-          </FieldLegend>
-          <Picker
-            label={t("gym.programs.bodyAreas")}
-            placeholder={t("gym.programs.oneOrTwoAreas")}
-            options={areaOptions()}
-            value={areas}
-            onValueChange={(next) => setAreas(next.slice(-2))}
-          />
-        </FieldSet>
-        <Field className="gap-1">
-          <FieldLabel htmlFor="exercise-measure">Measured by</FieldLabel>
-          <Select value={measure} onValueChange={setMeasure}>
-            <SelectTrigger id="exercise-measure">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {MEASURES.map((m) => (
-                <SelectItem key={m.value} value={m.value}>
-                  {m.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        {[
-          ["Easier versions", easier, setEasier] as const,
-          ["Harder versions", harder, setHarder] as const,
-        ].map(([label, list, set]) => (
-          <FieldSet key={label} className="gap-1">
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field className="gap-1">
+            <FieldLabel htmlFor="exercise-second-type">{t("gym.programs.secondType")}</FieldLabel>
+            <Select
+              value={secondType || "none"}
+              onValueChange={(next) => setSecondType(next === "none" ? "" : next)}
+            >
+              <SelectTrigger id="exercise-second-type">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">{t("gym.programs.noSecondType")}</SelectItem>
+                {typeOptions()
+                  .filter((o) => o.value !== type)
+                  .map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <FieldSet className="gap-1">
             <FieldLegend variant="label" className="mb-0 text-muted-foreground text-xs">
-              {label}
+              {t("gym.programs.bodyAreas")}
             </FieldLegend>
             <Picker
-              label={label}
-              placeholder="Search the bank"
-              options={others.map((e) => ({ value: e.id, label: String(e.values.name) }))}
-              value={list}
-              onValueChange={set}
+              label={t("gym.programs.bodyAreas")}
+              placeholder={t("gym.programs.oneOrTwoAreas")}
+              options={areaOptions()}
+              value={areas}
+              onValueChange={(next) => setAreas(next.slice(-2))}
             />
           </FieldSet>
-        ))}
-        {error ? <FieldError>{error}</FieldError> : null}
-        <div className="flex gap-2">
-          <Button
-            disabled={!name.trim() || create.isPending || update.isPending}
-            onClick={() => void save()}
-          >
-            Save
-          </Button>
-          <Button variant="ghost" onClick={onDone}>
-            Cancel
-          </Button>
-        </div>
+          <Field className="gap-1">
+            <FieldLabel htmlFor="exercise-measure">Measured by</FieldLabel>
+            <Select value={measure} onValueChange={setMeasure}>
+              <SelectTrigger id="exercise-measure">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {MEASURES.map((m) => (
+                  <SelectItem key={m.value} value={m.value}>
+                    {m.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          {[
+            ["Easier versions", easier, setEasier] as const,
+            ["Harder versions", harder, setHarder] as const,
+          ].map(([label, list, set]) => (
+            <FieldSet key={label} className="gap-1">
+              <FieldLegend variant="label" className="mb-0 text-muted-foreground text-xs">
+                {label}
+              </FieldLegend>
+              <Picker
+                label={label}
+                placeholder="Search the bank"
+                options={others.map((e) => ({ value: e.id, label: String(e.values.name) }))}
+                value={list}
+                onValueChange={set}
+              />
+            </FieldSet>
+          ))}
+          {error ? <FieldError>{error}</FieldError> : null}
+          <div className="flex gap-2">
+            <Button type="submit" disabled={create.isPending || update.isPending}>
+              Save
+            </Button>
+            <Button type="button" variant="ghost" onClick={onDone}>
+              Cancel
+            </Button>
+          </div>
+        </Form>
       </CardContent>
     </Card>
   );

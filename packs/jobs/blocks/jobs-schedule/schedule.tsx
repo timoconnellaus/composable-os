@@ -9,11 +9,11 @@
 import { dateIn, formatDay } from "@composable-os/client";
 import { type JobsHooks, visitWhen, workingDaysFrom } from "@composable-os/pack-jobs/client";
 import type { RosteringHooks } from "@composable-os/pack-rostering/client";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Alert, AlertAction, AlertTitle } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { Field, FieldDescription, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { OptionCard } from "../ui-option-card/option-card.tsx";
 import { RadioGroup } from "../ui-radio-group/radio-group.tsx";
@@ -114,6 +114,7 @@ export function Schedule({
   const me = rostering.useMe();
   const waiting = jobs.useVisitsToArrange();
   const [choosing, setChoosing] = useState(false);
+  const bookFormId = useId();
   const [jobId, setJobId] = useState<string | null>(null);
   const [day, setDay] = useState<string | null>(null);
   const [booking, setBooking] = useState<{ jobId: string; date: string } | null>(null);
@@ -244,12 +245,9 @@ export function Schedule({
         footer={
           <>
             <Button
-              disabled={!chosen || !date}
-              onClick={() => {
-                if (!chosen || !date) return;
-                setBooking({ jobId: chosen.jobId, date });
-                setChoosing(false);
-              }}
+              type="submit"
+              form={bookFormId}
+              disabled={!waiting.data || !list.length || !date}
             >
               Choose a time
             </Button>
@@ -266,7 +264,16 @@ export function Schedule({
         ) : list.length === 0 ? (
           <EmptyState title="No jobs are waiting for a visit." />
         ) : (
-          <>
+          <Form
+            id={bookFormId}
+            className="contents"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!chosen || !date) return;
+              setBooking({ jobId: chosen.jobId, date });
+              setChoosing(false);
+            }}
+          >
             <Field>
               <FieldLabel>Day</FieldLabel>
               <Select value={date} onValueChange={setDay}>
@@ -282,7 +289,7 @@ export function Schedule({
                 </SelectContent>
               </Select>
             </Field>
-            <Field>
+            <Field need="required" missing="Choose a job">
               <FieldLabel>Job</FieldLabel>
               <RadioGroup value={jobId ?? ""} onValueChange={setJobId} aria-label="Job">
                 {list.map((job) => (
@@ -300,7 +307,7 @@ export function Schedule({
                 <FieldDescription>More jobs are waiting than are listed here.</FieldDescription>
               )}
             </Field>
-          </>
+          </Form>
         )}
       </ItemSheet>
       {booking && (
