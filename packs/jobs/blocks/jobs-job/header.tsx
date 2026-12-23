@@ -70,16 +70,24 @@ export function JobHeader({
     return answer.data.quote;
   };
 
+  /** The job's prices and customer beside its draft, asked again: never the page's older answer. */
+  const compare = async () => {
+    const answer = ((await supplied.refetch?.()) ?? {}) as Pick<typeof supplied, "data" | "error">;
+    if (answer.error || !answer.data)
+      throw answer.error ?? new Error("We could not load the job's prices.");
+    return answer.data;
+  };
+
   /**
-   * Whether the job and its quote are still what the page shows. The page may have been open while
-   * the job's customer changed or someone else sent a quote, and what is sent is what was read.
+   * What the host says of the job's prices and its draft now, when the job and its quote are still
+   * what the page shows, else null. The page may have been open while the job's customer changed or
+   * someone else sent a quote, and what is sent is what was read. Compared after the quote is read:
+   * a draft changed in between has another version, and the host refuses to send the one read.
    */
-  async function asShown(): Promise<boolean> {
-    const [now, answer] = await Promise.all([read(), supplied.refetch?.()]);
-    if (!same(now, quote)) return false;
-    const says = (answer ?? {}) as Pick<typeof supplied, "data" | "error">;
-    if (says.error) throw says.error;
-    return same(says.data?.create, supplied.data?.create);
+  async function asShown() {
+    const now = await read();
+    const says = await compare();
+    return same(now, quote) && same(says.create, supplied.data?.create) ? says : null;
   }
 
   /** Writes the draft where there is none, and sends it, once anything to check has been said. */
@@ -89,26 +97,34 @@ export function JobHeader({
     setSaid(null);
     setProblem(null);
     try {
-      if (!(await asShown())) {
+      let says = await asShown();
+      if (!says) {
         await links?.refresh?.();
         setProblem("This job has changed since you opened it. Check the quote before you send it.");
         return;
       }
       let toSend = quote;
       if (!toSend) {
-        if (!supplied.data) return;
-        await create.mutateAsync(supplied.data.create);
+        await create.mutateAsync(says.create);
         toSend = await read();
         if (toSend?.state !== "draft") {
           setProblem("The quote was not sent. Try again.");
           return;
         }
+        says = await compare();
       }
-      const check = toCheck(toSend, quote ? supplied.data?.inStep : null);
+      if (says.sameCustomer === false) {
+        await links?.refresh?.();
+        setProblem("The job's customer has changed since this quote was written. Check the quote.");
+        return;
+      }
+      const check = toCheck(toSend, says.inStep);
       const about = `${toSend.quoteId} ${toSend.version} ${check}`;
       if (check && warned !== about) {
         setWarned(about);
-        setProblem(`The quote is not sent yet. ${check}`);
+        setProblem(
+          `The quote is not sent yet. ${check} Press Send quote again to send it as it is.`,
+        );
         return;
       }
       const sent = await send.mutateAsync({ id: toSend.quoteId, version: toSend.version });

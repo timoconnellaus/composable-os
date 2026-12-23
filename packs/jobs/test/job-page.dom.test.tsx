@@ -260,6 +260,51 @@ describe("a job's next step", () => {
     await press("Send quote");
     expect(create).not.toHaveBeenCalled();
     expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith({ id: "qte_1", version: 3 });
+  });
+
+  it("a draft changed since it was warned about is said again, and only that one is sent", async () => {
+    const over = (version: number) =>
+      ({ ...QUOTE, version, depositWarning: { message: "The deposit is over 10%." } }) as Quote;
+    let held = over(3);
+    const answer = () => answered({ quote: held, quoteIds: ["qte_1"], jobAccepted: false });
+    const { jobs, send } = office(over(3), {
+      useJobQuote: () => ({ ...answer(), refetch: async () => answer() }),
+    });
+    const draw = () =>
+      act(async () => root?.render(<JobHeader jobs={jobs} jobId="job_1" links={links} />));
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    held = over(4);
+    await draw();
+    await press("Send quote");
+    expect(send).not.toHaveBeenCalled();
+    expect(said()).toContain("The deposit is over 10%.");
+    await press("Send quote");
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith({ id: "qte_1", version: 4 });
+  });
+
+  it("goes by what the host says of the draft now, not by the page's older answer", async () => {
+    const now = (over: Record<string, unknown>) => ({
+      useQuoteFor: () => ({
+        ...answered({ ...SUPPLIED, inStep: true, sameCustomer: true }),
+        refetch: async () => answered({ ...SUPPLIED, inStep: true, sameCustomer: true, ...over }),
+      }),
+    });
+    const prices = office(QUOTE, now({ inStep: false }));
+    await mount(<JobHeader jobs={prices.jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    expect(prices.send).not.toHaveBeenCalled();
+    expect(said()).toContain("The job's prices have changed since this quote was written.");
+    await act(async () => root?.unmount());
+    box.remove();
+    const customer = office(QUOTE, now({ sameCustomer: false }));
+    await mount(<JobHeader jobs={customer.jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    await press("Send quote");
+    expect(customer.send).not.toHaveBeenCalled();
+    expect(said()).toContain("The job's customer has changed since this quote was written.");
   });
 
   it("a draft whose job's prices have changed says so in the header before it goes", async () => {

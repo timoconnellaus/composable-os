@@ -63,9 +63,15 @@ export function yesToMarketing(questions: Questions, answers: Answers): boolean 
 /**
  * What a form's answers say about marketing, for the line on the record it makes: the offers
  * question's yes or no, else a `marketing` consent line's, or null where neither was answered.
+ * Where no yes is kept (a child's link, `guarded`), only a no is said, to either of them.
  */
-export function marketingAnswer(questions: Questions, answers: Answers): boolean | null {
+export function marketingAnswer(
+  questions: Questions,
+  answers: Answers,
+  guarded = false,
+): boolean | null {
   const offers = offersAnswered(questions, answers);
+  if (guarded) return offers?.yes === false || noToMarketing(questions, answers) ? false : null;
   if (offers) return offers.yes;
   if (noToMarketing(questions, answers)) return false;
   return yesToMarketing(questions, answers) ? true : null;

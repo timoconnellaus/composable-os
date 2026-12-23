@@ -24,6 +24,7 @@ import {
   type PublicPrincipal,
   setExtensionObjects,
 } from "../src/index.ts";
+import { marketingAnswer } from "../src/intake/offers.ts";
 import { erasedAddressHash } from "../src/records/erase-subject.ts";
 import { call, outside } from "./customer-fixtures.ts";
 import { meterDatabase, rawSql } from "./database.ts";
@@ -975,6 +976,29 @@ describe("a destination (criterion 12)", () => {
     expect(await subjectOf("a".repeat(3000))).toBe("a".repeat(1000));
     // The cut never leaves half an emoji behind.
     expect(await subjectOf(`${"a".repeat(999)}${"😀".repeat(20)}`)).toBe("a".repeat(999));
+  });
+});
+
+describe("what a form's answers say about marketing", () => {
+  const asked = {
+    items: [
+      { kind: "yesNo", key: "offers", offers: true, label: "Texts?" },
+      { kind: "consent", key: "news", purpose: "marketing", words: "Keep me updated" },
+    ],
+  } as never;
+  const answer = (offers: boolean, news: boolean) =>
+    ({
+      answers: [
+        { key: "offers", kind: "yesNo", value: offers },
+        { key: "news", kind: "consent", value: news },
+      ],
+    }) as never;
+
+  it("a child's link says any no, and never a yes, since none is kept", () => {
+    expect(marketingAnswer(asked, answer(true, true))).toBe(true);
+    expect(marketingAnswer(asked, answer(true, true), true)).toBeNull();
+    expect(marketingAnswer(asked, answer(true, false), true)).toBe(false);
+    expect(marketingAnswer(asked, answer(false, true), true)).toBe(false);
   });
 });
 
