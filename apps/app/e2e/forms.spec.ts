@@ -161,6 +161,11 @@ test("a visitor fills in a form on the business's website (the form block)", asy
   await guest.getByRole("button", { name: "Send" }).click();
   const problems = guest.getByRole("alert");
   await expect(problems).toContainText("Some answers need another look");
+  // The marketing line is Yes and No with neither chosen, and leaving it is not something to fix.
+  const news = guest.getByRole("group", { name: /^Keep me updated by email/ });
+  await expect(news.getByRole("radio")).toHaveCount(2);
+  await expect(news.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(problems.getByRole("link", { name: /Keep me updated/ })).toHaveCount(0);
   await expect(
     problems.getByRole("link", { name: /Your name: Answer this question/ }),
   ).toBeVisible();

@@ -456,7 +456,7 @@ export async function submitIntake(
   // link's answers are its Person's, sent once: no mailbox to count.
   const view = hostView(ctx, form.anonymous);
   // A link for a child (a Person with a live guardian) is answered by someone else: what they
-  // type fills none of the child's fields, and no "keep me updated" tick is kept for the child.
+  // type fills none of the child's fields, and no "keep me updated" yes is kept for the child.
   const guarded = link ? await hasLiveGuardian(ctx.db, link.personId) : false;
   const given = form.anonymous ? {} : personAnswers(form.questions, answers);
   const typed =

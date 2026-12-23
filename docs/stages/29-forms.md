@@ -123,7 +123,7 @@ no account; a member fills it in signed in, or from a personal link in an email 
 Every answer lands in one inbox in the admin, linked to the right Person, and, where the business
 chose, as a record of another pack (a Lead, later a job request). Staff are told; the visitor gets
 a short receipt. Spam is kept out without making real people solve puzzles. The exact words of a
-"keep me updated" tick are kept with the answer. Waivers, health questions and signatures stay with
+"keep me updated" answer are kept with the answer. Waivers, health questions and signatures stay with
 Agreements (stage 44): a form gathers information, an agreement is evidence of a promise.
 
 This stage also owns **the public-write door**: the one reviewed way the public may create a
@@ -275,7 +275,7 @@ submission gets the same answer as a real one. Staff mark spam; spam is purged a
 | **An AI that answers or deletes submissions** | Public text is outside text: an AI may summarise and suggest "spam", never reply on its own, delete, or publish |
 | **Waivers and health questions as forms** | Stage 44 holds them: versions nobody changes, enforcement before paying or booking, health answers out of every bulk path. The form builder has no health question kind |
 | **Confirming the visitor's address before keeping an enquiry** (decision 7) | It loses enquiries, and anyone can type someone else's address anyway. The host keeps how sure it is instead, and nothing a visitor typed changes what a Person already has |
-| **A consent flag on the Person, owned by Forms** | Consent to be contacted and unsubscribe are Notifications' (stage 30). Forms keeps the evidence (the tick, the words, the time) and hands it to stage 30's register |
+| **A consent flag on the Person, owned by Forms** | Consent to be contacted and unsubscribe are Notifications' (stage 30). Forms keeps the evidence (the yes, the words, the time) and hands it to stage 30's register |
 | **A "my enquiries" section in My account** | Nothing a customer must act on; the receipt says it arrived. A waiting personal link is the one thing shown, as an attention item |
 
 ## Platform work and pack work
@@ -386,10 +386,10 @@ with (amended 2026-12-23 on the owner's correction; it was a tick box, never tic
 the submission is the evidence: who (the Person), when (the submission's time), and the exact words
 (the published version the submission points at, which nobody changes). Forms records nothing on
 the Person. **Consent to be contacted and unsubscribing are Notifications' (stage 30)**: when stage
-30 builds its consent register, a ticked marketing line is written there in the submission's batch
+30 builds its consent register, a yes to the marketing line is written there in the submission's batch
 (through stage 30's operation, as the host's change with the submitter's mark), and stage 30's
-build carries over the ticks already kept. Until then the Forms pack ships a view, "Asked to hear
-from us", of ticked submissions with their Person, time and wording. Staff and an AI cannot tick it
+build carries over the yeses already kept. Until then the Forms pack ships a view, "Asked to hear
+from us", of the submissions that said yes, with their Person, time and wording. Staff and an AI cannot say yes to it
 for someone; a staff-entered submission (`x.forms.enter`) has no marketing line. Sending news is
 stage 30's and 36's. Whether the wording is enough, and how long to keep it, is for the business to
 confirm with its lawyer.
@@ -479,7 +479,7 @@ No client address, user agent or device fingerprint is stored.
 May: draft a form and ask to publish it (a person approves); read submissions (they are outside
 text, so its later writes are marked as an AI's); summarise feedback; suggest spam; draft a reply
 that goes through approval. May not: publish or close a form without a person, change any abuse
-setting, delete a submission, send anything on its own, tick a consent line, or create a personal
+setting, delete a submission, send anything on its own, say yes to a consent line, or create a personal
 link outside an approved send.
 
 ### Privacy and erase
@@ -543,8 +543,8 @@ link outside an approved send.
     is gone once answered by either way.
 15. The receipt goes once to the typed address with fixed words and nothing the visitor typed;
     the fourth in a day to one mailbox is not sent.
-16. A ticked `marketing` consent is kept with the submission and its version's words and appears
-    in "Asked to hear from us"; it is never ticked by default; staff and an AI cannot set it.
+16. A yes to a `marketing` consent is kept with the submission and its version's words and appears
+    in "Asked to hear from us"; it is drawn as Yes and No with neither chosen; staff and an AI cannot set it.
 17. A pack-role account (coach, team, door) can read no form, submission or rating, by record
     reads, views, dashboards or search.
 18. An AI may draft a form; its publish waits for a person with `records:publish`.
@@ -570,7 +570,7 @@ adds the kind when it is, and the email alone carries feedback meanwhile). Not n
 14. Trades' "after a job" waits for a pack with jobs (stage 39) and uses the same form-link slot.
 
 Stages that lean on this one: **Reviews (stage 54)** (the door, the declared intake and personal
-links); **Notifications (stage 30)** takes over the marketing tick into its consent register; the
+links); **Notifications (stage 30)** takes over the marketing yes into its consent register; the
 website builder (a form section); client notes with files (the upload piece, issue #117: build it
 once, in step 8 here or there, whichever is first).
 
@@ -631,7 +631,7 @@ to routine mail. Smaller than drafted: uploads and framing moved to later steps.
 | Feedback after a class | Default 3 hours after the class, at most once per member per 30 days, link valid 7 days; a child's goes to the guardian |
 | Ratings and coaches | Coaches on the coach role see none; a narrower read waits for stage 14a |
 | Anonymous forms | No Person, no link, no account kept; no receipt, no destination, no personal link |
-| "Keep me updated" | Kept as the submission (who, when, the version's words); never ticked by default; moved into stage 30's consent register when it is built; nothing on the Person |
+| "Keep me updated" | Kept as the submission (who, when, the version's words); Yes and No with neither chosen; moved into stage 30's consent register when it is built; nothing on the Person |
 | The receipt | On by default per form; at most 3 a day per mailbox; fixed words |
 | Uploads | A later step with the trades work; images and PDF only |
 | Outside sites | Link to the hosted page; the hosted page refuses to be framed until framing by listed sites is built |

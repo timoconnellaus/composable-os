@@ -138,7 +138,11 @@ export function NativeQuestion({
     const chosen = (v: string | number | boolean) =>
       several ? Array.isArray(value) && value.includes(v as string) : value === v;
     return (
-      <View style={styles.question} accessibilityRole={several ? undefined : "radiogroup"}>
+      <View
+        style={styles.question}
+        accessibilityRole={several ? undefined : "radiogroup"}
+        accessibilityLabel={item.kind === "consent" ? item.words : item.label}
+      >
         <Text style={styles.label}>
           {item.kind === "consent" ? item.words : item.label}
           {required}
