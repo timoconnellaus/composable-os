@@ -4,7 +4,7 @@ description: "Timesheets (stage 96 step 4): the time waiting for approval, a row
 editUrl: false
 ---
 
-Timesheets (stage 96 step 4): the time waiting for approval, a row a person, sorted into longer than rostered, shorter than rostered and as rostered. The view is generated from the design (time-view.tsx, design/apps/trade.figcraft#236402); this file holds its data, the host's own read (x.rostering.timeWaiting): each entry beside its shift and the tolerance either way.
+Timesheets (stage 96 step 4): the time waiting for approval, a row a person, sorted into longer than rostered, shorter than rostered and as rostered. The view (time-view.tsx) draws it; this file holds its data, the host's own read (x.rostering.timeWaiting): each entry beside its shift and the tolerance either way.
 
 <img class="cos-screen" src="/screens/rostering-time.png" alt="rostering-time, drawn with dummy data" width="1440" height="611" loading="lazy" decoding="async" />
 

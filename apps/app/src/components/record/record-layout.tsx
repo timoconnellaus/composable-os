@@ -133,9 +133,9 @@ export function RecordLayout({
           }
         : {})}
     >
-      {/* The page is packages/ui's RecordLayout, RecordHeader, RecordTabsBar and RecordTab (from
-          the design library). This file gives them the record, the tabs' state and where each
-          region scrolls: on a phone the page is one scroll and the tab bar sticks to its top. */}
+      {/* The page is packages/ui's RecordLayout, RecordHeader, RecordTabsBar and RecordTab.
+          This file gives them the record, the tabs' state and where each region scrolls: on a
+          phone the page is one scroll and the tab bar sticks to its top. */}
       <RecordLayoutPart
         className="w-full max-md:shrink-0 max-md:overflow-visible md:h-full md:min-h-0"
         recordHeader={

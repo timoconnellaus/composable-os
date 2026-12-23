@@ -1,10 +1,8 @@
-// The sample data of BuilderView's frames (design/apps/gym.figcraft#326609), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json). The
-// session is drawn by hand (builder-parts.tsx's ProgramDocument) from the sample program
+// The sample data of BuilderView's mock-ups: each one's rows and data, in the operation's output
+// shape. The session is drawn by hand (builder-parts.tsx's ProgramDocument) from the sample program
 // (programs-sample.ts). The menus and copy panels the design draws open from the session's own
-// buttons, so their frames show the session closed (design/frames-checks.json says why). The
-// design's planche progression with its class counts waits for stage 93: the sample has none.
+// buttons, so their mock-ups show the session closed. The design's planche progression with its
+// class counts waits for stage 93: the sample has none.
 import type { Layout } from "@composable-os/pack-programs/client";
 import type { ReactNode } from "react";
 import { Select, SelectTrigger, SelectValue } from "../../../../blocks/ui-select/select.tsx";

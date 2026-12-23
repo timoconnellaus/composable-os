@@ -1,6 +1,5 @@
-// The sample data of WeekByPersonView's frames (design/apps/trade.figcraft#66282), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of WeekByPersonView's mock-ups: each one's rows and data, in the operation's
+// output shape.
 import type { WeekByPersonViewProps } from "../../../../packs/jobs/blocks/jobs-schedule/week-view.tsx";
 
 export const fixture = {

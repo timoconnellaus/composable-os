@@ -1,7 +1,7 @@
 // Timesheets (stage 96 step 4): the time waiting for approval, a row a person, sorted into longer
-// than rostered, shorter than rostered and as rostered. The view is generated from the design
-// (time-view.tsx, design/apps/trade.figcraft#236402); this file holds its data, the host's own
-// read (x.rostering.timeWaiting): each entry beside its shift and the tolerance either way.
+// than rostered, shorter than rostered and as rostered. The view (time-view.tsx) draws it; this
+// file holds its data, the host's own read (x.rostering.timeWaiting): each entry beside its shift
+// and the tolerance either way.
 import { formatMinutes } from "@composable-os/client";
 import { dayLabel, type RosteringHooks, rosterRefusal } from "@composable-os/pack-rostering/client";
 import { t } from "@composable-os/pack-rostering/messages";

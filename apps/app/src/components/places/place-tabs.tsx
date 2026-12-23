@@ -19,8 +19,8 @@ export function PlaceTabs() {
   const here = useWhere();
   if (!here || !here.exact || here.place.tabs.length < 2) return null;
   return (
-    // The strip is packages/ui's PlaceTabs (from the design library); a place with more tabs than
-    // a phone is wide scrolls sideways.
+    // The strip is packages/ui's PlaceTabs; a place with more tabs than a phone is wide scrolls
+    // sideways.
     <PlaceTabsPart
       aria-label={here.place.label}
       className="shrink-0 overflow-x-auto"

@@ -1,8 +1,6 @@
-// The Bookings pack's words: its screens as the Gym designs draw them.
-// Each word key its screens show, with the words its design gives it (the layer named by the key in
-// design/apps/<product>.figcraft). Words with values name each one {name}, and t() fills them from
-// the values given. Written from the design by stage 96 step 13; stage 94 makes this the words file
-// its checks read.
+// The Bookings pack's words: its screens as the Gym designs draw them. Each word key its screens
+// show, with its words. Words with values name each one {name}, and t() fills them from the values
+// given. Stage 94 makes this the words file its checks read.
 export const WORDS: Record<string, string> = {
   "gym.app.agree.andBook": "Agree and book class",
   "gym.app.agree.andJoinWaitlist": "Agree and join the waitlist",

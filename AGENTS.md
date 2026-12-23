@@ -49,8 +49,7 @@ product skill (`product-gym`, `product-tradies`). A change to `products/<id>/` u
 - **Screens** follow [`docs/ui-rules.md`](docs/ui-rules.md) and
   [`docs/screen-standards.md`](docs/screen-standards.md): a PR names the rules it applies and each
   screen's kind; a screen is drawn as a mock-up from the shared parts and the owner agrees it
-  before it is built, then its view is written by hand from those parts (ADR 1770; no FigCraft
-  frame, [`design/README.md`](design/README.md)), a named pattern is
+  before it is built, then its view is written by hand from those parts (ADRs 1770, 1830), a named pattern is
   a binding ([`docs/screen-patterns.md`](docs/screen-patterns.md)). Primitives come from the shared parts
   ([`packages/ui/README.md`](packages/ui/README.md)), money and dates from the display helpers;
   `pnpm lint` refuses hand-written ones.

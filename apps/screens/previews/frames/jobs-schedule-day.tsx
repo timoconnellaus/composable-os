@@ -1,7 +1,6 @@
-// The sample data of DayByPersonView's frames (design/apps/trade.figcraft#64881), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json). The
-// day is drawn by hand (day.tsx): its runs are the design's visits, as the roster gives them.
+// The sample data of DayByPersonView's mock-ups: each one's rows and data, in the operation's
+// output shape. The day is drawn by hand (day.tsx): its runs are the design's visits, as the roster
+// gives them.
 import type { Run } from "@composable-os/pack-jobs/client";
 import {
   crewNames,

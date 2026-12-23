@@ -32,7 +32,7 @@
   }
 }
 
-/* .light: a part drawn light whatever the page's theme (Paper, the generator's theme pin). */
+/* .light: a part drawn light whatever the page's theme (Paper). */
 :root,
 .light {
   --radius: 0.625rem;

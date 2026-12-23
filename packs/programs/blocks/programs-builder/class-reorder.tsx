@@ -1,10 +1,10 @@
-// The class program builder's reorder view (stage 93 step 21, decision 50; gym.figcraft,
-// "Class builder": reorder-a-drag-over-a-session, reorder-phone). Everything folds to one line with a
-// handle: a block is dragged by its letter, a card within its block or into another, and dropped
-// below every block it makes a new one. Held over a session's pill or a week's tile for 0.7 s, while
-// a bar fills, the drag opens it, to be dropped there. Dropped anywhere else it goes back. The drag
-// is a small chip under the pointer. On a phone a long press starts it. What a drop does to the
-// layout is the pack client's (`moveBlock`, `moveCard`, `reorderInPhase`, `moveCardTo`,
+// The class program builder's reorder view (stage 93 step 21, decision 50; the mock-ups under
+// "Class builder": reorder-a-drag-over-a-session, reorder-phone). Everything folds to one line with
+// a handle: a block is dragged by its letter, a card within its block or into another, and dropped
+// below every block it makes a new one. Held over a session's pill or a week's tile for 0.7 s,
+// while a bar fills, the drag opens it, to be dropped there. Dropped anywhere else it goes back.
+// The drag is a small chip under the pointer. On a phone a long press starts it. What a drop does
+// to the layout is the pack client's (`moveBlock`, `moveCard`, `reorderInPhase`, `moveCardTo`,
 // `moveSession`); this file only finds where the pointer is.
 
 import {

@@ -1,8 +1,6 @@
-// The stock screens' words (waiting for the Stock pack, stage 78 step 14).
-// Each word key its screens show, with the words its design gives it (the layer named by the key in
-// design/apps/<product>.figcraft). Words with values name each one {name}, and t() fills them from
-// the values given. Written from the design by stage 96 step 13; stage 94 makes this the words file
-// its checks read.
+// The stock screens' words (waiting for the Stock pack, stage 78 step 14). Each word key its
+// screens show, with its words. Words with values name each one {name}, and t() fills them from the
+// values given. Stage 94 makes this the words file its checks read.
 export const WORDS: Record<string, string> = {
   "trade.app.title.deliveries": "Deliveries",
   "trade.app.title.stock": "Stock",

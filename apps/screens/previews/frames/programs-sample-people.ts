@@ -1,7 +1,6 @@
-// The sample programs the builder's one-person and online frames are drawn with
-// (design/apps/gym.figcraft#331547 "Session, for one person" and #333628 "Session, online"):
-// Sam Lee's eight weeks with Tess Walker, and "Planche from zero", six weeks online. As
-// programs-sample.ts is for the class program, the document is drawn by hand from these
+// The sample programs the builder's one-person and online frames are drawn with: Sam Lee's eight
+// weeks with Tess Walker, and "Planche from zero", six weeks online. As programs-sample.ts is for
+// the class program, the document is drawn by hand from these
 // (packs/programs/blocks/programs-builder/builder-parts.tsx).
 import type {
   BankNames,

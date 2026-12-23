@@ -1,5 +1,4 @@
-// The queue, record and schedule parts (stage 95 step 5): what each draws from its props. Their
-// look is checked against the design (design/tools/parts-styles.mjs, parts-pictures.mjs).
+// The queue, record and schedule parts (stage 95 step 5): what each draws from its props.
 import { OptionCard } from "@composable-os/ui/components/option-card";
 import { MoneyLine, Paper, PaperHead } from "@composable-os/ui/components/paper";
 import { QueueGroup, RowAction, WorkRow } from "@composable-os/ui/components/queue";

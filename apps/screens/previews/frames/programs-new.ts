@@ -1,8 +1,7 @@
-// The sample data of the new program page's frames (design/apps/gym.figcraft#332969 "New
-// program, for one person", #339379 its phone): a coach starts Sam Lee's next program from his
-// last one, made a little harder. The page reads the host through its hooks, so the fixture
-// answers them with the design's programs; what the page opens with (Sam chosen, his last program
-// picked) is its `initial`.
+// The sample data of the new program page's frames for one person: a coach starts Sam Lee's next
+// program from his last one, made a little harder. The page reads the host through its hooks, so
+// the fixture answers them with the design's programs; what the page opens with (Sam chosen, his
+// last program picked) is its `initial`.
 import type { Layout, RecordOut } from "@composable-os/pack-programs/client";
 import type { ComponentProps } from "react";
 import type {

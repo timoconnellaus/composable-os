@@ -59,8 +59,8 @@ export interface TaskListProps extends TaskRowsProps {
 }
 
 /**
- * The rows of a list of tasks, each packages/ui's TaskRow (from the design library): the tick box
- * named for its task, when it is due, and who and what it is about. They sit in a TaskList.
+ * The rows of a list of tasks, each packages/ui's TaskRow: the tick box named for its task, when it
+ * is due, and who and what it is about. They sit in a TaskList.
  */
 export function TaskRows({ tasks, onToggle, showLinks, showAssignee, touch }: TaskRowsProps) {
   async function toggle(id: string, done: boolean) {

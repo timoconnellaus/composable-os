@@ -2,9 +2,9 @@ import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { theme } from "./theme.ts";
 
-// The marks a map of the day's run carries, written by hand: they are drawings (the generator
-// does not draw), each in the map's colours (theme.map). A map draws each at its place; alone,
-// each says nothing to a screen reader unless given a label, since the list under the map says it.
+// The marks a map of the day's run carries, each a drawing in the map's colours (theme.map). A map
+// draws each at its place; alone, each says nothing to a screen reader unless given a label, since
+// the list under the map says it.
 
 /** Where the van is: the van from above on its halo, 52 across. */
 export function VanMarker({ label }: { label?: string }) {
