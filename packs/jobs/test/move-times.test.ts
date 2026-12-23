@@ -37,6 +37,8 @@ function hostWith(
     sameSite?: boolean;
     /** A four hour travel gap, hours to 9 pm, and Sam on a visit just after midnight the next day. */
     longGap?: boolean;
+    /** The visit is booked for a whole day, 6 am to 2 pm: before anyone's usual hours start. */
+    wholeDay?: boolean;
   } = {},
 ) {
   const asked: FitInput[] = [];
@@ -55,10 +57,12 @@ function hostWith(
         {
           id: "vis_1",
           job: "job_1",
-          starts: at("13:00"),
-          ends: at("14:30"),
+          starts: at(options.wholeDay ? "06:00" : "13:00"),
+          ends: at(options.wholeDay ? "14:00" : "14:30"),
           zone: "UTC",
           state: "booked",
+          arrivalWindow: "between 1 and 3",
+          ...(options.wholeDay ? { wholeDay: true } : {}),
         },
         {
           id: "vis_2",
@@ -323,6 +327,106 @@ describe("the times a visit can move to", () => {
     await host.runTool("moveVisit", { visitId: "vis_1", starts: at("11:30") }, { caller: office });
     expect(host.records.get(VISIT)?.get("vis_1")).toMatchObject({
       movedReason: null,
+      movedFromStarts: at("11:00"),
+    });
+  });
+
+  it("a visit booked for a whole day moves by its day, keeps its hours, and only someone away counts", async () => {
+    twoDaysBefore();
+    interface Whole {
+      wholeDay: boolean;
+      times: { starts: string; ends: string }[];
+      next: string | null;
+      checked?: {
+        starts: string;
+        working: boolean;
+        near: unknown[];
+        notWorking?: { staffId: string; reason: string }[];
+      };
+    }
+    const clear = hostWith({ wholeDay: true, rosters: true });
+    // Its own day is no move; the next has its hours, before anyone's usual hours or not.
+    const own = await clear.host.runTool<Whole>("moveTimes", { visitId: "vis_1", date: DAY });
+    expect(own).toMatchObject({ wholeDay: true, times: [], next: NEXT_DAY });
+    expect(own.checked).toBeUndefined();
+    const next = await clear.host.runTool<Whole>("moveTimes", { visitId: "vis_1", date: NEXT_DAY });
+    expect(next.times).toEqual([{ starts: at("06:00", NEXT_DAY), ends: at("14:00", NEXT_DAY) }]);
+    expect(next.checked).toMatchObject({ starts: at("06:00", NEXT_DAY), working: true, near: [] });
+    expect(next.checked?.notWorking).toEqual([]);
+    await clear.host.runTool("moveVisit", {
+      visitId: "vis_1",
+      starts: at("06:00", NEXT_DAY),
+      onlyIfClear: true,
+    });
+    expect(clear.host.records.get(VISIT)?.get("vis_1")).toMatchObject({
+      starts: at("06:00", NEXT_DAY),
+      ends: at("14:00", NEXT_DAY),
+    });
+
+    // Dale away that day: not offered, said to someone who rosters, and moved only past it.
+    const away = hostWith({ wholeDay: true, rosters: true, away: NEXT_DAY });
+    const told = await away.host.runTool<Whole>("moveTimes", { visitId: "vis_1", date: NEXT_DAY });
+    expect(told.times).toEqual([]);
+    expect(told.checked).toMatchObject({
+      working: false,
+      notWorking: [{ staffId: "usr_dale", reason: "away" }],
+    });
+    await expect(
+      away.host.runTool("moveVisit", {
+        visitId: "vis_1",
+        starts: at("06:00", NEXT_DAY),
+        onlyIfClear: true,
+      }),
+    ).rejects.toMatchObject({ code: "conflict", details: { rule: "move_not_clear" } });
+    await away.host.runTool("moveVisit", { visitId: "vis_1", starts: at("06:00", NEXT_DAY) });
+    expect(away.host.records.get(VISIT)?.get("vis_1")).toMatchObject({
+      starts: at("06:00", NEXT_DAY),
+    });
+  });
+
+  it("a time judged for someone who does not roster never says who is away", async () => {
+    const { host } = hostWith({ away: DAY });
+    const answer = await host.runTool<{
+      checked?: { working: boolean; notWorking?: unknown };
+      notWorking?: unknown;
+    }>("moveTimes", { visitId: "vis_1", date: DAY, check: at("11:00") });
+    expect(answer.checked?.working).toBe(false);
+    expect(answer.checked).not.toHaveProperty("notWorking");
+    expect(answer).not.toHaveProperty("notWorking");
+  });
+
+  it("a move clears the arrival window the customer was told, unless one is given; Undo's is put back", async () => {
+    const { host } = hostWith({ rosters: true });
+    const office = { kind: "staff" as const, userId: "usr_office", name: "Mira Example" };
+    const visit = () => host.records.get(VISIT)?.get("vis_1");
+    expect(visit()).toMatchObject({ arrivalWindow: "between 1 and 3" });
+    await host.runTool("moveVisit", { visitId: "vis_1", starts: at("11:00") }, { caller: office });
+    expect(visit()).toMatchObject({ arrivalWindow: null });
+    await host.runTool(
+      "moveVisit",
+      { visitId: "vis_1", starts: at("13:00"), arrivalWindow: "between 1 and 3" },
+      { caller: office },
+    );
+    expect(visit()).toMatchObject({ arrivalWindow: "between 1 and 3", movedAt: null });
+    await host.runTool(
+      "moveVisit",
+      { visitId: "vis_1", starts: at("15:00"), arrivalWindow: "between 3 and 5" },
+      { caller: office },
+    );
+    expect(visit()).toMatchObject({ arrivalWindow: "between 3 and 5" });
+  });
+
+  it("a move back to the old time with a reason is a move of its own, not an Undo", async () => {
+    const { host } = hostWith({ rosters: true });
+    const office = { kind: "staff" as const, userId: "usr_office", name: "Mira Example" };
+    await host.runTool("moveVisit", { visitId: "vis_1", starts: at("11:00") }, { caller: office });
+    await host.runTool(
+      "moveVisit",
+      { visitId: "vis_1", starts: at("13:00"), reason: "Pell asked for the old time" },
+      { caller: office },
+    );
+    expect(host.records.get(VISIT)?.get("vis_1")).toMatchObject({
+      movedReason: "Pell asked for the old time",
       movedFromStarts: at("11:00"),
     });
   });

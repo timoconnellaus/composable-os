@@ -390,7 +390,7 @@ A tradie moves a visit they are on to another time, from the phone. Only a visit
 
 ### moveTimes
 
-The times a visit can move to on a day (the business's own date), for its whole crew: everyone free, inside their usual hours, nobody away, and the travel gap (a Jobs setting, 30 minutes to start) clear either side of a visit at another site. Answers the crew, what else they have on that day, the times that work, and, when none does, the next day within 14 that has one. When nobody on the visit has usual hours, times from 7 am to 7 pm are offered. A person who rosters is also told who is not working all day and why; nobody else learns that someone is away. With `check` (a start the caller chose itself) it also answers what that time goes against: who would be in two places at once (a move there is refused), whose other visit at another site is inside the travel gap, and who is not working then. For someone on the visit or someone who rosters. Reads only: moveVisit still checks on saving.
+The times a visit can move to on a day (the business's own date), for its whole crew: everyone free, inside their usual hours, nobody away, and the travel gap (a Jobs setting, 30 minutes to start) clear either side of a visit at another site. Answers the crew, what else they have on that day, the times that work, and, when none does, the next day within 14 that has one. When nobody on the visit has usual hours, times from 7 am to 7 pm are offered. A person who rosters is also told who is not working all day and why; nobody else learns that someone is away. With `check` (a start the caller chose itself) it also answers what that time goes against: who would be in two places at once (a move there is refused), whose other visit at another site is inside the travel gap, and who is not working then. A visit booked for a whole day keeps its hours: the one time offered is those hours on the day asked, `checked` always judges it, and only someone away counts as not working (the day's hours are the job's, not a person's). For someone on the visit or someone who rosters. Reads only: moveVisit still checks on saving.
 
 |  |  |
 | --- | --- |
@@ -420,6 +420,7 @@ The times a visit can move to on a day (the business's own date), for its whole 
 | `crew[].staffId` | string | yes |   |   |
 | `crew[].name` | string | yes |   |   |
 | `title` | string or null | yes |   | The job's title |
+| `wholeDay` | boolean | yes |   | The visit is booked for a whole day: it moves by its day and keeps its hours, so `times` holds at most that one and `checked` judges it |
 | `client` | object or null | yes |   | Who is rung about the move: the job's tenant, else its customer; name and phone only |
 | `client.as` | `"tenant"`, `"customer"` | yes |   |   |
 | `client.label` | string | yes |   |   |
@@ -466,7 +467,7 @@ The times a visit can move to on a day (the business's own date), for its whole 
 
 ### moveVisit
 
-Moves a visit to another time. Its whole crew moves with it in the same write; if anyone would then be in two places at once, nothing moves and the refusal names them. Answers each crew member's warnings, with who would be outside their usual hours, and whose other visit at another site is inside the travel gap (outside_hours, travel_gap, not_working). With onlyIfClear, any of those, or someone away, refuses the move instead (move_not_clear), naming each: the caller shows them and asks again without it to move anyway. Where the caller is not told (someone who neither rosters nor is on the visit) onlyIfClear refuses as move_not_checked, and without it the move goes ahead unchecked. The end keeps the visit's length unless given. A reason, when given, is kept on the visit with who moved it. An assistant's move waits for a person.
+Moves a visit to another time. Its whole crew moves with it in the same write; if anyone would then be in two places at once, nothing moves and the refusal names them. Answers each crew member's warnings, with who would be outside their usual hours, and whose other visit at another site is inside the travel gap (outside_hours, travel_gap, not_working). With onlyIfClear, any of those, or someone away, refuses the move instead (move_not_clear), naming each: the caller shows them and asks again without it to move anyway. Where the caller is not told (someone who neither rosters nor is on the visit) onlyIfClear refuses as move_not_checked, and without it the move goes ahead unchecked. The end keeps the visit's length unless given. The arrival window the customer was told is cleared by a move unless one is given with it. A reason, when given, is kept on the visit with who moved it. An assistant's move waits for a person.
 
 |  |  |
 | --- | --- |

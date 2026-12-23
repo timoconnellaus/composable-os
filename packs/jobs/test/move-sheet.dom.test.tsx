@@ -42,6 +42,7 @@ function answer(date: string, check?: string | null): Times {
     minutes: 90,
     travelGapMinutes: 30,
     title: "Lights out in the stairwell",
+    wholeDay: false,
     client: {
       as: "customer" as const,
       label: "Customer",
@@ -100,7 +101,13 @@ function answer(date: string, check?: string | null): Times {
   return { ...base, times: [span("09:00")] };
 }
 
-function hooks(move: (input: Sent) => Promise<unknown> = async () => ({})) {
+type Asked = { data: Times | undefined; isPending: boolean; error: unknown; refetch?: () => void };
+
+function hooks(
+  move: (input: Sent) => Promise<unknown> = async () => ({}),
+  /** Answers in place of the usual one, when it gives one. */
+  instead: (date: string, check?: string | null) => Asked | undefined = () => undefined,
+) {
   const sent: Sent[] = [];
   const asked: { date: string; check?: string | null }[] = [];
   const jobs = {
@@ -117,6 +124,8 @@ function hooks(move: (input: Sent) => Promise<unknown> = async () => ({})) {
     useMoveTimes: (visitId: string | null, date: string, check?: string | null) => {
       if (!visitId) return { data: undefined, isPending: true, error: null };
       asked.push({ date, check });
+      const other = instead(date, check);
+      if (other) return other;
       return { data: answer(date, check), isPending: false, error: null, refetch: () => {} };
     },
   } as unknown as Pick<JobsHooks, "useMoveVisit" | "useMoveTimes">;
@@ -125,13 +134,17 @@ function hooks(move: (input: Sent) => Promise<unknown> = async () => ({})) {
 
 let root: Root | null = null;
 let box: HTMLElement;
-async function open(jobs: ReturnType<typeof hooks>["jobs"], onMoved?: (moved: Moved) => void) {
+async function open(
+  jobs: ReturnType<typeof hooks>["jobs"],
+  onMoved?: (moved: Moved) => void,
+  visit: MovingVisit = VISIT,
+) {
   box = document.body.appendChild(document.createElement("div"));
   root = createRoot(box);
   const closed = vi.fn();
   await act(async () =>
     root?.render(
-      <MoveVisit jobs={jobs} visit={VISIT} open onOpenChange={closed} onMoved={onMoved} />,
+      <MoveVisit jobs={jobs} visit={visit} open onOpenChange={closed} onMoved={onMoved} />,
     ),
   );
   return closed;
@@ -249,7 +262,7 @@ describe("the office's Move sheet", () => {
     );
     expect(document.querySelector('[role="checkbox"]')).toBeNull();
     await press("Move visit");
-    expect(text()).toContain("Choose a time when nobody has another visit");
+    expect(text()).toContain("Choose a time when everyone is free");
     expect(sent).toEqual([]);
     expect(closed).not.toHaveBeenCalled();
   });
@@ -288,7 +301,7 @@ describe("the office's Move sheet", () => {
   });
 
   it("a short drive between sites is a warning, and Go to the next day opens it", async () => {
-    const { jobs, asked } = hooks();
+    const { jobs, asked, sent } = hooks();
     await open(jobs);
     await press("Wed 4 Jun");
     await press("Choose another time");
@@ -297,6 +310,9 @@ describe("the office's Move sheet", () => {
       "Less than 30 minutes from Sam Okafor's 9:00 am–10:00 am visit in Fig Hollow.",
     );
     expect(document.querySelector('[role="checkbox"]')).toBeTruthy();
+    await press("Move visit");
+    expect(text()).toContain("Tick Move anyway, or choose another time");
+    expect(sent).toEqual([]);
     await press("Thu 5 Jun");
     await press("Go to Friday 6 June");
     expect(asked.at(-1)?.date).toBe("2031-06-06");
@@ -314,6 +330,195 @@ describe("the office's Move sheet", () => {
     await press("Move visit");
     expect(text()).toContain("That time does not work for everyone on the visit");
     expect(closed).not.toHaveBeenCalled();
+  });
+
+  it("a time of the office's own that goes against nothing still moves only if clear", async () => {
+    const { jobs, sent } = hooks();
+    await open(jobs);
+    await press("Wed 4 Jun");
+    await press("Choose another time");
+    await chooseOwn("12:00 pm");
+    expect(document.querySelector('[role="checkbox"]')).toBeNull();
+    await press("Move visit");
+    expect(sent).toEqual([
+      {
+        visitId: "vis_1",
+        starts: at("12:00", "2031-06-04"),
+        ends: at("13:30", "2031-06-04"),
+        zone: "UTC",
+        onlyIfClear: true,
+      },
+    ]);
+  });
+
+  it("sends nothing when the check of an own time failed", async () => {
+    const { jobs, sent } = hooks(undefined, (_date, check) =>
+      check
+        ? { data: undefined, isPending: false, error: new Error("The host did not answer") }
+        : undefined,
+    );
+    const closed = await open(jobs);
+    await press("Thu 5 Jun");
+    await press("Choose another time");
+    await chooseOwn("9:00 am");
+    expect(text()).toContain("The host did not answer");
+    expect(document.querySelector('[role="checkbox"]')).toBeNull();
+    await press("Move visit");
+    expect(sent).toEqual([]);
+    expect(closed).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing while the check of an own time has not answered, and says so", async () => {
+    const { jobs, sent } = hooks(undefined, (_date, check) =>
+      check ? { data: undefined, isPending: true, error: null } : undefined,
+    );
+    await open(jobs);
+    await press("Thu 5 Jun");
+    await press("Choose another time");
+    await chooseOwn("9:00 am");
+    await press("Move visit");
+    expect(text()).toContain("Still checking that time. Try again in a moment.");
+    expect(sent).toEqual([]);
+  });
+
+  it("a time the host could not judge moves only with the tick", async () => {
+    const { jobs, sent } = hooks(undefined, (date, check) =>
+      check ? { data: { ...answer(date), times: [] }, isPending: false, error: null } : undefined,
+    );
+    await open(jobs);
+    await press("Wed 4 Jun");
+    await press("Choose another time");
+    await chooseOwn("12:00 pm");
+    expect(text()).toContain("This time couldn't be checked for everyone on the visit.");
+    await press("Move visit");
+    expect(sent).toEqual([]);
+    await act(async () => (document.querySelector('[role="checkbox"]') as HTMLElement).click());
+    await press("Move visit");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).not.toHaveProperty("onlyIfClear");
+  });
+
+  it("asks again about an own time the host refused, and the tick starts clear", async () => {
+    const again = vi.fn();
+    const { jobs } = hooks(
+      async () => {
+        throw new Error("That time does not work for everyone on the visit");
+      },
+      (date, check) =>
+        check
+          ? { data: answer(date, check), isPending: false, error: null, refetch: again }
+          : undefined,
+    );
+    await open(jobs);
+    await press("Thu 5 Jun");
+    await press("Choose another time");
+    await chooseOwn("9:00 am");
+    await act(async () => (document.querySelector('[role="checkbox"]') as HTMLElement).click());
+    await press("Move visit");
+    expect(text()).toContain("That time does not work for everyone on the visit");
+    expect(again).toHaveBeenCalled();
+    expect(
+      (document.querySelector('[role="checkbox"]') as HTMLElement).getAttribute("aria-checked"),
+    ).toBe("false");
+  });
+
+  it("a whole-day visit moves by its day and keeps its hours; someone away needs the tick", async () => {
+    const day = (date: string): Times => {
+      const starts = at("07:00", date);
+      const ends = at("15:00", date);
+      const away = date === "2031-06-05";
+      return {
+        ...answer("2031-06-09"),
+        date,
+        wholeDay: true,
+        minutes: 480,
+        times: away || date === "2031-06-03" ? [] : [{ starts, ends }],
+        ...(date === "2031-06-03"
+          ? {}
+          : {
+              checked: {
+                starts,
+                ends,
+                clash: [],
+                near: [],
+                working: !away,
+                notWorking: away ? [{ staffId: "usr_dale", reason: "away" as const }] : [],
+              },
+            }),
+      };
+    };
+    const { jobs, sent } = hooks(undefined, (date) => ({
+      data: day(date),
+      isPending: false,
+      error: null,
+    }));
+    await open(jobs, undefined, { ...VISIT, startsAt: at("07:00"), endsAt: at("15:00") });
+    expect(text()).toContain("All day");
+    expect(text()).toContain("7:00 am–3:00 pm");
+    expect(text()).not.toContain("Times that work");
+    expect(button("Choose another time")).toBeUndefined();
+    // Its own day is not a move.
+    await press("Move visit");
+    expect(text()).toContain("Choose another day");
+    await press("Thu 5 Jun");
+    expect(text()).toContain("Dale Nguyen is away on Thursday 5 June.");
+    await press("Move visit");
+    expect(text()).toContain("Tick Move anyway, or choose another day");
+    expect(sent).toEqual([]);
+    await act(async () => (document.querySelector('[role="checkbox"]') as HTMLElement).click());
+    await press("Move visit");
+    expect(sent).toEqual([
+      {
+        visitId: "vis_1",
+        starts: at("07:00", "2031-06-05"),
+        ends: at("15:00", "2031-06-05"),
+        zone: "UTC",
+      },
+    ]);
+  });
+
+  it("a whole-day visit moves to a clear day only if it is still clear", async () => {
+    const { jobs, sent } = hooks(undefined, (date) => ({
+      data: {
+        ...answer("2031-06-09"),
+        date,
+        wholeDay: true,
+        times: [{ starts: at("07:00", date), ends: at("15:00", date) }],
+        checked: {
+          starts: at("07:00", date),
+          ends: at("15:00", date),
+          clash: [],
+          near: [],
+          working: true,
+        },
+      },
+      isPending: false,
+      error: null,
+    }));
+    await open(jobs, undefined, { ...VISIT, startsAt: at("07:00"), endsAt: at("15:00") });
+    await press("Wed 4 Jun");
+    await press("Move visit");
+    expect(sent).toEqual([
+      {
+        visitId: "vis_1",
+        starts: at("07:00", "2031-06-04"),
+        ends: at("15:00", "2031-06-04"),
+        zone: "UTC",
+        onlyIfClear: true,
+      },
+    ]);
+  });
+
+  it("keeps a weekend visit's own day beside the working days", async () => {
+    const { jobs } = hooks();
+    await open(jobs, undefined, {
+      ...VISIT,
+      startsAt: at("13:00", "2031-06-07"),
+      endsAt: at("14:30", "2031-06-07"),
+    });
+    expect(button("Sat 7 Jun")).toBeTruthy();
+    await press("Mon 9 Jun");
+    expect(button("Sat 7 Jun")).toBeTruthy();
   });
 
   it("lists names as a person says them", () => {

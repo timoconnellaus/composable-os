@@ -10,6 +10,9 @@
 // Anything less (someone away or outside their hours, a short drive between sites) is shown, and
 // the visit moves only once "Move anyway" is ticked. The page that opened the sheet says what
 // moved, with its undo.
+//
+// A visit booked for a whole day moves by its day and keeps its hours: the sheet offers days
+// only, and the host judges each (someone away is shown, with the same tick).
 
 import {
   dateIn,
@@ -21,7 +24,7 @@ import {
   todayIn,
 } from "@composable-os/client";
 import { type JobsHooks, workingDaysFrom } from "@composable-os/pack-jobs/client";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
@@ -50,6 +53,8 @@ export interface MovingVisit {
   startsAt: string;
   endsAt: string;
   zone: string;
+  /** The arrival window the customer was told, which a move clears and Undo puts back. */
+  arrivalWindow?: string | null;
 }
 
 /** What was moved, for the page's note with its undo. */
@@ -93,7 +98,7 @@ export function standing(
     const has = o.staff.length > 1 ? "have" : "has";
     return o.visitId
       ? `${who(o)} ${has} another visit then: ${span(o)}${where(o)}.`
-      : `${who(o)} ${has} another shift then: ${span(o)}.`;
+      : `${who(o)} ${has} a shift then: ${span(o)}.`;
   });
   const warnings: string[] = [];
   for (const n of checked.notWorking ?? []) {
@@ -108,7 +113,7 @@ export function standing(
   }
   for (const o of checked.near) {
     warnings.push(
-      `Less than ${about.gapMinutes} minutes from ${who(o)}'s ${span(o)} visit${where(o)}.`,
+      `Less than ${about.gapMinutes} minutes from ${who(o)}'s ${span(o)} ${o.visitId ? "visit" : "shift"}${where(o)}.`,
     );
   }
   return { clash, warnings };
@@ -156,8 +161,10 @@ function MoveSheet({
   const move = jobs.useMoveVisit();
   const today = todayIn(visit.zone);
   const booked = dateIn(visit.startsAt, visit.zone);
-  const [base, setBase] = useState(booked.localeCompare(today) < 0 ? today : booked);
+  const base = booked.localeCompare(today) < 0 ? today : booked;
   const [day, setDay] = useState(base);
+  // Days shown beside the five working days: the first, when it is a weekend, and any gone to.
+  const [extra, setExtra] = useState<string[]>([base]);
   const [reason, setReason] = useState("");
   // A time that works, pressed; or a time of the office's own, chosen from the list.
   const [pick, setPick] = useState<string | null>(null);
@@ -170,13 +177,20 @@ function MoveSheet({
   const judged = jobs.useMoveTimes(own && ownAt ? visit.id : null, day, ownAt);
   const data = times.data;
   const zone = data?.zone ?? visit.zone;
-  const checked =
-    own &&
-    ownAt &&
-    judged.data?.checked &&
-    Date.parse(judged.data.checked.starts) === Date.parse(ownAt)
+  // A whole day keeps its hours: the host judges them on the day chosen.
+  const wholeDay = useRef(false);
+  if (data) wholeDay.current = data.wholeDay === true;
+  const whole = wholeDay.current;
+  const checked = whole
+    ? (data?.checked ?? null)
+    : own &&
+        ownAt &&
+        judged.data?.checked &&
+        Date.parse(judged.data.checked.starts) === Date.parse(ownAt)
       ? judged.data.checked
       : null;
+  // A time of the office's own the host answered for, but could not judge.
+  const unjudged = !whole && own && ownAt !== null && Boolean(judged.data) && !checked;
 
   const crew = data?.crew ?? [];
   const name = (staffId: string) =>
@@ -186,7 +200,7 @@ function MoveSheet({
   const long = (date: string) => formatDay(date, { weekday: "long", month: "long", year: false });
   const short = (date: string) => formatDay(date, { weekday: "short", year: false });
   const offered = workingDaysFrom(base, DAYS, zone).map((d) => d.date);
-  const days = offered.includes(day) ? offered : [day, ...offered].sort();
+  const days = [...new Set([...offered, ...extra, day])].sort();
 
   const stands = checked
     ? standing(checked, {
@@ -195,7 +209,10 @@ function MoveSheet({
         gapMinutes: data?.travelGapMinutes ?? 30,
         name,
       })
-    : { clash: [], warnings: [] };
+    : {
+        clash: [],
+        warnings: unjudged ? ["This time couldn't be checked for everyone on the visit."] : [],
+      };
 
   const chooseDay = (date: string) => {
     setDay(date);
@@ -203,6 +220,12 @@ function MoveSheet({
     setOwnAt(null);
     setAnyway(false);
     setMessage(null);
+  };
+
+  const goTo = (next: string | null) => {
+    if (!next) return;
+    setExtra((had) => (had.includes(next) ? had : [...had, next]));
+    chooseDay(next);
   };
 
   const ownTimes: string[] = [];
@@ -218,20 +241,33 @@ function MoveSheet({
   );
 
   const submit = async () => {
-    const starts = own ? ownAt : pick;
     setMessage(null);
+    if (whole) {
+      if (times.isPending) return setMessage("Still checking that day. Try again in a moment.");
+      if (!checked) return setMessage("Choose another day");
+      if (stands.clash.length) return setMessage("Choose a day when everyone is free");
+      if (stands.warnings.length && !anyway) {
+        return setMessage("Tick Move anyway, or choose another day");
+      }
+    }
+    // A time offered earlier that the host no longer offers is not sent.
+    const offeredStill = pick !== null && (data?.times ?? []).some((t) => t.starts === pick);
+    const starts = whole ? (checked?.starts ?? null) : own ? ownAt : offeredStill ? pick : null;
     if (!starts) return setMessage("Choose a time");
-    // Still asking the host what the chosen time goes against.
-    if (own && !judged.data && !judged.error) return;
-    if (stands.clash.length) return setMessage("Choose a time when nobody has another visit");
-    if (stands.warnings.length && !anyway) {
-      return setMessage("Tick Move anyway, or choose another time");
+    if (!whole && own) {
+      // The host has not said what the chosen time goes against: nothing is sent unjudged.
+      // The failure is already shown under the time.
+      if (judged.error) return;
+      if (!judged.data) return setMessage("Still checking that time. Try again in a moment.");
+      if (stands.clash.length) return setMessage("Choose a time when everyone is free");
+      if (stands.warnings.length && !anyway) {
+        return setMessage("Tick Move anyway, or choose another time");
+      }
     }
     const length = Date.parse(visit.endsAt) - Date.parse(visit.startsAt);
     const ends = new Date(Date.parse(starts) + length).toISOString();
-    // Moved anyway only past what was shown and ticked; a time the host could not judge for this
-    // person goes to the host as it is, which still refuses anyone in two places.
-    const past = own && (anyway || (!checked && Boolean(judged.error)));
+    // Moved anyway only past what was shown and ticked.
+    const past = (whole || own) && anyway && stands.warnings.length > 0;
     try {
       await move.mutateAsync({
         visitId: visit.id,
@@ -242,8 +278,11 @@ function MoveSheet({
         ...(past ? {} : { onlyIfClear: true }),
       });
     } catch (error) {
+      // What the host refused is asked again, so the sheet shows why and the tick starts clear.
       setMessage(refusalOf(error));
+      setAnyway(false);
       void times.refetch?.();
+      void judged.refetch?.();
       return;
     }
     onOpenChange(false);
@@ -258,9 +297,43 @@ function MoveSheet({
           starts: visit.startsAt,
           ends: visit.endsAt,
           zone: visit.zone,
+          ...(visit.arrivalWindow ? { arrivalWindow: visit.arrivalWindow } : {}),
         }),
     });
   };
+
+  const warned =
+    stands.clash.length > 0 ? (
+      <Alert variant="warning">
+        <AlertTitle className="line-clamp-none">
+          {`${stands.clash.join(" ")} ${whole ? "This day" : "This time"} can't be used.`}
+        </AlertTitle>
+      </Alert>
+    ) : stands.warnings.length > 0 ? (
+      <>
+        <Alert variant="warning">
+          <AlertTitle className="line-clamp-none">Check before you move it:</AlertTitle>
+          <AlertDescription className="text-warning-foreground">
+            <ul className="ml-4 list-disc">
+              {stands.warnings.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+        <Field orientation="horizontal">
+          <Checkbox
+            id={`${ids}-anyway`}
+            checked={anyway}
+            onCheckedChange={(on) => {
+              setAnyway(on === true);
+              setMessage(null);
+            }}
+          />
+          <FieldLabel htmlFor={`${ids}-anyway`}>Move anyway</FieldLabel>
+        </Field>
+      </>
+    ) : null;
 
   const client = data?.client ?? null;
   const about = [
@@ -352,10 +425,21 @@ function MoveSheet({
         aria-busy={times.isPending}
       >
         <h3 id={`${ids}-times`} className="text-sm font-semibold text-foreground">
-          Times that work
+          {whole ? "All day" : "Times that work"}
         </h3>
         {times.error ? (
           <FieldError>{refusalOf(times.error)}</FieldError>
+        ) : whole ? (
+          <>
+            <p className="text-sm text-foreground">
+              {formatClockRange(visit.startsAt, visit.endsAt, visit.zone)}
+            </p>
+            {data?.next && data.times.length === 0 && (
+              <Button variant="outline" className="self-start" onClick={() => goTo(data.next)}>
+                {`Go to ${long(data.next as string)}`}
+              </Button>
+            )}
+          </>
         ) : data && data.times.length > 0 ? (
           <ToggleGroup
             type="single"
@@ -384,22 +468,16 @@ function MoveSheet({
               </AlertTitle>
             </Alert>
             {data.next && (
-              <Button
-                variant="outline"
-                className="self-start"
-                onClick={() => {
-                  const next = data.next as string;
-                  if (!offered.includes(next)) setBase(next);
-                  chooseDay(next);
-                }}
-              >
+              <Button variant="outline" className="self-start" onClick={() => goTo(data.next)}>
                 {`Go to ${long(data.next)}`}
               </Button>
             )}
           </>
         ) : null}
 
-        {own ? (
+        {whole ? (
+          warned
+        ) : own ? (
           <>
             <Field>
               <FieldLabel htmlFor={`${ids}-own`}>Another time</FieldLabel>
@@ -423,37 +501,10 @@ function MoveSheet({
                 </SelectContent>
               </Select>
             </Field>
-            {stands.clash.length > 0 ? (
-              <Alert variant="warning">
-                <AlertTitle className="line-clamp-none">
-                  {`${stands.clash.join(" ")} This time can't be used.`}
-                </AlertTitle>
-              </Alert>
-            ) : stands.warnings.length > 0 ? (
-              <>
-                <Alert variant="warning">
-                  <AlertTitle className="line-clamp-none">Check before you move it:</AlertTitle>
-                  <AlertDescription className="text-warning-foreground">
-                    <ul className="ml-4 list-disc">
-                      {stands.warnings.map((w) => (
-                        <li key={w}>{w}</li>
-                      ))}
-                    </ul>
-                  </AlertDescription>
-                </Alert>
-                <Field orientation="horizontal">
-                  <Checkbox
-                    id={`${ids}-anyway`}
-                    checked={anyway}
-                    onCheckedChange={(on) => {
-                      setAnyway(on === true);
-                      setMessage(null);
-                    }}
-                  />
-                  <FieldLabel htmlFor={`${ids}-anyway`}>Move anyway</FieldLabel>
-                </Field>
-              </>
-            ) : null}
+            {judged.error ? <FieldError>{refusalOf(judged.error)}</FieldError> : warned}
+            {ownTimes.length === 0 && (
+              <p className="text-sm text-muted-foreground">{`No times are left on ${long(day)}.`}</p>
+            )}
           </>
         ) : (
           <Button

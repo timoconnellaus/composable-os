@@ -289,6 +289,7 @@ export function ScheduleDay({
             startsAt: found.starts,
             endsAt: found.ends,
             zone,
+            arrivalWindow: found.arrivalWindow,
           });
         onOpen?.(visit);
       }

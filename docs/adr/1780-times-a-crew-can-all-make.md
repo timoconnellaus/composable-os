@@ -90,3 +90,17 @@ build it:
   host refuses it whatever is sent.
 - **A reason is kept.** `moveVisit` takes a `reason` and keeps it on the visit (`movedReason`)
   with who moved it; putting the visit back clears it with the rest.
+- **Nothing is sent unjudged.** While the host has not answered for a time the office chose, or
+  its answer failed, the sheet sends nothing. A time the host answered for but could not judge
+  is shown as not checked, and moves only with the tick.
+- **A whole-day visit moves by its day.** It keeps its hours, so the sheet offers days, not
+  times, and the host judges each day at those hours (`wholeDay`, with `checked` always given).
+  Only someone away counts against it: its hours are the job's, not a person's, and it stays on
+  its site, so usual hours and the travel gap are left out. `moveVisit` judges it the same way
+  (before this it judged a whole-day visit not at all).
+- **A move clears the arrival window.** The window the customer was told was for the old time,
+  so `moveVisit` and a tradie's own move clear it unless a new one is given with the move. The
+  sheet's Undo gives the old one back.
+- **A move back with a reason is a move.** Putting a visit back where it came from wipes the
+  record of the move only when no reason is given (the Schedule's Undo); with one, it is kept
+  as a move of its own.

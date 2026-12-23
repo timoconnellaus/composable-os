@@ -421,6 +421,7 @@ export function ScheduleWeek({
                     startsAt: openVisit.starts as string,
                     endsAt: openVisit.ends as string,
                     zone,
+                    arrivalWindow: openVisit.arrivalWindow,
                   }),
               }
             : { disabled: true }

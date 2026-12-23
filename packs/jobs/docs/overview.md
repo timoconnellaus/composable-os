@@ -138,7 +138,9 @@ roster as everyone's shifts.
   the office chooses itself is judged by the host (`check`): one that would put someone in two
   places can't be used, and anything less (someone away or outside their hours, a short drive
   between sites) is shown and moves only once "Move anyway" is ticked. A reason, when given, is
-  kept on the visit (`movedReason`). The Schedule says what moved, with Undo (ADR 1780).
+  kept on the visit (`movedReason`). A visit booked for a whole day moves by its day and keeps
+  its hours; only someone away counts against it. A move clears the arrival window the
+  customer was told. The Schedule says what moved, with Undo (ADR 1780).
 - **A tradie moves their own visit.** Someone on a booked visit moves it from the phone
   (`moveMyVisit`), only to a time `moveTimes` offers within 21 days: everyone on it free, inside
   usual hours, nobody away, the travel gap clear. There is no moving anyway; that is the
