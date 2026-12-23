@@ -258,9 +258,9 @@ function WorkingCopy({
             onChange={(e) => set("tickLabel", e.target.value)}
           />
         </Field>
-        <Field className="grid gap-1">
+        <Field className="grid gap-1" need="optional">
           <FieldLabel htmlFor="draft-child-tick">
-            The words beside the box, for a parent or guardian (optional)
+            The words beside the box, for a parent or guardian
           </FieldLabel>
           <Input
             id="draft-child-tick"
@@ -385,9 +385,9 @@ function Questions({
           >
             <Trash2Icon className="size-4" />
           </Button>
-          <Field className="grid basis-full gap-1">
+          <Field className="grid basis-full gap-1" need="optional">
             <FieldLabel htmlFor={`draft-child-${q.key}`} className="text-xs">
-              {`Question ${i + 1}, for a parent or guardian (optional)`}
+              {`Question ${i + 1}, for a parent or guardian`}
             </FieldLabel>
             <Input
               id={`draft-child-${q.key}`}

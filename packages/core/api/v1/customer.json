@@ -206,6 +206,10 @@
                 "tickLabel": {
                   "type": "string"
                 },
+                "childTickLabel": {
+                  "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                  "type": ["string", "null"]
+                },
                 "questions": {
                   "anyOf": [
                     {
@@ -217,6 +221,10 @@
                             "type": "string"
                           },
                           "text": {
+                            "type": "string"
+                          },
+                          "childText": {
+                            "description": "As a parent or guardian is asked it, {name} where the child's first name goes",
                             "type": "string"
                           },
                           "noteOnYes": {
@@ -251,6 +259,7 @@
                 "title",
                 "body",
                 "tickLabel",
+                "childTickLabel",
                 "questions",
                 "how",
                 "effectiveFrom",
@@ -1717,12 +1726,17 @@
           "copyTo": {
             "description": "The address the copy is emailed to (your sign-in address), or null for none",
             "type": ["string", "null"]
+          },
+          "told": {
+            "type": "boolean",
+            "description": "They had asked for this, it was the last of it, and an email now tells them"
           }
         },
-        "required": ["id", "documentId", "versionNumber", "acceptedAt", "copyTo"],
+        "required": ["id", "documentId", "versionNumber", "acceptedAt", "copyTo", "told"],
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -1740,6 +1754,505 @@
         "my.get",
         "my.list"
       ]
+    },
+    {
+      "name": "me.agreements.ask",
+      "description": "As a signed-in customer a parent or guardian agrees for: ask every parent or guardian linked to you, by email, to agree to what is due for you. You are emailed once nothing you asked for is due. Asking again sends nothing until askAgainFrom, unless something new is due or someone new is linked. It agrees to nothing and holds no place.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "documentIds": {
+            "description": "The documents that stopped you (an agreements_due refusal's); left out: all due",
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "about": {
+            "description": "What you were on when it stopped you, such as a class",
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "The object, such as a class"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "The record's id"
+              }
+            },
+            "required": ["object", "id"]
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "needsGuardian": {
+            "type": "boolean",
+            "description": "A parent or guardian agrees for you"
+          },
+          "guardians": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "reachable": {
+                  "type": "boolean",
+                  "description": "The business can email them"
+                },
+                "asked": {
+                  "type": "boolean",
+                  "description": "The open ask was sent, or is on its way, to them"
+                }
+              },
+              "required": ["name", "reachable", "asked"],
+              "additionalProperties": false
+            },
+            "description": "The parents and guardians linked to you now"
+          },
+          "ask": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "documentIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "about": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "object": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80,
+                            "description": "The object, such as a class"
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "The record's id"
+                          }
+                        },
+                        "required": ["object", "id"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "askedAt": {
+                    "type": "string"
+                  },
+                  "againAt": {
+                    "type": ["string", "null"]
+                  },
+                  "askAgainFrom": {
+                    "type": "string",
+                    "description": "From when me.agreements.ask sends it again"
+                  }
+                },
+                "required": ["documentIds", "about", "askedAt", "againAt", "askAgainFrom"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your open ask, until someone has agreed to all of it"
+          },
+          "gymAskedAt": {
+            "description": "When you last asked the business to link a parent or guardian, while nobody is",
+            "type": ["string", "null"]
+          },
+          "agreed": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "about": {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80,
+                        "description": "The object, such as a class"
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "The record's id"
+                      }
+                    },
+                    "required": ["object", "id"],
+                    "additionalProperties": false
+                  },
+                  "at": {
+                    "type": "string"
+                  }
+                },
+                "required": ["about", "at"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What you were on when you last asked, once all of it has been agreed to"
+          }
+        },
+        "required": ["needsGuardian", "guardians", "ask", "gymAskedAt", "agreed"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list"
+      ]
+    },
+    {
+      "name": "me.agreements.askGym",
+      "description": "As a signed-in customer a parent or guardian agrees for, with nobody linked to you: tell the staff who can link one. Again at most once a day; a repeat sooner tells nobody.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "needsGuardian": {
+            "type": "boolean",
+            "description": "A parent or guardian agrees for you"
+          },
+          "guardians": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "reachable": {
+                  "type": "boolean",
+                  "description": "The business can email them"
+                },
+                "asked": {
+                  "type": "boolean",
+                  "description": "The open ask was sent, or is on its way, to them"
+                }
+              },
+              "required": ["name", "reachable", "asked"],
+              "additionalProperties": false
+            },
+            "description": "The parents and guardians linked to you now"
+          },
+          "ask": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "documentIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "about": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "object": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80,
+                            "description": "The object, such as a class"
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "The record's id"
+                          }
+                        },
+                        "required": ["object", "id"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "askedAt": {
+                    "type": "string"
+                  },
+                  "againAt": {
+                    "type": ["string", "null"]
+                  },
+                  "askAgainFrom": {
+                    "type": "string",
+                    "description": "From when me.agreements.ask sends it again"
+                  }
+                },
+                "required": ["documentIds", "about", "askedAt", "againAt", "askAgainFrom"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your open ask, until someone has agreed to all of it"
+          },
+          "gymAskedAt": {
+            "description": "When you last asked the business to link a parent or guardian, while nobody is",
+            "type": ["string", "null"]
+          },
+          "agreed": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "about": {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80,
+                        "description": "The object, such as a class"
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "The record's id"
+                      }
+                    },
+                    "required": ["object", "id"],
+                    "additionalProperties": false
+                  },
+                  "at": {
+                    "type": "string"
+                  }
+                },
+                "required": ["about", "at"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What you were on when you last asked, once all of it has been agreed to"
+          }
+        },
+        "required": ["needsGuardian", "guardians", "ask", "gymAskedAt", "agreed"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.asked",
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.documents.get",
+        "me.documents.list",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list"
+      ]
+    },
+    {
+      "name": "me.agreements.asked",
+      "description": "For a signed-in customer a parent or guardian agrees for: the parents and guardians linked to you, whether each can be asked by email, and what you asked already with me.agreements.ask. Names only, never an address. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "needsGuardian": {
+            "type": "boolean",
+            "description": "A parent or guardian agrees for you"
+          },
+          "guardians": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "reachable": {
+                  "type": "boolean",
+                  "description": "The business can email them"
+                },
+                "asked": {
+                  "type": "boolean",
+                  "description": "The open ask was sent, or is on its way, to them"
+                }
+              },
+              "required": ["name", "reachable", "asked"],
+              "additionalProperties": false
+            },
+            "description": "The parents and guardians linked to you now"
+          },
+          "ask": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "documentIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "about": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "object": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80,
+                            "description": "The object, such as a class"
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "The record's id"
+                          }
+                        },
+                        "required": ["object", "id"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "askedAt": {
+                    "type": "string"
+                  },
+                  "againAt": {
+                    "type": ["string", "null"]
+                  },
+                  "askAgainFrom": {
+                    "type": "string",
+                    "description": "From when me.agreements.ask sends it again"
+                  }
+                },
+                "required": ["documentIds", "about", "askedAt", "againAt", "askAgainFrom"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your open ask, until someone has agreed to all of it"
+          },
+          "gymAskedAt": {
+            "description": "When you last asked the business to link a parent or guardian, while nobody is",
+            "type": ["string", "null"]
+          },
+          "agreed": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "about": {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80,
+                        "description": "The object, such as a class"
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "The record's id"
+                      }
+                    },
+                    "required": ["object", "id"],
+                    "additionalProperties": false
+                  },
+                  "at": {
+                    "type": "string"
+                  }
+                },
+                "required": ["about", "at"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What you were on when you last asked, once all of it has been agreed to"
+          }
+        },
+        "required": ["needsGuardian", "guardians", "ask", "gymAskedAt", "agreed"],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "me.agreements.due",
@@ -1764,6 +2277,10 @@
                 },
                 "name": {
                   "type": "string"
+                },
+                "firstName": {
+                  "description": "A child's first name, for the words a parent agrees to; null for yourself",
+                  "type": ["string", "null"]
                 },
                 "self": {
                   "type": "boolean"
@@ -1812,6 +2329,10 @@
                           "tickLabel": {
                             "type": "string"
                           },
+                          "childTickLabel": {
+                            "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                            "type": ["string", "null"]
+                          },
                           "questions": {
                             "anyOf": [
                               {
@@ -1823,6 +2344,10 @@
                                       "type": "string"
                                     },
                                     "text": {
+                                      "type": "string"
+                                    },
+                                    "childText": {
+                                      "description": "As a parent or guardian is asked it, {name} where the child's first name goes",
                                       "type": "string"
                                     },
                                     "noteOnYes": {
@@ -1857,6 +2382,7 @@
                           "title",
                           "body",
                           "tickLabel",
+                          "childTickLabel",
                           "questions",
                           "how",
                           "effectiveFrom",
@@ -1870,7 +2396,7 @@
                   }
                 }
               },
-              "required": ["personId", "name", "self", "canAgree", "due"],
+              "required": ["personId", "name", "firstName", "self", "canAgree", "due"],
               "additionalProperties": false
             }
           }
@@ -1882,7 +2408,7 @@
     },
     {
       "name": "me.agreements.get",
-      "description": "One of your acceptances, or a linked child's, as a signed-in customer: the version as you were shown it, a health form's answers, and the name typed and the signature drawn when you are the one who agreed (another guardian's are not shown). Read-only.",
+      "description": "One of your acceptances, or a linked child's, as a signed-in customer: the version as you were shown it, and the name typed, the signature drawn and a health form's answers when you are the one who gave them (another guardian's are not shown, nor a guardian's to the child; a child's paper form's answers are shown to a parent or guardian linked to them). Read-only.",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -1975,6 +2501,10 @@
               "tickLabel": {
                 "type": "string"
               },
+              "childTickLabel": {
+                "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                "type": ["string", "null"]
+              },
               "questions": {
                 "anyOf": [
                   {
@@ -1986,6 +2516,10 @@
                           "type": "string"
                         },
                         "text": {
+                          "type": "string"
+                        },
+                        "childText": {
+                          "description": "As a parent or guardian is asked it, {name} where the child's first name goes",
                           "type": "string"
                         },
                         "noteOnYes": {
@@ -2020,6 +2554,7 @@
               "title",
               "body",
               "tickLabel",
+              "childTickLabel",
               "questions",
               "how",
               "effectiveFrom",
@@ -2087,6 +2622,14 @@
                 "type": "null"
               }
             ]
+          },
+          "answersWithheld": {
+            "type": "boolean",
+            "description": "There are answers, and you did not give them: only that they exist is shown"
+          },
+          "childName": {
+            "description": "The child's first name when you agreed for them, for the words you agreed to",
+            "type": ["string", "null"]
           }
         },
         "required": [
@@ -2108,7 +2651,9 @@
           "version",
           "typedName",
           "signature",
-          "answers"
+          "answers",
+          "answersWithheld",
+          "childName"
         ],
         "additionalProperties": false
       },
@@ -2213,7 +2758,7 @@
     },
     {
       "name": "me.agreements.pdf",
-      "description": "The signed PDF of one of your acceptances, as a signed-in customer, or a linked child's: the version as you were shown it and the record of who agreed, how and when, with a health form's answers. The name typed and the signature drawn are in it when you are the one who agreed. Built when asked, never stored. Read-only.",
+      "description": "The signed PDF of one of your acceptances, as a signed-in customer, or a linked child's: the version as you were shown it and the record of who agreed, how and when. The name typed, the signature drawn and a health form's answers are in it when you are the one who gave them. Built when asked, never stored. Read-only.",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -2611,6 +3156,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -2650,6 +3196,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -2693,6 +3240,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -2803,6 +3351,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -2994,6 +3543,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -3248,6 +3798,7 @@
         ]
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -3583,6 +4134,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -3636,6 +4188,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -3806,6 +4359,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -3865,6 +4419,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -3905,6 +4460,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -3953,6 +4509,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -4153,6 +4710,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -4192,6 +4750,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -4293,6 +4852,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -7356,6 +7916,10 @@
                 "tickLabel": {
                   "type": "string"
                 },
+                "childTickLabel": {
+                  "description": "The tick label for a parent or guardian agreeing for a child, {name} for the child",
+                  "type": ["string", "null"]
+                },
                 "questions": {
                   "anyOf": [
                     {
@@ -7367,6 +7931,10 @@
                             "type": "string"
                           },
                           "text": {
+                            "type": "string"
+                          },
+                          "childText": {
+                            "description": "As a parent or guardian is asked it, {name} where the child's first name goes",
                             "type": "string"
                           },
                           "noteOnYes": {
@@ -7401,6 +7969,7 @@
                 "title",
                 "body",
                 "tickLabel",
+                "childTickLabel",
                 "questions",
                 "how",
                 "effectiveFrom",
@@ -9259,6 +9828,7 @@
         ]
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -9441,6 +10011,7 @@
         ]
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -9591,6 +10162,7 @@
         ]
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -9970,6 +10542,7 @@
         ]
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -10506,6 +11079,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -11392,6 +11966,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -11466,6 +12041,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -11658,6 +12234,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -11922,6 +12499,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -12002,6 +12580,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -12136,6 +12715,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -12938,6 +13518,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -13031,6 +13612,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -13125,6 +13707,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -13454,6 +14037,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -13543,6 +14127,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -13720,6 +14305,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -13996,6 +14582,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -14692,6 +15279,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",
@@ -15427,6 +16015,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "me.agreements.asked",
         "me.agreements.due",
         "me.agreements.get",
         "me.agreements.list",

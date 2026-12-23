@@ -285,6 +285,24 @@
       "hostInternal": true
     },
     {
+      "name": "me.agreements.ask",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
+      "name": "me.agreements.asked",
+      "audiences": ["customer"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "me.agreements.askGym",
+      "audiences": ["customer"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
       "name": "me.agreements.due",
       "audiences": ["customer"],
       "risk": "read",

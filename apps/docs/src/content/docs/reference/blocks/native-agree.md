@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | native |
 | Pack | the base layer |
 | Add it | `cos add native-agree` |
-| Files | `agree-screen.tsx`, `agree-fields.tsx`, `agreement-text.tsx`, `signature-pad.tsx`, `agreement-step.tsx`, `LICENSE` |
+| Files | `agree-screen.tsx`, `agree-fields.tsx`, `agreement-text.tsx`, `signature-pad.tsx`, `agreement-step.tsx`, `ask-guardian.tsx`, `LICENSE` |
 | Depends on | [native-base](/reference/blocks/native-base/) |
 | Packages | `@composable-os/client`, `lucide-react-native` |
 
@@ -25,5 +25,8 @@ Through its hooks; the host decides what each caller may do.
 
 - [`me.agreements.due`](/reference/operations/me/#meagreementsdue)
 - [`me.agreements.accept`](/reference/operations/me/#meagreementsaccept)
+- [`me.agreements.asked`](/reference/operations/me/#meagreementsasked)
+- [`me.agreements.ask`](/reference/operations/me/#meagreementsask)
+- [`me.agreements.askGym`](/reference/operations/me/#meagreementsaskgym)
 
 Source: [blocks/native-agree](https://github.com/timoconnellaus/composable-os/tree/main/blocks/native-agree).

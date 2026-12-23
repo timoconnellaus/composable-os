@@ -572,7 +572,7 @@ export function TimetableScreen({
     }
     const unanswered = !forPerson && !waiting ? waitingOn(klass, guardian.data) : null;
     if (unanswered) {
-      const { ask, names } = unanswered;
+      const { ask } = unanswered;
       const again = Date.now() >= Date.parse(ask.askAgainFrom);
       if (!again && !ask.againAt) return { actions: [] };
       return {
