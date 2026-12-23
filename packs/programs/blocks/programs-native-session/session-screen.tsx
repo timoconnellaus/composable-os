@@ -50,6 +50,7 @@ import {
 import { t } from "@composable-os/pack-programs/messages";
 import { type ReactNode, useEffect, useState } from "react";
 import { AppState, Linking } from "react-native";
+import { BackHeader } from "../native-base/back-header.tsx";
 import { restShare } from "../native-base/rest-bar.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Stepper } from "../native-base/stepper.tsx";

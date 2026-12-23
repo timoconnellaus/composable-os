@@ -18,7 +18,7 @@ export function Icon({
 }: {
   icon: LucideIcon;
   size?: number;
-  tone?: "text" | "muted" | "primary" | "onPrimary" | "danger";
+  tone?: "text" | "muted" | "primary" | "onPrimary" | "onImage" | "danger";
   /** What the icon says when nothing beside it does. */
   label?: string;
 }) {
@@ -33,9 +33,11 @@ export function Icon({
             ? theme.color.primary
             : tone === "onPrimary"
               ? theme.color.onPrimary
-              : tone === "danger"
-                ? theme.color.danger
-                : theme.color.text
+              : tone === "onImage"
+                ? theme.color.onImage
+                : tone === "danger"
+                  ? theme.color.danger
+                  : theme.color.text
       }
     />
   );

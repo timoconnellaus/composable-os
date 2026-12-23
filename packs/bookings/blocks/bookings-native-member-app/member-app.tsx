@@ -1,0 +1,118 @@
+// A gym's phone app for its members (agreed mock-up:
+// .kim/mockups/gym/members-app-two-themes/the-members-app.html): the four tabs a member gets on
+// the shared app shell (native-app). Training, Classes, Bookings and Account. Training is the
+// Programs pack's screen, which the app passes in. The app signs the member in, makes the hooks
+// and starts the shell:
+//
+//   const tabs = useMemo(() => memberTabs({ training: <TrainingTab … />, bookings, … }), […]);
+//   <AppShell session={session} tabs={tabs} email={kept} onSignedIn={keep} onSignedOut={clear} />
+//
+// What must be agreed to before a booking is said on the class, and is agreed to in Account,
+// Agreements: the step over the class (`TimetableScreen`'s `agreements`) waits for its design.
+import { t } from "@composable-os/pack-bookings/messages";
+import { Bookmark, CalendarDays, UserRound, Zap } from "lucide-react-native";
+import { type ComponentProps, type ReactNode, useState } from "react";
+import { MyCodeScreen } from "../bookings-native-check-in/my-code-view.tsx";
+import { CheckInPinScreen } from "../bookings-native-check-in/pin-view.tsx";
+import type { QrCode } from "../bookings-native-parts/check-in-code.tsx";
+import { BookingsScreen } from "../bookings-native-timetable/bookings-screen.tsx";
+import { TimetableScreen } from "../bookings-native-timetable/timetable-screen.tsx";
+import { type AccountRow, AccountScreen } from "../native-account/account-screen.tsx";
+import type { AppTab } from "../native-app/app-shell.tsx";
+
+type AccountProps = ComponentProps<typeof AccountScreen>;
+type CheckInHooks = ComponentProps<typeof MyCodeScreen>["bookings"] &
+  ComponentProps<typeof CheckInPinScreen>["bookings"];
+
+export type MemberTab = "training" | "classes" | "bookings" | "account";
+
+/** This pack's own sections of the account, which are tabs here. */
+const ARE_TABS = new Set(["bookings.mine", "bookings.bookings"]);
+
+export function memberTabs({
+  training,
+  bookings,
+  Qr,
+  sections = [],
+  rows = [],
+  ...account
+}: {
+  /** The Programs pack's `TrainingTab`. */
+  training: ReactNode;
+  bookings: ComponentProps<typeof TimetableScreen>["bookings"] &
+    ComponentProps<typeof BookingsScreen>["bookings"] &
+    CheckInHooks;
+  /** Draws a QR code. With it, Account has the member's check-in code. */
+  Qr?: QrCode;
+} & Omit<AccountProps, "title" | "onSignOut">): readonly [
+  AppTab<MemberTab>,
+  ...AppTab<MemberTab>[],
+] {
+  const checkIn: AccountRow[] = Qr
+    ? [
+        {
+          key: "check-in",
+          label: t("gym.app.checkInCode"),
+          render: ({ onBack }) => <CheckIn bookings={bookings} Qr={Qr} onBack={onBack} />,
+        },
+      ]
+    : [];
+  return [
+    {
+      key: "training",
+      label: t("gym.app.tab.training"),
+      icon: Zap,
+      ownScreen: true,
+      render: () => training,
+    },
+    {
+      key: "classes",
+      label: t("gym.app.tab.classes"),
+      icon: CalendarDays,
+      ownScreen: true,
+      render: () => <TimetableScreen bookings={bookings} />,
+    },
+    {
+      key: "bookings",
+      label: t("gym.app.tab.bookings"),
+      icon: Bookmark,
+      ownScreen: true,
+      render: ({ open }) => (
+        <BookingsScreen bookings={bookings} onSeeClasses={() => open("classes")} />
+      ),
+    },
+    {
+      key: "account",
+      label: t("gym.app.tab.account"),
+      icon: UserRound,
+      ownScreen: true,
+      render: ({ signOut }) => (
+        <AccountScreen
+          {...account}
+          title={t("gym.app.titleAccount")}
+          sections={sections.filter((s) => !ARE_TABS.has(s.key))}
+          rows={[...checkIn, ...rows]}
+          onSignOut={signOut}
+        />
+      ),
+    },
+  ];
+}
+
+/** The member's code to check in, and their PIN, opened from it. */
+function CheckIn({
+  bookings,
+  Qr,
+  onBack,
+}: {
+  bookings: CheckInHooks;
+  Qr: QrCode;
+  onBack: () => void;
+}) {
+  const [pin, setPin] = useState(false);
+  return pin ? (
+    <CheckInPinScreen bookings={bookings} onBack={onBack} onSet={() => setPin(false)} />
+  ) : (
+    <MyCodeScreen bookings={bookings} Qr={Qr} onBack={onBack} onPin={() => setPin(true)} />
+  );
+}

@@ -13,6 +13,7 @@ import {
   type ProgressOut,
   pastSessionsHook,
 } from "@composable-os/pack-programs/client";
+import { t } from "@composable-os/pack-programs/messages";
 import { useState } from "react";
 import { BackHeader } from "../native-base/back-header.tsx";
 import { Screen } from "../native-base/screen.tsx";

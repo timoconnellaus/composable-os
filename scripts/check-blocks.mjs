@@ -413,6 +413,22 @@ export function lintDependsOn(dir, spec, names, given = GIVEN) {
   return problems;
 }
 
+/**
+ * The files a block has and its block.json does not list: `cos add` copies exactly what `files`
+ * lists, so a client app would be missing them.
+ */
+export function lintFiles(dir, spec) {
+  const listed = new Set(spec.files ?? []);
+  return blockFiles(dir)
+    .map((file) => relative(dir, file).split(sep).join("/"))
+    .filter((file) => file !== "block.json" && !listed.has(file))
+    .map((file) => ({
+      file: join(dir, "block.json"),
+      line: 1,
+      message: `has ${file}, which its block.json does not list in files: cos add would not copy it, and a client app would not compile`,
+    }));
+}
+
 /** A file's text with its comments blanked and its strings kept: an import in a comment is not one. */
 function codeOnlyKeepingStrings(source) {
   return source
@@ -445,6 +461,9 @@ export function lintBlocks(folders, root) {
     const spec = JSON.parse(readFileSync(join(dir, "block.json"), "utf8"));
     for (const p of lintDependsOn(dir, spec, names)) {
       out.push(`${relative(root, p.file)}:${p.line}: depends-on: the block ${p.message}`);
+    }
+    for (const p of lintFiles(dir, spec)) {
+      out.push(`${relative(root, p.file)}:${p.line}: files: the block ${p.message}`);
     }
     const noPurchase = spec.noPurchase === true;
     // The screens a push may open (ADR 0670): a native block's, each a name a kind's `open` uses.
@@ -502,15 +521,19 @@ export function lintBlocks(folders, root) {
   return out;
 }
 
+/** Every file of a block, its subfolders' too. */
+function blockFiles(dir) {
+  return readdirSync(dir)
+    .filter((name) => !name.startsWith("."))
+    .flatMap((name) => {
+      const path = join(dir, name);
+      return statSync(path).isDirectory() ? blockFiles(path) : [path];
+    });
+}
+
 /** Every code file of a block, its subfolders' too. */
 export function codeFiles(dir) {
-  const found = [];
-  for (const name of readdirSync(dir)) {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) found.push(...codeFiles(path));
-    else if (/\.(tsx?|jsx?|mjs|cjs)$/.test(name)) found.push(path);
-  }
-  return found;
+  return blockFiles(dir).filter((file) => /\.(tsx?|jsx?|mjs|cjs)$/.test(file));
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -523,6 +546,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (problems.length) process.exitCode = 1;
   else
     console.log(
-      `blocks: ok (${folders.length} blocks hold no rules, and each lists the blocks it imports)`,
+      `blocks: ok (${folders.length} blocks hold no rules, and each lists its files and the blocks it imports)`,
     );
 }

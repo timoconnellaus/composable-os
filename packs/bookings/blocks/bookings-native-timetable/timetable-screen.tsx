@@ -53,6 +53,7 @@ import { AgreementStepModal } from "../native-agree/agreement-step.tsx";
 import { Button } from "../native-base/button.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
+import { useWholeScreen } from "../native-base/whole-screen.ts";
 import { ClassView, type ClassViewAction, type ClassViewFact } from "./class-view.tsx";
 import { ClassesView, type ClassesViewDay } from "./classes-view.tsx";
 
@@ -340,6 +341,7 @@ export function TimetableScreen({
   const classes = timetable.data?.classes ?? [];
   const opened = classes.find((k) => k.id === openId);
   const answering = cancel.isPending || leave.isPending;
+  useWholeScreen(Boolean(opened));
 
   /** What the foot of an opened class offers, and the line that goes with it. */
   function footOf(klass: TimetableClass): { line?: string; actions: ClassViewAction[] } {

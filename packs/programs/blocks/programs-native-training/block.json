@@ -1,0 +1,17 @@
+{
+  "name": "programs-native-training",
+  "pack": "programs",
+  "skin": "native",
+  "operations": [],
+  "files": ["training-tab.tsx", "LICENSE"],
+  "dependsOn": [
+    "programs-native-today",
+    "programs-native-session",
+    "programs-native-history",
+    "programs-native-progress",
+    "native-base"
+  ],
+  "packages": {
+    "@composable-os/pack-programs": "*"
+  }
+}

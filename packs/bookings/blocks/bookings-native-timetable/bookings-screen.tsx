@@ -20,6 +20,7 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
+import { useWholeScreen } from "../native-base/whole-screen.ts";
 import { ClassView, type ClassViewAction, type ClassViewFact } from "./class-view.tsx";
 import { ClassesView, type ClassesViewDay, type ClassesViewRow } from "./classes-view.tsx";
 
@@ -132,6 +133,7 @@ export function BookingsScreen({
   // A booking that is over (cancelled, left) has no page: the list is shown.
   const opened = mine.data?.bookings.find((b) => b.id === openId && LIVE.has(b.state ?? ""));
   const answering = cancel.isPending || leave.isPending;
+  useWholeScreen(Boolean(opened));
 
   /** Asks the host what a cancel would do: in time or late, and what it costs. */
   async function askCancel(booking: MyBooking) {

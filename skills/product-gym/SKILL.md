@@ -140,6 +140,16 @@ procedures they must read). My shifts and To read are in no owner's menu.
 A member's page has six tabs: **Overview**, **Bookings**, **Training**, **Payments**, **Messages**,
 **Paperwork**. A supplier's page has its own five.
 
+The members' phone app has four tabs along the foot, on the platform's app shell (ADR 1790):
+**Training** (today's session, then the session, History and Progress over it), **Classes**,
+**Bookings** (with a way to Classes when nothing is booked) and **Account** (the shared account,
+with **Check-in code**, its PIN, and Sign out). The tabs are the Bookings pack's
+`bookings-native-member-app` with the Programs pack's `programs-native-training` passed in by the
+app. A class or a session takes the whole phone, with its own button along the foot. Each gym
+publishes its own branded app; the exercise video and the buzz after a rest or a timed set are
+that app's to give. Agreements are agreed to in Account; asking for them over a class being booked
+waits for its design.
+
 `absorbs`: Bookings' suggested place is the Timetable.
 
 `without`: a gym has no Suggested contacts (the companies a business emails with, grouped by

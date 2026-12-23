@@ -10,7 +10,13 @@
     "x.programs.logRemove",
     "settings.timezone"
   ],
-  "files": ["history-screen.tsx", "LICENSE"],
+  "files": [
+    "history-screen.tsx",
+    "correct-set-view.tsx",
+    "history-view.tsx",
+    "past-session-view.tsx",
+    "LICENSE"
+  ],
   "dependsOn": ["native-base"],
   "packages": {
     "@composable-os/pack-programs": "*"
