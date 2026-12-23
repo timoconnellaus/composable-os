@@ -6,12 +6,16 @@ them. Made-up names throughout.
 ## What is drawn
 
 One click-through, `.kim/mockups/trade/crew-app-first-version/the-crew-app.html`, in the Tradies
-theme at phone size. Five recordings go with it:
+theme at phone size. Nine recordings go with it:
 
 | Recording | What it shows |
 | --- | --- |
-| Sign in with a code | Email, a 6-digit code, then the day's three visits |
-| Start and finish a visit | Start driving, Start visit, Finish visit with a line on what was done |
+| Sign in with a code | Email, a 6-digit code, then the day's four visits |
+| Start and finish a visit | On an iPhone: Start driving asks which maps app once and opens directions; then Start visit, and Finish visit with a line on what was done |
+| Get directions to a visit | On an iPhone: Directions on the next visit asks Google Maps or Apple Maps once; later, tapping a unit's address opens the street address straight away |
+| Directions on an Android phone | Nothing is asked: Directions opens the phone's own maps app |
+| Change the maps app | On an iPhone, Account shows which app directions open in, and it is changed there |
+| A site with no address | No Directions button; Getting in says how to find the lot |
 | Use a part and take photos | Two power points taken from the van's list, with Undo; two photos on the visit |
 | Move the afternoon visit | 1:00 pm on Wednesday is refused because Dale is busy; 9:00 am goes through, with Undo |
 | Count the van | The office has started a stocktake of Van 1; Sam counts two parts |
@@ -28,6 +32,40 @@ job, checklists, signatures, quotes and payment on site, the one-person business
 Van stock is one more screen than the list asked for. It is in because the January goal is
 scheduling and stocktaking, and a tradie counting their own van is the half of stocktaking that
 has no screen today.
+
+## Directions to a visit
+
+Added 2026-12-23 on the owner's review ("I don't see a way to open google maps / apple maps to
+navigate"). It was already agreed in the walkthrough plan (flow 4, "Start driving opens
+directions") and had been left out of this drawing. This reuses that design.
+
+- **Where.** A Directions button on a visit and on the next visit in My day. Tapping the address
+  does the same. Start driving opens directions too, as agreed in the walkthrough.
+- **Android.** The address is handed to the phone, which opens its default maps app (or shows
+  its own list when no default is set). The app asks nothing and has no setting for it.
+- **iPhone.** In Australia a plain address link always opens Apple Maps; Apple lets people change
+  the default navigation app only in the EU and Japan (Apple's support page 121430). So the first
+  time, the app asks "Open directions in": Google Maps or Apple Maps. The answer is kept on that
+  phone and is changed under Account, "Directions open in".
+- **From a website on the home screen.** The same links work from a website: one address link
+  for Android, Apple's and Google's own map links on an iPhone. The choice is kept in the
+  website's storage on that phone, so clearing website data, or removing the home-screen icon on
+  an iPhone, means being asked once more. To try on a real iPhone before it is relied on: that
+  Google's link opens the Google Maps app, and not a browser page, when pressed inside a
+  home-screen website.
+- **The chosen app is not installed.** A website cannot see which apps a phone has, so both are
+  always offered. Google's link opens Google Maps in the browser when the app is missing, and
+  directions still work there. If Apple Maps was deleted, the iPhone offers to put it back. The
+  phone app, later, can list only what is installed.
+- **A unit number or an access note.** Only the street address goes to the maps app (88
+  Placeholder Parade, not Unit 4), because maps apps handle unit numbers unevenly. The unit stays
+  in the address on the visit, and the site's access note shows under it as "Getting in".
+- **No address.** No Directions button and the address is not a link. The visit says "No street
+  address for this site yet, so there are no directions." with Getting in below. Start driving
+  still marks the visit on the way. A pin on the site (walkthrough, flow 4) is later.
+- **What leaves the app.** The address only. No customer name, job or note.
+- Not in this drawing: Waze (in the walkthrough's list; one more row), and the on-the-way text
+  that Start driving sends.
 
 ## Reusing the gym members' app, not a second shell
 
@@ -97,8 +135,9 @@ stores. Nothing built for the website is thrown away except the screens' web ski
 | 7 | Add to the home screen: name, icon, opens without the browser's bars | Not built |
 | 8 | Counts, start, finish, parts and photos held with no signal, on the website | Not built. Counts are held in the phone app's screens only |
 | 9 | The crew role lands on My day, not the office's menu | To check |
+| 10 | Directions: the button, the address as a link, the iPhone's maps choice kept on the phone, Getting in on a visit | Not built on the web. The phone app's My day has Start driving; a site has an address and hazards (`myVisits`), and whether its access note reaches the crew is to check |
 
-Pieces 1, 2, 6, 7 and 9 are the mid-January version. Pieces 3 and 4 are what make it worth a
+Pieces 1, 2, 6, 7, 9 and 10 are the mid-January version. Pieces 3 and 4 are what make it worth a
 tradie's while; 3 is also what keeps the van's numbers right between stocktakes. Piece 8 can
 follow.
 

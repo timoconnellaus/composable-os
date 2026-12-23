@@ -1,0 +1,52 @@
+{
+  "name": "Directions on an Android phone",
+  "description": "On Android nothing is asked: Directions opens the phone's own maps app.",
+  "before": [
+    {
+      "type": "sam@example.com",
+      "into": "Email"
+    },
+    {
+      "click": "Email me a code"
+    },
+    {
+      "type": "482913",
+      "into": "Code"
+    },
+    {
+      "click": "css:[data-name='sign in button']"
+    },
+    {
+      "press": "a"
+    }
+  ],
+  "steps": [
+    {
+      "wait": 800
+    },
+    {
+      "click": "css:[data-name='directions to the next visit']",
+      "pause": 2800
+    },
+    {
+      "click": "css:[data-name='back to the app']",
+      "pause": 1200
+    },
+    {
+      "click": "Account",
+      "pause": 2200
+    }
+  ],
+  "video": {
+    "seconds": 12.5,
+    "w": 554,
+    "h": 1080,
+    "recordedAt": "2026-12-23T03:56:03.092Z",
+    "flow": "160eb12bd3e42665766655a0d65f16f716ecf17d1067d51d11db3eff56f3d9bc",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/crew-app-first-version/the-crew-app.html": "da563956bb751fff31f06569c0e5a1adce9413f5751611a542897d2f470feec5"
+    }
+  }
+}

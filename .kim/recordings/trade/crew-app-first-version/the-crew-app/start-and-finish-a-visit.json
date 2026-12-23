@@ -1,6 +1,6 @@
 {
   "name": "Start and finish a visit",
-  "description": "Opens the first visit, starts driving, starts the visit, then finishes it with a line on what was done.",
+  "description": "On an iPhone: Start driving asks which maps app once, opens directions, then Start visit and Finish visit with a line on what was done.",
   "before": [
     {
       "type": "sam@example.com",
@@ -20,24 +20,32 @@
   "steps": [
     {
       "click": "css:[data-name='visit 1']",
-      "pause": 2200
+      "pause": 2000
     },
     {
       "click": "Start driving",
       "pause": 1500
     },
     {
-      "click": "Start visit",
+      "click": "css:[data-name='Google Maps']",
+      "pause": 2200
+    },
+    {
+      "click": "css:[data-name='back to the app']",
       "pause": 1500
     },
     {
+      "click": "Start visit",
+      "pause": 1300
+    },
+    {
       "click": "Finish visit",
-      "pause": 1000
+      "pause": 900
     },
     {
       "type": "Fitted two double power points and tested both.",
       "into": "What was done (optional)",
-      "pause": 1000
+      "pause": 900
     },
     {
       "click": "css:.sheet [data-name='finish visit button']",
@@ -45,15 +53,15 @@
     }
   ],
   "video": {
-    "seconds": 19.5,
+    "seconds": 24.3,
     "w": 554,
     "h": 1080,
-    "recordedAt": "2026-12-23T03:23:38.040Z",
-    "flow": "b607af594aa708673a6310cd35c29248f8be0139bb291aa6d7a7d6dc7c58ff6b",
+    "recordedAt": "2026-12-23T03:57:27.914Z",
+    "flow": "2f65fa964663e37bff696ad01d3091c5fc8fa1342240a32b1d891337438ba859",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/crew-app-first-version/the-crew-app.html": "a7c3ada39cea1d5a8a2111537bc54206beb31546c332f8ef3260c760e23645d2"
+      "mockups/trade/crew-app-first-version/the-crew-app.html": "da563956bb751fff31f06569c0e5a1adce9413f5751611a542897d2f470feec5"
     }
   }
 }

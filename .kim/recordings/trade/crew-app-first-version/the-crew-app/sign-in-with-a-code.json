@@ -1,6 +1,6 @@
 {
   "name": "Sign in with a code",
-  "description": "Sam types an email, gets a code and lands on the day's three visits.",
+  "description": "Sam types an email, gets a code and lands on the day's four visits.",
   "steps": [
     {
       "type": "sam@example.com",
@@ -20,15 +20,15 @@
     }
   ],
   "video": {
-    "seconds": 12.3,
+    "seconds": 12.4,
     "w": 554,
     "h": 1080,
-    "recordedAt": "2026-12-23T03:23:16.047Z",
+    "recordedAt": "2026-12-23T03:57:00.948Z",
     "flow": "db21eeab2e9d73d315fed4a9acb918828bf676ac928f3ffb06759f9e68f258b4",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/crew-app-first-version/the-crew-app.html": "a7c3ada39cea1d5a8a2111537bc54206beb31546c332f8ef3260c760e23645d2"
+      "mockups/trade/crew-app-first-version/the-crew-app.html": "da563956bb751fff31f06569c0e5a1adce9413f5751611a542897d2f470feec5"
     }
   }
 }

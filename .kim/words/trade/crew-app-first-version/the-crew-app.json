@@ -16,6 +16,11 @@
       "at": "2026-12-23T03:22:18.193Z",
       "note": "Script only: the new-time list and the refusal now follow the visit being moved; no words changed.",
       "unchanged": true
+    },
+    {
+      "hash": "da563956bb751fff31f06569c0e5a1adce9413f5751611a542897d2f470feec5",
+      "at": "2026-12-23T03:54:59.899Z",
+      "note": "Directions added. Checked the new words against ux-writing and the agreed walkthrough drawing ('Open directions in', 'Directions', 'Getting in'). Changed the line under the maps choice from 'Asked once. Change it in Settings.' to 'You can change this in Account.', since the choice lives on the Account tab here."
     }
   ]
 }
