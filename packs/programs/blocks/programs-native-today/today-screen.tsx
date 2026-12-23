@@ -64,6 +64,23 @@ export function trainingProps(
     .filter((s) => s.date !== null && s.date > day)
     .sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const done = (progress?.assignments ?? []).reduce((sum, a) => sum + a.done, 0);
+  const tally = progress?.tally;
+  // The three exercises done most lately, each with its best: the heaviest, else the longest
+  // hold, else the most reps.
+  const bests = [...(progress?.exercises ?? [])]
+    .sort((a, b) => String(b.last).localeCompare(String(a.last)))
+    .flatMap((e) => {
+      const value =
+        e.best.load !== null
+          ? `${e.best.load} kg`
+          : e.best.seconds !== null
+            ? `${e.best.seconds} s`
+            : e.best.reps !== null
+              ? plural(e.best.reps, "rep")
+              : null;
+      return value && e.name ? [{ id: e.id, exerciseName: e.name, value }] : [];
+    })
+    .slice(0, 3);
   return {
     empty: !main && coming.length === 0,
     kicker: main
@@ -77,6 +94,35 @@ export function trainingProps(
           .join(" · ")
       : "",
     nativeHeroPress: main ? () => onOpen(main) : undefined,
+    tiles: tally
+      ? [
+          {
+            id: "week",
+            value: String(tally.thisWeek),
+            line: t(
+              tally.thisWeek === 1
+                ? "gym.training.sessionThisWeek"
+                : "gym.training.sessionsThisWeek",
+            ),
+          },
+          {
+            id: "row",
+            value: String(tally.weeksInARow),
+            line: t(
+              tally.weeksInARow === 1 ? "gym.training.weekInARow" : "gym.training.weeksInARow",
+            ),
+          },
+          {
+            id: "all",
+            // Counted over the latest sets only: at least this many.
+            value: `${tally.sessions}${tally.capped ? "+" : ""}`,
+            line: t(
+              tally.sessions === 1 ? "gym.training.sessionInAll" : "gym.training.sessionsInAll",
+            ),
+          },
+        ]
+      : [],
+    bests,
     itemRows: sessions
       .filter((s) => s !== main)
       .map((s) => ({

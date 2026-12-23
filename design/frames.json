@@ -213,11 +213,6 @@
       "view": "packs/programs/blocks/programs-native-session/set-view.tsx#SetView",
       "fixture": "apps/screens/previews/frames/programs-set.ts"
     },
-    "programs-training": {
-      "file": "design/apps/gym.figcraft",
-      "view": "packs/programs/blocks/programs-native-today/training-view.tsx#TrainingView",
-      "fixture": "apps/screens/previews/frames/programs-training.ts"
-    },
     "programs-weeks": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/programs/blocks/programs-builder/weeks-view.tsx#WeeksView",
@@ -1756,16 +1751,6 @@
       "id": "105369",
       "screen": "programs-set",
       "state": "main"
-    },
-    {
-      "id": "105365",
-      "screen": "programs-training",
-      "state": "main"
-    },
-    {
-      "id": "106467",
-      "screen": "programs-training",
-      "state": "empty"
     },
     {
       "id": "242757",
