@@ -400,6 +400,12 @@ One booked time at a job's site, with its crew. Moving it moves everyone on it; 
 | `zone` | `timezone` | Time zone |   |   |   |
 | `arrivalWindow` | `text` | Arrival window |   |   | What the customer is told (between 8 and 10). |
 | `crewNotes` | `longText` | Notes for the crew |   |   |   |
+| `movedAt` | `datetime` | Last moved |   | read-only |   |
+| `movedBy` | `user` | Moved by |   | read-only |   |
+| `movedByName` | `text` | Moved by (name) |   | read-only |   |
+| `movedVia` | `select` | Moved from |   | one of `office`, `phone`; read-only |   |
+| `movedFromStarts` | `datetime` | Was to start |   | read-only |   |
+| `movedFromEnds` | `datetime` | Was to end |   | read-only |   |
 | `state` | `select` | State |   | one of `booked`, `on_the_way`, `on_site`, `done`, `missed`, `cancelled`; default `"booked"` |   |
 | `wholeDay` | `boolean` | A whole day |   | read-only | Booked for the working day, not a window: the schedule draws it across the day. |
 | `span` | `text` | Booked together |   | read-only | Shared by the visits of one booking over several days (set by bookDays): the schedule draws them as one bar. Each day can still be moved or cancelled alone. |

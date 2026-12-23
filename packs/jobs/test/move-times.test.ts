@@ -196,4 +196,41 @@ describe("the times a visit can move to", () => {
     expect(moved.starts).toBe(at("07:30"));
     expect(moved.warnings).toEqual([]);
   });
+  it("a moved visit keeps who moved it, when, and from when", async () => {
+    const { host } = hostWith({ rosters: true });
+    const office = { kind: "staff" as const, userId: "usr_office", name: "Mira Example" };
+    await host.runTool("moveVisit", { visitId: "vis_1", starts: at("11:00") }, { caller: office });
+    expect(host.records.get(VISIT)?.get("vis_1")).toMatchObject({
+      starts: at("11:00"),
+      movedVia: "office",
+      movedBy: "usr_office",
+      movedByName: "Mira Example",
+      movedFromStarts: at("13:00"),
+      movedFromEnds: at("14:30"),
+    });
+    // A move that is refused leaves what the last one wrote.
+    await expect(
+      host.runTool(
+        "moveVisit",
+        { visitId: "vis_1", starts: at("18:00"), onlyIfClear: true },
+        { caller: office },
+      ),
+    ).rejects.toMatchObject({ code: "conflict" });
+    expect(host.records.get(VISIT)?.get("vis_1")).toMatchObject({ movedFromStarts: at("13:00") });
+    // Sent again with the same time, or only a new arrival window: it did not move again.
+    await host.runTool(
+      "moveVisit",
+      { visitId: "vis_1", starts: at("11:00"), arrivalWindow: "11 to 1" },
+      { caller: office },
+    );
+    expect(host.records.get(VISIT)?.get("vis_1")).toMatchObject({ movedFromStarts: at("13:00") });
+    // Put back where it came from (the Schedule's Undo): as if it never moved.
+    await host.runTool("moveVisit", { visitId: "vis_1", starts: at("13:00") }, { caller: office });
+    expect(host.records.get(VISIT)?.get("vis_1")).toMatchObject({
+      starts: at("13:00"),
+      movedAt: null,
+      movedBy: null,
+      movedFromStarts: null,
+    });
+  });
 });
