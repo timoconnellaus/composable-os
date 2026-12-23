@@ -4,7 +4,7 @@
 import { CompiledQuery } from "kysely";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { withoutFleetOrigins } from "../src/client-environment-build.ts";
-import { dropSchema } from "../src/postgres.ts";
+import { createPostgresPool, dropSchema } from "../src/postgres.ts";
 import {
   prepareFleetDatabase,
   REGISTRY_UPGRADE_MARK,
@@ -23,6 +23,7 @@ import {
   setClientSetting,
   setProductDomain,
 } from "../src/registry-writes.ts";
+import { env } from "../testing/env.ts";
 import { read } from "../testing/postgres-baseline.ts";
 import {
   connection,
@@ -33,6 +34,7 @@ import {
   readRegistry,
   registry,
   registryHandle,
+  registrySchema,
 } from "./registry-fixtures.ts";
 
 const GYMS = "gymproduct.example";
@@ -140,17 +142,32 @@ describe("a hostname under a product's domain", () => {
 
   it("is written beside another client's without either waiting for ever for the other", async () => {
     await setProductDomain(registry, "gym", GYMS);
-    // One session writes a client, stops, then writes its hostname; the other writes a hostname
-    // in between. Each needs the version's row and the product domains' lock.
-    const added = registry.batch([
-      insertClient(registry, { id: "gym-c" }),
-      registry.prepare("SELECT pg_sleep(0.5)"),
-      insertHostname(registry, `gym-c.${GYMS}`, "gym-c", "staff"),
-    ]);
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    const beside = insertHostname(registry, `gym-b.${GYMS}`, "gym-b", "staff").run();
-    const results = await Promise.allSettled([added, beside]);
-    expect(results.map((r) => r.status)).toEqual(["fulfilled", "fulfilled"]);
+    // As SQL run by hand does, past the lock the operator's own writes take first: one session
+    // writes a client, then its hostname; the other writes a hostname in between. Each needs the
+    // version's row and the product domains' lock.
+    const pool = createPostgresPool(env.HYPERDRIVE.connectionString, { max: 2 });
+    const [one, two] = [await pool.connect(), await pool.connect()];
+    const hostname =
+      "INSERT INTO registry_hostnames (hostname, client, surface, verified, is_primary) VALUES ($1, $2, 'staff', FALSE, FALSE)";
+    try {
+      for (const session of [one, two]) {
+        await session.query(`SET search_path TO "${registrySchema}"`);
+        await session.query("BEGIN");
+      }
+      await one.query(
+        "INSERT INTO registry_clients (id, environment, tier) VALUES ('gym-c', 'live', 'standard')",
+      );
+      const beside = two
+        .query(hostname, [`gym-b.${GYMS}`, "gym-b"])
+        .then(() => two.query("COMMIT"));
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      const added = one.query(hostname, [`gym-c.${GYMS}`, "gym-c"]).then(() => one.query("COMMIT"));
+      const results = await Promise.allSettled([added, beside]);
+      expect(results.map((r) => r.status)).toEqual(["fulfilled", "fulfilled"]);
+    } finally {
+      for (const session of [one, two]) session.release(true);
+      await pool.end();
+    }
   });
 
   it("is not another client's id: no client is called `<id>-desk`", async () => {

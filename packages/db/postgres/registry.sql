@@ -351,7 +351,8 @@ $$;
 
 -- The stamp takes the same lock before the version's row, so every write takes the two in one
 -- order: otherwise a client's row and then its hostname, beside another client's hostname, would
--- each wait for what the other holds.
+-- each wait for what the other holds. The operator's own writes are one at a time already
+-- (postgres.ts, the schema's lock); this is for SQL run by hand.
 CREATE OR REPLACE FUNCTION registry_stamp() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   PERFORM registry_product_domains_lock();
