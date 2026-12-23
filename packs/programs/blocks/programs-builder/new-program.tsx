@@ -1,12 +1,11 @@
-// The new program page (design/apps/gym.figcraft, "New program, for one person"). A class program
-// is not set up here: chosen, it is made at once and opens straight in the class builder, with one
-// Base week and session 1 (stage 93 step 21, decision 58, ADR 1300; "Class builder", a-new-program).
-// One person's program starts from the program library (their own programs, the ones saved to the
-// library, other people's) or nothing. A copy can be made harder by a rule. Then its name, the
-// person's sessions a week, and its weeks with their phases, which come filled in and are moved on
-// the strip. It holds no rules: the layout it starts with is made by the pack's client
-// (`startingLayout`, `newClassLayout`) and saved by the host's `record.create`, whose schema says
-// what a layout may hold and who may make which program.
+// The new program page. A class program is not set up here: chosen, it is made at
+// once and opens straight in the class builder, with one Base week and session 1 (stage 93 step 21,
+// decision 58, ADR 1300; "Class builder", a-new-program). One person's program starts from the
+// program library (their own programs, the ones saved to the library, other people's) or nothing. A
+// copy can be made harder by a rule. Then its name, the person's sessions a week, and its weeks
+// with their phases, which come filled in and are moved on the strip. It holds no rules: the layout
+// it starts with is made by the pack's client (`startingLayout`, `newClassLayout`) and saved by the
+// host's `record.create`, whose schema says what a layout may hold and who may make which program.
 import { plural } from "@composable-os/client";
 import {
   harderRules,

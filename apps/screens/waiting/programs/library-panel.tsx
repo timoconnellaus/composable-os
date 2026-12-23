@@ -1,7 +1,6 @@
-// The library beside a session (design/apps/gym.figcraft#329648 "Library panel", #345313
-// "Library · phone"; stage 93 decision 29): one search over the library's progressions and
-// exercises, progressions first, each exercise added to the session with Add, and what is not in
-// the library added to it by name. At a desk it is the builder's side panel; on a phone a bottom
+// The library beside a session (stage 93 decision 29): one search over the library's progressions
+// and exercises, progressions first, each exercise added to the session with Add, and what is not
+// in the library added to it by name. At a desk it is the builder's side panel; on a phone a bottom
 // sheet over the session. Waits for the library panel (stage 93, "What the sheet's build left for
 // later steps"); its cards are the design's LibraryCard (library-card.tsx).
 import { t } from "@composable-os/pack-programs/messages";

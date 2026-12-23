@@ -159,8 +159,8 @@ export function ViewTypeSwitcher({ info, view }: { info: ObjectInfo; view: ViewS
         </p>
       )}
       {offered.length > 1 && (
-        // The switch is packages/ui's ViewTypeSwitcher (from the design library): its words show
-        // from a wide window up, and are each button's name and hint at every width.
+        // The switch is packages/ui's ViewTypeSwitcher: its words show from a wide window up, and
+        // are each button's name and hint at every width.
         <ViewTypeSwitcherPart
           aria-label="View type"
           current={current}

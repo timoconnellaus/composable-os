@@ -1,6 +1,6 @@
-// The Programs list (stage 96, ProgramsView, gym.figcraft#162329): drafts to finish and programs
-// running, a new one started on its own page, and what the person may draft (not designed yet, under
-// the view). Opening a program opens the builder on it (ProgramEditor).
+// The Programs list (stage 96, ProgramsView): drafts to finish and programs running, a new one
+// started on its own page, and what the person may draft (not designed yet, under the view).
+// Opening a program opens the builder on it (ProgramEditor).
 import {
   kindWords,
   lengthWords,

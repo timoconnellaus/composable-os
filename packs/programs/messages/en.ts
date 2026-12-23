@@ -1,8 +1,6 @@
-// The Programs pack's words: its screens as the Gym designs draw them.
-// Each word key its screens show, with the words its design gives it (the layer named by the key in
-// design/apps/<product>.figcraft). Words with values name each one {name}, and t() fills them from
-// the values given. Written from the design by stage 96 step 13; stage 94 makes this the words file
-// its checks read.
+// The Programs pack's words: its screens as the Gym designs draw them. Each word key its screens
+// show, with its words. Words with values name each one {name}, and t() fills them from the values
+// given. Stage 94 makes this the words file its checks read.
 export const WORDS: Record<string, string> = {
   "gym.app.titleTraining": "Training",
   "gym.class.changeSet": "Change set {n}",
@@ -705,8 +703,7 @@ export const WORDS: Record<string, string> = {
   "gym.programs.whoDoesWhat": "Who does what",
   "gym.programs.whoSeesTheNote": "Who sees the note",
   // The sheet (the builder redrawn 2026-12-12) and the new program page: the words of their parts
-  // (design/apps/gym.figcraft, "Program sheet parts") and of their hand code (builder-parts,
-  // new-program; client/sheet.ts).
+  // and of their hand code (builder-parts, new-program; client/sheet.ts).
   "gym.programs.aClass": "A class",
   "gym.programs.aCopyOfTheCurrentProgram": "A copy of the current program",
   "gym.programs.addNameToTheLibrary": "Add “{name}” to the library",
@@ -726,7 +723,7 @@ export const WORDS: Record<string, string> = {
   "gym.programs.for": "For",
   "gym.programs.forName": "For {name}",
   "gym.programs.goalIs": "Goal: {goal}",
-  // A new online program (design/apps/gym.figcraft, "New program, online"; decision 36).
+  // A new online program (decision 36).
   "gym.programs.newOnlineProgram": "New online program",
   "gym.programs.savedOnesAClassOrAPersons": "Saved ones, a class’s or a person’s",
   "gym.programs.atAGym": "At a gym",
@@ -734,7 +731,7 @@ export const WORDS: Record<string, string> = {
   "gym.programs.aTestOnDay1": "A test on day 1",
   "gym.programs.theirResultSetsTheLevel": "Their result sets the level",
   "gym.programs.soldAs": "Sold as",
-  // The library panel beside a session (design/apps/gym.figcraft, "Library panel").
+  // The library panel beside a session.
   "gym.programs.add": "Add",
   "gym.programs.progressionsAndExercises": "Progressions and exercises",
   "gym.programs.searchTheLibrary": "Search the library",
@@ -905,7 +902,7 @@ export const WORDS: Record<string, string> = {
   "gym.programs.weekMadeDifferent": "Week {n} made different",
   "gym.programs.weekNRemoved": "Week {n} removed",
   "gym.programs.weeksFromTo": "{from} weeks to {to}",
-  // The class program builder's screens (stage 93 step 21, ADR 1300; gym.figcraft, "Class builder").
+  // The class program builder's screens (stage 93 step 21, ADR 1300).
   "gym.programs.builder.addAColumn": "Add a column",
   "gym.programs.builder.addASession": "Add a session",
   "gym.programs.builder.addAWeek": "Add a week",
@@ -1038,10 +1035,8 @@ export const WORDS: Record<string, string> = {
   "gym.programs.builder.setsOf": "Sets for {name}",
   "gym.programs.builder.warmupNameTaken": "There is a warm-up called {name}",
   "gym.programs.builder.warmupSavedAs": "Warm-up saved as {name}",
-  // The class builder's whole program, one session across the weeks, and the gym's phases (stage
-  // 93 step 21; gym.figcraft, Programs, "Class builder": "The whole program", "One session across
-  // the weeks", "Phases, the picker", "Phases, the editor", "The phase menu").
-  // A cell of the whole program, read by a screen reader: the session it opens.
+  // The class builder's whole program, one session across the weeks, and the gym's phases (stage 93
+  // step 21). A cell of the whole program, read by a screen reader: the session it opens.
   "gym.classBuilder.openWeekSession": "Week {week}, session {n}",
   // An empty cell of the whole program: its session has nothing in it yet.
   "gym.classBuilder.addToWeekSession": "Add to week {week}, session {n}",

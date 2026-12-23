@@ -1,6 +1,5 @@
-// The sample data of ProgressPhotoItemView's frames (design/apps/gym.figcraft#193027), written by design/tools/gen.mjs
-// --fixture: each frame's rows and data as the design draws them, edited by the step into the
-// operation's output shape. A frames check draws the screen with each (design/frames.json).
+// The sample data of ProgressPhotoItemView's mock-ups: each one's rows and data, in the operation's
+// output shape.
 import type { ProgressPhotoItemViewProps } from "./progress-photo-item.tsx";
 
 export const fixture = {

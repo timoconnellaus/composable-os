@@ -1,20 +1,13 @@
 # design/
 
-The screens of every app, drawn in [FigCraft](https://storyteller.ai) before they are built
-(the owner, 2026-12-08; the plan is `.kim/plans/2026-12-07-design-up-front-in-figcraft.md`).
-A frame the owner has agreed is the design its screen must match (U33 in
-[`docs/ui-rules.md`](../docs/ui-rules.md), ADR 1120).
+The theme's tokens, the tools that draw every designed screen, and, until they are deleted, the
+FigCraft files the older screens were drawn in.
 
-**Since 2026-12-23 (the owner, ADR 1770) no new frame is drawn.** A new or changed screen is built
-from the mock-up the owner agreed, its view written by hand from the shared parts. What is here
-stays as the record of the screens drawn before, and still holds the views generated from it:
-
-- A view that carries `@generated` markers is checked against its frame by `pnpm lint`
-  (`tools/gen.mjs --check`). A PR that changes such a screen removes the markers from that file
-  and the screen's entry in `frames.json`, names the agreed mock-up at the head of the file, and
-  writes the view by hand. A region is never edited with its marker left on.
-- A new shared part needs no component in the library: list it in `parts-checks.json` under
-  `codeOnly`, with the mock-up it was agreed in.
+**FigCraft is retired (ADR 1830).** Nothing is drawn in it, nothing is generated from it and
+`pnpm lint` does not read it. A new or changed screen is built from the mock-up the owner agreed,
+its view written by hand from the shared parts (ADR 1770). Below, only the tokens, the themes, the
+colour and target sizes and the chart rules are still in force; the rest describes files that are
+about to go.
 
 | Here | What it holds |
 | --- | --- |

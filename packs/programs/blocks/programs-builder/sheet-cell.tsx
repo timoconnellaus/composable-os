@@ -1,8 +1,7 @@
-// One cell of the sheet's set grid, typed where it stands (design/apps/gym.figcraft, "Program
-// sheet parts": SetGridCell). By hand around the generated look, as the library's SetCell is:
-// pressed, the cell is a field holding what it showed; Enter or leaving it keeps what was typed,
-// Escape puts the old value back. It reads nothing and holds no rule: what was typed is handed to
-// `onValueChange`, and the caller says whether it could be read.
+// One cell of the sheet's set grid, typed where it stands: pressed, the cell is a field holding
+// what it showed; Enter or leaving it keeps what was typed, Escape puts the old value back. It
+// reads nothing and holds no rule: what was typed is handed to `onValueChange`, and the caller says
+// whether it could be read.
 import { SetGridCell } from "../programs-parts/set-grid-cell.tsx";
 import { useEditInPlace } from "../ui-hooks/use-edit-in-place.ts";
 

@@ -250,10 +250,10 @@ test("a coach builds a program, publishes it and assigns it", async ({ page }) =
   await expect(page.getByRole("button", { name: /^New / })).toHaveCount(0);
 });
 
-// Stage 93 step 21: a class program is built in the class builder (gym.figcraft, "Class builder"):
-// it opens at once with one week and session 1, a block and its first exercise are added in place,
-// the card opens on its sets, a session and a week are added, undo takes the last change back, the
-// session is reordered, and Publish makes version 1. What the host holds is read back.
+// Stage 93 step 21: a class program is built in the class builder: it opens at once with one week
+// and session 1, a block and its first exercise are added in place, the card opens on its sets, a
+// session and a week are added, undo takes the last change back, the session is reordered, and
+// Publish makes version 1. What the host holds is read back.
 test("a coach builds a class program and publishes it", async ({ page }) => {
   test.setTimeout(180_000);
   const bank = await setUp(page);

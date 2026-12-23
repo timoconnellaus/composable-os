@@ -4,7 +4,7 @@ description: "A person's past sessions, for the mobile app (stage 41; its look s
 editUrl: false
 ---
 
-A person's past sessions, for the mobile app (stage 41; its look stage 96 step 10): newest first by month, each with its day, its name and how many of its sets were logged; pressing one shows it set by set, and pressing a logged set corrects or removes it. For a member (their own) or a coach (`personId`, a client's). The views are generated from the design (design/apps/gym.figcraft#106462, #106463, #106464); this file holds their data. It holds no rules: whose sessions they are and what a correction may change are the host's (`x.programs.logUpdate`: the numbers done and effort; `x.programs.logRemove`).
+A person's past sessions, for the mobile app (stage 41; its look stage 96 step 10): newest first by month, each with its day, its name and how many of its sets were logged; pressing one shows it set by set, and pressing a logged set corrects or removes it. For a member (their own) or a coach (`personId`, a client's). The views draw it; this file holds their data. It holds no rules: whose sessions they are and what a correction may change are the host's (`x.programs.logUpdate`: the numbers done and effort; `x.programs.logRemove`).
 
 <img class="cos-screen cos-screen-native" src="/screens/programs-native-history.png" alt="programs-native-history, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 

@@ -4,7 +4,7 @@ description: "The place beside a page where a panel opens (the owner, 2026-12-17
 editUrl: false
 ---
 
-The place beside a page where a panel opens (the owner, 2026-12-17): the page narrows to make room, so what is being changed and what it is part of are both in sight and in use. Where there is no room for both, the panel is a sheet over the page, as before. `SideDock` goes around the page. Inside it, `DockPanel` and the ItemSheet open beside the page. By hand: the design library no longer draws new parts (2026-12-15).
+The place beside a page where a panel opens (the owner, 2026-12-17): the page narrows to make room, so what is being changed and what it is part of are both in sight and in use. Where there is no room for both, the panel is a sheet over the page, as before. `SideDock` goes around the page. Inside it, `DockPanel` and the ItemSheet open beside the page.
 
 <img class="cos-screen" src="/screens/ui-side-dock.png" alt="ui-side-dock, drawn with dummy data" width="1280" height="432" loading="lazy" decoding="async" />
 

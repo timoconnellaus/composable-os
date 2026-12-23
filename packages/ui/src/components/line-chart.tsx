@@ -1,7 +1,5 @@
 // A line over time with each point's value above it (the gym's "heaviest set, week by week"), the
-// marks its key draws, and two charts side by side. Written by hand from the gym file's drawings
-// (design/apps/gym.figcraft: "Line chart / …", "Legend mark …", "Chart pair"), as the bar and radar
-// charts are (stage 95 step 3): a drawing has no layout for the generator to read.
+// marks its key draws, and two charts side by side.
 import { cn } from "@composable-os/ui/lib/utils";
 import type { ComponentProps, ReactNode } from "react";
 
