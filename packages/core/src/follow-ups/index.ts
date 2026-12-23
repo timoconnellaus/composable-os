@@ -39,7 +39,9 @@ import { TEXT_BODY_MAX } from "../texts/history.ts";
 import {
   deliverText,
   fillText,
+  noDetail,
   SENDING_GIVE_UP_MINUTES,
+  type TextDetail,
   textDetailValues,
   textStanding,
 } from "../texts/send.ts";
@@ -702,7 +704,7 @@ export async function followUpDecision(
     return {
       send: false,
       reason: "missing_detail",
-      detail: `nothing to put in {${filled.missing[0]}} for this person`,
+      detail: noDetail(filled.missing[0] as TextDetail),
     };
   }
   const body = wrapText(business, filled.text);

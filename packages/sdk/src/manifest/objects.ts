@@ -340,6 +340,35 @@ export const objectManifestSchema = z.object({
       suffix: z.string().max(40).optional(),
     })
     .optional(),
+  // What a line or two about one of its records says besides its title (`record.brief`, ADR 1870).
+  brief: z
+    .object({
+      number: z.string().max(40).optional(),
+      next: z
+        .object({
+          object: z.string().max(81),
+          by: z.string().max(40),
+          starts: z.string().max(40),
+          ends: z.string().max(40).optional(),
+          zone: z.string().max(40).optional(),
+          states: z.array(z.string().max(60)).min(1).max(20).optional(),
+          who: z
+            .object({
+              object: z.string().max(81),
+              by: z.string().max(40),
+              user: z.string().max(40),
+              lead: z.string().max(40).optional(),
+              states: z.array(z.string().max(60)).min(1).max(20).optional(),
+            })
+            .strict()
+            .optional(),
+        })
+        .strict()
+        .optional(),
+      about: z.array(z.string().max(40)).min(1).max(4).optional(),
+    })
+    .strict()
+    .optional(),
   calendar: z
     .object({ date: z.string().max(40), end: z.string().max(40).optional() })
     .strict()

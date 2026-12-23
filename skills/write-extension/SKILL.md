@@ -219,7 +219,9 @@ Read these before writing. They are the source of truth; this skill only gives t
   naming the fields that hold its second line, city, region, postcode and country (ADR 1690), and
   the app draws them as the one address field with suggestions; a datetime of an object with two
    or more `timezone` fields names its zone with `zoneField` (ADR 0460, note of 2026-12-08); a name kept beside a user or
-   relation field is `snapshotOf: "<that field>"`; a key, hash or id the host keeps for itself is
+   relation field is `snapshotOf: "<that field>"`; a number the host gives each record is a read-only
+   text field with `numbered: { prefix: "J-", from: 1001 }`, and an object another pack's screen may
+   mention declares its `brief` (ADR 1870); a key, hash or id the host keeps for itself is
    `internal: true` (the generic pages never show it). Give every record a
    name: a `titleField` people read, with `titleDefault` (a related record's name) when it may be
    left empty, never a code. A document field's object gets a screen that edits it. Say how a

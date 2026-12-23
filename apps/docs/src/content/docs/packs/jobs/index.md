@@ -28,7 +28,7 @@ roster as everyone's shifts.
 ## Concepts
 
 - **Job** (`jobs.job`): a piece of work for a customer (a Person), or an internal project: its
-  title, customer, organisation, site, pipeline and stage, how it is charged (**fixed price** or
+  number (`J-1001` and up, given by the host), title, customer, organisation, site, pipeline and stage, how it is charged (**fixed price** or
   **time and materials**), default rate, owner, description, **work done** (what was done, in the
   words the customer signs off) and lost reason. It keeps three facts
   the host sets: **accepted** (when, and whether by a quote or by the office on the customer's

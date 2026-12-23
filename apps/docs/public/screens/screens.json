@@ -225,7 +225,7 @@
     "skin": "web",
     "width": 640,
     "height": 537,
-    "fingerprint": "d1fc869cb0218b5e"
+    "fingerprint": "4ae48fe00c721dfc"
   },
   "jobs-native-crew-app": {
     "skin": "native",
@@ -255,7 +255,7 @@
     "skin": "web",
     "width": 1280,
     "height": 923,
-    "fingerprint": "7b3284b232f8e8f5"
+    "fingerprint": "a6f9fd0eaebee6a0"
   },
   "jobs-texts": {
     "skin": "web",
@@ -465,25 +465,25 @@
     "skin": "web",
     "width": 1280,
     "height": 535,
-    "fingerprint": "165cc4353add69f3"
+    "fingerprint": "605008f3af117f49"
   },
   "pipelines-campaigns": {
     "skin": "web",
     "width": 1024,
     "height": 715,
-    "fingerprint": "aef089f34f9a8720"
+    "fingerprint": "cb48df35f7309bf4"
   },
   "pipelines-offers": {
     "skin": "web",
     "width": 560,
     "height": 242,
-    "fingerprint": "13d715e350a81673"
+    "fingerprint": "4e0d2815cbf2d970"
   },
   "pipelines-setup": {
     "skin": "web",
     "width": 1024,
     "height": 928,
-    "fingerprint": "f4c0392b49bacd86"
+    "fingerprint": "e974a262de20465f"
   },
   "programs-bank": {
     "skin": "web",
