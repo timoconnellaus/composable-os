@@ -1,4 +1,4 @@
-// Stage 104, moving a visit to a time that works (ADR 1770): the times offered are the ones the
+// Stage 104, moving a visit to a time that works (ADR 1780): the times offered are the ones the
 // whole crew can make, and a move says what it goes against. The host's own answer
 // (`staffing.fit`: who is working, and what else they have on) is given by the test.
 import { createTestHost } from "@composable-os/sdk/testing";

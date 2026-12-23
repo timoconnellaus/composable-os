@@ -1,4 +1,4 @@
-// The times a visit can move to, on the real host (stage 104, ADR 1770): only times when the whole
+// The times a visit can move to, on the real host (stage 104, ADR 1780): only times when the whole
 // crew is free, working and clear of the travel gap are offered; a tradie is told that a day has
 // no time and never who is away; the office can move anyway past the gap or leave, and nobody is
 // ever put in two places at once. Every name is invented.

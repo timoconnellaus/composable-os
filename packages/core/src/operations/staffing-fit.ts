@@ -1,4 +1,4 @@
-// Whether a group could work at some times (stage 104, ADR 1770): what a pack needs to offer only
+// Whether a group could work at some times (stage 104, ADR 1780): what a pack needs to offer only
 // the times a whole crew can make, before anything is written. For some staff accounts it gives
 // each one's live shifts in a window (the roster every member of staff already reads,
 // `staffing.week`) and, for each candidate span, whether everyone is inside their usual hours and

@@ -329,7 +329,7 @@ export async function holdRoleMine(
     if (typeof object === "string" && !Object.hasOwn(limit.reach, object)) return;
     throw refuse("it reaches only the records that name its holder");
   }
-  // Whether a record's people can work at some times (ADR 1770): only by a record it reaches,
+  // Whether a record's people can work at some times (ADR 1780): only by a record it reaches,
   // never by accounts it names.
   if (operation === PACK_ROLE_FIT) {
     const object = fitObjectOf(input);

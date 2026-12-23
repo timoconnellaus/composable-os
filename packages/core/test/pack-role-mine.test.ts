@@ -360,7 +360,7 @@ describe("a call carrying the limit (a tool run the account started)", () => {
     }
   });
 
-  it("asks whether a record's people can work only by a record it reaches (ADR 1770)", async () => {
+  it("asks whether a record's people can work only by a record it reaches (ADR 1780)", async () => {
     const limit = await limitOf(crew);
     const hold = (input: unknown) =>
       holdRoleMine(db.query, limit, "staffing.fit", input, Date.now());

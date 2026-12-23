@@ -118,7 +118,7 @@ export const PACK_ROLE_TEXTS: readonly string[] = ["text.thread"];
 export const PACK_ROLE_CONTACTS = "record.contacts";
 
 /**
- * Whether the people on a record can all work at some times (`staffing.fit`, ADR 1770): reached by
+ * Whether the people on a record can all work at some times (`staffing.fit`, ADR 1780): reached by
  * a pack role only for a record (`together`) of an object its "mine" reach (ADR 0755) covers, and
  * never for accounts it names itself. The record is held by the reach (`holdRoleMine`), as
  * `record.get` is, and the operation itself asks that the holder is one of the people.

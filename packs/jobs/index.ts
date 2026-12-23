@@ -325,7 +325,7 @@ export default defineExtension({
       "staffing.hours.list",
       "staffing.me",
       // The times a visit can move to (moveTimes, moveVisit): the crew's other shifts, and
-      // whether everyone is working then (ADR 1770).
+      // whether everyone is working then (ADR 1780).
       "staffing.fit",
       // The business's time zone, for a visit that carries none (moveTimes).
       "settings.timezone",
