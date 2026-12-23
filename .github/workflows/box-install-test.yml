@@ -63,30 +63,22 @@ jobs:
           name: ${{ inputs.bundle_artifact }}
           path: release-bundle
 
-      # By hand: a registry on this runner in GHCR's place. `cos` reads a release's images over
-      # https, so it has a certificate made here, which Node, buildx and BuildKit are told to trust.
+      # By hand: a registry on this runner in GHCR's place, over http (BuildKit pushes to a loopback
+      # address that way), which `cos` is told with COS_IMAGE_REGISTRY_ORIGIN.
       - name: A registry on the runner, in GHCR's place
         if: inputs.bundle_artifact == ''
         run: |
-          mkdir -p "$RUNNER_TEMP/registry"
-          cd "$RUNNER_TEMP/registry"
-          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -keyout key.pem -out cert.pem \
-            -subj "/CN=127.0.0.1" -addext "subjectAltName=IP:127.0.0.1"
-          sudo cp cert.pem /usr/local/share/ca-certificates/box-test-registry.crt
-          sudo update-ca-certificates
-          docker run -d --name box-test-ghcr -p 127.0.0.1:5443:5000 -v "$PWD:/certs:ro" \
-            -e REGISTRY_HTTP_TLS_CERTIFICATE=/certs/cert.pem -e REGISTRY_HTTP_TLS_KEY=/certs/key.pem registry:2
-          printf '[registry."127.0.0.1:5443"]\n  ca = ["%s/cert.pem"]\n' "$PWD" > buildkitd.toml
+          docker run -d --name box-test-ghcr -p 127.0.0.1:5001:5000 registry:2
           docker buildx create --name box-test --driver docker-container --driver-opt network=host \
-            --buildkitd-config buildkitd.toml --use --bootstrap
-          curl -fsS --retry 10 --retry-connrefused https://127.0.0.1:5443/v2/
-          echo "NODE_EXTRA_CA_CERTS=$PWD/cert.pem" >> "$GITHUB_ENV"
+            --use --bootstrap
+          curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:5001/v2/
+          echo "COS_IMAGE_REGISTRY_ORIGIN=http://127.0.0.1:5001" >> "$GITHUB_ENV"
       - name: Build the images and the release, as release.yml does
         if: inputs.bundle_artifact == ''
         run: |
-          node scripts/release/build-image.ts --image 127.0.0.1:5443/composable-os/fixture-host \
-            --version "$VERSION" --host fixture --platforms linux/arm64 --push --record host-image/image.json
-          node apps/checks/scripts/build-image.mjs "127.0.0.1:5443/composable-os/checks:$VERSION" \
+          node scripts/release/build-image.ts --image 127.0.0.1:5001/composable-os/fixture-host \
+            --version "$VERSION" --host fixture --push --record host-image/image.json
+          node apps/checks/scripts/build-image.mjs "127.0.0.1:5001/composable-os/checks:$VERSION" \
             --platform linux/arm64 --push --record checks-image/checks.json
           node scripts/release/build-release.ts --version "$VERSION" --hosts all --out release-bundle \
             --image-file host-image/image.json --image-host fixture --checks-file checks-image/checks.json
