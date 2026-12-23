@@ -1,8 +1,7 @@
 // Screens are built from the shared parts (scripts/check-shared-parts.mjs): a hand-written
 // element fails, the baseline only shrinks, and the repository itself passes.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -14,12 +13,13 @@ import {
   readBaseline,
   survey,
 } from "./check-shared-parts.mjs";
+import { scratchDir } from "./scratch-dir.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** A repository with one web block, one native block, one base-layer block and an app screen. */
 function repo(files) {
-  const dir = mkdtempSync(join(tmpdir(), "shared-parts-"));
+  const dir = scratchDir("shared-parts-");
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), text);

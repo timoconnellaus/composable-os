@@ -1,10 +1,10 @@
 // The web base layer is packages/ui and nothing else (blocks/web-base.mjs): what a base-layer
 // block depends on and needs is read from its imports, and a hand-written one is refused.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { scratchDir } from "../scripts/scratch-dir.mjs";
 import { asBlock, COMPONENTS, strays, webBase } from "./web-base.mjs";
 
 const versions = { "radix-ui": "1.8.1", "lucide-react": "1.67.0", "@scope/kit": "2.0.0" };
@@ -100,7 +100,7 @@ test("the parts a screen is built from are all in the base layer", () => {
 });
 
 test("a ui-* folder that is not from packages/ui is found", () => {
-  const dir = mkdtempSync(join(tmpdir(), "web-base-"));
+  const dir = scratchDir("web-base-");
   for (const name of ["ui-button", "ui-mine", "web-sign-in"]) mkdirSync(join(dir, name));
   const written = new Map([["ui-button/button.tsx", ""]]);
   assert.deepEqual(strays(dir, written), ["ui-mine"]);

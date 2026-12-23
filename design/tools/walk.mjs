@@ -4,10 +4,10 @@
 // 1.4 MB): for trying a job before its screens are built.
 //
 //   node design/tools/walk.mjs <out.html> [--page <main.tsx in walks>] [--title <title>]
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
+import { scratchDir } from "../../scripts/scratch-dir.mjs";
 
 const ROOT = join(import.meta.dirname, "../..");
 const SCREENS = join(ROOT, "apps/screens");
@@ -22,7 +22,7 @@ const out = args[0];
 if (!out) throw new Error("Say where the page goes: node design/tools/walk.mjs <out.html>");
 
 const { build } = await import(createRequire(join(SCREENS, "package.json")).resolve("vite"));
-const dir = mkdtempSync(join(tmpdir(), "walk-"));
+const dir = scratchDir("walk-");
 await build({
   configFile: join(SCREENS, "vite.config.ts"),
   root: SCREENS,
@@ -73,5 +73,4 @@ html, body, #root { height: 100%; }
 `;
 writeFileSync(script, read(".js"));
 writeFileSync(resolve(out), html);
-rmSync(dir, { recursive: true });
 console.log(`${out}: ${Math.round(html.length / 1024)} KB`);
