@@ -17,7 +17,9 @@
 //   - a place's holder (a staff account named on it: a tradie and their van) reads that place's
 //     stock and counts it while a stocktake of it is open, through the tools every staff account
 //     may call (`myPlaces`, `myStockAt`, `myStocktake`, `countMine`), which answer only for a
-//     place the caller holds. A holder neither starts nor finishes one.
+//     place the caller holds. A holder neither starts nor finishes one. A holder also takes a
+//     part off their place as they use it (`useMine`, the host moving the stock as the use is
+//     made) and puts back one taken by mistake (`putBackMine`), each in person.
 // No customer and nobody in the public reads anything here: no object declares a customer and no
 // tool is open to them.
 import { defineExtension } from "@composable-os/sdk";
@@ -30,12 +32,15 @@ import {
   myStockAt,
   myStocktake,
   places,
+  putBackMine,
   startStocktake,
   stockAt,
   stockList,
   stocktake,
   stocktakes,
+  USE,
   undoFinish,
+  useMine,
 } from "./tools.ts";
 
 export default defineExtension({
@@ -217,6 +222,105 @@ export default defineExtension({
         "requestKey",
       ],
     },
+    use: {
+      label: "Part used",
+      plural: "Parts used",
+      icon: "package-minus",
+      titleField: "name",
+      description:
+        "Some of one part taken from one place and used (on a job, from a van). Made only by " +
+        "the pack's tools; being used takes it off the place.",
+      navigation: "none",
+      fields: {
+        name: { type: "text", label: "Name", readOnly: true },
+        part: { type: "relation", label: "Part", to: "stockkeeping.part", readOnly: true },
+        place: { type: "relation", label: "Place", to: "stockkeeping.place", readOnly: true },
+        quantity: { type: "number", label: "How many", readOnly: true, min: 1 },
+        usedOn: {
+          type: "text",
+          label: "Used on",
+          readOnly: true,
+          description: "What it was used on, in words: a job's address or number.",
+        },
+        state: {
+          type: "select",
+          label: "State",
+          options: [
+            { value: "taking", label: "Being taken" },
+            { value: "used", label: "Used" },
+          ],
+        },
+        usedBy: { type: "user", label: "Used by", readOnly: true },
+        usedByName: { type: "text", label: "Used by (name)", readOnly: true },
+        usedAt: { type: "datetime", label: "Used", readOnly: true },
+        requestKey: { type: "text", label: "Request key", readOnly: true, internal: true },
+      },
+      indexes: [["place", "usedAt"], ["part"], ["usedBy", "usedAt"]],
+      // A press sent twice (poor signal) makes one.
+      unique: [{ fields: ["requestKey"] }],
+      states: {
+        field: "state",
+        initial: "taking",
+        create: { requires: ["part", "place", "quantity"] },
+        moves: [{ from: "taking", to: "used", by: ["host"], tools: ["useMine"], final: true }],
+      },
+      stockMoves: {
+        move: "remove",
+        on: "part",
+        quantity: "quantity",
+        when: "used",
+        kind: "used",
+        place: "place",
+        note: "usedOn",
+      },
+      order: ["name", "part", "place", "quantity", "usedOn", "state", "usedByName", "usedAt"],
+    },
+    putback: {
+      label: "Part put back",
+      plural: "Parts put back",
+      icon: "package-plus",
+      titleField: "name",
+      description:
+        "A part used by mistake, put back where it came from. Made only by the pack's tool, " +
+        "once for a use; being put back adds it to the place again.",
+      navigation: "none",
+      fields: {
+        name: { type: "text", label: "Name", readOnly: true },
+        use: { type: "relation", label: "Use", to: "stockkeeping.use", readOnly: true },
+        part: { type: "relation", label: "Part", to: "stockkeeping.part", readOnly: true },
+        place: { type: "relation", label: "Place", to: "stockkeeping.place", readOnly: true },
+        quantity: { type: "number", label: "How many", readOnly: true, min: 1 },
+        state: {
+          type: "select",
+          label: "State",
+          options: [
+            { value: "putting", label: "Being put back" },
+            { value: "back", label: "Put back" },
+          ],
+        },
+        putBackBy: { type: "user", label: "Put back by", readOnly: true },
+        putBackByName: { type: "text", label: "Put back by (name)", readOnly: true },
+        putBackAt: { type: "datetime", label: "Put back", readOnly: true },
+      },
+      indexes: [["use"], ["part"]],
+      // A use is put back once: two presses of Undo make one.
+      unique: [{ fields: ["use"] }],
+      states: {
+        field: "state",
+        initial: "putting",
+        create: { requires: ["use", "part", "place", "quantity"] },
+        moves: [{ from: "putting", to: "back", by: ["host"], tools: ["putBackMine"], final: true }],
+      },
+      stockMoves: {
+        move: "add",
+        on: "part",
+        quantity: "quantity",
+        when: "back",
+        kind: "returned",
+        place: "place",
+      },
+      order: ["name", "use", "part", "place", "quantity", "state", "putBackByName", "putBackAt"],
+    },
     countline: {
       label: "Count",
       plural: "Counts",
@@ -323,6 +427,14 @@ export default defineExtension({
       opens: ["stocktakes", "startStocktake"],
     },
   },
+  // A crew account (a pack role of Jobs) uses parts from its van once an admin ticks this for it;
+  // admins and members have it. Either way the tools answer only for a place the caller holds.
+  grantable: [USE],
+  grantableLabels: {
+    [USE]:
+      "Stock: take parts off a van or place they hold as they use them, and put one back. For " +
+      "a tradie or anyone with another role who carries stock.",
+  },
   tools: {
     places,
     stockList,
@@ -337,5 +449,7 @@ export default defineExtension({
     myStockAt,
     myStocktake,
     countMine,
+    useMine,
+    putBackMine,
   },
 });

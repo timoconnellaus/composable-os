@@ -94,6 +94,9 @@ describe("plain functions", () => {
       news: false,
       terms: false,
     });
+    // Marketing is a yes or a no, and nothing when neither was chosen; a tick box is always sent.
+    expect(answersFrom(questions, { news: true })).toEqual({ news: true, terms: false });
+    expect(answersFrom(questions, {})).toEqual({ terms: false });
     // A number that is no number is sent as typed, for the check to name.
     expect(answersFrom(questions, { age: "lots" }).age).toBe("lots");
     // A long text keeps its lines.
@@ -137,10 +140,12 @@ describe("plain functions", () => {
       days: ["Mon", "Fri"],
       score: 9,
       before: true,
-      news: false,
+      news: null,
       terms: true,
       time: "",
     });
+    const no = new URLSearchParams([[fieldName("news"), "no"]]);
+    expect(draftFromFields(questions, (name) => no.getAll(name)).news).toBe(false);
     expect(draftFromFields(questions, () => ["x"]).score).toBeNull();
   });
 
@@ -157,7 +162,7 @@ describe("plain functions", () => {
     const good = checkDraft(questions, { name: "Ada", email: "ada@example.com", terms: true });
     expect(good).toEqual({
       ok: true,
-      answers: { name: "Ada", email: "ada@example.com", news: false, terms: true },
+      answers: { name: "Ada", email: "ada@example.com", terms: true },
     });
   });
 
@@ -308,7 +313,7 @@ describe("hooks", () => {
         input: {
           id: "rec_form",
           version: 3,
-          answers: { name: "Ada", email: "ada@example.com", news: false, terms: true },
+          answers: { name: "Ada", email: "ada@example.com", terms: true },
           via: "site",
           shown: "v1.shown",
           turnstileToken: "tt",
@@ -334,7 +339,7 @@ describe("hooks", () => {
     expect(h.calls[0]?.input).toEqual({
       id: "rec_form",
       version: 3,
-      answers: { name: "Ada", email: "ada@example.com", news: false, terms: true },
+      answers: { name: "Ada", email: "ada@example.com", terms: true },
       link: "tok",
     });
   });

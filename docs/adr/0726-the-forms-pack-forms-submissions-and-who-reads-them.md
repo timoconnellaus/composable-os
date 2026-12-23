@@ -112,3 +112,11 @@ spam moves, the assistant's spam and opening queued, a door-role account reads n
 
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands.
+
+## Amended 2026-12-23: a marketing line is asked with Yes and No
+
+A `marketing` consent line is no longer a tick box. Every form asks it with Yes and No, neither chosen
+to start with, on the web, on the phone and on the form's own page. The answer sent is still a
+boolean, and it is left out when the person chose neither. The host's rules are the same: a yes marks
+the submission, only the person can give it, and a form is never held back for want of an answer.
+Other consent lines (terms, being contacted) stay tick boxes.

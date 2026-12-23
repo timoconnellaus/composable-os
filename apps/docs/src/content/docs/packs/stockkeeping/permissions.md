@@ -13,6 +13,7 @@ A tool with no permission of its own is held by admins and members as any tool i
 | Permission | Tools | Restricted | Grantable | Roles holding it | What a grant gives |
 | --- | --- | --- | --- | --- | --- |
 | `stockkeeping:count` | [places](/packs/stockkeeping/tools/#places), [stockList](/packs/stockkeeping/tools/#stocklist), [stockAt](/packs/stockkeeping/tools/#stockat), [stocktakes](/packs/stockkeeping/tools/#stocktakes), [stocktake](/packs/stockkeeping/tools/#stocktake), [startStocktake](/packs/stockkeeping/tools/#startstocktake), [count](/packs/stockkeeping/tools/#count), [finishStocktake](/packs/stockkeeping/tools/#finishstocktake), [undoFinish](/packs/stockkeeping/tools/#undofinish) |   |   | `stockkeeping.stockroom` |   |
+| `stockkeeping:use` | [useMine](/packs/stockkeeping/tools/#usemine), [putBackMine](/packs/stockkeeping/tools/#putbackmine) |   | yes |   | Stock: take parts off a van or place they hold as they use them, and put one back. For a tradie or anyone with another role who carries stock. |
 
 ## Roles
 
@@ -36,3 +37,5 @@ Sees parts, places and stocktakes, and counts stock. Nothing else: no people, jo
 | [myStockAt](/packs/stockkeeping/tools/#mystockat) | yes |   | yes |   |
 | [myStocktake](/packs/stockkeeping/tools/#mystocktake) | yes |   | yes |   |
 | [countMine](/packs/stockkeeping/tools/#countmine) | yes |   | yes |   |
+| [useMine](/packs/stockkeeping/tools/#usemine) | yes |   |   |   |
+| [putBackMine](/packs/stockkeeping/tools/#putbackmine) | yes |   |   |   |

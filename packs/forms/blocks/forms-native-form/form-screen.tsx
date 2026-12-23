@@ -11,6 +11,7 @@
 // view), and the host's token of when the form was shown travels with the send. What a person
 // types stays in this screen's state and nowhere else.
 import {
+  askedYesOrNo,
   type DraftValue,
   type Filler,
   type FormsHooks,
@@ -104,7 +105,7 @@ export function NativeQuestion({
       ) : null}
     </>
   );
-  if (item.kind === "consent") {
+  if (item.kind === "consent" && !askedYesOrNo(item)) {
     return (
       <View style={styles.question}>
         <Choice
@@ -118,7 +119,12 @@ export function NativeQuestion({
       </View>
     );
   }
-  if (item.kind === "choice" || item.kind === "rating" || item.kind === "yesNo") {
+  if (
+    item.kind === "choice" ||
+    item.kind === "rating" ||
+    item.kind === "yesNo" ||
+    item.kind === "consent"
+  ) {
     const options =
       item.kind === "choice"
         ? item.options.map((o) => ({ value: o as string | number | boolean, label: o }))
@@ -132,9 +138,13 @@ export function NativeQuestion({
     const chosen = (v: string | number | boolean) =>
       several ? Array.isArray(value) && value.includes(v as string) : value === v;
     return (
-      <View style={styles.question} accessibilityRole={several ? undefined : "radiogroup"}>
+      <View
+        style={styles.question}
+        accessibilityRole={several ? undefined : "radiogroup"}
+        accessibilityLabel={item.kind === "consent" ? item.words : item.label}
+      >
         <Text style={styles.label}>
-          {item.label}
+          {item.kind === "consent" ? item.words : item.label}
           {required}
         </Text>
         {notes}

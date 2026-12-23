@@ -466,8 +466,8 @@ export const fixture = {
   adding: state(base, { adding: { block: 0 }, query: "pike" }),
   /** Frame 422730: nothing is called "Ring muscle-up". */
   nothingMatches: state(base, { adding: { block: 0 }, query: "Ring muscle-up" }),
-  /** Frame 424008: the picker, two ticked. */
-  picker: state(base, { picker: { block: 0 }, chosen: ["ex_hollow", "ex_lift"] }),
+  /** Frame 424008: the picker. */
+  picker: state(base, { picker: { block: 0 } }),
   /** Frame 425359: Build's menu, week 6 open. */
   phaseMenu: state(base, { ...week6, phaseMenu: 2 }),
   /** Frame 429497: session 4 added, being named. */
