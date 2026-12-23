@@ -138,14 +138,14 @@ export function sessionProps(
     onOpen,
     onLevel,
     onBack,
-    onStart,
+    onFinish,
   }: {
     onOpen: (step: number) => void;
     onLevel: (item: string, level: number) => void;
     onBack?: () => void;
-    onStart: () => void;
+    onFinish: () => void;
   },
-): SessionViewProps {
+): Omit<SessionViewProps, "rest" | "problem"> {
   const steps = stepsOf(plan, state);
   return {
     line: [session.programTitle, session.classTypeName, formatDay(session.date)]
@@ -153,7 +153,7 @@ export function sessionProps(
       .join(" · "),
     sessionName: session.name ?? "Session",
     note: plan?.warmup?.text ?? "",
-    groupHeadings: (plan?.blocks ?? []).map((block) => {
+    blocks: (plan?.blocks ?? []).map((block) => {
       const rows = block.items.flatMap((item) => {
         const chosen = levelOf(state, item.label);
         // An item with levels and none chosen: its levels, to choose the one taken.
@@ -163,6 +163,7 @@ export function sessionProps(
             exerciseName: levelLabel(l),
             detail: item.label,
             status: "",
+            started: false,
             onPress: () => onLevel(item.label, l.level),
           }));
         return exercisesOf(item, state).map((p) => {
@@ -172,9 +173,8 @@ export function sessionProps(
             id: exerciseKey(item.label, p.exercise),
             exerciseName: names.get(p.exercise)?.name ?? "Exercise",
             detail: describeSets(p.sets),
-            status: done.length
-              ? `${done.length} of ${p.sets.length} done`
-              : lastTime(names.get(p.exercise)),
+            status: t("gym.session.setsOf", { done: done.length, total: p.sets.length }),
+            started: done.length > 0,
             onPress: () => onOpen(step),
           };
         });
@@ -182,11 +182,11 @@ export function sessionProps(
       return {
         id: block.label,
         label: block.rounds ? `${block.label} · ${plural(block.rounds, "round")}` : block.label,
-        itemRows: rows.map((r, i) => ({ ...r, divider: i > 0 })),
+        rows,
       };
     }),
     trainingBack: onBack ?? noop,
-    startPress: onStart,
+    finishPress: onFinish,
   };
 }
 
@@ -365,6 +365,26 @@ export function SessionScreen({
   const progress = progressOf(state);
   const setsDone = `${progress.done} of ${progress.planned} sets done`;
   const nameOf = (id: string) => names.get(id)?.name ?? "Exercise";
+  // The rest that is counting, drawn along the foot of the session and of an exercise.
+  const left = restLeft(running, now);
+  const restBar =
+    left !== null && restUntil !== null
+      ? {
+          clock: clockText(left),
+          share: restShare(left, Math.max(restLength, left)),
+          actions: [
+            {
+              label: t("gym.session.moreRest"),
+              onPress: () => {
+                setRestUntil(restUntil + 15_000);
+                setRestLength(Math.max(restLength, left + 15));
+                setNow(Date.now());
+              },
+            },
+            { label: t("gym.session.skipRest"), onPress: () => setRestUntil(null) },
+          ],
+        }
+      : null;
   // Leaving an exercise stops its demo video.
   const toSession = () => {
     setPlaying(null);
@@ -426,14 +446,11 @@ export function SessionScreen({
           onOpen: (i) => setAt({ on: "exercise", step: i }),
           onLevel: (item, level) => log.dispatch({ type: "level", item, level }),
           onBack,
-          onStart: () => {
-            // The first exercise with a set still to do.
-            const next = steps.findIndex((s) =>
-              s.targets.some((_, i) => !setRow(state, s.item, s.exercise, i + 1).done),
-            );
-            setAt({ on: "exercise", step: Math.max(0, next) });
-          },
+          onFinish: () => void finish(false),
         })}
+        // A rest counts on here too, while a set is still to do.
+        rest={progress.done < progress.planned ? restBar : null}
+        problem={said}
       />
     );
 
@@ -523,7 +540,6 @@ export function SessionScreen({
       {inPlace && DemoVideo ? <DemoVideo {...video} /> : null}
     </VideoStrip>
   ) : undefined;
-  const resting = nextSet ? restLeft(running, now) : null;
   const count = isTimed ? "seconds" : "reps";
   const sets: ExerciseViewProps["sets"] = rows.map(({ target, setNumber, row }) => {
     const set = { item: step.item, exercise: step.exercise, setNumber };
@@ -610,25 +626,7 @@ export function SessionScreen({
       waiting={waiting && state.failure && !refused ? waiting : 0}
       demo={demo}
       sets={sets}
-      rest={
-        resting !== null && restUntil !== null && !refused
-          ? {
-              clock: clockText(resting),
-              share: restShare(resting, Math.max(restLength, resting)),
-              actions: [
-                {
-                  label: t("gym.session.moreRest"),
-                  onPress: () => {
-                    setRestUntil(restUntil + 15_000);
-                    setRestLength(Math.max(restLength, resting + 15));
-                    setNow(Date.now());
-                  },
-                },
-                { label: t("gym.session.skipRest"), onPress: () => setRestUntil(null) },
-              ],
-            }
-          : null
-      }
+      rest={nextSet && !refused ? restBar : null}
       saveAgain={refused ? { setNumber: refused.setNumber, onPress: () => void log.flush() } : null}
       nextName={following ? nameOf(following.exercise) : null}
       nextPress={onNext}
@@ -647,7 +645,7 @@ function describeAmount(
   return withLoad && values.load ? `${amount} @ ${values.load} kg` : amount;
 }
 
-/** A done set, changed: its reps (or seconds), its weight and how hard it felt. */
+/** A done set, changed: its reps (or seconds), its weight when it is weighed, how hard it felt. */
 export function setProps(
   step: Step,
   {
@@ -665,27 +663,37 @@ export function setProps(
   const num = (s: string | null | undefined) => Number(s ?? 0) || 0;
   return {
     exerciseName,
-    setTitle: `Set ${setNumber}`,
-    n: setNumber,
-    reps: "reps" in target ? Number(target.reps) || 0 : lengthOf(target),
-    load: target.load !== undefined ? String(target.load) : "",
-    reps2: num(row.values[count]),
-    weight: withLoad ? num(row.values.load) : 0,
-    effort: row.rpe ?? 0,
-    nativeStepperLabel: count === "reps" ? "Reps" : "Seconds",
-    unit: count === "reps" ? "reps" : "s",
-    unit2: "kg",
-    unit3: "RPE",
-    nativeStepperChange: (v: number) =>
-      log.dispatch({ type: "edit", ...at, field: count, text: String(v) }),
-    nativeStepperLabel2: "Weight",
-    nativeStepperChange2: (v: number) =>
-      log.dispatch({ type: "edit", ...at, field: "load", text: String(v) }),
-    nativeStepperLabel3: "Effort",
-    nativeStepperChange3: (v: number) =>
-      log.dispatch({ type: "rpe", ...at, rpe: v > 0 ? v : null }),
-    plannedBack: onDone,
-    saveSetPress: () => {
+    setNumber,
+    planned: describeSet(target),
+    fields: [
+      {
+        label: count === "reps" ? "Reps" : "Seconds",
+        unit: count === "reps" ? "reps" : "s",
+        value: num(row.values[count]),
+        onChange: (v) => log.dispatch({ type: "edit", ...at, field: count, text: String(v) }),
+      },
+      ...(withLoad
+        ? [
+            {
+              label: "Weight",
+              unit: "kg",
+              value: num(row.values.load),
+              step: 2.5,
+              onChange: (v: number) =>
+                log.dispatch({ type: "edit", ...at, field: "load", text: String(v) }),
+            },
+          ]
+        : []),
+      {
+        label: "Effort",
+        unit: "RPE",
+        value: row.rpe ?? 0,
+        max: 10,
+        onChange: (v) => log.dispatch({ type: "rpe", ...at, rpe: v > 0 ? v : null }),
+      },
+    ],
+    exerciseBack: onDone,
+    savePress: () => {
       void log.flush();
       onDone();
     },
@@ -704,14 +712,12 @@ function finishProps(
   }: { onBack: () => void; onKeepGoing: () => void; onFinish: () => void },
 ): FinishViewProps {
   return {
-    rows: notTicked(state).map((n, i) => ({
+    rows: notTicked(state).map((n) => ({
       id: `${n.item}|${n.exercise}`,
       exerciseName: nameOf(n.exercise),
       detail:
         n.setNumbers.length === 1 ? `Set ${n.setNumbers[0]}` : `Sets ${n.setNumbers.join(", ")}`,
-      divider: i > 0,
     })),
-    count: String(notTicked(state).length),
     line,
     sessionBack: onBack,
     keepGoingPress: onKeepGoing,
