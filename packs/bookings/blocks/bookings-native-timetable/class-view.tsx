@@ -10,6 +10,7 @@ import { Button } from "../native-base/button.tsx";
 import { Fact } from "../native-base/fact.tsx";
 import { List } from "../native-base/list.tsx";
 import { Banner } from "../native-base/notice.tsx";
+import { NoticeCard } from "../native-base/notice-card.tsx";
 import { Screen } from "../native-base/screen.tsx";
 
 export interface ClassViewFact {
@@ -36,6 +37,8 @@ export interface ClassViewProps {
   facts: ClassViewFact[];
   /** What the host refused, or what could not be done, over the facts. */
   problem?: string | null;
+  /** What changed while they were agreeing to something, and what was kept. */
+  notice?: { title: string; line: string } | null;
   /** The line over the buttons: what pays, what a late cancel costs. */
   line?: string;
   /** What a press would do; none for a class with nothing to offer (full, its waitlist closed). */
@@ -49,6 +52,7 @@ export function ClassView({
   when,
   facts,
   problem,
+  notice,
   line,
   actions,
 }: ClassViewProps) {
@@ -57,6 +61,7 @@ export function ClassView({
       <View style={styles.page}>
         <Screen>
           <BackHeader back={back} onBack={onBack} title={className} line={when} />
+          {notice ? <NoticeCard title={notice.title} line={notice.line} /> : null}
           {problem ? <Banner tone="attention" message={problem} /> : null}
           <List>
             {facts.map((fact, i) => (

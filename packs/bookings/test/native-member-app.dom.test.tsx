@@ -3,12 +3,18 @@
 // the four tabs, a class opened over them, "See classes" from Bookings, Account's rows with the
 // check-in code and PIN, and signing out. The host's answers are the screen previews' made-up
 // gym; React Native is drawn with plain elements (blocks/test/react-native-shim.tsx).
+import {
+  AGREEMENTS_HOOKS_CALL,
+  type AgreementsOperations,
+  createAgreementsHooks,
+} from "@composable-os/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   accountHooks,
+  agreementsDue,
   agreementsHooks,
   deletePreview,
   portal,
@@ -77,7 +83,11 @@ const countAsked = () => {
 };
 const pin = { set: [] as unknown[], refuse: true };
 
-async function open(answers: Answers<BookingsOperations> = {}, signOut = async () => {}) {
+async function open(
+  answers: Answers<BookingsOperations> = {},
+  signOut = async () => {},
+  agreements = agreementsHooks(),
+) {
   const bookings = createBookingsHooks(
     react,
     fakeClient<BookingsOperations>(BOOKINGS_HOOKS_CALL, {
@@ -137,7 +147,7 @@ async function open(answers: Answers<BookingsOperations> = {}, signOut = async (
     sections: [
       { key: "programs.training", label: "Training", order: 50, render: () => <Text>Twice</Text> },
     ],
-    agreements: agreementsHooks(),
+    agreements,
     Qr: Code,
     websiteUrl: "https://www.example.com/account",
     signIn,
@@ -288,5 +298,118 @@ describe("the gym's phone app", () => {
     fail = false;
     await press("Sign out");
     says("Email me a code");
+  });
+
+  describe("what must be agreed to before a class is booked", () => {
+    const spin = "Evening Spin";
+    /** The host: the terms are due until they are agreed to; then the class is booked, or not. */
+    function gym({ canAgree = true, full = false } = {}) {
+      const agreed: unknown[] = [];
+      const books: unknown[] = [];
+      let filled = false;
+      const agreements = createAgreementsHooks(
+        react,
+        fakeClient<AgreementsOperations>(AGREEMENTS_HOOKS_CALL, {
+          "me.agreements.due": () => ({
+            people: agreementsDue.people
+              .filter((p) => p.self)
+              .map((p) => ({ ...p, canAgree, due: agreed.length ? [] : p.due })),
+          }),
+          "me.agreements.list": { items: [] },
+          "me.agreements.accept": ((input: unknown) => {
+            agreed.push(input);
+            return {};
+          }) as never,
+        }),
+      );
+      const answers: Answers<BookingsOperations> = {
+        "x.bookings.timetable": () => ({
+          ...week,
+          classes: week.classes.map((k) =>
+            filled && k.title === spin
+              ? { ...k, places: { ...k.places, status: "sold_out" as const, left: 0 } }
+              : k,
+          ),
+        }),
+        "x.bookings.mine": { bookings: [] },
+        "x.bookings.book": ((input: unknown) => {
+          books.push(input);
+          if (!agreed.length) {
+            throw Object.assign(new Error("Agree first"), {
+              code: "business_rule",
+              details: {
+                rule: "agreements_due",
+                documents: [
+                  { documentId: "doc_terms", versionId: "ver_terms_4", title: "Membership terms" },
+                ],
+              },
+            });
+          }
+          if (full) {
+            filled = true;
+            return { result: "refused", reason: "full", message: "This class is full." };
+          }
+          return { result: "booked", bookingId: "bk_new" };
+        }) as never,
+      };
+      return { agreed, books, agreements, answers };
+    }
+    async function agree() {
+      const terms = agreementsDue.people[0]?.due[0]?.version;
+      await press(terms?.tickLabel ?? "");
+      const type = (label: string, text: string) =>
+        act(async () => inputs.get(`${label}, required`)?.(text));
+      await type("First name", "Hannah");
+      await type("Last name", "Okafor");
+      await press("Agree and book class");
+    }
+    async function toClass(host: ReturnType<typeof gym>) {
+      await open(host.answers, undefined, host.agreements);
+      await press("Classes");
+      await press(spin);
+      await press("Book class");
+    }
+
+    it("agreeing books the class: back on the list, which says so", async () => {
+      const host = gym();
+      await toClass(host);
+      says("Membership terms");
+      saysNo("Training");
+      expect(host.agreed).toHaveLength(0);
+      await agree();
+      expect(host.agreed).toHaveLength(1);
+      expect(host.books).toHaveLength(2);
+      says(`Booked: ${spin}`);
+      says("Undo");
+      says("Morning HIIT");
+    });
+
+    it("the class filled meanwhile: it says so, what was agreed to is kept, and nobody is put on the waitlist", async () => {
+      const host = gym({ full: true });
+      await toClass(host);
+      await agree();
+      expect(host.books.at(-1)).toMatchObject({ waitlist: false });
+      says("This class is now full");
+      says("Your agreements are saved.");
+      saysNo("Agree and book class");
+      saysNo("Undo");
+    });
+
+    it("Android's back leaves the document for the class, with nothing agreed to", async () => {
+      const host = gym();
+      await toClass(host);
+      expect(await back()).toBe(true);
+      says("Book class");
+      expect(host.agreed).toHaveLength(0);
+    });
+
+    it("a member under 18 is told a parent or guardian agrees, and how", async () => {
+      await toClass(gym({ canAgree: false }));
+      says("A parent or guardian needs to agree to this for you");
+      says("sign a paper form at the gym");
+      saysNo("Agree and book class");
+      await press(spin);
+      says("Book class");
+    });
   });
 });

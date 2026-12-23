@@ -4,6 +4,12 @@
 // the values given. Written from the design by stage 96 step 13; stage 94 makes this the words file
 // its checks read.
 export const WORDS: Record<string, string> = {
+  "gym.app.agree.andBook": "Agree and book class",
+  "gym.app.agree.andJoinWaitlist": "Agree and join the waitlist",
+  "gym.app.agree.guardianLine":
+    "They can do it in their own account, or sign a paper form at the gym. Then you can book.",
+  "gym.app.agree.nowFull": "This class is now full",
+  "gym.app.agree.saved": "Your agreements are saved.",
   "gym.app.booking.cancel": "Cancel booking",
   "gym.app.booking.cancelLate": "Cancel booking late",
   "gym.app.checkInCode": "Check-in code",

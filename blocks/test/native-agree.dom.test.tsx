@@ -49,12 +49,23 @@ async function press(text: string) {
 it("joins the two boxes into the one name the host keeps", async () => {
   const agreed: AgreeInput[] = [];
   draw((input) => agreed.push(input));
-  type("Your full name, First name, required", " Fixture ");
-  type("Last name (optional)", "Person");
+  type("First name, required", " Fixture ");
+  type("Last name, required", "Person");
   await press("I agree");
   await press("Agree");
   expect(agreed).toHaveLength(1);
   expect(agreed[0]).toMatchObject({ typedName: "Fixture Person" });
+});
+
+it("wants a last name too, and says so once Agree is pressed", async () => {
+  const agreed: AgreeInput[] = [];
+  draw((input) => agreed.push(input));
+  type("First name, required", "Fixture");
+  await press("I agree");
+  expect([...inputs.keys()].join()).not.toContain("Enter your last name");
+  await press("Agree");
+  expect(agreed).toHaveLength(0);
+  expect([...inputs.keys()].join()).toContain("Enter your last name");
 });
 
 it("says whose name is wanted when agreeing for a child", () => {

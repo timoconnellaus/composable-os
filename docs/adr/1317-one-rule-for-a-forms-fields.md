@@ -66,6 +66,10 @@ and a form's question that maps to the Person's name. The two are joined with on
 (`joinName`, `@composable-os/client`), so what is kept has not changed. The words around the two
 boxes say whose name it is ("Your full name").
 
+2026-12-24: a document signed in a phone app (`native-agree`) needs a first and a last name, as the
+owner agreed in the drawings of the step before a booking. The web's form still leaves the last name
+optional.
+
 ## Consequences
 
 - Every product's forms follow the rule by using the shared parts; nothing is copied into a

@@ -3962,7 +3962,7 @@ in the typed client's runtime (`packages/client/src/agreements.ts`: `createAgree
 once more on `agreements_changed`, the form's checks and input, and `StrokeRecorder`, which records
 a drawn signature in the host's stroke format within its limits). `web-agree` and `native-agree`
 (the Agree form, the signature pad on pointer events or React Native's touch responder, and the
-inline step), `web-agreements-due` and `native-agreements-due` ("Before you go on") and
+inline step; on a phone, each document on a screen of its own before the booking), `web-agreements-due` and `native-agreements-due` ("Before you go on") and
 `web-my-agreements` and `native-my-agreements`. Bookings' drop-in and timetable blocks (web and
 native), Memberships' passes and plans blocks, Ticketing's checkout and Courses' course page and
 subscribe blocks (web; issue #292) show the step inline when the host refuses "Pay", "Book", "Buy",
