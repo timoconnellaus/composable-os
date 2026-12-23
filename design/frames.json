@@ -158,14 +158,6 @@
       "view": "packs/programs/blocks/programs-native-history/correct-set-view.tsx#CorrectSetView",
       "fixture": "apps/screens/previews/frames/programs-correct-set.ts"
     },
-<<<<<<< HEAD
-=======
-    "programs-done": {
-      "file": "design/apps/gym.figcraft",
-      "view": "packs/programs/blocks/programs-native-session/done-view.tsx#DoneView",
-      "fixture": "apps/screens/previews/frames/programs-done.ts"
-    },
->>>>>>> origin/main
     "programs-exercise-progress": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/programs/blocks/programs-native-progress/exercise-progress-view.tsx#ExerciseProgressView",
@@ -1681,14 +1673,6 @@
       "state": "refused"
     },
     {
-<<<<<<< HEAD
-=======
-      "id": "105374",
-      "screen": "programs-done",
-      "state": "main"
-    },
-    {
->>>>>>> origin/main
       "id": "106466",
       "screen": "programs-exercise-progress",
       "state": "main"
