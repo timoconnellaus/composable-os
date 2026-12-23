@@ -207,6 +207,7 @@ function AssistantNameCard({ isAdmin }: { isAdmin: boolean }) {
   const current = settings.data?.assistantName ?? "Assistant";
   const value = name ?? current;
   async function onSave() {
+    if (value.trim() === current) return;
     try {
       await update.mutateAsync({ assistantName: value.trim() });
       toast.success(`The assistant is now called ${value.trim()}`);

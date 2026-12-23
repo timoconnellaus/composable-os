@@ -445,42 +445,42 @@ function EditorFields({
         </span>
       </div>
       <PhaseLabel name={name.trim() || phase?.name || ""} colour={colour} />
-      {/* While the phase is being deleted only its replacement is asked for. */}
-      <Field
-        className="gap-1.5"
-        {...(deleting
-          ? { need: undefined }
-          : { need: "required" as const, missing: t("gym.programs.nameNeeded") })}
-      >
-        <FieldLabel>{t("gym.programs.name")}</FieldLabel>
-        <Input value={name} onChange={(e) => setName(e.target.value)} />
-      </Field>
-      <Field need="optional" className="gap-1.5">
-        <FieldLabel>{t("gym.classBuilder.phasePurpose")}</FieldLabel>
-        <Input value={purpose} onChange={(e) => setPurpose(e.target.value)} />
-      </Field>
-      <div className="flex flex-col gap-1.5">
-        <span className="text-sm leading-none font-medium text-foreground">
-          {t("gym.classBuilder.colour")}
-        </span>
-        <ToggleGroup
-          type="single"
-          value={colour}
-          onValueChange={(v) => v && setColour(v)}
-          spacing={2}
-          aria-label={t("gym.classBuilder.colour")}
-        >
-          {swatches.map((c) => (
-            <ToggleGroupItem
-              key={c}
-              value={c}
-              aria-label={colourName(c)}
-              className="h-7 w-11 min-w-11 rounded-md p-0 data-[state=on]:ring-2 data-[state=on]:ring-ring data-[state=on]:ring-inset"
-              style={phaseTint(c, 55)}
-            />
-          ))}
-        </ToggleGroup>
-      </div>
+      {/* While the phase is being deleted only its replacement is asked for, so Enter in its name
+          cannot delete it. */}
+      {!deleting && (
+        <>
+          <Field need="required" missing={t("gym.programs.nameNeeded")} className="gap-1.5">
+            <FieldLabel>{t("gym.programs.name")}</FieldLabel>
+            <Input value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <Field need="optional" className="gap-1.5">
+            <FieldLabel>{t("gym.classBuilder.phasePurpose")}</FieldLabel>
+            <Input value={purpose} onChange={(e) => setPurpose(e.target.value)} />
+          </Field>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm leading-none font-medium text-foreground">
+              {t("gym.classBuilder.colour")}
+            </span>
+            <ToggleGroup
+              type="single"
+              value={colour}
+              onValueChange={(v) => v && setColour(v)}
+              spacing={2}
+              aria-label={t("gym.classBuilder.colour")}
+            >
+              {swatches.map((c) => (
+                <ToggleGroupItem
+                  key={c}
+                  value={c}
+                  aria-label={colourName(c)}
+                  className="h-7 w-11 min-w-11 rounded-md p-0 data-[state=on]:ring-2 data-[state=on]:ring-ring data-[state=on]:ring-inset"
+                  style={phaseTint(c, 55)}
+                />
+              ))}
+            </ToggleGroup>
+          </div>
+        </>
+      )}
       {phaseId && (
         <p className="text-[13px] leading-[18px] text-muted-foreground">
           {t("gym.classBuilder.usedIn", { programs: programsWords(used) })}

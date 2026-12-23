@@ -83,6 +83,7 @@ function ActionButton({ action, id }: { action: RecordAction; id: string }) {
             </AlertDialogHeader>
             <Form
               id={formId}
+              className={action.ask ? undefined : "contents"}
               onSubmit={(event) => {
                 event.preventDefault();
                 void run();

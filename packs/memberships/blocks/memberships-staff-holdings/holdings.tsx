@@ -77,10 +77,11 @@ export function PersonHoldings({
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   // Voiding a pass and pausing need the reason too, which is asked for once, in the form at the
-  // end. Pressed without one, they go to that box as the form's own button does.
+  // end. Pressed without one, they go to that box as the form's own button does, and wait there:
+  // Enter in the box then does what was pressed, with the reason typed.
   const reasonForm = useRef<HTMLFormElement>(null);
-  const waiting = useRef<(() => void) | null>(null);
-  const withReason = (run: () => void) => {
+  const waiting = useRef<((why: string) => void) | null>(null);
+  const withReason = (run: (why: string) => void) => {
     waiting.current = run;
     reasonForm.current?.requestSubmit();
   };
@@ -116,9 +117,9 @@ export function PersonHoldings({
                 disabled={voided.isPending}
                 onClick={() =>
                   withReason(
-                    () =>
+                    (why) =>
                       void act(
-                        () => voided.mutateAsync({ passId: h.id, reason }),
+                        () => voided.mutateAsync({ passId: h.id, reason: why }),
                         "The pass is void.",
                       ),
                   )
@@ -146,9 +147,9 @@ export function PersonHoldings({
                   disabled={unpause.isPending}
                   onClick={() =>
                     withReason(
-                      () =>
+                      (why) =>
                         void act(
-                          () => unpause.mutateAsync({ id: s.id, reason }),
+                          () => unpause.mutateAsync({ id: s.id, reason: why }),
                           "Asked to end the pause. It shows here once the payment provider confirms.",
                         ),
                     )
@@ -162,13 +163,13 @@ export function PersonHoldings({
                   onSubmit={(e) => {
                     e.preventDefault();
                     withReason(
-                      () =>
+                      (why) =>
                         void act(
                           () =>
                             pause.mutateAsync({
                               id: s.id,
                               until: new Date(`${until}T00:00:00`).toISOString(),
-                              reason,
+                              reason: why,
                             }),
                           "Asked to pause it. It shows paused once the payment provider confirms.",
                         ),
@@ -185,7 +186,10 @@ export function PersonHoldings({
                       id={`pause-until-${s.id}`}
                       type="date"
                       value={until}
-                      onChange={(e) => setUntil(e.target.value)}
+                      onChange={(e) => {
+                        waiting.current = null;
+                        setUntil(e.target.value);
+                      }}
                     />
                   </Field>
                   <Button type="submit" variant="outline" disabled={pause.isPending}>
@@ -203,7 +207,7 @@ export function PersonHoldings({
           e.preventDefault();
           const run = waiting.current;
           waiting.current = null;
-          if (run) return run();
+          if (run) return run(reason);
           if (!type) return setProblem("Choose a pass");
           void act(
             () => give.mutateAsync({ personId, passTypeId: type, reason }),
@@ -213,7 +217,13 @@ export function PersonHoldings({
       >
         <Field className="gap-2">
           <FieldLabel htmlFor="give-pass-type">Pass to give</FieldLabel>
-          <Select value={type} onValueChange={setType}>
+          <Select
+            value={type}
+            onValueChange={(next) => {
+              waiting.current = null;
+              setType(next);
+            }}
+          >
             <SelectTrigger id="give-pass-type">
               <SelectValue />
             </SelectTrigger>
@@ -233,9 +243,14 @@ export function PersonHoldings({
             minLength={3}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || !waiting.current) return;
+              e.preventDefault();
+              reasonForm.current?.requestSubmit();
+            }}
           />
         </Field>
-        {/* Its press (and Enter in the box) gives a pass, whatever was pressed before the reason. */}
+        {/* Its press gives a pass, whatever was pressed before the reason. */}
         <Button
           type="submit"
           disabled={give.isPending}

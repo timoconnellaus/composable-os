@@ -339,7 +339,7 @@
     "skin": "web",
     "width": 720,
     "height": 1224,
-    "fingerprint": "764e4bea2ba713d0"
+    "fingerprint": "0719996ce0a71284"
   },
   "native-account": {
     "skin": "native",
@@ -471,13 +471,13 @@
     "skin": "web",
     "width": 1280,
     "height": 1709,
-    "fingerprint": "cba8108dde3ebf35"
+    "fingerprint": "a3dc936c1def6a21"
   },
   "programs-builder": {
     "skin": "web",
     "width": 1280,
     "height": 1340,
-    "fingerprint": "60922f415e15f665"
+    "fingerprint": "594c7ceeda16faed"
   },
   "programs-class-today": {
     "skin": "web",
@@ -1029,7 +1029,7 @@
     "skin": "web",
     "width": 480,
     "height": 232,
-    "fingerprint": "97d909a1dcc054da"
+    "fingerprint": "c77fc5e203649a99"
   },
   "ui-place-inputs": {
     "skin": "web",
