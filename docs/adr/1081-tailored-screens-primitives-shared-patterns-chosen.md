@@ -75,5 +75,6 @@ Agreed with the owner in an interview that day
   from sample rows. A pattern is still agreed running, and a hand-written block still starts from
   a mockup. (Amended 2026-12-08, the owner: the workbench is dropped. A binding and a
   hand-written block are each agreed as a frame in FigCraft before the build, which takes the
-  place of the mockup of decision 3; see ADR 1120's note of that day.)
+  place of the mockup of decision 3; see ADR 1120's note of that day. Amended 2026-12-23: FigCraft is
+  retired and each is agreed as a mock-up drawn from the shared parts, ADRs 1770 and 1830.)
 - **The nine tests apply to bindings,** seven of them by a check.

@@ -1,5 +1,9 @@
 # Stage 95: The shared parts, from the design library
 
+**Note, 2026-12-23:** a record of its time. FigCraft, the design library, the generator and the three
+checks are gone ([ADR 1830](../adr/1830-figcraft-is-retired-and-every-view-is-hand-owned.md)). The
+shared parts stay, and so does the accessibility check, `design/tools/parts-a11y.mjs`.
+
 Read first: [`AGENTS.md`](../../AGENTS.md), [`CONTEXT.md`](../../CONTEXT.md),
 [ADR 1210](../adr/1210-design-and-code-kept-in-step-by-three-checks.md) (this stage's decision),
 [ADR 1120](../adr/1120-declared-screen-patterns-and-bindings.md) (declared patterns as shared parts);

@@ -136,3 +136,7 @@ Publishing, assigning, the exercise bank and a person's history live elsewhere.
   The builder never writes the bank directly.
 - **Undo** is the client's: a stack of the working copy's edits. Publish makes a version as
   today. Nothing changes in how versions are kept.
+
+**Amended 2026-12-23** ([ADR 1830](1830-figcraft-is-retired-and-every-view-is-hand-owned.md)):
+FigCraft is retired. "The frames come first" is history; a later change to these screens is agreed as
+a mock-up (ADR 1770).

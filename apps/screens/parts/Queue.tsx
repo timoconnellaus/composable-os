@@ -1,4 +1,4 @@
-// The parts checks' preview of Queue (design/tools/parts-styles.mjs, parts-pictures.mjs): the part
+// The parts check's preview of Queue (design/tools/parts-a11y.mjs): the part
 // with what its design's variant holds.
 import { Queue, QueueGroup, WorkRow } from "../../../packages/ui/src/components/queue.tsx";
 

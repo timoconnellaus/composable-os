@@ -66,7 +66,7 @@ cast and the model are in [`README.md`](README.md); the options are in [`OPTIONS
 49. Should the count be made without seeing the recorded number? (`stock-take`)
 50. With no signal, parts used are kept on the phone and sent later. Is that enough, or must receiving and stocktakes work without signal too? (`use-part`, `receive-delivery`)
 51. Do you say "items" for the total count ("3 parts, 7 items")? (`transfer`, `transfers`)
-52. My day is drawn on the Scheduling page of `design/apps/trade.figcraft`; its guesses are that work's to list here.
+52. (Nothing to ask yet about the crew's My day.)
 53. On the phone the storeperson's Stock tab shows what the Warehouse holds, the parts below minimum first, and a part opens to what each place holds. Is looking enough there, or does Pat order from the supplier on the phone too? (phone `stock`)
 54. Which rules does the office change itself? Jobs settings holds the fallback spending limit, when a tenant counts as not answering, when an approval is late, the visit window, the texts to tenants, payment terms, reminders and the three prices. Stock settings holds load lists, how often each place is counted, and how a part is priced on an invoice. (`jobs-settings`, `stock-settings`)
 55. Is a part with no price of its own charged at cost plus a set percentage? The design says 40%. (`stock-settings`)

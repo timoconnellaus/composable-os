@@ -1,4 +1,4 @@
-// The parts checks' preview of ListAndItem (design/tools/parts-styles.mjs, parts-pictures.mjs): the part
+// The parts check's preview of ListAndItem (design/tools/parts-a11y.mjs): the part
 // with what its design's variant holds.
 import { ListAndItem } from "../../../packages/ui/src/components/list-and-item.tsx";
 

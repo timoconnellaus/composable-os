@@ -1,4 +1,4 @@
-// The parts checks' preview of ItemSheet (design/tools/parts-styles.mjs, parts-pictures.mjs): the part
+// The parts check's preview of ItemSheet (design/tools/parts-a11y.mjs): the part
 // with what its design's variant holds.
 import { Button } from "../../../packages/ui/src/components/button.tsx";
 import { ItemSheet } from "../../../packages/ui/src/components/item-sheet.tsx";

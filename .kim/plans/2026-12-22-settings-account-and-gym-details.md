@@ -108,4 +108,5 @@ the screen.
 2. Stage 125's spec with acceptance criteria: one operation to read and one to save the page's
    fields across both stores, the product's word for the title, the forward from General.
 3. The frames in FigCraft from these mock-ups (`design/apps/gym.figcraft`, `trade.figcraft`),
-   agreed before any build.
+   agreed before any build. (2026-12-24: FigCraft is gone, ADR 1830, so there are no frames to draw. The build follows the
+   agreed mock-ups, ADR 1770.)

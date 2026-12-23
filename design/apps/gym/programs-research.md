@@ -1,7 +1,8 @@
 # Program builders: what makes building fast for a coach
 
 Research for the gym's program builder, 9 December 2026. Sources are the products' own help pages
-and feature pages unless marked. The designs are in `../gym.figcraft` (page Programs).
+and feature pages unless marked. The designs' pictures are in
+`programs/`.
 
 ## What each tool does
 
