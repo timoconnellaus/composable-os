@@ -415,18 +415,26 @@ export function lintDependsOn(dir, spec, names, given = GIVEN) {
 
 /**
  * The files a block has and its block.json does not list: `cos add` copies exactly what `files`
- * lists, so a client app would be missing them.
+ * lists, so a client app would be missing them. And the files it lists that are not there.
  */
 export function lintFiles(dir, spec) {
   const listed = new Set(spec.files ?? []);
-  return blockFiles(dir)
-    .map((file) => relative(dir, file).split(sep).join("/"))
+  const has = blockFiles(dir).map((file) => relative(dir, file).split(sep).join("/"));
+  // The LICENSE is added when the block is published.
+  const missing = [...listed].filter((file) => file !== "LICENSE" && !has.includes(file));
+  const gone = missing.map((file) => ({
+    file: join(dir, "block.json"),
+    line: 1,
+    message: `lists ${file} in files, which is not in the block`,
+  }));
+  const unlisted = has
     .filter((file) => file !== "block.json" && !listed.has(file))
     .map((file) => ({
       file: join(dir, "block.json"),
       line: 1,
       message: `has ${file}, which its block.json does not list in files: cos add would not copy it, and a client app would not compile`,
     }));
+  return [...unlisted, ...gone];
 }
 
 /** A file's text with its comments blanked and its strings kept: an import in a comment is not one. */

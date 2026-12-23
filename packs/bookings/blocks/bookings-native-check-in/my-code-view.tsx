@@ -37,7 +37,7 @@ export function MyCodeView({
   problem?: string | null;
   /** The next class today, under the title. */
   line?: string | null;
-  /** The code to scan, once it is read. */
+  /** The code to scan; null while it is read. */
   pattern: ReactNode;
   code: string;
   /** The seconds until the next code. */
@@ -55,6 +55,10 @@ export function MyCodeView({
       />
       {problem ? (
         <Banner tone="quiet" message={problem} />
+      ) : pattern === null ? (
+        <Text tone="muted" accessibilityRole="progressbar">
+          Loading…
+        </Text>
       ) : (
         <>
           <View style={styles.code}>
@@ -88,6 +92,9 @@ const styles = StyleSheet.create({
   white: { padding: theme.space.md, borderRadius: 12, backgroundColor: theme.color.codeBackground },
   pattern: { height: 168, width: 168 },
 });
+
+/** How often a code that could not be read is asked for again. */
+const RETRY_MS = 5000;
 
 /** Why the code is not shown: no signal, or the host could not give it. */
 function problemOf(error: unknown): string | null {
@@ -141,6 +148,13 @@ export function MyCodeScreen({
     const timer = setTimeout(() => refetch?.(), wait);
     return () => clearTimeout(timer);
   }, [refreshAt, refetch]);
+  // One that could not be read is asked for again until it is, so the code comes back by itself.
+  const failed = Boolean(code.error);
+  useEffect(() => {
+    if (!failed) return;
+    const again = setInterval(() => refetch?.(), RETRY_MS);
+    return () => clearInterval(again);
+  }, [failed, refetch]);
   const own = code.data?.codes.find((c) => c.own);
   const seconds = refreshAt ? secondsUntil(refreshAt, now) : null;
   return (

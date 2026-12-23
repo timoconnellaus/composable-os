@@ -288,15 +288,16 @@ test("a block listed and never imported fails, unless it is given as a prop and 
   );
 });
 
-test("a block with a file its block.json does not list fails, naming the file", () => {
+test("a block and its block.json list the same files: one missing from either fails, naming it", () => {
   const dir = blocksOf({
-    "web-form/block.json": manifest("web-form", [], ["form.tsx", "LICENSE"]),
+    "web-form/block.json": manifest("web-form", [], ["form.tsx", "gone.tsx", "LICENSE"]),
     "web-form/form.tsx": 'import { Row } from "./parts/row.tsx";',
     "web-form/parts/row.tsx": "export const Row = () => null;",
     "web-form/form.css": ".form {}",
   });
   const problems = lintBlocks([join(dir, "blocks", "web-form")], dir);
-  assert.equal(problems.length, 2, problems.join("\n"));
+  assert.equal(problems.length, 3, problems.join("\n"));
+  assert.match(problems[2], /lists gone\.tsx in files, which is not in the block/);
   assert.match(problems[0], /web-form\/block\.json:1: files: the block has form\.css/);
   assert.match(problems[1], /has parts\/row\.tsx, which its block\.json does not list in files/);
 });

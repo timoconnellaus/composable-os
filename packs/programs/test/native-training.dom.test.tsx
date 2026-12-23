@@ -132,4 +132,20 @@ describe("the Training tab", () => {
     await settle();
     expect(tabsShown()).toBe(true);
   });
+
+  it("from an exercise back goes to its session, and a hold under way is stopped, not left", async () => {
+    await open();
+    await press(lowerToday.name);
+    await press("Plank");
+    expect(await back()).toBe(true);
+    expect(tabsShown()).toBe(false);
+    await press("Plank");
+    await press("Start");
+    expect(el.textContent).toContain("Cancel");
+    expect(await back()).toBe(true);
+    // The exercise again, with nothing running and nothing logged.
+    expect(el.textContent).toContain("Start");
+    expect(el.textContent).not.toContain("Cancel");
+    expect(tabsShown()).toBe(false);
+  });
 });

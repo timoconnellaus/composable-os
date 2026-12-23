@@ -26,8 +26,8 @@ type CheckInHooks = ComponentProps<typeof MyCodeScreen>["bookings"] &
 
 export type MemberTab = "training" | "classes" | "bookings" | "account";
 
-/** This pack's own sections of the account, which are tabs here. */
-const ARE_TABS = new Set(["bookings.mine", "bookings.bookings"]);
+/** The packs' sections of the account which are tabs here: Bookings and Training. */
+const ARE_TABS = new Set(["bookings.mine", "bookings.bookings", "programs.training"]);
 
 export function memberTabs({
   training,
@@ -93,6 +93,11 @@ export function memberTabs({
           sections={sections.filter((s) => !ARE_TABS.has(s.key))}
           rows={[...checkIn, ...rows]}
           onSignOut={signOut}
+          // The account is gone and its tokens with it: the shell goes back to signing in.
+          onDeleted={() => {
+            account.onDeleted();
+            void signOut().catch(() => undefined);
+          }}
         />
       ),
     },

@@ -68,6 +68,9 @@ export type TimetableAgreements = Pick<AgreementsHooks, "useDue" | "useAccept">;
 /** When a cancel fails with no answer to show (offline, the host down): it can be tried again. */
 const CANCEL_FAILED = "We could not cancel that just now. Check the connection and try again.";
 
+/** When the member's own bookings could not be read. */
+const NOT_LOADED = "We could not load your bookings.";
+
 /** How long the list says what just happened. */
 const NOTICE_MS = 8000;
 
@@ -386,6 +389,13 @@ export function TimetableScreen({
         ],
       };
     }
+    // Whether it is theirs already is not known: it is never offered as one to book.
+    if (!mine.data && !mine.isPending) {
+      return {
+        line: NOT_LOADED,
+        actions: [{ label: "Try again", quiet: true, onPress: reload }],
+      };
+    }
     const full = klass.places.status === "sold_out";
     const bookClass: ClassViewAction = {
       label: t("gym.app.class.bookClass"),
@@ -515,7 +525,7 @@ export function TimetableScreen({
             setOpenId(klass.id);
             clear();
           })}
-          problem={problem?.text ?? (mine.data ? null : "We could not load your bookings.")}
+          problem={problem?.text ?? (mine.data ? null : NOT_LOADED)}
           notice={
             notice
               ? {
