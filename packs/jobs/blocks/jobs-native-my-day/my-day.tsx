@@ -35,21 +35,27 @@ export function MyDayScreen({
   maps,
   parts,
   photos,
+  photosKept: given,
 }: {
   jobs: Hooks;
   maps?: MapsChoice | undefined;
   parts?: PartsOnAVisit | undefined;
   photos?: PhotosOnAVisit | undefined;
+  /**
+   * Each visit's pictures on their way, by visit. The app's own, so they are still owed when
+   * this screen is left for another tab; without it they last while this screen is open.
+   */
+  photosKept?: Map<string, { current: unknown }> | undefined;
 }) {
   const visits = jobs.useMyVisits(1);
   const [openId, setOpenId] = useState<string | null>(null);
-  // Each visit's pictures on their way, kept while the day is open.
-  const photosKept = useRef(new Map<string, { current: unknown }>());
+  const own = useRef(new Map<string, { current: unknown }>());
+  const photosKept = given ?? own.current;
   const keptFor = (visitId: string) => {
-    let holder = photosKept.current.get(visitId);
+    let holder = photosKept.get(visitId);
     if (!holder) {
       holder = { current: null };
-      photosKept.current.set(visitId, holder);
+      photosKept.set(visitId, holder);
     }
     return holder;
   };

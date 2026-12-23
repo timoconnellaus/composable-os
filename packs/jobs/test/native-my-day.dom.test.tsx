@@ -374,6 +374,30 @@ describe("photos on a visit", () => {
     expect(el.textContent).not.toContain("not sent yet");
   });
 
+  it("a photo owed is still owed after another tab, where the app keeps the day's memory", async () => {
+    const photosKept = new Map<string, { current: unknown }>();
+    const day = (
+      <MyDayScreen jobs={hooks} photos={{ jobs: photosHooks, ...camera }} photosKept={photosKept} />
+    );
+    await act(async () => root.render(day));
+    await settle();
+    await press("88 Placeholder Parade");
+    await press("Photos");
+    signal.unsent = 1;
+    await press("Take a photo");
+    // Another tab: the day is gone from the screen, then back.
+    await act(async () => root.render(<Text>Van stock</Text>));
+    await act(async () => root.render(day));
+    await settle();
+    await press("88 Placeholder Parade");
+    expect(el.textContent).toContain("0 · 1 not sent");
+    await press("Photos");
+    await press("Try again");
+    expect(photos()).toHaveLength(1);
+    await press("Visit");
+    expect(el.textContent).toContain("Photos1");
+  });
+
   it("two presses of Try again send each waiting photo once", async () => {
     await open({ jobs: photosHooks, ...camera });
     signal.unsent = 2;
@@ -414,6 +438,9 @@ describe("photos on a visit", () => {
     expect(photos()).toEqual([]);
     expect(el.textContent).toContain("A photo could not be added to this visit.");
     expect(el.textContent).not.toContain("not sent yet");
+    // The visit's row says one was not added, until the next press.
+    await press("Visit");
+    expect(el.textContent).toContain("0 · 1 not added");
   });
 
   it("lists a workmate's photo by time and name, and adds none without a camera", async () => {

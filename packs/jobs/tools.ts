@@ -2790,7 +2790,9 @@ export const addPhoto = defineTool({
       limit: PHOTOS_A_VISIT,
     });
     if (held.items.length >= PHOTOS_A_VISIT) {
-      throw new OpsCallError("conflict", `A visit holds at most ${PHOTOS_A_VISIT} photos`);
+      throw new OpsCallError("conflict", `A visit holds at most ${PHOTOS_A_VISIT} photos`, {
+        rule: "photos_full",
+      });
     }
     // The phone's time for a picture sent late, when it is a time this could have been taken.
     const now = Date.now();

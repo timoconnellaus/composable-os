@@ -32,6 +32,8 @@ export interface PickedPhoto {
   /** Its file name, e.g. `photo.jpg`. */
   name: string;
   type?: string | undefined;
+  /** When it was taken, where the phone knows (a picture chosen from its photos). */
+  takenAt?: string | undefined;
 }
 
 /** What a visit needs to show and add photos: the hooks, and the phone's camera when the app has one. */
@@ -69,13 +71,21 @@ interface Kept {
   shown: Record<string, string>;
   /** What the host last turned down, said until the next press. */
   failed: string | null;
+  /** How many it turned down since the last press. */
+  refused: number;
   /** The screens drawing this now. */
   watching: Set<() => void>;
 }
 
 const keptIn = (holder: { current: unknown }): Kept => {
   if (!holder.current) {
-    holder.current = { sending: [], shown: {}, failed: null, watching: new Set() } satisfies Kept;
+    holder.current = {
+      sending: [],
+      shown: {},
+      failed: null,
+      refused: 0,
+      watching: new Set(),
+    } satisfies Kept;
   }
   return holder.current as Kept;
 };
@@ -116,6 +126,10 @@ const said = (error: unknown) => (error instanceof Error && error.message ? erro
 /** The host no longer has a picture sent earlier (it keeps one a day): the tool's invalid input. */
 const pictureGone = (error: unknown) =>
   (error as { details?: { code?: unknown } } | null)?.details?.code === "invalid_input";
+/** The visit holds as many photos as it may (the tool's rule). */
+const visitFull = (error: unknown) =>
+  (error as { details?: { details?: { rule?: unknown } } } | null)?.details?.details?.rule ===
+  "photos_full";
 const count = (n: number) => (n === 1 ? "1 photo" : `${n} photos`);
 
 /** The visit's "Photos" row, with how many are on this visit. */
@@ -137,12 +151,9 @@ export function PhotosRow({
   const here = (job.data?.photos ?? []).filter((p) => p.visitId === visitId);
   const owed = kept.sending.length;
   const on = job.data ? `${here.length}${job.data.morePhotos ? "+" : ""}` : "";
+  const more = owed > 0 ? `${owed} not sent` : kept.refused > 0 ? `${kept.refused} not added` : "";
   return (
-    <PickRow
-      label="Photos"
-      value={owed > 0 ? `${on ? `${on} · ` : ""}${owed} not sent` : on}
-      onPress={onPress}
-    />
+    <PickRow label="Photos" value={[on, more].filter(Boolean).join(" · ")} onPress={onPress} />
   );
 }
 
@@ -183,6 +194,7 @@ export function PhotosScreen({
   const { take, choose, upload } = photos;
   const fail = (words: string | null) => {
     kept.failed = words;
+    if (!words) kept.refused = 0;
     changed();
   };
 
@@ -199,7 +211,7 @@ export function PhotosScreen({
           const made = await add.mutateAsync({
             visitId,
             fileId: item.fileId,
-            takenAt: item.at,
+            takenAt: item.photo.takenAt ?? item.at,
             requestId: item.key,
           });
           kept.shown[made.photoId] = item.photo.uri;
@@ -211,13 +223,17 @@ export function PhotosScreen({
           delete item.fileId;
         }
       }
+      // The list is read again before the picture stops being "sending", so it is never neither.
+      await Promise.resolve(job.refetch?.()).catch(() => undefined);
       kept.sending = kept.sending.filter((s) => s.key !== item.key);
-      void job.refetch?.();
     } catch (error) {
       if (turnedDown(error)) {
         // Judged and refused: sending the same again would be refused again.
         kept.sending = kept.sending.filter((s) => s.key !== item.key);
-        kept.failed = "A photo could not be added to this visit.";
+        kept.refused += 1;
+        kept.failed = visitFull(error)
+          ? "This visit has 100 photos, the most it holds."
+          : "A photo could not be added to this visit.";
       } else {
         item.waiting = true;
       }
@@ -266,7 +282,11 @@ export function PhotosScreen({
       {job.error && !job.data ? (
         <Text tone="danger">{said(job.error) || "We could not load the photos."}</Text>
       ) : null}
-      {job.data && !job.data.morePhotos && here.length === 0 && kept.sending.length === 0 ? (
+      {job.data &&
+      !job.data.morePhotos &&
+      here.length === 0 &&
+      kept.sending.length === 0 &&
+      Object.keys(kept.shown).length === 0 ? (
         <EmptyState title="No photos on this visit yet" />
       ) : null}
       {job.data?.morePhotos ? <Text tone="muted">Showing the newest 50 on this job</Text> : null}

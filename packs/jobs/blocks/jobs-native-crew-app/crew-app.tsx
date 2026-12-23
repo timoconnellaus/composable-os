@@ -86,12 +86,23 @@ export function crewTabs({
   const { useAddPhoto } = jobs;
   const photos =
     useMyJob && useAddPhoto ? { jobs: { useMyJob, useAddPhoto }, ...camera } : undefined;
+  // Pictures on their way to a visit, for as long as these tabs are the app's: another tab
+  // opened and My day opened again still owes them.
+  const photosKept = new Map<string, { current: unknown }>();
   return [
     {
       key: "day",
       label: "My day",
       icon: CalendarDays,
-      render: () => <MyDayScreen jobs={jobs} maps={maps} parts={parts} photos={photos} />,
+      render: () => (
+        <MyDayScreen
+          jobs={jobs}
+          maps={maps}
+          parts={parts}
+          photos={photos}
+          photosKept={photosKept}
+        />
+      ),
     },
     ...(vanStock
       ? [
