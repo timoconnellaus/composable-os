@@ -375,7 +375,7 @@ test("a member agrees on Before you go on, then books a class", async ({
     // Agreeing with nothing given says what is missing, field by field, and records nothing.
     await form.getByRole("button", { name: "Agree" }).click();
     await expect(form.getByText("Tick the box to agree")).toBeVisible();
-    await expect(form.getByText("Type your name")).toBeVisible();
+    await expect(form.getByText("Add your first name")).toBeVisible();
     await agree(form, "Fixture Member");
     await expect(region.getByRole("heading", { name: "You are all set" })).toBeVisible();
     await expect(region.getByRole("status")).toContainText(
