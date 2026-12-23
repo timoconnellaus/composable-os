@@ -11,10 +11,10 @@ const SCREENS = [
   /^apps\/screens\//,
   /^design\/(tools|tokens)\//,
   /^design\/[^/]+\.json$/,
-  // What they draw: the shared parts, the blocks and the staff app's own screens.
-  /^packages\/ui\//,
+  // What they draw: the shared parts, the blocks with their words, and the staff app's screens.
+  /^packages\/(ui|client)\//,
   /^blocks\//,
-  /^packs\/[^/]+\/(blocks|src)\//,
+  /^packs\//,
   /^apps\/app\/src\//,
   // What draws them (React, Vite, axe-core, Chromium), and the job itself.
   /^pnpm-(lock|workspace)\.yaml$/,
