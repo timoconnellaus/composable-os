@@ -1,5 +1,5 @@
 // A member's training today: the session to do, their numbers (sessions this week, weeks in a
-// row, sessions in all), what else is on today, the week's sessions to come, their personal
+// row, sessions in all), what else is on today or is done, the week's sessions to come, their personal
 // bests, and the way to their history and progress. Written by hand from the shared phone parts,
 // to match the mock-up the owner agreed ("Gym members' app in two themes"; ADR 1770). It holds
 // no state: today-screen.tsx gives it its data and what each press does.
@@ -26,6 +26,7 @@ export interface TrainingViewItemRow2 {
   id: string;
   title: string;
   detail: string;
+  status: string;
   divider: boolean;
   onPress?: () => void;
 }
@@ -46,6 +47,8 @@ export interface TrainingViewBest {
 
 export interface TrainingViewProps {
   empty?: boolean;
+  /** Whether a session of today's is still to do; the kicker, name and line are that one's. */
+  hasHero: boolean;
   kicker: string;
   line: string;
   sessionName: string;
@@ -63,6 +66,7 @@ export interface TrainingViewProps {
 
 export function TrainingView({
   empty = false,
+  hasHero,
   kicker,
   line,
   sessionName,
@@ -90,13 +94,15 @@ export function TrainingView({
   return (
     <View style={{ flex: 1 }}>
       <Screen title={t("gym.app.titleTraining")}>
-        <Hero
-          image="none"
-          kicker={kicker}
-          title={sessionName}
-          line={line}
-          {...(nativeHeroPress ? { onPress: nativeHeroPress } : {})}
-        />
+        {hasHero ? (
+          <Hero
+            image="none"
+            kicker={kicker}
+            title={sessionName}
+            line={line}
+            {...(nativeHeroPress ? { onPress: nativeHeroPress } : {})}
+          />
+        ) : null}
         {tiles.length ? (
           <NumberTiles>
             {tiles.map((tile) => (
@@ -106,7 +112,11 @@ export function TrainingView({
         ) : null}
         {itemRows.length ? (
           <>
-            <GroupHeading tone="default" label={t("gym.training.alsoToday")} hasCount={false} />
+            <GroupHeading
+              tone="default"
+              label={t(hasHero ? "gym.training.alsoToday" : "gym.programs.plan.today")}
+              hasCount={false}
+            />
             <List>
               {itemRows.map((row, i) => (
                 <ItemRow
@@ -116,7 +126,7 @@ export function TrainingView({
                   hasDetail
                   detail={row.detail}
                   hasStatus={false}
-                  strongStatus
+                  strongStatus={Boolean(row.status)}
                   status={row.status}
                   divider={i > 0}
                   {...(row.onPress ? { onPress: row.onPress } : {})}
@@ -137,7 +147,8 @@ export function TrainingView({
                   hasDetail
                   detail={row.detail}
                   hasStatus={false}
-                  strongStatus={false}
+                  strongStatus={Boolean(row.status)}
+                  status={row.status}
                   divider={row.divider}
                   {...(row.onPress ? { onPress: row.onPress } : {})}
                 />
