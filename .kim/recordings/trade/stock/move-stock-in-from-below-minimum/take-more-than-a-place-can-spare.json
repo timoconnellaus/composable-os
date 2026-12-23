@@ -1,0 +1,49 @@
+{
+  "name": "Take more than a place can spare",
+  "description": "The office takes copper tube from Van 1 instead of the Warehouse and asks for 3, which leaves Van 1 short: it has to tick Move anyway.",
+  "steps": [
+    {
+      "wait": 800
+    },
+    {
+      "click": "css:[data-name='move stock in: Copper tube 15 mm, 3 m, Van 3']",
+      "pause": 2200
+    },
+    {
+      "click": "css:[data-name='take from Van 1']",
+      "pause": 1500
+    },
+    {
+      "click": "css:[data-name='one more']",
+      "pause": 900
+    },
+    {
+      "click": "css:[data-name='one more']",
+      "pause": 2500
+    },
+    {
+      "click": "css:[data-name='ask for transfer button']",
+      "pause": 2000
+    },
+    {
+      "click": "css:[data-name='move anyway']",
+      "pause": 900
+    },
+    {
+      "click": "css:[data-name='ask for transfer button']",
+      "pause": 3000
+    }
+  ],
+  "video": {
+    "seconds": 21.9,
+    "w": 1920,
+    "h": 1080,
+    "recordedAt": "2026-12-23T21:03:12.494Z",
+    "flow": "801751e1cd0b6721b12fc706dac6c51a003cf942935c92dce1b3dc37a343a40a",
+    "files": {
+      "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
+      "mockups/trade/stock/move-stock-in-from-below-minimum.html": "3e0d0cceb6c7ee9c185266e44c2d74f732d381c86c0752d316a2a78dded9aa42"
+    }
+  }
+}
