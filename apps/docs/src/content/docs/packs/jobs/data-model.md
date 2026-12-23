@@ -626,6 +626,56 @@ One person's place on a visit: a shift at the visit's time, on the roster and in
 
 </details>
 
+## Job photo (`jobs.photo`)
+
+A photo taken on a visit, kept on its job: the picture, who took it and when. Added by the pack's tool from the phone; read by the office with the job.
+
+|  |  |
+| --- | --- |
+| Plural | Job photos |
+| Title field | `name` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique) |
+| Indexes | `job, takenAt`; `visit` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name |   | read-only |   |
+| `job` | `relation` | Job |   | to `jobs.job`; read-only |   |
+| `visit` | `relation` | Visit |   | to `jobs.visit`; read-only |   |
+| `picture` | `file` | Picture |   | read-only |   |
+| `takenBy` | `user` | Taken by |   | read-only |   |
+| `takenByName` | `text` | Taken by (name) |   | read-only |   |
+| `takenAt` | `datetime` | Taken |   | read-only |   |
+| `state` | `select` | State |   | one of `kept`, `removed`; default `"kept"`; read-only |   |
+| `requestKey` | `text` | Request key |   | read-only |   |
+
+### Relations
+
+- `job` → `jobs.job`
+- `visit` → `jobs.visit`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "requestKey"
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
 ## Job line (`jobs.line`)
 
 Something quoted, added, used or owed on a job: an estimate line, a variation's line, a material used or labour. Written by the pack's tools while a draft; approved, voided and billed only by its tools and the host.

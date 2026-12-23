@@ -57,6 +57,7 @@ export const VISIT_TYPE = "jobs.visittype";
 export const VISIT = "jobs.visit";
 export const PLACE = "jobs.assignment";
 export const LINE = "jobs.line";
+export const PHOTO = "jobs.photo";
 export const VARIATION = "jobs.variation";
 export const PRICE = "jobs.price";
 export const ORDER = "jobs.order";
@@ -2489,7 +2490,8 @@ export const myVisits = defineTool({
 export const myJob = defineTool({
   description:
     "A job as the crew sees it: its title and description, the site's address and hazards, " +
-    "its visits, the materials recorded on it (not those taken back) and its variations. " +
+    "its visits, the materials recorded on it (not those taken back), its variations and when " +
+    "each photo on it was taken and by whom. " +
     "Quantities, never prices. " +
     "Read-only.",
   input: z.object({ jobId: id }),
@@ -2518,6 +2520,18 @@ export const myJob = defineTool({
         state: z.enum(VARIATION_STATES).nullable(),
       }),
     ),
+    photos: z
+      .array(
+        z.object({
+          id: z.string(),
+          visitId: z.string().nullable(),
+          takenAt: z.string().nullable(),
+          takenByName: z.string().nullable(),
+          mine: z.boolean().describe("The caller took it"),
+        }),
+      )
+      .describe("The newest 50 photos on the job: when and by whom, never the picture"),
+    morePhotos: z.boolean().describe("More photos than the newest 50 shown"),
     moreMaterials: z.boolean().describe("More materials than the newest 50 shown"),
     truncated: z.boolean().describe("More visits, materials or variations than shown (50 each)"),
   }),
@@ -2528,7 +2542,7 @@ export const myJob = defineTool({
     // Under the crew role, the host answers not found for a job the caller is not on.
     const job = await get(ctx, JOB, input.jobId);
     const siteId = text(job.values.site);
-    const [site, visits, materials, variations] = await Promise.all([
+    const [site, visits, materials, variations, photos] = await Promise.all([
       siteId ? get(ctx, SITE, siteId) : Promise.resolve(null),
       ctx.ops.call<Page>("record.list", {
         object: VISIT,
@@ -2553,6 +2567,17 @@ export const myJob = defineTool({
       ctx.ops.call<Page>("record.list", {
         object: VARIATION,
         filter: { field: "job", op: "eq", value: job.id },
+        sort: { field: "createdAt", direction: "desc" },
+        limit: SUMMARY_LIMIT + 1,
+      }),
+      ctx.ops.call<Page>("record.list", {
+        object: PHOTO,
+        filter: {
+          and: [
+            { field: "job", op: "eq", value: job.id },
+            { field: "state", op: "neq", value: "removed" },
+          ],
+        },
         sort: { field: "createdAt", direction: "desc" },
         limit: SUMMARY_LIMIT + 1,
       }),
@@ -2581,6 +2606,17 @@ export const myJob = defineTool({
         title: text(x.values.title),
         state: (text(x.values.state) as (typeof VARIATION_STATES)[number] | null) ?? null,
       })),
+      photos: photos.items
+        .slice(0, SUMMARY_LIMIT)
+        .reverse()
+        .map((p) => ({
+          id: p.id,
+          visitId: idOf(p.values.visit),
+          takenAt: text(p.values.takenAt),
+          takenByName: text(p.values.takenByName),
+          mine: idOf(p.values.takenBy) === caller.userId,
+        })),
+      morePhotos: photos.items.length > SUMMARY_LIMIT,
       moreMaterials: materials.items.length > SUMMARY_LIMIT,
       truncated: [visits, materials, variations].some((p) => p.items.length > SUMMARY_LIMIT),
     };
@@ -2709,6 +2745,84 @@ export const removeMaterial = defineTool({
       values: { state: "void", voidReason: "voided" },
     });
     return { lineId: line.id };
+  },
+});
+
+export const addPhoto = defineTool({
+  description:
+    "Adds a photo to a visit: a picture you have just uploaded (its file id), kept on the " +
+    "visit's job. By someone with a place on the visit, or the office. Pass requestId to make " +
+    "it safe to send again. A person's own act.",
+  input: z.object({
+    visitId: id,
+    fileId: z.string().trim().min(5).max(64).describe("The upload's id, from the upload route"),
+    requestId,
+  }),
+  output: z.object({ photoId: z.string(), existing: z.boolean() }),
+  risk: "write",
+  permission: [CREW, MANAGE],
+  // Only a person attaches what they uploaded (ADR 0834).
+  humanOnly: true,
+  async handler(input, ctx) {
+    const caller = staffOf(ctx);
+    // Under the crew role, the host answers not found for a visit the caller is not on.
+    const visit = await get(ctx, VISIT, input.visitId);
+    const key = input.requestId ? `photo:${visit.id}:${input.requestId}` : null;
+    const found = key ? await byKey(ctx, PHOTO, key) : null;
+    if (found) return { photoId: found.id, existing: true };
+    try {
+      const made = await ctx.ops.call<HostRecord>("record.create", {
+        object: PHOTO,
+        values: {
+          name: "Photo",
+          job: idOf(visit.values.job),
+          visit: visit.id,
+          picture: input.fileId,
+          takenBy: caller.userId,
+          takenByName: caller.name,
+          takenAt: new Date().toISOString(),
+          state: "kept",
+          ...(key ? { requestKey: key } : {}),
+        },
+      });
+      return { photoId: made.id, existing: false };
+    } catch (error) {
+      if (key && isConflict(error)) {
+        const again = await byKey(ctx, PHOTO, key);
+        if (again) return { photoId: again.id, existing: true };
+      }
+      throw error;
+    }
+  },
+});
+
+export const removePhoto = defineTool({
+  description:
+    "Takes a photo you added off a visit: its picture is deleted and the photo no longer " +
+    "shows on the job. Refused for a photo someone else took (the office removes those). A " +
+    "person's own act.",
+  input: z.object({ photoId: id }),
+  output: z.object({ photoId: z.string() }),
+  risk: "write",
+  permission: [CREW, MANAGE],
+  humanOnly: true,
+  async handler(input, ctx) {
+    const caller = staffOf(ctx);
+    const photo = await get(ctx, PHOTO, input.photoId);
+    // As adding one is: under the crew role, not found for a visit the caller is not on.
+    await get(ctx, VISIT, idOf(photo.values.visit) ?? "");
+    if (idOf(photo.values.takenBy) !== caller.userId) {
+      throw new OpsCallError("forbidden", "Someone else took this photo");
+    }
+    // Sent again after it went: nothing changes.
+    if (text(photo.values.state) === "removed") return { photoId: photo.id };
+    // Emptying the file field deletes the picture in the same write (ADR 0834).
+    await ctx.ops.call<HostRecord>("record.update", {
+      object: PHOTO,
+      id: photo.id,
+      values: { picture: null, state: "removed" },
+    });
+    return { photoId: photo.id };
   },
 });
 

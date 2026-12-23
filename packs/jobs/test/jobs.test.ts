@@ -755,6 +755,84 @@ describe("the crew's day", () => {
   });
 });
 
+describe("photos on a visit", () => {
+  const PHOTO = "jobs.photo";
+  const rows = () => ({
+    ...base(),
+    [VISIT]: [{ id: "vis_1", job: "job_1", state: "on_site" }],
+    [PLACE]: [{ id: "pl_1", visit: "vis_1", staff: "usr_crew", state: "booked" }],
+  });
+
+  it("addPhoto puts the caller's upload on the visit's job, once however often it is sent", async () => {
+    const { host } = hostWith(rows());
+    const fileId = host.upload({ by: "usr_crew" });
+    const input = { visitId: "vis_1", fileId, requestId: "req-photo-0001" };
+    const out = await host.runTool<{ photoId: string; existing: boolean }>("addPhoto", input, {
+      caller: CREW,
+    });
+    expect(out.existing).toBe(false);
+    expect(rowOf(host, PHOTO, out.photoId)).toMatchObject({
+      job: "job_1",
+      visit: "vis_1",
+      picture: fileId,
+      takenBy: "usr_crew",
+      takenByName: "Ari Crew",
+      state: "kept",
+    });
+    expect(host.files.get(fileId)?.attached).toMatchObject({ object: PHOTO, id: out.photoId });
+    expect(await host.runTool("addPhoto", input, { caller: CREW })).toEqual({
+      photoId: out.photoId,
+      existing: true,
+    });
+    const job = await host.runTool<{
+      photos: { id: string; visitId: string; mine: boolean; takenByName: string | null }[];
+      morePhotos: boolean;
+    }>("myJob", { jobId: "job_1" }, { caller: CREW });
+    expect(job.photos).toMatchObject([
+      { id: out.photoId, visitId: "vis_1", mine: true, takenByName: "Ari Crew" },
+    ]);
+    // When and by whom, never the picture.
+    expect(JSON.stringify(job.photos)).not.toContain(fileId);
+    expect(job.morePhotos).toBe(false);
+  });
+
+  it("addPhoto refuses a picture someone else uploaded", async () => {
+    const { host } = hostWith(rows());
+    const theirs = host.upload({ by: "usr_other" });
+    await expect(
+      host.runTool("addPhoto", { visitId: "vis_1", fileId: theirs }, { caller: CREW }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+  });
+
+  it("removePhoto takes back the caller's own photo and its picture, and no one else's", async () => {
+    const { host } = hostWith(rows());
+    const mine = await host.runTool<{ photoId: string }>(
+      "addPhoto",
+      { visitId: "vis_1", fileId: host.upload({ by: "usr_crew" }) },
+      { caller: CREW },
+    );
+    const office = { kind: "staff" as const, userId: "usr_office", name: "Office" };
+    const theirs = await host.runTool<{ photoId: string }>(
+      "addPhoto",
+      { visitId: "vis_1", fileId: host.upload({ by: "usr_office" }) },
+      { caller: office },
+    );
+    await host.runTool("removePhoto", { photoId: mine.photoId }, { caller: CREW });
+    expect(rowOf(host, PHOTO, mine.photoId)).toMatchObject({ state: "removed", picture: null });
+    // Sent again, nothing changes.
+    await host.runTool("removePhoto", { photoId: mine.photoId }, { caller: CREW });
+    await expect(
+      host.runTool("removePhoto", { photoId: theirs.photoId }, { caller: CREW }),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    const job = await host.runTool<{ photos: { id: string; mine: boolean }[] }>(
+      "myJob",
+      { jobId: "job_1" },
+      { caller: CREW },
+    );
+    expect(job.photos).toMatchObject([{ id: theirs.photoId, mine: false }]);
+  });
+});
+
 describe("lines", () => {
   it("addMaterial records what and how many, recorded by the caller; the same request once", async () => {
     const { host } = hostWith(base());

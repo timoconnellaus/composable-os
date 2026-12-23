@@ -28,6 +28,7 @@ import {
   openDirections,
 } from "./directions.ts";
 import { type PartsOnAVisit, PartsRow, PartsUsedScreen } from "./parts.tsx";
+import { type PhotosOnAVisit, PhotosRow, PhotosScreen } from "./photos.tsx";
 import { reach } from "./reach.ts";
 
 type Hooks = Pick<
@@ -77,6 +78,7 @@ export function VisitScreen({
   zone,
   maps,
   parts,
+  photos,
   onBack,
   onChanged,
 }: {
@@ -89,6 +91,8 @@ export function VisitScreen({
   maps?: MapsChoice | undefined;
   /** Given, the visit shows the parts used on its job, and adds one when the app has a picker. */
   parts?: PartsOnAVisit | undefined;
+  /** Given, the visit shows its photos, and adds one when the app has a camera. */
+  photos?: PhotosOnAVisit | undefined;
   onBack: () => void;
   /** After a mark is saved: the day reads its visits again. */
   onChanged: () => unknown;
@@ -106,6 +110,9 @@ export function VisitScreen({
   const [written, setWritten] = useState("");
   const [asking, setAsking] = useState(false);
   const [onParts, setOnParts] = useState(false);
+  const [onPhotos, setOnPhotos] = useState(false);
+  // Pictures on their way to this visit, kept while the visit is open.
+  const photosKept = useRef<unknown>(null);
 
   const act = async (run: () => Promise<unknown>, refuse = setRefusal) => {
     if (running.current) return false;
@@ -197,6 +204,21 @@ export function VisitScreen({
       </View>
     );
   }
+  if (onPhotos && photos && visit.job) {
+    return (
+      <View style={styles.screen}>
+        <PhotosScreen
+          photos={photos}
+          jobId={visit.job.id}
+          visitId={visit.id}
+          about={visit.job.title ?? visit.title ?? undefined}
+          zone={zone}
+          kept={photosKept}
+          onBack={() => setOnPhotos(false)}
+        />
+      </View>
+    );
+  }
   return (
     <View style={styles.screen}>
       <BackHeader
@@ -245,6 +267,14 @@ export function VisitScreen({
       {visit.crewNotes ? <Note title="Notes" words={visit.crewNotes} /> : null}
       {parts && visit.job ? (
         <PartsRow parts={parts} jobId={visit.job.id} onPress={() => setOnParts(true)} />
+      ) : null}
+      {photos && visit.job ? (
+        <PhotosRow
+          photos={photos}
+          jobId={visit.job.id}
+          visitId={visit.id}
+          onPress={() => setOnPhotos(true)}
+        />
       ) : null}
       {visit.state === "done" && visit.job?.workDone ? (
         <Note title="What was done" words={visit.job.workDone} />

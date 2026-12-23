@@ -3469,7 +3469,9 @@ travel only on the role's calls and the runs they start. A role a part of which 
 (`packages/core/src/operations/person-basics.ts`): anyone by name or email, and one person's name,
 email, primary phone, what they hold (the allowance holders, never a price) and bookings (the allowance
 spenders), their notes only for the People the holder looks after (stage 79 step 12, ADR 0436 as
-amended); nothing else of a Person.
+amended); nothing else of a Person. A role a part of which declares `uploads: true` (Jobs' crew) also
+reaches `file.checkUpload` and `file.upload`, for a waiting file of its holder's own that only a
+tool of its pack attaches to a record; it is served no file (ADR 0834, amended 2026-12-23).
 A role's `writes` ([ADR 1001](adr/1001-a-pack-role-that-makes-or-changes-records-itself.md)) names,
 by object of its pack, the records it makes or changes itself through the host's record operations:
 `where` values every such record holds, `create`, and `change` (`any` record holding `where`, those
