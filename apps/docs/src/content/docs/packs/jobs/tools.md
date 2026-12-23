@@ -69,6 +69,77 @@ Takes an enquiry: a new job at the first stage of its pipeline (Trades unless an
 | `open.object` | `"jobs.job"` | yes |   |   |
 | `open.id` | string | yes |   |   |
 
+### importJob
+
+Brings in one open job from another system, named by the key that system gives it (stage 132). A new key makes the job at the first stage of the Trades pipeline, as enquire does, for a customer or an ordering business already on file, with its site, type of work, way to price and the ordering business's order number. A key seen before changes the job only while it is still as the import left it: a job with a visit, or one that has moved on a stage, is the office's and is left (`left`); a job someone edited is a `conflict` with the fields, and nothing is written. dryRun says what would happen and writes nothing. It sends nothing to anyone.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:manage` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `key` | string | yes | pattern `^[A-Za-z0-9._:-]{1,200}$` | The job's key in the other system |
+| `title` | string | yes | min length 1, max length 200 |   |
+| `customerId` | string |   | min length 1, max length 64 | The Person the work is for |
+| `organisationId` | string |   | min length 1, max length 64 | The business that ordered it |
+| `siteId` | string |   | min length 1, max length 64 |   |
+| `workTypeId` | string |   | min length 1, max length 64 | The type of work (a visit type) |
+| `pricing` | `"callout"`, `"fixed"`, `"quote"` |   |   |   |
+| `urgent` | boolean |   |   |   |
+| `description` | string |   | max length 5000 |   |
+| `orderNumber` | string |   | max length 100 | The ordering business's work order number; needs organisationId |
+| `dryRun` | boolean |   |   |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string or null | yes |   |   |
+| `outcome` | `"created"`, `"updated"`, `"unchanged"`, `"left"`, `"conflict"` | yes |   |   |
+| `fields` | array of string | yes |   | What changed, or what someone edited |
+| `reason` | `"has_visit"`, `"moved_on"`, `"edited"`, `"not_imported"` or null | yes |   |   |
+
+### importVisit
+
+Brings in one visit another system had already booked for a later time, named by the key that system gives it (stage 132): booked as bookVisit books, with the people named or a crew, and refused the same way (someone in two places, a crew with nobody working that day). A key seen before is never booked twice and never changed: `unchanged` when the visit is still at that time, `left` when it has since been moved, cancelled or done here, or the other system's time is now another. dryRun says what would happen, with who of the crew does not work that day, and writes nothing. It sends nothing to anyone. An assistant's booking waits for a person.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:schedule` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `key` | string | yes | pattern `^[A-Za-z0-9._:-]{1,200}$` | The visit's key in the other system |
+| `jobId` | string | yes | min length 1, max length 64 |   |
+| `visitTypeId` | string | yes | min length 1, max length 64 |   |
+| `starts` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` |   |
+| `ends` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z\|([+-](?:[01]\d\|2[0-3]):[0-5]\d)))$` |   |
+| `arrivalWindow` | string |   | max length 100 |   |
+| `crewNotes` | string |   | max length 2000 |   |
+| `crew` | array of object |   | at most 10, default `[]` |   |
+| `crew[].staffId` | string | yes | min length 1, max length 64 |   |
+| `crew[].lead` | boolean |   |   |   |
+| `crewTeamId` | string |   | min length 1, max length 64 | A crew: the people usually on it go on the visit |
+| `dryRun` | boolean |   |   |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `visitId` | string or null | yes |   |   |
+| `outcome` | `"created"`, `"unchanged"`, `"left"` | yes |   |   |
+| `notWorking` | array of string | yes |   | The crew's people who do not work that day |
+
 ### jobSummary
 
 One job for the office: its stage, customer, site, billing basis, the facts the host keeps (accepted, signed off, invoiced), its visits with their crew, its variations and how many lines it has of each kind and state. No prices: what is owed is unbilled's, for those who see prices. Read-only.

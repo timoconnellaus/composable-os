@@ -214,7 +214,8 @@ tools `enquire`, `jobSummary`, `recordAcceptance`, `bookVisit`, `bookDays`, `vis
 `cancelVisit`, `assignCrew`, `removeCrew`, `myVisits`, `myJob`, `markOnTheWay`, `markOnSite`,
 `markDone`, `markMissed`, `addMaterial`, `addLine`, `editLine`, `approveLine`, `voidLine`,
 `proposeVariation`, `approveVariation`, `declineVariation`, `withdrawVariation`, `writeWorkDone`,
-`startApproval`, `startSignOff`, `unbilled` and `exportUnbilled`; time on a job (ADR 1384): a job
+`startApproval`, `startSignOff`, `unbilled` and `exportUnbilled`; `importJob` and `importVisit`,
+which bring in a job and a visit already booked from another system by its key (stage 132); time on a job (ADR 1384): a job
 and a crew place declare stage 58's `workedOn`, `clockIn` and `clockOut` start and finish the
 caller's own time on a visit or a job, `jobTime` reads a job's time, and `draftLabour` turns its
 approved time into a draft labour line for each person at their rate, each entry on one line; the `variation` and `signoff`

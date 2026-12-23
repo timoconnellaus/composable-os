@@ -7847,6 +7847,12 @@
         "label": "Request key",
         "readOnly": true,
         "type": "text"
+      },
+      "importWritten": {
+        "description": "Set by importJob: what an import last wrote on a job it brought in from another system, so its next run changes the job only while it is still as it left it.",
+        "label": "Import record",
+        "readOnly": true,
+        "type": "longText"
       }
     },
     "icon": "hard-hat",
