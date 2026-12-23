@@ -1001,9 +1001,17 @@ export async function runFollowUpsDue(
   const settings = await loadFollowUpSettings(db);
   for (const row of due) {
     if (row.kind === "task") {
+      const about = subjectOf(row);
+      const over = about ? await recordOver(orgReader(db), about) : null;
+      if (over) {
+        const said = { status: "not_sent", reason: "missing_detail", detail: over } as const;
+        await settle(db, row.id, "due", said, now);
+        out.notSent += 1;
+        continue;
+      }
       const values = await textDetailValues(db, row.person_id, null);
       // A task is for staff: a blank with nothing in it stays as written, and the task is made.
-      const { words } = await fillSubjectBlanks(db, row.person_id, row.words, subjectOf(row));
+      const { words } = await fillSubjectBlanks(db, row.person_id, row.words, about);
       const title = fillText(words, values).text || row.words;
       const taskId = await makeTask(deps.db, {
         title,

@@ -494,7 +494,7 @@ describe("a follow-up sent for a record (stage 104 step 18)", () => {
     expect(await bodies(amy.id)).toEqual([]);
   });
 
-  it("sends nothing about a record that is over or deleted, though its words hold no blank", async () => {
+  it("sends nothing about a record that is over or deleted, and makes no task, though the words hold no blank", async () => {
     const amy = await person();
     const off = await visit(amy.id);
     await invoke(
@@ -512,6 +512,9 @@ describe("a follow-up sent for a record (stage 104 step 18)", () => {
       expect(
         await reached(amy.id, { kind: "text", words: "See you soon." }, about(id)),
       ).toMatchObject({ status: "not_sent", reason: "missing_detail", detail });
+      expect(
+        await reached(amy.id, { kind: "task", words: "Ring {first name}" }, about(id)),
+      ).toMatchObject({ status: "not_sent", reason: "missing_detail", detail, task_id: null });
     }
     expect(handed).toHaveLength(0);
     const open = await visit(amy.id);

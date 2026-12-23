@@ -108,6 +108,11 @@ export const DUE_BATCH = 100;
 /** A customer has one service noted in this many days, so each gets its own reminder: a board has
  * one card for them, and the next service's reminder takes the place of one not sent yet. */
 const NEXT_SERVICE_DAYS = 7;
+/** Each morning's run starts minutes from the last one's: a week is a week all the same. */
+const RUN_SLACK_MS = 3_600_000;
+/** A customer with more services due than the window has weeks is still in the middle of them
+ * while the last was noted in this many days: the rest are noted however long that takes. */
+const STILL_NOTING_DAYS = 28;
 
 /** `iso` moved by whole months, on the last day of a month too short for its day. */
 export function addMonths(iso: string, months: number): string {
@@ -141,7 +146,9 @@ const NOT_KNOWN = (job: string) =>
     WHERE kv.job = ${job}.id AND kv.state NOT IN ('missed', 'cancelled')))`;
 
 /**
- * Paid jobs of the type `?1` closed from `?2` to `?3`, for a customer still on file (not in the
+ * Paid jobs of the type `?1` closed from `?2` to `?3`, or earlier while their customer's services
+ * are being noted one a week (one noted since `?5` that came due no later than the job, whose work
+ * comes round after `?6` months), for a customer still on file (not in the
  * Trash) with nothing of that type in hand or since, no service made for the job already, and none
  * made for the customer since `?4`. A booking on the website since, that nothing says the type of,
  * may be this work asked for: it holds the reminder back until the office books its visit. A job
@@ -152,7 +159,11 @@ SELECT j.id AS id, j.customer AS customer, j.closed_at AS closed_at
 FROM rec_x_jobs_job j
 JOIN rec_person p ON p.id = j.customer
 WHERE ${IS_TYPE("j", "?1")} AND j.status = 'won'
-  AND j.closed_at >= ?2 AND j.closed_at < ?3
+  AND j.closed_at < ?3
+  AND (j.closed_at >= ?2 OR EXISTS (
+    SELECT 1 FROM rec_x_jobs_service q
+    WHERE q.customer = j.customer AND q.created_at > ?5
+      AND q.due_on <= CAST(j.closed_at + make_interval(0, CAST(?6 AS integer)) AS date)))
   AND NOT EXISTS (
     SELECT 1 FROM rec_x_jobs_service s
     WHERE s.job = j.id OR (s.customer = j.customer AND s.created_at > ?4))
@@ -212,8 +223,9 @@ export const servicesDue = defineAutomation({
   label: "Note the work that is due again",
   description:
     "Every morning, for each type of work with months set in Due again after, notes the " +
-    "customers whose last one was paid that long ago and who have none booked since. A board " +
-    "can move them and send their reminder.",
+    "customers whose last one was paid that long ago and who have none booked since. A customer " +
+    "with several has one noted a week, the longest due first, and one with a booking on the " +
+    "website that nobody has read yet waits. A board can move them and send their reminder.",
   trigger: { type: "schedule", cron: "0 8 * * *" },
   steps: [
     {
@@ -241,13 +253,13 @@ export const servicesDue = defineAutomation({
       });
       const now = new Date();
       const from = new Date(now.getTime() - DUE_WINDOW_DAYS * 86_400_000).toISOString();
-      const lately = new Date(now.getTime() - NEXT_SERVICE_DAYS * 86_400_000).toISOString();
-      const noted = new Set<string>();
-      let due = 0;
-      let skipped = 0;
+      const lately = new Date(
+        now.getTime() - NEXT_SERVICE_DAYS * 86_400_000 + RUN_SLACK_MS,
+      ).toISOString();
+      const noting = new Date(now.getTime() - STILL_NOTING_DAYS * 86_400_000).toISOString();
+      const found: { job: string; customer: string; type: HostRecord; dueOn: string }[] = [];
       for (const type of types.items) {
         const months = num(type.values.dueAgainMonths) ?? 0;
-        const name = text(type.values.name) ?? type.title;
         const { rows } = await ctx.ops.call<{
           rows: { id: string; customer: string; closed_at: string }[];
         }>("query.sql", {
@@ -257,32 +269,43 @@ export const servicesDue = defineAutomation({
             addMonths(from, -months),
             addMonths(now.toISOString(), -months),
             lately,
+            noting,
+            String(months),
           ],
           maxRows: DUE_BATCH,
         });
         for (const job of rows) {
-          // Two of one customer's jobs in this run: the later one waits its week.
-          if (noted.has(job.customer)) continue;
-          try {
-            await ctx.ops.call("record.create", {
-              object: SERVICE,
-              values: {
-                title: `${name} due`,
-                customer: job.customer,
-                workType: type.id,
-                job: job.id,
-                dueOn: addMonths(new Date(job.closed_at).toISOString(), months).slice(0, 10),
-              },
-            });
-            noted.add(job.customer);
-            due += 1;
-          } catch (error) {
-            // One for a job: another run made it. One the host will not take (its customer put in
-            // the Trash this moment) is left out: one customer never costs the others theirs.
-            // Counted, so a run that leaves people out says so.
-            if (!isConflict(error) && !isRefused(error)) throw error;
-            if (!isConflict(error)) skipped += 1;
-          }
+          const dueOn = addMonths(new Date(job.closed_at).toISOString(), months).slice(0, 10);
+          found.push({ job: job.id, customer: job.customer, type, dueOn });
+        }
+      }
+      // The longest due first, whatever the type of work.
+      found.sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.job.localeCompare(b.job));
+      const noted = new Set<string>();
+      let due = 0;
+      let skipped = 0;
+      for (const { job, customer, type, dueOn } of found) {
+        // Two of one customer's jobs in this run: the later one waits its week.
+        if (noted.has(customer)) continue;
+        try {
+          await ctx.ops.call("record.create", {
+            object: SERVICE,
+            values: {
+              title: `${text(type.values.name) ?? type.title} due`,
+              customer,
+              workType: type.id,
+              job,
+              dueOn,
+            },
+          });
+          noted.add(customer);
+          due += 1;
+        } catch (error) {
+          // One for a job: another run made it. One the host will not take (its customer put in
+          // the Trash this moment) is left out: one customer never costs the others theirs.
+          // Counted, so a run that leaves people out says so.
+          if (!isConflict(error) && !isRefused(error)) throw error;
+          if (!isConflict(error)) skipped += 1;
         }
       }
       return { due, booked, skipped };

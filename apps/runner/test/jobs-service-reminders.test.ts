@@ -493,6 +493,40 @@ describe("work a customer needs again (stage 104 step 18)", () => {
     expect((await cardOf(both))?.values.status).toBe("won");
   }, 120_000);
 
+  it("a customer with more services due than the window has weeks has every one noted, longest due first", async () => {
+    const landlord = await customer("Landlord", "yes");
+    // Hot water is first in the types' own order; the gutters have been due for longer.
+    const jobs: string[] = [];
+    for (const [type, months, days] of [
+      [gutters, 6, 20],
+      [hotWater, 12, 12],
+      [hotWater, 12, 10],
+      [gutters, 6, 1],
+    ] as const) {
+      jobs.push((await job(landlord, type, ago(months, days))).jobId);
+    }
+    const order: unknown[] = [];
+    for (const due of jobs) {
+      await daily();
+      const made = await list("jobs.service", "customer", landlord);
+      order.push(made.find((s) => !order.includes(s.values.job))?.values.job);
+      expect(order.at(-1)).toBe(due);
+      // Nine days on: what is left has been due nine days longer, past the window in the end.
+      await rawSql.run(
+        "UPDATE x_jobs_job SET closed_at = closed_at - interval '9 days' WHERE customer = ?",
+        landlord,
+      );
+      await rawSql.run(
+        "UPDATE x_jobs_service SET created_at = created_at - interval '9 days', due_on = due_on - 9 WHERE customer = ?",
+        landlord,
+      );
+    }
+    // Work due before any of them, and long ago, is never called back.
+    await job(landlord, hotWater, ago(20));
+    await daily();
+    expect(await list("jobs.service", "customer", landlord)).toHaveLength(4);
+  }, 120_000);
+
   it("a service marked not needed sends no reminder", async () => {
     const trashed = await customer("Trashed", "yes");
     const marked = await customer("Marked", "yes");

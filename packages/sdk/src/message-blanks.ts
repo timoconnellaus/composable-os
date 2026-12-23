@@ -52,7 +52,8 @@ export interface MessageBlanksObjectSpec {
   /**
    * The states of the object in which nothing more is sent about a record by itself: a service the
    * office marked as not needed. A follow-up lined up for the record is not sent once it is in one
-   * of them, or in the Trash, whether or not its words hold a blank. A person may still write.
+   * of them, or in the Trash, whether or not its words hold a blank, and no follow-up task about it is
+   * made. A person may still write.
    */
   over?: readonly string[];
   blanks: Record<string, MessageBlankSpec>;

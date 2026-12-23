@@ -541,11 +541,13 @@ What follows was written before the order changed and still holds.
   months does not text years of customers at once. A visit booked for that type marks the service
   booked, and so does a later paid job of it. A service put in the Trash comes back as **Not
   needed**, so the next morning's check does not make it again, and a service marked Not needed
-  sends no reminder. Limits: a visit cancelled after the
+  sends no reminder and makes no follow-up task. Limits: a visit cancelled after the
   service was booked does not make it due again; a job with no site counts as at any of the
   customer's; the due day is counted in UTC; a job notes one service, though it had visits of two
-  types; work held back for more than 31 days (a website booking left unread, or more services than
-  weeks) is not noted.
+  types; work held back for more than 31 days by a website booking left unread is not noted. A
+  customer with more services due than the 31 days have weeks has every one noted, the longest due
+  first, however long that takes. A card about a service marked Not needed stays on Service due
+  until staff move it or another service comes due.
 - **One card for a customer, a reminder for each service** (changed 2026-12-24): a second service
   coming due while the card is already on Service due starts that step again for the new service,
   and its reminder goes. What was still lined up for the first stops, so a customer has one service
