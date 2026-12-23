@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | native |
 | Pack | [programs](/packs/programs/screens/) |
 | Add it | `cos add programs-native-today` |
-| Files | `today-screen.tsx`, `LICENSE` |
+| Files | `today-screen.tsx`, `training-view.tsx`, `LICENSE` |
 | Depends on | [native-base](/reference/blocks/native-base/) |
 | Packages | `@composable-os/pack-programs` |
 

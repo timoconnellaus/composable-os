@@ -100,6 +100,9 @@ export const Image = (props: Props) => {
   const source = props.source as { uri?: string } | undefined;
   return createElement("rn-image", { "data-uri": source?.uri ?? "" });
 };
+/** A picture with things drawn over it. */
+export const ImageBackground = (props: Props) => <Host name="view" props={props} />;
+
 /** Each text field last drawn, by its label as a screen reader says it: typing into it. */
 export const inputs = new Map<string, (text: string) => void>();
 /** The labels of the text fields the caret was put in, in order. */

@@ -3,7 +3,7 @@
   "pack": "signage",
   "skin": "web",
   "operations": ["screen.current", "screen.select", "screen.pairStart", "screen.pairPoll"],
-  "files": ["screen-page.tsx", "LICENSE"],
+  "files": ["screen-page.tsx", "beep.ts", "LICENSE"],
   "dependsOn": ["ui-wall", "signage-views"],
   "packages": {
     "@composable-os/pack-signage": "*"

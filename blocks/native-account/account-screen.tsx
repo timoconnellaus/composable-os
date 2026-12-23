@@ -9,7 +9,9 @@
 // browser (`websiteUrl`). No block here calls a billing operation.
 //
 // Which sections this customer has, in what order, and whether Payment method shows is the host's
-// answer (me.portal, ADR 0710). `cos add native-account` copies the packs' section blocks and
+// answer (me.portal, ADR 0710). The app's own rows (`rows`: a gym's check-in code) come after them,
+// and Sign out is the last. In the phone app's shell (native-app), what a row opens takes the
+// whole phone, and Android's back comes back to the list. `cos add native-account` copies the packs' section blocks and
 // writes `../account-sections.gen.ts`, which names them; the tab passes them through
 // `usePackSections(ACCOUNT_SECTIONS, react, api)`, so it names no pack. A pack's screen is given
 // `onManage`, which opens the website account page. "Needs your attention" sits at the top
@@ -39,10 +41,13 @@ import { YourFamily } from "../native-account-family/family.tsx";
 import { YourOrders } from "../native-account-orders/orders.tsx";
 import { PaymentMethod } from "../native-account-payment/payment.tsx";
 import { Button } from "../native-base/button.tsx";
+import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { theme } from "../native-base/theme.ts";
+import { useBack } from "../native-base/use-back.ts";
+import { useWholeScreen } from "../native-base/whole-screen.ts";
 import { MyAgreementsScreen } from "../native-my-agreements/my-agreements-screen.tsx";
 
 /** What the shell gives a pack's screen: "Manage on the website" opens the website account page. */
@@ -53,6 +58,13 @@ export interface ShellProps {
 /** A pack's section: its key, label and order, and the screen it opens (the pack's block). */
 export interface PackSection extends AccountSection {
   render: (shell: ShellProps) => ReactNode;
+}
+
+/** A row of the app's own, after the sections. Its screen draws its own way back. */
+export interface AccountRow {
+  key: string;
+  label: string;
+  render: (screen: { onBack: () => void }) => ReactNode;
 }
 
 /** A section `account-sections.gen.ts` lists: a pack's native block's component and its hooks. */
@@ -104,9 +116,11 @@ type Hooks = Pick<
 >;
 
 export function AccountScreen({
+  title = "My account",
   account,
   agreements,
   sections = [],
+  rows = [],
   websiteUrl,
   signIn,
   endSession,
@@ -116,10 +130,14 @@ export function AccountScreen({
   openUrl = (url) => void Linking.openURL(url),
   onDownload,
 }: {
+  /** The screen's title, which its sections' way back names. */
+  title?: string;
   account: Hooks;
   agreements: Pick<AgreementsHooks, "useDue" | "useMine" | "useAcceptance" | "useAccept">;
   /** The packs' sections the app has (`usePackSections`); the host says which of them show. */
   sections?: readonly PackSection[];
+  /** The app's own rows, after the sections. */
+  rows?: readonly AccountRow[];
   /** The business's website account page, where money is managed. */
   websiteUrl: string;
   /** The app's session sign-in by code, for signing in again in place when the host asks. */
@@ -129,8 +147,8 @@ export function AccountScreen({
    * calls it as soon as the host has deleted the account.
    */
   endSession: () => Promise<unknown>;
-  /** Signs this device out and goes back to sign-in. */
-  onSignOut: () => void;
+  /** Signs this device out and goes back to sign-in. One that fails is said, to try again. */
+  onSignOut: () => void | Promise<unknown>;
   /** The account is deleted and this device's tokens forgotten: back to sign-in. */
   onDeleted: () => void;
   /** Opens a form the customer was asked to fill in, by its personal link's id. */
@@ -143,8 +161,32 @@ export function AccountScreen({
   const me = account.useMe();
   const portal = account.usePortal();
   const [open, setOpen] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+  const [stillIn, setStillIn] = useState(false);
+  const toList = () => setOpen(null);
+  useBack(open === null ? null : toList);
+  useWholeScreen(open !== null);
   const packs = new Map(sections.map((s) => [s.key, s]));
   const manage = () => openUrl(websiteUrl);
+
+  // Signed out, this screen is gone; it is still here only when signing out failed.
+  async function leave() {
+    if (signingOut) return;
+    setSigningOut(true);
+    setStillIn(false);
+    try {
+      await onSignOut();
+    } catch {
+      setStillIn(true);
+    } finally {
+      setSigningOut(false);
+    }
+  }
+  const notSignedOut = stillIn ? (
+    <Text style={styles.problem} accessibilityRole="alert">
+      We could not sign you out. Try again.
+    </Text>
+  ) : null;
 
   // Each base section's content; the shell gives it a screen. Agreements is a screen of its own.
   const base: Record<string, () => ReactNode> = {
@@ -153,7 +195,12 @@ export function AccountScreen({
     payment: () => <PaymentMethod onManage={manage} />,
     details: () => <YourDetails account={account} signIn={signIn} />,
     contact: () => <ContactPreferences account={account} />,
-    devices: () => <SignInAndDevices account={account} onSignOut={onSignOut} />,
+    devices: () => (
+      <>
+        <SignInAndDevices account={account} onSignOut={() => void leave()} />
+        {notSignedOut}
+      </>
+    ),
     delete: () => (
       <DeleteAccount
         account={account}
@@ -167,6 +214,8 @@ export function AccountScreen({
   // that this copy has no part for is left out, never shown empty.
   const shown = portalSections(portal.data, sections, [...Object.keys(base), "agreements"]);
 
+  const row = rows.find((r) => `row:${r.key}` === open);
+  if (row) return row.render({ onBack: toList });
   const section = shown.find((s) => s.key === open);
   if (section) {
     const content = base[section.key];
@@ -174,7 +223,7 @@ export function AccountScreen({
       <View style={styles.fill}>
         <SafeAreaView>
           <View style={styles.back}>
-            <Button quiet label="Back to My account" onPress={() => setOpen(null)} />
+            <Button quiet label={`Back to ${title}`} onPress={toList} />
           </View>
         </SafeAreaView>
         {content ? (
@@ -189,7 +238,7 @@ export function AccountScreen({
   }
 
   return (
-    <Screen title="My account">
+    <Screen title={title}>
       {me.data ? <Text style={styles.muted}>{me.data.displayName}</Text> : null}
       <NeedsAttention
         account={account}
@@ -200,9 +249,26 @@ export function AccountScreen({
       />
       <List>
         {shown.map((s) => (
-          <Row key={s.key} title={s.label} onPress={() => setOpen(s.key)} />
+          <ItemRow
+            key={s.key}
+            title={s.label}
+            hasDetail={false}
+            hasStatus={false}
+            onPress={() => setOpen(s.key)}
+          />
         ))}
+        {rows.map((r) => (
+          <ItemRow
+            key={`row:${r.key}`}
+            title={r.label}
+            hasDetail={false}
+            hasStatus={false}
+            onPress={() => setOpen(`row:${r.key}`)}
+          />
+        ))}
+        <Row key="sign-out" title="Sign out" onPress={() => void leave()} />
       </List>
+      {notSignedOut}
     </Screen>
   );
 }
@@ -210,5 +276,10 @@ export function AccountScreen({
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: theme.color.background },
   back: { paddingHorizontal: theme.space.md, paddingTop: theme.space.sm },
+  problem: {
+    fontSize: theme.font.body,
+    color: theme.color.dangerText,
+    fontFamily: theme.font.family,
+  },
   muted: { fontSize: theme.font.body, color: theme.color.muted, fontFamily: theme.font.family },
 });

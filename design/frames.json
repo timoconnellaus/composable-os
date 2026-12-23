@@ -1,11 +1,6 @@
 {
   "$comment": "The frames check (design/tools/frames.mjs, stage 96): each code screen's view and fixture, and each frame drawn by it, in a state of its fixture and a theme. Sorted by screen, then frame.",
   "screens": {
-    "bookings-check-in-pin": {
-      "file": "design/apps/gym.figcraft",
-      "view": "packs/bookings/blocks/bookings-native-check-in/pin-view.tsx#CheckInPinView",
-      "fixture": "apps/screens/previews/frames/bookings-check-in-pin.ts"
-    },
     "bookings-class-list": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/bookings/blocks/bookings-class-list/class-list-view.tsx#ClassListView",
@@ -15,11 +10,6 @@
       "file": "design/apps/gym.figcraft",
       "view": "packs/bookings/blocks/bookings-timetable/my-bookings-view.tsx#MyBookingsView",
       "fixture": "apps/screens/previews/frames/bookings-my-bookings.ts"
-    },
-    "bookings-my-code": {
-      "file": "design/apps/gym.figcraft",
-      "view": "packs/bookings/blocks/bookings-native-check-in/my-code-view.tsx#MyCodeView",
-      "fixture": "apps/screens/previews/frames/bookings-my-code.ts"
     },
     "bookings-staff-timetable": {
       "file": "design/apps/gym.figcraft",
@@ -617,16 +607,6 @@
   },
   "frames": [
     {
-      "id": "82875",
-      "screen": "bookings-check-in-pin",
-      "state": "main"
-    },
-    {
-      "id": "82876",
-      "screen": "bookings-check-in-pin",
-      "state": "turnedOff"
-    },
-    {
       "id": "16631",
       "screen": "bookings-class-list",
       "state": "checkIn"
@@ -670,26 +650,6 @@
       "id": "28332",
       "screen": "bookings-my-bookings",
       "state": "mainPhone"
-    },
-    {
-      "id": "82871",
-      "screen": "bookings-my-code",
-      "state": "main"
-    },
-    {
-      "id": "82873",
-      "screen": "bookings-my-code",
-      "state": "noSignal"
-    },
-    {
-      "id": "82877",
-      "screen": "bookings-my-code",
-      "state": "main"
-    },
-    {
-      "id": "82878",
-      "screen": "bookings-my-code",
-      "state": "main"
     },
     {
       "id": "10150",

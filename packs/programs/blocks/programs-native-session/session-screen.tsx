@@ -50,6 +50,7 @@ import {
 import { t } from "@composable-os/pack-programs/messages";
 import { type ReactNode, useEffect, useState } from "react";
 import { AppState, Linking } from "react-native";
+import { BackHeader } from "../native-base/back-header.tsx";
 import { restShare } from "../native-base/rest-bar.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Stepper } from "../native-base/stepper.tsx";
@@ -343,20 +344,22 @@ export function SessionScreen({
     if (endHold(holdLength, ended) && Date.now() - ended < 2000) onHoldDone?.();
   }, [holdOver]);
 
-  if (detail.isPending)
-    return (
-      <Screen title="Session">
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading…
-        </Text>
-      </Screen>
-    );
   if (!detail.data)
     return (
-      <Screen title="Session">
-        <Text tone="danger" accessibilityRole="alert">
-          We could not load this session. Check the connection and try again.
-        </Text>
+      // A way back from here too: an app's tab has no other.
+      <Screen {...(onBack ? {} : { title: "Session" })}>
+        {onBack ? (
+          <BackHeader back={t("gym.training.training")} onBack={onBack} title="Session" />
+        ) : null}
+        {detail.isPending ? (
+          <Text tone="muted" accessibilityRole="progressbar">
+            Loading…
+          </Text>
+        ) : (
+          <Text tone="danger" accessibilityRole="alert">
+            We could not load this session. Check the connection and try again.
+          </Text>
+        )}
       </Screen>
     );
   const { session, exercises } = detail.data;
