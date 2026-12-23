@@ -12,7 +12,7 @@ import {
 } from "@composable-os/sdk";
 import { createTestHost, ExtensionToolError } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
-import { addMonths, DUE_SQL } from "../automations.ts";
+import { addMonths, DUE_SQL, isSiteTyped } from "../automations.ts";
 import extension from "../index.ts";
 import { SERVICE } from "../tools.ts";
 
@@ -1448,5 +1448,40 @@ describe("a booking from the website", () => {
     expect(rowOf(chosen.host, JOB, "job_1").site).toBe("site_9");
     const none = await made(booked([], { addressGiven: null }));
     expect(rowsOf(none.host, SITE)).toEqual([]);
+  });
+});
+
+describe("which site a typed address is", () => {
+  const house = {
+    name: "4 Sample Rd",
+    line1: "4 Sample Rd",
+    line2: null,
+    suburb: "North Sydney",
+    region: "NSW",
+    postcode: "2060",
+    country: "AU",
+  };
+  const flat = { ...house, line2: "Unit 2" };
+
+  it.each(["4 Sample Rd", "4 sample road, North Sydney", "4 Sample Rd - North Sydney NSW 2060"])(
+    "is the house for %s",
+    (typed) => expect(isSiteTyped(typed, house)).toBe(true),
+  );
+
+  it.each(["4 Sample Rd, Sydney", "14 Sample Rd", "4 Sample Rd, Unit 2", "Sample Rd", "???"])(
+    "is not the house for %s",
+    (typed) => expect(isSiteTyped(typed, house)).toBe(false),
+  );
+
+  it("is a flat only where the flat was typed, though its site is named by its street line", () => {
+    expect(isSiteTyped("4 Sample Rd", flat)).toBe(false);
+    expect(isSiteTyped("4 Sample Rd, Unit 2, North Sydney", flat)).toBe(true);
+    expect(isSiteTyped("Unit 2, 4 Sample Rd", flat)).toBe(true);
+    expect(isSiteTyped("Unit 3, 4 Sample Rd", flat)).toBe(false);
+    expect(isSiteTyped("beach house", { ...flat, name: "Beach House" })).toBe(true);
+  });
+
+  it("finds what an earlier try made, even from words with nothing to compare", () => {
+    expect(isSiteTyped("???", { name: "???", line1: "???" })).toBe(true);
   });
 });

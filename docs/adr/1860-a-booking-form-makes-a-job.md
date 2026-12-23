@@ -12,8 +12,9 @@ another pack).
 ## Context
 
 A Forms form may make a record in another pack (a destination), and no pack yet offers one: Leads
-is planned (stage 29 step 6). A trades business takes a booking as a job, not a lead, and a job needs three things a form does not give it: a
-title, a site, and a place where staff see what the customer answered about marketing.
+is planned (stage 29 step 6). A trades business takes a booking as a job, not a lead, and a job
+needs three things a form does not give it: a title, a site, and a place where staff see what the
+customer answered about marketing.
 
 ## Decision
 
@@ -27,8 +28,9 @@ title, a site, and a place where staff see what the customer answered about mark
    the host's rule, for every destination.
 3. **The site is made from the address typed**, by a Jobs automation once the job exists
    (`bookingSite`). The customer's own site at that address is used if there is one: the typed
-   words are its street line, then nothing but its own suburb, state and postcode, whatever the
-   capitals and whether "Street" or "St". Where two of theirs fit, the job has no site and the
+   words are its name, or its street line and nothing else but its own suburb, state, postcode and
+   country, whatever the capitals and whether "Street" or "St". A flat's site is used only if the
+   flat was typed. Where two of theirs fit, the job has no site and the
    office chooses. Another customer's site is never used. A site the office has already chosen stays.
    **Address given** keeps what was typed.
 4. **The answer to marketing is kept in one place**, the host's consent register, by the form's yes

@@ -296,26 +296,50 @@ const addressWords = (value: unknown): string[] =>
   (text(value) ?? "")
     .toLowerCase()
     .split(/[^\p{L}\p{N}/-]+/u)
-    .filter(Boolean)
+    .filter((word) => /[\p{L}\p{N}]/u.test(word))
     .map((word) => SHORT[word] ?? word);
 
+const startsWith = (words: string[], phrase: string[]) =>
+  phrase.length > 0 && phrase.every((word, i) => words[i] === word);
+
+/** Whether words are only these phrases, each whole and at most once, in any order: "Sydney" is
+ * not "North Sydney". */
+const onlyPhrases = (words: string[], phrases: string[][]): boolean =>
+  !words.length ||
+  phrases.some(
+    (phrase, i) =>
+      startsWith(words, phrase) &&
+      onlyPhrases(
+        words.slice(phrase.length),
+        phrases.filter((_, j) => j !== i),
+      ),
+  );
+
 /**
- * Whether what a customer typed is this site: its name or its whole address, or its street line
- * then nothing but its own suburb, region, postcode and country. A site with a second line (a
- * flat) is only one that was typed too.
+ * Whether what a customer typed is this site: its name, or its street line with nothing else but
+ * its own suburb, region, postcode and country. A site with a second line (a flat) is only the one
+ * typed when the flat was typed too, before the street line or after it.
  */
 export function isSiteTyped(typed: string, site: Record<string, unknown>): boolean {
   const words = addressWords(typed);
-  if (!words.length) return false;
-  if (addressWords(site.name).join(" ") === words.join(" ")) return true;
+  // Nothing to compare by ("???"): only the very same text, so a second try finds what it made.
+  if (!words.length) return text(site.name)?.trim() === typed.trim();
   const line = addressWords(site.line1);
-  if (!line.length || !line.every((word, i) => words[i] === word)) return false;
-  const rest = words.slice(line.length);
   const flat = addressWords(site.line2);
-  const known = new Set(
-    [site.line2, site.suburb, site.region, site.postcode, site.country].flatMap(addressWords),
+  const name = addressWords(site.name);
+  // A flat's site is often named by its street line, which says nothing of the flat.
+  const named = !flat.length || !startsWith(name, line);
+  if (named && name.join(" ") === words.join(" ")) return true;
+  const places = [site.suburb, site.region, site.postcode, site.country]
+    .map(addressWords)
+    .filter((phrase) => phrase.length);
+  if (!flat.length) return startsWith(words, line) && onlyPhrases(words.slice(line.length), places);
+  const flatFirst = [...flat, ...line];
+  const flatAfter = [...line, ...flat];
+  return [flatFirst, flatAfter].some(
+    (start) =>
+      line.length > 0 && startsWith(words, start) && onlyPhrases(words.slice(start.length), places),
   );
-  return flat.every((word) => rest.includes(word)) && rest.every((word) => known.has(word));
 }
 
 /** Every site of a customer's, however many. */
