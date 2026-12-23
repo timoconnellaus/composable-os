@@ -208,7 +208,7 @@ describe("parts used on a visit", () => {
     );
     await settle();
     await press("88 Placeholder Parade");
-    await press("Parts used");
+    await press("Parts");
     expect(el.textContent).toContain("No parts used yet");
     await press("Add a part");
     // Only the street address is the van's to keep: the unit stays in the app.
@@ -224,14 +224,14 @@ describe("parts used on a visit", () => {
     await press("Use 2 on this job");
     expect(lines()).toHaveLength(1);
     // Back on the list, the part is there with how many.
-    await press("Parts used");
+    await press("Parts");
     expect(el.textContent).toContain("Double power point 10 A");
     expect(el.textContent).not.toContain("No parts used yet");
     // Undo in the picker takes that line back off the job.
     await press("Add a part");
     await press("Undo");
     expect(lines()).toEqual([["Double power point 10 A", 2, "void"]]);
-    await press("Parts used");
+    await press("Parts");
     expect(el.textContent).toContain("No parts used yet");
   });
 
@@ -242,13 +242,13 @@ describe("parts used on a visit", () => {
     );
     await settle();
     await press("88 Placeholder Parade");
-    await press("Parts used");
+    await press("Parts");
     await press("Add a part");
     signal.unsent = 1;
     await press("Use 2 on this job");
     expect(lines()).toEqual([]);
     // Left the picker: the part off the van is still owed to the job, and says so.
-    await press("Parts used");
+    await press("Parts");
     expect(el.textContent).toContain("2 Double power point 10 A not on the job yet");
     expect(el.textContent).not.toContain("No parts used yet");
     await press("Try again");
@@ -263,7 +263,7 @@ describe("parts used on a visit", () => {
     );
     await settle();
     await press("88 Placeholder Parade");
-    await press("Parts used");
+    await press("Parts");
     await press("Add a part");
     // The job made the line, and the answer was lost.
     signal.lost = 1;
@@ -283,13 +283,13 @@ describe("parts used on a visit", () => {
     await act(async () => root.render(<MyDayScreen jobs={hooks} parts={{ jobs: partsHooks }} />));
     await settle();
     await press("88 Placeholder Parade");
-    await press("Parts used");
+    await press("Parts");
     expect(el.textContent).toContain("Cable");
     expect(el.textContent).toContain("Dale");
     expect(pressable("Add a part")).toBe(false);
     await act(async () => root.render(<MyDayScreen jobs={hooks} />));
     await settle();
-    expect(pressable("Parts used")).toBe(false);
+    expect(pressable("Parts")).toBe(false);
   });
 });
 
@@ -346,6 +346,23 @@ describe("photos on a visit", () => {
     // The visit's row counts them.
     await press("Visit");
     expect(el.textContent).toContain("Photos3");
+  });
+
+  it("a chosen photo keeps its own time, and one that has none says when it was sent", async () => {
+    const own = new Date(Date.now() - 3 * 3_600_000).toISOString();
+    await open({
+      jobs: photosHooks,
+      ...camera,
+      choose: async () => [{ ...shot(), takenAt: own }, shot()],
+    });
+    await press("Take a photo");
+    await press("Choose from your photos");
+    const kept = [...(host.records.get(PHOTO)?.values() ?? [])].map((p) => p.timeIs);
+    // The camera's is taken now; the first chosen says when; the second does not.
+    expect(kept).toEqual(["taken", "taken", "sent"]);
+    expect([...(host.records.get(PHOTO)?.values() ?? [])][1]?.takenAt).toBe(own);
+    expect(el.textContent?.match(/Sent /g)).toHaveLength(1);
+    expect(el.querySelectorAll('[data-label^="Photo, Sent "]')).toHaveLength(1);
   });
 
   it("keeps a photo that did not send, and sends it once on Try again", async () => {
@@ -502,6 +519,21 @@ describe("the crew's day on the phone", () => {
     expect(el.textContent).toContain("Visit done");
     await press("88 Placeholder Parade");
     expect(el.textContent).toContain("What was done");
+  });
+
+  it("closing the Finish visit sheet keeps what was typed", async () => {
+    await draw();
+    await press("88 Placeholder Parade");
+    await press("Start driving");
+    await press("Start visit");
+    await press("Finish visit");
+    await act(async () => inputs.get("What was done (optional)")?.("Replaced two fittings."));
+    await press("Cancel");
+    expect(stateOf("vis_1")).toBe("on_site");
+    await press("Finish visit");
+    await press("Finish visit");
+    expect(stateOf("vis_1")).toBe("done");
+    expect(host.records.get(JOB)?.get("job_1")?.workDone).toBe("Replaced two fittings.");
   });
 
   it("finishing with nothing typed leaves what was written on the job", async () => {

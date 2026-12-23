@@ -62,6 +62,10 @@ buttons, fields, lists, sheets, or a pack's screens. Blocks ship inside the plat
    `<SignInForm onSignedIn={() => window.location.assign("/account")} />`. In the Expo app, render
    it from the screen the app's navigation uses (`App.tsx` in the template; an `app/` route file
    with expo-router): `<SignInScreen actions={session} onSignedIn={...} />`.
+   The shared phone shell (`native-app`'s `AppShell`) takes the heights the phone keeps at its
+   top and foot, so no screen sits under the status bar or the home bar: read them in `App.tsx`
+   with `useSafeAreaInsets()` (react-native-safe-area-context, which the template already wraps
+   the app in) and pass `top={insets.top} inset={insets.bottom}`.
    A pack's block (Ticketing's `ticketing-*`, Programs' `programs-*`) takes the pack's hooks as a
    prop named for the pack: make them once with
    `createTicketingHooks({ useQuery, useMutation, useState }, api)` from

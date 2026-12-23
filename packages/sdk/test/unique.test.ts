@@ -47,3 +47,17 @@ describe("a uniqueness rule that folds case and spaces", () => {
     expect(foldUniqueText("   ")).toBe("");
   });
 });
+
+describe("a uniqueness rule for the records where another field is empty", () => {
+  it("is accepted over a single-valued stored field that is not one of its own", () => {
+    expect(issues(pack({ fields: ["tag"], whenEmpty: "bought" }))).toEqual([]);
+  });
+
+  it("is refused for one of its own fields, or a field the object lacks", () => {
+    for (const whenEmpty of ["tag", "nope"]) {
+      expect(issues(pack({ fields: ["tag"], whenEmpty })).map((i) => i.path)).toEqual([
+        "objects.thing.unique.0.whenEmpty",
+      ]);
+    }
+  });
+});

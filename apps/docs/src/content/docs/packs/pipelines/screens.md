@@ -37,4 +37,4 @@ Web. Campaigns (stage 103 step 7, ADR 1370 decision 13): one text written once f
 
 Web. Pipeline set-up (stage 103 step 5, ADR 1370): the business's pipelines, a new one from a template or blank, one pipeline's steps and the follow-ups on each, the sources people arrive from, what moves a card by itself and how messages go out. [The block](/reference/blocks/pipelines-setup/).
 
-<img class="cos-screen" src="/screens/pipelines-setup.png" alt="pipelines-setup, drawn with dummy data" width="1024" height="867" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/pipelines-setup.png" alt="pipelines-setup, drawn with dummy data" width="1024" height="928" loading="lazy" decoding="async" />

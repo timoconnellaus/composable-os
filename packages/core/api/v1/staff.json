@@ -63024,7 +63024,7 @@
     },
     {
       "name": "journey.signals",
-      "description": "What installed packs say can happen to a person (their journey signals: “Class booked”, “Membership started”, “Quote accepted”): each one's id (<pack>.<name>), its words and the pack that declares it. What a journey starts on and what moves a card on a board are chosen from these. Read-only.",
+      "description": "What can happen to a person: what installed packs say (their journey signals: “Class booked”, “Membership started”) and what the platform's own quotes and invoices do (“Quote accepted”): each one's id, its words and the pack or records it comes from. What a journey starts on and what moves a card on a board are chosen from these. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -63057,7 +63057,7 @@
                 },
                 "pack": {
                   "type": "string",
-                  "description": "The pack's name"
+                  "description": "The pack's name, or the platform's records it is about"
                 }
               },
               "required": [
@@ -94552,6 +94552,220 @@
       ]
     },
     {
+      "name": "record.brief",
+      "description": "What to say about records in a line or two: each one's title and where it stands (its state or stage), for a quote or an invoice its total with tax and its dates, and the title and standing of the record that a quote or an invoice is about (a job). A record that is gone, or that the caller may not read, is left out. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "records": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9]*)?$",
+                  "description": "Object type: person, organisation, task or an extension object (<ext>.<object>)"
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "Record id, e.g. per_…"
+                }
+              },
+              "required": [
+                "object",
+                "id"
+              ]
+            }
+          }
+        },
+        "required": [
+          "records"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "state": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "value",
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "total": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "currency": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tax": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sentAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "acceptedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "validUntil": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "dueOn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "about": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "state": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "value",
+                                "label"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "label",
+                        "title",
+                        "state"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "label",
+                "title",
+                "state",
+                "total",
+                "currency",
+                "tax",
+                "sentAt",
+                "acceptedAt",
+                "validUntil",
+                "dueOn",
+                "about"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "record.cancelSchedule",
       "description": "Drop the scheduled publish of a record of a publishable object. What is live stays live. Not found when nothing is scheduled. A person with the publish permission does it at once. An AI assistant, MCP client, automation or extension may call it too: then it never happens at once, under any approval policy. It waits for a person with the publish permission to approve it (the result says it is pending), and is refused on approval if the record changed since it was asked for. The account it acts for must hold the publish permission to ask.",
       "risk": "write",
@@ -94595,6 +94809,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -95028,6 +95243,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -95096,6 +95312,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -95157,6 +95374,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -95525,6 +95743,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -95858,6 +96077,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -95930,6 +96150,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -96093,6 +96314,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -96242,6 +96464,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -96359,6 +96582,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -96585,6 +96809,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -96739,6 +96964,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -97135,6 +97361,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -97211,6 +97438,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -97387,6 +97615,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -97453,6 +97682,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -97547,6 +97777,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "record.brief",
         "record.compareVersions",
         "record.contacts",
         "record.count",
@@ -138289,7 +138520,7 @@
                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
               }
             ],
-            "description": "When the picture was taken, if the phone knows; within the last 30 days"
+            "description": "When the picture was taken, if the phone knows; within the last 30 days. Without it, or with a time outside that, the photo keeps the time it was sent and says so"
           },
           "requestId": {
             "type": "string",
@@ -142549,6 +142780,10 @@
                     "null"
                   ]
                 },
+                "sent": {
+                  "type": "boolean",
+                  "description": "takenAt is when it was sent: the picture did not say when it was taken"
+                },
                 "takenByName": {
                   "type": [
                     "string",
@@ -142564,6 +142799,7 @@
                 "id",
                 "visitId",
                 "takenAt",
+                "sent",
                 "takenByName",
                 "mine"
               ],
@@ -146988,6 +147224,13 @@
                       "null"
                     ]
                   },
+                  "oneCardFor": {
+                    "type": "string",
+                    "enum": [
+                      "person",
+                      "record"
+                    ]
+                  },
                   "steps": {
                     "type": "array",
                     "items": {
@@ -147036,6 +147279,7 @@
                   "id",
                   "name",
                   "newCardsGoTo",
+                  "oneCardFor",
                   "steps"
                 ],
                 "additionalProperties": false
@@ -147163,6 +147407,29 @@
                     "null"
                   ]
                 },
+                "about": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "group": {
                   "type": "string"
                 },
@@ -147237,6 +147504,7 @@
                 "movedBy",
                 "movedWhy",
                 "lastContactAt",
+                "about",
                 "group",
                 "createdAt",
                 "next",
@@ -147406,6 +147674,29 @@
                   "null"
                 ]
               },
+              "about": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "object",
+                      "id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "group": {
                 "type": "string"
               },
@@ -147480,6 +147771,7 @@
               "movedBy",
               "movedWhy",
               "lastContactAt",
+              "about",
               "group",
               "createdAt",
               "next",
@@ -148207,6 +148499,14 @@
                 "type": "null"
               }
             ]
+          },
+          "oneCardFor": {
+            "type": "string",
+            "enum": [
+              "person",
+              "record"
+            ],
+            "description": "A new pipeline only: a card for each person, or for each record (a quote)"
           }
         },
         "required": [
@@ -148229,6 +148529,13 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "oneCardFor": {
+            "type": "string",
+            "enum": [
+              "person",
+              "record"
             ]
           },
           "steps": {
@@ -148279,6 +148586,7 @@
           "id",
           "name",
           "newCardsGoTo",
+          "oneCardFor",
           "steps"
         ],
         "additionalProperties": false
@@ -148296,7 +148604,7 @@
     },
     {
       "name": "x.pipelines.pipelines",
-      "description": "Lists the business's pipelines in order, each with its steps and endings (what moves a card to each, and after how many days without contact a card there is quiet) and how many open cards it has. Read-only. (Extension tool from Pipelines 0.1.0.)",
+      "description": "Lists the business's pipelines in order, each with its steps and endings (what moves a card to each, and after how many days without contact a card there is quiet) and how many open cards it has, in all and on each step. Read-only. (Extension tool from Pipelines 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -148325,6 +148633,13 @@
                   "type": [
                     "string",
                     "null"
+                  ]
+                },
+                "oneCardFor": {
+                  "type": "string",
+                  "enum": [
+                    "person",
+                    "record"
                   ]
                 },
                 "steps": {
@@ -148374,14 +148689,28 @@
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
+                },
+                "onSteps": {
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
                 }
               },
               "required": [
                 "id",
                 "name",
                 "newCardsGoTo",
+                "oneCardFor",
                 "steps",
-                "open"
+                "open",
+                "onSteps"
               ],
               "additionalProperties": false
             }
@@ -148521,7 +148850,7 @@
     },
     {
       "name": "x.pipelines.stepRemove",
-      "description": "Removes a step or an ending from its pipeline. Refused while cards are on it: move them to another step first. Its follow-ups stop with it. (Extension tool from Pipelines 0.1.0.)",
+      "description": "Removes a step or an ending from its pipeline. Cards on it move to moveCardsTo, another step of that pipeline (for an ending, another ending); without it, refused while cards are on it. Its follow-ups stop with it. (Extension tool from Pipelines 0.1.0.)",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -148534,6 +148863,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100
+          },
+          "moveCardsTo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "The step its cards move to, when it has any"
           }
         },
         "required": [
@@ -148546,10 +148881,16 @@
         "properties": {
           "removed": {
             "type": "boolean"
+          },
+          "moved": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           }
         },
         "required": [
-          "removed"
+          "removed",
+          "moved"
         ],
         "additionalProperties": false
       },
@@ -148590,6 +148931,14 @@
                 },
                 "name": {
                   "type": "string"
+                },
+                "oneCardFor": {
+                  "default": "person",
+                  "type": "string",
+                  "enum": [
+                    "person",
+                    "record"
+                  ]
                 },
                 "steps": {
                   "type": "array",
@@ -148672,6 +149021,7 @@
               "required": [
                 "id",
                 "name",
+                "oneCardFor",
                 "steps",
                 "ends"
               ],

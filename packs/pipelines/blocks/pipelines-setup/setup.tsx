@@ -10,6 +10,7 @@ import type { ScreenLinks, TextsHooks } from "@composable-os/client";
 import {
   type PipelineSummary,
   type PipelinesHooks,
+  type PipelinesWords,
   pipelinesWords,
 } from "@composable-os/pack-pipelines/client";
 import { useState } from "react";
@@ -48,7 +49,12 @@ type Hooks = Pick<
 type Tab = "pipelines" | "sources" | "moves" | "messages";
 type View = { kind: "list" } | { kind: "new" } | { kind: "edit"; draft: Draft };
 
-const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
+/** How many a board holds: people, or cards where a person may have one for each record. */
+const holds = (pipeline: PipelineSummary, words: PipelinesWords) => {
+  const [one, many] =
+    pipeline.oneCardFor === "record" ? ["card", "cards"] : [words.person, words.people];
+  return `${pipeline.open} ${pipeline.open === 1 ? one : many}`;
+};
 
 export function PipelinesSetup({
   pipelines,
@@ -115,12 +121,10 @@ export function PipelinesSetup({
         texts={texts}
         words={words}
         draft={view.draft}
-        taken={(list.data?.items ?? []).map((p) => p.name)}
+        taken={(list.data?.items ?? []).filter((p) => p.id !== view.draft.id).map((p) => p.name)}
         onBack={() => setView({ kind: "list" })}
-        onSaved={(saved: PipelineSummary | null) => {
-          void list.refetch?.();
-          setView(saved ? { kind: "edit", draft: draftOf(saved) } : { kind: "list" });
-        }}
+        onSteps={Object.assign({}, ...(list.data?.items ?? []).map((p) => p.onSteps))}
+        onSaved={() => void list.refetch?.()}
       />
     );
   }
@@ -208,7 +212,7 @@ export function PipelinesSetup({
               <ItemTitle>{pipeline.name}</ItemTitle>
               <ItemDescription>{pipeline.steps.map((s) => s.name).join(" → ")}</ItemDescription>
             </ItemContent>
-            <span className="shrink-0 text-sm text-muted-foreground">{people(pipeline.open)}</span>
+            <span className="shrink-0 text-sm text-muted-foreground">{holds(pipeline, words)}</span>
           </ItemButton>
         ))}
       </div>

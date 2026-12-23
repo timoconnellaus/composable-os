@@ -154,6 +154,18 @@ export interface ObjectSignal {
   leaves?: readonly string[];
   /** The date it is about: a field of the object, or `relation.field` one hop on. */
   day?: string;
+  /** Base objects only: the field `enters` and `from` read, on an object with no `states`. */
+  state?: string;
+  /** Base objects only: counts only while this field holds one of these (an invoice's kind). */
+  only?: { field: string; in: readonly string[] };
+  /**
+   * Base objects only: the field naming the record of the same object this one takes the place
+   * of (a revised quote's old one), handed on with the signal.
+   */
+  replaces?: string;
+  /** Base objects only: its words, as a pack's manifest gives them for its own. */
+  label?: string;
+  description?: string;
 }
 
 /** How a person makes a record by hand (ADR 1050; the SDK's `ByHandSpec`). */
@@ -239,7 +251,8 @@ export interface ObjectDefinition {
   /**
    * Extension objects: the journey signals its shipped extension declares on it (stage 53, ADR
    * 0802), each with its id (`memberships.started`) and its Person field resolved. The host
-   * records them in the write's batch (journeys/signals.ts).
+   * records them in the write's batch (journeys/signals.ts). A base object may declare its own
+   * (`quote.sent`), which no pack has to.
    */
   signals?: readonly ObjectSignal[];
   /**
@@ -861,6 +874,8 @@ export interface UniqueDefinition {
   states?: readonly string[] | undefined;
   /** Its text fields kept trimmed and in upper case by the host: case and spaces never count (ADR 0864). */
   fold?: boolean | undefined;
+  /** Counts only records where this field is empty (ADR 0502, amended 2026-12-24). */
+  whenEmpty?: string | undefined;
 }
 
 /**

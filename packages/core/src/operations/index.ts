@@ -106,6 +106,7 @@ import { publicReadOperations } from "./public-read.ts";
 import { queryOperations } from "./query.ts";
 import { quoteOperations } from "./quote.ts";
 import { recordOperations } from "./record.ts";
+import { recordBriefOperations } from "./record-brief.ts";
 import { recordContactsOperations } from "./record-contacts.ts";
 import { recordImportOperations } from "./record-import.ts";
 import { recordVersionOperations } from "./record-versions.ts";
@@ -285,6 +286,7 @@ export const coreOperations = [
   ...screenOperations,
   ...placeOperations,
   ...personBasicsOperations,
+  ...recordBriefOperations,
   ...recordContactsOperations,
   ...accessMineOperations,
   ...screenVersionOperations,

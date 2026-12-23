@@ -388,8 +388,11 @@ export interface AutomationEvent {
     connectionId: string | null;
     payload: unknown;
   };
-  /** signal: which signal the Person (the trigger record) had, and the record that made it. */
-  signal?: { id: string; record: { object: string; id: string } };
+  /**
+   * signal: which signal the Person (the trigger record) had, and the record that made it.
+   * `replaces` is the id of the record that one takes the place of (a revised quote's old one).
+   */
+  signal?: { id: string; record: { object: string; id: string; replaces?: string } };
   /** True in test mode: writes are simulated, waits are skipped. */
   test: boolean;
 }

@@ -655,6 +655,7 @@ A photo taken on a visit, kept on its job: the picture, who took it and when. Ad
 | `takenBy` | `user` | Taken by |   | read-only |   |
 | `takenByName` | `text` | Taken by (name) |   | read-only |   |
 | `takenAt` | `datetime` | Taken |   | read-only |   |
+| `timeIs` | `select` | Time is |   | one of `taken`, `sent`; read-only |   |
 | `state` | `select` | State |   | one of `kept`, `removed`; default `"kept"`; read-only |   |
 | `requestKey` | `text` | Request key |   | read-only |   |
 

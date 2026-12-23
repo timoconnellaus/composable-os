@@ -32,7 +32,10 @@ export interface PickedPhoto {
   /** Its file name, e.g. `photo.jpg`. */
   name: string;
   type?: string | undefined;
-  /** When it was taken, where the phone knows (a picture chosen from its photos). */
+  /**
+   * When it was taken, where the picture says (one chosen from the phone's photos). Left out
+   * when it does not: the visit then shows the time it was sent, as that.
+   */
   takenAt?: string | undefined;
 }
 
@@ -54,8 +57,8 @@ interface Sending {
   photo: PickedPhoto;
   /** The host's id for the picture once it has it. */
   fileId?: string;
-  /** When the phone got it. */
-  at: string;
+  /** When it was taken: now for the camera's, the picture's own for a chosen one that says. */
+  takenAt?: string | undefined;
   /** Not on the visit yet, and nothing in flight. */
   waiting: boolean;
   /** A call for it is in flight: a second press sends nothing. */
@@ -153,7 +156,12 @@ export function PhotosRow({
   const on = job.data ? `${here.length}${job.data.morePhotos ? "+" : ""}` : "";
   const more = owed > 0 ? `${owed} not sent` : kept.refused > 0 ? `${kept.refused} not added` : "";
   return (
-    <PickRow label="Photos" value={[on, more].filter(Boolean).join(" · ")} onPress={onPress} />
+    <PickRow
+      label="Photos"
+      hasDetail={false}
+      value={[on, more].filter(Boolean).join(" · ")}
+      onPress={onPress}
+    />
   );
 }
 
@@ -211,7 +219,7 @@ export function PhotosScreen({
           const made = await add.mutateAsync({
             visitId,
             fileId: item.fileId,
-            takenAt: item.photo.takenAt ?? item.at,
+            ...(item.takenAt ? { takenAt: item.takenAt } : {}),
             requestId: item.key,
           });
           kept.shown[made.photoId] = item.photo.uri;
@@ -249,7 +257,12 @@ export function PhotosScreen({
     for (const item of items) await send(item);
   };
 
-  const pick = async (from: () => Promise<readonly PickedPhoto[]>, refusal: string) => {
+  const pick = async (
+    from: () => Promise<readonly PickedPhoto[]>,
+    refusal: string,
+    /** Straight from the camera: taken now, whatever the picture says. */
+    justTaken = false,
+  ) => {
     if (picking.current) return;
     picking.current = true;
     fail(null);
@@ -262,8 +275,13 @@ export function PhotosScreen({
     }
     picking.current = false;
     if (live.current) setOpening(false);
-    const at = new Date().toISOString();
-    const items = picked.map((photo) => ({ key: newKey(), photo, at, waiting: false }));
+    const now = new Date().toISOString();
+    const items = picked.map((photo) => ({
+      key: newKey(),
+      photo,
+      takenAt: justTaken ? now : photo.takenAt,
+      waiting: false,
+    }));
     kept.sending = [...kept.sending, ...items];
     await sendAll(items);
   };
@@ -294,7 +312,9 @@ export function PhotosScreen({
         <View style={styles.grid}>
           {here.map((photo) => {
             const uri = kept.shown[photo.id];
-            const at = formatClock(photo.takenAt, zone);
+            const clock = formatClock(photo.takenAt, zone);
+            // A picture that did not say when it was taken: the time is when it was sent.
+            const at = photo.sent ? `Sent ${clock}` : clock;
             return (
               <View key={photo.id} style={styles.tile}>
                 <View style={styles.shot}>
@@ -341,10 +361,14 @@ export function PhotosScreen({
           label="Take a photo"
           busy={opening}
           onPress={() =>
-            void pick(async () => {
-              const one = await take();
-              return one ? [one] : [];
-            }, "Could not open the camera.")
+            void pick(
+              async () => {
+                const one = await take();
+                return one ? [one] : [];
+              },
+              "Could not open the camera.",
+              true,
+            )
           }
         />
       ) : null}

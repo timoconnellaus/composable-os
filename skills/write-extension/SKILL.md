@@ -347,6 +347,8 @@ extension declares it; it never implements it. Each behaviour the platform has i
   fields the host keeps trimmed, without invisible characters and in upper case on every write
   (and folds a list filter's value to match), so case and outer spaces never make a second one
   (ADR 0864). The stored and shown value becomes upper case: never fold a name or an address. Never check for a duplicate, or fold a value, in a tool instead.
+  Add `whenEmpty: "<field>"` to count only records where that field is empty, when one object holds
+  two kinds of record (Pipelines: one card per person, except a card kept for one record).
   See `UniqueSpec` in `packages/sdk/src/unique.ts` and ADR 0502.
 - **Windows and staff-only rules** on `states`: a move's `window: { from?, until? }` and
   `staffOnly: "<boolean field>"`, and the same on `states.create` for every create, bind
@@ -874,6 +876,8 @@ host also keeps a tally per Person per day; `leaves: [...]` names the states who
 takes one off (`attended` unticked back to `booked`). `day` names the date it is about, a date or
 datetime of the object or `relation.field` one hop on (`class.startsAt`): the tally counts on that
 day, not the day it was written; left out, the write's clock.
+A quote and an invoice are the host's, and so are their signals: `quote.sent`, `quote.accepted`,
+`quote.declined`, `quote.withdrawn`, `quote.expired` and `invoice.paid`. Never declare your own copy of one.
 
 A **shipped pack** may declare the blanks a message about one of its records can hold
 (`messageBlanks`, `MessageBlanksObjectSpec` in `message-blanks.ts`, ADR 1471): `messageBlanks: {

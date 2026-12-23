@@ -218,7 +218,7 @@ export async function sendQuote(
     id: doc.id,
     action: "update",
     before: auditSnapshot(doc, lines),
-    after: { ...auditSnapshot(next, lines), validUntil, replaces: doc.replaces_quote_id },
+    after: { ...auditSnapshot(next, lines), validUntil, replacesQuoteId: doc.replaces_quote_id },
   });
   return { quote: next, token, withdrawn };
 }
@@ -391,7 +391,7 @@ export async function acceptQuote(
     id: quote.id,
     action: "update",
     before: { state: quote.state },
-    after: { state: "accepted", acceptanceId: planned.id },
+    after: { state: "accepted", acceptanceId: planned.id, personId: quote.person_id },
   });
   const deposit = depositOf(quote);
   const depositInvoiceId = deposit > 0 ? await issueDepositInvoice(ctx, quote, deposit) : null;
@@ -433,7 +433,7 @@ export async function declineQuote(
     id: quote.id,
     action: "update",
     before: { state: quote.state },
-    after: { state: "declined" },
+    after: { state: "declined", personId: quote.person_id },
   });
   ctx.write(
     ...(await tellStaff(

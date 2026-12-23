@@ -2,6 +2,7 @@
 // where they came from and a note. The host decides whether this is someone already on file
 // (`x.pipelines.cardAdd`); when it may be, the people it may be are shown and staff choose.
 import {
+  capital,
   type NewEnquiry,
   offersRecord,
   type PipelinesHooks,
@@ -233,12 +234,12 @@ export function EnquirySheet({
             <ToggleGroup
               type="single"
               variant="outline"
-              aria-label="Offers by text"
+              aria-label={capital(words.offers)}
               value={offers || "none"}
               onValueChange={(next) => setOffers(next === "yes" || next === "no" ? next : "")}
             >
-              <ToggleGroupItem value="yes">Yes please</ToggleGroupItem>
-              <ToggleGroupItem value="no">No thanks</ToggleGroupItem>
+              <ToggleGroupItem value="yes">{words.yes}</ToggleGroupItem>
+              <ToggleGroupItem value="no">{words.no}</ToggleGroupItem>
               <ToggleGroupItem value="none">Not asked</ToggleGroupItem>
             </ToggleGroup>
           </Asked>

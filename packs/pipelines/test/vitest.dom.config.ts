@@ -15,7 +15,7 @@ export default defineConfig({
   resolve: {
     alias: [
       {
-        find: /^\.\.\/(ui-[a-z-]+)\//,
+        find: /^\.\.\/((?:ui|web)-[a-z-]+)\//,
         replacement: `${join(dir, "../../../blocks")}/$1/`,
       },
     ],

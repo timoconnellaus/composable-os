@@ -27,7 +27,7 @@ import { ADJUDICATOR_PRINCIPAL } from "../adjudicator/review.ts";
 import { sortedJson } from "../ai/sorted-json.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { extensionLabel } from "../extensions/label.ts";
-import { getObject, listObjects } from "../fields/index.ts";
+import { getObject, signallingObjects } from "../fields/index.ts";
 import { newId } from "../ids.ts";
 import {
   allowedReplyTo,
@@ -928,7 +928,7 @@ async function refuseNotRunnable(ctx: HandlerContext, row: JourneyRow): Promise<
   }
   // Every signal it names is one an installed shipped pack declares (stage 53 step 2, ADR 0802):
   // a journey listening for a signal nothing records would wait for ever.
-  const declared = new Set(listObjects().flatMap((o) => (o.signals ?? []).map((s) => s.id)));
+  const declared = new Set(signallingObjects().flatMap((o) => (o.signals ?? []).map((s) => s.id)));
   const missing = signalsNamed(definition).filter((signal) => !declared.has(signal));
   if (missing.length) {
     throw new ConflictError(
@@ -1411,10 +1411,10 @@ export const journeySettingsUpdate = defineOperation({
 export const journeySignalsList = defineOperation({
   name: "journey.signals",
   description:
-    "What installed packs say can happen to a person (their journey signals: “Class booked”, " +
-    "“Membership started”, “Quote accepted”): each one's id (<pack>.<name>), its words and the " +
-    "pack that declares it. What a journey starts on and what moves a card on a board are " +
-    "chosen from these. Read-only.",
+    "What can happen to a person: what installed packs say (their journey signals: “Class booked”, " +
+    "“Membership started”) and what the platform's own quotes and invoices do (“Quote accepted”): " +
+    "each one's id, its words and the pack or records it comes from. What a journey starts on " +
+    "and what moves a card on a board are chosen from these. Read-only.",
   input: z.object({}).strict(),
   output: z.object({
     items: z.array(
@@ -1422,7 +1422,7 @@ export const journeySignalsList = defineOperation({
         id: z.string(),
         label: z.string(),
         description: z.string().nullable(),
-        pack: z.string().describe("The pack's name"),
+        pack: z.string().describe("The pack's name, or the platform's records it is about"),
       }),
     ),
   }),
@@ -1448,6 +1448,18 @@ export const journeySignalsList = defineOperation({
           label: signal.label,
           description: signal.description ?? null,
           pack: extensionLabel(manifest?.label),
+        });
+      }
+    }
+    // The base records' own (a quote accepted), which no pack has to declare.
+    for (const object of signallingObjects()) {
+      for (const signal of object.signals ?? []) {
+        if (!signal.label) continue;
+        items.push({
+          id: signal.id,
+          label: signal.label,
+          description: signal.description ?? null,
+          pack: object.plural ?? object.label,
         });
       }
     }

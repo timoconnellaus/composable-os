@@ -186,6 +186,8 @@ export async function dataIssues(
       if (!rule || columns.some((c) => !c)) continue; // A new field: no record has a value yet.
       const stateColumn = rule.states ? columnOf(object.definition.states?.field) : undefined;
       if (rule.states && !stateColumn) continue;
+      // The field that must be empty may be new: every record's is then, and all are counted.
+      const emptyColumn = columnOf(rule.whenEmpty);
       let query = anyDb
         .selectFrom(visibleSource(reader, installed))
         .select(sql<string>`string_agg(id, ', ')`.as("ids"));
@@ -196,6 +198,7 @@ export async function dataIssues(
           query = query.where(sql`trim(${sql.ref(column as string)})`, "<>", "");
       }
       if (rule.states && stateColumn) query = query.where(stateColumn, "in", [...rule.states]);
+      if (emptyColumn) query = query.where(emptyColumn, "is", null);
       // A folded rule's text compares as the host will keep it (ADR 0864): trimmed, upper case.
       // SQLite's fold is the host's for what uniqueFoldData lets through (printable ASCII).
       const groups = rule.fold

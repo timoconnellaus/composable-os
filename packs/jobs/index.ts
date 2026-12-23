@@ -888,6 +888,17 @@ export default defineExtension({
         takenBy: { type: "user", label: "Taken by", readOnly: true },
         takenByName: { type: "text", label: "Taken by (name)", readOnly: true },
         takenAt: { type: "datetime", label: "Taken", readOnly: true },
+        // What `takenAt` is for a picture that did not say when it was taken: when it was sent.
+        // Empty on a photo from before this was kept, which reads as taken.
+        timeIs: {
+          type: "select",
+          label: "Time is",
+          readOnly: true,
+          options: [
+            { value: "taken", label: "When it was taken" },
+            { value: "sent", label: "When it was sent" },
+          ],
+        },
         // Taken off the visit by the one who took it (removePhoto): its picture is deleted.
         state: {
           type: "select",
@@ -904,7 +915,7 @@ export default defineExtension({
       indexes: [["job", "takenAt"], ["visit"]],
       // A press sent twice (poor signal) makes one.
       unique: [{ fields: ["requestKey"] }],
-      order: ["name", "job", "visit", "picture", "takenByName", "takenAt", "state"],
+      order: ["name", "job", "visit", "picture", "takenByName", "takenAt", "timeIs", "state"],
     },
     line: {
       label: "Job line",

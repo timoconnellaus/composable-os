@@ -335,6 +335,8 @@ function WheelColumn({ wheel, onChange }: { wheel: Wheel; onChange: (value: numb
       <ScrollView
         ref={scroll}
         showsVerticalScrollIndicator={false}
+        // Inside a sheet that scrolls, the wheel still takes its own drag (Android).
+        nestedScrollEnabled
         snapToInterval={ROW}
         decelerationRate="fast"
         contentOffset={{ x: 0, y: index * ROW }}

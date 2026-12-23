@@ -8593,6 +8593,21 @@
         "readOnly": true,
         "type": "datetime"
       },
+      "timeIs": {
+        "label": "Time is",
+        "options": [
+          {
+            "label": "When it was taken",
+            "value": "taken"
+          },
+          {
+            "label": "When it was sent",
+            "value": "sent"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
       "state": {
         "default": "kept",
         "label": "State",
@@ -11726,6 +11741,22 @@
         "description": "Who looks after a new card. Empty: whoever adds it, or no one.",
         "label": "New cards go to",
         "type": "user"
+      },
+      "oneCardFor": {
+        "default": "person",
+        "description": "Each person: one card however often something happens to them. Each record: a card for every quote (or whatever its first step waits for), so one person may have several. Such cards are added by themselves, never by hand.",
+        "label": "One card for",
+        "options": [
+          {
+            "label": "Each person",
+            "value": "person"
+          },
+          {
+            "label": "Each record",
+            "value": "record"
+          }
+        ],
+        "type": "select"
       }
     },
     "icon": "kanban",
@@ -11816,7 +11847,7 @@
     "titleField": "name"
   },
   "pipelines.card": {
-    "description": "One person on one pipeline: the step they are on, who looks after them and the last note. A person has one card on a pipeline; a card that ended and is moved back to a step is open again.",
+    "description": "One person on one pipeline: the step they are on, who looks after them and the last note. A person has one card on a pipeline, or one for each record where the pipeline says so; a card that ended and is moved back to a step is open again.",
     "fields": {
       "name": {
         "description": "Left blank, the person's name.",
@@ -11877,6 +11908,24 @@
         "label": "Last note",
         "type": "longText"
       },
+      "aboutObject": {
+        "description": "The kind of record that last moved the card by itself.",
+        "internal": true,
+        "label": "About (kind)",
+        "type": "text"
+      },
+      "aboutId": {
+        "description": "The record that last moved the card by itself.",
+        "internal": true,
+        "label": "About",
+        "type": "text"
+      },
+      "recordKey": {
+        "description": "The one record this card is for, on a pipeline with a card for each.",
+        "internal": true,
+        "label": "Card for",
+        "type": "text"
+      },
       "closedAt": {
         "label": "Ended",
         "readOnly": true,
@@ -11935,7 +11984,7 @@
         "type": "select"
       },
       "round": {
-        "description": "Goes up each time a card that ended is opened again.",
+        "description": "Goes up each time a card that ended is opened again, or its record is replaced.",
         "internal": true,
         "label": "Round",
         "min": 1,
@@ -11994,6 +12043,13 @@
         "fields": [
           "person",
           "pipeline"
+        ],
+        "whenEmpty": "recordKey"
+      },
+      {
+        "fields": [
+          "pipeline",
+          "recordKey"
         ]
       }
     ]
@@ -12128,6 +12184,14 @@
         "schema": {
           "root": {
             "fields": {
+              "oneCardFor": {
+                "optional": true,
+                "options": [
+                  "person",
+                  "record"
+                ],
+                "type": "choice"
+              },
               "steps": {
                 "max": 12,
                 "min": 1,

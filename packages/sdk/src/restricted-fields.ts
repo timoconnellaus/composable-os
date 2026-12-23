@@ -109,6 +109,7 @@ export function checkRestrictedFields(
     });
     object.unique?.forEach((rule, i) => {
       named(`unique.${i}.fields`, rule.fields);
+      named(`unique.${i}.whenEmpty`, rule.whenEmpty === undefined ? undefined : [rule.whenEmpty]);
     });
     object.requireOneOf?.forEach((group, i) => {
       named(`requireOneOf.${i}`, group);

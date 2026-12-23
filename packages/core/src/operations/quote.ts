@@ -164,7 +164,11 @@ export const quoteWithdraw = defineOperation({
       id: doc.id,
       action: "update",
       before: { state: doc.state },
-      after: { state: "withdrawn", ...(input.reason ? { reason: input.reason } : {}) },
+      after: {
+        state: "withdrawn",
+        personId: doc.person_id,
+        ...(input.reason ? { reason: input.reason } : {}),
+      },
     });
     return quoteAfter(ctx, doc.id);
   },
@@ -280,7 +284,7 @@ export const quoteExpireDue = defineOperation({
         id: quote.id,
         action: "update",
         before: { state: "sent" },
-        after: { state: "expired" },
+        after: { state: "expired", personId: quote.person_id },
       });
     }
     return { expired: due.map((q) => q.id) };

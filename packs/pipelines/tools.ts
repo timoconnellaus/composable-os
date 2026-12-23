@@ -190,6 +190,8 @@ const cardSchema = z.object({
   movedWhy: z.string().nullable(),
   /** The last call, email or message a staff member logged. */
   lastContactAt: z.string().nullable(),
+  /** The record that last moved it by itself (a quote), for a screen to show; null when none. */
+  about: z.object({ object: z.string(), id: z.string() }).nullable(),
   /** The key the host groups this card's follow-ups by. */
   group: z.string(),
   createdAt: z.string().nullable(),
@@ -285,6 +287,10 @@ function cardOf(
     movedBy: movedBy(v.movedBy),
     movedWhy: text(v.movedWhy),
     lastContactAt: text(v.lastContactAt),
+    about:
+      text(v.aboutObject) && text(v.aboutId)
+        ? { object: text(v.aboutObject) as string, id: text(v.aboutId) as string }
+        : null,
     group: cardGroupKey(record.id, num(v.round) || 1),
     createdAt: record.createdAt ?? null,
   };
@@ -299,8 +305,14 @@ const pipelineSchema = z.object({
   id: z.string(),
   name: z.string(),
   newCardsGoTo: z.string().nullable(),
+  /** `record`: a card for each quote (or other record), added by itself and never by hand. */
+  oneCardFor: z.enum(["person", "record"]),
   steps: z.array(stepSchema),
 });
+
+/** Whether a pipeline has a card for each person or for each record. */
+export const oneCardFor = (pipeline: Rec): "person" | "record" =>
+  pipeline.values.oneCardFor === "record" ? "record" : "person";
 
 async function pipelinesList(ctx: ExtensionContext) {
   const { items } = await listAll(ctx, "pipelines.pipeline", undefined, PAGE, {
@@ -337,11 +349,17 @@ export const pipelines = defineTool({
   description:
     "Lists the business's pipelines in order, each with its steps and endings (what moves a card " +
     "to each, and after how many days without contact a card there is quiet) and how many open " +
-    "cards it has. Read-only.",
+    "cards it has, in all and on each step. Read-only.",
   risk: "read",
   input: z.object({}),
   output: z.object({
-    items: z.array(pipelineSchema.extend({ open: z.number().int() })),
+    items: z.array(
+      pipelineSchema.extend({
+        open: z.number().int(),
+        /** Open cards on each step, by the step's id; a step with none is left out. */
+        onSteps: z.record(z.string(), z.number().int()),
+      }),
+    ),
   }),
   async handler(_input, ctx) {
     const list = await pipelinesList(ctx);
@@ -359,12 +377,19 @@ export const pipelines = defineTool({
         },
         BOARD_MAX,
       );
+      const onSteps: Record<string, number> = {};
+      for (const one of open.items) {
+        const step = text(one.values.step);
+        if (step) onSteps[step] = (onSteps[step] ?? 0) + 1;
+      }
       items.push({
         id: pipeline.id,
         name: text(pipeline.values.name) ?? "",
         newCardsGoTo: text(pipeline.values.newCardsGoTo),
+        oneCardFor: oneCardFor(pipeline),
         steps,
         open: open.items.length,
+        onSteps,
       });
     }
     return { items };
@@ -429,6 +454,7 @@ export const board = defineTool({
         id: chosen.id,
         name: text(chosen.values.name) ?? "",
         newCardsGoTo: text(chosen.values.newCardsGoTo),
+        oneCardFor: oneCardFor(chosen),
         steps,
       },
       cards: await onBoard(ctx, cards, steps, now),
@@ -651,13 +677,31 @@ async function addPersonSource(ctx: ExtensionContext, personId: string, sourceId
   });
 }
 
-async function cardFor(ctx: ExtensionContext, personId: string, pipelineId: string) {
+/** A record something happened to a person by: the quote they accepted. */
+export interface RecordRef {
+  object: string;
+  id: string;
+}
+/** How a card names the one record it is for. */
+export const recordKeyOf = (record: RecordRef) => `${record.object}:${record.id}`;
+
+/** A pipeline's card for this person, or for this one record. */
+export async function cardFor(
+  ctx: ExtensionContext,
+  pipelineId: string,
+  of: { personId: string } | { record: RecordRef },
+): Promise<Rec | null> {
   const found = await ctx.ops.call<Page>("record.list", {
     object: "pipelines.card",
     filter: {
       and: [
-        { field: "person", op: "eq", value: personId },
         { field: "pipeline", op: "eq", value: pipelineId },
+        ...("record" in of
+          ? [{ field: "recordKey", op: "eq", value: recordKeyOf(of.record) }]
+          : [
+              { field: "person", op: "eq", value: of.personId },
+              { field: "recordKey", op: "is_null" },
+            ]),
       ],
     },
     limit: 1,
@@ -666,12 +710,14 @@ async function cardFor(ctx: ExtensionContext, personId: string, pipelineId: stri
 }
 
 /**
- * Puts a person on a step: their card on that pipeline moves there, or one is made. A card that
- * ended and comes back to a step starts a new round, so the step's follow-ups go again.
+ * Puts a card on a step: `existing` moves there, or with none a card is made for the person. A
+ * card that ended and comes back to a step starts a new round, so the step's follow-ups go again;
+ * so does one whose record another took the place of (`restart`).
  */
 export async function placeCard(
   ctx: ExtensionContext,
   input: {
+    existing: Rec | null;
     personId: string;
     step: Rec;
     ownerId?: string | null;
@@ -679,12 +725,21 @@ export async function placeCard(
     note?: string | null;
     movedBy: MovedBy;
     movedWhy?: string | null;
+    /** The record that moved it, for a screen to show. */
+    about?: RecordRef | null;
+    /** The one record the card is for, on a pipeline with a card for each. */
+    record?: RecordRef | null;
+    restart?: boolean;
   },
 ): Promise<{ id: string; created: boolean; from: string | null; moved: boolean }> {
   const pipelineId = text(input.step.values.pipeline);
   if (!pipelineId) throw new OpsCallError("invalid_input", "That step has no pipeline");
   const now = new Date().toISOString();
-  const existing = await cardFor(ctx, input.personId, pipelineId);
+  const { existing } = input;
+  const about = {
+    ...(input.about ? { aboutObject: input.about.object, aboutId: input.about.id } : {}),
+    ...(input.record ? { recordKey: recordKeyOf(input.record) } : {}),
+  };
   if (!existing) {
     let ownerId = input.ownerId ?? null;
     if (!ownerId) {
@@ -703,6 +758,7 @@ export async function placeCard(
         stepSince: now,
         round: 1,
         movedBy: input.movedBy,
+        ...about,
         ...(input.movedWhy ? { movedWhy: input.movedWhy } : {}),
         ...(ownerId ? { owner: ownerId } : {}),
         ...(input.sourceId ? { source: input.sourceId } : {}),
@@ -712,7 +768,9 @@ export async function placeCard(
     return { id: made.id, created: true, from: null, moved: true };
   }
   const from = text(existing.values.step);
-  if (from === input.step.id) return { id: existing.id, created: false, from, moved: false };
+  if (from === input.step.id && !input.restart) {
+    return { id: existing.id, created: false, from, moved: false };
+  }
   const reopening =
     stepType(existing.values.status) !== "open" && stepType(input.step.values.type) === "open";
   await ctx.ops.call("record.update", {
@@ -720,13 +778,14 @@ export async function placeCard(
     id: existing.id,
     // Only from the step it was read on: a move made in the same moment is a conflict, and the
     // caller looks again (`placing`), so a card never goes back over a move it did not see.
-    ...(from ? { from } : {}),
+    ...(from && from !== input.step.id ? { from } : {}),
     values: {
       step: input.step.id,
       stepSince: now,
       movedBy: input.movedBy,
       movedWhy: input.movedWhy ?? null,
-      ...(reopening ? { round: (num(existing.values.round) || 1) + 1 } : {}),
+      ...about,
+      ...(reopening || input.restart ? { round: (num(existing.values.round) || 1) + 1 } : {}),
       ...(input.note ? { note: input.note } : {}),
     },
   });
@@ -748,6 +807,14 @@ export async function placing<T>(move: () => Promise<T>): Promise<T> {
     }
   }
 }
+
+/** Refuses a person's card on a pipeline that has a card for each record. */
+const cardsByRecord = (pipeline: Rec, field: string) =>
+  new OpsCallError(
+    "invalid_input",
+    `Cards on ${text(pipeline.values.name) ?? "this pipeline"} are added by themselves`,
+    { rule: "cards_by_record", field },
+  );
 
 export const cardAdd = defineTool({
   description:
@@ -797,6 +864,15 @@ export const cardAdd = defineTool({
     const step = stepId
       ? await ctx.ops.call<Rec>("record.get", { object: "pipelines.step", id: stepId })
       : null;
+    const pipeline = step
+      ? await ctx.ops.call<Rec>("record.get", {
+          object: "pipelines.pipeline",
+          id: text(step.values.pipeline) ?? "",
+        })
+      : null;
+    if (pipeline && oneCardFor(pipeline) === "record") {
+      throw cardsByRecord(pipeline, "stepId");
+    }
     const by = staffName(ctx);
     const movedWhy = by ? `Added by ${by}` : null;
     const answer = (
@@ -816,15 +892,10 @@ export const cardAdd = defineTool({
     if (!who) {
       const person = personValues(input.person as z.infer<typeof newPerson>);
       try {
-        if (step) {
+        if (step && pipeline) {
           // The person and their card in one batch, after the host's duplicate check: a card
           // that is refused leaves no person behind.
-          let ownerId = staffId(ctx);
-          const pipeline = await ctx.ops.call<Rec>("record.get", {
-            object: "pipelines.pipeline",
-            id: text(step.values.pipeline) ?? "",
-          });
-          ownerId = text(pipeline.values.newCardsGoTo) ?? ownerId;
+          const ownerId = text(pipeline.values.newCardsGoTo) ?? staffId(ctx);
           const made = await ctx.ops.call<{ personId: string; id: string }>("person.createWith", {
             person,
             object: "pipelines.card",
@@ -862,10 +933,11 @@ export const cardAdd = defineTool({
     }
     if (source) await addPersonSource(ctx, who.id, source.id);
     // Not on a pipeline: the person is on file with their source, and that is all.
-    if (!step) return answer(who, null);
+    if (!step || !pipeline) return answer(who, null);
     const person = who.id;
-    const placed = await placing(() =>
+    const placed = await placing(async () =>
       placeCard(ctx, {
+        existing: await cardFor(ctx, pipeline.id, { personId: person }),
         personId: person,
         step,
         sourceId: source?.id ?? null,
@@ -909,8 +981,12 @@ export const cardMove = defineTool({
     const personId = text(record.values.person);
     if (!personId) throw new OpsCallError("not_found", "No such card");
     const by = staffName(ctx);
-    const placed = await placing(() =>
+    const placed = await placing(async () =>
       placeCard(ctx, {
+        existing: await ctx.ops.call<Rec>("record.get", {
+          object: "pipelines.card",
+          id: record.id,
+        }),
         personId,
         step,
         movedBy: "hand",
@@ -1039,10 +1115,27 @@ export const pipelineSave = defineTool({
     steps: z.array(stepIn).min(1).max(12),
     ends: z.array(endIn).min(1).max(6),
     newCardsGoTo: z.string().min(1).max(64).nullable().optional(),
+    oneCardFor: z
+      .enum(["person", "record"])
+      .optional()
+      .describe("A new pipeline only: a card for each person, or for each record (a quote)"),
   }),
   output: pipelineSchema,
   async handler(input, ctx) {
     let pipelineId = input.id ?? null;
+    if (pipelineId && input.oneCardFor) {
+      const saved = await ctx.ops.call<Rec>("record.get", {
+        object: "pipelines.pipeline",
+        id: pipelineId,
+      });
+      if (oneCardFor(saved) !== input.oneCardFor) {
+        throw new OpsCallError(
+          "invalid_input",
+          "What a pipeline has a card for is chosen when it is made",
+          { field: "oneCardFor" },
+        );
+      }
+    }
     const before = pipelineId ? await stepsOf(ctx, pipelineId) : [];
     const kept = new Set([...input.steps, ...input.ends].map((s) => s.id).filter(Boolean));
     const unknown = [...kept].find((id) => !before.some((s) => s.id === id));
@@ -1080,7 +1173,11 @@ export const pipelineSave = defineTool({
       const others = await pipelinesList(ctx);
       const made = await ctx.ops.call<Rec>("record.create", {
         object: "pipelines.pipeline",
-        values: { ...values, position: others.length + 1 },
+        values: {
+          ...values,
+          oneCardFor: input.oneCardFor ?? "person",
+          position: others.length + 1,
+        },
       });
       pipelineId = made.id;
     }
@@ -1119,6 +1216,7 @@ export const pipelineSave = defineTool({
       id: pipeline.id,
       name: text(pipeline.values.name) ?? "",
       newCardsGoTo: text(pipeline.values.newCardsGoTo),
+      oneCardFor: oneCardFor(pipeline),
       steps: await stepsOf(ctx, pipeline.id),
     };
   },
@@ -1131,33 +1229,103 @@ export const pipelineSave = defineTool({
 const SETUP_PERMISSION = "pipelines:setup";
 const BY_A_PERSON = { personApproves: true, permission: SETUP_PERMISSION } as const;
 
+/** The most cards removing a step moves; past it, they are moved first. */
+const REMOVE_MAX = 100;
+
 export const stepRemove = defineTool({
   description:
-    "Removes a step or an ending from its pipeline. Refused while cards are on it: move them " +
-    "to another step first. Its follow-ups stop with it.",
+    "Removes a step or an ending from its pipeline. Cards on it move to moveCardsTo, another step " +
+    "of that pipeline (for an ending, another ending); without it, refused while cards are on " +
+    "it. Its follow-ups stop with it.",
   risk: "destructive",
   ...BY_A_PERSON,
-  input: z.object({ stepId: z.string().min(1).max(100) }),
-  output: z.object({ removed: z.boolean() }),
+  input: z.object({
+    stepId: z.string().min(1).max(100),
+    moveCardsTo: z
+      .string()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe("The step its cards move to, when it has any"),
+  }),
+  output: z.object({ removed: z.boolean(), moved: z.number().int() }),
   async handler(input, ctx) {
     const step = await ctx.ops.call<Rec>("record.get", {
       object: "pipelines.step",
       id: input.stepId,
     });
-    const on = await ctx.ops.call<Page>("record.list", {
-      object: "pipelines.card",
-      filter: { field: "step", op: "eq", value: input.stepId },
-      limit: 1,
-    });
+    const name = text(step.values.name) ?? "this step";
+    const on = await listAll(
+      ctx,
+      "pipelines.card",
+      { field: "step", op: "eq", value: input.stepId },
+      REMOVE_MAX,
+    );
+    const target =
+      input.moveCardsTo && on.items.length
+        ? await ctx.ops.call<Rec>("record.get", {
+            object: "pipelines.step",
+            id: input.moveCardsTo,
+          })
+        : null;
+    if (on.items.length && (!target || on.more)) {
+      throw new OpsCallError("conflict", `Move the cards on ${name} to another step first`, {
+        rule: "step_in_use",
+        stepId: input.stepId,
+      });
+    }
+    if (target) {
+      const ending = stepType(step.values.type) !== "open";
+      if (
+        target.id === step.id ||
+        text(target.values.pipeline) !== text(step.values.pipeline) ||
+        // A card that ended stays ended: it is not opened again by tidying the endings.
+        (ending && stepType(target.values.type) === "open")
+      ) {
+        throw new OpsCallError(
+          "invalid_input",
+          ending ? "Move its cards to another ending" : "Move its cards to another of its steps",
+          { field: "moveCardsTo" },
+        );
+      }
+      const by = staffName(ctx);
+      for (const one of on.items) {
+        const personId = text(one.values.person);
+        if (!personId) continue;
+        const placed = await placing(async () => {
+          const now = await ctx.ops.call<Rec>("record.get", {
+            object: "pipelines.card",
+            id: one.id,
+          });
+          // Moved off it by someone else in the meantime: left where they put it.
+          if (text(now.values.step) !== step.id) return null;
+          return placeCard(ctx, {
+            existing: now,
+            personId,
+            step: target,
+            movedBy: "hand",
+            movedWhy: by ? `${name} removed by ${by}` : `${name} removed`,
+          });
+        });
+        if (placed?.moved) await followStep(ctx, placed.id);
+      }
+    }
+    // One that came while the others were moving: the step stays, to be removed again.
     if (on.items.length) {
-      throw new OpsCallError(
-        "conflict",
-        `Move the cards on ${text(step.values.name) ?? "this step"} to another step first`,
-        { rule: "step_in_use", stepId: input.stepId },
-      );
+      const late = await ctx.ops.call<Page>("record.list", {
+        object: "pipelines.card",
+        filter: { field: "step", op: "eq", value: input.stepId },
+        limit: 1,
+      });
+      if (late.items.length) {
+        throw new OpsCallError("conflict", `Another card reached ${name}. Remove it again`, {
+          rule: "step_in_use",
+          stepId: input.stepId,
+        });
+      }
     }
     await ctx.ops.call("record.delete", { object: "pipelines.step", id: input.stepId });
-    return { removed: true };
+    return { removed: true, moved: on.items.length };
   },
 });
 
@@ -1219,6 +1387,17 @@ export const sourceSave = defineTool({
   }),
   output: z.object({ id: z.string() }),
   async handler(input, ctx) {
+    if (input.startStepId) {
+      const start = await ctx.ops.call<Rec>("record.get", {
+        object: "pipelines.step",
+        id: input.startStepId,
+      });
+      const pipeline = await ctx.ops.call<Rec>("record.get", {
+        object: "pipelines.pipeline",
+        id: text(start.values.pipeline) ?? "",
+      });
+      if (oneCardFor(pipeline) === "record") throw cardsByRecord(pipeline, "startStepId");
+    }
     const values = {
       ...(input.name ? { name: input.name } : {}),
       ...(input.startStepId !== undefined ? { start: input.startStepId } : {}),
@@ -1349,6 +1528,7 @@ const templateStep = z.object({
 const templateSchema = z.object({
   id: z.string(),
   name: z.string(),
+  oneCardFor: z.enum(["person", "record"]).default("person"),
   steps: z.array(templateStep),
   ends: z.array(
     z.object({ name: z.string(), move: z.string().optional(), type: z.enum(["won", "lost"]) }),
@@ -1374,6 +1554,7 @@ export const templates = defineTool({
         const parsed = templateSchema.safeParse({
           id: record.id,
           name: text(record.values.name) ?? "",
+          oneCardFor: outline?.oneCardFor ?? "person",
           steps: outline?.steps ?? [],
           ends: outline?.ends ?? [],
         });
