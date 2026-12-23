@@ -625,6 +625,15 @@ describe("a job brought in from another system (stage 132)", () => {
         )
       ).items,
     ).toEqual([]);
+    // A job brought in whose only visit was refused is still the file's to change.
+    const row = { key: unique("J-"), title: "Fan in the bathroom", customerId: customer };
+    const brought = await bring(row);
+    const refusedVisit = { ...clashing, key: unique("V-"), jobId: brought.jobId };
+    expect((await refusal(visit(refusedVisit))).code).toBe("conflict");
+    expect(await bring({ ...row, title: "Fan in the ensuite" })).toMatchObject({
+      outcome: "updated",
+      fields: ["title"],
+    });
     await run("x.jobs.cancelVisit", { visitId: first.visitId }, staff(member));
     expect(await visit(clashing)).toMatchObject({ outcome: "created" });
     expect(
