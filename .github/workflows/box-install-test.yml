@@ -6,10 +6,16 @@
 # migrations are the real ones, against a real Postgres. scripts/box-install-test.mjs.
 #
 # No AWS account, no AWS key and no secret: GITHUB_TOKEN reads the release's image. The script
-# skips (and says why) where the runner lacks what a box has.
+# fails (and says why) where the runner lacks what a box has.
+#
+# release.yml calls it with the release's own bundle. By hand (Actions → Install test on a box →
+# Run workflow, on any branch) it tests that commit with no release: the images and the bundle are
+# built on the runner as release.yml builds them and pushed to a registry on the runner, standing
+# in for GHCR, so nothing is published.
 name: Install test on a box
 
 on:
+  workflow_dispatch:
   workflow_call:
     inputs:
       to_version:
@@ -31,19 +37,48 @@ jobs:
     timeout-minutes: 40
     env:
       GITHUB_TOKEN: ${{ github.token }}
+      # By hand there is no release: a version no release has.
+      VERSION: ${{ inputs.to_version || '0.0.0-beta.1' }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: ${{ inputs.bundle_artifact && 1 || 0 }}
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - run: pnpm install --frozen-lockfile --filter "create-composable-os..."
+      - if: inputs.bundle_artifact != ''
+        run: pnpm install --frozen-lockfile --filter "create-composable-os..."
+      - if: inputs.bundle_artifact == ''
+        run: pnpm install --frozen-lockfile
       - name: Build the CLI
         run: pnpm --filter create-composable-os build
-      - uses: actions/download-artifact@v4
+      - if: inputs.bundle_artifact != ''
+        uses: actions/download-artifact@v4
         with:
           name: ${{ inputs.bundle_artifact }}
           path: release-bundle
+
+      # By hand: a registry on this runner in GHCR's place, over http (BuildKit pushes to a loopback
+      # address that way), which `cos` is told with COS_IMAGE_REGISTRY_ORIGIN.
+      - name: A registry on the runner, in GHCR's place
+        if: inputs.bundle_artifact == ''
+        run: |
+          docker run -d --name box-test-ghcr -p 127.0.0.1:5001:5000 registry:2
+          docker buildx create --name box-test --driver docker-container --driver-opt network=host \
+            --use --bootstrap
+          curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:5001/v2/
+          echo "COS_IMAGE_REGISTRY_ORIGIN=http://127.0.0.1:5001" >> "$GITHUB_ENV"
+      - name: Build the images and the release, as release.yml does
+        if: inputs.bundle_artifact == ''
+        run: |
+          node scripts/release/build-image.ts --image 127.0.0.1:5001/composable-os/fixture-host \
+            --version "$VERSION" --host fixture --push --record host-image/image.json
+          node apps/checks/scripts/build-image.mjs "127.0.0.1:5001/composable-os/checks:$VERSION" \
+            --platform linux/arm64 --push --record checks-image/checks.json
+          node scripts/release/build-release.ts --version "$VERSION" --hosts all --out release-bundle \
+            --image-file host-image/image.json --image-host fixture --checks-file checks-image/checks.json
+
       - name: Install and upgrade the fixture host's fleet on this runner
-        run: node scripts/box-install-test.mjs --bundle-dir release-bundle --version "${{ inputs.to_version }}" --host fixture
+        run: node scripts/box-install-test.mjs --bundle-dir release-bundle --version "$VERSION" --host fixture
