@@ -58,6 +58,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "jobs.pipeline": "New pipeline | name",
   "jobs.price": "New fixed price | name, visitType, amount",
   "jobs.rate": "New rate | name, perHour",
+  "jobs.service": { none: "noted each morning by servicesDue for work that is due again" },
   "jobs.site": "New site | name, customer, line1, suburb, region, postcode",
   "jobs.stage": "New stage | name, pipeline, type, position",
   "jobs.variation": { none: "proposed with proposeVariation and decided by the office" },
