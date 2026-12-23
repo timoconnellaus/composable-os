@@ -46,7 +46,7 @@ const jobs = createJobsHooks(
 const unsent = createJobsHooks(
   react,
   fakeClient<JobsOperations>(JOBS_HOOKS_CALL, {
-    "x.jobs.jobQuote": { ...jobQuote, jobId: "job_2", quote: null, quoteIds: [] },
+    "x.jobs.jobQuote": { ...jobQuote, jobId: "job_2", quote: null, quoteIds: [], quotes: [] },
     "x.jobs.quoteFor": {
       ...jobQuoteFor,
       jobId: "job_2",

@@ -206,7 +206,8 @@ roster as everyone's shifts.
    and the button becomes Book a visit, which opens the Schedule on that job. After a quote is
    declined, runs out or is withdrawn, the button is New quote, which writes a draft from the job's
    prices to check and send. If the connection drops while a quote is sending, the page says whether
-   it went, and pressing again never sends it twice. With the Pipelines
+   it went, and pressing again never sends it twice. Where the customer already has another quote for
+   the job, or the job has another draft, the page says so before a quote goes. With the Pipelines
    pack installed, **Pipelines** says where the quote's card stands and opens it. The page's tabs
    are Overview, Visits, Quote, Invoice and Photos.
 3. **Book the work.** `bookVisit` with the job, visit type, start (the end defaults to the type's

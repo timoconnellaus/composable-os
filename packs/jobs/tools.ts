@@ -715,8 +715,8 @@ export const jobSummary = defineTool({
   description:
     "One job for the office: its stage, customer, site, billing basis, the facts the host keeps " +
     "(accepted, signed off, invoiced), its visits with their crew (where it has more than are " +
-    "listed, those still to come first, then the latest before them), its variations and how many " +
-    "lines it has of each kind and state. No prices: what is owed is unbilled's, for those who " +
+    "listed, those still to come and the latest before them; always in date order), its variations " +
+    "and how many lines it has of each kind and state. No prices: what is owed is unbilled's, for those who " +
     "see prices. Read-only.",
   input: z.object({ jobId: id }),
   output: z.object({
@@ -4168,7 +4168,7 @@ async function quotesOf(ctx: ExtensionContext, jobId: string) {
   const draft = of("draft");
   const sent = of("sent");
   return {
-    ids: page.items.map((q) => q.id),
+    all: page.items,
     accepted,
     draft,
     sent,
@@ -4520,17 +4520,22 @@ export const jobQuote = defineTool({
       .describe("The deposit asked about, as quote.update takes it; null where none was given"),
     jobAccepted: z.boolean().describe("True once the job holds its Accepted fact"),
     quoteIds: z.array(z.string()).describe("Every quote about the job, newest first"),
+    quotes: z
+      .array(z.object({ quoteId: z.string(), state: z.enum(QUOTE_STATES) }))
+      .describe("The same quotes with the state of each: a job can hold more than one"),
   }),
   risk: "read",
   permission: PRICES,
   async handler(input, ctx) {
     staffOf(ctx);
     const job = await get(ctx, JOB, input.jobId);
-    const { current, ids: quoteIds } = await quotesOf(ctx, job.id);
+    const { current, all } = await quotesOf(ctx, job.id);
+    const quoteIds = all.map((q) => q.id);
+    const quotes = all.map((q) => ({ quoteId: q.id, state: q.state as QuoteState }));
     const jobAccepted = text(job.values.acceptedAt) !== null;
     const asked = input.deposit ? depositAs(input.deposit.kind, input.deposit.value) : null;
     if (!current) {
-      return { jobId: job.id, quote: null, depositToSet: asked, jobAccepted, quoteIds };
+      return { jobId: job.id, quote: null, depositToSet: asked, jobAccepted, quoteIds, quotes };
     }
     const quote = await ctx.ops.call<HostQuote>("quote.get", { id: current.id });
     const { jobId: _job, ...out } = quoteOf(
@@ -4544,6 +4549,7 @@ export const jobQuote = defineTool({
       depositToSet: asked,
       jobAccepted,
       quoteIds,
+      quotes,
     };
   },
 });

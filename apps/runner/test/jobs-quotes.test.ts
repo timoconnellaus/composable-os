@@ -303,6 +303,10 @@ describe("quotes for a job (stage 104 step 5)", () => {
     expect(await seen()).toMatchObject({
       quote: { quoteId: next.id, state: "draft" },
       quoteIds: [next.id, first.id],
+      quotes: [
+        { quoteId: next.id, state: "draft" },
+        { quoteId: first.id, state: "withdrawn" },
+      ],
     });
   });
 

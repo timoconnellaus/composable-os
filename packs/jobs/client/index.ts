@@ -640,6 +640,8 @@ export function visitAt(
 
 /** How many visits a job's overview lists; its Visits tab has them all. */
 const VISIT_LINES = 5;
+/** How long past its end a visit still counts as happening while its crew is on site. */
+const ON_SITE_OVER = 12 * 60 * 60_000;
 const VISIT_ENDED: Readonly<Record<string, string>> = { done: "done", missed: "missed" };
 
 /**
@@ -654,7 +656,10 @@ export function visitLines(
 ): { lines: { id: string; words: string }[]; more: string | null } {
   const live = job.visits.filter((v) => v.state !== "cancelled");
   const open = live.filter((v) => (VISIT_OPEN_STATES as readonly unknown[]).includes(v.state));
-  const next = open.findIndex((v) => Date.parse(v.ends ?? v.starts ?? "") >= now);
+  // A crew still on site past the visit's end is there now, unless it was left unmarked for longer.
+  const until = (v: (typeof open)[number]) =>
+    Date.parse(v.ends ?? v.starts ?? "") + (v.state === "on_site" ? ON_SITE_OVER : 0);
+  const next = open.findIndex((v) => until(v) >= now);
   const last = Math.max(0, open.length - VISIT_LINES);
   const from = next === -1 ? last : Math.min(next, last);
   const shown = open.length ? open.slice(from, from + VISIT_LINES) : live.slice(-VISIT_LINES);

@@ -76,12 +76,19 @@ const button = (name: string) =>
 const press = (name: string) => act(async () => button(name)?.click());
 const answered = (data: unknown) => ({ data, isPending: false, error: null });
 
+/** A job's quotes as the host lists them: the one that counts, and any others. */
+const listed = (held: Quote | null, others: { quoteId: string; state: string }[] = []) => [
+  ...(held ? [{ quoteId: held.quoteId, state: held.state }] : []),
+  ...others,
+];
+
 /** The section's hooks over a held quote that a write changes, as the host's answers do. */
 function office(start: Quote | null, over: Record<string, unknown> = {}) {
   let held: Quote | null = start;
   const answer = () => ({
     quote: held,
     quoteIds: held ? [held.quoteId] : [],
+    quotes: listed(held),
     jobAccepted: held?.state === "accepted",
   });
   const create = vi.fn(async () => {
@@ -230,13 +237,15 @@ describe("a job's next step", () => {
     create.mockImplementationOnce(async () => ({}));
     let written = false;
     (jobs as unknown as Record<string, unknown>).useJobQuote = () => ({
-      ...answered({ quote: written ? over : null, quoteIds: [], jobAccepted: false }),
+      ...answered({ quote: written ? over : null, quoteIds: [], quotes: [], jobAccepted: false }),
       refetch: async () => {
         if (!create.mock.calls.length) {
-          return { data: { quote: null, quoteIds: [], jobAccepted: false } };
+          return { data: { quote: null, quoteIds: [], quotes: [], jobAccepted: false } };
         }
         written = true;
-        return { data: { quote: over, quoteIds: ["qte_1"], jobAccepted: false } };
+        return {
+          data: { quote: over, quoteIds: ["qte_1"], quotes: listed(over), jobAccepted: false },
+        };
       },
     });
     await mount(<Page jobs={jobs} />);
@@ -267,7 +276,8 @@ describe("a job's next step", () => {
     const over = (version: number) =>
       ({ ...QUOTE, version, depositWarning: { message: "The deposit is over 10%." } }) as Quote;
     let held = over(3);
-    const answer = () => answered({ quote: held, quoteIds: ["qte_1"], jobAccepted: false });
+    const answer = () =>
+      answered({ quote: held, quoteIds: ["qte_1"], quotes: listed(over), jobAccepted: false });
     const { jobs, send } = office(over(3), {
       useJobQuote: () => ({ ...answer(), refetch: async () => answer() }),
     });
@@ -338,8 +348,14 @@ describe("a job's next step", () => {
     const { jobs, create, send } = office(null);
     const theirs = { ...QUOTE, state: "sent" } as Quote;
     (jobs as unknown as Record<string, unknown>).useJobQuote = () => ({
-      ...answered({ quote: null, quoteIds: [], jobAccepted: false }),
-      refetch: async () => answered({ quote: theirs, quoteIds: ["qte_1"], jobAccepted: false }),
+      ...answered({ quote: null, quoteIds: [], quotes: [], jobAccepted: false }),
+      refetch: async () =>
+        answered({
+          quote: theirs,
+          quoteIds: ["qte_1"],
+          quotes: listed(theirs),
+          jobAccepted: false,
+        }),
     });
     await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
     await press("Send quote");
@@ -400,6 +416,8 @@ describe("a job's next step", () => {
   /** What the client throws when the host could not be reached. */
   const dropped = () => Object.assign(new Error("Could not reach"), { name: "NetworkError" });
   const UNKNOWN = "we don't know if the quote was sent";
+  const EMAIL_UNKNOWN =
+    "Quote sent, but we don't know if its email went. Check that the customer has it.";
 
   it("a send whose answer is lost is asked again as the same call, and says it went", async () => {
     const { jobs, send } = office(QUOTE);
@@ -421,10 +439,81 @@ describe("a job's next step", () => {
       throw dropped();
     });
     send.mockRejectedValueOnce(dropped());
+    // Asked once more, the host answers what the send did, its email with it.
+    send.mockResolvedValueOnce({ email: { status: "not_sent", reason: "No email address." } });
     await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
     await press("Send quote");
-    expect(box.querySelector("[role=status]")?.textContent).toBe("Quote sent");
+    const inputs = (send.mock.calls as unknown[][]).map((c) => c[0]);
+    expect(inputs[2]).toBe(inputs[0]);
+    expect(box.querySelector("[role=status]")?.textContent).toBe(
+      "Quote sent, but not by email. No email address.",
+    );
     expect(said()).not.toContain(UNKNOWN);
+    // The quote's own section and the pipelines have to be told.
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("a send that went is found although another draft is the job's quote now", async () => {
+    const { at, draw, jobs, send } = line(QUOTE);
+    send.mockImplementation(async () => {
+      at.quote = { ...QUOTE, quoteId: "qte_2" } as Quote;
+      at.others = [{ quoteId: "qte_1", state: "sent" }];
+      throw dropped();
+    });
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    await draw();
+    expect(said()).toContain(EMAIL_UNKNOWN);
+    expect(said()).not.toContain("was not sent");
+    // The other draft is not sent before it is said that the customer has one.
+    send.mockClear();
+    await press("Send quote");
+    expect(send).not.toHaveBeenCalled();
+    expect(said()).toContain("The customer already has another quote for this job.");
+    await press("Send quote");
+    expect((send.mock.calls as unknown[][])[0]?.[0]).toEqual({ id: "qte_2", version: 3 });
+  });
+
+  it("a second draft is said before either goes", async () => {
+    const { at, jobs, send } = line(QUOTE);
+    at.others = [{ quoteId: "qte_0", state: "draft" }];
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    expect(send).not.toHaveBeenCalled();
+    expect(said()).toContain("This job has another quote that is not sent yet.");
+  });
+
+  it("a draft that revises the sent quote is no second quote", async () => {
+    const { at, jobs, send } = line({ ...QUOTE, replaces: "qte_0" } as Quote);
+    at.others = [{ quoteId: "qte_0", state: "sent" }];
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("a lost answer is not forgotten when the next one is a refusal", async () => {
+    const { at, draw, jobs, send } = line(QUOTE);
+    send.mockRejectedValueOnce(dropped()).mockImplementationOnce(async () => {
+      at.up = false;
+      throw Object.assign(new Error("Too many requests"), { code: "rate_limited" });
+    });
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    await draw();
+    expect(said()).toContain(UNKNOWN);
+    expect(said()).not.toContain("was not sent");
+  });
+
+  it("a quote someone else sent in between says so", async () => {
+    const { at, jobs, send } = line(QUOTE);
+    send.mockImplementationOnce(async () => {
+      at.quote = { ...QUOTE, state: "sent", version: 4 } as Quote;
+      throw Object.assign(new Error("Not a draft"), { code: "conflict" });
+    });
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(said()).toContain("This quote has already been sent.");
   });
 
   it("a send that did not go says so, keeps its button, and goes as the same call", async () => {
@@ -442,8 +531,17 @@ describe("a job's next step", () => {
 
   /** A page whose connection can go: reads fail and keep their last answer, as the client does. */
   function line(start: Quote | null) {
-    const at = { up: true, went: false, quote: start };
-    const answer = () => ({ quote: at.quote, quoteIds: [], jobAccepted: false });
+    const at = {
+      up: true,
+      quote: start,
+      others: [] as { quoteId: string; state: string }[],
+    };
+    const answer = () => ({
+      quote: at.quote,
+      quoteIds: [],
+      quotes: listed(at.quote, at.others),
+      jobAccepted: false,
+    });
     let shown = answer();
     const failed = () => (at.up ? null : dropped());
     const made = office(start, {
@@ -485,16 +583,20 @@ describe("a job's next step", () => {
     expect(said()).toContain(UNKNOWN);
     expect(send).toHaveBeenCalledTimes(2);
     at.up = true;
+    // The same call, which the host answers as it did the first time.
+    send.mockResolvedValueOnce({ email: { status: "sent", reason: null } });
     await press("Send quote");
     await draw();
-    expect(send).toHaveBeenCalledTimes(2);
+    const inputs = (send.mock.calls as unknown[][]).map((c) => c[0]);
+    expect(inputs).toHaveLength(3);
+    expect(inputs[2]).toBe(inputs[0]);
     expect(box.querySelector("[role=status]")?.textContent).toBe("Quote sent");
     expect(said()).not.toContain(UNKNOWN);
     expect(button("Send quote")).toBeUndefined();
   });
 
   it("says it went once the page has read the quote again by itself", async () => {
-    const { at, draw, jobs, send } = line(QUOTE);
+    const { at, create, draw, jobs, send } = line(QUOTE);
     send.mockImplementation(async () => {
       at.quote = { ...QUOTE, state: "sent", version: 4 } as Quote;
       at.up = false;
@@ -505,14 +607,26 @@ describe("a job's next step", () => {
     at.up = true;
     await jobs.useJobQuote("job_1").refetch();
     await draw();
-    expect(said()).toBe("Quote sent");
+    expect(said()).toBe(EMAIL_UNKNOWN);
+    // The customer says no: a new quote is written, and nothing more is said of the old one.
+    at.quote = { ...QUOTE, state: "declined", version: 5 } as Quote;
+    await jobs.useJobQuote("job_1").refetch();
+    await draw();
+    expect(said()).toBe("New quote");
+    create.mockImplementationOnce(async () => {
+      at.quote = { ...QUOTE, quoteId: "qte_2" } as Quote;
+      return {};
+    });
+    await press("New quote");
+    await draw();
+    expect(said()).toBe("New quote written. Check it before you send it.Send quote");
   });
 
   it("does not wait for ever on a read the browser holds back while offline", async () => {
     const { jobs, send } = office(QUOTE);
     const online = vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
     (jobs as unknown as Record<string, unknown>).useJobQuote = () => ({
-      ...answered({ quote: QUOTE, quoteIds: [], jobAccepted: false }),
+      ...answered({ quote: QUOTE, quoteIds: [], quotes: [], jobAccepted: false }),
       refetch: () => new Promise(() => {}),
     });
     await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
@@ -553,6 +667,18 @@ describe("a job's next step", () => {
     await press("New quote");
     const inputs = (create.mock.calls as unknown[][]).map((c) => c[0]);
     expect(inputs[1]).toBe(inputs[0]);
+    expect(said()).toContain("This job has a new quote. Check it before you send it.");
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("does not say a new quote is written when its draft is no longer there", async () => {
+    const { jobs, create } = office({ ...QUOTE, quoteId: "qte_0", state: "declined" } as Quote);
+    // The host answers a repeated call as it did the first time.
+    create.mockResolvedValueOnce({});
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
+    await press("New quote");
+    expect(said()).toContain("The new quote was not written. Press New quote to try again.");
+    await press("New quote");
     expect(said()).toContain("New quote written.");
   });
 
@@ -649,6 +775,22 @@ describe("a job's visits", () => {
     expect(ids("2026-03-03T08:30:00Z")[0]).toBe("vis_3");
     // Near the end the list stays full, with the next one in it.
     expect(ids("2026-03-08T00:00:00Z")).toEqual(["vis_5", "vis_6", "vis_7", "vis_8", "vis_9"]);
+  });
+
+  it("counts a crew still on site past the visit's end as now, but not one left unmarked", () => {
+    const visits = Array.from({ length: 8 }, (_, i) =>
+      visit(`vis_${i + 1}`, {
+        state: i < 2 ? "on_site" : "booked",
+        starts: `2026-03-0${i + 1}T01:00:00.000Z`,
+        ends: `2026-03-0${i + 1}T03:00:00.000Z`,
+      }),
+    );
+    const { lines } = visitLines(
+      { visits, moreVisits: false } as never,
+      new Map(),
+      Date.parse("2026-03-02T05:00:00.000Z"),
+    );
+    expect(lines[0]?.id).toBe("vis_2");
   });
 
   it("says a job has none", async () => {
