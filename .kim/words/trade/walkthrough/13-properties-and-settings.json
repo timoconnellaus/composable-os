@@ -1,0 +1,26 @@
+{
+  "checks": [
+    {
+      "hash": "60a60a501f57405dec87a486b91341afc43c7ba4435a4630ce7ce64c1cc2ff5b",
+      "at": "2026-12-23T12:07:39.022Z",
+      "note": "Landlord and Tenant now each have a First name and a Last name box on the new property form. No other words changed. Read against the UI wording rules: sentence case, only the optional boxes marked."
+    },
+    {
+      "hash": "60a60a501f57405dec87a486b91341afc43c7ba4435a4630ce7ce64c1cc2ff5b",
+      "at": "2026-12-23T12:07:53.920Z",
+      "note": "Landlord and Tenant now each have a First name and a Last name box on the new property form. No other words changed. Read against the UI wording rules: sentence case, only the optional boxes marked."
+    },
+    {
+      "hash": "2af56a64146f7476a9e5ddf34e16c3fde4643cfdf865a7d21d52fae679df00e5",
+      "at": "2026-12-23T12:39:56.816Z",
+      "note": "Only the markup of the form fields changed; every word is the same",
+      "unchanged": true
+    },
+    {
+      "hash": "5e3f8f82ddfefc57b3f0d9fc39021106d0887889d2067d2b8d05dd6b46372ef1",
+      "at": "2026-12-23T12:52:42.470Z",
+      "note": "Only the boxes' accessibility attributes changed",
+      "unchanged": true
+    }
+  ]
+}

@@ -125,10 +125,10 @@ export function Plan({
                 type="button"
                 tabIndex={-1}
                 aria-label={`${c.name} from ${dateLine(m)}`}
-                className="group flex cursor-pointer items-center justify-center border-l border-border/50 text-muted-foreground outline-none hover:bg-muted"
+                className="flex cursor-pointer items-center justify-center border-l border-border/50 text-muted-foreground outline-none hover:bg-muted"
                 onClick={() => onStart(c.id, m)}
               >
-                <PlusIcon className="size-3.5 opacity-0 group-hover:opacity-100" />
+                <PlusIcon className="size-3.5" />
               </button>
             ))}
           </div>

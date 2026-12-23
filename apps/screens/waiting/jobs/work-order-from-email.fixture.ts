@@ -205,7 +205,8 @@ export const fixture = {
     property: "17 Albermarle Street, Newtown",
     whatIsWrong:
       "Hot water system leaking at the base. Tenant reports water pooling in the laundry.",
-    tenant: "Jack Morrison",
+    tenantFirstName: "Jack",
+    tenantLastName: "Morrison",
     tenantsMobile: "0423 555 761",
     value: 50000,
     currency: "AUD",

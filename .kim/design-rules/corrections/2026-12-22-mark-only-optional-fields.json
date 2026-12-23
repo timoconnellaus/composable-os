@@ -3,7 +3,7 @@
   "product": "every",
   "wrong": "Every field had a label saying whether it was needed, and the button stayed off until the form was right.",
   "lesson": "Mark only the optional fields, in light grey. Put rarely used ones behind \"+ Add\". The button always works, and goes to the field that was missed.",
-  "status": "open",
-  "where": "ADR 1317 is the rule and lint checks new forms. Asterisks are left in the write-a-quote and change-an-invoice mockups, and some gym forms still turn the button off. The fields in the gym set-up wizard haven't been checked.",
+  "status": "done",
+  "where": "ADR 1317 is the rule and lint checks new forms. The gym forms and the set-up wizard (#1097), and the work order form and Record a payment (#1098), mark only optional fields and keep the button on. The agency, property, write-a-quote and change-an-invoice mockups follow it.",
   "replaces": "A label on every field saying whether it is needed (2026-12-22)."
 }
