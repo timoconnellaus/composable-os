@@ -1,14 +1,17 @@
 // @vitest-environment happy-dom
-// A job's own page (stage 104 step 18): its quote's lines and total, sending it, booking the first
-// visit once it is accepted, and where its card is on the pipelines.
-import type { JobQuote, JobsHooks } from "@composable-os/pack-jobs/client";
+// A job's own page (stage 104 step 18): its next step in the header (sending its quote, booking the
+// first visit), its customer, quote, visits, invoices and photos, and its card on the pipelines.
+import { type JobQuote, type JobsHooks, visitLines } from "@composable-os/pack-jobs/client";
 import type { PipelinesHooks } from "@composable-os/pack-pipelines/client";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { JobCustomer } from "../blocks/jobs-job/customer.tsx";
+import { JobHeader } from "../blocks/jobs-job/header.tsx";
+import { JobInvoices } from "../blocks/jobs-job/invoices.tsx";
 import { JobPipelines } from "../blocks/jobs-job/pipelines.tsx";
 import { JobQuoteSection, quoteDates } from "../blocks/jobs-job/quote.tsx";
+import { JobVisits } from "../blocks/jobs-job/visits.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -42,7 +45,9 @@ const SUPPLIED = {
   inStep: null,
   sameCustomer: null,
 };
+const refresh = vi.fn(async () => {});
 const links = {
+  refresh,
   screen: (key: string, record?: string) => `/s/jobs/${key}?record=${record}`,
   record: (object: string, id: string) => `/x/${object}/${id}`,
 } as never;
@@ -55,6 +60,7 @@ async function mount(node: React.ReactNode) {
   await act(async () => root?.render(node));
 }
 afterEach(async () => {
+  refresh.mockClear();
   await act(async () => root?.unmount());
   box.remove();
 });
@@ -120,8 +126,29 @@ describe("a job's customer", () => {
       } as unknown as PipelinesHooks,
     };
   }
-  const jobOf = (customer: string | null) =>
-    ({ useJobSummary: () => answered({ customer }) }) as unknown as JobsHooks;
+  const jobOf = (customer: string | null, over: Record<string, unknown> = {}) =>
+    ({
+      useJobSummary: () =>
+        answered({ customer, site: { name: "Home", address: "14 Marsh Lane, Leeds" }, ...over }),
+      useContacts: () =>
+        answered({
+          contacts: [
+            { personId: "per_2", name: "Ana Reyes", phone: "0400 000 002" },
+            { personId: "per_1", name: "Wei Chen", phone: "0400 000 001" },
+          ],
+        }),
+    }) as unknown as JobsHooks;
+
+  it("says who the customer is, where the job is and their mobile", async () => {
+    const { pipelines } = register(null);
+    await mount(
+      <JobCustomer jobs={jobOf("per_1")} pipelines={pipelines} jobId="job_1" words={words} />,
+    );
+    expect(said()).toContain("NameWei Chen");
+    expect(said()).toContain("Address14 Marsh Lane, Leeds");
+    expect(said()).toContain("Mobile0400 000 001");
+    expect(said()).not.toContain("Ana Reyes");
+  });
 
   it("shows the yes they gave when they booked: where, when and the words", async () => {
     const { pipelines } = register({
@@ -162,14 +189,28 @@ describe("a job's customer", () => {
   });
 });
 
-describe("a job's quote", () => {
+/** Draws the page again, as one query's new answer does for every part that reads it. */
+const again = (jobs: JobsHooks) => act(async () => root?.render(<Page jobs={jobs} />));
+
+/** The header over the quote's own section, as the job's page has them. */
+function Page({ jobs }: { jobs: JobsHooks }) {
+  return (
+    <>
+      <JobHeader jobs={jobs} jobId="job_1" links={links} />
+      <JobQuoteSection jobs={jobs} jobId="job_1" links={links} />
+    </>
+  );
+}
+
+describe("a job's next step", () => {
   it("is written from the job's prices and sent with one press", async () => {
     const { jobs, create, send } = office(null);
-    await mount(<JobQuoteSection jobs={jobs} jobId="job_1" links={links} />);
+    await mount(<Page jobs={jobs} />);
     expect(said()).toContain("Total before tax$750.00");
     await press("Send quote");
     expect(create).toHaveBeenCalledWith(SUPPLIED.create);
     expect(send).toHaveBeenCalledWith({ id: "qte_1", version: 3 });
+    await again(jobs);
     expect(said()).toContain("Total including GST$890.00");
     expect(said()).toContain("Labour 2 hours");
     expect(said()).toMatch(/Sent Mon,? 2 Mar · valid until Mon,? 16 Mar/);
@@ -192,12 +233,84 @@ describe("a job's quote", () => {
         return { data: { quote: over, quoteIds: ["qte_1"], jobAccepted: false } };
       },
     });
-    await mount(<JobQuoteSection jobs={jobs} jobId="job_1" links={links} />);
+    await mount(<Page jobs={jobs} />);
+    await press("Send quote");
+    expect(send).not.toHaveBeenCalled();
+    expect(said()).toContain("The quote is not sent yet. The deposit is over 10%.");
+    await again(jobs);
+    expect(said()).toContain("The deposit is over 10%.");
+    await press("Send quote");
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("a draft already written says its deposit in the header before it goes", async () => {
+    const over = { ...QUOTE, depositWarning: { message: "The deposit is over 10%." } } as Quote;
+    const { jobs, create, send } = office(over);
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    expect(send).not.toHaveBeenCalled();
+    expect(said()).toContain("The quote is not sent yet. The deposit is over 10%.");
+    await press("Send quote");
+    expect(create).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith({ id: "qte_1", version: 3 });
+  });
+
+  it("a draft changed since it was warned about is said again, and only that one is sent", async () => {
+    const over = (version: number) =>
+      ({ ...QUOTE, version, depositWarning: { message: "The deposit is over 10%." } }) as Quote;
+    let held = over(3);
+    const answer = () => answered({ quote: held, quoteIds: ["qte_1"], jobAccepted: false });
+    const { jobs, send } = office(over(3), {
+      useJobQuote: () => ({ ...answer(), refetch: async () => answer() }),
+    });
+    const draw = () =>
+      act(async () => root?.render(<JobHeader jobs={jobs} jobId="job_1" links={links} />));
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    held = over(4);
+    await draw();
     await press("Send quote");
     expect(send).not.toHaveBeenCalled();
     expect(said()).toContain("The deposit is over 10%.");
     await press("Send quote");
-    expect(create).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith({ id: "qte_1", version: 4 });
+  });
+
+  it("goes by what the host says of the draft now, not by the page's older answer", async () => {
+    const now = (over: Record<string, unknown>) => ({
+      useQuoteFor: () => ({
+        ...answered({ ...SUPPLIED, inStep: true, sameCustomer: true }),
+        refetch: async () => answered({ ...SUPPLIED, inStep: true, sameCustomer: true, ...over }),
+      }),
+    });
+    const prices = office(QUOTE, now({ inStep: false }));
+    await mount(<JobHeader jobs={prices.jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    expect(prices.send).not.toHaveBeenCalled();
+    expect(said()).toContain("The job's prices have changed since this quote was written.");
+    await act(async () => root?.unmount());
+    box.remove();
+    const customer = office(QUOTE, now({ sameCustomer: false }));
+    await mount(<JobHeader jobs={customer.jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    await press("Send quote");
+    expect(customer.send).not.toHaveBeenCalled();
+    expect(said()).toContain("The job's customer has changed since this quote was written.");
+  });
+
+  it("a draft whose job's prices have changed says so in the header before it goes", async () => {
+    const late = { ...SUPPLIED, inStep: false };
+    const { jobs, send } = office(QUOTE, {
+      useQuoteFor: () => ({ ...answered(late), refetch: async () => answered(late) }),
+    });
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
+    await press("Send quote");
+    expect(send).not.toHaveBeenCalled();
+    expect(said()).toContain("The job's prices have changed since this quote was written.");
+    await press("Send quote");
     expect(send).toHaveBeenCalledTimes(1);
   });
 
@@ -206,11 +319,13 @@ describe("a job's quote", () => {
     const { jobs, create, send } = office(null, {
       useQuoteFor: () => ({ ...answered(SUPPLIED), refetch: async () => answered(moved) }),
     });
-    await mount(<JobQuoteSection jobs={jobs} jobId="job_1" links={links} />);
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
     await press("Send quote");
     expect(create).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
     expect(said()).toContain("This job has changed since you opened it.");
+    // The page's panels are read again, so what is checked next is what stands.
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("a quote someone else has sent since the page opened is not sent twice", async () => {
@@ -220,7 +335,7 @@ describe("a job's quote", () => {
       ...answered({ quote: null, quoteIds: [], jobAccepted: false }),
       refetch: async () => answered({ quote: theirs, quoteIds: ["qte_1"], jobAccepted: false }),
     });
-    await mount(<JobQuoteSection jobs={jobs} jobId="job_1" links={links} />);
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
     await press("Send quote");
     expect(create).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
@@ -231,7 +346,7 @@ describe("a job's quote", () => {
     const { jobs } = office(QUOTE, {
       useQuoteFor: () => answered({ ...SUPPLIED, sameCustomer: false }),
     });
-    await mount(<JobQuoteSection jobs={jobs} jobId="job_1" links={links} />);
+    await mount(<Page jobs={jobs} />);
     expect(said()).toContain("The job's customer has changed since this quote was written.");
     expect(button("Send quote")).toBeUndefined();
     expect(button("Open quote")).toBeDefined();
@@ -240,7 +355,7 @@ describe("a job's quote", () => {
   it("says why it did not go", async () => {
     const { jobs, send } = office(QUOTE);
     send.mockRejectedValueOnce(new Error("Publish the quote terms first."));
-    await mount(<JobQuoteSection jobs={jobs} jobId="job_1" links={links} />);
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
     await press("Send quote");
     expect(said()).toContain("Publish the quote terms first.");
     expect(box.querySelector("[role=status]")?.textContent).toBe("");
@@ -249,11 +364,41 @@ describe("a job's quote", () => {
   it("once accepted, offers the first visit for this job", async () => {
     const accepted = { ...QUOTE, state: "accepted", acceptedAt: "2026-03-03T01:00:00Z" } as Quote;
     const { jobs } = office(accepted);
-    await mount(<JobQuoteSection jobs={jobs} jobId="job_1" links={links} />);
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
     expect(button("Book a visit")?.getAttribute("href")).toBe("/s/jobs/schedule?record=job_1");
     expect(button("Send quote")).toBeUndefined();
   });
 
+  it("books a visit for a job that goes without a quote, until it has one", async () => {
+    const byTheHour = {
+      useQuoteFor: () => ({
+        data: undefined,
+        isPending: false,
+        error: { message: "x", details: { rule: "not_quoted" } },
+      }),
+    };
+    await mount(<JobHeader jobs={office(null, byTheHour).jobs} jobId="job_1" links={links} />);
+    expect(button("Book a visit")?.getAttribute("href")).toBe("/s/jobs/schedule?record=job_1");
+    const booked = (visits: unknown[], status = "open") =>
+      office(null, { ...byTheHour, useJobSummary: () => answered({ status, visits }) }).jobs;
+    const draw = (jobs: JobsHooks) =>
+      act(async () => root?.render(<JobHeader jobs={jobs} jobId="job_1" links={links} />));
+    await draw(booked([{ id: "vis_1", state: "booked" }]));
+    expect(button("Book a visit")).toBeUndefined();
+    await draw(booked([{ id: "vis_1", state: "cancelled" }]));
+    expect(button("Book a visit")).toBeDefined();
+    await draw(booked([], "closed"));
+    expect(button("Book a visit")).toBeUndefined();
+  });
+
+  it("offers nothing while a sent quote waits for its answer", async () => {
+    const { jobs } = office({ ...QUOTE, state: "sent" } as Quote);
+    await mount(<JobHeader jobs={jobs} jobId="job_1" links={links} />);
+    expect(box.querySelectorAll("button, a")).toHaveLength(0);
+  });
+});
+
+describe("a job's quote", () => {
   it("says why there is nothing to send", async () => {
     const { jobs } = office(null, {
       useQuoteFor: () => ({
@@ -271,6 +416,95 @@ describe("a job's quote", () => {
     expect(
       quoteDates({ ...QUOTE, state: "declined", sentAt: "2026-03-02T01:00:00Z" } as Quote),
     ).toMatch(/^Sent Mon,? 2 Mar · declined$/);
+  });
+});
+
+describe("a job's visits", () => {
+  const visit = (id: string, over: Record<string, unknown> = {}) => ({
+    id,
+    title: "Hot water",
+    state: "booked",
+    starts: "2026-03-02T08:00:00.000Z",
+    zone: "UTC",
+    crew: [
+      { staff: "usr_2", lead: false, state: "booked" },
+      { staff: "usr_1", lead: true, state: "booked" },
+      { staff: "usr_3", lead: false, state: "declined" },
+    ],
+    ...over,
+  });
+  const names = new Map([
+    ["usr_1", "Dale Nguyen"],
+    ["usr_2", "Liam Kelly"],
+    ["usr_3", "Sam Okafor"],
+  ]);
+  const read = (visits: unknown[], moreVisits = false) =>
+    visitLines({ visits, moreVisits } as never, names);
+
+  it("says when each is and who goes, whoever leads first", () => {
+    const { lines, more } = read([visit("vis_1"), visit("vis_2", { state: "cancelled" })]);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.words).toMatch(/^Mon,? 2 Mar, 8(:00)? am · Dale Nguyen, Liam Kelly$/);
+    expect(more).toBeNull();
+  });
+
+  it("shows the ones still to come before the ones done, and says how many are left", () => {
+    const { lines, more } = read([visit("vis_1", { state: "done" }), visit("vis_2")]);
+    expect(lines.map((l) => l.id)).toEqual(["vis_2"]);
+    expect(more).toBe("And 1 more");
+    expect(read([visit("vis_1", { state: "done" })]).lines[0]?.words).toMatch(/ · done$/);
+    expect(read([visit("vis_1")], true).more).toBe("And more");
+  });
+
+  it("says a job has none", async () => {
+    const jobs = {
+      useJobSummary: () => answered({ visits: [], moreVisits: false }),
+      useStaff: () => answered({ items: [] }),
+    } as unknown as JobsHooks;
+    await mount(<JobVisits jobs={jobs} jobId="job_1" />);
+    expect(said()).toBe("No visits booked");
+  });
+});
+
+describe("a job's invoices", () => {
+  const invoice = (id: string, values: Record<string, unknown>) => ({ id, title: id, values });
+  const over = (items: unknown[]) =>
+    ({ useJobInvoices: () => answered({ items, nextCursor: null }) }) as unknown as JobsHooks;
+
+  it("each says its state, what is owed by when and its total, and opens", async () => {
+    await mount(
+      <JobInvoices
+        jobs={over([
+          invoice("inv_2", {
+            number: null,
+            state: "draft",
+            kind: "standard",
+            dueOn: null,
+            total: 80_100,
+            currency: "AUD",
+          }),
+          invoice("inv_1", {
+            number: "INV-0031",
+            state: "sent",
+            kind: "deposit",
+            dueOn: "2026-03-16",
+            total: 8_900,
+            currency: "AUD",
+          }),
+        ])}
+        jobId="job_1"
+        links={links}
+      />,
+    );
+    const rows = [...box.querySelectorAll("tbody tr")].map((r) => r.textContent);
+    expect(rows[0]).toBe("Draft invoiceDraft$801.00");
+    expect(rows[1]).toMatch(/^INV-0031 \(deposit\)SentMon,? 16 Mar\$89\.00$/);
+    expect(button("INV-0031 (deposit)")?.getAttribute("href")).toBe("/x/invoice/inv_1");
+  });
+
+  it("says a job has none", async () => {
+    await mount(<JobInvoices jobs={over([])} jobId="job_1" links={links} />);
+    expect(said()).toBe("No invoices yet");
   });
 });
 

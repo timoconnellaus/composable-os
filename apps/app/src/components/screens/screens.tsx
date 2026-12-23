@@ -12,6 +12,7 @@
 
 import { OWN_HEADER, SCREEN_BLOCKS, SCREEN_WIDTHS, SCREENS } from "virtual:cos-screens";
 import type { HookCalls, ScreenLinks } from "@composable-os/client";
+import { FieldError } from "@composable-os/ui/components/field";
 import type { PageWidth } from "@composable-os/ui/components/page-layout";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { named } from "@composable-os/ui/lib/cos-name";
@@ -92,7 +93,7 @@ let lastRefusalAsk = 0;
 
 /** One screen's failure, kept to the screen: the shell and the navigation stay. */
 class ScreenBoundary extends Component<
-  { label: string; children: ReactNode },
+  { label: string; inHeader?: boolean; children: ReactNode },
   { failed: boolean }
 > {
   override state = { failed: false };
@@ -107,6 +108,11 @@ class ScreenBoundary extends Component<
 
   override render() {
     if (!this.state.failed) return this.props.children;
+    if (this.props.inHeader) {
+      return (
+        <FieldError>{this.props.label} stopped working. Reload the page to try again.</FieldError>
+      );
+    }
     return (
       <EmptyState
         icon={TriangleAlertIcon}
@@ -348,8 +354,9 @@ function PackScreenView({
             ? "/organisations"
             : `/x/${object}`,
       go: (href) => void navigate({ to: href }),
+      refresh: () => refreshOtherScreens(queryClient, scope),
     }),
-    [screen.pack, navigate],
+    [screen.pack, navigate, queryClient, scope],
   );
   useEffect(() => {
     let live = true;
@@ -405,6 +412,13 @@ function PackScreenView({
       ),
     };
   }, [loaded, scope, queryClient]);
+  // In a page's header there is room for a few words, not for a panel.
+  const inHeader = screen.record?.at === "header";
+  if (failed && inHeader) {
+    return (
+      <FieldError>{screen.label} could not be loaded. Reload the page to try again.</FieldError>
+    );
+  }
   if (failed) {
     return (
       <EmptyState
@@ -415,7 +429,9 @@ function PackScreenView({
       />
     );
   }
-  if (!loaded || !hooks) return <Skeleton className="h-48" aria-busy="true" />;
+  if (!loaded || !hooks) {
+    return <Skeleton className={inHeader ? "h-9 w-28" : "h-48"} aria-busy="true" />;
+  }
   const Screen = loaded.Component;
   const props: Record<string, unknown> = { ...hooks.used, [screen.pack]: hooks.own };
   // A record screen takes its record as the prop it declares; another screen, the one of its own
@@ -430,7 +446,7 @@ function PackScreenView({
   // The host's rules and lookup for an address (ADR 1690), for a screen that asks for one.
   props.addresses = ADDRESSES;
   return (
-    <ScreenBoundary label={screen.label}>
+    <ScreenBoundary label={screen.label} inHeader={inHeader}>
       <div
         data-screen={scope}
         {...named("block", SCREEN_BLOCKS[scope] ?? scope)}
@@ -457,7 +473,8 @@ export function useEditingScreen(
 ): { label: string; tab: string } | { label: string; route: string } | null {
   const mine = useMyScreens();
   const built = (mine.data?.screens ?? []).filter((s) => isBuiltScreen(s.pack, s.key));
-  const tab = built.find((s) => s.record?.object === object);
+  // A screen in the page's header (ADR 1880) is no tab and edits nothing itself.
+  const tab = built.find((s) => s.record?.object === object && s.record.at !== "header");
   if (tab) return { label: tab.label, tab: `s:${tab.pack}.${tab.key}` };
   const page = built.find((s) => s.place && !s.record && s.writes.includes(object));
   return page ? { label: page.label, route: page.route } : null;

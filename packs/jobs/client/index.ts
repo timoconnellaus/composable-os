@@ -13,6 +13,9 @@ import {
   addDays,
   type ClientHolding,
   dateIn,
+  formatDay,
+  formatDayTime,
+  formatMinor,
   momentAt,
   type PackClient,
   packHooks,
@@ -98,6 +101,20 @@ export type JobsOperations = {
     output: JobsSettings;
   };
   "settings.get": { kind: "query"; input: Record<string, never>; output: { baseCurrency: string } };
+  /** Who a record names and how to reach them (a job's customer). */
+  "record.contacts": {
+    kind: "query";
+    input: { object: string; id: string };
+    output: {
+      contacts: { as: string; personId: string; name: string | null; phone: string | null }[];
+    };
+  };
+  /** The staff by name: who goes to a visit. */
+  "user.list": {
+    kind: "query";
+    input: { fields?: string[]; limit?: number };
+    output: { items: { id: string; name?: string | null }[]; nextCursor: string | null };
+  };
   "x.jobs.jobSummary": { kind: "query" } & Io<typeof jobSummary>;
   "x.jobs.jobPhotos": { kind: "query" } & Io<typeof jobPhotos>;
   "x.jobs.jobQuote": { kind: "query" } & Io<typeof jobQuote>;
@@ -624,13 +641,95 @@ export function visitAt(
   return found.find((v) => v.title === at.title) ?? found[0] ?? null;
 }
 
+/** How many visits a job's overview lists; its Visits tab has them all. */
+const VISIT_LINES = 5;
+const VISIT_ENDED: Readonly<Record<string, string>> = { done: "done", missed: "missed" };
+
+/**
+ * A job's visits as its overview says them: those to come ("Mon 14 Dec, 8:00 am · Sam Lee"), or
+ * the last ones there were when none is, and how many more there are.
+ */
+export function visitLines(
+  job: Pick<JobSummary, "visits" | "moreVisits">,
+  names: ReadonlyMap<string, string>,
+): { lines: { id: string; words: string }[]; more: string | null } {
+  const live = job.visits.filter((v) => v.state !== "cancelled");
+  const open = live.filter((v) => (VISIT_OPEN_STATES as readonly unknown[]).includes(v.state));
+  const shown = open.length ? open.slice(0, VISIT_LINES) : live.slice(-VISIT_LINES);
+  const lines = shown.map((visit) => {
+    const crew = visit.crew
+      .filter((c) => c.staff && c.state === "booked")
+      .sort((a, b) => Number(b.lead) - Number(a.lead))
+      .map((c) => names.get(c.staff ?? "") ?? "")
+      .filter(Boolean);
+    const at = formatDayTime(visit.starts, {
+      weekday: "short",
+      year: false,
+      ...(visit.zone ? { zone: visit.zone } : {}),
+    });
+    const words = [at || visit.title, crew.join(", "), VISIT_ENDED[visit.state ?? ""]];
+    return { id: visit.id, words: words.filter(Boolean).join(" · ") };
+  });
+  const rest = live.length - shown.length;
+  return { lines, more: job.moreVisits ? "And more" : rest ? `And ${rest} more` : null };
+}
+
+/** How many invoices a job's page shows. */
+export const INVOICES_SHOWN = 100;
+
+/** An invoice's state in words. */
+const INVOICE_STATE_WORDS: Record<string, string> = {
+  draft: "Draft",
+  issued: "Issued",
+  sent: "Sent",
+  part_paid: "Part paid",
+  paid: "Paid",
+  credited: "Credited",
+  void: "Void",
+};
+
+/** An invoice as a job's page shows it. */
+export interface JobInvoice {
+  id: string;
+  /** Its number; a draft has none yet. */
+  name: string;
+  state: string;
+  /** What it is due, while it is owed. */
+  due: string;
+  total: string;
+}
+
+/** An invoice record read into what the page shows. */
+export function jobInvoiceOf(record: ListedRecord): JobInvoice {
+  const v = record.values;
+  const state = typeof v.state === "string" ? v.state : "";
+  const owed = ["issued", "sent", "part_paid"].includes(state);
+  const name = typeof v.number === "string" && v.number ? v.number : "Draft invoice";
+  return {
+    id: record.id,
+    name: v.kind === "deposit" ? `${name} (deposit)` : name,
+    state: INVOICE_STATE_WORDS[state] ?? state,
+    due:
+      owed && typeof v.dueOn === "string"
+        ? formatDay(v.dueOn, { weekday: "short", year: false })
+        : "",
+    total: formatMinor(
+      typeof v.total === "number" ? v.total : null,
+      typeof v.currency === "string" ? v.currency : undefined,
+    ),
+  };
+}
+
 export const JOBS_HOOKS_CALL = {
   useVisits: ["record.list"],
   useOpenJobs: ["record.list"],
   useJobStages: ["record.list"],
   useVisitTypes: ["record.list"],
   useJobSummary: ["x.jobs.jobSummary"],
+  useContacts: ["record.contacts"],
+  useStaff: ["user.list"],
   useJobPhotos: ["x.jobs.jobPhotos"],
+  useJobInvoices: ["record.list"],
   useJobQuote: ["x.jobs.jobQuote"],
   useQuoteFor: ["x.jobs.quoteFor"],
   useCreateQuote: ["quote.create"],
@@ -707,9 +806,33 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
         enabled: Boolean(jobId),
       });
     },
+    /** Who a job names (its customer, its tenant), with their name and phone. */
+    useContacts(jobId: string) {
+      return useQuery(api.query("record.contacts", { object: JOB_OBJECT, id: jobId }));
+    },
+    /** The staff by name. */
+    useStaff() {
+      return useQuery(api.query("user.list", { fields: ["id", "name"], limit: 200 }));
+    },
     /** A job's photos for the office, newest first, each with its visit's times. */
     useJobPhotos(jobId: string) {
       return useQuery(api.query("x.jobs.jobPhotos", { jobId }));
+    },
+    /** The invoices about a job, newest first. */
+    useJobInvoices(jobId: string) {
+      return useQuery(
+        api.query("record.list", {
+          object: "invoice",
+          filter: {
+            and: [
+              { field: "aboutObject", op: "eq", value: JOB_OBJECT },
+              { field: "aboutId", op: "eq", value: jobId },
+            ],
+          },
+          sort: { field: "createdAt", direction: "desc" },
+          limit: INVOICES_SHOWN,
+        }),
+      );
     },
     /** A job's quote as it stands, and every quote about the job. */
     useJobQuote(jobId: string) {

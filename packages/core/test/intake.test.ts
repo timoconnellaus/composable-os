@@ -24,6 +24,7 @@ import {
   type PublicPrincipal,
   setExtensionObjects,
 } from "../src/index.ts";
+import { marketingAnswer } from "../src/intake/offers.ts";
 import { erasedAddressHash } from "../src/records/erase-subject.ts";
 import { call, outside } from "./customer-fixtures.ts";
 import { meterDatabase, rawSql } from "./database.ts";
@@ -202,7 +203,13 @@ const enquiryObject = {
     },
     owner: { type: "user", label: "Owner" },
   },
-  intake: { role: "destination", person: "person", fields: ["subject"], source: "source" },
+  intake: {
+    role: "destination",
+    person: "person",
+    fields: ["subject"],
+    source: "source",
+    history: "Enquiry from the website",
+  },
 };
 
 /** Another destination: its intake lists summary, not subject (finding 3 of the review). */
@@ -972,6 +979,73 @@ describe("a destination (criterion 12)", () => {
   });
 });
 
+describe("what a form's answers say about marketing", () => {
+  const asked = {
+    items: [
+      { kind: "yesNo", key: "offers", offers: true, label: "Texts?" },
+      { kind: "consent", key: "news", purpose: "marketing", words: "Keep me updated" },
+    ],
+  } as never;
+  const answer = (offers: boolean, news: boolean) =>
+    ({
+      answers: [
+        { key: "offers", kind: "yesNo", value: offers },
+        { key: "news", kind: "consent", value: news },
+      ],
+    }) as never;
+
+  it("a child's link says any no, and never a yes, since none is kept", () => {
+    expect(marketingAnswer(asked, answer(true, true))).toBe(true);
+    expect(marketingAnswer(asked, answer(true, true), true)).toBeNull();
+    expect(marketingAnswer(asked, answer(true, false), true)).toBe(false);
+    expect(marketingAnswer(asked, answer(false, true), true)).toBe(false);
+  });
+});
+
+describe("where a destination's record came from, on its own timeline (ADR 1880)", () => {
+  /** The timeline lines on the record a form made for this email. */
+  async function lines(object: "enquiry" | "job", email: string) {
+    const person = await personByEmail(email);
+    const made = await rawSql.first<{ id: string }>(
+      `SELECT id FROM x_${EXT}_${object} WHERE person = ?`,
+      person?.id,
+    );
+    const { items } = await invoke(
+      "activity.listForRecord",
+      { object: `${EXT}.${object}`, recordId: made?.id as string },
+      context(admin),
+    );
+    return (items as { subject: string | null }[]).map((a) => a.subject);
+  }
+
+  it("says the request and what they said about marketing", async () => {
+    const form = await makeForm({ destination: ENQUIRY });
+    const said = async (answers: Record<string, unknown>) => {
+      const email = `${unique("lead")}@example.com`;
+      expect((await send(PUBLIC, form, { email, ...answers })).ok).toBe(true);
+      return lines("enquiry", email);
+    };
+    expect(await said({ news: true })).toEqual(["Enquiry from the website. Yes to marketing."]);
+    expect(await said({ news: false })).toEqual(["Enquiry from the website. No to marketing."]);
+    expect(await said({})).toEqual(["Enquiry from the website"]);
+  });
+
+  it("says nothing for a record that names no line, or answers staff typed in", async () => {
+    const email = `${unique("lead")}@example.com`;
+    const form = await makeForm({ destination: JOB });
+    expect((await send(PUBLIC, form, { email })).ok).toBe(true);
+    expect(await lines("job", email)).toEqual([]);
+    const phoned = `${unique("phone")}@example.com`;
+    const staffForm = await makeForm({ answeredBy: "staff", destination: ENQUIRY });
+    await invoke(
+      "intake.submit",
+      { object: FORM, id: staffForm, answers: { email: phoned } },
+      asStaffTool(),
+    );
+    expect(await lines("enquiry", phoned)).toEqual([]);
+  });
+});
+
 describe("staff entering answers through their tool", () => {
   it("is certainty staff, any published form, and never ticks a marketing line", async () => {
     const form = await makeForm({ answeredBy: "staff" });
@@ -1653,7 +1727,11 @@ describe("personal links", () => {
   }
 
   it("a child's link answered by their guardian fills none of the child's fields and keeps no tick", async () => {
-    const form = await makeForm({ answeredBy: "links", title: unique("Feedback") });
+    const form = await makeForm({
+      answeredBy: "links",
+      title: unique("Feedback"),
+      destination: ENQUIRY,
+    });
     const child = await invoke("person.create", { givenName: "Robin" }, context(admin));
     await invoke(
       "person.link.add",
@@ -1689,6 +1767,19 @@ describe("personal links", () => {
       child.id,
     );
     expect(named?.display_name).not.toBe("Mel Member");
+    // The yes was not kept, so the enquiry's own timeline does not claim one.
+    const made = await rawSql.first<{ id: string }>(
+      `SELECT id FROM x_${EXT}_enquiry WHERE person = ?`,
+      child.id,
+    );
+    const { items } = await invoke(
+      "activity.listForRecord",
+      { object: ENQUIRY, recordId: made?.id as string },
+      context(admin),
+    );
+    expect((items as { subject: string | null }[]).map((a) => a.subject)).toEqual([
+      "Enquiry from the website",
+    ]);
     // Who answered it is kept for the receipt: the guardian the token's email went to.
     const used = await rawSql.first(
       "SELECT used_by, used_with FROM core_intake_link WHERE submission_id = ?",

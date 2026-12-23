@@ -206,6 +206,10 @@ Read these before writing. They are the source of truth; this skill only gives t
    section's heading inside the tab. A table tab may say `link: true` to offer "Link a <record>",
    setting one of your object's existing records' single `relation` to the page's record (a
    variant's usual supplier); never on a relation that owns its records (a deal's participants).
+   An object whose page answers a few questions of its own lays it out with `recordPage: { tabs:
+   [{ key, label?, holds?: { fields?, timeline?, history? } }], badge?, list? }` (ADR 1880): the
+   tabs in order, the heading each of the host's own sections takes in one, the field shown beside
+   the record's name, and your screen its link back opens. See Jobs' `job`.
    A panel with a `tab` is a section of that tab, not a card; `settings` for what an admin chooses. See Deals from
    `views:` down. The host renders all of it. Nothing of the machinery may show (U14,
    `docs/ui-rules.md`): a number of minutes after midnight declares `format: "timeOfDay"` (so does a
@@ -490,7 +494,8 @@ extension declares it; it never implements it. Each behaviour the platform has i
   staff, address>", spam: "<a state the host creates it in>", via?, rating?, marketing?: "<a
   boolean the host sets when a marketing consent line was answered yes>" }` on its submission
   (never with `customer`, `public` or `signedIn`); `{ role: "destination", person, fields: [<what
-  a form may fill>], source? }` on a record another pack's form may make. The host's one door,
+  a form may fill>], source?, history?: "<the line its timeline starts with: Booking request from
+  the website>" }` on a record another pack's form may make. The host's one door,
   `intake.submit` (tool-only: your tool calls it for your own form, with `intake.open` first for
   the public's shown-time token), checks the form is open to the caller, Turnstile, the honeypot,
   the fill time, the caps and the answers, and makes the submission, the Person (empty fields
@@ -799,7 +804,7 @@ calls, so the block shows its own state for that. A screen that saves through th
 writes rather than a tool (a course builder) is gated by `writes: ["<id>.<object>"]` instead: the
 viewer must be able to write that object. A record screen adds `record: { object: "person", as: "personId", tab: "overview" }` (one of
 the pack's objects, `person` or `organisation`) and is a section of that tab of the record page,
-leading it after the host's own details (`order`, 1 when left out, places it among the sections; below 0 stands above the details), given the record's id as that prop; with `place` too it is also in the menu, opened without a record. The block gets
+leading it after the host's own details (`order`, 1 when left out, places it among the sections; below 0 stands above the details), or, for an object of the pack's own, `{ object, as, at: "header" }`: the next thing to do, a button beside the record's name (ADR 1880), given the record's id as that prop; with `place` too it is also in the menu, opened without a record. The block gets
 the pack's hooks as the prop named for the pack and nothing else, so a screen whose block needs
 other props gets a small wrapper export that works them out (Bookings' `FrontDesk` around `Desk`).
 A runtime extension declaring `screens` is refused. See Bookings and Rostering: `screens`.

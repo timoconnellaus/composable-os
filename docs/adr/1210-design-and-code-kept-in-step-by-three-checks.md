@@ -110,5 +110,5 @@ part that has a library component.
 
 ## Superseded 2026-12-23 (ADR 1830)
 
-FigCraft is retired. The three checks are out of `pnpm lint` and a shared part is listed only in
-the code: [ADR 1830](1830-figcraft-is-retired-and-every-view-is-hand-owned.md).
+FigCraft is retired. The three checks and their records are gone. A shared part's variants are
+listed in `design/parts.json`, for the accessibility check: [ADR 1830](1830-figcraft-is-retired-and-every-view-is-hand-owned.md).

@@ -181,7 +181,7 @@ test("a shard limited to some packages filters on them, and keeps its after-step
 
 test("design files and the skills run nothing", () => {
   const reached = affectedTestPackages({
-    files: ["design/apps/gym.figcraft", "design/apps/trade/x.png", "skills/product-gym/SKILL.md"],
+    files: ["design/mockups.json", "design/apps/trade/x.png", "skills/product-gym/SKILL.md"],
     packages,
     affected: [],
     turbo: turboJson,

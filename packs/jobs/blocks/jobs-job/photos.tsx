@@ -8,7 +8,13 @@
 //
 // The photos are the host's answer (`x.jobs.jobPhotos`), and each picture is served by the host's
 // file route to whoever may read the photo (ADR 0834): the screen holds no rule of its own.
-import { dateIn, formatClock, formatClockRange, formatDay } from "@composable-os/client";
+import {
+  dateIn,
+  FILE_UPLOAD_PATH,
+  formatClock,
+  formatClockRange,
+  formatDay,
+} from "@composable-os/client";
 import type { JobPhotos as Answer, JobsHooks } from "@composable-os/pack-jobs/client";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
@@ -20,7 +26,7 @@ import { DetailItem } from "../ui-record/record.tsx";
 type JobPhoto = Answer["photos"][number];
 
 /** Where the host serves a record file to the staff app (ADR 0834). */
-const served = (fileId: string) => `/api/files/${fileId}`;
+const served = (fileId: string) => `${FILE_UPLOAD_PATH}/${encodeURIComponent(fileId)}`;
 /** How far a finger travels before it is a swipe and not a tap. */
 const SWIPE = 40;
 
@@ -64,12 +70,12 @@ export function photoGroups(photos: readonly JobPhoto[], zone: string): PhotoGro
 export function JobPhotos({
   jobs,
   jobId,
-  pictureOf = served,
+  fileHref: pictureOf = served,
 }: {
   jobs: Pick<JobsHooks, "useJobPhotos">;
   jobId: string;
   /** A picture's address, from its file id: the host's file route unless the app says another. */
-  pictureOf?: (fileId: string) => string;
+  fileHref?: (fileId: string) => string;
 }) {
   const answer = jobs.useJobPhotos(jobId);
   const [openId, setOpenId] = useState<string | null>(null);

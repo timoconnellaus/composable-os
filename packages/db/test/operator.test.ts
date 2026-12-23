@@ -439,6 +439,28 @@ describe("export and import between schemas", { timeout: SLOW }, () => {
     ).rejects.toThrow(/has a schema already/);
   });
 
+  it("refuses a last part that does not say where a numbered column's count is", async () => {
+    schemaOf("gym-v");
+    const options = { baseline: baseline(), migrations: [], prefix };
+    const last = parts.at(-1) as SchemaExportPart;
+    for (const part of parts.slice(0, -1)) {
+      await importSchemaPart(connection, "gym-v", part, options);
+    }
+    await expect(
+      importSchemaPart(connection, "gym-v", { ...last, sequences: {} }, options),
+    ).rejects.toThrow(/the export does not say where x_widget_\w+ is/);
+    for (const at of [{ value: 1.5, called: true }, { value: 3502 }, null]) {
+      const sequences = { x_widget_number_seq: at } as never;
+      await expect(
+        importSchemaPart(connection, "gym-v", { ...last, sequences }, options),
+      ).rejects.toThrow(/a part's sequences/);
+    }
+    // Nothing of a refused part was kept: the export as it was made still finishes.
+    expect(await importSchemaPart(connection, "gym-v", last, options)).toMatchObject({
+      done: true,
+    });
+  });
+
   it("refuses an export of another baseline, and an extension table it cannot check", async () => {
     const options = { baseline: baseline(), migrations: [], prefix };
     const first = parts[0] as SchemaExportPart;

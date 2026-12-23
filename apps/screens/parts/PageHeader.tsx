@@ -1,4 +1,4 @@
-// The parts checks' preview of PageHeader (design/tools/parts-styles.mjs, parts-pictures.mjs): the
+// The parts check's preview of PageHeader (design/tools/parts-a11y.mjs): the
 // page's head with what its design's variant holds. A long title is the design's own long words.
 import { PlusIcon } from "lucide-react";
 import { Button } from "../../../packages/ui/src/components/button.tsx";

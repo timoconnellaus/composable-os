@@ -76,20 +76,22 @@ need:
 
 Whoever agrees a Tradies screen records the choice in this skill.
 
-A job's page (stage 104 step 18, from the CRM recordings the owner agreed on 2026-12-22): **Quote**
-and **Pipelines** stand above the job's details. Quote sends the quote and, once the customer
-accepts, books the visit; Pipelines says where the quote's card stands and opens it. Both are
-Jobs' `jobs-job` block. The Quotes board itself is the Pipelines pack's, with Tradies' own steps
-as setup: one card for each quote. The page also has a **Photos** tab (the same block, from
-the drawings the owner agreed on 2026-12-24): the photos the crew took, under each visit's day and
-who took them; one opens with Download and Previous and Next between the job's photos. The tab
-carries no count, and a downloaded file keeps the name the phone gave it.
+A job's page (stage 104 step 18, from the CRM recordings the owner agreed on 2026-12-22): five tabs, Overview, Visits, Quote, Invoice and Photos, laid out by Jobs
+([ADR 1880](../../docs/adr/1880-a-pack-lays-out-its-own-record-page.md)). Overview has **Customer**,
+**Quote**, **Pipelines** (where the quote's card stands, with a link to it) and **Visits** above the
+job's details and history. The button beside the job's name is the next step: Send quote, then Book
+a visit once the customer accepts. All are Jobs' `jobs-job` block. The badge there is the job's
+stage. Only Overview was drawn; what the other tabs hold was not. The Quotes board itself is the Pipelines pack's, with Tradies' own steps
+as setup: one card for each quote. An opened photo (the drawings the owner agreed on 2026-12-24) has
+Download and Previous and Next between the job's photos, which sit under each visit's day and who
+took them. The tab carries no count, and a downloaded file keeps the name the phone gave it.
 
 The booking form (same step, [ADR 1860](../../docs/adr/1860-a-booking-form-makes-a-job.md)): a form
 on the website makes a job, and the job's **Customer** section shows what they said about marketing,
 where, when and the words they read. A no there counts at once, signed in or not, and takes their
 marketing texts out of the queue; a yes from a customer already on file who did not sign in stays on
-the submission for the office to ask about (ADR 1370, amended 2026-12-24). The form asks for an email, which the recording did not: a
+the submission for the office to ask about (ADR 1370, amended 2026-12-24). The job's history says
+"Booking request from the website" with that answer. The form asks for an email, which the recording did not: a
 customer's record is made from one. What the form must ask is under "For the product definition".
 
 Service reminders (same step): a type of work with months in Due again after comes due that long

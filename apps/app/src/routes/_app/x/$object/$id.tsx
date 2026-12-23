@@ -13,6 +13,7 @@ import {
   useRecordRuns,
 } from "#/components/automations/record-automations";
 import { EmptyState } from "#/components/empty-state";
+import { FieldBadge } from "#/components/fields/field-badge";
 import { FieldsCard } from "#/components/fields/fields-card";
 import { useRecordHistory, useTimeline } from "#/components/record/adapters";
 import { CapacityCard } from "#/components/record/capacity-card";
@@ -196,6 +197,8 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
   const values = record.data.values;
   const createdAt = record.data.createdAt;
   const updatedAt = record.data.updatedAt;
+  const badgeField = info.fields.find((f) => f.name === page.badgeField);
+  const badgeValue = badgeField ? values[badgeField.name] : null;
 
   async function onDelete() {
     try {
@@ -209,7 +212,12 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
 
   return (
     <RecordLayout
-      back={{ to: "/x/$object", params: { object: info.name }, label: info.plural ?? info.label }}
+      back={
+        page.list
+          ? { href: page.list.route, label: page.list.label }
+          : { to: "/x/$object", params: { object: info.name }, label: info.plural ?? info.label }
+      }
+      badge={badgeField && badgeValue ? <FieldBadge field={badgeField} value={badgeValue} /> : null}
       squareAvatar
       record={{ object: info.name, id }}
       title={name}
@@ -220,6 +228,7 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
       }
       actions={
         <>
+          {page.header}
           <RecordActionButtons object={info.name} id={id} values={values} />
           <ManualAutomationButtons object={info.name} id={id} />
           <AskAiButton record={{ object: info.name, id, label: name }} />

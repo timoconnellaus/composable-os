@@ -2292,8 +2292,22 @@ The name of one tab of a record page, which is a question about the record (`boo
 `training`, `payments`; U26, ADR 1000; stage 79 step 9). Core's own sections, packs' record tabs
 and record screens each name the key of the tab they are a section of; those naming the same key
 are one tab, as packs naming the same role key add parts to one role (ADR 0990). The preset orders
-and labels the keys; with none, a tab is labelled by its key's words (`RECORD_TAB_KEYS`).
+and labels the keys; with none, a tab is labelled by its key's words (`RECORD_TAB_KEYS`) and
+ordered by the object's own page layout where it declares one.
 _Avoid_: tab id, tab name (the label is the preset's or the client's word)
+
+### Page layout
+
+What an object declares about its own record page (`recordPage`, ADR 1880): its tabs in order,
+which of them the host's own sections go in, the field shown beside its name, and the screen its
+link back opens.
+_Avoid_: page template, custom page
+
+### Header screen
+
+A record screen in the page's header beside the record's name instead of in a tab (`record.at:
+"header"`, ADR 1880): the next thing to do with the record, and nothing when there is none.
+_Avoid_: action bar, toolbar
 
 ### Today part
 

@@ -652,6 +652,23 @@ export default defineExtension({
         person: "customer",
         fields: ["title", "description", "addressGiven"],
         source: "source",
+        history: "Booking request from the website",
+      },
+      // Its page (ADR 1880): the job in one look first, then its visits, quote, invoices and
+      // photos, with its stage beside its name and Work orders to go back to.
+      recordPage: {
+        tabs: [
+          {
+            key: "overview",
+            holds: { fields: "Details", timeline: "History", history: "Changes" },
+          },
+          { key: "visits" },
+          { key: "quote" },
+          { key: "invoice" },
+          { key: "photos" },
+        ],
+        badge: "stage",
+        list: "workOrders",
       },
       // A card on a board says its number, and its next visit with who goes (ADR 1870).
       brief: {
@@ -1663,7 +1680,7 @@ export default defineExtension({
     jobOrder: {
       label: "Work order",
       on: JOB,
-      tab: "order",
+      tab: "quote",
       view: {
         type: "table",
         object: ORDER,
@@ -1676,7 +1693,7 @@ export default defineExtension({
     jobLines: {
       label: "Lines",
       on: JOB,
-      tab: "lines",
+      tab: "quote",
       view: {
         type: "table",
         object: LINE,
@@ -1689,7 +1706,7 @@ export default defineExtension({
     jobVariations: {
       label: "Variations",
       on: JOB,
-      tab: "variations",
+      tab: "quote",
       view: {
         type: "table",
         object: VARIATION,
@@ -1880,27 +1897,26 @@ export default defineExtension({
       opens: ["bookVisit", "moveVisit"],
       uses: ["rostering"],
     },
-    // The job's customer on its page (stage 104 step 18): their answer to marketing, or the button
-    // that records it, in the Pipelines pack's own part. Listed only where Pipelines is installed
+    // The job's customer on its page (stage 104 step 18): who they are, and their answer to
+    // marketing or the button that records it, in the Pipelines pack's own part. Listed only where Pipelines is installed
     // (`uses`, ADR 1385).
     customer: {
       label: "Customer",
       block: "jobs-job",
       export: "JobCustomer",
       width: "standard",
-      record: { object: "jobs.job", as: "jobId", tab: "overview", order: -30 },
+      record: { object: "jobs.job", as: "jobId", tab: "overview", order: -40 },
       opens: ["jobSummary"],
       uses: ["pipelines"],
     },
-    // A job's quote on its own page (stage 104 step 18): its lines and total, sending it, and
-    // booking the first visit once it is accepted. Gated by reading what the job is priced at
-    // (jobs:prices); writing and sending the quote are core's, for whoever holds them.
+    // A job's quote on its own page (stage 104 step 18): its lines and total. Gated by reading
+    // what the job is priced at (jobs:prices).
     quote: {
       label: "Quote",
       block: "jobs-job",
       export: "JobQuoteSection",
       width: "standard",
-      record: { object: "jobs.job", as: "jobId", tab: "overview", order: -20 },
+      record: { object: "jobs.job", as: "jobId", tab: "overview", order: -30 },
       opens: ["jobQuote"],
     },
     // Where the job's quote stands on the business's pipelines, with a link to its card. Listed
@@ -1910,20 +1926,47 @@ export default defineExtension({
       block: "jobs-job",
       export: "JobPipelines",
       width: "standard",
-      record: { object: "jobs.job", as: "jobId", tab: "overview", order: -10 },
+      record: { object: "jobs.job", as: "jobId", tab: "overview", order: -20 },
       opens: ["jobQuote"],
       uses: ["pipelines"],
     },
-    // The job's photos on its page (stage 104): what the crew took on each visit, a photo opened
-    // with Download and the next and previous one. Gated by the office's read of the photos.
+    // The job's visits in short: when each is and who goes. Its Visits tab lists them in full.
+    visits: {
+      label: "Visits",
+      block: "jobs-job",
+      export: "JobVisits",
+      width: "standard",
+      record: { object: "jobs.job", as: "jobId", tab: "overview", order: -10 },
+      opens: ["jobSummary"],
+    },
+    // The photos the crew took, on a tab of their own: under each visit's day and who took them,
+    // a photo opened with Download and the next and previous one.
     photos: {
       label: "Photos",
       block: "jobs-job",
       export: "JobPhotos",
       width: "standard",
-      // After Visits (10) and before the work order and lines, as drawn.
-      record: { object: "jobs.job", as: "jobId", tab: "photos", order: 12 },
+      record: { object: "jobs.job", as: "jobId", tab: "photos" },
       opens: ["jobPhotos"],
+    },
+    // The invoices core keeps about the job: its quote's deposit and the rest of what is owed.
+    invoices: {
+      label: "Invoices",
+      block: "jobs-job",
+      export: "JobInvoices",
+      width: "standard",
+      record: { object: "jobs.job", as: "jobId", tab: "invoice" },
+      opens: ["jobQuote"],
+    },
+    // What to do next with the job, beside its name (ADR 1880): send its quote, or book its first
+    // visit. Gated as the quote is; writing and sending it are core's, for whoever holds them.
+    header: {
+      label: "Next step",
+      block: "jobs-job",
+      export: "JobHeader",
+      width: "standard",
+      record: { object: "jobs.job", as: "jobId", at: "header" },
+      opens: ["jobQuote"],
     },
     workOrders: {
       label: "Work orders",

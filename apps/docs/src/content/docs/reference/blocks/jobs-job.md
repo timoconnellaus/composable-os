@@ -1,12 +1,12 @@
 ---
 title: "jobs-job"
-description: "A job's quote, on the job's own page (stage 104 step 18): its lines with what each comes to, the total and its dates; sending it; and booking the first visit once its customer has accepted."
+description: "What to do next with a job, in its page's header beside its name (ADR 1880): send its quote, or book its first visit once there is no quote to wait for."
 editUrl: false
 ---
 
-A job's quote, on the job's own page (stage 104 step 18): its lines with what each comes to, the total and its dates; sending it; and booking the first visit once its customer has accepted. Jobs writes no quote. What a quote for the job says is the host's answer (`x.jobs.quoteFor`), and the person signed in makes the draft and sends it with core's own operations, as themselves. A deposit over the state's limit is said before the quote goes, and is theirs to decide.
+What to do next with a job, in its page's header beside its name (ADR 1880): send its quote, or book its first visit once there is no quote to wait for. Nothing when neither is next. The person signed in makes the draft and sends it with core's own operations, as themselves. A deposit over the state's limit, or prices that have changed since the draft was written, is said here before the quote goes, whichever tab is open, and is theirs to decide.
 
-<img class="cos-screen" src="/screens/jobs-job.png" alt="jobs-job, drawn with dummy data" width="640" height="977" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/jobs-job.png" alt="jobs-job, drawn with dummy data" width="640" height="1205" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 
@@ -15,8 +15,8 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [jobs](/packs/jobs/screens/) |
 | Add it | `cos add jobs-job` |
-| Files | `quote.tsx`, `pipelines.tsx`, `customer.tsx`, `photos.tsx`, `LICENSE` |
-| Depends on | [pipelines-offers](/reference/blocks/pipelines-offers/), [ui-alert](/reference/blocks/ui-alert/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-record](/reference/blocks/ui-record/) |
+| Files | `header.tsx`, `quote.tsx`, `pipelines.tsx`, `customer.tsx`, `visits.tsx`, `photos.tsx`, `invoices.tsx`, `LICENSE` |
+| Depends on | [pipelines-offers](/reference/blocks/pipelines-offers/), [ui-alert](/reference/blocks/ui-alert/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-record](/reference/blocks/ui-record/), [ui-table](/reference/blocks/ui-table/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-jobs`, `@composable-os/pack-pipelines` |
 
 ## Operations it calls
@@ -30,6 +30,8 @@ Through its hooks; the host decides what each caller may do.
 - [`quote.create`](/reference/operations/quote/#quotecreate)
 - [`quote.send`](/reference/operations/quote/#quotesend)
 - [`settings.get`](/reference/operations/settings/#settingsget)
+- [`record.list`](/reference/operations/record/#recordlist)
+- [`record.contacts`](/reference/operations/record/#recordcontacts)
 - [`x.pipelines.cardsAbout`](/packs/pipelines/tools/#cardsabout)
 - [`user.list`](/reference/operations/user/#userlist)
 - [`contact.offers`](/reference/operations/contact/#contactoffers)
