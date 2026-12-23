@@ -3,6 +3,6 @@
   "product": "gym",
   "wrong": "The picker closed after each thing added.",
   "lesson": "Add several things without opening the picker again.",
-  "status": "open",
-  "where": "The gym's block and session palettes on main follow it. Add a part in trade/crew-app-first-version/the-crew-app.html goes back after each part."
+  "status": "done",
+  "where": "The gym's block and session palettes, and the crew app's Add a part, whose list stays open for the next part (#1083; packs/stockkeeping/test/native-use-part.dom.test.tsx uses two without leaving it). The crew app mockup shows it."
 }

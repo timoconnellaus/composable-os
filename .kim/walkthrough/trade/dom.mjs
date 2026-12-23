@@ -109,14 +109,126 @@ export function helpers(pages) {
 // The typed-in work order, filled in, with the Urgent switch on.
 export function typedUrgent() {
   const sheet = document.querySelector("[data-slot=item-sheet]");
-  H.value("Agency's number", "WO\u201148230", sheet);
-  H.value("Property", "9/14 Cavendish Street, Stanmore", sheet);
-  H.value("What is wrong", "No hot water since last night. There is a newborn in the house.", sheet);
-  H.value("Tenant", "Rosa Delgado", sheet);
-  H.value("Tenant's mobile", "0412 555 384", sheet);
   const sw = H.other("jobs-settings/jobs-settings").querySelector("[role=switch]").parentElement.cloneNode(true);
   H.texts(sw).forEach((t) => (t.nodeValue = "Urgent"));
   H.field("What is wrong", sheet).after(sw);
+}
+
+// A form to fill in starts empty (the owner, 2026-12-22): a recording types in it, picks from its
+// lists and turns its switch on. forms.js does what the marks here say.
+//   spec: { selects: { label: { hint, options: [words], fills?: { label: value } } } }
+export function toFillIn(spec) {
+  const sheet = document.querySelector("[data-slot=item-sheet]");
+  for (const [label, s] of Object.entries(spec.selects)) {
+    const trigger = H.field(label, sheet).querySelector("[data-slot=select-trigger]");
+    trigger.dataset.placeholder = "";
+    trigger.querySelector("[data-slot=select-value]").textContent = s.hint;
+    trigger.dataset.wtSelect = JSON.stringify({ options: s.options, fills: s.fills });
+    trigger.setAttribute("aria-label", label);
+  }
+  for (const field of sheet.querySelectorAll("[data-slot=field]")) {
+    const input = field.querySelector("input,textarea");
+    if (!input) continue;
+    input.setAttribute("autocomplete", "off");
+    input.dataset.wtIn = H.norm(field.querySelector("[data-slot=field-label]").textContent);
+    if (input.tagName === "TEXTAREA") input.textContent = "";
+    else input.setAttribute("value", "");
+  }
+  // The agency's usual limit is only known once the agency is picked.
+  if (Object.values(spec.selects).some((s) => s.fills)) for (const e of H.field("Spending limit", sheet).querySelectorAll("[data-slot=field-description]")) {
+    e.dataset.wtLater = "";
+    e.hidden = true;
+  }
+  for (const b of sheet.querySelectorAll("[role=switch]")) {
+    b.parentElement.dataset.wtSwitch = "";
+    b.setAttribute("aria-checked", "false");
+    for (const x of [b, ...b.querySelectorAll("[data-state]")]) x.dataset.state = "unchecked";
+  }
+  for (const group of sheet.querySelectorAll("[role=radiogroup]")) {
+    const dot = group.querySelector("[data-slot=radio-group-indicator]");
+    for (const row of group.children) {
+      row.dataset.wtRadio = "";
+      row.style.cursor = "pointer";
+      row.className = row.className.replace("bg-accent border-2 border-foreground", "bg-card border border-border");
+      const radio = row.querySelector("[role=radio]");
+      radio.setAttribute("aria-checked", "false");
+      radio.dataset.state = "unchecked";
+      const mark = dot.cloneNode(true);
+      mark.dataset.wtDot = "";
+      mark.hidden = true;
+      radio.replaceChildren(mark);
+    }
+  }
+}
+
+// An exception not filled in yet: what the page says about Pat's Friday waits for the choice it
+// comes from (forms.js, data-wt-after).
+export function exceptionToFillIn() {
+  const later = (e, name) => {
+    e.dataset.wtAfter = name;
+    e.hidden = true;
+  };
+  later(H.el("Pat usually doesn't work Fridays."), "Day");
+  later(H.el("4 h paid"), "Finishes");
+  later(H.up(H.el("Who is told"), (x) => H.norm(x.textContent).includes("That day only.")), "Finishes");
+  const button = H.up(H.el("Add exception and tell Pat"), (x) => x.tagName === "BUTTON");
+  const until = button.cloneNode(false);
+  until.textContent = "Add exception";
+  until.dataset.wtUntil = "Who";
+  button.before(until);
+  later(button, "Who");
+}
+
+// A quote or an invoice starts with no items: each one is added from the list and the sums follow.
+//   spec: { list: how many lines are items, deposit?: per cent, paid?: dollars, limit?: dollars,
+//           sums: [[words now on the page, which sum, how it is said?, nth?]], when?: [[words, "over" | "notover" | "some" | "none", up?]],
+//           leaveOut?: [the words on a button to leave out] }
+export function itemsToAdd(spec) {
+  const isLine = (x) => x.className === "flex flex-col items-start self-stretch";
+  const first = H.up(H.el("Subtotal"), isLine);
+  const box = first.parentElement;
+  const lines = [...box.children].slice(0, [...box.children].indexOf(first));
+  for (const line of lines) {
+    const [name] = H.texts(line);
+    line.dataset.wtLine = name.nodeValue;
+    line.dataset.wtPrice = line.querySelector(".text-right").textContent.replace(/[$,]/g, "");
+    line.hidden = true;
+  }
+  const holder = document.createElement("div");
+  holder.className = "self-stretch py-1.5";
+  // A button with words on it: the last outline button can be an icon's, which is square.
+  const like = [...document.querySelectorAll("button[data-slot=button][data-variant=outline]")].filter((b) => H.norm(b.textContent)).at(-1).cloneNode(false);
+  like.removeAttribute("disabled");
+  like.dataset.wtAdd = "";
+  like.textContent = "Add an item";
+  holder.append(like);
+  first.before(holder);
+  box.dataset.wtItems = JSON.stringify({ deposit: spec.deposit, paid: spec.paid, limit: spec.limit });
+  for (const [words, which, say, nth] of spec.sums) {
+    const hits = H.all(words);
+    const e = nth == null ? hits : [hits[nth]];
+    if (!e.length || !e[0]) throw new Error(`no sum "${words}"`);
+    for (const x of e) {
+      x.dataset.wtSum = which;
+      if (say) x.dataset.wtSay = say;
+      const at = which === "under" ? spec.limit : which === "balance" || which === "over" ? 0 : which === "deposit" && spec.paid != null ? spec.paid : 0;
+      const m = `$${at.toFixed(2)}`;
+      x.textContent = say ? say.replace("{}", m) : m;
+    }
+  }
+  for (const [words, when, up] of spec.when ?? []) {
+    let e = words.startsWith("css:") ? document.querySelector(words.slice(4)) : H.el(words);
+    for (let i = 0; i < (up ?? 0); i++) e = e.parentElement;
+    e.dataset.wtWhen = when;
+    if (when === "over" || when === "some") e.hidden = true;
+  }
+  // The button that changes a finished one has no place while the items are being added.
+  for (const words of spec.leaveOut ?? []) for (const e of H.all(words)) e.closest("button").remove();
+}
+
+// The approved amount in dollars and cents, beside a total that is adding up.
+export function approvedWithCents() {
+  H.el("$1,840").textContent = "$1,840.00";
 }
 
 // The Work orders list with that work order added: urgent, so first in its group.
@@ -137,6 +249,26 @@ export function listUrgent() {
   group.children[1].prepend(row);
   H.fixLines(group);
   for (const c of document.querySelectorAll("[data-slot=page-count]")) c.textContent = "13";
+}
+
+// The agency just typed in: no work orders yet, and nothing owed.
+export function listAgency() {
+  const group = H.group("Agencies with nothing overdue");
+  const row = H.row("Belle & Hart Real Estate").cloneNode(true);
+  H.puts(
+    [
+      ["Belle & Hart Real Estate", "Harbourline Property Management"],
+      ["Leichhardt \u00b7 Olivia Grant, Tom Petrakis", "Renee Walsh"],
+      ["3 open work orders", "No work orders yet"],
+      ["Owes $851.50", "Owes $0.00"],
+      ["Pays in about 9 days, terms 14 days", "Terms 30 days"],
+    ],
+    row,
+  );
+  group.children[1].append(row);
+  H.fixLines(group);
+  group.querySelector("[data-slot=badge]").textContent = "3";
+  for (const c of document.querySelectorAll("[data-slot=page-count]")) c.textContent = "4";
 }
 
 // Customer jobs: every way a customer's job is priced, in the order the office meets them.
@@ -181,29 +313,37 @@ export function customerJobs() {
 }
 
 // New customer job: who, where, the work, and how it is priced.
+// The list before Hui Min Tan's job is added.
+export function beforeHuiMin() {
+  const row = H.row("Sewer backing up in the back yard");
+  const group = row.parentElement.parentElement;
+  row.remove();
+  H.fixLines(group);
+  for (const c of document.querySelectorAll("[data-slot=page-count]")) c.textContent = "8";
+}
+
 export function newCustomerJob() {
   const from = H.other("work-orders/new-work-order-typed-in");
   const sheet = from.querySelector("[data-slot=item-sheet]");
   document.body.append(from.querySelector("[data-slot=sheet-overlay]"), sheet);
   H.puts([["New work order", "New customer job"], ["Add work order", "Add customer job"]], sheet);
   const fields = H.field("Agency", sheet).parentElement;
-  const who = H.field("Tenant", sheet).parentElement;
-  H.puts([["Tenant's mobile", "Mobile"], ["Tenant", "Customer"]], who);
-  H.value("Customer", "Hui Min Tan", who);
-  H.value("Mobile", "0431 555 902", who);
+  const who = H.el("Tenant", sheet).closest("fieldset[aria-labelledby]");
+  H.put("Tenant", "Customer", who);
+  const mobile = H.field("Tenant's mobile", sheet);
+  H.put("Tenant's mobile", "Mobile", mobile);
   H.field("Agency", sheet).remove();
   H.field("Property manager", sheet).parentElement.remove();
   const limit = H.field("Spending limit", sheet);
   limit.remove();
   const address = H.field("Property", sheet);
   H.put("Property", "Address", address);
-  H.value("Address", "27 Terry Street, Tempe", sheet);
   const work = H.field("What is wrong", sheet);
   H.put("What is wrong", "The work", work);
-  H.value("The work", "Sewer backing up at the grate in the back yard since this morning.", sheet);
+  const hint = work.querySelector("[placeholder]");
+  hint.setAttribute("placeholder", "As the customer described it");
   const type = address.cloneNode(true);
   H.put("Address", "Type of work", type);
-  type.querySelector("[data-slot=select-value]").textContent = "Blocked drain";
   // The three ways to price, as the crew choice is drawn on Book a visit.
   const price = address.cloneNode(true);
   H.put("Address", "Price", price);
@@ -222,7 +362,7 @@ export function newCustomerJob() {
   price.querySelector("[data-slot=select-trigger]").replaceWith(radios);
   const sw = H.other("jobs-settings/jobs-settings").querySelector("[role=switch]").parentElement.cloneNode(true);
   H.texts(sw).forEach((t) => (t.nodeValue = "Urgent"));
-  fields.replaceChildren(who, address, work, sw, type, price);
+  fields.replaceChildren(who, mobile, address, work, sw, type, price);
 }
 
 // A quote to send, drawn as an invoice to send is.
@@ -523,15 +663,31 @@ export function bookDays() {
 // ---- Flow 6 ----
 
 // The last invoice of a quoted job: the quote's lines, with the deposit already paid taken off.
-export function quotedInvoice() {
-  H.group("Invoices ready to send").parentElement.remove();
+// spec.sent: the screen after it has been sent.
+export function quotedInvoice(spec) {
+  if (spec?.sent) {
+    H.puts([
+      ["Running toilet, inlet valve replaced", "Hot water unit replaced with a heat pump"],
+      ["17 Albermarle Street \u00b7 Inner West WO\u201148152", "8 Cecily Street, Lilyfield \u00b7 Dimitri Kostas, customer"],
+      ["$214.50, due 7 January 2027", "$4,158.00, due 29 December 2026"],
+      ["Invoice INV\u20111042 emailed to accounts at Inner West Property Co, copy to Hannah Lim", "Invoice INV\u20111049 emailed to Dimitri Kostas, with a text to 0418 555 233"],
+      ["Jo Marsh \u00b7 Today, 10:32 am \u00b7 due 7 January 2027", "Jo Marsh \u00b7 Today, 10:32 am \u00b7 due 29 December 2026"],
+      ["Invoice INV\u20111042 sent to Inner West Property Co", "Invoice INV\u20111049 sent to Dimitri Kostas"],
+    ]);
+  } else {
+    H.group("Invoices ready to send").parentElement.remove();
+    H.puts([
+      ["Running toilet, inlet valve replaced", "Hot water unit replaced with a heat pump"],
+      ["17 Albermarle Street \u00b7 Inner West WO\u201148152", "8 Cecily Street, Lilyfield \u00b7 Dimitri Kostas, customer"],
+      ["$214.50, within the $300 limit", "$4,158.00 after the deposit"],
+      ["accounts@innerwest.example, copy to Hannah Lim", "dimitri.kostas@example.com, with a text to 0418 555 233"],
+      ["Spending limit on WO\u201148152", "Quote Q\u20110214"],
+      ["$300. This invoice is $85.50 under it. The job report went to Hannah Lim on Fri 4 Dec.", "$4,620.00, accepted Wed 9 Dec. No variations. The deposit of $462.00 was paid by card the same day."],
+      ["Send invoice to Inner West Property Co", "Send invoice to Dimitri Kostas"],
+    ]);
+  }
+  // The invoice itself reads the same on both.
   H.puts([
-    ["Running toilet, inlet valve replaced", "Hot water unit replaced with a heat pump"],
-    ["17 Albermarle Street \u00b7 Inner West WO\u201148152", "8 Cecily Street, Lilyfield \u00b7 Dimitri Kostas, customer"],
-    ["$214.50, within the $300 limit", "$4,158.00 after the deposit"],
-    ["accounts@innerwest.example, copy to Hannah Lim", "dimitri.kostas@example.com, with a text to 0418 555 233"],
-    ["Spending limit on WO\u201148152", "Quote Q\u20110214"],
-    ["$300. This invoice is $85.50 under it. The job report went to Hannah Lim on Fri 4 Dec.", "$4,620.00, accepted Wed 9 Dec. No variations. The deposit of $462.00 was paid by card the same day."],
     ["INV\u20111042 \u00b7 8 December 2026", "INV\u20111049 \u00b7 15 December 2026"],
     ["Agency's work order", "Quote"],
     ["Call-out and first half hour", "Heat pump hot water unit, 250 L"],
@@ -547,7 +703,6 @@ export function quotedInvoice() {
     ["$195.00", "$4,200.00"],
     ["$19.50", "$420.00"],
     ["$214.50", "$4,620.00"],
-    ["Send invoice to Inner West Property Co", "Send invoice to Dimitri Kostas"],
   ]);
   const dd = (dt) => H.el(dt).parentElement.querySelector("dd");
   dd("Bill to").textContent = "Dimitri Kostas\n8 Cecily Street\nLilyfield NSW 2040";
@@ -595,7 +750,7 @@ export function quoteDeposit(spec) {
       const w = document.createElement("div");
       w.setAttribute("role", "status");
       w.dataset.name = "deposit over the limit";
-      // The design system's warning box, as warningBox draws it.
+      // The design system's warning box, as the Alert part's warning draws it.
       w.className = "flex flex-col gap-0.5 rounded-lg border px-3 py-2.5 text-sm self-stretch";
       w.style.cssText = "background:var(--warning-bg);border-color:var(--warning-border);color:var(--warning-foreground)";
       w.innerHTML = `<span class="font-medium"></span><span></span>`;
@@ -658,6 +813,15 @@ export function formMarks(spec) {
   const labels = (words) => [...document.querySelectorAll("[data-slot=field-label]")].filter((l) => H.norm(l.firstChild?.nodeValue ?? l.textContent) === words);
   const over = spec.pages?.[spec.src] ?? {};
   const needs = { ...spec.need, ...over.need };
+  // A form that asks for the two names already: its boxes get the ids the recordings type into.
+  for (const words of ["First name", "Last name"])
+    for (const l of labels(words)) {
+      l.dataset.marked = "";
+      const input = l.closest("[data-slot=field]")?.querySelector("input");
+      if (!input || input.id.endsWith("-name")) continue;
+      input.id = `${input.id || "person"}-${words.replace(" ", "-").toLowerCase()}`;
+      l.setAttribute("for", input.id);
+    }
   for (const person of spec.people ?? []) {
     const optional = (over.optionalPeople ?? []).includes(person.field);
     for (const label of labels(person.field)) {
@@ -723,7 +887,7 @@ export function formMarks(spec) {
   // Every label left on the page is marked from the one list, so the same field reads the same
   // on every form. A label the list does not know stops the build.
   for (const l of document.querySelectorAll("[data-slot=field-label]")) {
-    if (l.querySelector("span.text-xs") || "marked" in l.dataset) continue;
+    if (l.querySelector("span.text-xs, [data-slot=field-optional]") || "marked" in l.dataset) continue;
     l.dataset.marked = "";
     const words = H.norm(l.textContent);
     if ("people" in l.dataset) continue;
@@ -986,8 +1150,8 @@ export const TEXTS = {
 
 // ---- Directions on the phone ----
 
-// Start driving opens directions in the person's maps app (the owner, 2026-12-22). The same press
-// sends the "on the way" text, so nothing waits behind the maps app.
+// Start driving does not open maps (the owner, 2026-12-23, after a day the other way): the press
+// sends the "on the way" text and stays in the app. Directions are a small map icon beside the address.
 
 // The day's first screen, set to the visit the next screens show.
 export function startDriveTo() {
@@ -1011,7 +1175,7 @@ export function whichMaps() {
   const sheet = document.createElement("div");
   sheet.dataset.name = "which maps app";
   sheet.style.cssText = "position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(0,0,0,.4)";
-  sheet.innerHTML = `<div role="dialog" aria-label="Open directions in" style="background:var(--background);color:var(--foreground);border-radius:20px 20px 0 0;padding:20px 16px 24px;display:flex;flex-direction:column;font-family:Inter,system-ui,sans-serif"><div style="font-size:20px;font-weight:700">Open directions in</div><div style="font-size:15px;color:var(--muted-foreground);margin:4px 0 14px">88 Marion Street, Leichhardt</div><div style="border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--card)">${["Google Maps", "Apple Maps", "Waze"].map(row).join("").replace("border-top:1px solid var(--border);", "")}</div><div style="font-size:14px;color:var(--muted-foreground);margin-top:14px">Asked once. Change it in Settings.</div></div>`;
+  sheet.innerHTML = `<div role="dialog" aria-label="Open directions in" style="background:var(--background);color:var(--foreground);border-radius:20px 20px 0 0;padding:20px 16px 24px;display:flex;flex-direction:column;font-family:Inter,system-ui,sans-serif"><div style="font-size:20px;font-weight:700">Open directions in</div><div style="font-size:15px;color:var(--muted-foreground);margin:4px 0 14px">88 Marion Street, Leichhardt</div><div style="border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--card)">${["Google Maps", "Apple Maps", "Waze"].map(row).join("").replace("border-top:1px solid var(--border);", "")}</div><div style="font-size:14px;color:var(--muted-foreground);margin-top:14px">You can change this in Account.</div></div>`;
   frame.append(sheet);
 }
 
@@ -1021,7 +1185,7 @@ export function mapsStandIn() {
   frame.innerHTML = `<div data-name="the maps app, a stand-in" style="flex:1;display:flex;flex-direction:column;background:#e6e8eb;color:#1f2328;font-family:Inter,system-ui,sans-serif"><button type="button" style="all:unset;box-sizing:border-box;align-self:flex-start;margin:10px 12px;padding:6px 12px;border-radius:999px;background:#1f2328;color:#fff;font-size:13px;font-weight:600;cursor:pointer">\u2039 Back to Marsh Plumbing</button><div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-top:1px dashed #b4b9c0;border-bottom:1px dashed #b4b9c0;margin:0 12px;text-align:center"><div style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#5c636b">Maps app</div><div style="font-size:15px;color:#5c636b">Directions to</div><div style="font-size:22px;font-weight:700">88 Marion Street, Leichhardt</div><div style="font-size:17px">8 min \u00b7 arrive 8:00 am</div></div><div style="padding:14px 12px;font-size:13px;color:#5c636b;text-align:center">Stand-in for Google Maps, Apple Maps or Waze</div></div>`;
 }
 
-// Back in the app: on the way, the text already sent, Arrived as the next press, and Directions.
+// On the way: the text already sent, Arrived as the next press, and the map icon beside the address.
 export function onTheWay() {
   const arrived = H.other("crew-app-my-day/arrived-at-a-visit");
   const main = H.up(H.el("Start visit", arrived), (x) => x.tagName === "BUTTON").parentElement.cloneNode(true);
@@ -1031,7 +1195,7 @@ export function onTheWay() {
   b.removeAttribute("aria-disabled");
   const chat = document.querySelector(".wt-chat");
   chat.after(main);
-  // Directions, small, beside the address.
+  // The map icon, beside the address, as the built visit screen has it (jobs-native-my-day).
   const address = H.el("88 Marion Street, Leichhardt");
   const line = document.createElement("div");
   line.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:12px;align-self:stretch";
@@ -1039,8 +1203,9 @@ export function onTheWay() {
   const again = document.createElement("button");
   again.type = "button";
   again.dataset.name = "directions";
-  again.style.cssText = "all:unset;box-sizing:border-box;flex-shrink:0;padding:8px 14px;border:1px solid var(--border);border-radius:10px;background:var(--card);font-family:Inter,system-ui,sans-serif;font-size:15px;font-weight:600;cursor:pointer";
-  again.textContent = "Directions";
+  again.setAttribute("aria-label", "Open directions in maps");
+  again.style.cssText = "all:unset;box-sizing:border-box;flex-shrink:0;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:12px;background:var(--card);cursor:pointer";
+  again.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"></path><circle cx="12" cy="10" r="3"></circle></svg>`;
   line.append(address, again);
 }
 
@@ -1334,22 +1499,6 @@ export function thursdayWithNoReason() {
   }
 }
 
-// The design system's warning box (globals.css: --warning-bg, --warning-border,
-// --warning-foreground; the Alert part's "warning" kind): for a warning a person can go past.
-export function warningBox(spec) {
-  const at = document.querySelector(spec.at);
-  const box = document.createElement("div");
-  box.setAttribute("role", "alert");
-  box.dataset.slot = "alert";
-  box.dataset.name = spec.name;
-  box.className = "flex items-start gap-2.5 rounded-lg border px-3 py-2.5 text-sm self-stretch";
-  box.style.cssText = "background:var(--warning-bg);border-color:var(--warning-border);color:var(--warning-foreground)";
-  box.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:2px"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg><span class="flex flex-col gap-0.5"><span class="font-medium"></span><span></span></span>`;
-  box.querySelector("span > span").textContent = spec.words[0];
-  box.querySelector("span > span + span").textContent = spec.words[1];
-  at.replaceWith(box);
-}
-
 // Add an exception: the Add a shift sheet, saying what the person usually does that day.
 export function exceptionSheet() {
   const sheet = document.querySelector("[data-slot=item-sheet]");
@@ -1383,17 +1532,6 @@ export function accountsByKind() {
     if (badge) badge.textContent = "4";
   }
   for (const c of document.querySelectorAll("[data-slot=page-count]")) c.textContent = "5";
-}
-
-// A training day is a warning the office can go past, for that day only (the owner, 2026-12-22).
-// Drawn from the refusal sheet: the red error becomes a plain warning and the button works.
-export function tafeWarning() {
-  const sheet = document.querySelector("[data-slot=item-sheet]");
-  for (const e of sheet.querySelectorAll("[aria-invalid]")) e.removeAttribute("aria-invalid");
-  // The words sit in the warning box, put there by warningBox (flows.mjs).
-  const button = [...sheet.querySelectorAll("button")].find((b) => H.norm(b.textContent) === "Choose another day");
-  button.removeAttribute("disabled");
-  H.put("Choose another day", "Add anyway and tell Liam", button);
 }
 
 // The week after Liam's Thursday is added: his TAFE cell becomes that day's hours.

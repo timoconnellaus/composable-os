@@ -1,7 +1,7 @@
 // The timetable, changed where it stands (the owner, 2026-12-16; .kim/plans/
 // 2026-12-16-classes-setup-rethink.md): the agreed week (timetable-the-week) with Add class at the
 // foot of each day, a Bookings or Coaches line on each class, a class's menu that changes this class
-// or every week, and the Add class sheet (every week or one-off). Weekly classes and the Classes
+// or every week, and the Add class panel beside the week (every week or one-off). Weekly classes and the Classes
 // list stop being screens. Waits for its build (the Bookings pack's staff timetable).
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -17,15 +17,7 @@ import { PageHeader } from "@composable-os/ui/components/page-layout";
 import { DayHead, PersonBand, VisitChip } from "@composable-os/ui/components/schedule";
 import { Select, SelectTrigger, SelectValue } from "@composable-os/ui/components/select";
 import { Separator } from "@composable-os/ui/components/separator";
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@composable-os/ui/components/sheet";
+import { DockPanel, SideDock } from "@composable-os/ui/components/side-dock";
 import { ToggleGroup, ToggleGroupItem } from "@composable-os/ui/components/toggle-group";
 import { CrewWeek, WeekDay, WeekDays, WeekHead } from "@composable-os/ui/components/week";
 import { EllipsisIcon, PlusIcon } from "lucide-react";
@@ -117,7 +109,7 @@ function ClassChip({
   );
 }
 
-function AddClassSheet({ adding }: { adding: NonNullable<TimetableEditViewProps["adding"]> }) {
+function AddClassPanel({ adding }: { adding: NonNullable<TimetableEditViewProps["adding"]> }) {
   const pick = (label: string, value: string, id: string) => (
     <Field className="grid gap-1.5">
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
@@ -135,62 +127,58 @@ function AddClassSheet({ adding }: { adding: NonNullable<TimetableEditViewProps[
     </Field>
   );
   return (
-    <Sheet open>
-      <SheetContent side="right" showCloseButton>
-        <SheetHeader>
-          <SheetTitle>Add a class</SheetTitle>
-          <SheetDescription>
-            {adding.repeats === "week" ? "Every week, from the day you choose" : "One day only"}
-          </SheetDescription>
-        </SheetHeader>
-        <SheetBody>
-          <div className="flex flex-col gap-4 self-stretch">
-            {pick("Class", adding.classType, "class")}
-            <Field className="grid gap-1.5">
-              <FieldLabel>Repeats</FieldLabel>
-              <ToggleGroup type="single" variant="outline" value={adding.repeats}>
-                <ToggleGroupItem value="week">Every week</ToggleGroupItem>
-                <ToggleGroupItem value="once">One-off</ToggleGroupItem>
-              </ToggleGroup>
-            </Field>
-            {adding.repeats === "week" ? (
-              <Field className="grid gap-1.5">
-                <FieldLabel>Days</FieldLabel>
-                <ToggleGroup
-                  type="multiple"
-                  variant="outline"
-                  value={adding.days}
-                  spacing={1}
-                  className="w-full"
-                >
-                  {WEEKDAYS.map((d) => (
-                    <ToggleGroupItem key={d} value={d} className="min-w-0 flex-1 px-0">
-                      {d}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-              </Field>
-            ) : (
-              text("Date", adding.date, "date")
-            )}
-            <div className="grid grid-cols-2 gap-3">
-              {text("Starts", adding.starts, "starts")}
-              {text("Length", adding.length, "length")}
-            </div>
-            {pick("Area", adding.area, "area")}
-            {text("Class capacity", adding.capacity, "capacity")}
-            {adding.repeats === "week" ? text("From", adding.from, "from") : null}
-            {adding.session ? pick("Session", adding.session, "session") : null}
-          </div>
-        </SheetBody>
-        <SheetFooter>
+    <DockPanel
+      title="Add a class"
+      line={adding.repeats === "week" ? "Every week, from the day you choose" : "One day only"}
+      onClose={() => undefined}
+      footer={
+        <div className="flex flex-1 flex-col gap-2">
           <Button className="h-9 w-auto self-stretch">Add class</Button>
           <Button className="h-9 w-auto self-stretch" variant="outline">
             Cancel
           </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-4 self-stretch">
+        {pick("Class", adding.classType, "class")}
+        <Field className="grid gap-1.5">
+          <FieldLabel>Repeats</FieldLabel>
+          <ToggleGroup type="single" variant="outline" value={adding.repeats}>
+            <ToggleGroupItem value="week">Every week</ToggleGroupItem>
+            <ToggleGroupItem value="once">One-off</ToggleGroupItem>
+          </ToggleGroup>
+        </Field>
+        {adding.repeats === "week" ? (
+          <Field className="grid gap-1.5">
+            <FieldLabel>Days</FieldLabel>
+            <ToggleGroup
+              type="multiple"
+              variant="outline"
+              value={adding.days}
+              spacing={1}
+              className="w-full"
+            >
+              {WEEKDAYS.map((d) => (
+                <ToggleGroupItem key={d} value={d} className="min-w-0 flex-1 px-0">
+                  {d}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </Field>
+        ) : (
+          text("Date", adding.date, "date")
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          {text("Starts", adding.starts, "starts")}
+          {text("Length", adding.length, "length")}
+        </div>
+        {pick("Area", adding.area, "area")}
+        {text("Class capacity", adding.capacity, "capacity")}
+        {adding.repeats === "week" ? text("From", adding.from, "from") : null}
+        {adding.session ? pick("Session", adding.session, "session") : null}
+      </div>
+    </DockPanel>
   );
 }
 
@@ -203,7 +191,7 @@ export function TimetableEditView({
   adding = null,
 }: TimetableEditViewProps) {
   return (
-    <div className="flex flex-col items-start">
+    <SideDock className="h-full" pageClassName="flex flex-col items-start">
       <PageHeader
         className="self-stretch"
         title={title}
@@ -301,7 +289,7 @@ export function TimetableEditView({
           ))}
         />
       </div>
-      {adding ? <AddClassSheet adding={adding} /> : null}
-    </div>
+      {adding ? <AddClassPanel adding={adding} /> : null}
+    </SideDock>
   );
 }

@@ -3,6 +3,6 @@
   "product": "every",
   "wrong": "A person's name was one box.",
   "lesson": "First name and last name are two boxes, not one.",
-  "status": "open",
-  "where": "One box is left in the public forms, shop checkout, sign-in, the door tablet, signing an agreement, account details and the marketing site's contact form on main, and in the tablet and website mockups."
+  "status": "done",
+  "where": "Two boxes in the public forms, shop checkout, sign-in, the door tablet, signing an agreement, account details and the marketing site's contact form (#1095), and in the work order, agency and property forms (person-name.tsx in packs/jobs) and their mockups."
 }

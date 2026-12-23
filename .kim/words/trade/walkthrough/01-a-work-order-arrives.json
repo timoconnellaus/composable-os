@@ -1,0 +1,14 @@
+{
+  "checks": [
+    {
+      "hash": "b41ae7a90036de600bab5631942ed647c7f4f397ad5af8cf54e05a30c1dd054e",
+      "at": "2026-12-23T12:07:30.701Z",
+      "note": "Read the words these changes put on the screens against the UI wording rules. Added: Add an item, Choose, Search an address, and the running totals that start at $0.00. Taken away: the filled-in job descriptions, so the forms start empty. Sentence case, buttons start with a verb, no explaining text added. Words that were there before were not changed."
+    },
+    {
+      "hash": "b41ae7a90036de600bab5631942ed647c7f4f397ad5af8cf54e05a30c1dd054e",
+      "at": "2026-12-23T12:07:46.067Z",
+      "note": "Read the words these changes put on the screens against the UI wording rules. Added: Add an item, Choose, Search an address, and the running totals that start at $0.00. Taken away: the filled-in job descriptions, so the forms start empty. Sentence case, buttons start with a verb, no explaining text added. Words that were there before were not changed."
+    }
+  ]
+}

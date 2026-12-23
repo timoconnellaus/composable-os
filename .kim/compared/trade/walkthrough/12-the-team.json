@@ -1,0 +1,244 @@
+{
+  "checks": [
+    {
+      "hash": "0342cde2db03ec0c6599fc581da4fa0c5ffde7b481cf7e57aa2d6784de369317",
+      "at": "2026-12-23T12:07:53.115Z"
+    }
+  ],
+  "answers": {
+    "rule-1": {
+      "is": "met",
+      "how": "Compared with the whole list, including the corrections still open on it; where it departs is said under each.",
+      "of": "25d659737f96",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "rule-2": {
+      "is": "met",
+      "how": "It shows the week before and after a change, where a day's reason is set, the clash with TAFE and going ahead, then timesheets and time off.",
+      "of": "0bced9316f0f",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "rule-3": {
+      "is": "met",
+      "how": "The parts are the usual ones of job software, the settings are the business's own, and flows 13 and 14 show a carpenter and an electrician with the same screens.",
+      "of": "1d5f209c7fe5",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "rule-4": {
+      "is": "met",
+      "how": "A day is pressed to change it, and the reason is added beside the day not worked.",
+      "of": "3c9c981589bd",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-17-one-row-per-class-time": {
+      "is": "not for this",
+      "how": "Nothing on these screens repeats on several weekdays at a class time.",
+      "of": "78414dd992ee",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-18-side-panel-leaves-the-calendar": {
+      "is": "departs",
+      "how": "On a desktop the sheet covers Thursday and Friday of the week it changes. The sheet names the person, the day and the usual hours, so the change can be made without them; on a phone it is the whole screen.",
+      "of": "167c82cd77df",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-18-add-a-class-in-its-stream": {
+      "is": "not for this",
+      "how": "There are no streams or classes here.",
+      "of": "27f8bd779c14",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-18-warn-before-a-duplicate": {
+      "is": "not for this",
+      "how": "No library is saved to from these screens.",
+      "of": "4ad879a348df",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-18-sessions-follow-the-class-days": {
+      "is": "not for this",
+      "how": "There is no course of sessions; every day shown is a real date.",
+      "of": "1f096dcb0642",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-18-new-block-is-not-a-library-block": {
+      "is": "not for this",
+      "how": "There are no blocks or a library of them.",
+      "of": "22fb8c94a8ef",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-18-add-a-session-like-a-block": {
+      "is": "not for this",
+      "how": "Sessions and blocks belong to the class builder.",
+      "of": "e12d3650dcbe",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-18-no-hover": {
+      "is": "met",
+      "how": "Every row, button and link is a press; what a hover changes is only its shade.",
+      "of": "356a9bb534a3",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-18-add-several-without-reopening": {
+      "is": "not for this",
+      "how": "No list is added to several times here.",
+      "of": "1de1e920f5df",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-18-command-palette-not-a-sheet": {
+      "is": "not for this",
+      "how": "Nothing is added from a library here.",
+      "of": "d27eb49c67eb",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-18-add-with-undo": {
+      "is": "met",
+      "how": "An exception, an approval and time off all happen at once with Undo.",
+      "of": "45394431fe11",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-18-queue-the-next-program": {
+      "is": "not for this",
+      "how": "A trades business runs jobs, not gym programs, so there is no next program to queue.",
+      "of": "7195492e2c4c",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-20-same-session-every-day": {
+      "is": "not for this",
+      "how": "No class session is planned here.",
+      "of": "85cbd67812e8",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-20-blocks-from-another-programs-session": {
+      "is": "not for this",
+      "how": "There are no programs to take blocks from.",
+      "of": "fd404cdec67f",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-20-this-programs-days-first": {
+      "is": "not for this",
+      "how": "No picker here has things nearer and further from what is being edited.",
+      "of": "25c0f9986d63",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-22-boards-are-each-gyms-own": {
+      "is": "not for this",
+      "how": "No CRM board is drawn; those are in trade/crm.",
+      "of": "bf9b3131dfe9",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-22-all-trades-all-pricing": {
+      "is": "met",
+      "how": "Hours, breaks and reasons such as TAFE and RDO are the same in every trade.",
+      "of": "31cbed043cb6",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-22-board-steps-carry-automations": {
+      "is": "not for this",
+      "how": "No board steps are drawn; those are in trade/crm.",
+      "of": "6fd7a9b03872",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-22-one-shared-chat": {
+      "is": "not for this",
+      "how": "No text is written or read in this flow.",
+      "of": "c64c23f39357",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-22-first-and-last-name": {
+      "is": "not for this",
+      "how": "No person's name is typed in this flow.",
+      "of": "e5f670e6523a",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-22-sessions-can-be-named": {
+      "is": "not for this",
+      "how": "No sessions; a job goes by its work and its address.",
+      "of": "e2eea605911f",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-22-rename-by-double-click": {
+      "is": "not for this",
+      "how": "No name on these screens is changed where it stands.",
+      "of": "af3b99fc72ce",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-22-start-relative-to-a-date": {
+      "is": "not for this",
+      "how": "Relative start dates belong to programs.",
+      "of": "843fe5dd1e0c",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-22-a-page-that-sells-is-rich": {
+      "is": "not for this",
+      "how": "These are the office's and the crew's working screens; none of them sells.",
+      "of": "4e377e056765",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-22-quiet-card-stands-out": {
+      "is": "not for this",
+      "how": "Quiet cards are leads on a CRM board, drawn in trade/crm.",
+      "of": "a084a0aa6782",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-22-deposit-on-each-quote": {
+      "is": "not for this",
+      "how": "No quote is written in this flow.",
+      "of": "116bf13beb22",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-22-recordings-start-empty": {
+      "is": "met",
+      "how": "Add an exception opens empty and who, the day and the times are chosen one by one. Set Liam's TAFE day starts with no reason and sets it.",
+      "of": "9b271fc64e68",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-22-hours-limit-is-a-warning": {
+      "is": "met",
+      "how": "A TAFE day warns and the button is Add anyway and tell Liam.",
+      "of": "504832bddea9",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-22-mark-only-optional-fields": {
+      "is": "met",
+      "how": "Unpaid break and Where are the only optional ones and the only ones marked.",
+      "of": "079419f85eb5",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-22-hours-warning-orange-with-a-reason": {
+      "is": "met",
+      "how": "The TAFE box is the shared orange warning, and Days not worked in the usual hours is where the reason is set.",
+      "of": "5928566ae79d",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-22-crm-boards-in-the-first-version": {
+      "is": "not for this",
+      "how": "This flow is the jobs side; the boards are drawn in trade/crm.",
+      "of": "567947db87c5",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-22-consent-the-usual-way": {
+      "is": "not for this",
+      "how": "Nobody is asked for consent in this flow.",
+      "of": "bf4d59689b3b",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-22-consent-yes-or-no": {
+      "is": "not for this",
+      "how": "Marketing consent isn't asked for in this flow; the booking form that asks is in trade/crm.",
+      "of": "4fad2f6a7125",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-23-move-a-visit-to-times-that-work": {
+      "is": "not for this",
+      "how": "No visit is moved in this flow; that is flow 3.",
+      "of": "f32f08a50271",
+      "at": "2026-12-23T12:07:53.115Z"
+    },
+    "2026-12-23-directions-from-the-map-icon": {
+      "is": "not for this",
+      "how": "No drive is started here; the crew's phone is flow 4.",
+      "of": "af8b1fa055fb",
+      "at": "2026-12-23T12:07:53.115Z"
+    }
+  }
+}

@@ -338,8 +338,17 @@ function answers(
             {
               object: "programs.assignment",
               id: "asg_handstands",
-              values: { program: PROGRAM_ID, startDate: "2026-11-02", endDate: "2026-12-21" },
+              values: {
+                program: PROGRAM_ID,
+                classType: "ct_handstands",
+                startDate: "2026-11-02",
+                endDate: "2026-12-21",
+              },
             },
+          ]);
+        case "bookings.classtype":
+          return page([
+            { object: "bookings.classtype", id: "ct_handstands", values: { name: "Handstands" } },
           ]);
         default:
           return page([]);
@@ -361,6 +370,25 @@ function answers(
       })),
     }),
     "x.programs.phaseList": { phases: PHASE_LIST },
+    // The class's own days: each session reads as the day the class runs it.
+    "x.programs.classQueue": {
+      date: "2026-11-02",
+      classTypeName: "Handstands",
+      current: null,
+      week: 1,
+      sessionsInWeek: 3,
+      queue: [],
+      series: ["mon", "wed", "fri"].map((day, i) => ({
+        seriesId: `ser_${day}`,
+        title: null,
+        weekdays: [day],
+        time: "17:45",
+        number: i + 1,
+        named: true,
+        runs: true,
+      })),
+      missing: [],
+    },
   };
 }
 

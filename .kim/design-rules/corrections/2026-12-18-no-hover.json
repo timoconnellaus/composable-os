@@ -3,6 +3,6 @@
   "product": "every",
   "wrong": "An action showed only on hover.",
   "lesson": "Nothing depends on hover. Every action works on a phone.",
-  "status": "open",
-  "where": "On main the class program builder, the staff timetable and the assistant's Delete always show their buttons. Mockups in gym/programs and one in gym/class-programs still hide them."
+  "status": "done",
+  "where": "The class program builder, the staff timetable and the assistant's Delete always show their buttons (#1089), and the mockups in gym/programs and gym/class-programs do too."
 }

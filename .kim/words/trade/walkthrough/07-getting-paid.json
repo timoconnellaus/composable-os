@@ -1,0 +1,14 @@
+{
+  "checks": [
+    {
+      "hash": "aefe1d71e67433853ef98769b93a0b685f06403304af8e5e422190af052d5f3b",
+      "at": "2026-12-23T12:07:35.888Z",
+      "note": "Added: + Add suburb, and the new agency in the list with Terms 30 days, No work orders yet and Owes $0.00, in the words the other agencies use. First name and Last name replace one name box. Read against the UI wording rules: sentence case, short, nothing explained on screen."
+    },
+    {
+      "hash": "aefe1d71e67433853ef98769b93a0b685f06403304af8e5e422190af052d5f3b",
+      "at": "2026-12-23T12:07:50.846Z",
+      "note": "Added: + Add suburb, and the new agency in the list with Terms 30 days, No work orders yet and Owes $0.00, in the words the other agencies use. First name and Last name replace one name box. Read against the UI wording rules: sentence case, short, nothing explained on screen."
+    }
+  ]
+}

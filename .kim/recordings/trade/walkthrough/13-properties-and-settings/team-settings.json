@@ -23,14 +23,15 @@
     "seconds": 17.2,
     "w": 1920,
     "h": 1080,
-    "recordedAt": "2026-12-22T06:55:57.522Z",
+    "recordedAt": "2026-12-23T12:09:55.201Z",
     "flow": "a54e110eb99d7b8bdb926d046b26cc1aa77ccf287abbbe524a06aebb2010c069",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/241e05cde678e630.css": "241e05cde678e63095dd02276effd65fcc96611ab4193f878bd58e322da5d5fe",
+      "mockups/shared/css/77bdb25c618b8ea1.css": "77bdb25c618b8ea15a83778275e52eafb22748e5f8ce872b012e99563dfe8fc5",
       "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/walkthrough/13-properties-and-settings.html": "fd1137b6e2dd745a9dc4fcf4eaa763847f5d6b8e95626d9eba758b12fb24dab3"
+      "mockups/trade/walkthrough/13-properties-and-settings.html": "60a60a501f57405dec87a486b91341afc43c7ba4435a4630ce7ce64c1cc2ff5b"
     }
   }
 }

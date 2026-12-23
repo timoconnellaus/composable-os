@@ -3,6 +3,6 @@
   "product": "every",
   "wrong": "Recordings opened on a form that was already filled in.",
   "lesson": "A recording starts from an empty form and shows it being filled in, with several lines adding up.",
-  "status": "open",
-  "where": "The two in trade/walkthrough/14 follow it. In 01, sending a quote, typing in a work order and adding a customer's job don't; in 06, the three invoice recordings don't."
+  "status": "done",
+  "where": "Every recording in trade/walkthrough that fills in a form starts with it empty, and quotes and invoices add up line by line (01, 06, 07, 12 and 14)."
 }
