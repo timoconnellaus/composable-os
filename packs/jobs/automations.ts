@@ -4,6 +4,18 @@
 import { defineAutomation, type ExtensionContext, OpsCallError } from "@composable-os/sdk";
 import { type HostRecord, JOB, num, STAGE, text } from "./tools.ts";
 
+/**
+ * Whether the host refused the move because the office moved the job a moment before, or because
+ * the stage needs something else first (its site). Any other refusal is a fault, and fails the run.
+ */
+function leftToOffice(error: unknown): error is OpsCallError {
+  if (!(error instanceof OpsCallError)) return false;
+  const { rule, reason } = (error.details ?? {}) as { rule?: unknown; reason?: unknown };
+  return (
+    rule === "stage_required_fields" || reason === "not_in_position" || reason === "moved_meanwhile"
+  );
+}
+
 /** The next stage of an open job's pipeline that a job enters only once it is accepted. */
 async function acceptedStage(ctx: ExtensionContext, job: HostRecord): Promise<string | null> {
   const pipeline = text(job.values.pipeline);
@@ -61,11 +73,8 @@ export const quoteAccepted = defineAutomation({
           ...(from ? { from } : {}),
         });
       } catch (error) {
-        // The office moved it a moment before, or the stage needs something else first (its site):
-        // the job is accepted all the same, and the move is theirs.
-        if (error instanceof OpsCallError && ["conflict", "invalid_input"].includes(error.code)) {
-          return { moved: false, reason: error.message };
-        }
+        // The job is accepted all the same, and the move is the office's.
+        if (leftToOffice(error)) return { moved: false, reason: error.message };
         throw error;
       }
       return { moved: true };

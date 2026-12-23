@@ -443,6 +443,45 @@ describe("quotes for a job (stage 104 step 5)", () => {
     }) as typeof db;
   }
 
+  /** The database, with `meanwhile` done by someone else just after the job's lines are read. */
+  function readingWhile(meanwhile: () => Promise<unknown>) {
+    let done = false;
+    const query = db.query.withPlugin({
+      transformQuery: ({ node }) => node,
+      transformResult: async ({ result }) => {
+        const lines = result.rows.filter((row) => row.kind === "estimate" && row.state === "draft");
+        if (!done && lines.length > 1) {
+          done = true;
+          await meanwhile();
+        }
+        return result;
+      },
+    });
+    return {
+      using: Object.create(db, { query: { value: query } }) as typeof db,
+      happened: () => done,
+    };
+  }
+
+  it("a line taken off or put in the Trash while the acceptance reads does not refuse the customer", async () => {
+    for (const [title, take] of [
+      ["Voided in the read", (id: string) => run("x.jobs.voidLine", { lineId: id }, staff(office))],
+      [
+        "Trashed in the read",
+        (id: string) => run("record.delete", { object: LINE, id }, staff(admin)),
+      ],
+    ] as const) {
+      const job = await quotedJob(title);
+      const { sent, tokens } = await sendQuote(await draftQuote(job.jobId));
+      const [kept, gone] = job.lines as [string, string];
+      const race = readingWhile(() => take(gone));
+      await acceptByLink(sent.id, tokens, race.using);
+      expect(race.happened()).toBe(true);
+      expect((await get(JOB, job.jobId)).values.acceptedBy).toBe("quote");
+      expect((await get(LINE, kept)).values.state).toBe("approved");
+    }
+  });
+
   it("a job in a stage since put in the Trash is accepted where it is", async () => {
     const job = await quotedJob("Stage gone");
     const { values } = await get(JOB, job.jobId);
