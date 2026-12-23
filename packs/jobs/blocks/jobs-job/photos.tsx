@@ -15,7 +15,6 @@ import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
-import { Photo } from "../ui-photo/photo.tsx";
 import { DetailItem } from "../ui-record/record.tsx";
 
 type JobPhoto = Answer["photos"][number];
@@ -74,10 +73,13 @@ export function JobPhotos({
 }) {
   const answer = jobs.useJobPhotos(jobId);
   const [openId, setOpenId] = useState<string | null>(null);
-  const from = useRef<number | null>(null);
+  // Where the finger that may be swiping went down: its pointer, and how far across.
+  const from = useRef<{ pointer: number; x: number } | null>(null);
 
-  const photos = answer.data?.photos ?? [];
   const zone = answer.data?.zone ?? "UTC";
+  const groups = photoGroups(answer.data?.photos ?? [], zone);
+  // Next and Previous follow the photos as they are laid out, group after group.
+  const photos = groups.flatMap((group) => group.photos);
   const at = photos.findIndex((p) => p.id === openId);
   const open = at >= 0 ? (photos[at] as JobPhoto) : null;
   const before = at > 0 ? (photos[at - 1] as JobPhoto) : null;
@@ -97,8 +99,11 @@ export function JobPhotos({
     return () => window.removeEventListener("keydown", onKey);
   }, [openId, beforeId, afterId]);
 
-  if (answer.error) return <FieldError>We could not load the photos.</FieldError>;
-  if (!answer.data) return <p aria-busy="true">Loading…</p>;
+  // A refresh that failed keeps the photos already shown.
+  if (!answer.data) {
+    if (answer.error) return <FieldError>We could not load the photos.</FieldError>;
+    return <p aria-busy="true">Loading…</p>;
+  }
   if (photos.length === 0) return <EmptyState title="No photos yet" className="w-full max-w-lg" />;
 
   const picture = (photo: JobPhoto) => (photo.picture ? pictureOf(photo.picture) : undefined);
@@ -111,8 +116,11 @@ export function JobPhotos({
       ? `${day(photo.visit.starts, zoneOf(photo, zone))}, ${formatClockRange(photo.visit.starts, photo.visit.ends, zoneOf(photo, zone))}`
       : "";
   // A swipe left is the next photo, a swipe right the one before.
+  // A second finger (a pinch to look closer) is not one.
   const swipeEnd = (event: PointerEvent) => {
-    const moved = from.current === null ? 0 : event.clientX - from.current;
+    const began = from.current;
+    if (!began || began.pointer !== event.pointerId) return;
+    const moved = event.clientX - began.x;
     from.current = null;
     if (moved <= -SWIPE && afterId) setOpenId(afterId);
     if (moved >= SWIPE && beforeId) setOpenId(beforeId);
@@ -121,7 +129,7 @@ export function JobPhotos({
 
   return (
     <div className="flex flex-col gap-6 self-stretch">
-      {photoGroups(photos, zone).map((group) => (
+      {groups.map((group) => (
         <section key={group.key} className="flex flex-col gap-2 items-start">
           <h2 className="text-sm font-medium text-foreground">{group.heading}</h2>
           <div className="flex flex-wrap gap-3 items-start">
@@ -130,14 +138,24 @@ export function JobPhotos({
                 key={photo.id}
                 variant="ghost"
                 className="h-auto w-42 shrink-0 flex-col items-stretch p-0 text-left font-normal"
-                aria-label={`Photo, ${when(photo)}`}
+                aria-label={`Photo, ${photo.sent ? "sent" : "taken"} ${when(photo)}`}
                 onClick={() => setOpenId(photo.id)}
               >
-                <Photo
-                  size="md"
-                  picture={picture(photo)}
-                  caption={photo.sent ? `Sent ${time(photo)}` : time(photo)}
-                />
+                {/* The shared Photo's box, as a picture the browser loads only when it is near. */}
+                {picture(photo) ? (
+                  <img
+                    src={picture(photo)}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="h-31.5 w-full shrink-0 rounded-sm bg-muted object-cover"
+                  />
+                ) : (
+                  <span className="h-31.5 w-full shrink-0 rounded-sm bg-muted" />
+                )}
+                <span className="self-stretch text-xs text-muted-foreground">
+                  {photo.sent ? `Sent ${time(photo)}` : time(photo)}
+                </span>
               </Button>
             ))}
           </div>
@@ -165,12 +183,16 @@ export function JobPhotos({
           <>
             {openPicture ? (
               <img
+                // A new element for each photo: the last picture never sits under these details.
+                key={open.id}
                 src={openPicture}
-                alt={`Taken ${when(open)}`}
-                className="h-66 shrink-0 touch-pan-y self-stretch rounded-sm bg-muted object-contain"
+                alt={`${open.sent ? "Sent" : "Taken"} ${when(open)}`}
+                className="h-66 shrink-0 touch-pan-y touch-pinch-zoom self-stretch rounded-sm bg-muted object-contain"
                 draggable={false}
                 onPointerDown={(event) => {
-                  from.current = event.clientX;
+                  from.current = event.isPrimary
+                    ? { pointer: event.pointerId, x: event.clientX }
+                    : null;
                 }}
                 onPointerUp={swipeEnd}
                 onPointerCancel={() => {

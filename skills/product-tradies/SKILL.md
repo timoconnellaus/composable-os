@@ -80,7 +80,10 @@ A job's page (stage 104 step 18, from the CRM recordings the owner agreed on 202
 and **Pipelines** stand above the job's details. Quote sends the quote and, once the customer
 accepts, books the visit; Pipelines says where the quote's card stands and opens it. Both are
 Jobs' `jobs-job` block. The Quotes board itself is the Pipelines pack's, with Tradies' own steps
-as setup: one card for each quote.
+as setup: one card for each quote. The page also has a **Photos** tab (the same block, from
+the drawings the owner agreed on 2026-12-24): the photos the crew took, under each visit's day and
+who took them; one opens with Download and Previous and Next between the job's photos. The tab
+carries no count, and a downloaded file keeps the name the phone gave it.
 
 The booking form (same step, [ADR 1860](../../docs/adr/1860-a-booking-form-makes-a-job.md)): a form
 on the website makes a job, and the job's **Customer** section shows what they said about marketing,

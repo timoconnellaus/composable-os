@@ -29,7 +29,7 @@ Each drawn with dummy data.
 
 Web. A job's quote, on the job's own page (stage 104 step 18): its lines with what each comes to, the total and its dates; sending it; and booking the first visit once its customer has accepted. [The block](/reference/blocks/jobs-job/).
 
-<img class="cos-screen" src="/screens/jobs-job.png" alt="jobs-job, drawn with dummy data" width="640" height="973" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/jobs-job.png" alt="jobs-job, drawn with dummy data" width="640" height="977" loading="lazy" decoding="async" />
 
 ### jobs-native-crew-app
 

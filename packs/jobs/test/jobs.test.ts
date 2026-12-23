@@ -846,8 +846,9 @@ describe("photos on a visit", () => {
         { visitId: "vis_1", fileId, ...(takenAt ? { takenAt } : {}) },
         { caller: CREW },
       );
-    const early = await add(first, hourAgo);
+    // The later one is added first: the order is when each was taken, not when it arrived.
     const late = await add(second);
+    const early = await add(first, hourAgo);
     const gone = await add(third);
     await host.runTool("removePhoto", { photoId: gone.photoId }, { caller: CREW });
     const answer = await host.runTool<{

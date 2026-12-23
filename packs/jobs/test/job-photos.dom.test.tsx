@@ -143,12 +143,22 @@ describe("a job's photos in the office", () => {
     await press(thumbs()[1]);
     const swipe = async (from: number, to: number) =>
       act(async () => {
-        large()?.dispatchEvent(new MouseEvent("pointerdown", { clientX: from, bubbles: true }));
+        const down = new MouseEvent("pointerdown", { clientX: from, bubbles: true });
+        Object.defineProperty(down, "isPrimary", { value: true });
+        large()?.dispatchEvent(down);
         large()?.dispatchEvent(new MouseEvent("pointerup", { clientX: to, bubbles: true }));
       });
     await swipe(300, 120);
     expect(text()).toContain("3 of 3");
     await swipe(120, 300);
+    expect(text()).toContain("2 of 3");
+    // A second finger (a pinch) is not a swipe.
+    await act(async () => {
+      const down = new MouseEvent("pointerdown", { clientX: 300, bubbles: true });
+      Object.defineProperty(down, "isPrimary", { value: false });
+      large()?.dispatchEvent(down);
+      large()?.dispatchEvent(new MouseEvent("pointerup", { clientX: 100, bubbles: true }));
+    });
     expect(text()).toContain("2 of 3");
     // A tap is not a swipe.
     await swipe(200, 210);
@@ -166,6 +176,41 @@ describe("a job's photos in the office", () => {
     box.remove();
     await show(withPhotos(PHOTOS, true));
     expect(text()).toContain("The newest 3 photos are shown.");
+  });
+
+  it("Next follows the photos as they are laid out when two visits' photos interleave", async () => {
+    const other = { ...MONDAY, id: "vis_3" };
+    const between = {
+      ...(PHOTOS[0] as Answer["photos"][number]),
+      id: "ph_8",
+      picture: "fil_x",
+      takenAt: "2031-06-09T08:00:00.000Z",
+      takenByName: "Priya Shah",
+      visit: other,
+    };
+    // By time: ph_3 (8:14), ph_8 (8:00, another visit), ph_2 (7:41). Laid out: ph_3, ph_2, ph_8.
+    await show(withPhotos([PHOTOS[0], between, PHOTOS[1], PHOTOS[2]] as Answer["photos"]));
+    await press(thumbs()[0]);
+    await press(button("Next"));
+    expect(large()?.getAttribute("src")).toBe("/api/files/fil_b");
+    await press(button("Next"));
+    expect(large()?.getAttribute("src")).toBe("/api/files/fil_x");
+  });
+
+  it("keeps the photos on screen when a later refresh fails, and says when a picture is gone", async () => {
+    const gone = { ...(PHOTOS[0] as Answer["photos"][number]), picture: null };
+    await show(
+      hooks({
+        data: { jobId: "job_1", title: "", zone: "UTC", photos: [gone], more: false } as Answer,
+        error: new Error("no") as never,
+      }),
+    );
+    expect(text()).not.toContain("We could not load the photos.");
+    await press(thumbs()[0]);
+    expect(text()).toContain("This picture is no longer kept.");
+    expect([...document.querySelectorAll("a")].some((a) => a.textContent === "Download")).toBe(
+      false,
+    );
   });
 
   it("groups a photo on no visit by the day it was taken", () => {

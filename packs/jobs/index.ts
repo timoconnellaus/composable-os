@@ -1921,7 +1921,8 @@ export default defineExtension({
       block: "jobs-job",
       export: "JobPhotos",
       width: "standard",
-      record: { object: "jobs.job", as: "jobId", tab: "photos", order: 20 },
+      // After Visits (10) and before the work order and lines, as drawn.
+      record: { object: "jobs.job", as: "jobId", tab: "photos", order: 12 },
       opens: ["jobPhotos"],
     },
     workOrders: {
