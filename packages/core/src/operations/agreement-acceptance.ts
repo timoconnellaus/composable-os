@@ -24,7 +24,7 @@ import { wordedForChild } from "@composable-os/sdk/display";
 import { sql } from "kysely";
 import { z } from "zod";
 import { planAcceptance } from "../agreements/accept.ts";
-import { mayReadAnswers } from "../agreements/answers.ts";
+import { keepMinorForms, mayReadAnswers } from "../agreements/answers.ts";
 import { settleAsksNow } from "../agreements/ask.ts";
 import {
   answersSchema,
@@ -1447,7 +1447,7 @@ export const agreementRecordPaper = defineOperation({
   }),
   async handler(input, ctx) {
     if (ctx.actor !== "human") throw new ForbiddenError("Only a person records a paper form");
-    await requirePerson(ctx, input.personId);
+    const facts = await requirePerson(ctx, input.personId);
     const version = await ctx.db
       .selectFrom("core_agreement_version")
       .select(["published_at"])
@@ -1486,6 +1486,9 @@ export const agreementRecordPaper = defineOperation({
       ctx.now,
     );
     ctx.write(...planned.statements);
+    if (isMinor(facts) || input.signedBy) {
+      ctx.write(keepMinorForms(ctx.db, sql`a.id = ${planned.id}`));
+    }
     const output = {
       id: planned.id,
       documentId: planned.documentId,
@@ -1518,6 +1521,8 @@ export const agreementSetMinor = defineOperation({
     if (facts.marked === input.minor) {
       return { personId: input.personId, minor: input.minor };
     }
+    // Their paper forms from before now were a child's: the answers stay closed to them.
+    if (!input.minor) ctx.write(keepMinorForms(ctx.db, sql`a.person_id = ${input.personId}`));
     ctx.write(
       input.minor
         ? ctx.db

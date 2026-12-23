@@ -103,5 +103,7 @@ answered, in `me.agreements.get` and in the signed PDF. This replaces "a second 
 them" above. A paper form's answers for a child are read by any guardian linked now, because the host
 cannot tell which one signed it; never by the child. That holds after the link ends and once
 they are grown up: a form someone else signed, or dated while a guardian was linked, stays closed to
-them, and staff can show it. A person who answered for themselves reads their
+them, and staff can show it. That a paper form was for a minor is kept beside it
+(`core_agreement_minor_form`) when it is recorded, when the mark is cleared and when a linked
+guardian is erased, so it holds without the mark or the link. A person who answered for themselves reads their
 own, as before.

@@ -7,6 +7,7 @@
 --    published version, and the version's trigger compares it like every other part of the draft.
 -- 2. What was asked, so the app can say whom and when, and does not ask a parent twice over.
 -- 3. The emails that go with it, the host's own mail, sent once each (as core_agreement_copy).
+-- 4. Which paper forms were for a minor, kept when the mark or the family link that said so goes.
 ALTER TABLE core_agreement_document ADD COLUMN draft_child_tick_label text COLLATE "C";
 ALTER TABLE core_agreement_version ADD COLUMN child_tick_label text COLLATE "C";
 
@@ -96,3 +97,10 @@ CREATE TABLE core_agreement_ask_mail (
 CREATE INDEX core_agreement_ask_mail_due ON core_agreement_ask_mail (state, next_at);
 CREATE INDEX core_agreement_ask_mail_ask ON core_agreement_ask_mail (ask_id);
 CREATE INDEX core_agreement_ask_mail_person ON core_agreement_ask_mail (person_id);
+
+-- A paper form recorded for a minor (ADR 0643 as amended 2026-12-24). The acceptance never changes,
+-- so this is beside it. Written when the form is recorded, when the mark is cleared and when a
+-- linked guardian is erased; its answers are then never shown to the person it was for.
+CREATE TABLE core_agreement_minor_form (
+  acceptance_id text COLLATE "C" PRIMARY KEY REFERENCES core_agreement_acceptance (id) ON DELETE CASCADE
+);

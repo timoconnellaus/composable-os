@@ -397,6 +397,11 @@ export interface CoreAgreementAskTable {
   done_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
 }
 
+/** Migration 2060 (ADR 0643 as amended): a paper form recorded for a minor. */
+export interface CoreAgreementMinorFormTable {
+  acceptance_id: string;
+}
+
 export interface CoreAgreementAskMailTable {
   id: string;
   ask_id: string;
@@ -4924,6 +4929,7 @@ export interface PostgresCoreDatabase {
   core_agreement_answer: CoreAgreementAnswerTable;
   core_agreement_ask: CoreAgreementAskTable;
   core_agreement_ask_mail: CoreAgreementAskMailTable;
+  core_agreement_minor_form: CoreAgreementMinorFormTable;
   core_agreement_copy: CoreAgreementCopyTable;
   core_agreement_desk_guard: CoreAgreementDeskGuardTable;
   core_agreement_desk_session: CoreAgreementDeskSessionTable;

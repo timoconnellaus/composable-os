@@ -2135,6 +2135,11 @@ export interface CoreAgreementAskTable {
   done_at: string | null;
 }
 
+/** Migration 2060 (ADR 0643 as amended): a paper form recorded for a minor. */
+export interface CoreAgreementMinorFormTable {
+  acceptance_id: string;
+}
+
 /** Migration 2060 (ADR 1890): one email of an ask, to a guardian (`ask`) or the asker (`told`). */
 export interface CoreAgreementAskMailTable {
   id: string;
@@ -5732,6 +5737,7 @@ export interface CoreDatabase {
   core_agreement_desk_guard: { session_id: string; device_id: string };
   core_agreement_ask: CoreAgreementAskTable;
   core_agreement_ask_mail: CoreAgreementAskMailTable;
+  core_agreement_minor_form: CoreAgreementMinorFormTable;
   core_agreement_copy: CoreAgreementCopyTable;
   core_agreement_hold: CoreAgreementHoldTable;
   core_person_link_guard: CorePersonLinkGuardTable;

@@ -257,6 +257,50 @@ describe("asking", () => {
     expect(to(parent)).toHaveLength(3);
   });
 
+  it("many presses at once when it may be asked again send one more email, never none", async () => {
+    const { parent, child } = await family("race");
+    await ask(child);
+    await longAgo(child, 2 * HOUR + 60_000);
+    await Promise.all([ask(child), ask(child), ask(child), ask(child)]);
+    await sweep();
+    expect(to(parent)).toHaveLength(2);
+  });
+
+  it("an email staff turned down does not count as asked", async () => {
+    const { parent, child } = await family("rejected");
+    mail.modes.push("pending");
+    expect((await ask(child)).guardians[0]?.asked).toBe(true);
+    const row = await rawSql.first<{ pending_action_id: string; send_key: string }>(
+      "SELECT pending_action_id, send_key FROM core_agreement_ask_mail WHERE person_id = ?",
+      parent.principal.personId,
+    );
+    const now = new Date().toISOString();
+    const set = newId("changeSet");
+    await rawSql.run(
+      "INSERT INTO core_change_set (id, user_id, actor, origin, created_at, updated_at) VALUES (?, ?, 'human', '{}', ?, ?)",
+      set,
+      admin.id,
+      now,
+      now,
+    );
+    await rawSql.run(
+      `INSERT INTO core_pending_action (id, change_set_id, operation, risk, input, reason, actor,
+        user_id, origin, preview, simulated, status, created_at, expires_at)
+       VALUES (?, ?, 'outbound', 'outbound', '{}', '', 'human', ?, '{}', '[]', '{}', 'rejected', ?, ?)`,
+      row?.pending_action_id ?? "",
+      set,
+      admin.id,
+      now,
+      now,
+    );
+    expect((await asked(child)).guardians[0]?.asked).toBe(false);
+    mail.turnDown(row?.send_key ?? "");
+    await sweep(new Date(Date.now() + 24 * HOUR));
+    expect((await asked(child)).guardians[0]?.asked).toBe(false);
+    expect((await ask(child)).guardians[0]?.asked).toBe(true);
+    expect(to(parent)).toHaveLength(1);
+  });
+
   it("a guardian linked since is asked, and nobody twice", async () => {
     const { parent, child } = await family("since");
     await ask(child);
@@ -550,37 +594,62 @@ describe("what a guardian answered", () => {
     expect(JSON.stringify(after)).not.toContain(NOTE);
   });
 
+  const paperToday = (person: Buyer) =>
+    run<{ id: string }>(
+      "agreement.recordPaper",
+      {
+        personId: person.principal.personId,
+        versionId: health.versionId,
+        typedName: "Fixture Name",
+        signedOn: new Date().toISOString().slice(0, 10),
+        answers: [{ key: "q1", yes: true, note: NOTE }],
+      },
+      staff(),
+    );
+  const readBy = async (person: Buyer, id: string) =>
+    JSON.stringify([
+      await run("me.agreements.get", { id }, as(person.principal)),
+      await run("me.agreements.pdf", { acceptanceId: id }, as(person.principal)),
+    ]);
+
+  it("a paper form's answers stay closed once the mark is cleared", async () => {
+    const child = await minor("papermark");
+    const { id } = await paperToday(child);
+    // Typed in first, marked after.
+    const late = await createBuyer(admin, "paperlate");
+    const { id: lateId } = await paperToday(late);
+    await run("agreement.setMinor", { personId: late.principal.personId, minor: true }, staff());
+    for (const p of [child, late]) {
+      await run("agreement.setMinor", { personId: p.principal.personId, minor: false }, staff());
+    }
+    expect(await readBy(child, id)).not.toContain(NOTE);
+    expect(await readBy(late, lateId)).not.toContain(NOTE);
+  });
+
+  it("a paper form's answers stay closed once the guardian is erased", async () => {
+    const parent = await createBuyer(admin, "papergone");
+    const child = await createBuyer(admin, "paperleft");
+    // Recorded before the link, so only the link says it was for a child.
+    const { id } = await paperToday(child);
+    await link(parent, child);
+    await run("person.delete", { id: parent.principal.personId }, staff());
+    await run("person.erase", { id: parent.principal.personId }, staff());
+    expect(await readBy(child, id)).not.toContain(NOTE);
+  });
+
   it("a paper form's answers stay closed to the child once the link ends", async () => {
     const parent = await createBuyer(admin, "paperparent");
     // A child by the family link alone.
     const child = await createBuyer(admin, "paperchild");
     const { id: linkId } = await link(parent, child);
-    const today = new Date().toISOString().slice(0, 10);
-    const paper = (person: Buyer) =>
-      run<{ id: string }>(
-        "agreement.recordPaper",
-        {
-          personId: person.principal.personId,
-          versionId: health.versionId,
-          typedName: "Fixture Name",
-          signedOn: today,
-          answers: [{ key: "q1", yes: true, note: NOTE }],
-        },
-        staff(),
-      );
-    const get = async (principal: CustomerPrincipal, id: string) =>
-      JSON.stringify([
-        await run("me.agreements.get", { id }, as(principal)),
-        await run("me.agreements.pdf", { acceptanceId: id }, as(principal)),
-      ]);
-    const { id } = await paper(child);
-    expect(await get(parent.principal, id)).toContain(NOTE);
-    expect(await get(child.principal, id)).not.toContain(NOTE);
+    const { id } = await paperToday(child);
+    expect(await readBy(parent, id)).toContain(NOTE);
+    expect(await readBy(child, id)).not.toContain(NOTE);
     await run("person.link.end", { id: linkId }, staff());
-    expect(await get(child.principal, id)).not.toContain(NOTE);
+    expect(await readBy(child, id)).not.toContain(NOTE);
 
     // An adult's own paper form is theirs.
     const adult = await createBuyer(admin, "paperadult");
-    expect(await get(adult.principal, (await paper(adult)).id)).toContain(NOTE);
+    expect(await readBy(adult, (await paperToday(adult)).id)).toContain(NOTE);
   });
 });

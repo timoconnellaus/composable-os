@@ -2,6 +2,7 @@ import { sql } from "kysely";
 import type { HandlerContext } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
 import { ERASED } from "../records/erase-subject.ts";
+import { keepMinorForms, linkedForForm } from "./answers.ts";
 import { keptUntil, loadKeepYears } from "./retention.ts";
 
 const list = (values: readonly string[]) => jsonList(values.length ? values : [""]);
@@ -204,6 +205,13 @@ export async function queueEraseAgreements(
       WHERE guardian_id IN ${people} AND kind = 'guardian'`.execute(ctx.db)
   ).rows.map((r) => r.id);
   if (dependants.length) {
+    // Their links go with them, before this is written: that a form was for a child is kept
+    // without naming them.
+    const minors = await sql<{ id: string }>`SELECT a.id FROM core_agreement_acceptance a
+      WHERE a.by = 'paper' AND ${linkedForForm(people)}`.execute(ctx.db);
+    if (minors.rows.length) {
+      ctx.write(keepMinorForms(ctx.db, sql`a.id IN ${list(minors.rows.map((r) => r.id))}`));
+    }
     // Coordinator decision of 2026-11-23 (owner to confirm), as narrowed after the second review
     // of PR #288: only a paper form whose free text names them (`namesThem`) loses who signed it
     // and the note; the form, its version, its date and who recorded it stay. Another guardian's

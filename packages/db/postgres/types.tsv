@@ -328,6 +328,7 @@ core_agreement_hold	held_at	TEXT	timestamptz	name-instant
 core_agreement_minor	person_id	TEXT	text	kysely-text	
 core_agreement_minor	set_by	TEXT	text	kysely-text	
 core_agreement_minor	set_at	TEXT	timestamptz	name-instant	
+core_agreement_minor_form	acceptance_id	-	text	judgment	migration 2060 (ADR 1890): no SQLite column
 core_agreement_point	document_id	TEXT	text	kysely-text	
 core_agreement_point	point	TEXT	text	kysely-text	
 core_agreement_point	attached_at	TEXT	timestamptz	name-instant	

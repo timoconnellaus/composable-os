@@ -6,12 +6,13 @@
 //   linked to them: another guardian, and the child, see only that the questions were answered.
 // - A paper form's answers for a minor: a parent or guardian linked to them now (the host cannot
 //   tell which one signed), never the child, nor once they are grown up or the link has ended: a
-//   form someone else signed, or from while a guardian was linked, stays closed to them. An
-//   adult's own paper form is theirs.
+//   form someone else signed, or from while a guardian was linked, stays closed to them, also once
+//   the mark is cleared or the guardian erased (`core_agreement_minor_form`). An adult's own paper
+//   form is theirs.
 //
 // Every customer path that could hold an answer asks here (`me.agreements.get`, the signed PDF).
 import type { CoreDatabase } from "@composable-os/db";
-import { type Kysely, sql } from "kysely";
+import { type Kysely, type RawBuilder, sql } from "kysely";
 import { GUARDIAN_LINK, isLiveDependant } from "../visibility/guardians.ts";
 import { isMinor, personFacts } from "./due.ts";
 
@@ -19,6 +20,7 @@ import { isMinor, personFacts } from "./due.ts";
 export async function mayReadAnswers(
   db: Kysely<CoreDatabase>,
   acceptance: {
+    id: string;
     by: "self" | "guardian" | "guest" | "paper";
     person_id: string | null;
     agent_person_id: string | null;
@@ -37,11 +39,33 @@ export async function mayReadAnswers(
       if (person !== me) return isLiveDependant(db, me, person);
       if (acceptance.signed_by || !acceptance.signed_on) return false;
       if (isMinor(await personFacts(db, person))) return false;
+      if (await minorForm(db, acceptance.id)) return false;
       return !(await hadGuardian(db, person, acceptance.signed_on));
     default:
       return person === me;
   }
 }
+
+async function minorForm(db: Kysely<CoreDatabase>, acceptanceId: string) {
+  const row = await db
+    .selectFrom("core_agreement_minor_form")
+    .select("acceptance_id")
+    .where("acceptance_id", "=", acceptanceId)
+    .executeTakeFirst();
+  return row !== undefined;
+}
+
+/** Keeps that these paper forms were for a minor: `which` is a condition on the acceptance, `a`. */
+export const keepMinorForms = (db: Kysely<CoreDatabase>, which: RawBuilder<unknown>) =>
+  sql`INSERT INTO core_agreement_minor_form (acceptance_id)
+    SELECT a.id FROM core_agreement_acceptance a WHERE a.by = 'paper' AND ${which}
+    ON CONFLICT DO NOTHING`.compile(db);
+
+/** A guardian was linked to the acceptance's person on the day it was signed, or since. */
+export const linkedForForm = (guardians: RawBuilder<unknown>) =>
+  sql`EXISTS (SELECT 1 FROM core_person_link l
+    WHERE l.dependant_id = a.person_id AND l.kind = ${GUARDIAN_LINK} AND l.guardian_id IN ${guardians}
+      AND (l.ended_at IS NULL OR l.ended_at >= a.signed_on - interval '1 day'))`;
 
 /**
  * Whether a guardian was linked to them on the day a form was signed, or since. A day's slack: the

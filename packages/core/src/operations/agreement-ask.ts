@@ -98,31 +98,39 @@ async function lastAgreed(ctx: HandlerContext, personId: string): Promise<Asked[
     : { about: { object: last.about_object, id: last.about_id }, at: last.done_at };
 }
 
-/** A failed email that certainly never went. Any other failure may have arrived, so it counts. */
+/**
+ * A failed email that certainly never went. Any other failure may have arrived, so it counts; one
+ * staff turned down in Approvals never went either, which its approval says.
+ */
 const NEVER_WENT = ["invalid", "floor_denied", "refused"];
 
 /**
  * An ask's emails to each guardian: `asked` when one is sent, on its way or may have arrived;
- * `held` while one waits for staff to approve it; `count` is all of them.
+ * `held` while one waits for staff to approve it; `count` is all of them; `queued` are the
+ * emails not sent yet.
  */
 async function askedPeople(ctx: HandlerContext, askId: string) {
   const rows = await ctx.db
-    .selectFrom("core_agreement_ask_mail")
-    .select(["person_id", "state", "error"])
-    .where("ask_id", "=", askId)
-    .where("what", "=", "ask")
+    .selectFrom("core_agreement_ask_mail as m")
+    .leftJoin("core_pending_action as p", "p.id", "m.pending_action_id")
+    .select(["m.id", "m.person_id", "m.state", "m.error", "p.status as approval"])
+    .where("m.ask_id", "=", askId)
+    .where("m.what", "=", "ask")
     .execute();
   const asked = new Set<string>();
   const held = new Set<string>();
   const count = new Map<string, number>();
+  const queued: string[] = [];
   for (const r of rows) {
     count.set(r.person_id, (count.get(r.person_id) ?? 0) + 1);
+    if (r.state === "queued") queued.push(r.id);
+    if (r.state !== "sent" && (r.approval === "rejected" || r.approval === "expired")) continue;
     if (r.state === "waiting") held.add(r.person_id);
     if (r.state === "cancelled") continue;
     if (r.state === "failed" && NEVER_WENT.includes(r.error ?? "")) continue;
     asked.add(r.person_id);
   }
-  return { asked, held, count };
+  return { asked, held, count, queued };
 }
 
 async function askedState(ctx: HandlerContext, personId: string): Promise<Asked> {
@@ -258,14 +266,14 @@ export const meAgreementsAsk = defineOperation({
           .where("id", "=", open.id)
           .where("done_at", "is", null),
       );
-      // One not sent yet is replaced by the one queued below.
-      if (again) {
+      // One not sent yet is replaced by the one queued below. Only those read above: another press
+      // at the same moment has queued its own, which stands in for this one's.
+      if (again && people.queued.length) {
         ctx.write(
           ctx.db
             .updateTable("core_agreement_ask_mail")
             .set({ state: "cancelled", next_at: null })
-            .where("ask_id", "=", open.id)
-            .where("what", "=", "ask")
+            .where("id", "in", people.queued)
             .where("state", "=", "queued"),
         );
       }
