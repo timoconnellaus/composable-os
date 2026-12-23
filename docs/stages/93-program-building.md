@@ -943,7 +943,8 @@ Step 21 builds them.
 ### What step 21 builds
 
 - First, the frames: each screen drawn in FigCraft from the library's components, from the
-  mockups, and agreed by the owner before it is built (`design/README.md`).
+  mockups, and agreed by the owner before it is built (done 2026-12-13; FigCraft was retired on
+  2026-12-23, ADR 1830).
 - The gym's phase list (a Programs object with name, colour and purpose, five seeded), a program's
   phases by reference to it, and "made different" on a repeated week.
 - A block's kind and settings, a card's two notes, the measured column (reps, time, distance) and

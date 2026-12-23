@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // The phone's colours for each brand (design/README.md, Themes: one theme, web and phone), from the
-// library's exported variables (design/tokens/tokens.css): each Brand mode, light and dark, as the
-// native/ roles blocks/native-base/theme.ts reads. Writes blocks/native-base/brands.ts; --check
-// fails when it is out of step with the tokens.
+// themes in design/tokens/tokens.css: each brand, light and dark, as the native roles
+// blocks/native-base/theme.ts reads. Writes blocks/native-base/brands.ts; --check fails when it is
+// out of step with the tokens.
 //
 //   node design/tools/native-brands.mjs [--check]
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { formatTsx } from "./gen/generate.mjs";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const TOKENS = join(ROOT, "design/tokens/tokens.css");
@@ -124,7 +124,11 @@ export type BrandName = keyof typeof brands;
 if (import.meta.url === `file://${process.argv[1]}`) {
   const css = readFileSync(TOKENS, "utf8");
   // Written as Biome writes it, so lint's formatting leaves it as it is.
-  const text = formatTsx(brandsModule(css), "blocks/native-base/brands.ts");
+  const text = execFileSync(
+    join(ROOT, "node_modules/.bin/biome"),
+    ["check", "--write", "--stdin-file-path=blocks/native-base/brands.ts"],
+    { input: brandsModule(css), cwd: ROOT, encoding: "utf8" },
+  );
   if (process.argv.includes("--check")) {
     let now = "";
     try {

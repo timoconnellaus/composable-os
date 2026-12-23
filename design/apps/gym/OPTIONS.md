@@ -143,9 +143,8 @@ done. A session lists every set with who logged it; a row opens to log it for th
 
 ## Programs
 
-The designs are in `../gym.figcraft` (page Programs, one section, set out in rows), the pictures in
-`programs/`, one for each frame, and the research in `programs-research.md`. The owner found the
-first builder overwhelming, so it was drawn again from nothing. Its parts are library components
+The pictures are in `programs/` and the research is in `programs-research.md`. The owner found the
+first builder overwhelming, so it was drawn again from nothing. Its parts are shared parts
 (`design/README.md`, Parts for a document a person builds).
 
 ### The builder
@@ -367,9 +366,8 @@ result beside it (`an-assessment-in-class.png`).
 ### The class builder (stage 93 step 21)
 
 The class program builder (ADR 1300; stage 93, decisions 46 to 58) is drawn from the agreed
-mockups (`.kim/mockups/class-builder-*.html`) in its own section, Class builder, on the Programs
-page. Its pictures are `programs/class-builder-*.png`. Its parts are the Programs pack's own, in
-the Components page's section Class builder parts, as the sheet's parts are (decision 29).
+mockups (`.kim/mockups/class-builder-*.html`). Its pictures are `programs/class-builder-*.png`. Its
+parts are the Programs pack's own, as the sheet's parts are (decision 29).
 
 Frames, in rows: the session (desktop, phone, and both dark); reordering, with an exercise dragged
 over a session; a card open with its column menu (and dark), the card's ⋯ menu, and a card open on
