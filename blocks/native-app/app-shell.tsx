@@ -19,7 +19,7 @@ import { TabBar } from "../native-base/tab-bar.tsx";
 import { Text } from "../native-base/text.tsx";
 import { isDark, theme } from "../native-base/theme.ts";
 import { useBack } from "../native-base/use-back.ts";
-import { WholeScreen } from "../native-base/whole-screen.ts";
+import { SheetFoot, WholeScreen } from "../native-base/whole-screen.ts";
 import { type SignInActions, SignInScreen } from "../native-sign-in/sign-in-screen.tsx";
 
 /** What the shell needs of the app's session. */
@@ -197,15 +197,17 @@ export function AppShell<K extends string>({
     <View style={[styles.app, head, foot]}>
       {bar}
       {/* Keyed by tab: each tab starts at its top, with its own state. */}
-      <WholeScreen value={hideTabs}>
-        {tab.ownScreen ? (
-          <SafeAreaView key={tab.key} style={styles.own}>
-            {drawn}
-          </SafeAreaView>
-        ) : (
-          <Screen key={tab.key}>{drawn}</Screen>
-        )}
-      </WholeScreen>
+      <SheetFoot value={inset ?? 0}>
+        <WholeScreen value={hideTabs}>
+          {tab.ownScreen ? (
+            <SafeAreaView key={tab.key} style={styles.own}>
+              {drawn}
+            </SafeAreaView>
+          ) : (
+            <Screen key={tab.key}>{drawn}</Screen>
+          )}
+        </WholeScreen>
+      </SheetFoot>
       {tabBar ? (
         <TabBar
           tabs={tabs.map(({ key, label, icon }) => ({ key, label, ...(icon ? { icon } : {}) }))}

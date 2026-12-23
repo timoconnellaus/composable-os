@@ -15,10 +15,11 @@ import { ItemRow } from "../native-base/item-row.tsx";
 import { drawsOwnDivider } from "../native-base/list.tsx";
 import { Row } from "../native-base/row.tsx";
 import { SearchField } from "../native-base/search-field.tsx";
+import { Sheet } from "../native-base/sheet.tsx";
 import { Stepper, stepperNext } from "../native-base/stepper.tsx";
 import { TabBar } from "../native-base/tab-bar.tsx";
 import { isDark, palettes, readsOn, theme } from "../native-base/theme.ts";
-import { adjustables } from "./react-native-shim.tsx";
+import { adjustables, keyboard, modalBack } from "./react-native-shim.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -83,6 +84,38 @@ describe("the tab bar's colours", () => {
         expect(readsOn(look.chromeMuted, look.chrome), `${name} ${mode} other tabs`).toBe(true);
       }
     }
+  });
+});
+
+describe("Sheet", () => {
+  it("Android's back puts the keyboard away first, and then closes the sheet", () => {
+    let closed = 0;
+    draw(
+      <Sheet open title="Finish visit" onClose={() => closed++}>
+        <Button label="Cancel" onPress={() => {}} />
+      </Sheet>,
+    );
+    act(() => keyboard.show());
+    act(() => modalBack.press());
+    expect(keyboard.up).toBe(false);
+    expect(closed).toBe(0);
+    act(() => modalBack.press());
+    expect(closed).toBe(1);
+  });
+
+  it("a keyboard whose going was never heard does not hold the sheet open", () => {
+    let closed = 0;
+    draw(
+      <Sheet open onClose={() => closed++}>
+        <Button label="Cancel" onPress={() => {}} />
+      </Sheet>,
+    );
+    act(() => keyboard.show());
+    // The phone put it away without saying so.
+    keyboard.up = false;
+    act(() => modalBack.press());
+    act(() => modalBack.press());
+    expect(closed).toBe(1);
   });
 });
 

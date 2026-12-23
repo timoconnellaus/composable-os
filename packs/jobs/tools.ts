@@ -1700,6 +1700,31 @@ async function busyOf(ctx: ExtensionContext, fit: Fit): Promise<Busy[]> {
   return [...rows.values()].sort((a, b) => a.starts - b.starts || a.key.localeCompare(b.key));
 }
 
+/**
+ * The host's answer for a span and a travel gap either side of it, for whoever asks. Someone who
+ * rosters is answered for any days; a crew account only from yesterday to its days ahead, so a
+ * window the host will not answer is asked again kept inside those: nothing before the gap behind
+ * now stands against a time still to come, and nothing past its days ahead is read.
+ */
+async function fitAround(
+  ctx: ExtensionContext,
+  visitId: string,
+  from: number,
+  to: number,
+  gap: number,
+  candidates: { starts: number; ends: number }[],
+): Promise<Fit | null> {
+  const wide = await fitOf(ctx, visitId, from - gap, to + gap, candidates);
+  if (wide) return wide;
+  const now = Date.now();
+  const kept = {
+    from: Math.min(from, Math.max(from - gap, now - gap)),
+    to: Math.min(to + gap, Math.max(to, now + MY_MOVE_AHEAD_DAYS * 86_400_000)),
+  };
+  if (kept.from === from - gap && kept.to === to + gap) return null;
+  return fitOf(ctx, visitId, kept.from, kept.to, candidates);
+}
+
 /** What stands against a span: who would be in two places, and who is inside the travel gap. */
 function against(
   span: { starts: number; ends: number },
@@ -1817,17 +1842,9 @@ export const moveTimes = defineTool({
       }
       // A travel gap either side of the day too, as the move itself looks (moveMyVisit,
       // moveVisit's cautions): a late time is not offered beside an early visit the next day.
-      // Kept inside what a crew account may ask of the host: nothing before the gap behind now
-      // stands against a time still to come, and nothing past its days ahead is read.
       const dayStarts = at(date, "00:00");
       const dayEnds = at(dateAfter(date, 1), "00:00");
-      const fit = await fitOf(
-        ctx,
-        visit.id,
-        Math.min(dayStarts, Math.max(dayStarts - gap, now - gap)),
-        Math.min(dayEnds + gap, Math.max(dayEnds, now + MY_MOVE_AHEAD_DAYS * 86_400_000)),
-        candidates,
-      );
+      const fit = await fitAround(ctx, visit.id, dayStarts, dayEnds, gap, candidates);
       // A later day the host will not answer for this caller ends the look ahead.
       if (!fit && !first) return null;
       if (!fit) {
@@ -2083,8 +2100,6 @@ function lastMove(
   };
 }
 
-/** How far ahead a tradie may move their own visit: the host holds the same number (ADR 1840). */
-
 export const moveMyVisit = defineTool({
   description:
     "A tradie moves a visit they are on to another time, from the phone. Only a visit still " +
@@ -2149,7 +2164,7 @@ export const moveMyVisit = defineTool({
     const job = await get(ctx, JOB, String(visit.values.job));
     const gap = await travelGapOf(ctx);
     // Everything the crew has on from a gap before to a gap after, whichever day it falls on.
-    const fit = await fitOf(ctx, visit.id, starts - gap, ends + gap, [{ starts, ends }]);
+    const fit = await fitAround(ctx, visit.id, starts, ends, gap, [{ starts, ends }]);
     if (!fit || fit.truncated) {
       throw new OpsCallError("conflict", "That time could not be checked for the visit's crew", {
         rule: "move_not_checked",
@@ -2930,6 +2945,7 @@ export const removeMaterial = defineTool({
 /** The most photos kept on one visit. */
 const PHOTOS_A_VISIT = 100;
 const PHOTO_TAKEN_WITHIN_MS = 30 * 24 * 60 * 60 * 1000;
+const PHOTO_CLOCK_AHEAD_MS = 5 * 60 * 1000;
 
 export const addPhoto = defineTool({
   description:
@@ -2979,8 +2995,9 @@ export const addPhoto = defineTool({
     // The phone's time for a picture sent late, when it is a time this could have been taken.
     const now = Date.now();
     const said = input.takenAt ? Date.parse(input.takenAt) : Number.NaN;
-    const known = said <= now && said > now - PHOTO_TAKEN_WITHIN_MS;
-    const takenAt = known ? said : now;
+    // A phone's clock a few minutes ahead of the host's still took the picture just now.
+    const known = said <= now + PHOTO_CLOCK_AHEAD_MS && said > now - PHOTO_TAKEN_WITHIN_MS;
+    const takenAt = known ? Math.min(said, now) : now;
     try {
       const made = await ctx.ops.call<HostRecord>("record.create", {
         object: PHOTO,

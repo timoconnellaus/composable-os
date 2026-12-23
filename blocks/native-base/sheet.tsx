@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useContext, useEffect, useRef } from "react";
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { theme } from "./theme.ts";
+import { SheetFoot } from "./whole-screen.ts";
 
 /** What dims the screen behind a sheet; a tap on it closes the sheet. */
 export function Scrim({ onPress }: { onPress: () => void }) {
@@ -46,7 +47,11 @@ export function Sheet({
   // Android's back with the keyboard up puts the keyboard away, as it does on any screen; the
   // next one closes the sheet.
   const typing = useRef(false);
+  const foot = useContext(SheetFoot);
   useEffect(() => {
+    // Only while it is open: a keyboard up for a field on the screen behind is not the sheet's.
+    if (!open) return;
+    typing.current = Keyboard.isVisible();
     const shown = Keyboard.addListener("keyboardDidShow", () => {
       typing.current = true;
     });
@@ -56,11 +61,15 @@ export function Sheet({
     return () => {
       shown.remove();
       hidden.remove();
+      typing.current = false;
     };
-  }, []);
+  }, [open]);
   const back = () => {
-    if (typing.current) Keyboard.dismiss();
-    else onClose();
+    if (typing.current) {
+      // Said once: were the keyboard's going never heard, the next back still closes the sheet.
+      typing.current = false;
+      Keyboard.dismiss();
+    } else onClose();
   };
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={back}>
@@ -69,6 +78,7 @@ export function Sheet({
         <View style={styles.hold}>
           <ScrollView bounces={false} keyboardShouldPersistTaps="handled">
             <SheetPanel title={title}>{children}</SheetPanel>
+            {foot > 0 ? <View style={[styles.foot, { height: foot }]} /> : null}
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
@@ -78,6 +88,7 @@ export function Sheet({
 
 const styles = StyleSheet.create({
   over: { flex: 1 },
+  foot: { backgroundColor: theme.color.background },
   // At least a strip of the screen behind stays, to press to close.
   scrim: { flex: 1, minHeight: theme.target, backgroundColor: theme.color.scrim },
   // The sheet is as tall as what it holds, and no taller than the room above the keyboard.

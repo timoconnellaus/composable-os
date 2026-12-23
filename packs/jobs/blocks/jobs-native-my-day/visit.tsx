@@ -110,7 +110,10 @@ export function VisitScreen({
   const [refusal, setRefusal] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [finishRefusal, setFinishRefusal] = useState<string | null>(null);
-  const [written, setWritten] = useState("");
+  // What the tradie typed in the Finish visit sheet: null until they type, so until then the
+  // sheet shows what the job says now, a workmate's newer words included.
+  const [draft, setDraft] = useState<string | null>(null);
+  const written = draft ?? visit.job?.workDone ?? "";
   const [asking, setAsking] = useState(false);
   const [onParts, setOnParts] = useState(false);
   const [onPhotos, setOnPhotos] = useState(false);
@@ -157,9 +160,6 @@ export function VisitScreen({
 
   const startFinish = () => {
     setFinishRefusal(null);
-    // What is already written on the job is there to add to, never to lose; and what was typed
-    // before the sheet was closed (Cancel, a tap outside, Android's back) is still there.
-    setWritten((typed) => typed || (visit.job?.workDone ?? ""));
     setFinishing(true);
   };
   const finish = async () => {
@@ -296,7 +296,7 @@ export function VisitScreen({
           label="What was done"
           need="optional"
           value={written}
-          onChangeText={setWritten}
+          onChangeText={setDraft}
           multiline
         />
         {finishRefusal ? <Text tone="danger">{finishRefusal}</Text> : null}

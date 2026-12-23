@@ -65,6 +65,18 @@ function stateOf(props: Props): Record<string, string> {
   return said;
 }
 
+/** An element's colours as its style gives them (one style, or several with the last winning). */
+function coloursOf(style: unknown): Record<string, string> {
+  const one: Record<string, unknown> = Object.assign(
+    {},
+    ...[style].flat(4).filter((part) => part && typeof part === "object"),
+  );
+  return {
+    ...(typeof one.backgroundColor === "string" ? { "data-ground": one.backgroundColor } : {}),
+    ...(typeof one.color === "string" ? { "data-ink": one.color } : {}),
+  };
+}
+
 function Host({ name, props }: { name: string; props: Props }) {
   const { testID, accessibilityRole, accessibilityLabel, accessibilityValue, children, onPress } =
     props;
@@ -83,6 +95,7 @@ function Host({ name, props }: { name: string; props: Props }) {
       ...(accessibilityLabel ? { "data-label": accessibilityLabel } : {}),
       ...(accessibilityValue?.text ? { "data-value": accessibilityValue.text } : {}),
       ...stateOf(props),
+      ...coloursOf(props.style),
       ...(onPress && !props.disabled ? { onClick: () => onPress() } : {}),
     },
     children,
@@ -95,14 +108,37 @@ export const ScrollView = (props: Props) => <Host name="scroll" props={props} />
 export const SafeAreaView = (props: Props) => <Host name="safe-area" props={props} />;
 export const KeyboardAvoidingView = (props: Props) => <Host name="view" props={props} />;
 /** The phone's keyboard: never up in a test. */
+const keyboardHeard = new Map<string, Set<() => void>>();
+/** The phone's keyboard: a test puts it up and away with `keyboard.show()` and `keyboard.hide()`. */
+export const keyboard = {
+  up: false,
+  show() {
+    this.up = true;
+    for (const heard of keyboardHeard.get("keyboardDidShow") ?? []) heard();
+  },
+  hide() {
+    this.up = false;
+    for (const heard of keyboardHeard.get("keyboardDidHide") ?? []) heard();
+  },
+};
 export const Keyboard = {
-  addListener: (_event: string, _heard: () => void) => ({ remove: () => {} }),
-  dismiss: () => {},
+  addListener: (event: string, heard: () => void) => {
+    const all = keyboardHeard.get(event) ?? new Set();
+    keyboardHeard.set(event, all.add(heard));
+    return { remove: () => void all.delete(heard) };
+  },
+  isVisible: () => keyboard.up,
+  dismiss: () => keyboard.hide(),
 };
 /** The phone's own bar: nothing is drawn for it. */
 export const StatusBar = (_props: Props) => null;
-export const Modal = (props: Props) =>
-  props.visible === false ? null : <Host name="modal" props={props} />;
+/** Android's back while a Modal is open, as the phone gives it to the Modal: `modalBack.press()`. */
+export const modalBack = { press: () => {} };
+export const Modal = (props: Props) => {
+  if (props.visible === false) return null;
+  modalBack.press = () => (props.onRequestClose as (() => void) | undefined)?.();
+  return <Host name="modal" props={props} />;
+};
 export const ActivityIndicator = () => <Host name="spinner" props={{}} />;
 export const Image = (props: Props) => {
   const source = props.source as { uri?: string } | undefined;

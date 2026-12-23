@@ -915,7 +915,7 @@ export default defineExtension({
       indexes: [["job", "takenAt"], ["visit"]],
       // A press sent twice (poor signal) makes one.
       unique: [{ fields: ["requestKey"] }],
-      order: ["name", "job", "visit", "picture", "takenByName", "takenAt", "state"],
+      order: ["name", "job", "visit", "picture", "takenByName", "takenAt", "timeIs", "state"],
     },
     line: {
       label: "Job line",
