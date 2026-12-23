@@ -255,6 +255,32 @@ export function cancelFreeLabel(
   return `Cancel for free ${until.charAt(0).toLowerCase()}${until.slice(1)}`;
 }
 
+/**
+ * For a class not booked yet, until when a booking made now is cancelled in time ("Until 2:30 pm
+ * today"); "Late cancellation now" once that has passed; empty when the host did not say.
+ */
+export function cancelByOf(
+  klass: Pick<TimetableClass, "cancelBy" | "timeZone">,
+  locale?: string,
+  now: Date = new Date(),
+): string {
+  if (!klass.cancelBy) return "";
+  const late = Date.parse(klass.cancelBy) <= now.getTime();
+  return cancelByLabel(
+    { state: "booked", cancelBy: late ? null : klass.cancelBy, timeZone: klass.timeZone },
+    locale,
+  );
+}
+
+/** Whether a full class's waitlist still takes people: until the time the host said it closes. */
+export function waitlistOpen(
+  klass: Pick<TimetableClass, "waitlist">,
+  now: Date = new Date(),
+): boolean {
+  const at = klass.waitlist?.closesAt;
+  return !at || Date.parse(at) > now.getTime();
+}
+
 /** "Full · 1 waiting": a class's places and, once it is full, how many wait (the host's count). */
 export function placesAndWaiting(klass: Pick<TimetableClass, "places" | "waitlist">): string {
   const waiting = klass.waitlist?.waiting ?? 0;

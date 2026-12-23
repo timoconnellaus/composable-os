@@ -22,7 +22,7 @@ import { Text } from "../native-base/text.tsx";
 import { ClassView, type ClassViewAction, type ClassViewFact } from "./class-view.tsx";
 import { ClassesView, type ClassesViewDay, type ClassesViewRow } from "./classes-view.tsx";
 
-type Hooks = Pick<BookingsHooks, "useMyBookings" | "useCancel">;
+type Hooks = Pick<BookingsHooks, "useMyBookings" | "useCancel" | "useLeaveWaitlist">;
 
 /** The states of a booking that still holds (or waits for) a place. */
 const LIVE = new Set(["booked", "waiting", "pending"]);
@@ -91,6 +91,15 @@ export function bookingFacts(booking: MyBooking): ClassViewFact[] {
   return facts;
 }
 
+/**
+ * What waits for the member's yes on a booking's page: a cancel the host has answered for (in
+ * time or late, and what it costs), or leaving the waitlist.
+ */
+type Asked = { bookingId: string } & (
+  | { kind: "cancel"; state: "cancelled" | "late_cancelled"; message: string }
+  | { kind: "leave" }
+);
+
 export function BookingsScreen({
   bookings,
   onSeeClasses,
@@ -101,14 +110,13 @@ export function BookingsScreen({
 }) {
   const mine = bookings.useMyBookings({});
   const cancel = bookings.useCancel();
+  const leave = bookings.useLeaveWaitlist();
   const [openId, setOpenId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  // A cancel the host has answered for, waiting for the member's yes.
-  const [asked, setAsked] = useState<{
-    state: "cancelled" | "late_cancelled";
-    message: string;
-  } | null>(null);
+  // What was refused, with the booking it was refused for, and what waits for the member's yes:
+  // an answer that comes back after they have moved on never lands on another booking.
+  const [problem, setProblem] = useState<{ bookingId: string; text: string } | null>(null);
+  const [asked, setAsked] = useState<Asked | null>(null);
 
   useEffect(() => {
     if (!notice) return;
@@ -116,80 +124,123 @@ export function BookingsScreen({
     return () => clearTimeout(timer);
   }, [notice]);
 
-  const refuse = (text: string) => {
-    setProblem(text);
-    setAsked(null);
+  const refuse = (bookingId: string, text: string) => {
+    setProblem({ bookingId, text });
     mine.refetch?.();
   };
-  const opened = mine.data?.bookings.find((b) => b.id === openId);
+  // A booking that is over (cancelled, left) has no page: the list is shown.
+  const opened = mine.data?.bookings.find((b) => b.id === openId && LIVE.has(b.state ?? ""));
+  const answering = cancel.isPending || leave.isPending;
 
+  /** Asks the host what a cancel would do: in time or late, and what it costs. */
   async function askCancel(booking: MyBooking) {
     setProblem(null);
     try {
       const answer = await cancel.mutateAsync({ bookingId: booking.id });
-      if (answer.result === "refused") refuse(refusalMessage(answer, booking.timeZone));
-      else setAsked({ state: answer.state, message: answer.message });
+      if (answer.result === "refused") {
+        refuse(booking.id, refusalMessage(answer, booking.timeZone));
+      } else {
+        setAsked({
+          kind: "cancel",
+          bookingId: booking.id,
+          state: answer.state,
+          message: answer.message,
+        });
+      }
     } catch {
-      refuse(CANCEL_FAILED);
+      refuse(booking.id, CANCEL_FAILED);
     }
   }
 
-  async function confirmCancel(booking: MyBooking, expect: "cancelled" | "late_cancelled") {
+  /** The member's yes: the cancel as the host answered it, or off the waitlist. */
+  async function confirm(booking: MyBooking, sure: Asked) {
+    const name = booking.title ?? "Class";
+    setProblem(null);
     try {
-      const result = await cancel.mutateAsync({ bookingId: booking.id, confirm: true, expect });
-      if (result.result === "refused") {
-        refuse(refusalMessage(result, booking.timeZone));
-        return;
+      let said: string;
+      if (sure.kind === "leave") {
+        const result = await leave.mutateAsync({ bookingId: booking.id });
+        if (result.result === "refused") {
+          setAsked(null);
+          refuse(booking.id, result.message);
+          return;
+        }
+        said = `${name}: you left the waitlist.`;
+      } else {
+        const result = await cancel.mutateAsync({
+          bookingId: booking.id,
+          confirm: true,
+          expect: sure.state,
+        });
+        if (result.result === "refused") {
+          setAsked(null);
+          refuse(booking.id, refusalMessage(result, booking.timeZone));
+          return;
+        }
+        said = `${name}: ${result.message}`;
       }
       setAsked(null);
-      setOpenId(null);
-      setNotice(`${booking.title ?? "Class"}: ${result.message}`);
+      setOpenId((id) => (id === booking.id ? null : id));
+      setNotice(said);
       mine.refetch?.();
     } catch {
-      refuse(CANCEL_FAILED);
+      refuse(booking.id, CANCEL_FAILED);
     }
   }
 
   /** What the foot of an opened booking offers, and the line that goes with it. */
   function footOf(booking: MyBooking): { line?: string; actions: ClassViewAction[] } {
-    const waiting = booking.state === "waiting";
-    if (asked) {
+    if (asked && asked.bookingId === booking.id) {
+      const leaving = asked.kind === "leave";
       return {
-        line: asked.message,
+        line: leaving
+          ? t("gym.bookings.leaveWaitlist", { className: booking.title ?? "Class" })
+          : asked.message,
         actions: [
           {
-            label: waiting
+            label: leaving
               ? t("gym.app.class.leaveWaitlist")
               : asked.state === "late_cancelled"
                 ? t("gym.app.booking.cancelLate")
                 : t("gym.app.booking.cancel"),
             destructive: true,
-            busy: cancel.isPending,
-            onPress: () => void confirmCancel(booking, asked.state),
+            busy: answering,
+            onPress: () => void confirm(booking, asked),
           },
           {
-            label: waiting ? t("gym.bookings.stayOnWaitlist") : t("gym.bookings.keepBooking"),
+            label: leaving ? t("gym.bookings.stayOnWaitlist") : t("gym.bookings.keepBooking"),
             quiet: true,
+            // Not while the yes is on its way: the answer would come back to a closed question.
+            disabled: answering,
             onPress: () => setAsked(null),
           },
         ],
       };
     }
+    if (booking.state === "waiting") {
+      return {
+        actions: [
+          {
+            label: t("gym.app.class.leaveWaitlist"),
+            destructive: true,
+            onPress: () => {
+              setProblem(null);
+              setAsked({ kind: "leave", bookingId: booking.id });
+            },
+          },
+        ],
+      };
+    }
+    // A drop-in not paid yet is not cancelled here: its hold on the place runs out by itself.
+    if (booking.state !== "booked") return { actions: [] };
     return {
       actions: [
-        waiting
-          ? {
-              label: t("gym.app.class.leaveWaitlist"),
-              destructive: true,
-              busy: cancel.isPending,
-              onPress: () => void askCancel(booking),
-            }
-          : {
-              label: t("gym.app.booking.cancel"),
-              quiet: true,
-              busy: cancel.isPending,
-              onPress: () => void askCancel(booking),
-            },
+        {
+          label: t("gym.app.booking.cancel"),
+          quiet: true,
+          busy: cancel.isPending,
+          onPress: () => void askCancel(booking),
+        },
       ],
     };
   }
@@ -213,7 +264,7 @@ export function BookingsScreen({
           className={opened.title ?? "Class"}
           when={classTime(opened)}
           facts={bookingFacts(opened)}
-          problem={problem}
+          problem={problem?.bookingId === opened.id ? problem.text : null}
           {...footOf(opened)}
         />
       ) : mine.data ? (
@@ -225,7 +276,7 @@ export function BookingsScreen({
             setProblem(null);
             setAsked(null);
           })}
-          problem={problem}
+          problem={problem?.text}
           notice={notice ? { message: notice } : null}
           empty={{
             title: t("gym.bookings.nothingBooked"),

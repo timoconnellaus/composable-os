@@ -7,7 +7,9 @@
 // pays.
 //
 // A booking goes through at the press and the list says so with its Undo; a cancel asks first,
-// with what the host says it costs. What must be agreed to first (stage 44) is the host's answer
+// with what the host says it costs, and so does leaving a waitlist. An answer that comes back
+// after the member has moved on never lands on another class: what was asked and what was
+// refused are kept with the class they are about. What must be agreed to first (stage 44) is the host's answer
 // too: when "Book class" is refused with it, the documents are shown over the screen (the
 // native-agree block's step), agreed to one by one, and the booking is tried again.
 //
@@ -31,6 +33,7 @@ import {
   bookingFor,
   byDay,
   cancelByLabel,
+  cancelByOf,
   classTime,
   lengthAndCoach,
   placesLabel,
@@ -40,6 +43,7 @@ import {
   timeAndTitle,
   waitingFor,
   waitlistCloses,
+  waitlistOpen,
   waitlistPlace,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
@@ -53,7 +57,7 @@ import { ClassesView, type ClassesViewDay } from "./classes-view.tsx";
 
 type Hooks = Pick<
   BookingsHooks,
-  "useTimetable" | "useMyBookings" | "useBook" | "useCancel" | "useFamily"
+  "useTimetable" | "useMyBookings" | "useBook" | "useCancel" | "useLeaveWaitlist" | "useFamily"
 >;
 
 /** The agreements hooks the inline step uses. */
@@ -123,18 +127,18 @@ export function classFacts(
     if (count > 0) add(t("gym.bookings.waitlist"), t("gym.bookings.waitlistWaiting", { count }));
     return facts;
   }
-  if (klass.cancelBy) {
-    add(t("gym.bookings.cancelForFree"), cancelByLabel({ ...klass, state: "booked" }));
-  }
+  add(t("gym.bookings.cancelForFree"), cancelByOf(klass));
   return facts;
 }
 
-/** A cancel the host has answered for, waiting for the member's yes. */
-interface Asked {
-  booking: MyBooking;
-  state: "cancelled" | "late_cancelled";
-  message: string;
-}
+/**
+ * What waits for the member's yes on a class's page: a cancel the host has answered for (in time
+ * or late, and what it costs), or leaving its waitlist.
+ */
+type Asked = { classId: string; bookingId: string } & (
+  | { kind: "cancel"; state: "cancelled" | "late_cancelled"; message: string }
+  | { kind: "leave" }
+);
 
 export function TimetableScreen({
   bookings,
@@ -152,10 +156,15 @@ export function TimetableScreen({
   const mine = bookings.useMyBookings(chosen ? { personId: chosen.personId } : {});
   const book = bookings.useBook();
   const cancel = bookings.useCancel();
-  // What just happened (on the list, with its Undo for a booking) and what was refused.
-  const [notice, setNotice] = useState<{ message: string; undo?: string } | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  // The class opened (its own page), and a cancel the host has answered for, to confirm.
+  const leave = bookings.useLeaveWaitlist();
+  // What just happened (on the list, with its Undo for a booking), and what was refused, with
+  // the class it was refused for (none: an Undo's, from the list).
+  const [notice, setNotice] = useState<{
+    message: string;
+    undo?: { bookingId: string; classId: string };
+  } | null>(null);
+  const [problem, setProblem] = useState<{ classId: string | null; text: string } | null>(null);
+  // The class opened (its own page), and what waits there for the member's yes.
   const [openId, setOpenId] = useState<string | null>(null);
   const [asked, setAsked] = useState<Asked | null>(null);
   // What the host said must be agreed to first, for which class.
@@ -174,8 +183,8 @@ export function TimetableScreen({
     timetable.refetch?.();
     mine.refetch?.();
   };
-  const refuse = (text: string) => {
-    setProblem(text);
+  const refuse = (classId: string | null, text: string) => {
+    setProblem({ classId, text });
     reload();
   };
   const clear = () => {
@@ -183,6 +192,8 @@ export function TimetableScreen({
     setProblem(null);
     setAsked(null);
   };
+  /** Back to the list, unless the member has since opened another class. */
+  const close = (classId: string) => setOpenId((id) => (id === classId ? null : id));
 
   /** Books; `said` is what agreeing just now told them (where the copy went), said first. */
   async function bookIt(klass: TimetableClass, said: string | null = null) {
@@ -199,6 +210,7 @@ export function TimetableScreen({
       );
     } catch (error) {
       refuse(
+        klass.id,
         `${first}${purchaseErrorWords(error) ?? "We could not book that just now. Try again soon."}`,
       );
       return;
@@ -207,19 +219,20 @@ export function TimetableScreen({
       if (agreements) setDue({ klass, documents: outcome.documents });
       else {
         refuse(
+          klass.id,
           `Something must be agreed to first: ${outcome.documents.map((d) => d.title).join(", ")}.`,
         );
       }
       return;
     }
     if (outcome.kind === "minor_payer") {
-      refuse(outcome.message);
+      refuse(klass.id, outcome.message);
       return;
     }
     const result = outcome.value;
     if (result.result === "booked") {
       // Back on the list, which says so and takes it back at one press.
-      setOpenId(null);
+      close(klass.id);
       setNotice({
         message:
           first +
@@ -227,84 +240,116 @@ export function TimetableScreen({
             className: forPerson ? `${name} for ${forPerson.name}` : name,
             when: startsLabel(klass),
           }),
-        undo: result.bookingId,
+        undo: { bookingId: result.bookingId, classId: klass.id },
       });
       reload();
     } else if (result.result === "waiting") {
       // The page now says their place on the waitlist.
-      if (said) setProblem(said);
+      if (said) setProblem({ classId: klass.id, text: said });
       reload();
-    } else refuse(first + refusalMessage(result, klass.timeZone));
+    } else refuse(klass.id, first + refusalMessage(result, klass.timeZone));
   }
 
   /** Asks the host what a cancel would do: in time or late, and what it costs. */
-  async function askCancel(klass: TimetableClass, booking: MyBooking) {
+  async function askCancel(klass: TimetableClass, bookingId: string) {
     setProblem(null);
     try {
-      const answer = await cancel.mutateAsync({ bookingId: booking.id });
-      if (answer.result === "refused") refuse(refusalMessage(answer, klass.timeZone));
-      else setAsked({ booking, state: answer.state, message: answer.message });
+      const answer = await cancel.mutateAsync({ bookingId });
+      if (answer.result === "refused") refuse(klass.id, refusalMessage(answer, klass.timeZone));
+      else {
+        setAsked({
+          kind: "cancel",
+          classId: klass.id,
+          bookingId,
+          state: answer.state,
+          message: answer.message,
+        });
+      }
     } catch {
-      refuse(CANCEL_FAILED);
+      refuse(klass.id, CANCEL_FAILED);
     }
   }
 
-  async function confirmCancel(klass: TimetableClass, sure: Asked) {
+  /** The member's yes: the cancel as the host answered it, or off the waitlist. */
+  async function confirm(klass: TimetableClass, sure: Asked) {
+    const name = klass.title ?? "Class";
+    setProblem(null);
     try {
-      const result = await cancel.mutateAsync({
-        bookingId: sure.booking.id,
-        confirm: true,
-        expect: sure.state,
-      });
-      setAsked(null);
-      if (result.result === "refused") {
-        refuse(refusalMessage(result, klass.timeZone));
-        return;
+      let said: string;
+      if (sure.kind === "leave") {
+        const result = await leave.mutateAsync({ bookingId: sure.bookingId });
+        if (result.result === "refused") {
+          setAsked(null);
+          refuse(klass.id, result.message);
+          return;
+        }
+        said = `${name}: you left the waitlist.`;
+      } else {
+        const result = await cancel.mutateAsync({
+          bookingId: sure.bookingId,
+          confirm: true,
+          expect: sure.state,
+        });
+        if (result.result === "refused") {
+          setAsked(null);
+          refuse(klass.id, refusalMessage(result, klass.timeZone));
+          return;
+        }
+        said = `${name}: ${result.message}`;
       }
-      setOpenId(null);
-      setNotice({ message: `${klass.title ?? "Class"}: ${result.message}` });
+      setAsked(null);
+      close(klass.id);
+      setNotice({ message: said });
       reload();
     } catch {
-      refuse(CANCEL_FAILED);
+      refuse(klass.id, CANCEL_FAILED);
     }
   }
 
   /** Takes back a booking just made. One that would now cost a late cancel is asked about. */
-  async function undoBooking(bookingId: string) {
+  async function undoBooking({ bookingId, classId }: { bookingId: string; classId: string }) {
     setNotice(null);
+    setProblem(null);
     try {
       const answer = await cancel.mutateAsync({ bookingId });
       if (answer.result === "refused") {
-        refuse(answer.message);
+        refuse(null, answer.message);
         return;
       }
       if (answer.state === "late_cancelled") {
-        const booking = mine.data?.bookings.find((b) => b.id === bookingId);
-        if (booking) {
-          setOpenId(booking.classId);
-          setAsked({ booking, state: answer.state, message: answer.message });
-        } else refuse(answer.message);
+        // On the class's own page, with what it costs and the way to keep the booking.
+        setOpenId(classId);
+        setAsked({
+          kind: "cancel",
+          classId,
+          bookingId,
+          state: answer.state,
+          message: answer.message,
+        });
         return;
       }
       const result = await cancel.mutateAsync({ bookingId, confirm: true, expect: answer.state });
-      if (result.result === "refused") refuse(result.message);
+      if (result.result === "refused") refuse(null, result.message);
       else reload();
     } catch {
-      refuse(CANCEL_FAILED);
+      refuse(null, CANCEL_FAILED);
     }
   }
 
   const classes = timetable.data?.classes ?? [];
   const opened = classes.find((k) => k.id === openId);
+  const answering = cancel.isPending || leave.isPending;
 
   /** What the foot of an opened class offers, and the line that goes with it. */
   function footOf(klass: TimetableClass): { line?: string; actions: ClassViewAction[] } {
     const booking = bookingFor(klass.id, mine.data?.bookings);
     const waiting = waitingFor(klass.id, mine.data?.bookings);
-    if (asked && asked.booking.classId === klass.id) {
-      const leaving = asked.booking.state === "waiting";
+    if (asked && asked.classId === klass.id) {
+      const leaving = asked.kind === "leave";
       return {
-        line: asked.message,
+        line: leaving
+          ? t("gym.bookings.leaveWaitlist", { className: klass.title ?? "Class" })
+          : asked.message,
         actions: [
           {
             label: leaving
@@ -313,12 +358,14 @@ export function TimetableScreen({
                 ? t("gym.app.booking.cancelLate")
                 : t("gym.app.booking.cancel"),
             destructive: true,
-            busy: cancel.isPending,
-            onPress: () => void confirmCancel(klass, asked),
+            busy: answering,
+            onPress: () => void confirm(klass, asked),
           },
           {
             label: leaving ? t("gym.bookings.stayOnWaitlist") : t("gym.bookings.keepBooking"),
             quiet: true,
+            // Not while the yes is on its way: the answer would come back to a closed question.
+            disabled: answering,
             onPress: () => setAsked(null),
           },
         ],
@@ -331,31 +378,44 @@ export function TimetableScreen({
             label: t("gym.app.booking.cancel"),
             quiet: true,
             busy: cancel.isPending,
-            onPress: () => void askCancel(klass, booking),
+            onPress: () => void askCancel(klass, booking.id),
           },
         ],
       };
     }
+    const full = klass.places.status === "sold_out";
+    const bookClass: ClassViewAction = {
+      label: t("gym.app.class.bookClass"),
+      // Until the member's own bookings are read, a class of theirs would look unbooked.
+      busy: book.isPending || mine.isPending,
+      onPress: () => void bookIt(klass),
+    };
     if (waiting) {
       return {
         actions: [
+          // A place has come free and the waitlist no longer moves people in: theirs to take.
+          ...(full ? [] : [bookClass]),
           {
             label: t("gym.app.class.leaveWaitlist"),
             destructive: true,
-            busy: cancel.isPending,
-            onPress: () => void askCancel(klass, waiting),
+            onPress: () => {
+              setProblem(null);
+              setAsked({ kind: "leave", classId: klass.id, bookingId: waiting.id });
+            },
           },
         ],
       };
     }
-    if (klass.places.status === "sold_out") {
+    if (full) {
+      // Full, and its waitlist has closed: nothing to offer.
+      if (!waitlistOpen(klass)) return { actions: [] };
       const time = waitlistCloses(klass);
       return {
         line: time ? t("gym.bookings.aPlaceThatComesFreeBefore", { time }) : undefined,
         actions: [
           {
             label: t("gym.app.class.joinWaitlist"),
-            busy: book.isPending,
+            busy: book.isPending || mine.isPending,
             onPress: () => void bookIt(klass),
           },
         ],
@@ -365,17 +425,11 @@ export function TimetableScreen({
       // What would pay for the class is not given by the host before booking: the words name
       // what a member holds.
       line: t("gym.bookings.bookedWith", { membershipName: "your membership or pass" }),
-      actions: [
-        {
-          label: t("gym.app.class.bookClass"),
-          busy: book.isPending,
-          onPress: () => void bookIt(klass),
-        },
-      ],
+      actions: [bookClass],
     };
   }
 
-  const undoId = notice?.undo;
+  const undo = notice?.undo;
   return (
     <View style={{ flex: 1 }}>
       {/* Not designed yet: booking for a child (ADR 0540). */}
@@ -402,6 +456,8 @@ export function TimetableScreen({
       ) : null}
       {timetable.error ? (
         <Text accessibilityRole="alert">We could not load the timetable.</Text>
+      ) : mine.error ? (
+        <Text accessibilityRole="alert">We could not load your bookings.</Text>
       ) : null}
       {due && agreements ? (
         // On a screen of its own, over the list: a signature is never drawn inside a scroll.
@@ -431,7 +487,7 @@ export function TimetableScreen({
             bookingFor(opened.id, mine.data?.bookings),
             waitingFor(opened.id, mine.data?.bookings),
           )}
-          problem={problem}
+          problem={problem?.classId === opened.id ? problem.text : null}
           {...footOf(opened)}
         />
       ) : timetable.data ? (
@@ -441,13 +497,13 @@ export function TimetableScreen({
             setOpenId(klass.id);
             clear();
           })}
-          problem={problem}
+          problem={problem?.text}
           notice={
             notice
               ? {
                   message: notice.message,
-                  ...(undoId
-                    ? { action: t("gym.app.undo"), onAction: () => void undoBooking(undoId) }
+                  ...(undo
+                    ? { action: t("gym.app.undo"), onAction: () => void undoBooking(undo) }
                     : {}),
                 }
               : null

@@ -9,6 +9,7 @@
     "me.family",
     "x.bookings.book",
     "x.bookings.cancel",
+    "x.bookings.leaveWaitlist",
     "me.agreements.due",
     "me.agreements.accept"
   ],

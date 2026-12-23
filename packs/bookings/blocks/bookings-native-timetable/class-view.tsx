@@ -23,6 +23,7 @@ export interface ClassViewAction {
   quiet?: boolean;
   destructive?: boolean;
   busy?: boolean;
+  disabled?: boolean;
 }
 
 export interface ClassViewProps {
@@ -37,6 +38,7 @@ export interface ClassViewProps {
   problem?: string | null;
   /** The line over the buttons: what pays, what a late cancel costs. */
   line?: string;
+  /** What a press would do; none for a class with nothing to offer (full, its waitlist closed). */
   actions: ClassViewAction[];
 }
 
@@ -63,21 +65,24 @@ export function ClassView({
           </List>
         </Screen>
       </View>
-      <ActionBar
-        hasLine={Boolean(line)}
-        line={line}
-        actions={actions.map((action) => (
-          <Button
-            key={action.label}
-            label={action.label}
-            size="large"
-            quiet={action.quiet}
-            destructive={action.destructive}
-            busy={action.busy}
-            onPress={action.onPress}
-          />
-        ))}
-      />
+      {actions.length > 0 || line ? (
+        <ActionBar
+          hasLine={Boolean(line)}
+          line={line}
+          actions={actions.map((action) => (
+            <Button
+              key={action.label}
+              label={action.label}
+              size="large"
+              quiet={action.quiet}
+              destructive={action.destructive}
+              busy={action.busy}
+              disabled={action.disabled}
+              onPress={action.onPress}
+            />
+          ))}
+        />
+      ) : null}
     </View>
   );
 }
