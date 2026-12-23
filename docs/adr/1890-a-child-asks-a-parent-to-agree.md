@@ -17,7 +17,7 @@ member told once they can book. They also found that a parent answering for a ch
 ## Decision
 
 1. **A child may ask; the host decides whom.** `me.agreements.ask` emails every parent or guardian
-   linked to the child now with an address the host holds. No input names a person or an address,
+   linked to the child now with an address the host holds, and not under 18 themselves. No input names a person or an address,
    and the child is given names only. The operations are a customer's, about themselves, and are
    not on MCP or the assistant.
 2. **Asking agrees to nothing and holds nothing.** The parent agrees through
@@ -26,9 +26,12 @@ member told once they can book. They also found that a parent answering for a ch
 3. **One open ask for each person** (`core_agreement_ask`), with the documents that stopped them
    and what they were on. It is done when none of those documents is due any more, however that
    came about: in the app, at the desk or on paper. The host looks right after each acceptance and
-   every minute, and tells the child once.
+   every minute, and tells the child once: that they can book, or, when something else is due by
+   then, what is still to be agreed to.
 4. **Asked again after two hours, then once a day.** Something newly due, or somebody newly
-   linked, is asked at once. A repeat before then sends nothing.
+   linked, is asked at once. A repeat before then sends nothing, also when it is not known whether
+   the first email arrived; only one that certainly never went is sent again. An email staff still
+   hold for approval is not joined by a second.
 5. **Nobody linked: the business is asked** (`me.agreements.askGym`, once a day), as a notice to
    the staff who may link a parent or guardian.
 6. **The emails are the host's own mail**, sent as an agreement's copy is: one key for each email,

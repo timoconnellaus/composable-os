@@ -2,12 +2,7 @@ import { type AgreementPdf, agreementPdf } from "@composable-os/pdf";
 import { beforeAll, describe, expect, it } from "vitest";
 import { parseMessage } from "../../gatekeeper-email-send/src/validate.ts";
 import { sendAgreementCopies } from "../src/agreements/copy.ts";
-import type {
-  ActingUser,
-  Actor,
-  CustomerPrincipal,
-  InvocationContext,
-} from "../src/index.ts";
+import type { ActingUser, Actor, CustomerPrincipal, InvocationContext } from "../src/index.ts";
 import { memoryEventSink, newId } from "../src/index.ts";
 import { publishAgreement } from "./agreement-fixtures.ts";
 import { mailDouble, type Sent } from "./agreement-mail-double.ts";

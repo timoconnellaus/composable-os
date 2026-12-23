@@ -88,9 +88,10 @@ export function AgreementStep({
   ask?: { about?: AskAbout; zone?: string | null; words?: Partial<AskWords> };
   /**
    * Everything is agreed to: the booking is tried again. The button stays busy until it is over.
-   * `told` when a child had asked for it, and the host tells them it is done.
+   * `agreed` when something was agreed to here, not found done already; `told` when a child had
+   * asked for it, and the host tells them it is done.
    */
-  onAgreed: (result: { told: boolean }) => Promise<void> | void;
+  onAgreed: (result: { agreed: boolean; told: boolean }) => Promise<void> | void;
 }) {
   const due = agreements.useDue();
   const accept = agreements.useAccept();
@@ -131,7 +132,7 @@ export function AgreementStep({
     if (trying) return;
     setTrying(true);
     try {
-      await onAgreed({ told: false });
+      await onAgreed({ agreed: false, told: false });
     } finally {
       setTrying(false);
     }
@@ -259,7 +260,7 @@ export function AgreementStep({
         done.push(keyOf(one));
         told ||= accepted.told === true;
       }
-      await onAgreed({ told });
+      await onAgreed({ agreed: true, told });
     } catch (e) {
       // On the one that was not taken, with what was given still in it.
       setError(agreeErrorWords(e));

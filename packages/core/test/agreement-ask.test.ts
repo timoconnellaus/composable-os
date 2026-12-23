@@ -268,6 +268,32 @@ describe("asking", () => {
     expect(to(parent)).toHaveLength(1);
   });
 
+  it("many presses at once after a second guardian is linked send them one email", async () => {
+    const { child } = await family("burst");
+    await ask(child);
+    const second = await createBuyer(admin, "burstsecond");
+    await link(second, child);
+    await Promise.all(Array.from({ length: 6 }, () => ask(child)));
+    await sweep();
+    expect(to(second)).toHaveLength(1);
+  });
+
+  it("an email that may have arrived counts as asked; one that never went is sent again", async () => {
+    const maybe = await family("maybe");
+    mail.modes.push("unknown");
+    expect((await ask(maybe.child)).guardians[0]?.asked).toBe(true);
+    const calls = mail.calls.length;
+    await ask(maybe.child);
+    await ask(maybe.child);
+    expect(mail.calls).toHaveLength(calls);
+
+    const never = await family("never");
+    mail.modes.push("invalid");
+    expect((await ask(never.child)).guardians[0]?.asked).toBe(false);
+    expect((await ask(never.child)).guardians[0]?.asked).toBe(true);
+    expect(to(never.parent)).toHaveLength(1);
+  });
+
   it("something new due is asked for at once", async () => {
     const { parent, child } = await family("more");
     await ask(child, { documentIds: [waiver.id] });
@@ -367,10 +393,20 @@ describe("done", () => {
       },
       staff(),
     );
-    expect(to(child).map((m) => m.subject)).toContain("Your agreements are done");
+    expect(to(child).map((m) => m.subject)).toEqual(["There is still something to agree to"]);
     await agree(quiet.parent, quiet.child, waiver);
     expect(to(quiet.child).filter((m) => !m.agreement)).toHaveLength(0);
   });
+});
+
+it("a child with something else still due is told that, not that they can book", async () => {
+  const { parent, child } = await family("still");
+  await ask(child, { documentIds: [waiver.id], about: { object: EVENT, id: event } });
+  await agree(parent, child, waiver);
+  expect(to(child)).toHaveLength(1);
+  expect(to(child)[0]?.subject).toBe("There is still something to agree to");
+  expect(to(child)[0]?.text).toContain("- Fixture health of asks");
+  expect(to(child)[0]?.text).not.toContain("- Fixture waiver of asks");
 });
 
 describe("what it was about", () => {
@@ -381,32 +417,27 @@ describe("what it was about", () => {
     const state = await ask(child, { documentIds: [waiver.id], about: about() });
     expect(state.ask?.about).toEqual(about());
     expect(to(parent)[0]?.text).toMatch(/They want to book Fixture event, \S/);
+    await agree(parent, child, health);
     await agree(parent, child, waiver);
     expect(to(child)[0]?.subject).toBe("You can book now");
     expect(to(child)[0]?.text).toMatch(/You can book Fixture event, \S/);
   });
 
-  it("the child reads what it was about once it is agreed to, until it is due again", async () => {
+  it("the child reads what it was about once nothing is due for them", async () => {
     const { parent, child } = await family("after");
     expect((await ask(child, { documentIds: [waiver.id], about: about() })).agreed).toBeNull();
     await agree(parent, child, waiver);
+    // The health form still stops them.
+    expect(await asked(child)).toMatchObject({ ask: null, agreed: null });
+    await agree(parent, child, health);
     expect(await asked(child)).toMatchObject({ ask: null, agreed: { about: about() } });
-    // Another ask is open: that one is what counts now.
-    expect((await ask(child, { documentIds: [health.id] })).agreed).toBeNull();
-    // What was agreed to no longer counts, so it is due again.
-    await rawSql.run(
-      "UPDATE core_agreement_ask SET documents = ?, done_at = ? WHERE person_id = ? AND done_at IS NULL",
-      JSON.stringify([health.id]),
-      new Date().toISOString(),
-      child.principal.personId,
-    );
-    expect((await asked(child)).agreed).toBeNull();
   });
 
   it("called off by then: only that the agreements are done", async () => {
     const { parent, child } = await family("off");
     await ask(child, { documentIds: [waiver.id], about: about() });
     await run("record.update", { object: EVENT, id: event, values: { state: "off" } }, staff());
+    await agree(parent, child, health);
     await agree(parent, child, waiver);
     expect(to(child)[0]?.subject).toBe("Your agreements are done");
     expect(to(child)[0]?.text).not.toContain("Fixture event");
@@ -414,6 +445,20 @@ describe("what it was about", () => {
 });
 
 describe("nobody linked", () => {
+  it("a guardian under 18 cannot agree, so is not asked, and the gym can be", async () => {
+    const { parent, child } = await family("young");
+    await run("agreement.setMinor", { personId: parent.principal.personId, minor: true }, staff());
+    expect((await asked(child)).guardians).toEqual([]);
+    expect(await refusal(ask(child))).toMatchObject({
+      details: { rule: "agreement_nobody_to_ask" },
+    });
+    expect(to(parent)).toHaveLength(0);
+    await run("me.agreements.askGym", {}, as(child.principal));
+    // Not closed by a link that lets nobody agree.
+    await sweep();
+    expect((await asked(child)).gymAskedAt).not.toBeNull();
+  });
+
   it("tells the staff who may link one, once a day, and closes when one is linked", async () => {
     const child = await minor("nolink");
     const notices = () =>
@@ -503,5 +548,39 @@ describe("what a guardian answered", () => {
     await run("person.link.end", { id: linkId }, staff());
     const after = await pdf(parent.principal).catch(() => null);
     expect(JSON.stringify(after)).not.toContain(NOTE);
+  });
+
+  it("a paper form's answers stay closed to the child once the link ends", async () => {
+    const parent = await createBuyer(admin, "paperparent");
+    // A child by the family link alone.
+    const child = await createBuyer(admin, "paperchild");
+    const { id: linkId } = await link(parent, child);
+    const today = new Date().toISOString().slice(0, 10);
+    const paper = (person: Buyer) =>
+      run<{ id: string }>(
+        "agreement.recordPaper",
+        {
+          personId: person.principal.personId,
+          versionId: health.versionId,
+          typedName: "Fixture Name",
+          signedOn: today,
+          answers: [{ key: "q1", yes: true, note: NOTE }],
+        },
+        staff(),
+      );
+    const get = async (principal: CustomerPrincipal, id: string) =>
+      JSON.stringify([
+        await run("me.agreements.get", { id }, as(principal)),
+        await run("me.agreements.pdf", { acceptanceId: id }, as(principal)),
+      ]);
+    const { id } = await paper(child);
+    expect(await get(parent.principal, id)).toContain(NOTE);
+    expect(await get(child.principal, id)).not.toContain(NOTE);
+    await run("person.link.end", { id: linkId }, staff());
+    expect(await get(child.principal, id)).not.toContain(NOTE);
+
+    // An adult's own paper form is theirs.
+    const adult = await createBuyer(admin, "paperadult");
+    expect(await get(adult.principal, (await paper(adult)).id)).toContain(NOTE);
   });
 });

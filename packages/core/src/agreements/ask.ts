@@ -25,7 +25,7 @@ import { loadDeliverySettings } from "../notifications/preferences.ts";
 import type { CustomerPrincipal } from "../principals.ts";
 import { jsonList } from "../records/common.ts";
 import { ERASED } from "../records/erase-subject.ts";
-import { GUARDIAN_LINK, hasLiveGuardian } from "../visibility/guardians.ts";
+import { GUARDIAN_LINK } from "../visibility/guardians.ts";
 import { orgReader } from "../visibility/index.ts";
 import { recordAccess } from "../visibility/records.ts";
 import {
@@ -48,7 +48,14 @@ import {
   STALE_MS,
   SWEEP,
 } from "./copy.ts";
-import { agreementsDue, type DueDocument, isMinor, personFacts } from "./due.ts";
+import {
+  agreementsDue,
+  type DueDocument,
+  isMinor,
+  NO_PERSON,
+  peopleFacts,
+  personFacts,
+} from "./due.ts";
 
 type Db = Kysely<CoreDatabase>;
 
@@ -76,12 +83,20 @@ async function emailChannel(db: Db) {
     : { problem: "no email channel is set in Settings, Notification delivery" };
 }
 
-/** Each parent or guardian linked to a child now, and whether an email can reach them. */
+/**
+ * Each parent or guardian linked to a child now who may agree for them (not one under 18
+ * themselves), and whether an email can reach them.
+ */
 export async function guardiansToAsk(
   db: Db,
   childId: string,
 ): Promise<{ personId: string; name: string; to: string | null }[]> {
-  const guardians = await paperCopyGuardians(db, childId);
+  const linked = await paperCopyGuardians(db, childId);
+  const facts = await peopleFacts(
+    db,
+    linked.map((g) => g.personId),
+  );
+  const guardians = linked.filter((g) => !isMinor(facts.get(g.personId) ?? NO_PERSON));
   if (!guardians.some((g) => g.to)) return guardians;
   const channel = await emailChannel(db);
   return "problem" in channel ? guardians.map((g) => ({ ...g, to: null })) : guardians;
@@ -199,7 +214,7 @@ export async function settleAgreementAsks(
     let done = false;
     if (facts.exists && !facts.inTrash) {
       // Of age now, they agree for themselves: nobody is asked, and there is nothing to tell.
-      done = !minor || (ask.kind === "gym" && (await hasLiveGuardian(db, ask.person_id)));
+      done = !minor || (ask.kind === "gym" && (await guardiansToAsk(db, ask.person_id)).length > 0);
       if (!done) {
         const due = await dueForChild(db, ask.person_id, now);
         done = ask.kind === "gym" ? !due.length : !due.some((d) => wanted.has(d.documentId));
@@ -252,7 +267,9 @@ export async function settleAsksNow(deps: CopyDeps, personId: string): Promise<b
     const now = (deps.clock?.() ?? new Date()).toISOString();
     const mails = await settleAgreementAsks(deps.db, now, personId);
     if (!mails.length) return false;
-    await sendAgreementAskMail(deps, { mailIds: mails });
+    const run = await sendAgreementAskMail(deps, { mailIds: mails });
+    // It waits until the business sets up its email: nobody has been told.
+    if (run.notSetUp) return false;
     const going = await deps.db
       .selectFrom("core_agreement_ask_mail")
       .select("id")
@@ -322,6 +339,20 @@ export async function askMessage(
     ? `${about.title}, ${formatDayTime(about.startsAt, { weekday: "short", zone: about.zone ?? business.timezone })}`
     : null;
   if (mail.what === "told") {
+    // Something published since, or that they did not ask for, would still stop them.
+    const still = await dueForChild(db, mail.person_id, now);
+    if (still.length) {
+      return {
+        subject: "There is still something to agree to",
+        text: [
+          `What you asked for at ${business.name} is agreed to. A parent or guardian still needs to agree to this for you:`,
+          "",
+          ...still.map((d) => `- ${oneLine(d.title, 200)}`),
+          "",
+          "Sign in to the app or the website to ask them.",
+        ].join("\n"),
+      };
+    }
     if (about?.open === "full") {
       return {
         subject: "Your agreements are done",

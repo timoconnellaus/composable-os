@@ -101,5 +101,7 @@ What a parent or guardian answered for a child is read by that guardian while th
 staff with `agreements:health`. Another guardian and the child see only that the questions were
 answered, in `me.agreements.get` and in the signed PDF. This replaces "a second live guardian reads
 them" above. A paper form's answers for a child are read by any guardian linked now, because the host
-cannot tell which one signed it; never by the child. A person who answered for themselves reads their
+cannot tell which one signed it; never by the child. That holds after the link ends and once
+they are grown up: a form someone else signed, or dated while a guardian was linked, stays closed to
+them, and staff can show it. A person who answered for themselves reads their
 own, as before.

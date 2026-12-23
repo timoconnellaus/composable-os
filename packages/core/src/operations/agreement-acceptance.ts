@@ -531,9 +531,11 @@ export const meAgreementsGet = defineOperation({
   async handler(input, ctx) {
     const people = new Map((await myPeople(ctx)).map((p) => [p.personId, p.firstName]));
     const row = (await acceptanceRows(ctx)
-      .select(["a.typed_name"])
+      .select(["a.typed_name", "a.signed_by"])
       .where("a.id", "=", input.id)
-      .executeTakeFirst()) as (AcceptanceRow & { typed_name: string | null }) | undefined;
+      .executeTakeFirst()) as
+      | (AcceptanceRow & { typed_name: string | null; signed_by: string | null })
+      | undefined;
     // Someone else's is as if it did not exist.
     if (!row?.person_id || !people.has(row.person_id)) {
       throw new NotFoundError("acceptance", input.id);

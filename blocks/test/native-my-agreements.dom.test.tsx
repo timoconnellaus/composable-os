@@ -20,10 +20,13 @@ let el: HTMLElement;
 let root: Root;
 let accepted: AgreeInput[];
 let waits: boolean;
+/** The child is no longer the parent's: they leave what is due. */
+let unlinked: boolean;
 beforeEach(() => {
   inputs.clear();
   accepted = [];
   waits = true;
+  unlinked = false;
   el = document.createElement("div");
   root = createRoot(el);
 });
@@ -65,11 +68,15 @@ async function open(props: { childAgreed?: (name: string) => string; canAgree?: 
       data: {
         people: [
           me,
-          {
-            ...mia,
-            canAgree,
-            due: due.filter((d) => !accepted.some((a) => a.versionId === d.version.id)),
-          },
+          ...(unlinked
+            ? []
+            : [
+                {
+                  ...mia,
+                  canAgree,
+                  due: due.filter((d) => !accepted.some((a) => a.versionId === d.version.id)),
+                },
+              ]),
         ],
       },
       isPending: false,
@@ -144,4 +151,16 @@ it("someone who cannot agree for them has nothing to press", async () => {
   await open({ canAgree: false });
   const labels = [...el.querySelectorAll("rn-pressable")].map((n) => n.textContent);
   expect(labels).not.toContain("Read and agree");
+});
+
+it("a child unlinked while the form is open is never said to be done", async () => {
+  await open({ childAgreed: (name) => `${name} can book now` });
+  await press("Read and agree");
+  unlinked = true;
+  await act(async () => [...inputs.values()][0]?.("H"));
+  await settle();
+  await press("Try again");
+  expect(accepted).toHaveLength(0);
+  expect(said()).not.toContain("Mia can book now");
+  expect(said()).toContain("Your agreements");
 });

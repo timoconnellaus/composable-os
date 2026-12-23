@@ -29,10 +29,14 @@ function FactLook({
         {tick ? (
           <View style={factLookStyles.ticked}>
             <Icon icon={Check} size={18} />
-            <Text style={[factLookStyles.value, factLookStyles.beside]}>{value}</Text>
+            <Text style={factLookStyles.value}>{value}</Text>
           </View>
         ) : (
-          <Text style={[factLookStyles.value, pressable && factLookStyles.value2]}>{value}</Text>
+          <Text
+            style={[factLookStyles.value, factLookStyles.fills, pressable && factLookStyles.value2]}
+          >
+            {value}
+          </Text>
         )}
       </View>
     </Pressable>
@@ -59,8 +63,7 @@ const factLookStyles = StyleSheet.create({
     color: theme.color.text,
   },
   value: {
-    flex: 1,
-    minWidth: 0,
+    flexShrink: 1,
     fontFamily: theme.font.family,
     fontSize: theme.font.body,
     lineHeight: 19,
@@ -70,7 +73,7 @@ const factLookStyles = StyleSheet.create({
     textAlign: "right",
   },
   ticked: { flexDirection: "row", alignItems: "center", gap: 6 },
-  beside: { flex: 0 },
+  fills: { flex: 1, minWidth: 0 },
   value2: { textDecorationLine: "underline", color: theme.color.primaryText },
 });
 

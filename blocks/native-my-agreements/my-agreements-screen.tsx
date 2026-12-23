@@ -95,8 +95,10 @@ export function MyAgreementsScreen({
         submitLabel="Agree"
         onAgreed={(result) => {
           setSaid(null);
-          setDone(result);
           reload();
+          // Nothing was agreed here (it left what is due while the form was open): the list says.
+          if (result.agreed) setDone(result);
+          else toList();
         }}
       />
     );

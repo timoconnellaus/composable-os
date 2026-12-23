@@ -517,6 +517,18 @@ describe("the gym's phone app", () => {
       ).toBe(false);
     });
 
+    it("asking again says so when the email did not go", async () => {
+      const host = gym({ canAgree: false });
+      await toClass(host);
+      await press("Ask a parent");
+      await press("Back to class");
+      await later(121);
+      host.guardian.guardians = [{ name: "Hannah Okafor", reachable: false, asked: true }];
+      await press("Ask again");
+      saysNo("Asked Hannah Okafor again");
+      says("We could not email Hannah Okafor. They can sign a paper form at the gym.");
+    });
+
     it("nobody linked: the gym is asked to link someone", async () => {
       const host = gym({ canAgree: false, asked: { guardians: [] } });
       await toClass(host);

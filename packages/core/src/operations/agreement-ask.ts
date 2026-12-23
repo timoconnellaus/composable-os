@@ -81,11 +81,11 @@ const openAsk = (ctx: HandlerContext, personId: string, kind: "guardian" | "gym"
     .where("done_at", "is", null)
     .executeTakeFirst();
 
-/** What the last finished ask was about, while nothing it asked for is due again. */
+/** What the last finished ask was about, while nothing is due for them. */
 async function lastAgreed(ctx: HandlerContext, personId: string): Promise<Asked["agreed"]> {
   const last = await ctx.db
     .selectFrom("core_agreement_ask")
-    .select(["documents", "about_object", "about_id", "done_at"])
+    .select(["about_object", "about_id", "done_at"])
     .where("person_id", "=", personId)
     .where("kind", "=", "guardian")
     .where("done_at", "is not", null)
@@ -93,23 +93,36 @@ async function lastAgreed(ctx: HandlerContext, personId: string): Promise<Asked[
     .limit(1)
     .executeTakeFirst();
   if (!last?.done_at || !last.about_object || !last.about_id) return null;
-  const wanted = new Set(jsonColumn<string[]>(last.documents));
-  const due = await dueForChild(ctx.db, personId, ctx.now);
-  return due.some((d) => wanted.has(d.documentId))
+  return (await dueForChild(ctx.db, personId, ctx.now)).length
     ? null
     : { about: { object: last.about_object, id: last.about_id }, at: last.done_at };
 }
 
-/** Whom an ask went to: an email to them is sent or on its way, not refused or cancelled. */
-async function askedPeople(ctx: HandlerContext, askId: string): Promise<Set<string>> {
+/** A failed email that certainly never went. Any other failure may have arrived, so it counts. */
+const NEVER_WENT = ["invalid", "floor_denied", "refused"];
+
+/**
+ * An ask's emails to each guardian: `asked` when one is sent, on its way or may have arrived;
+ * `held` while one waits for staff to approve it; `count` is all of them.
+ */
+async function askedPeople(ctx: HandlerContext, askId: string) {
   const rows = await ctx.db
     .selectFrom("core_agreement_ask_mail")
-    .select("person_id")
+    .select(["person_id", "state", "error"])
     .where("ask_id", "=", askId)
     .where("what", "=", "ask")
-    .where("state", "not in", ["failed", "cancelled"])
     .execute();
-  return new Set(rows.map((r) => r.person_id));
+  const asked = new Set<string>();
+  const held = new Set<string>();
+  const count = new Map<string, number>();
+  for (const r of rows) {
+    count.set(r.person_id, (count.get(r.person_id) ?? 0) + 1);
+    if (r.state === "waiting") held.add(r.person_id);
+    if (r.state === "cancelled") continue;
+    if (r.state === "failed" && NEVER_WENT.includes(r.error ?? "")) continue;
+    asked.add(r.person_id);
+  }
+  return { asked, held, count };
 }
 
 async function askedState(ctx: HandlerContext, personId: string): Promise<Asked> {
@@ -123,7 +136,7 @@ async function askedState(ctx: HandlerContext, personId: string): Promise<Asked>
     openAsk(ctx, personId, "gym"),
     lastAgreed(ctx, personId),
   ]);
-  const people = ask ? await askedPeople(ctx, ask.id) : new Set<string>();
+  const people = ask ? (await askedPeople(ctx, ask.id)).asked : new Set<string>();
   return {
     needsGuardian,
     guardians: guardians.map((g) => ({
@@ -223,15 +236,17 @@ export const meAgreementsAsk = defineOperation({
     const open = await openAsk(ctx, me, "guardian");
     const askId = open?.id ?? newId("agreementAsk");
     let to = guardians;
+    let before = new Map<string, number>();
     if (open) {
       const had = jsonColumn<string[]>(open.documents);
       const documents = [...new Set([...had, ...wanted])];
       const again = documents.length > had.length || ctx.now >= askAgainFrom(open);
-      if (!again) {
-        // Only someone linked since, or whom the email never went to.
-        const people = await askedPeople(ctx, open.id);
-        to = guardians.filter((g) => !people.has(g.personId));
-      }
+      const people = await askedPeople(ctx, open.id);
+      before = people.count;
+      // Again: everyone but those whose email staff still hold. Else only someone linked since, or
+      // whom the email never went to.
+      const skip = again ? people.held : people.asked;
+      to = guardians.filter((g) => !skip.has(g.personId));
       ctx.write(
         ctx.db
           .updateTable("core_agreement_ask")
@@ -264,14 +279,20 @@ export const meAgreementsAsk = defineOperation({
           ON CONFLICT DO NOTHING`.compile(ctx.db),
       );
     }
+    // Two presses at once: the update above holds the ask's row, so the second sees the first's
+    // email and queues none.
     for (const g of to) {
       const mail = newId("agreementAskMail");
       ctx.write(
         sql`INSERT INTO core_agreement_ask_mail
             (id, ask_id, what, person_id, to_address, state, send_key, next_at, created_at)
-          SELECT ${mail}, id, 'ask', ${g.personId}, ${g.to}, 'queued', ${mailKey(mail)},
+          SELECT ${mail}, k.id, 'ask', ${g.personId}, ${g.to}, 'queued', ${mailKey(mail)},
             ${ctx.now}, ${ctx.now}
-          FROM core_agreement_ask WHERE id = ${askId} AND done_at IS NULL`.compile(ctx.db),
+          FROM core_agreement_ask k WHERE k.id = ${askId} AND k.done_at IS NULL
+            AND (SELECT count(*) FROM core_agreement_ask_mail m WHERE m.ask_id = k.id
+              AND m.what = 'ask' AND m.person_id = ${g.personId}) = ${before.get(g.personId) ?? 0}`.compile(
+          ctx.db,
+        ),
       );
     }
     const integrations = ctx.integrations;

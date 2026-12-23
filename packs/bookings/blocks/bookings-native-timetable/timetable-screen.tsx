@@ -425,15 +425,22 @@ export function TimetableScreen({
   }
 
   /** Emails the parent or guardian again: the host says from when. */
-  async function askThemAgain(klass: TimetableClass, documentIds: string[], names: string[]) {
+  async function askThemAgain(klass: TimetableClass, documentIds: string[]) {
     if (asking) return;
     setAsking(true);
     setProblem(null);
     try {
-      await askAgain.mutateAsync({ documentIds, about: { object: CLASS, id: klass.id } });
+      const state = await askAgain.mutateAsync({
+        documentIds,
+        about: { object: CLASS, id: klass.id },
+      });
       await guardian.refetch?.();
-      if (now.current.openId === klass.id) {
-        setToast(t("gym.app.agree.askedAgainNamed", { names: namesInWords(names) }));
+      const names = (asked: boolean) =>
+        namesInWords(state.guardians.filter((g) => g.asked === asked).map((g) => g.name));
+      if (!names(true)) {
+        refuse(klass.id, t("gym.app.agree.notSent", { names: names(false) }));
+      } else if (now.current.openId === klass.id) {
+        setToast(t("gym.app.agree.askedAgainNamed", { names: names(true) }));
       }
     } catch (error) {
       refuse(
@@ -575,7 +582,7 @@ export function TimetableScreen({
               {
                 label: t("gym.app.agree.askAgain"),
                 busy: asking,
-                onPress: () => void askThemAgain(klass, ask.documentIds, names),
+                onPress: () => void askThemAgain(klass, ask.documentIds),
               },
             ]
           : [],
