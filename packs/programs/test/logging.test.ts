@@ -22,6 +22,7 @@ import {
   saveFor,
   setKey,
   shownValues,
+  stillRunning,
   unsaved,
 } from "../client/logging.ts";
 import type { Session } from "../layout.ts";
@@ -517,6 +518,13 @@ describe("the rest and a timed set keep time while the phone is locked", () => {
     expect(holdSeconds(holding, start + 12_400)).toBe(12);
     expect(holdSeconds(holding, start + 45_000)).toBe(45);
     expect(holdSeconds(nothingRunning, start)).toBeNull();
+  });
+
+  it("drops a hold walked away from an hour ago, and a rest long over, when opened again", () => {
+    expect(stillRunning(holding, start + 59 * 60_000)).toBe(holding);
+    expect(stillRunning(holding, start + 61 * 60_000)).toEqual(nothingRunning);
+    expect(stillRunning(resting, start + 60_000)).toBe(resting);
+    expect(stillRunning(resting, start + 10 * 60_000)).toEqual(nothingRunning);
   });
 
   it("keeps them with the session's log, which outlives the screen", () => {

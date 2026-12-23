@@ -623,6 +623,19 @@ export function restLeft(running: Running, now: number): number | null {
     : null;
 }
 
+/** How long a timed set may run before it counts as walked away from, in ms (an hour). */
+const ABANDONED = 60 * 60 * 1000;
+
+/**
+ * The clocks worth keeping at `now`, when a session is opened again: a timed set started over an
+ * hour ago was walked away from and is dropped; a rest long over is too.
+ */
+export function stillRunning(running: Running, now: number): Running {
+  const hold = running.hold && now - running.hold.from > ABANDONED ? null : running.hold;
+  const restUntil = restAt(running, now) === "missed" ? null : running.restUntil;
+  return hold === running.hold && restUntil === running.restUntil ? running : { restUntil, hold };
+}
+
 /** Whole seconds a timed set has run at `now`, or null when none is under way. */
 export function holdSeconds(running: Running, now: number): number | null {
   return running.hold ? secondsBetween(running.hold.from, now) : null;

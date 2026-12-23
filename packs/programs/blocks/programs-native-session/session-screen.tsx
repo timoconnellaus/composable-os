@@ -27,6 +27,7 @@ import {
   levelExercises,
   levelLabel,
   levelOf,
+  nothingRunning,
   notTicked,
   type ProgramsHooks,
   progressOf,
@@ -39,6 +40,7 @@ import {
   type SetTarget,
   secondsBetween,
   setRow,
+  stillRunning,
   timed,
   unsaved,
   weighed,
@@ -232,8 +234,13 @@ export function SessionScreen({
   const isLoaded = Boolean(loaded);
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the session arrives
   useEffect(() => {
+    if (!loaded) return;
+    // A session already done has no clocks; a hold walked away from an hour ago is dropped.
+    log.setRunning(
+      loaded.session.state === "done" ? nothingRunning : stillRunning(log.getRunning(), Date.now()),
+    );
     const held = log.getRunning().hold;
-    if (!loaded || !held) return;
+    if (!held) return;
     const plan = loaded.session.plan as unknown as Session | null;
     const step = stepsOf(plan, log.getState()).findIndex(
       (s) => s.item === held.item && s.exercise === held.exercise,
@@ -302,6 +309,8 @@ export function SessionScreen({
         return;
       }
     }
+    // Finished: nothing counts any more (a hold left running on another exercise).
+    log.setRunning(nothingRunning);
     setFinished(true);
   };
 
@@ -416,6 +425,8 @@ export function SessionScreen({
             doing && !doing.row.done
               ? () => {
                   setRestUntil(null);
+                  // A hold left running on another exercise was walked away from: this one
+                  // takes its place.
                   setClock({
                     item: step.item,
                     exercise: step.exercise,
