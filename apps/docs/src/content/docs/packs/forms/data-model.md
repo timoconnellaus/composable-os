@@ -140,7 +140,7 @@ One set of answers to one version of a form, made only by the answers someone se
 | `certainty` | `select` | How sure |   | one of `account`, `link`, `staff`, `address` | How the host knows whose it is. Unconfirmed address: someone typed this address; nothing on the person's record was changed by it. |
 | `answers` | `document` | Answers |   |   |   |
 | `rating` | `number` | Rating |   |   | The first rating answered, for lists and dashboards. |
-| `marketing` | `boolean` | Asked to hear from us |   |   | They ticked a “keep me updated” line. The words they saw are the version's. |
+| `marketing` | `boolean` | Asked to hear from us |   |   | They said yes to a “keep me updated” line. The words they saw are the version's. |
 | `via` | `select` | Came in |   | one of `site`, `app`, `page`, `link`, `staff` |   |
 | `about` | `text` | About |   |   | The record the personal link was about (a booking's id), set by the host. |
 | `aboutObject` | `text` | About (kind) |   |   | What kind of record that is (bookings.booking), set by the host. |

@@ -126,15 +126,22 @@ function GridHead({
   );
 }
 
+type DayWords = { short: string; long: string };
+/** The day a session runs on, by its place; null for one with no day of its own. */
+type DaysOf = (index: number) => DayWords | null;
+
 /** The design's SessionPill: a session's number and name; `current` is the one shown. */
 function SessionPill({
   number,
   name,
+  day,
   current = false,
   onPress,
 }: {
   number: number;
   name: string | null;
+  /** The day it runs on, where it has one: read in place of its number. */
+  day?: DayWords | null | undefined;
   current?: boolean;
   onPress: () => void;
 }) {
@@ -152,13 +159,14 @@ function SessionPill({
     >
       <span
         className={cn(
-          "flex size-7 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
+          "flex h-7 min-w-7 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
+          day && "px-2",
           current ? "bg-primary-foreground text-primary" : "bg-background text-foreground",
         )}
       >
-        {number}
+        {day?.short ?? number}
       </span>
-      {name ?? t("gym.programs.sessionN", { n: number })}
+      {name ?? day?.long ?? t("gym.programs.sessionN", { n: number })}
     </Button>
   );
 }
@@ -199,6 +207,7 @@ export function WholeProgram({
   onOpenSession,
   onChange,
   programs,
+  days,
   exerciseName = (id) => id,
 }: {
   layout: Layout;
@@ -210,6 +219,8 @@ export function WholeProgram({
   onChange: (nextLayout: Layout, label: string) => void;
   /** The phase hooks, for the phase menu; without them a phase's label is read only. */
   programs?: PhaseHooks;
+  /** The day each session runs on (its place, from 0), where it has one. */
+  days?: DaysOf | undefined;
   exerciseName?: NameOf;
 }) {
   const [across, setAcross] = useState<number | null>(useShown().across ?? null);
@@ -219,6 +230,7 @@ export function WholeProgram({
         layout={layout}
         session={across}
         phases={phases}
+        days={days}
         exerciseName={exerciseName}
         onClose={() => setAcross(null)}
       />
@@ -247,6 +259,7 @@ export function WholeProgram({
                 <SessionPill
                   number={row.number}
                   name={row.name}
+                  day={days?.(row.number - 1)}
                   onPress={() => setAcross(row.number)}
                 />
               </div>
@@ -506,6 +519,7 @@ export function SessionAcrossWeeks({
   session,
   phases,
   onClose,
+  days,
   exerciseName = (id) => id,
 }: {
   layout: Layout;
@@ -513,6 +527,7 @@ export function SessionAcrossWeeks({
   session: number;
   phases: readonly PhaseInfo[];
   onClose: () => void;
+  days?: DaysOf | undefined;
   exerciseName?: NameOf;
 }) {
   const [shown, setShown] = useState(session);
@@ -528,6 +543,7 @@ export function SessionAcrossWeeks({
             key={p.number}
             number={p.number}
             name={p.name}
+            day={days?.(p.number - 1)}
             current={p.number === shown}
             onPress={() => (p.number === shown ? onClose() : setShown(p.number))}
           />

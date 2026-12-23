@@ -367,6 +367,18 @@ export function warningLabel(code: StaffWarning["code"]): string {
   return "Nobody on it";
 }
 
+/** Whether the office can go past a warning and keep the shift as it is: all but nobody on it. */
+export function canGoPast(code: StaffWarning["code"]): boolean {
+  return code !== "uncovered";
+}
+
+/** Where what a warning says is set, by its screen's name, or null when no one screen sets it. */
+export function warningSetIn(code: StaffWarning["code"]): string | null {
+  if (code === "unavailable") return "Set in “Time off”.";
+  if (code === "not_qualified") return "Set in “Who may do what”.";
+  return null;
+}
+
 /** A time off as a person reads it, in its own zone. */
 export function awayWhen(item: AwayItem, locale = "en-AU"): string {
   if (item.kind === "regular") {

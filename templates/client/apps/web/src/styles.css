@@ -50,6 +50,10 @@
   --destructive: oklch(0.577 0.245 27.325);
   /* The fill of a destructive button or badge: white words sit on it. */
   --button-destructive-bg: #e7000b;
+  /* A warning a person can go past: its box or badge, and the words on it. */
+  --warning-bg: #fffbeb;
+  --warning-border: #fcd34d;
+  --warning-foreground: #78350f;
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
@@ -80,6 +84,9 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-button-destructive-bg: var(--button-destructive-bg);
+  --color-warning-bg: var(--warning-bg);
+  --color-warning-border: var(--warning-border);
+  --color-warning-foreground: var(--warning-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

@@ -88,6 +88,7 @@ import {
   quoteFor,
   recordAcceptance,
   removeCrew,
+  removeMaterial,
   SITE,
   setPricing,
   startApproval,
@@ -1021,8 +1022,18 @@ export default defineExtension({
           // Billed is the host's, by an invoice (step 8); a voided invoice gives it back.
           { from: "approved", to: "billed", by: ["host"] },
           { from: "billed", to: "approved", by: ["host"] },
+          // The crew takes back only its own draft (removeMaterial). An approved line is left
+          // by the office's tools alone, so only someone who may call those puts one in the
+          // Trash (ADR 0863).
           {
-            from: ["draft", "approved"],
+            from: "draft",
+            to: "void",
+            by: ["host"],
+            tools: ["voidLine", "editLine", "removeMaterial"],
+            final: true,
+          },
+          {
+            from: "approved",
             to: "void",
             by: ["host"],
             tools: ["voidLine", "editLine"],
@@ -1582,6 +1593,7 @@ export default defineExtension({
     markDone,
     markMissed,
     addMaterial,
+    removeMaterial,
     addLine,
     editLine,
     approveLine,
