@@ -4,7 +4,7 @@ import { theme } from "./theme.ts";
 
 /**
  * A button: primary by default, quiet, or destructive (what removes or cannot be undone); busy
- * while its action runs. `size="large"` (56 high,
+ * while its action runs, when a screen reader still hears its words (the spinner has none). `size="large"` (56 high,
  * the web's `size="lg"`) is for a screen's main action, pressed with a glove or a thumb at the
  * bottom of the screen. `submit` makes it its Form's button (field.tsx): pressing it checks the
  * form's fields and runs the Form's `onSubmit` when nothing is missing, so it is never disabled
@@ -36,6 +36,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       aria-disabled={Boolean(disabled || busy)}
       aria-busy={Boolean(busy)}
       disabled={disabled || busy}

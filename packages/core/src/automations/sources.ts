@@ -55,7 +55,15 @@ export const recordTriggerSource: TriggerSource<RecordEventMessage> = {
               automation,
               idempotencyKey: `${message.id}:${change.id}:${signal.id}`,
               record: { object: "person", id: signal.person },
-              signal: { id: signal.id, record: { object: change.object, id: change.id } },
+              signal: {
+                id: signal.id,
+                record: {
+                  object: change.object,
+                  id: change.id,
+                  ...(signal.replaces ? { replaces: signal.replaces } : {}),
+                },
+                ...(signal.words ? { words: signal.words } : {}),
+              },
             });
           }
           continue;

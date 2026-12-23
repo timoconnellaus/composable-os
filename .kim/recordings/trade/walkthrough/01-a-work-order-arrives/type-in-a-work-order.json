@@ -12,11 +12,60 @@
     },
     {
       "click": "css:[data-k=\"1\"]",
-      "pause": 5000
+      "pause": 1500
+    },
+    {
+      "click": "css:[aria-label=\"Agency\"][data-wt-select]",
+      "pause": 900
+    },
+    {
+      "click": "css:[data-wt-option=\"Inner West Property Co\"]",
+      "pause": 900
+    },
+    {
+      "click": "css:[aria-label=\"Property manager\"][data-wt-select]",
+      "pause": 900
+    },
+    {
+      "click": "css:[data-wt-option=\"Hannah Lim\"]",
+      "pause": 900
+    },
+    {
+      "type": "WO‑48230",
+      "into": "css:[data-wt-in=\"Agency's number\"]"
+    },
+    {
+      "click": "css:[aria-label=\"Property\"][data-wt-select]",
+      "pause": 900
+    },
+    {
+      "click": "css:[data-wt-option=\"9/14 Cavendish Street, Stanmore\"]",
+      "pause": 900
+    },
+    {
+      "type": "No hot water since last night. There is a newborn in the house.",
+      "into": "css:[data-wt-in=\"What is wrong\"]"
+    },
+    {
+      "click": "css:[data-wt-switch]",
+      "pause": 800
     },
     {
       "press": "PageDown",
-      "pause": 3500
+      "pause": 1000
+    },
+    {
+      "type": "Rosa",
+      "into": "css:input[id$=\"-first-name\"]"
+    },
+    {
+      "type": "Delgado",
+      "into": "css:input[id$=\"-last-name\"]"
+    },
+    {
+      "type": "0412 555 384",
+      "into": "css:[data-wt-in=\"Tenant's mobile\"]",
+      "pause": 2500
     },
     {
       "click": "css:[data-k=\"0\"]",
@@ -24,17 +73,18 @@
     }
   ],
   "video": {
-    "seconds": 19,
+    "seconds": 38,
     "w": 1920,
     "h": 1080,
-    "recordedAt": "2026-12-22T06:36:14.207Z",
-    "flow": "3bdf5e058d982d781a8b7b17c2df09391f7d741d037c4c0a43fb9ceb025c695d",
+    "recordedAt": "2026-12-23T12:56:24.309Z",
+    "flow": "47ede999523f37bba3912d5327fa6722c985b564477618ea57858be244485961",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/241e05cde678e630.css": "241e05cde678e63095dd02276effd65fcc96611ab4193f878bd58e322da5d5fe",
       "mockups/shared/css/a4536ab9586388bb.css": "a4536ab9586388bb52c9517e187aaa4068f10679055deed2e08974ca7b3fb209",
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
-      "mockups/trade/walkthrough/01-a-work-order-arrives.html": "133abc19b1f2a2b46e7eb9c4e2c99140191a216e0719cfa5eae1435f98f9bacc"
+      "mockups/shared/css/ab88ddb124298ff1.css": "ab88ddb124298ff1324f1e0062bcb4818b6f1ae185e3e973ccff0d199408cc4f",
+      "mockups/trade/walkthrough/01-a-work-order-arrives.html": "5dee4b117ba61663c37d459344d89eb6e568d0ba699673a411a15417a7832fc8"
     }
   }
 }

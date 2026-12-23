@@ -18,7 +18,8 @@ export function agentReadsOnTest(field: Pick<FieldManifest, "type" | "agentReads
  * Reports problems with file fields through `contract`: each is a field of one of the extension's
  * own objects (a file belongs to the record it was attached to), single-valued, with no default
  * and nothing of a text field's; a customer never writes one (no customer uploads a record file);
- * no title, index or uniqueness rule names one; and `agentReads` is a file field's alone.
+ * no title, index or uniqueness rule names one; `agentReads` is a file field's alone; and a role
+ * that uploads is of an extension with one.
  */
 export function checkFileFields(
   m: ExtensionManifest,
@@ -83,6 +84,19 @@ export function checkFileFields(
           contract(`${path}.indexes.${i}`, `"${name}" is a file field: it is not indexed`);
         }
       }
+    }
+  }
+  // A role that uploads (ADR 0834, amended 2026-12-23) does so for a file field of this
+  // extension: with none, nothing could take what its holder uploaded.
+  const takesFiles = Object.values(m.objects).some((object) =>
+    Object.values(object.fields).some((f) => f.type === "file"),
+  );
+  for (const [key, role] of Object.entries(m.roles ?? {})) {
+    if (role.uploads === true && !takesFiles) {
+      contract(
+        `roles.${key}.uploads`,
+        "A role that uploads needs an object of this extension with a file field: the file goes on its record",
+      );
     }
   }
 }

@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | native |
 | Pack | [programs](/packs/programs/screens/) |
 | Add it | `cos add programs-native-progress` |
-| Files | `progress-screen.tsx`, `LICENSE` |
+| Files | `progress-screen.tsx`, `exercise-progress-view.tsx`, `progress-view.tsx`, `LICENSE` |
 | Depends on | [native-base](/reference/blocks/native-base/) |
 | Packages | `@composable-os/pack-programs` |
 

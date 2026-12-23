@@ -143,9 +143,10 @@ missing. A screen counts as done only once it has been used in the running app.
 | A visit booked for a window or for whole days, refused where the crew is already booked (`bookVisit`, `bookDays`) | Done | |
 | Crews: a name, a vehicle, their people and who leads | Done | |
 | A visit moved, cancelled, its crew changed (`moveVisit`, `cancelVisit`, `assignCrew`) | Done | |
-| A visit moved only to a time that works for its whole crew: everyone free, inside usual hours, nobody away, and the travel gap clear (`moveTimes`, `moveVisit` with `onlyIfClear`, the Jobs setting `travelGapMinutes`; ADR 1780) | Part | The host's side is built and tested (`apps/runner/test/jobs-move-times.test.ts`, `packs/jobs/test/move-times.test.ts`). Not built: the office's Move sheet and the phone's Move visit screen as drawn (both wait for the owner's yes to the drawings), the tradie's own move that can never go past a caution, a text to the customer, real driving times. Someone who schedules but does not roster is not answered yet |
+| A visit moved only to a time that works for its whole crew: everyone free, inside usual hours, nobody away, and the travel gap clear (`moveTimes`, `moveVisit` with `onlyIfClear`, the Jobs setting `travelGapMinutes`; ADR 1780) | Part | The host's side is built and tested (`apps/runner/test/jobs-move-times.test.ts`, `packs/jobs/test/move-times.test.ts`). The tradie's own move, which can never go past a caution, is built in the host (`moveMyVisit`, ADR 1840). Not built: the office's Move sheet and the phone's Move visit screen as drawn (both wait for the owner's yes to the drawings), a text to the customer, real driving times. Someone who schedules but does not roster is not answered yet |
 | The tradie's own visits, and on the way, on site, done (`myVisits`, `markOnTheWay`, `markOnSite`, `markDone`) | Done | Run against the app with the tradie's own sign-in (`jobs-crew-day`) |
-| The crew's phone screens: the day's visits, a visit from Start driving to Finish visit with what was done, and directions to the street address once on the way (`jobs-native-my-day`, from the agreed click-through) | Part | Built and tested as screens (`packs/jobs/test/native-my-day.dom.test.tsx`); on the shared app shell with Van stock and Account (`native-app`, `jobs-native-crew-app`, ADR 1790). No app a phone can install starts it yet. A site gains Getting in, and `myVisits` gives the street address for a maps app: no unit from line 2 or the front of line 1, and none for a lot. Finish visit starts from what is already written as done on the job, so a second visit adds to it. Not on the visit yet: the crew's names, when it was started and finished, parts used, photos, Move visit |
+| The crew's phone screens: the day's visits, a visit from Start driving to Finish visit with what was done, and directions to the street address once on the way (`jobs-native-my-day`, from the agreed click-through) | Part | Built and tested as screens (`packs/jobs/test/native-my-day.dom.test.tsx`); on the shared app shell with Van stock and Account (`native-app`, `jobs-native-crew-app`, ADR 1790). No app a phone can install starts it yet. A site gains Getting in, and `myVisits` gives the street address for a maps app: no unit from line 2 or the front of line 1, and none for a lot. Finish visit starts from what is already written as done on the job, so a second visit adds to it. A visit also lists the parts used on its job and its photos (ADR 1810; ADR 0834 as amended). Not on the visit yet: the crew's names, when it was started and finished, Move visit |
+| Photos on a visit, taken or chosen on the phone (`addPhoto`, `removePhoto`, `jobs.photo`; the visit's Photos screen in `jobs-native-my-day`, from the agreed click-through) | Part | Built and tested: a tradie with a place on the visit sends a picture and it is kept on the visit's job, once however often it is sent (`apps/runner/test/jobs-stock.test.ts` against the real host, `packs/jobs/test/native-my-day.dom.test.tsx` for the screen). A pack role may now upload a file for its pack's tools to attach (ADR 0834, amended 2026-12-23). A photo that did not send waits on the screen with Try again while the visit is open. Not built: a tradie seeing the picture of a workmate's photo or one from an earlier day (the phone shows the time and who took it; the office is served every picture through the host), taking a photo back from the phone (the tool is built, the screen was not drawn), photos on the job's page in the office, photos waiting for signal after the app is closed, and the phone app's own camera wiring (the screen is handed the camera by the app) |
 | The week by crew, the day by crew, the Book sheet and the Move sheet, as blocks | Done | All four have run in the app (`apps/app/e2e/jobs-schedule.spec.ts`: a booking with its undo, a person taken off a visit, a visit moved and the move undone, the booked visit on the Day tab) |
 | The schedule as a place in the office's menu | Done | Schedule is the first tab of Jobs in the staff app, where Rostering is installed too (a screen names the other packs it reads, ADR 1385) |
 | One Schedule page that joins them: the week, "Book a visit" choosing the job and the day, a visit pressed to move it, what was just booked or moved with its undo | Part | Booking a waiting job, undoing it, moving a booked visit and undoing the move all run in the app (`apps/app/e2e/jobs-schedule.spec.ts`). The day by crew is on it behind Week and Day tabs, as drawn, and opens on the day of what was just booked (run in the same journey); the tabs sit above the page's heading, not in it, since the week and the day each draw their own heading, which wants the owner's eye. On a week with nothing booked the button reads "Open Visits to arrange" and opens the same sheet, which is the drawn view's wording and wants the owner's eye |
@@ -153,7 +154,7 @@ missing. A screen counts as done only once it has been used in the running app.
 | The jobs waiting to be booked, where the office picks one | Part | "Book a visit" on the Schedule lists them. The "To arrange" screen of its own is not built |
 | The tradie's day on the phone (`jobs-native-my-day`) | Part | The block is built and pictured. It has never run in a phone app |
 | A Tradies phone app a tradie signs in to | Not done | A client's phone app is made from the template in the product's repository; none exists for Tradies. The smallest first version is drawn and planned (2026-12-23, `.kim/plans/2026-12-23-tradies-crew-phone-app-first-version.md`), waiting for the owner; the plan recommends the website on the phone's home screen first |
-| A tradie moving their own visit from the phone | Not done | Agreed by the owner on 2026-12-23: a tradie moves only their own visits, and the office sees who moved what, from when to when. Moving is the office's today (`jobs:schedule`) and the phone has no Move. A mock-up of the phone's Move visit and the office's Schedule is drawn for the owner (`.kim/mockups/trade/move-my-visit/`); it is built once he has seen it |
+| A tradie moving their own visit from the phone | Part | Agreed by the owner on 2026-12-23: a tradie moves only their own visits, and the office sees who moved what, from when to when. Built in the host (ADR 1840): `moveMyVisit` moves a booked visit the caller is on, only to a time offered for its whole crew within 21 days, with no moving anyway, and the visit keeps who moved it (`movedAt`, `movedBy`, `movedByName`, `movedVia`, `movedFromStarts`, `movedFromEnds`). A crew account's write to a visit's time is refused by every other path (`packages/core/test/pack-role-mine-retime.test.ts`, `apps/runner/test/jobs-move-times.test.ts`). Not built: the phone's Move visit screen and the Schedule showing a move, which wait for the owner's yes to the drawings (`.kim/mockups/trade/move-my-visit/`); telling the others on the visit |
 | The office seeing a visit marked done on the week | Done | The week and the day draw a visit done when its crew marked it, and a late visit nobody marked stays as still to do (tested as a rule in the pack). Watched in the app: the tradie's own sign-in marks the visit on the way, on site and done, and the office's Schedule shows it done on the Day before its time has come (`apps/app/e2e/jobs-crew-day.spec.ts`). The marks are sent by the operations the phone calls, not from a phone |
 | Usual hours for each person (who works which days) | Part | Step 8. Built and tested on the real host: each person's usual hours, a day that differs, a TAFE day that warns (ADR 1389). The Hours screen in Rostering shows the week and takes Change usual hours and Add an exception, and has run in the app. Booking a crew leaves off anyone not working that day and says so afterwards. The Book sheet says on each crew's line, before booking, who does not work that day (`crewDays`). Tradies does not show Hours in its menu yet, and the schedule's rows do not say who is not working |
 | A text to the customer when a visit is booked or moved | Not done | Waits on the blanks a pack declares; not needed to start |
@@ -168,7 +169,7 @@ missing. A screen counts as done only once it has been used in the running app.
 | The spec for the pack | Part | Written: [stage 105](105-stock-and-stocktakes.md). The owner has not read it |
 | Counting on site with poor signal | Part | Built and on `main` (stage 105 step 5, ADR 1388): a count entered with no signal is kept on the phone, shown as "Not sent yet" and sent when signal returns; the stocktake opens with no signal; a count the host refuses stays with its words; finishing waits for signal. A count leaves the phone only when the host took it or turned it down, and what the phone keeps is held apart for each signed-in person. Tested by pressing the screens with the host out of reach. Not run on a real phone: the Tradies phone app that turns it on does not exist yet |
 | A fresh security review of the pack | Done | Three reads by agents that wrote none of it, before it merged. The first two found nothing critical or high. The second found that the Stock screen could save a wrong number when stock changed while someone typed, and that an undo that failed halfway held its place against every new stocktake. The third, of the phone screens and the counts kept with no signal, found three serious faults: a count could be dropped when the host had not judged it, a holder's phone could offer a stocktake the host said was closed, and what one person's phone kept was not held apart from the next person's. All are fixed and tested (stage 105, decisions 10 to 16). Four small gaps are recorded there and left. The checks passed and it merged on 2026-12-23 |
-| Jobs and Stock used together, tried end to end with made-up data (2026-12-23) | Part | Works: the office sets a van's stock and counts it in the app, at desk width (`apps/app/e2e/stocktakes.spec.ts`), and at phone width when that spec is run by hand with `SCREEN_CHECKS=1` (CI runs it at desk width only); a tradie held to the crew role reads their own van and counts it once the office starts a stocktake, and the office finishes it (`apps/runner/test/jobs-stock.test.ts`). Missing: a tradie has no screen to do that on until the phone app exists (the office or a storeperson counts in a phone's browser meanwhile); a part written on a job is words and a number, not picked from the parts list, and does not come off the van, so the van's number is wrong until its next count; nothing says what is low or makes an order (no minimum for a part, no supplier order: both left out of stage 105); opening stock is typed one part at a time, or set by a first stocktake |
+| Jobs and Stock used together, tried end to end with made-up data (2026-12-23) | Part | Works: the office sets a van's stock and counts it in the app, at desk width (`apps/app/e2e/stocktakes.spec.ts`), and at phone width when that spec is run by hand with `SCREEN_CHECKS=1` (CI runs it at desk width only); a tradie held to the crew role reads their own van and counts it once the office starts a stocktake, and the office finishes it (`apps/runner/test/jobs-stock.test.ts`). Missing: a tradie has no screen to do that on until the phone app exists (the office or a storeperson counts in a phone's browser meanwhile); a part picked from the van on the phone screens now comes off the van and goes on the job, with Undo (`useMine`, `putBackMine`, `removeMaterial`, ADR 1810; built and tested as screens and against the real host, not yet in an app a phone can install), while one typed in the office is still words and a number; nothing says what is low or makes an order (no minimum for a part, no supplier order: both left out of stage 105); opening stock is typed one part at a time, or set by a first stocktake |
 
 ### What is not programming
 
@@ -330,12 +331,32 @@ to use them, and copy neither from a gym branch.
 
 What `products/tradies/product.ts` must say, in the private repository:
 
-- Packs: Jobs and Rostering. The theme is `Tradies`.
+- Packs: Jobs, Rostering and Pipelines. The theme is `Tradies`.
 - The Build link and Ask AI are off. Today stays.
 - Jobs settings holds Jobs' settings page and Saved messages; the price list is on that page.
 - With work ordered by other businesses on, the menu shows Work orders and Customer jobs; with it
   off, one list called Jobs. The tab under People is named for the kinds the business has.
 - Team shows Hours (`rostering/hours`), not Roster (`rostering/home` is left out).
+- The boards are set-up records, made with `x.pipelines.moveSave` and `x.pipelines.pipelineSave`:
+  - **Quotes**, a card for each record (`oneCardFor: "record"`). Steps: Quote sent (moved by
+    `quote.sent`; quiet after 3 days), Followed up (5 days), Wants changes. Endings: Accepted (won,
+    `quote.accepted`), Declined (lost, `quote.declined` and `quote.withdrawn`).
+  - **Past customers**, a card for each person. Steps: Job done, whose move counts `invoice.paid`
+    and `jobs.serviceDue`, so a customer with no card starts one when a service comes due; Service
+    due, whose own move counts `jobs.serviceDue`. Ending: Booked again (won, `jobs.serviceBooked`).
+  - The words: a person is a "customer", offers are "marketing", the answers are Yes and No, and
+    the question asks about texts.
+- The reminder is a text at once on Service due, marked as marketing, so only a customer who said
+  yes gets it. A person saves it (setup cannot, ADR 1370), and it names the work with a detail:
+  "Hi {first name}, your next service is due: {type of service}." The detail is the type of work's
+  name as the business wrote it, so it reads best after a colon.
+- Each type of work that comes round again has its months in Due again after (`dueAgainMonths` on
+  the visit type).
+- The booking form on the website is a Forms form whose destination is `jobs.job`, titled as the
+  customer reads it ("Book a plumber"; the title becomes the job's). Questions: name, mobile,
+  email (a customer's record is made from it, ADR 0721), address (filling Address given), what
+  needs doing (filling the description), and the Yes or No question about marketing (`offers`),
+  required, with neither chosen.
 
 Where the menu depends on a business's settings (the last two), the pack's screen decides from the
 settings it reads; a product definition is not stored per business (ADR 1000).
@@ -506,12 +527,33 @@ What follows was written before the order changed and still holds.
   covers each person's first minutes on site, by the business's number. `draftLabour` leaves
   them out at each person's own rate, and the call-out line says "Includes the first half hour
   for each tradie" (ADR 1383, amended).
-- **The CRM is the shared CRM pack**, not on `main` yet. When it is, the Tradies product sets up
-  its boards, words and templates as the gym does; nothing here builds a second one. The owner's
+- **The CRM is the shared CRM pack** (Pipelines). The Tradies product sets up its boards, words
+  and templates as the gym does; nothing here builds a second one. The owner's
   defaults: a card for each quote; service reminders only to people who said yes; no marketing
   question on the page where a customer accepts a quote; no review request yet. The marketing
   question is a Yes and a No button, neither chosen, from the shared part the gym's enquiry form
   uses; never a tick box.
+- **When a service is due** (step 18): the type's months after the job was paid. A job is of a
+  type by its own type of work or by a visit on it, as a job booked on the website has only the
+  visit's. Nothing comes due while the customer has another open job of that type at that place, a
+  later paid one, or a website booking made since that has neither a type nor a visit (it may be this
+  work, and the office has not read it). The first run looks back 31 days, so filling in the
+  months does not text years of customers at once. A visit booked for that type marks the service
+  booked, and so does a later paid job of it. A service put in the Trash comes back as **Not
+  needed**, so the next morning's check does not make it again, and a service marked Not needed
+  sends no reminder and makes no follow-up task. Limits: a visit cancelled after the
+  service was booked does not make it due again; a job with no site counts as at any of the
+  customer's; the due day is counted in UTC; a job notes one service, though it had visits of two
+  types; work held back for more than 31 days by a website booking left unread is not noted. A
+  customer with more services due than the 31 days have weeks has every one noted, the longest due
+  first, however long that takes. A card about a service marked Not needed stays on Service due
+  until staff move it or another service comes due.
+- **One card for a customer, a reminder for each service** (changed 2026-12-24): a second service
+  coming due while the card is already on Service due starts that step again for the new service,
+  and its reminder goes. What was still lined up for the first stops, so a customer has one service
+  noted a week: of two that come due together the second is noted seven days later. A reminder
+  still held then (quiet hours, the weekly limit) gives way to the next. Booking one service leaves
+  the card alone when it is there for the other.
 - **For the owner to see as a mock-up:** one bar across the days of a job booked for whole days,
   on the week by crew. Nothing draws it yet; the week says "All day · day 2 of 5" on each day.
 - **A platform change sits on this branch and belongs on `main`:** a screen names the other
@@ -539,8 +581,6 @@ What follows was written before the order changed and still holds.
   the mark; an urgent job is first in its group there. The product's menu chooses the lists: with
   work ordered by other businesses on, Work orders (`only="ordered"`) and Customer jobs; with it
   off, one list.
-- **A fault to fix in the shared row:** a work order row with no name and no line under its title
-  draws a lone dot there.
 - **Running the real-host tests here:** `node scripts/bundle.mjs` in `apps/runner`, then
   `pnpm exec vitest run --config vitest.node.config.ts test/jobs.test.ts`.
 - **After merging `main`:** keep this branch's `apps/docs/public/screens/screens.json`, then run
@@ -564,7 +604,7 @@ Written for each step when it is started, in its Status bullet's words and its t
 
 - **Step 4** — not built — needs: stage 98 step 6, blanks a pack declares — Texting inside the Tradies screens
 
-- **Step 5** — in progress — branch `cloud/j3-job-quotes` — Quotes for a job. Built (Jobs' side, piece J3): `addPriceListLine` (a type of work from the price list as an estimate line), `quoteFor` (a read: the job's estimate lines, bill-to, site and the business's usual deposit as the input of core's `quote.create`, and whether the job's quote still carries its lines), `jobQuote` (the job's quote as it stands, what a deposit comes to and a warning over the state's limit) and `followQuote` (an accepted quote sets the job's Accepted fact, approves its lines and moves it to the Accepted stage); the deposit sums in `packs/jobs/pricing.ts`. Jobs writes no quote: its account may not, so the office calls `quote.create` with what `quoteFor` supplies. No quote record and no migration. ADR 1386. Tests: `packs/jobs/test/quotes.test.ts`, `apps/runner/test/jobs-quotes.test.ts`. Not built: the host calling Jobs when the customer accepts (stage 39 step 9's batch, with step 6), one call that writes the quote (a core `quote.fromRecord`), sending (stage 35 step 7), staged payments, any screen
+- **Step 5** — in progress — branch `cloud/j3-job-quotes` — Quotes for a job. Built (Jobs' side, piece J3): `addPriceListLine` (a type of work from the price list as an estimate line), `quoteFor` (a read: the job's estimate lines, bill-to, site and the business's usual deposit as the input of core's `quote.create`, and whether the job's quote still carries its lines), `jobQuote` (the job's quote as it stands, what a deposit comes to and a warning over the state's limit); a customer accepting the quote accepts the job, set by the host in the acceptance's own batch with the quoted lines approved (`quoted`, ADR 1850), and the job moves to its Accepted stage (`packs/jobs/automations.ts`); the deposit sums in `packs/jobs/pricing.ts`. Jobs writes no quote: its account may not, so the office calls `quote.create` with what `quoteFor` supplies. No quote record and no migration. ADR 1386. Tests: `packs/jobs/test/quotes.test.ts`, `apps/runner/test/jobs-quotes.test.ts`. Not built: one call that writes the quote (a core `quote.fromRecord`), sending (stage 35 step 7), staged payments, any screen
 
 - **Step 6** — not built — needs: step 5, stage 39 step 6, stage 35 step 8 — The customer's link
 
@@ -590,4 +630,4 @@ Written for each step when it is started, in its Status bullet's words and its t
 
 - **Step 17** — not built — needs: step 1, step 8, one-screen setup on main — Setting a business up
 
-- **Step 18** — not built — needs: step 5, step 14, Pipelines for any product, the boards agreed — The CRM
+- **Step 18** — built — PRs #1107, #1108, #1110, #1113, #1116, #1117 — The CRM. Built: a card for each quote and the general board, sheet and set-up (stage 103 steps 13 and 14); a customer's yes accepting the job (step 5); and the job's own page (`packs/jobs/blocks/jobs-job`): **Quote** (the lines, the total and its dates, Send quote, then Book a visit once it is accepted) and **Pipelines** (where the quote's card stands, who looks after it, Open card), both above the job's details (`record.order`, ADR 1000 as noted 2026-12-24). The Pipelines section is listed only where that pack is installed. A screen's write now reads the other open screens again, so the card shows as the quote goes. `apps/app/e2e/jobs-quote.spec.ts` walks it from the job to the customer's yes. Service reminders: each morning Jobs notes the work that is due again (`jobs.service`, a type of work's Due again after), which moves or starts the customer's card on a board and sends the step's text, naming the work, to those who said yes; Follow-ups says why the others got none (ADRs 1370 and 1471 as amended 2026-12-24, migration 2050, `apps/runner/test/jobs-service-reminders.test.ts`). A customer has one card there, so with two services due at once, booking either ends it and the other sends no more. The booking form: a form on the website makes a job (`jobs.job` as a Forms destination), named after the form, with its site made from the address typed (`bookingSite`), and the job's **Customer** section shows their answer to marketing with where, when and the words they read (the Pipelines pack's `pipelines-offers`, which the card's sheet draws too; ADR 1860, `apps/runner/test/jobs-website-booking.test.ts`)

@@ -112,6 +112,7 @@ function objectSignals(manifest: ExtensionManifest, local: string): { signals?: 
       ...(signal.counted ? { counted: true } : {}),
       ...(signal.leaves ? { leaves: [...signal.leaves] } : {}),
       ...(signal.day ? { day: signal.day } : {}),
+      ...(signal.says ? { says: signal.says } : {}),
     }));
   return signals.length ? { signals } : {};
 }
@@ -220,6 +221,7 @@ export function planFromState(
       ...(object.staffed ? { staffed: object.staffed } : {}),
       ...(object.workedOn ? { workedOn: object.workedOn } : {}),
       ...(object.billable ? { billable: object.billable } : {}),
+      ...(object.quoted ? { quoted: object.quoted } : {}),
       ...(object.occupies ? { occupies: object.occupies } : {}),
       ...(object.located ? { located: object.located } : {}),
       ...(object.agree?.length ? { agree: object.agree } : {}),

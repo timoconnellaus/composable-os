@@ -13,6 +13,9 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | Screen | Label | Block | Suggested place | Opens | On a record |
 | --- | --- | --- | --- | --- | --- |
 | `schedule` | Schedule | [jobs-schedule](/reference/blocks/jobs-schedule/) (`Schedule`) | `jobs`, 3 | [bookVisit](/packs/jobs/tools/#bookvisit), [moveVisit](/packs/jobs/tools/#movevisit) |   |
+| `customer` | Customer | [jobs-job](/reference/blocks/jobs-job/) (`JobCustomer`) |   | [jobSummary](/packs/jobs/tools/#jobsummary) | `jobs.job`, tab `overview` |
+| `quote` | Quote | [jobs-job](/reference/blocks/jobs-job/) (`JobQuoteSection`) |   | [jobQuote](/packs/jobs/tools/#jobquote) | `jobs.job`, tab `overview` |
+| `pipelines` | Pipelines | [jobs-job](/reference/blocks/jobs-job/) (`JobPipelines`) |   | [jobQuote](/packs/jobs/tools/#jobquote) | `jobs.job`, tab `overview` |
 | `workOrders` | Work orders | [jobs-work-orders](/reference/blocks/jobs-work-orders/) (`WorkOrders`) | `jobs`, 5 | [jobSummary](/packs/jobs/tools/#jobsummary) |   |
 | `texts` | Texts | [jobs-texts](/reference/blocks/jobs-texts/) (`JobsTexts`) | `jobs`, 6 | [jobSummary](/packs/jobs/tools/#jobsummary) |   |
 | `savedMessages` | Saved messages | [jobs-texts](/reference/blocks/jobs-texts/) (`JobsSavedMessages`) | `jobs`, 90 | [jobSummary](/packs/jobs/tools/#jobsummary) |   |
@@ -20,6 +23,12 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 ## Blocks
 
 Each drawn with dummy data.
+
+### jobs-job
+
+Web. A job's quote, on the job's own page (stage 104 step 18): its lines with what each comes to, the total and its dates; sending it; and booking the first visit once its customer has accepted. [The block](/reference/blocks/jobs-job/).
+
+<img class="cos-screen" src="/screens/jobs-job.png" alt="jobs-job, drawn with dummy data" width="640" height="537" loading="lazy" decoding="async" />
 
 ### jobs-native-crew-app
 
@@ -35,7 +44,7 @@ Native. My day in the crew's app (agreed mock-up: .kim/mockups/trade/crew-app-fi
 
 ### jobs-native-parts
 
-Native. The parts of the crew's app: the drive to the next visit with its arrival time (this file), the day's run, the next visit, and the app's frame and tabs. [The block](/reference/blocks/jobs-native-parts/).
+Native. The parts of the crew's app: the drive to the next visit with its arrival time, the day's run, the next visit, and the app's frame and tabs. [The block](/reference/blocks/jobs-native-parts/).
 
 <img class="cos-screen cos-screen-native" src="/screens/jobs-native-parts.png" alt="jobs-native-parts, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
@@ -61,4 +70,4 @@ Web. The office's texts with customers and tenants (stage 98 step 5, ADR 1320): 
 
 Web. The work orders list (stage 96 step 2): the open jobs by stage, from the host's answer (record.list on jobs and their stages, through the Jobs pack's hooks). [The block](/reference/blocks/jobs-work-orders/).
 
-<img class="cos-screen" src="/screens/jobs-work-orders.png" alt="jobs-work-orders, drawn with dummy data" width="1024" height="495" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/jobs-work-orders.png" alt="jobs-work-orders, drawn with dummy data" width="1024" height="447" loading="lazy" decoding="async" />

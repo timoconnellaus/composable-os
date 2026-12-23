@@ -1,10 +1,10 @@
 ---
 title: "bookings-native-check-in"
-description: "The member's code to check in at the door, in the gym's app: a QR code that changes every 30 seconds, their next class today, and the PIN they can type at the tablet instead."
+description: "The member's code to check in at the door (stage 96 step 9), opened from Account in the gym's app: the code to scan, its digits to type instead, and the way to the check-in PIN."
 editUrl: false
 ---
 
-The member's code to check in at the door, in the gym's app: a QR code that changes every 30 seconds, their next class today, and the PIN they can type at the tablet instead.
+The member's code to check in at the door (stage 96 step 9), opened from Account in the gym's app: the code to scan, its digits to type instead, and the way to the check-in PIN. Written by hand (ADR 1770). The code is the host's (`me.code`): it changes every 30 seconds, so it is asked for again when the host says (`refreshAt`), and the seconds until then are counted down here. The QR is drawn by the app (`Qr`, as the ticket's is). The line under the title is the member's next class today, from their bookings. With no signal the view says so (the code needs the host). Whether a PIN is set is not the host's to say yet (the Status), so the PIN row shows no state.
 
 <img class="cos-screen cos-screen-native" src="/screens/bookings-native-check-in.png" alt="bookings-native-check-in, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 

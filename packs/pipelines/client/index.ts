@@ -5,7 +5,7 @@
 // It holds no rules. Which step a card may move to, whether a text may go and what a follow-up
 // waits for are the host's; this reads, sends what a person pressed and words what came back.
 import type { ClientHolding, PackClient, UseMutation, UseQuery } from "@composable-os/client";
-import { packHooks } from "@composable-os/client";
+import { formatDay, formatMinor, packHooks } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import { FOLLOW_UP_AFTER } from "../starters.ts";
 import type {
@@ -14,6 +14,7 @@ import type {
   card,
   cardAdd,
   cardMove,
+  cardsAbout,
   cardUpdate,
   contactLog,
   moveRemove,
@@ -73,6 +74,8 @@ export interface FollowUp {
   held: boolean;
   reason: string | null;
   why: string | null;
+  /** One stopped by their no to offers: where that no came from, in words. */
+  from: string | null;
   settledAt: string | null;
 }
 
@@ -91,6 +94,8 @@ export interface Signal {
   description: string | null;
   /** The pack's name. */
   pack: string;
+  /** What a message about its record may hold, written `{like this}`, and its heading. */
+  blanks: { key: string; group: string }[];
 }
 
 /** A person's answer to offers by text, as the register holds it. */
@@ -157,6 +162,31 @@ interface CampaignInput {
   leaveOut?: string[];
 }
 
+/** What a record is called and where it stands. */
+export interface RecordFacts {
+  object: string;
+  id: string;
+  /** What the object is called: "Job", "Quote". */
+  label: string;
+  title: string | null;
+  state: { value: string; label: string } | null;
+}
+
+/** The few facts a card says about the record that put it there (`record.brief`). */
+export interface RecordBrief extends RecordFacts {
+  /** A quote's or an invoice's total with tax, in the currency's smallest unit. */
+  total: number | null;
+  currency: string | null;
+  /** The tax in that total by name ("GST"); null for none. */
+  tax: string | null;
+  sentAt: string | null;
+  acceptedAt: string | null;
+  validUntil: string | null;
+  dueOn: string | null;
+  /** What it is for: the job a quote prices. */
+  about: RecordFacts | null;
+}
+
 export interface StaffUser {
   id: string;
   name?: string | null;
@@ -167,6 +197,7 @@ export type PipelinesOperations = {
   "x.pipelines.pipelines": Tool<typeof pipelines, "query">;
   "x.pipelines.board": Tool<typeof board, "query">;
   "x.pipelines.card": Tool<typeof card, "query">;
+  "x.pipelines.cardsAbout": Tool<typeof cardsAbout, "query">;
   "x.pipelines.sources": Tool<typeof sources, "query">;
   "x.pipelines.cardAdd": Tool<typeof cardAdd, "mutation">;
   "x.pipelines.cardMove": Tool<typeof cardMove, "mutation">;
@@ -205,6 +236,11 @@ export type PipelinesOperations = {
     kind: "query";
     input: { fields?: string[]; limit?: number };
     output: { items: StaffUser[]; nextCursor: string | null };
+  };
+  "record.brief": {
+    kind: "query";
+    input: { records: { object: string; id: string }[] };
+    output: { items: RecordBrief[] };
   };
   "contact.offers": {
     kind: "query";
@@ -267,6 +303,8 @@ export type Board = PipelinesOperations["x.pipelines.board"]["output"];
 export type BoardCard = Board["cards"][number];
 export type BoardStep = NonNullable<Board["pipeline"]>["steps"][number];
 export type CardDetail = PipelinesOperations["x.pipelines.card"]["output"];
+/** Where a record stands on a pipeline that has a card for each one. */
+export type RecordCard = PipelinesOperations["x.pipelines.cardsAbout"]["output"]["items"][number];
 export type CardHistory = CardDetail["history"][number];
 export type PipelineSummary =
   PipelinesOperations["x.pipelines.pipelines"]["output"]["items"][number];
@@ -292,8 +330,55 @@ export function sinceWords(since: string | null, now: string): string {
   return days <= 0 ? "Today" : daysWords(days);
 }
 
+/** Where a card is and since when: "Quote sent · since today", "Quote sent · for 2 days". */
+export function standsWords(step: string | null, since: string | null, now: string): string {
+  const words = sinceWords(since, now);
+  return [step, words && (words === "Today" ? "since today" : `for ${words}`)]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 export const waitWords = (after: number) =>
   FOLLOW_UP_AFTER.find((w) => w.minutes === after)?.label ?? `After ${after} minutes`;
+
+/** "$2,480.00" for a quote or an invoice; nothing for a record without an amount. */
+export const briefTotal = (brief: RecordBrief | undefined) =>
+  brief && brief.total !== null && brief.currency ? formatMinor(brief.total, brief.currency) : "";
+
+/** Where a quote or an invoice has got to, when its dates no longer say it. */
+const SETTLED = new Set(["declined", "withdrawn", "expired", "paid", "credited", "void"]);
+
+/** "Quote $890.00 including GST · sent Wed 9 Dec · valid until Wed 23 Dec". */
+export function briefWords(brief: RecordBrief): string {
+  const day = (at: string) => formatDay(at, { weekday: "short", year: false });
+  const settled =
+    brief.state && SETTLED.has(brief.state.value) ? brief.state.label.toLowerCase() : null;
+  const waiting = !brief.acceptedAt && !settled;
+  return [
+    `${brief.label} ${briefTotal(brief)}${brief.tax ? ` including ${brief.tax}` : ""}`,
+    brief.acceptedAt
+      ? `accepted ${day(brief.acceptedAt)}`
+      : brief.sentAt
+        ? `sent ${day(brief.sentAt)}`
+        : null,
+    settled,
+    waiting && brief.validUntil ? `valid until ${day(brief.validUntil)}` : null,
+    waiting && brief.dueOn ? `due ${day(brief.dueOn)}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Why a follow-up did not go, with a refusal of offers said in the business's own words. */
+export const whyWords = (item: Pick<FollowUp, "reason" | "why" | "from">, words: PipelinesWords) =>
+  item.reason === "said_no"
+    ? [`Said no to ${words.offers}`, item.from].filter(Boolean).join(" · ")
+    : item.reason === "no_consent"
+      ? `Not asked about ${words.offers}`
+      : (item.why ?? "");
+
+/** A word that starts a line: "Marketing" from "marketing". */
+export const capital = (words: string) => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
 
 /** What moves a card when nothing else is named. */
 export const BY_HAND = "when someone moves it";
@@ -358,6 +443,7 @@ export const PIPELINES_HOOKS_CALL = {
   usePipelines: ["x.pipelines.pipelines"],
   useBoard: ["x.pipelines.board"],
   useCard: ["x.pipelines.card"],
+  useCardsAbout: ["x.pipelines.cardsAbout"],
   useSources: ["x.pipelines.sources"],
   useStaff: ["user.list"],
   useAddCard: ["x.pipelines.cardAdd"],
@@ -377,6 +463,7 @@ export const PIPELINES_HOOKS_CALL = {
   useCampaigns: ["campaign.list"],
   useCampaign: ["campaign.get"],
   useSignals: ["journey.signals"],
+  useRecordBriefs: ["record.brief"],
   useOffers: ["contact.offers"],
   useRecordOffers: ["person.contact.record"],
   useFollowUps: ["followUp.list"],
@@ -395,10 +482,17 @@ type React = { useQuery: UseQuery; useMutation: UseMutation };
 function allPipelinesHooks({ useQuery, useMutation }: React, api: PipelinesClient) {
   return {
     usePipelines: () => useQuery(api.query("x.pipelines.pipelines", {})),
+    /** A pipeline's board by the pipeline's id, or by the id of a card on it. */
     useBoard: (pipelineId?: string) =>
       useQuery(api.query("x.pipelines.board", pipelineId ? { pipelineId } : {})),
     useCard: (cardId: string | null) =>
       useQuery({ ...api.query("x.pipelines.card", { cardId: cardId ?? "" }), enabled: !!cardId }),
+    /** The cards of records: a job's quotes. */
+    useCardsAbout: (records: { object: string; id: string }[]) =>
+      useQuery({
+        ...api.query("x.pipelines.cardsAbout", { records }),
+        enabled: records.length > 0,
+      }),
     useSources: () => useQuery(api.query("x.pipelines.sources", {})),
     useStaff: () => useQuery(api.query("user.list", { fields: ["id", "name"], limit: 200 })),
     useAddCard: () => useMutation(api.mutation("x.pipelines.cardAdd")),
@@ -424,6 +518,11 @@ function allPipelinesHooks({ useQuery, useMutation }: React, api: PipelinesClien
     useCampaign: (id: string | null) =>
       useQuery({ ...api.query("campaign.get", { id: id ?? "" }), enabled: !!id }),
     useSignals: () => useQuery(api.query("journey.signals", {})),
+    useRecordBriefs: (records: { object: string; id: string }[]) =>
+      useQuery({
+        ...api.query("record.brief", { records }),
+        enabled: records.length > 0,
+      }),
     useOffers: (personId: string | null) =>
       useQuery({
         ...api.query("contact.offers", { personIds: personId ? [personId] : [], stops: true }),
@@ -438,7 +537,12 @@ function allPipelinesHooks({ useQuery, useMutation }: React, api: PipelinesClien
     useStopFollowUps: () => useMutation(api.mutation("followUp.stopGroup")),
     useSendFollowUp: () => useMutation(api.mutation("followUp.send")),
     useFollowUpPlan: (key: string | null) =>
-      useQuery({ ...api.query("followUp.plan.get", { key: key ?? "" }), enabled: !!key }),
+      // Not kept once closed: a plan changed since is never shown, or saved over, as it was.
+      useQuery({
+        ...api.query("followUp.plan.get", { key: key ?? "" }),
+        enabled: !!key,
+        gcTime: 0,
+      }),
     useSaveFollowUpPlan: () => useMutation(api.mutation("followUp.plan.save")),
     useFollowUpPreview: (words: string, personId?: string) =>
       useQuery({

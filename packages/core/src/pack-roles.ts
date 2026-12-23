@@ -82,6 +82,8 @@ export interface HeldPackRole {
   readonly read: readonly string[];
   /** A part lets the holder find anyone by name and read their basics (stage 79). */
   readonly people?: "basics";
+  /** A part lets the holder upload a file for its tools to attach to a record (ADR 0834). */
+  readonly uploads?: true;
   /** Objects whose records the role makes or changes itself, every part's (ADR 1001). */
   readonly writes?: Readonly<Record<string, import("./pack-role-writes.ts").WriteReach>>;
   // Its limits, every part's together (each names its own pack's objects). A call of one part's
@@ -148,6 +150,14 @@ export const PACK_ROLE_WRITES: readonly string[] = [
   // One published version's values (the builder's changes since, stage 96): read as its list is.
   "record.version",
 ];
+
+/**
+ * The file operations a pack role reaches when a part of it declares `uploads` (ADR 0834, amended
+ * 2026-12-23): a waiting upload of its own (never onto a note), which only a tool of its pack that
+ * it may call attaches to a record. Nothing else of files: no serve, no delete, no read of bytes
+ * for an agent, nothing of the storage cap. What it uploaded it cannot read back.
+ */
+export const PACK_ROLE_UPLOADS: readonly string[] = ["file.checkUpload", "file.upload"];
 
 /** The reads a pack role's `read` opens, on the objects it lists. Nothing else reads for it. */
 export const PACK_ROLE_READS: readonly string[] = ["record.get", "record.list"];
@@ -274,6 +284,17 @@ function mineOf(
               }
             : {}),
           ...(spec.within ? { within: Object.freeze({ ...spec.within }) } : {}),
+          // The tools that may move a reached record's time (ADR 1840).
+          ...(spec.retime
+            ? {
+                retime: Object.freeze({
+                  tools: Object.freeze([...spec.retime.tools]),
+                  by: spec.retime.by,
+                  at: spec.retime.at,
+                  aheadDays: spec.retime.aheadDays,
+                }),
+              }
+            : {}),
           ...(spec.contacts
             ? {
                 contacts: Object.freeze({
@@ -380,6 +401,7 @@ function held(name: string, declared: readonly Declared[]): HeldPackRole {
     permissions: union((r) => r.permissions),
     read: union((r) => r.read),
     ...(declared.some((d) => d.role.people === "basics") ? { people: "basics" as const } : {}),
+    ...(declared.some((d) => d.role.uploads === true) ? { uploads: true as const } : {}),
     // Each part's writes name its own pack's objects, so they never overlap (ADR 1001).
     ...(declared.some((d) => d.role.writes)
       ? {
@@ -698,6 +720,7 @@ export function packRoleReaches(role: HeldPackRole, op: AnyOperation): boolean {
   if (PACK_ROLE_CORE_READS.includes(op.name)) return true;
   if (PACK_ROLE_TODAY.includes(op.name)) return true;
   if (PACK_ROLE_PEOPLE.includes(op.name)) return role.people === "basics";
+  if (PACK_ROLE_UPLOADS.includes(op.name)) return role.uploads === true;
   if (PACK_ROLE_TEXTS.includes(op.name)) return readsItsPeoplesTexts(role);
   if (op.name === PACK_ROLE_CONTACTS) return Object.values(role.mine ?? {}).some((r) => r.contacts);
   if (op.name === PACK_ROLE_FIT) return Object.keys(role.mine ?? {}).length > 0;
@@ -909,6 +932,10 @@ export function packRoleAllows(role: HeldPackRole, op: AnyOperation, input: unkn
   if (PACK_ROLE_TODAY.includes(op.name)) return true;
   // Anyone's basics, for a role a part of which declares it (stage 79).
   if (PACK_ROLE_PEOPLE.includes(op.name)) return role.people === "basics";
+  // A waiting upload of its own, never one onto a note (ADR 0834): a note is not the role's.
+  if (PACK_ROLE_UPLOADS.includes(op.name)) {
+    return role.uploads === true && (input as { note?: unknown } | null)?.note === undefined;
+  }
   // The texts of the People its holder looks after (stage 98): the operation holds the limit.
   if (PACK_ROLE_TEXTS.includes(op.name)) return readsItsPeoplesTexts(role);
   // The People a reached record names (record.contacts): only of an object whose reach declares

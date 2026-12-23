@@ -88,6 +88,10 @@ function Picker({
         placeholder={placeholder}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
+        // Enter in a search is not the form's Enter: a picker inside a form must not save it.
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.preventDefault();
+        }}
       />
       {words ? (
         matches.length ? (

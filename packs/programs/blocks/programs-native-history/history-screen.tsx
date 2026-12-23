@@ -19,7 +19,9 @@ import {
   type SessionDetail,
   sessionSets,
 } from "@composable-os/pack-programs/client";
+import { t } from "@composable-os/pack-programs/messages";
 import { useState } from "react";
+import { BackHeader } from "../native-base/back-header.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { CorrectSetView, type CorrectSetViewProps } from "./correct-set-view.tsx";
@@ -139,7 +141,8 @@ export function HistoryScreen({
     );
   if (!page.data)
     return (
-      <Screen title="History">
+      <Screen>
+        <BackHeader back={t("gym.training.training")} onBack={onBack} title="History" />
         {page.isPending ? (
           <Text tone="muted" accessibilityRole="progressbar">
             Loading…
@@ -169,7 +172,8 @@ function PastSessionScreen({
   const [correcting, setCorrecting] = useState<LoggedSet | null>(null);
   if (!detail.data)
     return (
-      <Screen title="Session">
+      <Screen>
+        <BackHeader back="History" onBack={onBack} title="Session" />
         <Text tone={detail.isPending ? "muted" : "danger"}>
           {detail.isPending ? "Loading…" : "We could not load this session."}
         </Text>

@@ -5,7 +5,15 @@
 // product is the fixture (stage 92 Part D); its whole menu, and a coach's, is proven at the host
 // (packages/core/test/places.test.ts).
 import { expect, type Page, test } from "@playwright/test";
-import { isPhone, open, openPlace, placeTabs, pressUntil, sliceLink } from "./helpers.ts";
+import {
+  isPhone,
+  open,
+  openPlace,
+  openSlice,
+  placeTabs,
+  pressUntil,
+  sliceLink,
+} from "./helpers.ts";
 
 interface Places {
   preset: string | null;
@@ -90,13 +98,7 @@ test("an admin's menu is the product's slices across the top and the open slice'
   // the places across.
   const bookings = mine.slices.find((s) => s.key === "bookings");
   if (!bookings) throw new Error("no Bookings slice");
-  // At a laptop's width a slice that does not fit is under More (Jobs, when a spec before this one
-  // installed it, takes Bookings' room).
-  if ((await sliceLink(page, "bookings").count()) === 0) {
-    await page.getByTestId("slice-links-more").click();
-  }
-  await sliceLink(page, "bookings").click();
-  await expect(sliceLink(page, "bookings")).toHaveAttribute("aria-current", "page");
+  await openSlice(page, "bookings");
   if (isPhone(page)) await page.getByRole("button", { name: "Toggle navigation" }).click();
   await expect(entries("places-nav")).toHaveText(bookings.places.map(label));
   await expect(entries("places-nav").first()).toHaveAttribute("aria-current", "page");

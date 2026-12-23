@@ -2,7 +2,7 @@
 // whole crew can make, and a move says what it goes against. The host's own answer
 // (`staffing.fit`: who is working, and what else they have on) is given by the test.
 import { createTestHost } from "@composable-os/sdk/testing";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import extension from "../index.ts";
 
 const JOB = "jobs.job";
@@ -11,7 +11,16 @@ const VISIT = "jobs.visit";
 const PLACE = "jobs.assignment";
 
 const DAY = "2031-06-03";
+const NEXT_DAY = "2031-06-04";
 const at = (time: string, date = DAY) => `${date}T${time}:00.000Z`;
+/** A tradie's own move looks only a few weeks ahead: these tests set the day it is. */
+const twoDaysBefore = () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2031-06-01T08:00:00.000Z"));
+};
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 interface FitInput {
   from: string;
@@ -21,7 +30,14 @@ interface FitInput {
 
 /** Sam and Dale on a 90 minute visit; Sam has another visit, 9:00 to 10:00, at another site. */
 function hostWith(
-  options: { rosters?: boolean; away?: string; fit?: boolean; sameSite?: boolean } = {},
+  options: {
+    rosters?: boolean;
+    away?: string;
+    fit?: boolean;
+    sameSite?: boolean;
+    /** A four hour travel gap, hours to 9 pm, and Sam on a visit just after midnight the next day. */
+    longGap?: boolean;
+  } = {},
 ) {
   const asked: FitInput[] = [];
   const host = createTestHost(extension, {
@@ -33,6 +49,7 @@ function hostWith(
       [JOB]: [
         { id: "job_1", title: "Switchboard", site: "site_1" },
         { id: "job_2", title: "Lights", site: options.sameSite ? "site_1" : "site_2" },
+        { id: "job_3", title: "Night call", site: "site_2" },
       ],
       [VISIT]: [
         {
@@ -51,15 +68,32 @@ function hostWith(
           zone: "UTC",
           state: "booked",
         },
+        ...(options.longGap
+          ? [
+              {
+                id: "vis_3",
+                job: "job_3",
+                starts: at("00:15", NEXT_DAY),
+                ends: at("01:00", NEXT_DAY),
+                zone: "UTC",
+                state: "booked",
+              },
+            ]
+          : []),
       ],
       [PLACE]: [
         { id: "pl_1", visit: "vis_1", staff: "usr_sam", state: "booked" },
         { id: "pl_2", visit: "vis_1", staff: "usr_dale", state: "booked" },
         { id: "pl_3", visit: "vis_2", staff: "usr_sam", state: "booked" },
+        ...(options.longGap
+          ? [{ id: "pl_4", visit: "vis_3", staff: "usr_sam", state: "booked" }]
+          : []),
       ],
     },
     operations: {
-      "extensionSettings.list": () => ({ items: [{ extension: "jobs", values: {} }] }),
+      "extensionSettings.list": () => ({
+        items: [{ extension: "jobs", values: options.longGap ? { travelGapMinutes: 240 } : {} }],
+      }),
       "staffing.fit": (input) => {
         if (options.fit === false) {
           throw Object.assign(new Error("Only someone who rosters asks"), { code: "forbidden" });
@@ -72,21 +106,36 @@ function hostWith(
             { account: "usr_sam", name: "Sam Example", usualHours: true },
             { account: "usr_dale", name: "Dale Example", usualHours: true },
           ],
-          shifts: within(at("09:00"), at("10:00"))
-            ? [
-                {
-                  account: "usr_sam",
-                  object: PLACE,
-                  id: "pl_3",
-                  starts: at("09:00"),
-                  ends: at("10:00"),
-                },
-              ]
-            : [],
+          shifts: [
+            ...(within(at("09:00"), at("10:00"))
+              ? [
+                  {
+                    account: "usr_sam",
+                    object: PLACE,
+                    id: "pl_3",
+                    starts: at("09:00"),
+                    ends: at("10:00"),
+                  },
+                ]
+              : []),
+            ...(options.longGap && within(at("00:15", NEXT_DAY), at("01:00", NEXT_DAY))
+              ? [
+                  {
+                    account: "usr_sam",
+                    object: PLACE,
+                    id: "pl_4",
+                    starts: at("00:15", NEXT_DAY),
+                    ends: at("01:00", NEXT_DAY),
+                  },
+                ]
+              : []),
+          ],
           truncated: false,
           candidates: fit.candidates.map((c) => {
             const day = c.starts.slice(0, 10);
-            const hours = c.starts.slice(11, 16) >= "07:00" && c.ends.slice(11, 16) <= "17:00";
+            const hours =
+              c.starts.slice(11, 16) >= "07:00" &&
+              c.ends.slice(11, 16) <= (options.longGap ? "21:00" : "17:00");
             const away = day === options.away;
             const working = hours && c.ends.slice(0, 10) === day && !away;
             return {
@@ -137,6 +186,28 @@ describe("the times a visit can move to", () => {
     expect(offered.at(-1)).toBe("15:30");
     expect(answer.next).toBeNull();
     expect(answer.notWorking).toBeUndefined();
+  });
+
+  it("moveTimes offers no late time inside the travel gap of a visit early the next day", async () => {
+    twoDaysBefore();
+    const { host } = hostWith({ longGap: true });
+    const answer = await host.runTool<Times>("moveTimes", { visitId: "vis_1", date: DAY });
+    expect(answer.travelGapMinutes).toBe(240);
+    const offered = starts(answer);
+    // 18:30 ends at 20:00, four hours and a quarter before the next day's visit; 19:00 is inside.
+    expect(offered.at(-1)).toBe("18:30");
+    expect(offered).not.toContain("19:30");
+    // What is told of the day is the day's own.
+    expect(answer.others.map((o) => o.starts)).toEqual([at("09:00")]);
+    // The move agrees with what was offered, either side of the line.
+    const SAM = { kind: "staff" as const, userId: "usr_sam", name: "Sam Example" };
+    const mine = (time: string) =>
+      host.runTool("moveMyVisit", { visitId: "vis_1", starts: at(time) }, { caller: SAM });
+    await expect(mine("19:00")).rejects.toMatchObject({
+      code: "conflict",
+      details: { rule: "move_not_offered" },
+    });
+    expect(await mine("18:30")).toMatchObject({ starts: at("18:30") });
   });
 
   it("moveTimes keeps no travel gap between two visits at one site", async () => {
@@ -195,5 +266,108 @@ describe("the times a visit can move to", () => {
     });
     expect(moved.starts).toBe(at("07:30"));
     expect(moved.warnings).toEqual([]);
+  });
+  it("a moved visit keeps who moved it, when, and from when", async () => {
+    const { host } = hostWith({ rosters: true });
+    const office = { kind: "staff" as const, userId: "usr_office", name: "Mira Example" };
+    await host.runTool("moveVisit", { visitId: "vis_1", starts: at("11:00") }, { caller: office });
+    expect(host.records.get(VISIT)?.get("vis_1")).toMatchObject({
+      starts: at("11:00"),
+      movedVia: "office",
+      movedBy: "usr_office",
+      movedByName: "Mira Example",
+      movedFromStarts: at("13:00"),
+      movedFromEnds: at("14:30"),
+    });
+    // A move that is refused leaves what the last one wrote.
+    await expect(
+      host.runTool(
+        "moveVisit",
+        { visitId: "vis_1", starts: at("18:00"), onlyIfClear: true },
+        { caller: office },
+      ),
+    ).rejects.toMatchObject({ code: "conflict" });
+    expect(host.records.get(VISIT)?.get("vis_1")).toMatchObject({ movedFromStarts: at("13:00") });
+    // Sent again with the same time, or only a new arrival window: it did not move again.
+    await host.runTool(
+      "moveVisit",
+      { visitId: "vis_1", starts: at("11:00"), arrivalWindow: "11 to 1" },
+      { caller: office },
+    );
+    expect(host.records.get(VISIT)?.get("vis_1")).toMatchObject({ movedFromStarts: at("13:00") });
+    // Put back where it came from (the Schedule's Undo): as if it never moved.
+    await host.runTool("moveVisit", { visitId: "vis_1", starts: at("13:00") }, { caller: office });
+    expect(host.records.get(VISIT)?.get("vis_1")).toMatchObject({
+      starts: at("13:00"),
+      movedAt: null,
+      movedBy: null,
+      movedFromStarts: null,
+    });
+  });
+  it("moveMyVisit moves a tradie's own booked visit only to an offered time, recorded as theirs", async () => {
+    twoDaysBefore();
+    const { host } = hostWith({ rosters: true });
+    const SAM = { kind: "staff" as const, userId: "usr_sam", name: "Sam Example" };
+    const mine = (startsAt: string) =>
+      host.runTool<{ starts: string; ends: string }>(
+        "moveMyVisit",
+        { visitId: "vis_1", starts: startsAt },
+        { caller: SAM },
+      );
+    const notOffered = { code: "conflict", details: { rule: "move_not_offered" } };
+    // The travel gap, outside hours, off the quarter hour, the small hours, gone by, where it is.
+    for (const time of ["07:30", "18:00", "11:10", "03:00"]) {
+      await expect(mine(at(time)), time).rejects.toMatchObject(notOffered);
+    }
+    await expect(mine("2020-01-01T09:00:00.000Z")).rejects.toMatchObject(notOffered);
+    await expect(mine(at("13:00"))).rejects.toMatchObject(notOffered);
+    expect(await mine(at("11:00"))).toEqual({
+      visitId: "vis_1",
+      starts: at("11:00"),
+      ends: at("12:30"),
+    });
+    expect(host.records.get(VISIT)?.get("vis_1")).toMatchObject({
+      movedVia: "phone",
+      movedBy: "usr_sam",
+      movedByName: "Sam Example",
+      movedFromStarts: at("13:00"),
+      movedFromEnds: at("14:30"),
+    });
+    // Back where it was: a tradie's move is recorded all the same.
+    await mine(at("13:00"));
+    expect(host.records.get(VISIT)?.get("vis_1")).toMatchObject({
+      movedBy: "usr_sam",
+      movedFromStarts: at("11:00"),
+    });
+    // A visit whose time has come stays where it is, marked or not.
+    vi.setSystemTime(new Date(at("13:30")));
+    await expect(mine(at("16:00"))).rejects.toMatchObject({
+      details: { rule: "visit_not_booked" },
+    });
+    vi.setSystemTime(new Date("2031-06-01T08:00:00.000Z"));
+    // A visit already started stays where it is.
+    host.records.get(VISIT)?.set("vis_1", {
+      ...(host.records.get(VISIT)?.get("vis_1") as Record<string, unknown>),
+      state: "on_the_way",
+    } as never);
+    await expect(mine(at("15:00"))).rejects.toMatchObject({
+      details: { rule: "visit_not_booked" },
+    });
+  });
+
+  it("moveMyVisit is refused where the time could not be checked, and an AI may not call it", async () => {
+    twoDaysBefore();
+    const { host } = hostWith({ fit: false });
+    const SAM = { kind: "staff" as const, userId: "usr_sam", name: "Sam Example" };
+    await expect(
+      host.runTool("moveMyVisit", { visitId: "vis_1", starts: at("11:00") }, { caller: SAM }),
+    ).rejects.toMatchObject({ details: { rule: "move_not_checked" } });
+    await expect(
+      host.runTool(
+        "moveMyVisit",
+        { visitId: "vis_1", starts: at("11:00") },
+        { caller: SAM, actor: "assistant" },
+      ),
+    ).rejects.toMatchObject({ code: "forbidden" });
   });
 });

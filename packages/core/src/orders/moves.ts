@@ -117,7 +117,7 @@ async function buyerSees(
  * (ADR 0428), and an author for the row. Not a spread: on a guest's call the context has members
  * that throw when read.
  */
-function hostView(ctx: HandlerContext): HandlerContext {
+export function hostView(ctx: HandlerContext): HandlerContext {
   if (ctx.principal.kind === "staff") return ctx;
   const caller = ctx.principal;
   return Object.create(ctx, {
@@ -735,6 +735,11 @@ async function liveTwin(
     }
     const stateColumn = stateField ? columnOf(stateField) : null;
     if (stateColumn && rule.states?.length) q = q.where(stateColumn, "in", [...rule.states]);
+    if (rule.whenEmpty !== undefined) {
+      const column = columnOf(rule.whenEmpty);
+      if (!column || (values[rule.whenEmpty] ?? null) !== null) continue;
+      q = q.where(column, "is", null);
+    }
     if (await q.executeTakeFirst()) return true;
   }
   return false;

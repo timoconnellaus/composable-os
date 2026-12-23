@@ -1,132 +1,6 @@
-// The member's code to check in at the door, in the gym's app: a QR code that changes every 30
-// seconds, their next class today, and the PIN they can type at the tablet instead.
-import { t } from "@composable-os/pack-bookings/messages";
-import type { ComponentProps, ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
-import { BackHeader } from "../native-base/back-header.tsx";
-import { ItemRow } from "../native-base/item-row.tsx";
-import { List } from "../native-base/list.tsx";
-import { Banner } from "../native-base/notice.tsx";
-import { Screen } from "../native-base/screen.tsx";
-import { Text } from "../native-base/text.tsx";
-import { theme } from "../native-base/theme.ts";
-
-export interface MyCodeViewProps {
-  noSignal?: boolean;
-  line: string;
-  pattern: ReactNode;
-  code: string;
-  seconds: number;
-  detail: string;
-  bookingsBack: ComponentProps<typeof BackHeader>["onBack"];
-  checkInPinPress: ComponentProps<typeof ItemRow>["onPress"];
-}
-
-export function MyCodeView({
-  noSignal = false,
-  line,
-  pattern,
-  code,
-  seconds,
-  detail,
-  bookingsBack,
-  checkInPinPress,
-}: MyCodeViewProps) {
-  return (
-    <View style={styles.root}>
-      {!noSignal ? (
-        <View style={{ flex: 1, minHeight: 0, alignSelf: "stretch" }}>
-          <Screen>
-            {
-              <>
-                <View style={{ alignSelf: "stretch" }}>
-                  <BackHeader
-                    back={t("gym.door.bookings")}
-                    onBack={bookingsBack}
-                    title={t("gym.door.myCode")}
-                    line={line}
-                  />
-                </View>
-                <View style={styles.checkInCode}>
-                  <View style={styles.code}>
-                    <View style={styles.pattern}>{pattern}</View>
-                  </View>
-                  <Text size="title" tone="default" weight="regular">
-                    {code}
-                  </Text>
-                  <Text size="small" tone="muted" weight="regular">
-                    {t("gym.app.newCodeIn", { seconds })}
-                  </Text>
-                </View>
-                <View style={{ alignSelf: "stretch" }}>
-                  <List>
-                    {
-                      <View style={{ alignSelf: "stretch" }}>
-                        <ItemRow
-                          title={t("gym.door.checkInPin")}
-                          hasAttention={false}
-                          hasDetail
-                          detail={detail}
-                          hasStatus={false}
-                          strongStatus={false}
-                          divider={false}
-                          onPress={checkInPinPress}
-                        />
-                      </View>
-                    }
-                  </List>
-                </View>
-              </>
-            }
-          </Screen>
-        </View>
-      ) : (
-        <View style={{ flex: 1, minHeight: 0, alignSelf: "stretch" }}>
-          <Screen>
-            {
-              <>
-                <View style={{ alignSelf: "stretch" }}>
-                  <BackHeader
-                    back={t("gym.door.bookings")}
-                    onBack={bookingsBack}
-                    title={t("gym.door.myCode")}
-                    line={line}
-                  />
-                </View>
-                <View style={{ alignSelf: "stretch" }}>
-                  <Banner tone="quiet" message={t("gym.door.noSignalYourCodeNeedsSignal")} />
-                </View>
-              </>
-            }
-          </Screen>
-        </View>
-      )}
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  root: { flexDirection: "column", alignItems: "stretch", flex: 1, overflow: "hidden" },
-  checkInCode: {
-    flexDirection: "column",
-    gap: 12,
-    alignItems: "center",
-    alignSelf: "stretch",
-    overflow: "hidden",
-  },
-  code: {
-    flexDirection: "column",
-    padding: theme.space.md,
-    alignItems: "flex-start",
-    backgroundColor: theme.color.white,
-    borderRadius: 12,
-    overflow: "hidden",
-  },
-  pattern: { height: 168, flexShrink: 0, width: 168 },
-});
-
-// The member's code to check in at the door (stage 96 step 9),
-// in the gym's app. The code is the host's (`me.code`): it changes every 30 seconds, so it is asked
+// The member's code to check in at the door (stage 96 step 9), opened from Account in the gym's
+// app: the code to scan, its digits to type instead, and the way to the check-in PIN. Written by
+// hand (ADR 1770). The code is the host's (`me.code`): it changes every 30 seconds, so it is asked
 // for again when the host says (`refreshAt`), and the seconds until then are counted down here. The
 // QR is drawn by the app (`Qr`, as the ticket's is). The line under the title is the member's next
 // class today, from their bookings. With no signal the view says so (the code needs the host).
@@ -138,8 +12,97 @@ import {
   type MyBooking,
   secondsUntil,
 } from "@composable-os/pack-bookings/client";
-import { useEffect, useState } from "react";
+import { t } from "@composable-os/pack-bookings/messages";
+import { type ReactNode, useEffect, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import type { QrCode } from "../bookings-native-parts/check-in-code.tsx";
+import { BackHeader } from "../native-base/back-header.tsx";
+import { ItemRow } from "../native-base/item-row.tsx";
+import { List } from "../native-base/list.tsx";
+import { Banner } from "../native-base/notice.tsx";
+import { Screen } from "../native-base/screen.tsx";
+import { Text } from "../native-base/text.tsx";
+import { theme } from "../native-base/theme.ts";
+
+export function MyCodeView({
+  problem,
+  line,
+  pattern,
+  code,
+  seconds,
+  onBack,
+  onPin,
+}: {
+  /** Why there is no code, in place of it. */
+  problem?: string | null;
+  /** The next class today, under the title. */
+  line?: string | null;
+  /** The code to scan; null while it is read. */
+  pattern: ReactNode;
+  code: string;
+  /** The seconds until the next code. */
+  seconds: number | null;
+  onBack: () => void;
+  onPin: () => void;
+}) {
+  return (
+    <Screen>
+      <BackHeader
+        back={t("gym.door.account")}
+        onBack={onBack}
+        title={t("gym.door.myCode")}
+        line={line || undefined}
+      />
+      {problem ? (
+        <Banner tone="quiet" message={problem} />
+      ) : pattern === null ? (
+        <Text tone="muted" accessibilityRole="progressbar">
+          Loading…
+        </Text>
+      ) : (
+        <>
+          <View style={styles.code}>
+            {/* The code's own white, whatever the theme: a scanner reads nothing else. */}
+            <View style={styles.white}>
+              <View style={styles.pattern}>{pattern}</View>
+            </View>
+            <Text size="title">{code}</Text>
+            {seconds === null ? null : (
+              <Text size="small" tone="muted">
+                {t("gym.app.newCodeIn", { seconds })}
+              </Text>
+            )}
+          </View>
+          <List>
+            <ItemRow
+              title={t("gym.door.checkInPin")}
+              hasDetail={false}
+              hasStatus={false}
+              onPress={onPin}
+            />
+          </List>
+        </>
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  code: { gap: 12, alignItems: "center" },
+  white: { padding: theme.space.md, borderRadius: 12, backgroundColor: theme.color.codeBackground },
+  pattern: { height: 168, width: 168 },
+});
+
+/** How often a code that could not be read is asked for again. */
+const RETRY_MS = 5000;
+
+/** Why the code is not shown: no signal, or the host could not give it. */
+function problemOf(error: unknown): string | null {
+  if (!error) return null;
+  return error instanceof NetworkError
+    ? t("gym.door.noSignalYourCodeNeedsSignal")
+    : t("gym.door.codeNotLoaded");
+}
 
 /** The member's next class today that has not ended, as the line under the title says it. */
 export function nextClassLine(
@@ -164,7 +127,7 @@ export function MyCodeScreen({
   bookings: Pick<BookingsHooks, "useMyCode" | "useMyBookings">;
   /** Draws a QR code of a value (the app's, as for a ticket). */
   Qr: QrCode;
-  /** Back to the member's bookings. */
+  /** Back to the member's account. */
   onBack: () => void;
   /** Opens the check-in PIN. */
   onPin: () => void;
@@ -185,18 +148,24 @@ export function MyCodeScreen({
     const timer = setTimeout(() => refetch?.(), wait);
     return () => clearTimeout(timer);
   }, [refreshAt, refetch]);
+  // One that could not be read is asked for again until it is, so the code comes back by itself.
+  const failed = Boolean(code.error);
+  useEffect(() => {
+    if (!failed) return;
+    const again = setInterval(() => refetch?.(), RETRY_MS);
+    return () => clearInterval(again);
+  }, [failed, refetch]);
   const own = code.data?.codes.find((c) => c.own);
   const seconds = refreshAt ? secondsUntil(refreshAt, now) : null;
   return (
     <MyCodeView
-      noSignal={code.error instanceof NetworkError}
+      problem={problemOf(code.error)}
       pattern={own ? <Qr value={own.payload} size={168} /> : null}
       code={own ? codeDigits(own.payload) : ""}
-      seconds={seconds ?? 30}
-      detail=""
-      line={nextClassLine(mine.data?.bookings, now) ?? ""}
-      bookingsBack={onBack}
-      checkInPinPress={onPin}
+      seconds={seconds}
+      line={nextClassLine(mine.data?.bookings, now)}
+      onBack={onBack}
+      onPin={onPin}
     />
   );
 }

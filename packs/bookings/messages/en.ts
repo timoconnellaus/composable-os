@@ -4,6 +4,7 @@
 export const WORDS: Record<string, string> = {
   "gym.app.booking.cancel": "Cancel booking",
   "gym.app.booking.cancelLate": "Cancel booking late",
+  "gym.app.checkInCode": "Check-in code",
   "gym.app.class.book": "Book",
   "gym.app.class.bookClass": "Book class",
   "gym.app.class.cancelledByGym": "Cancelled by the gym: {reason}",
@@ -77,6 +78,7 @@ export const WORDS: Record<string, string> = {
   "gym.door.checkSomeoneIn": "Check someone in",
   "gym.door.checkSomeoneInByName": "Check someone in by name",
   "gym.door.codeChanged": "The code has changed. Ask to see it again.",
+  "gym.door.codeNotLoaded": "We could not load your code.",
   "gym.door.comingUp": "Coming up",
   "gym.door.holdYourCodeToTheCamera": "Hold your code to the camera",
   "gym.door.in": "In",

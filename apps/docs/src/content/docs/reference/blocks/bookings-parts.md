@@ -1,10 +1,10 @@
 ---
 title: "bookings-parts"
-description: "The parts the bookings screens share: the sheet a class opens in (this file), and the website's page, timetable and bookings at phone and desktop widths."
+description: "The parts the bookings screens share: the sheet a class opens in, and the website's page, timetable and bookings at phone and desktop widths."
 editUrl: false
 ---
 
-The parts the bookings screens share: the sheet a class opens in (this file), and the website's page, timetable and bookings at phone and desktop widths.
+The parts the bookings screens share: the sheet a class opens in, and the website's page, timetable and bookings at phone and desktop widths.
 
 <img class="cos-screen" src="/screens/bookings-parts.png" alt="bookings-parts, drawn with dummy data" width="1024" height="1319" loading="lazy" decoding="async" />
 

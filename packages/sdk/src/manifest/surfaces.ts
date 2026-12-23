@@ -108,6 +108,8 @@ export const roleManifestSchema = z.object({
     .optional(),
   /** The role finds anyone by name and reads their basics (stage 79, ADR 1000 note). */
   people: z.literal("basics").optional(),
+  /** Its holders upload a file for this pack's tools to attach to a record (ADR 0834). */
+  uploads: z.literal(true).optional(),
   /** Objects whose records the role reaches only for the People its holder looks after (ADR 0889). */
   looksAfter: z.record(z.string().max(80), z.string().max(40)).optional(),
   /** Objects whose records the role reaches only through a live record naming its holder (ADR 0755). */
@@ -307,6 +309,7 @@ export const screenManifestSchema = z
         as: z.string().min(1).max(40),
         // Optional here as on a record tab: the check requires it (ADR 1000).
         tab: z.string().regex(TAB_KEY_RE, TAB_KEY_MESSAGE).optional(),
+        order: z.number().int().min(-100).max(10_000).optional(),
       })
       .strict()
       .optional(),

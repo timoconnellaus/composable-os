@@ -21,13 +21,14 @@
 // Staff audience only: nothing here is open to customers or the public.
 
 import { flag, jsonColumn } from "@composable-os/db";
+import { type MessageBlanksManifest, messageBlankKey } from "@composable-os/sdk";
 import { sql } from "kysely";
 import { z } from "zod";
 import { ADJUDICATOR_PRINCIPAL } from "../adjudicator/review.ts";
 import { sortedJson } from "../ai/sorted-json.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { extensionLabel } from "../extensions/label.ts";
-import { getObject, listObjects } from "../fields/index.ts";
+import { getObject, signallingObjects } from "../fields/index.ts";
 import { newId } from "../ids.ts";
 import {
   allowedReplyTo,
@@ -928,7 +929,7 @@ async function refuseNotRunnable(ctx: HandlerContext, row: JourneyRow): Promise<
   }
   // Every signal it names is one an installed shipped pack declares (stage 53 step 2, ADR 0802):
   // a journey listening for a signal nothing records would wait for ever.
-  const declared = new Set(listObjects().flatMap((o) => (o.signals ?? []).map((s) => s.id)));
+  const declared = new Set(signallingObjects().flatMap((o) => (o.signals ?? []).map((s) => s.id)));
   const missing = signalsNamed(definition).filter((signal) => !declared.has(signal));
   if (missing.length) {
     throw new ConflictError(
@@ -1411,10 +1412,10 @@ export const journeySettingsUpdate = defineOperation({
 export const journeySignalsList = defineOperation({
   name: "journey.signals",
   description:
-    "What installed packs say can happen to a person (their journey signals: “Class booked”, " +
-    "“Membership started”, “Quote accepted”): each one's id (<pack>.<name>), its words and the " +
-    "pack that declares it. What a journey starts on and what moves a card on a board are " +
-    "chosen from these. Read-only.",
+    "What can happen to a person: what installed packs say (their journey signals: “Class booked”, " +
+    "“Membership started”) and what the platform's own quotes and invoices do (“Quote accepted”): " +
+    "each one's id, its words and the pack or records it comes from. What a journey starts on " +
+    "and what moves a card on a board are chosen from these. Read-only.",
   input: z.object({}).strict(),
   output: z.object({
     items: z.array(
@@ -1422,7 +1423,25 @@ export const journeySignalsList = defineOperation({
         id: z.string(),
         label: z.string(),
         description: z.string().nullable(),
-        pack: z.string().describe("The pack's name"),
+        pack: z.string().describe("The pack's name, or the platform's records it is about"),
+        startsOver: z
+          .boolean()
+          .describe(
+            "Each record that makes it is a matter of its own: a card already on the step that " +
+              "waits for it starts that step again",
+          ),
+        sameRecord: z
+          .boolean()
+          .describe(
+            "It is only about its own record: a card another record of the same object brought is " +
+              "not moved by it",
+          ),
+        blanks: z
+          .array(z.object({ key: z.string(), group: z.string() }))
+          .describe(
+            "What a message about its record may hold besides the host's own details, written " +
+              "{like this} (ADR 1471), each with the heading it is offered under",
+          ),
       }),
     ),
   }),
@@ -1432,7 +1451,7 @@ export const journeySignalsList = defineOperation({
   async handler(_input, ctx) {
     const rows = await ctx.db
       .selectFrom("core_extensions")
-      .select(["id", "manifest"])
+      .select(["id", "source", "manifest"])
       .where("status", "=", "active")
       .orderBy("id")
       .execute();
@@ -1440,14 +1459,50 @@ export const journeySignalsList = defineOperation({
     for (const row of rows) {
       const manifest = jsonColumn(row.manifest) as {
         label?: string | null;
-        journeySignals?: Record<string, { label: string; description?: string }>;
+        journeySignals?: Record<
+          string,
+          {
+            label: string;
+            description?: string;
+            object: string;
+            startsOver?: boolean;
+            sameRecord?: boolean;
+          }
+        >;
+        messageBlanks?: MessageBlanksManifest;
+        objects?: Record<string, { label?: string }>;
       } | null;
       for (const [name, signal] of Object.entries(manifest?.journeySignals ?? {})) {
+        // Only a shipped pack's are filled (`declaredBlankKeys`), so only those are offered.
+        const declared =
+          row.source === "shipped" ? manifest?.messageBlanks?.[signal.object] : undefined;
+        const group = declared?.label ?? manifest?.objects?.[signal.object]?.label ?? signal.object;
         items.push({
           id: `${row.id}.${name}`,
           label: signal.label,
           description: signal.description ?? null,
           pack: extensionLabel(manifest?.label),
+          startsOver: signal.startsOver === true,
+          sameRecord: signal.sameRecord === true,
+          blanks: Object.values(declared?.blanks ?? {}).map((blank) => ({
+            key: messageBlankKey(blank.label),
+            group,
+          })),
+        });
+      }
+    }
+    // The base records' own (a quote accepted), which no pack has to declare.
+    for (const object of signallingObjects()) {
+      for (const signal of object.signals ?? []) {
+        if (!signal.label) continue;
+        items.push({
+          id: signal.id,
+          label: signal.label,
+          description: signal.description ?? null,
+          pack: object.plural ?? object.label,
+          startsOver: false,
+          sameRecord: false,
+          blanks: [],
         });
       }
     }

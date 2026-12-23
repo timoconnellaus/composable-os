@@ -12,7 +12,7 @@ Each tool is called as `x.pipelines.<tool>`. Its description is the one a model 
 
 ### pipelines
 
-Lists the business's pipelines in order, each with its steps and endings (what moves a card to each, and after how many days without contact a card there is quiet) and how many open cards it has. Read-only.
+Lists the business's pipelines in order, each with its steps and endings (what moves a card to each, and after how many days without contact a card there is quiet) and how many open cards it has, in all and on each step. Read-only.
 
 |  |  |
 | --- | --- |
@@ -31,6 +31,7 @@ No fields.
 | `items[].id` | string | yes |   |   |
 | `items[].name` | string | yes |   |   |
 | `items[].newCardsGoTo` | string or null | yes |   |   |
+| `items[].oneCardFor` | `"person"`, `"record"` | yes |   |   |
 | `items[].steps` | array of object | yes |   |   |
 | `items[].steps[].id` | string | yes |   |   |
 | `items[].steps[].name` | string | yes |   |   |
@@ -39,10 +40,11 @@ No fields.
 | `items[].steps[].movesOn` | string or null | yes |   |   |
 | `items[].steps[].quietDays` | number | yes |   |   |
 | `items[].open` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `items[].onSteps` | map of integer | yes |   |   |
 
 ### board
 
-One pipeline's board: its steps and endings in order and every card on it, each with the person's name and contact details, the step, who looks after it, the last note, its source, when it reached the step, what moved it there, its next follow-up, whether the person replied, and for how many days it has been quiet (no contact for longer than its step allows). With no pipeline, the first. Cards that ended more than 30 days ago are left out. Read-only.
+One pipeline's board: its steps and endings in order and every card on it, each with the person's name and contact details, the step, who looks after it, the last note, its source, when it reached the step, what moved it there, its next follow-up, whether the person replied, and for how many days it has been quiet (no contact for longer than its step allows). Name a pipeline by its id, or by the id of a card on it: openCard then says which card. With neither, the first pipeline. Cards that ended more than 30 days ago are left out. Read-only.
 
 |  |  |
 | --- | --- |
@@ -53,7 +55,7 @@ One pipeline's board: its steps and endings in order and every card on it, each 
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `pipelineId` | string |   | min length 1, max length 100 | A pipelines.pipeline id |
+| `pipelineId` | string |   | min length 1, max length 100 | A pipelines.pipeline id, or a pipelines.card id for the board that card is on |
 
 #### Output
 
@@ -66,6 +68,7 @@ One pipeline's board: its steps and endings in order and every card on it, each 
 | `pipeline.id` | string | yes |   |   |
 | `pipeline.name` | string | yes |   |   |
 | `pipeline.newCardsGoTo` | string or null | yes |   |   |
+| `pipeline.oneCardFor` | `"person"`, `"record"` | yes |   |   |
 | `pipeline.steps` | array of object | yes |   |   |
 | `pipeline.steps[].id` | string | yes |   |   |
 | `pipeline.steps[].name` | string | yes |   |   |
@@ -93,6 +96,9 @@ One pipeline's board: its steps and endings in order and every card on it, each 
 | `cards[].movedBy` | `"hand"`, `"itself"` | yes |   |   |
 | `cards[].movedWhy` | string or null | yes |   |   |
 | `cards[].lastContactAt` | string or null | yes |   |   |
+| `cards[].about` | object or null | yes |   |   |
+| `cards[].about.object` | string | yes |   |   |
+| `cards[].about.id` | string | yes |   |   |
 | `cards[].group` | string | yes |   |   |
 | `cards[].createdAt` | string or null | yes |   |   |
 | `cards[].next` | object or null | yes |   |   |
@@ -102,6 +108,7 @@ One pipeline's board: its steps and endings in order and every card on it, each 
 | `cards[].next.held` | boolean | yes |   |   |
 | `cards[].replied` | boolean | yes |   |   |
 | `cards[].quietDays` | integer or null | yes |   |   |
+| `openCard` | string or null | yes |   |   |
 | `more` | boolean | yes |   |   |
 | `now` | string | yes |   |   |
 
@@ -144,6 +151,9 @@ One card: the person and their contact details, the step, who looks after it, th
 | `card.movedBy` | `"hand"`, `"itself"` | yes |   |   |
 | `card.movedWhy` | string or null | yes |   |   |
 | `card.lastContactAt` | string or null | yes |   |   |
+| `card.about` | object or null | yes |   |   |
+| `card.about.object` | string | yes |   |   |
+| `card.about.id` | string | yes |   |   |
 | `card.group` | string | yes |   |   |
 | `card.createdAt` | string or null | yes |   |   |
 | `card.next` | object or null | yes |   |   |
@@ -167,6 +177,40 @@ One card: the person and their contact details, the step, who looks after it, th
 | `history[].words` | string | yes |   |   |
 | `history[].by` | string or null | yes |   |   |
 | `history[].at` | string | yes |   |   |
+| `now` | string | yes |   |   |
+
+### cardsAbout
+
+Where records stand on the pipelines that have a card for each record: for each record given (an object and an id), its card with the pipeline's and the step's name, since when it is there and who looks after it. A record with no card is left out. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `records` | array of object | yes | at least 1, at most 50 |   |
+| `records[].object` | string | yes | min length 1, max length 100 |   |
+| `records[].id` | string | yes | min length 1, max length 100 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].pipelineId` | string | yes |   |   |
+| `items[].pipeline` | string | yes |   |   |
+| `items[].step` | string or null | yes |   |   |
+| `items[].status` | `"open"`, `"won"`, `"lost"` | yes |   |   |
+| `items[].stepSince` | string or null | yes |   |   |
+| `items[].ownerId` | string or null | yes |   |   |
+| `items[].about` | object | yes |   |   |
+| `items[].about.object` | string | yes |   |   |
+| `items[].about.id` | string | yes |   |   |
 | `now` | string | yes |   |   |
 
 ### cardAdd
@@ -305,6 +349,7 @@ Saves a pipeline as a whole: its name, its steps in order and where a card ends,
 | `ends[].movesOn` | string or null |   | default `null` | What moves a card here by itself (a move's id); null: when someone moves it |
 | `ends[].type` | `"won"`, `"lost"` |   | default `"lost"` |   |
 | `newCardsGoTo` | string or null |   |   |   |
+| `oneCardFor` | `"person"`, `"record"` |   |   | A new pipeline only: a card for each person, or for each record (a quote) |
 
 #### Output
 
@@ -313,6 +358,7 @@ Saves a pipeline as a whole: its name, its steps in order and where a card ends,
 | `id` | string | yes |   |   |
 | `name` | string | yes |   |   |
 | `newCardsGoTo` | string or null | yes |   |   |
+| `oneCardFor` | `"person"`, `"record"` | yes |   |   |
 | `steps` | array of object | yes |   |   |
 | `steps[].id` | string | yes |   |   |
 | `steps[].name` | string | yes |   |   |
@@ -323,7 +369,7 @@ Saves a pipeline as a whole: its name, its steps in order and where a card ends,
 
 ### stepRemove
 
-Removes a step or an ending from its pipeline. Refused while cards are on it: move them to another step first. Its follow-ups stop with it.
+Removes a step or an ending from its pipeline. Cards on it move to moveCardsTo, another step of that pipeline (for an ending, another ending); without it, refused while cards are on it. Its follow-ups stop with it.
 
 |  |  |
 | --- | --- |
@@ -337,12 +383,14 @@ Removes a step or an ending from its pipeline. Refused while cards are on it: mo
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `stepId` | string | yes | min length 1, max length 100 |   |
+| `moveCardsTo` | string |   | min length 1, max length 100 | The step its cards move to, when it has any |
 
 #### Output
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `removed` | boolean | yes |   |   |
+| `moved` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 
 ### sources
 
@@ -480,6 +528,7 @@ No fields.
 | `items` | array of object | yes |   |   |
 | `items[].id` | string | yes |   |   |
 | `items[].name` | string | yes |   |   |
+| `items[].oneCardFor` | `"person"`, `"record"` | yes | default `"person"` |   |
 | `items[].steps` | array of object | yes |   |   |
 | `items[].steps[].name` | string | yes |   |   |
 | `items[].steps[].move` | string |   |   |   |

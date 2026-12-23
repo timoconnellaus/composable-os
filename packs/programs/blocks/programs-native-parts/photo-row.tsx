@@ -1,4 +1,4 @@
-// The parts of a member's progress photos in the app: a row of photos (this file) and one photo's
+// The parts of a member's progress photos in the app: a row of photos and one photo's
 // tile.
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";

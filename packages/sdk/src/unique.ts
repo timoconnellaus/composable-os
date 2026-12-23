@@ -16,11 +16,16 @@ import type { ExtensionManifest, ObjectManifest } from "./manifest.ts";
  * import): white space trimmed from both ends and the letters in upper case (`foldUniqueText`).
  * So `tm-03 ` and `TM-03` are one value, the code on a sticker. Every field of a folded rule is a
  * `text` field.
+ *
+ * `whenEmpty` (ADR 0502, amended 2026-12-24) names one more field of the object: the rule counts
+ * only records where it is empty. Two rules can so split one object's records, each kind unique in
+ * its own way: a card for a person is one per person, a card for a quote is one per quote.
  */
 export interface UniqueSpec {
   fields: readonly string[];
   states?: readonly string[];
   fold?: boolean;
+  whenEmpty?: string;
 }
 
 /** A text value of a folded uniqueness rule as the host keeps it (ADR 0864). */
@@ -41,6 +46,7 @@ export const uniqueManifestSchema = z
         fields: z.array(z.string().max(40)).min(1).max(4),
         states: z.array(z.string().min(1).max(100)).min(1).max(20).optional(),
         fold: z.boolean().optional(),
+        whenEmpty: z.string().max(40).optional(),
       })
       .strict(),
   )
@@ -84,6 +90,22 @@ export function checkObjectUnique(
         contract(
           `${path}.fold`,
           `"${local}" is a ${field.type} field: a rule that folds case and spaces names text fields only`,
+        );
+      }
+    }
+    if (rule.whenEmpty !== undefined) {
+      const field = Object.hasOwn(object.fields, rule.whenEmpty)
+        ? object.fields[rule.whenEmpty]
+        : undefined;
+      if (!field || field.many || !UNIQUE_TYPES.has(field.type)) {
+        contract(
+          `${path}.whenEmpty`,
+          `"${rule.whenEmpty}" must be a single-valued, stored field of ${name}`,
+        );
+      } else if (rule.fields.includes(rule.whenEmpty)) {
+        contract(
+          `${path}.whenEmpty`,
+          `"${rule.whenEmpty}" is one of the rule's own fields: a record with it empty is never counted`,
         );
       }
     }

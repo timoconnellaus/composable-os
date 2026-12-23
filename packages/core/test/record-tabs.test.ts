@@ -152,6 +152,14 @@ describe("a contact's page in the fixture's menu, with its packs", () => {
     expect(sectionsOf(tabs, "Bookings")).toEqual(["bookings.classList", "bookings.classBookings"]);
   });
 
+  it("puts a screen that asks for it above the record's details, in the order it names", async () => {
+    setDeployedProduct({ [PRODUCT_VAR]: "fixture" });
+    // Jobs' quote (order -20) and its place on the pipelines (-10): the second only where
+    // Pipelines is installed (ADR 1385).
+    expect(sectionsOf(await pageTabs("jobs.job"), "Overview")).toEqual(["jobs.quote", "fields"]);
+    expect(manifestOf("jobs").screens?.pipelines?.record?.order).toBe(-10);
+  });
+
   it("gives an organisation its sales and jobs, in the product's order", async () => {
     setDeployedProduct({ [PRODUCT_VAR]: "fixture" });
     const tabs = await pageTabs("organisation");

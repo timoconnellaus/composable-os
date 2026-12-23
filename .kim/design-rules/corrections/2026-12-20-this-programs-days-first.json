@@ -4,5 +4,5 @@
   "wrong": "The palette mixed this program's days in with everything else.",
   "lesson": "A picker lists what is closest to the thing being edited first, such as this program's other days.",
   "status": "open",
-  "where": "On main they come first only among equally good matches. The mockups leave them out."
+  "where": "With nothing typed, this program's days come first. Once something is typed they come first only among equally good matches. Waiting for the owner: when you type back squat, should this program's days that have a back squat come above the exercise itself?"
 }

@@ -76,6 +76,25 @@ need:
 
 Whoever agrees a Tradies screen records the choice in this skill.
 
+A job's page (stage 104 step 18, from the CRM recordings the owner agreed on 2026-12-22): **Quote**
+and **Pipelines** stand above the job's details. Quote sends the quote and, once the customer
+accepts, books the visit; Pipelines says where the quote's card stands and opens it. Both are
+Jobs' `jobs-job` block. The Quotes board itself is the Pipelines pack's, with Tradies' own steps
+as setup: one card for each quote.
+
+The booking form (same step, [ADR 1860](../../docs/adr/1860-a-booking-form-makes-a-job.md)): a form
+on the website makes a job, and the job's **Customer** section shows what they said about marketing,
+where, when and the words they read. A no there counts at once, signed in or not, and takes their
+marketing texts out of the queue; a yes from a customer already on file who did not sign in stays on
+the submission for the office to ask about (ADR 1370, amended 2026-12-24). The form asks for an email, which the recording did not: a
+customer's record is made from one. What the form must ask is under "For the product definition".
+
+Service reminders (same step): a type of work with months in Due again after comes due that long
+after its job is paid. Jobs records it (`jobs.service`), and the Past customers board, one card for
+each customer, moves the card to Service due and texts only those who said yes to marketing. Each service that comes due sends its own reminder, though the card is on
+Service due already; a customer has at most one noted a week, and one marked Not needed sends none. What
+the setup must hold is under "For the product definition" in stage 104.
+
 Texts (stage 98, ADR 1320; the design agreed by the owner on 2026-12-22 as HTML mock-ups,
 `.kim/mockups/messages/3-tradies-texts.html`): texting a customer or a tenant is the shared
 message writer, a chat with the person's whole history, the same in every product. The Jobs pack
@@ -115,6 +134,9 @@ The reasons are written elsewhere; read them, do not copy them here.
 - [ADR 1380](../../docs/adr/1380-a-trades-settings-and-price-list-in-jobs.md): a trade's settings and price list in Jobs.
 - [ADR 1383](../../docs/adr/1383-how-a-job-is-priced-and-urgent.md): how a job is priced (call-out then by the hour, fixed price, quote first), and urgent.
 - [ADR 1780](../../docs/adr/1780-times-a-crew-can-all-make.md): a visit moves only to a time its whole crew can make; the office may go past hours, leave or the travel gap with a warning, a tradie may not.
+- [ADR 1840](../../docs/adr/1840-a-role-held-to-its-own-records-moves-a-time-through-one-tool.md): a tradie moves their own booked visit, only to an offered time within 21 days (`moveMyVisit`), and the visit says who moved it. The phone's Move screen waits for the owner's yes to the drawing.
+- [ADR 1850](../../docs/adr/1850-a-customer-accepting-a-quote-accepts-the-record-it-is-about.md): a customer accepting a job's quote accepts the job and approves the lines quoted; the job then moves to Accepted by itself.
+- [ADR 1860](../../docs/adr/1860-a-booking-form-makes-a-job.md): a booking form on the website makes a job, named after the form, with its site from the address typed.
 - [Stage 104](../../docs/stages/104-tradies-first-version.md): the first version, its 18 steps and what each reuses.
 
 ## Known gaps

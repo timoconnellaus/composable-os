@@ -44,7 +44,7 @@ import { callOp } from "#/lib/operations";
 import { pointAt } from "#/lib/point";
 import { readCached } from "#/lib/query";
 import { recordHref } from "#/lib/schema";
-import { forgetScreen, staffClient } from "#/lib/staff-client";
+import { forgetScreen, refreshOtherScreens, staffClient } from "#/lib/staff-client";
 import { textsHooks } from "#/lib/texts";
 
 type MyScreens = CoreOutput<"screens.mine">["screens"];
@@ -325,15 +325,17 @@ function PackScreenView({
   const [failed, setFailed] = useState(false);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  // The product's own words for this pack's screens (`<pack>.<key>`), which the pack's screen
-  // lays over its own (ADR 0980 decision 5).
+  // The product's own words for this pack's screens (`<pack>.<key>`) and for the packs it reads
+  // (`uses`), which the pack's screen lays over its own (ADR 0980 decision 5).
   const mine = useMyScreens();
   const words = useMemo(() => {
-    const prefix = `${screen.pack}.`;
+    const packs = new Set([screen.pack, ...Object.keys(loaded?.uses ?? {})]);
     return Object.fromEntries(
-      Object.entries(mine.data?.words ?? {}).filter(([key]) => key.startsWith(prefix)),
+      Object.entries(mine.data?.words ?? {}).filter(([key]) =>
+        packs.has(key.slice(0, key.indexOf("."))),
+      ),
     );
-  }, [mine.data?.words, screen.pack]);
+  }, [mine.data?.words, screen.pack, loaded]);
   const links = useMemo<ScreenLinks>(
     () => ({
       screen: (key, record) =>
@@ -386,7 +388,15 @@ function PackScreenView({
       void queryClient.invalidateQueries({ queryKey: MY_SCREENS_KEY });
     };
     const make = (of: Pick<Loaded, "createHooks" | "calls">) =>
-      of.createHooks(react, staffClient(of.calls as Record<string, HookCalls>, scope, refused));
+      of.createHooks(
+        react,
+        staffClient(
+          of.calls as Record<string, HookCalls>,
+          scope,
+          refused,
+          () => void refreshOtherScreens(queryClient, scope),
+        ),
+      );
     return {
       own: make(loaded),
       // The other packs the screen reads (`uses`, ADR 1385), over the same client and scope.

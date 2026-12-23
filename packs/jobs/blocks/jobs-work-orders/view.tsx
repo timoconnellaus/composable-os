@@ -1,11 +1,12 @@
 import { formatDayTime, formatMinor } from "@composable-os/client";
 import { t } from "@composable-os/pack-jobs/messages";
 import { PlusIcon } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type FormEvent, type ReactNode, useId } from "react";
+import { PersonName } from "../jobs-parts/person-name.tsx";
 import { AtWidth } from "../ui-at-width/at-width.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { Field, FieldDescription, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldDescription, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { MessageDraft } from "../ui-messages/messages.tsx";
@@ -174,7 +175,8 @@ export interface WorkOrdersViewProps {
   what: string;
   attached: string;
   subject: string;
-  addPress?: Partial<ComponentProps<typeof Button>>;
+  /** Add was pressed and nothing the form needs is missing. */
+  onAdd?: () => void;
   cancelPress?: Partial<ComponentProps<typeof Button>>;
   agencySelect?: Partial<ComponentProps<typeof Select>>;
   propertyManager: string;
@@ -182,7 +184,8 @@ export interface WorkOrdersViewProps {
   agencyNumberInput?: Partial<ComponentProps<typeof Input>>;
   propertySelect?: Partial<ComponentProps<typeof Select>>;
   whatIsWrongTextarea?: Partial<ComponentProps<typeof Textarea>>;
-  tenantInput?: Partial<ComponentProps<typeof Input>>;
+  tenantFirstInput?: Partial<ComponentProps<typeof Input>>;
+  tenantLastInput?: Partial<ComponentProps<typeof Input>>;
   tenantMobileInput?: Partial<ComponentProps<typeof Input>>;
   value2: number;
   spendingLimitInput?: Partial<ComponentProps<typeof Input>>;
@@ -244,7 +247,7 @@ export function WorkOrdersView({
   what,
   attached,
   subject,
-  addPress,
+  onAdd,
   cancelPress,
   agencySelect,
   propertyManager,
@@ -252,7 +255,8 @@ export function WorkOrdersView({
   agencyNumberInput,
   propertySelect,
   whatIsWrongTextarea,
-  tenantInput,
+  tenantFirstInput,
+  tenantLastInput,
   tenantMobileInput,
   value2,
   spendingLimitInput,
@@ -266,6 +270,11 @@ export function WorkOrdersView({
   propertyManagerOptions,
   propertyOptions,
 }: WorkOrdersViewProps) {
+  const formId = useId();
+  const add = (event: FormEvent) => {
+    event.preventDefault();
+    onAdd?.();
+  };
   return (
     <div className="flex flex-col items-start">
       <>
@@ -370,7 +379,7 @@ export function WorkOrdersView({
                       hasFact2
                       hasFact3
                       hasLine
-                      hasName
+                      hasName={!!workRow.name}
                       line={workRow.line}
                       name={workRow.name}
                       strongFact2={false}
@@ -408,7 +417,7 @@ export function WorkOrdersView({
                       hasFact2
                       hasFact3
                       hasLine
-                      hasName
+                      hasName={!!workRow.name}
                       line={workRow.line}
                       name={workRow.name}
                       strongFact2={false}
@@ -447,7 +456,7 @@ export function WorkOrdersView({
                       hasFact2
                       hasFact3
                       hasLine
-                      hasName
+                      hasName={!!workRow.name}
                       line={workRow.line}
                       name={workRow.name}
                       strongFact2={false}
@@ -486,7 +495,7 @@ export function WorkOrdersView({
                       hasFact2
                       hasFact3
                       hasLine
-                      hasName
+                      hasName={!!workRow.name}
                       line={workRow.line}
                       name={workRow.name}
                       strongFact2={false}
@@ -523,7 +532,7 @@ export function WorkOrdersView({
                       hasFact2
                       hasFact3
                       hasLine
-                      hasName
+                      hasName={!!workRow.name}
                       line={workRow.line}
                       name={workRow.name}
                       strongFact2={false}
@@ -925,7 +934,8 @@ export function WorkOrdersView({
                       className="h-9 self-stretch w-auto"
                       variant="default"
                       size="default"
-                      {...addPress}
+                      type="submit"
+                      form={`${formId}-1`}
                     >
                       {t("trade.workOrders.form.add")}
                     </Button>
@@ -941,8 +951,18 @@ export function WorkOrdersView({
                 }
               >
                 {
-                  <div className="flex flex-col gap-3 self-stretch">
-                    <Field className="self-stretch gap-1.5" orientation="vertical">
+                  <Form
+                    id={`${formId}-1`}
+                    className="flex flex-col gap-3 self-stretch"
+                    noValidate
+                    onSubmit={add}
+                  >
+                    <Field
+                      className="self-stretch gap-1.5"
+                      orientation="vertical"
+                      need="required"
+                      missing={t("trade.form.agency.missing")}
+                    >
                       {
                         <>
                           <FieldLabel>{t("trade.workOrders.form.agency")}</FieldLabel>
@@ -958,7 +978,11 @@ export function WorkOrdersView({
                       }
                     </Field>
                     <div className="flex gap-3 items-start self-stretch">
-                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
+                      <Field
+                        className="min-w-0 flex-1 gap-1.5"
+                        orientation="vertical"
+                        need="optional"
+                      >
                         {
                           <>
                             <FieldLabel>{t("trade.workOrders.form.propertyManager")}</FieldLabel>
@@ -975,7 +999,11 @@ export function WorkOrdersView({
                           </>
                         }
                       </Field>
-                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
+                      <Field
+                        className="min-w-0 flex-1 gap-1.5"
+                        orientation="vertical"
+                        need="optional"
+                      >
                         {
                           <>
                             <FieldLabel>{t("trade.workOrders.form.agencyNumber")}</FieldLabel>
@@ -988,7 +1016,12 @@ export function WorkOrdersView({
                         }
                       </Field>
                     </div>
-                    <Field className="self-stretch gap-1.5" orientation="vertical">
+                    <Field
+                      className="self-stretch gap-1.5"
+                      orientation="vertical"
+                      need="required"
+                      missing={t("trade.form.property.missing")}
+                    >
                       {
                         <>
                           <FieldLabel>{t("trade.workOrders.form.property")}</FieldLabel>
@@ -1003,7 +1036,12 @@ export function WorkOrdersView({
                         </>
                       }
                     </Field>
-                    <Field className="self-stretch gap-1.5" orientation="vertical">
+                    <Field
+                      className="self-stretch gap-1.5"
+                      orientation="vertical"
+                      need="required"
+                      missing={t("trade.form.whatIsWrong.missing")}
+                    >
                       {
                         <>
                           <FieldLabel>{t("trade.workOrders.form.whatIsWrong")}</FieldLabel>
@@ -1015,33 +1053,29 @@ export function WorkOrdersView({
                         </>
                       }
                     </Field>
-                    <div className="flex gap-3 items-start self-stretch">
-                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
-                        {
-                          <>
-                            <FieldLabel>{t("trade.workOrders.form.tenant")}</FieldLabel>
-                            <Input
-                              className="h-9 self-stretch"
-                              placeholder={t("trade.workOrders.form.tenant.placeholder")}
-                              {...tenantInput}
-                            />
-                          </>
-                        }
-                      </Field>
-                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
-                        {
-                          <>
-                            <FieldLabel>{t("trade.workOrders.form.tenantMobile")}</FieldLabel>
-                            <Input
-                              className="h-9 self-stretch"
-                              placeholder={t("trade.workOrders.form.tenantMobile.placeholder")}
-                              {...tenantMobileInput}
-                            />
-                          </>
-                        }
-                      </Field>
-                    </div>
-                    <Field className="self-stretch gap-1.5" orientation="vertical">
+                    <PersonName
+                      title={t("trade.workOrders.form.tenant")}
+                      firstInput={tenantFirstInput}
+                      lastInput={tenantLastInput}
+                    />
+                    <Field
+                      className="self-stretch gap-1.5"
+                      orientation="vertical"
+                      need="required"
+                      missing={t("trade.form.mobile.missing")}
+                    >
+                      {
+                        <>
+                          <FieldLabel>{t("trade.workOrders.form.tenantMobile")}</FieldLabel>
+                          <Input
+                            className="h-9 self-stretch"
+                            placeholder={t("trade.workOrders.form.tenantMobile.placeholder")}
+                            {...tenantMobileInput}
+                          />
+                        </>
+                      }
+                    </Field>
+                    <Field className="self-stretch gap-1.5" orientation="vertical" need="optional">
                       {
                         <>
                           <FieldLabel>{t("trade.workOrders.form.spendingLimit")}</FieldLabel>
@@ -1056,7 +1090,7 @@ export function WorkOrdersView({
                         </>
                       }
                     </Field>
-                  </div>
+                  </Form>
                 }
               </ItemSheet>
             </AtWidth>
@@ -1074,7 +1108,8 @@ export function WorkOrdersView({
                       className="h-11 self-stretch w-auto"
                       variant="default"
                       size="touch"
-                      {...addPress}
+                      type="submit"
+                      form={`${formId}-2`}
                     >
                       {t("trade.workOrders.form.add")}
                     </Button>
@@ -1090,8 +1125,18 @@ export function WorkOrdersView({
                 }
               >
                 {
-                  <div className="flex flex-col gap-3 self-stretch">
-                    <Field className="self-stretch gap-1.5" orientation="vertical">
+                  <Form
+                    id={`${formId}-2`}
+                    className="flex flex-col gap-3 self-stretch"
+                    noValidate
+                    onSubmit={add}
+                  >
+                    <Field
+                      className="self-stretch gap-1.5"
+                      orientation="vertical"
+                      need="required"
+                      missing={t("trade.form.agency.missing")}
+                    >
                       {
                         <>
                           <FieldLabel>{t("trade.workOrders.form.agency")}</FieldLabel>
@@ -1107,7 +1152,11 @@ export function WorkOrdersView({
                       }
                     </Field>
                     <div className="flex gap-3 items-start self-stretch">
-                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
+                      <Field
+                        className="min-w-0 flex-1 gap-1.5"
+                        orientation="vertical"
+                        need="optional"
+                      >
                         {
                           <>
                             <FieldLabel>{t("trade.workOrders.form.propertyManager")}</FieldLabel>
@@ -1124,7 +1173,11 @@ export function WorkOrdersView({
                           </>
                         }
                       </Field>
-                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
+                      <Field
+                        className="min-w-0 flex-1 gap-1.5"
+                        orientation="vertical"
+                        need="optional"
+                      >
                         {
                           <>
                             <FieldLabel>{t("trade.workOrders.form.agencyNumber")}</FieldLabel>
@@ -1137,7 +1190,12 @@ export function WorkOrdersView({
                         }
                       </Field>
                     </div>
-                    <Field className="self-stretch gap-1.5" orientation="vertical">
+                    <Field
+                      className="self-stretch gap-1.5"
+                      orientation="vertical"
+                      need="required"
+                      missing={t("trade.form.property.missing")}
+                    >
                       {
                         <>
                           <FieldLabel>{t("trade.workOrders.form.property")}</FieldLabel>
@@ -1152,7 +1210,12 @@ export function WorkOrdersView({
                         </>
                       }
                     </Field>
-                    <Field className="self-stretch gap-1.5" orientation="vertical">
+                    <Field
+                      className="self-stretch gap-1.5"
+                      orientation="vertical"
+                      need="required"
+                      missing={t("trade.form.whatIsWrong.missing")}
+                    >
                       {
                         <>
                           <FieldLabel>{t("trade.workOrders.form.whatIsWrong")}</FieldLabel>
@@ -1164,33 +1227,30 @@ export function WorkOrdersView({
                         </>
                       }
                     </Field>
-                    <div className="flex gap-3 items-start self-stretch">
-                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
-                        {
-                          <>
-                            <FieldLabel>{t("trade.workOrders.form.tenant")}</FieldLabel>
-                            <Input
-                              className="h-11 self-stretch"
-                              placeholder={t("trade.workOrders.form.tenant.placeholder")}
-                              {...tenantInput}
-                            />
-                          </>
-                        }
-                      </Field>
-                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
-                        {
-                          <>
-                            <FieldLabel>{t("trade.workOrders.form.tenantMobile")}</FieldLabel>
-                            <Input
-                              className="h-11 self-stretch"
-                              placeholder={placeholder}
-                              {...tenantMobileInput}
-                            />
-                          </>
-                        }
-                      </Field>
-                    </div>
-                    <Field className="self-stretch gap-1.5" orientation="vertical">
+                    <PersonName
+                      title={t("trade.workOrders.form.tenant")}
+                      size="touch"
+                      firstInput={tenantFirstInput}
+                      lastInput={tenantLastInput}
+                    />
+                    <Field
+                      className="self-stretch gap-1.5"
+                      orientation="vertical"
+                      need="required"
+                      missing={t("trade.form.mobile.missing")}
+                    >
+                      {
+                        <>
+                          <FieldLabel>{t("trade.workOrders.form.tenantMobile")}</FieldLabel>
+                          <Input
+                            className="h-11 self-stretch"
+                            placeholder={placeholder}
+                            {...tenantMobileInput}
+                          />
+                        </>
+                      }
+                    </Field>
+                    <Field className="self-stretch gap-1.5" orientation="vertical" need="optional">
                       {
                         <>
                           <FieldLabel>{t("trade.workOrders.form.spendingLimit")}</FieldLabel>
@@ -1205,7 +1265,7 @@ export function WorkOrdersView({
                         </>
                       }
                     </Field>
-                  </div>
+                  </Form>
                 }
               </ItemSheet>
             </AtWidth>

@@ -1,10 +1,10 @@
 ---
 title: "jobs-native-parts"
-description: "The parts of the crew's app: the drive to the next visit with its arrival time (this file), the day's run, the next visit, and the app's frame and tabs."
+description: "The parts of the crew's app: the drive to the next visit with its arrival time, the day's run, the next visit, and the app's frame and tabs."
 editUrl: false
 ---
 
-The parts of the crew's app: the drive to the next visit with its arrival time (this file), the day's run, the next visit, and the app's frame and tabs.
+The parts of the crew's app: the drive to the next visit with its arrival time, the day's run, the next visit, and the app's frame and tabs.
 
 <img class="cos-screen cos-screen-native" src="/screens/jobs-native-parts.png" alt="jobs-native-parts, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 

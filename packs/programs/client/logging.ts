@@ -332,7 +332,8 @@ export function logReducer(state: LogState, action: LogAction): LogState {
       const set = state.sets[key] ?? blank();
       const shown = shownValues(state, action.item, action.exercise, action.setNumber).values;
       const ticked = { ...shown, ...(action.values ?? {}) };
-      if (set.done && !action.values) return state;
+      // One already logged stays as it is; one the host refused is sent again.
+      if (set.done && !set.refused && !action.values) return state;
       return changed(state, key, {
         ...set,
         done: true,

@@ -40,3 +40,11 @@ writes that both read "none yet".
 
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands.
+
+## Amended 2026-12-24: a rule for the records that have nothing in one field
+
+`whenEmpty` names one more field of the object, and the rule counts only records where it is
+empty. An object may so hold two kinds of record, each unique in its own way: a card on a board is
+one per person and pipeline, except a card kept for one record, which is one per that record
+([ADR 1370](1370-pipelines-follow-ups-and-campaigns.md)). The index gains `AND <field> IS NULL`;
+the check before the write and the check on install ask the same.

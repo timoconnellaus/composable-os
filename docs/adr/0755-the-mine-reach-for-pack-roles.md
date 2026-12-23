@@ -199,3 +199,11 @@ and each person in those roles, only their name and primary phone.
   `myVisits` gives each visit its `client`: the tenant when the job has one, else the customer.
 - **Tests:** `packs/jobs/test/jobs.test.ts` (the declaration and the check's refusals) and
   `apps/runner/test/jobs.test.ts` ("sees the client's name and phone on its own visit only").
+
+## Amended 2026-12-24 (a time moved through one named tool)
+
+A reach may declare `retime` on one object. A write to the window's times is then let through
+only from a tool the declaration names, called by the limited account as a person, to a time
+ahead of now and inside the declared days, and recorded on the record as theirs. Every other
+write to a deciding field is refused as before. See
+[ADR 1840](1840-a-role-held-to-its-own-records-moves-a-time-through-one-tool.md).

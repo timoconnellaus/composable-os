@@ -107,7 +107,7 @@ A piece of work for a customer, or an internal project, moving through the stage
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `jobs`, position 30 |
-| Behaviours | [`stages`](/reference/behaviours/#stages), [`workedOn`](/reference/behaviours/#workedon), [`agreements`](/reference/behaviours/#agreements), [`parties`](/reference/behaviours/#parties), [`unique`](/reference/behaviours/#unique) |
+| Behaviours | [`stages`](/reference/behaviours/#stages), [`workedOn`](/reference/behaviours/#workedon), [`quoted`](/reference/behaviours/#quoted), [`agreements`](/reference/behaviours/#agreements), [`parties`](/reference/behaviours/#parties), [`intake`](/reference/behaviours/#intake), [`unique`](/reference/behaviours/#unique) |
 | Indexes | `stage`; `pipeline, status`; `status, updatedAt`; `customer`; `site`; `organisation`; `owner, status` |
 | Owner field | `owner` |
 
@@ -133,12 +133,14 @@ A piece of work for a customer, or an internal project, moving through the stage
 | `workDone` | `longText` | Work done |   |   | What was done, in the customer's words: written by the crew or the office before the customer signs the work off, and held once they have. |
 | `lostReason` | `select` | Lost reason |   | one of `price`, `competitor`, `timing`, `noResponse`, `cancelledByCustomer`, `notForUs`, `other` | Required to move a job to a lost stage. |
 | `closedAt` | `datetime` | Closed |   | read-only | Set when the job enters a won or lost stage; cleared when it reopens. |
-| `acceptedAt` | `datetime` | Accepted at |   | read-only | When the customer accepted the work. Set by the office's record of it (recordAcceptance) until quotes are built; the Accepted stage needs it. |
+| `acceptedAt` | `datetime` | Accepted at |   | read-only | When the customer accepted the work: their quote, or the office's record of it (recordAcceptance). The Accepted stage needs it. |
 | `acceptedBy` | `select` | Accepted by |   | one of `quote`, `office`; read-only | A quote the customer accepted, or the office on the customer's word. |
-| `acceptedHow` | `text` | How it was accepted |   | read-only | What the office recorded (a signed paper estimate, a phone call). |
+| `acceptedHow` | `text` | How it was accepted |   | read-only | The quote's number, or what the office recorded (a signed paper estimate, a phone call). |
 | `acceptedByName` | `text` | Acceptance recorded by |   | read-only |   |
 | `signedOffAt` | `datetime` | Signed off at |   | read-only | When the customer signed the work off. The Signed off stage needs it. |
 | `invoicedAt` | `datetime` | Invoiced at |   | read-only | When an invoice was issued for it. The Invoiced stage needs it. |
+| `source` | `select` | Came from |   | one of `website`; read-only | Website: a booking form made the job. Empty for a job the office took. Set by the host. |
+| `addressGiven` | `text` | Address given |   |   | The address the customer typed on the booking form. The job's site is made from it. |
 | `requestKey` | `text` | Request key |   | read-only | Set by enquire: the same enquiry sent again finds this job. |
 | `importWritten` | `longText` | Import record |   | read-only | Set by importJob: what an import last wrote on a job it brought in from another system, so its next run changes the job only while it is still as it left it. |
 
@@ -183,6 +185,22 @@ A piece of work for a customer, or an internal project, moving through the stage
     ],
     "title": "title",
     "readers": "jobs:manage"
+  },
+  "quoted": {
+    "acceptedAt": "acceptedAt",
+    "acceptedBy": {
+      "field": "acceptedBy",
+      "value": "quote"
+    },
+    "acceptedHow": "acceptedHow",
+    "lines": {
+      "object": "line",
+      "from": "draft",
+      "only": {
+        "field": "kind",
+        "value": "estimate"
+      }
+    }
   },
   "agreements": {
     "point": "signoff",
@@ -266,6 +284,16 @@ A piece of work for a customer, or an internal project, moving through the stage
         "label": "Tenant"
       }
     ]
+  },
+  "intake": {
+    "role": "destination",
+    "person": "customer",
+    "fields": [
+      "title",
+      "description",
+      "addressGiven"
+    ],
+    "source": "source"
   },
   "unique": [
     {
@@ -354,6 +382,7 @@ A kind of visit (a site visit, electrical work, a clean): how long it usually ta
 | `defaultMinutes` | `number` | Usual length (minutes) |   | default `60`; min 15; max 1440 |   |
 | `checklist` | `checklist` | Checklist |   | a person's to change | Ticked off by each person on a visit of this type (a safety check). |
 | `pricing` | `select` | Priced by |   | one of `callout`, `fixed`, `quote`; default `"callout"` | How a job of this type is priced unless the office changes it on the job: the call-out fee then the hourly rate, the type's fixed price, or a quote first. |
+| `dueAgainMonths` | `number` | Due again after (months) |   | min 1; max 120 | For work a customer needs again (a yearly service): how long after the job is paid the next one is due. Empty: never. |
 | `doneBy` | `text` | Done by |   |   | Who does it, where it takes a licence or a ticket (Gasfitter). Words only: who is qualified for a visit type is kept with the roster. |
 
 ### Behaviour declarations
@@ -400,6 +429,12 @@ One booked time at a job's site, with its crew. Moving it moves everyone on it; 
 | `zone` | `timezone` | Time zone |   |   |   |
 | `arrivalWindow` | `text` | Arrival window |   |   | What the customer is told (between 8 and 10). |
 | `crewNotes` | `longText` | Notes for the crew |   |   |   |
+| `movedAt` | `datetime` | Last moved |   | read-only |   |
+| `movedBy` | `user` | Moved by |   | read-only |   |
+| `movedByName` | `text` | Moved by (name) |   | read-only |   |
+| `movedVia` | `select` | Moved from |   | one of `office`, `phone`; read-only |   |
+| `movedFromStarts` | `datetime` | Was to start |   | read-only |   |
+| `movedFromEnds` | `datetime` | Was to end |   | read-only |   |
 | `state` | `select` | State |   | one of `booked`, `on_the_way`, `on_site`, `done`, `missed`, `cancelled`; default `"booked"` |   |
 | `wholeDay` | `boolean` | A whole day |   | read-only | Booked for the working day, not a window: the schedule draws it across the day. |
 | `span` | `text` | Booked together |   | read-only | Shared by the visits of one booking over several days (set by bookDays): the schedule draws them as one bar. Each day can still be moved or cancelled alone. |
@@ -626,6 +661,57 @@ One person's place on a visit: a shift at the visit's time, on the roster and in
 
 </details>
 
+## Job photo (`jobs.photo`)
+
+A photo taken on a visit, kept on its job: the picture, who took it and when. Added by the pack's tool from the phone; read by the office with the job.
+
+|  |  |
+| --- | --- |
+| Plural | Job photos |
+| Title field | `name` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique) |
+| Indexes | `job, takenAt`; `visit` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name |   | read-only |   |
+| `job` | `relation` | Job |   | to `jobs.job`; read-only |   |
+| `visit` | `relation` | Visit |   | to `jobs.visit`; read-only |   |
+| `picture` | `file` | Picture |   | read-only |   |
+| `takenBy` | `user` | Taken by |   | read-only |   |
+| `takenByName` | `text` | Taken by (name) |   | read-only |   |
+| `takenAt` | `datetime` | Taken |   | read-only |   |
+| `timeIs` | `select` | Time is |   | one of `taken`, `sent`; read-only |   |
+| `state` | `select` | State |   | one of `kept`, `removed`; default `"kept"`; read-only |   |
+| `requestKey` | `text` | Request key |   | read-only |   |
+
+### Relations
+
+- `job` → `jobs.job`
+- `visit` → `jobs.visit`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "requestKey"
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
 ## Job line (`jobs.line`)
 
 Something quoted, added, used or owed on a job: an estimate line, a variation's line, a material used or labour. Written by the pack's tools while a draft; approved, voided and billed only by its tools and the host.
@@ -754,10 +840,20 @@ Something quoted, added, used or owed on a job: an estimate line, a variation's 
         ]
       },
       {
-        "from": [
-          "draft",
-          "approved"
+        "from": "draft",
+        "to": "void",
+        "by": [
+          "host"
         ],
+        "tools": [
+          "voidLine",
+          "editLine",
+          "removeMaterial"
+        ],
+        "final": true
+      },
+      {
+        "from": "approved",
         "to": "void",
         "by": [
           "host"
@@ -1055,6 +1151,83 @@ What another business sent when it ordered a job (an agency, a strata manager, a
       ]
     }
   ]
+}
+```
+
+</details>
+
+## Service due (`jobs.service`)
+
+Work a customer had done that is due again (a yearly hot water service), counted from the job it was last done on. Booked once they have a visit for it, or have had it done since. Not needed when the office says so.
+
+|  |  |
+| --- | --- |
+| Plural | Services due |
+| Title field | `title` |
+| Listed in | no menu: reached by links and search |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
+| Indexes | `customer, state`; `state` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Title |   | read-only |   |
+| `customer` | `relation` | Customer |   | to `person`; read-only |   |
+| `workType` | `relation` | Type of work |   | to `jobs.visittype`; read-only |   |
+| `job` | `relation` | Last job |   | to `jobs.job`; read-only |   |
+| `dueOn` | `date` | Due |   | read-only |   |
+| `state` | `select` | State |   | one of `due`, `booked`, `notNeeded`; default `"due"` |   |
+
+### Relations
+
+- `customer` → `person`
+- `workType` → `jobs.visittype`
+- `job` → `jobs.job`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "job"
+      ]
+    }
+  ],
+  "states": {
+    "field": "state",
+    "initial": "due",
+    "create": {
+      "requires": [
+        "customer",
+        "workType",
+        "job"
+      ]
+    },
+    "moves": [
+      {
+        "from": "due",
+        "to": "booked",
+        "by": [
+          "staff"
+        ],
+        "final": true
+      },
+      {
+        "from": "due",
+        "to": "notNeeded",
+        "by": [
+          "staff"
+        ],
+        "final": true
+      }
+    ]
+  }
 }
 ```
 

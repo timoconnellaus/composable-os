@@ -6,13 +6,20 @@
 // the session's; the shell then forgets which tab was open and shows sign-in again, and the app
 // clears what it kept in memory (`onSignedOut`). A session the host ended (a removed account) is
 // noticed when the app comes back to the front or a tab is opened.
+//
+// The phone's own bars: the app gives the heights the phone keeps at the top and the foot (`top`
+// and `inset`, from its safe-area insets; the template's App.tsx reads them), and the shell keeps
+// every screen, sign-in included, clear of both. It also sets the status bar's clock and battery
+// to the colour that reads on the theme's background.
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { AppState, BackHandler, Platform, StyleSheet, View } from "react-native";
+import { AppState, SafeAreaView, StatusBar, StyleSheet, View } from "react-native";
 import type { LucideIcon } from "../native-base/icon.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { TabBar } from "../native-base/tab-bar.tsx";
 import { Text } from "../native-base/text.tsx";
-import { theme } from "../native-base/theme.ts";
+import { isDark, theme } from "../native-base/theme.ts";
+import { useBack } from "../native-base/use-back.ts";
+import { SheetFoot, WholeScreen } from "../native-base/whole-screen.ts";
 import { type SignInActions, SignInScreen } from "../native-sign-in/sign-in-screen.tsx";
 
 /** What the shell needs of the app's session. */
@@ -44,14 +51,20 @@ export interface AppTab<K extends string> {
 export function AppShell<K extends string>({
   session,
   tabs,
+  top,
   inset,
   email: kept,
   onSignedIn,
   onSignedOut,
 }: {
   session: AppSession;
-  /** The product's tabs, the first one opening first. At least one. */
+  /**
+   * The product's tabs, the first one opening first. At least one. Make them once (`useMemo`):
+   * which tab is first stays the same while the app is open.
+   */
   tabs: readonly [AppTab<K>, ...AppTab<K>[]];
+  /** The height the phone keeps at its top (the status bar, a notch), when the app knows it. */
+  top?: number;
   /** The height the phone keeps under the tab bar, when the app knows it. */
   inset?: number;
   /** The email the app kept from the last sign-in, shown after the app is opened again. */
@@ -125,61 +138,77 @@ export function AppShell<K extends string>({
   );
 
   // Android's back, on a tab's own first screen: to the first tab, and from there out of the app
-  // (the phone's own answer). A screen opened from another hears it first (`BackHeader`): the
-  // last to ask is the first told, so this asks once, before any of them.
-  const elsewhere = useRef(false);
-  elsewhere.current = Boolean(signedIn) && current !== first;
-  useEffect(() => {
-    if (Platform.OS !== "android") return;
-    const back = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (!elsewhere.current) return false;
-      setCurrent(first);
-      return true;
-    });
-    return () => back.remove();
-  }, [first]);
+  // (the phone's own answer). A screen opened from another hears it first (`BackHeader`).
+  useBack(signedIn && current !== first ? () => setCurrent(first) : null);
 
+  // The screens opened from a tab that take the whole phone (`useWholeScreen`), counted: the tab
+  // bar is hidden while there is one.
+  const [whole, setWhole] = useState(0);
+  const hideTabs = useCallback(() => {
+    setWhole((n) => n + 1);
+    return () => setWhole((n) => n - 1);
+  }, []);
+
+  // Every screen starts under the phone's status bar, whose clock reads on the background.
+  const head = top === undefined ? null : { paddingTop: top };
+  const bar = <StatusBar barStyle={dark ? "light-content" : "dark-content"} />;
   if (signedIn === null) {
     return (
-      <Screen>
-        <Text tone="muted">Loading…</Text>
-      </Screen>
+      <View style={[styles.app, head]}>
+        {bar}
+        <Screen>
+          <Text tone="muted">Loading…</Text>
+        </Screen>
+      </View>
     );
   }
   if (!signedIn) {
+    // Sign-in has no tab bar under it: it keeps clear of the phone's foot itself.
+    const signInFoot = inset === undefined ? null : { paddingBottom: inset };
     return (
-      <SignInScreen
-        actions={{
-          requestCode: (address) => {
-            typed.current = address.trim();
-            return session.requestCode(address);
-          },
-          signIn: (address, code) => {
-            typed.current = address.trim();
-            return session.signIn(address, code);
-          },
-        }}
-        onSignedIn={() => {
-          setEmail(typed.current || null);
-          setSignedIn(true);
-          onSignedIn?.(typed.current);
-        }}
-      />
+      <View style={[styles.app, head, signInFoot]}>
+        {bar}
+        <SignInScreen
+          actions={{
+            requestCode: (address) => {
+              typed.current = address.trim();
+              return session.requestCode(address);
+            },
+            signIn: (address, code) => {
+              typed.current = address.trim();
+              return session.signIn(address, code);
+            },
+          }}
+          onSignedIn={() => {
+            setEmail(typed.current || null);
+            setSignedIn(true);
+            onSignedIn?.(typed.current);
+          }}
+        />
+      </View>
     );
   }
   const tab = tabs.find((t) => t.key === current) ?? tabs[0];
   const drawn = tab.render({ email: email ?? kept ?? null, signOut, open });
+  const tabBar = tabs.length > 1 && whole === 0;
+  // The space the phone keeps at the foot, which the tab bar leaves clear when it is there.
+  const foot = !tabBar && inset !== undefined ? { paddingBottom: inset } : null;
   return (
-    <View style={styles.app}>
+    <View style={[styles.app, head, foot]}>
+      {bar}
       {/* Keyed by tab: each tab starts at its top, with its own state. */}
-      {tab.ownScreen ? (
-        <View key={tab.key} style={styles.own}>
-          {drawn}
-        </View>
-      ) : (
-        <Screen key={tab.key}>{drawn}</Screen>
-      )}
-      {tabs.length > 1 ? (
+      <SheetFoot value={inset ?? 0}>
+        <WholeScreen value={hideTabs}>
+          {tab.ownScreen ? (
+            <SafeAreaView key={tab.key} style={styles.own}>
+              {drawn}
+            </SafeAreaView>
+          ) : (
+            <Screen key={tab.key}>{drawn}</Screen>
+          )}
+        </WholeScreen>
+      </SheetFoot>
+      {tabBar ? (
         <TabBar
           tabs={tabs.map(({ key, label, icon }) => ({ key, label, ...(icon ? { icon } : {}) }))}
           current={tab.key}
@@ -191,7 +220,10 @@ export function AppShell<K extends string>({
   );
 }
 
+/** A dark background takes the status bar's light clock and battery. */
+const dark = isDark(theme.color.background);
+
 const styles = StyleSheet.create({
   app: { flex: 1, backgroundColor: theme.color.background },
-  own: { flex: 1 },
+  own: { flex: 1, backgroundColor: theme.color.background },
 });

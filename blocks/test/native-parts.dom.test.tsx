@@ -9,15 +9,17 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BackHeader } from "../native-base/back-header.tsx";
+import { brands } from "../native-base/brands.ts";
 import { Button } from "../native-base/button.tsx";
 import { ItemRow } from "../native-base/item-row.tsx";
 import { drawsOwnDivider } from "../native-base/list.tsx";
 import { Row } from "../native-base/row.tsx";
 import { SearchField } from "../native-base/search-field.tsx";
+import { Sheet } from "../native-base/sheet.tsx";
 import { Stepper, stepperNext } from "../native-base/stepper.tsx";
 import { TabBar } from "../native-base/tab-bar.tsx";
-import { isDark, palettes, theme } from "../native-base/theme.ts";
-import { adjustables } from "./react-native-shim.tsx";
+import { isDark, palettes, readsOn, theme } from "../native-base/theme.ts";
+import { adjustables, keyboard, modalBack } from "./react-native-shim.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -71,6 +73,57 @@ describe("TabBar", () => {
     expect(host.querySelector("rn-safe-area")).not.toBeNull();
     draw(<TabBar tabs={[{ key: "a", label: "A" }]} current="a" onChange={() => {}} inset={34} />);
     expect(host.querySelector("rn-safe-area")).toBeNull();
+  });
+});
+
+describe("the tab bar's colours", () => {
+  it("every brand's open tab and its other tabs read on that brand's bar, light and dark", () => {
+    for (const [name, modes] of Object.entries(brands)) {
+      for (const [mode, look] of Object.entries(modes)) {
+        expect(readsOn(look.chromeCurrent, look.chrome), `${name} ${mode} open tab`).toBe(true);
+        expect(readsOn(look.chromeMuted, look.chrome), `${name} ${mode} other tabs`).toBe(true);
+      }
+    }
+  });
+});
+
+describe("Sheet", () => {
+  it("Android's back puts the keyboard away first, and then closes the sheet", () => {
+    let closed = 0;
+    draw(
+      <Sheet open title="Finish visit" onClose={() => closed++}>
+        <Button label="Cancel" onPress={() => {}} />
+      </Sheet>,
+    );
+    act(() => keyboard.show());
+    act(() => modalBack.press());
+    expect(keyboard.up).toBe(false);
+    expect(closed).toBe(0);
+    act(() => modalBack.press());
+    expect(closed).toBe(1);
+  });
+
+  it("a keyboard whose going was never heard does not hold the sheet open", () => {
+    let closed = 0;
+    draw(
+      <Sheet open onClose={() => closed++}>
+        <Button label="Cancel" onPress={() => {}} />
+      </Sheet>,
+    );
+    act(() => keyboard.show());
+    // The phone put it away without saying so.
+    keyboard.up = false;
+    act(() => modalBack.press());
+    act(() => modalBack.press());
+    expect(closed).toBe(1);
+  });
+});
+
+describe("Button", () => {
+  it("is still named by its words while busy, when the spinner has none", () => {
+    draw(<Button label="Finish visit" busy onPress={() => {}} />);
+    expect(byLabel("Finish visit").dataset.role).toBe("button");
+    expect(byLabel("Finish visit").textContent).toBe("");
   });
 });
 

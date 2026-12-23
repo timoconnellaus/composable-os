@@ -194,7 +194,9 @@ twice ([screen standards](../screen-standards.md)). A survey that day found the 
   that they now depend on `ui-select`; `cos add ui-select` copies it and prints the packages to
   install (`lucide-react`, `radix-ui`). Its own `styles.css` is never changed, so it adds the two
   `--popover` values, their two `--color-popover*` lines and, for the opening, `tw-animate-css`
-  by hand: without the tokens the list is drawn with no background.
+  by hand: without the tokens the list is drawn with no background. The same goes for the three
+  `--warning-*` values and their `--color-warning-*` lines (2026-12-23): without them a `warning`
+  Badge or Alert has no fill.
 
 - **The base layer is every part a block needs** (the second step, same day): `ui-alert-dialog`,
   `ui-badge`, `ui-button`, `ui-card`, `ui-checkbox`, `ui-empty` (an empty state), `ui-field` (a

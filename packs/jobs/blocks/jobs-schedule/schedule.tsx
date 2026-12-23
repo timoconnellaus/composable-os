@@ -9,11 +9,11 @@
 import { dateIn, formatDay } from "@composable-os/client";
 import { type JobsHooks, visitWhen, workingDaysFrom } from "@composable-os/pack-jobs/client";
 import type { RosteringHooks } from "@composable-os/pack-rostering/client";
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Alert, AlertAction, AlertTitle } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { Field, FieldDescription, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldDescription, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { OptionCard } from "../ui-option-card/option-card.tsx";
 import { RadioGroup } from "../ui-radio-group/radio-group.tsx";
@@ -103,6 +103,7 @@ export function Schedule({
   rostering,
   links,
   addresses,
+  recordId,
 }: {
   jobs: Jobs;
   rostering: Rostering;
@@ -110,11 +111,14 @@ export function Schedule({
   links?: { record: (object: string, id: string) => string; go: (href: string) => void };
   /** The host's rules and lookup for an address, for the New job form. */
   addresses?: Addresses;
+  /** The job a visit is being booked for (`?record=`, from the job's own page). */
+  recordId?: string;
 }) {
   const me = rostering.useMe();
   const waiting = jobs.useVisitsToArrange();
-  const [choosing, setChoosing] = useState(false);
-  const [jobId, setJobId] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(Boolean(recordId));
+  const bookFormId = useId();
+  const [jobId, setJobId] = useState<string | null>(recordId ?? null);
   const [day, setDay] = useState<string | null>(null);
   const [booking, setBooking] = useState<{ jobId: string; date: string } | null>(null);
   const [done, setDone] = useState<Done | null>(null);
@@ -124,6 +128,7 @@ export function Schedule({
   // The job just typed in: listed first in "Book a visit" until it is booked, wherever it falls
   // in the jobs that are waiting (the newest is last, and a long list is cut).
   const [added, setAdded] = useState<WaitingJob | null>(null);
+  const [arrived, setArrived] = useState(false);
   // The week is read again after a booking, a move or an undo: it opens on that visit's week.
   const [shown, setShown] = useState<{ from?: string; turn: number }>({ turn: 0 });
 
@@ -132,6 +137,17 @@ export function Schedule({
   const days = today ? workingDaysFrom(today, DAYS_AHEAD, zone) : [];
   const date = day ?? days[0]?.date ?? today;
   const listed = waitingJobs(waiting.data?.toArrange ?? []);
+  // A job come from its own page is listed first until it is booked, as one just typed in is.
+  const from = jobs.useJobSummary(recordId && !arrived ? recordId : null);
+  useEffect(() => {
+    if (!recordId || arrived || !from.data) return;
+    setArrived(true);
+    setAdded({
+      jobId: recordId,
+      title: from.data.title ?? "Job",
+      line: from.data.site?.name ?? from.data.site?.address ?? "",
+    });
+  }, [recordId, arrived, from.data]);
   const list = added ? [added, ...listed.filter((j) => j.jobId !== added.jobId)] : listed;
   const chosen = list.find((j) => j.jobId === jobId) ?? null;
 
@@ -244,12 +260,9 @@ export function Schedule({
         footer={
           <>
             <Button
-              disabled={!chosen || !date}
-              onClick={() => {
-                if (!chosen || !date) return;
-                setBooking({ jobId: chosen.jobId, date });
-                setChoosing(false);
-              }}
+              type="submit"
+              form={bookFormId}
+              disabled={!waiting.data || !list.length || !date}
             >
               Choose a time
             </Button>
@@ -266,7 +279,16 @@ export function Schedule({
         ) : list.length === 0 ? (
           <EmptyState title="No jobs are waiting for a visit." />
         ) : (
-          <>
+          <Form
+            id={bookFormId}
+            className="contents"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!chosen || !date) return;
+              setBooking({ jobId: chosen.jobId, date });
+              setChoosing(false);
+            }}
+          >
             <Field>
               <FieldLabel>Day</FieldLabel>
               <Select value={date} onValueChange={setDay}>
@@ -282,7 +304,7 @@ export function Schedule({
                 </SelectContent>
               </Select>
             </Field>
-            <Field>
+            <Field need="required" missing="Choose a job">
               <FieldLabel>Job</FieldLabel>
               <RadioGroup value={jobId ?? ""} onValueChange={setJobId} aria-label="Job">
                 {list.map((job) => (
@@ -300,7 +322,7 @@ export function Schedule({
                 <FieldDescription>More jobs are waiting than are listed here.</FieldDescription>
               )}
             </Field>
-          </>
+          </Form>
         )}
       </ItemSheet>
       {booking && (

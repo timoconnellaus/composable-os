@@ -11874,7 +11874,7 @@
               "type": "string",
               "maxLength": 40
             },
-            "description": "The answers by question key: text, email, phone and date as strings (a date YYYY-MM-DD), number and rating as numbers, a choice as a string or a list of strings, yes/no and a tick box as true or false. Leave out what was not answered.",
+            "description": "The answers by question key: text, email, phone and date as strings (a date YYYY-MM-DD), number and rating as numbers, a choice as a string or a list of strings, yes/no and a consent line as true or false. Leave out what was not answered.",
             "type": "object",
             "properties": {},
             "additionalProperties": {}
@@ -11975,7 +11975,7 @@
               "type": "string",
               "maxLength": 40
             },
-            "description": "The answers by question key: text, email, phone and date as strings (a date YYYY-MM-DD), number and rating as numbers, a choice as a string or a list of strings, yes/no and a tick box as true or false. Leave out what was not answered.",
+            "description": "The answers by question key: text, email, phone and date as strings (a date YYYY-MM-DD), number and rating as numbers, a choice as a string or a list of strings, yes/no and a consent line as true or false. Leave out what was not answered.",
             "type": "object",
             "properties": {},
             "additionalProperties": {}

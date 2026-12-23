@@ -1,4 +1,4 @@
-// The parts the bookings screens share: the sheet a class opens in (this file), and the website's
+// The parts the bookings screens share: the sheet a class opens in, and the website's
 // page, timetable and bookings at phone and desktop widths.
 import { t } from "@composable-os/pack-bookings/messages";
 import type { ComponentProps } from "react";

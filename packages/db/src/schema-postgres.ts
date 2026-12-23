@@ -4620,6 +4620,9 @@ export interface CoreFollowUpTable {
   task_id: ColumnType<string | null, string | null | undefined, string | null>;
   settled_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
   settled_by: ColumnType<string | null, string | null | undefined, string | null>;
+  on_yes: ColumnType<number, number | undefined, number>;
+  subject_object: ColumnType<string | null, string | null | undefined, string | null>;
+  subject_id: ColumnType<string | null, string | null | undefined, string | null>;
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
 }

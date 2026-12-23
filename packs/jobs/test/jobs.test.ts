@@ -12,7 +12,9 @@ import {
 } from "@composable-os/sdk";
 import { createTestHost, ExtensionToolError } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
+import { addMonths, DUE_SQL, isSiteTyped } from "../automations.ts";
 import extension from "../index.ts";
+import { SERVICE } from "../tools.ts";
 
 const JOB = "jobs.job";
 const SITE = "jobs.site";
@@ -755,6 +757,104 @@ describe("the crew's day", () => {
   });
 });
 
+describe("photos on a visit", () => {
+  const PHOTO = "jobs.photo";
+  const rows = () => ({
+    ...base(),
+    [VISIT]: [{ id: "vis_1", job: "job_1", state: "on_site" }],
+    [PLACE]: [{ id: "pl_1", visit: "vis_1", staff: "usr_crew", state: "booked" }],
+  });
+
+  it("addPhoto puts the caller's upload on the visit's job, once however often it is sent", async () => {
+    const { host } = hostWith(rows());
+    const fileId = host.upload({ by: "usr_crew" });
+    const input = { visitId: "vis_1", fileId, requestId: "req-photo-0001" };
+    const out = await host.runTool<{ photoId: string; existing: boolean }>("addPhoto", input, {
+      caller: CREW,
+    });
+    expect(out.existing).toBe(false);
+    expect(rowOf(host, PHOTO, out.photoId)).toMatchObject({
+      job: "job_1",
+      visit: "vis_1",
+      picture: fileId,
+      takenBy: "usr_crew",
+      takenByName: "Ari Crew",
+      state: "kept",
+    });
+    expect(host.files.get(fileId)?.attached).toMatchObject({ object: PHOTO, id: out.photoId });
+    expect(await host.runTool("addPhoto", input, { caller: CREW })).toEqual({
+      photoId: out.photoId,
+      existing: true,
+    });
+    const job = await host.runTool<{
+      photos: { id: string; visitId: string; mine: boolean; takenByName: string | null }[];
+      morePhotos: boolean;
+    }>("myJob", { jobId: "job_1" }, { caller: CREW });
+    expect(job.photos).toMatchObject([
+      { id: out.photoId, visitId: "vis_1", mine: true, takenByName: "Ari Crew" },
+    ]);
+    // When and by whom, never the picture.
+    expect(JSON.stringify(job.photos)).not.toContain(fileId);
+    expect(job.morePhotos).toBe(false);
+  });
+
+  it("addPhoto keeps the phone's time for a picture sent late, and its own for a time that cannot be", async () => {
+    const { host } = hostWith(rows());
+    const hourAgo = new Date(Date.now() - 3_600_000).toISOString();
+    const late = await host.runTool<{ photoId: string }>(
+      "addPhoto",
+      { visitId: "vis_1", fileId: host.upload({ by: "usr_crew" }), takenAt: hourAgo },
+      { caller: CREW },
+    );
+    expect(rowOf(host, PHOTO, late.photoId).takenAt).toBe(hourAgo);
+    const ahead = new Date(Date.now() + 86_400_000).toISOString();
+    const odd = await host.runTool<{ photoId: string }>(
+      "addPhoto",
+      { visitId: "vis_1", fileId: host.upload({ by: "usr_crew" }), takenAt: ahead },
+      { caller: CREW },
+    );
+    expect(Date.parse(String(rowOf(host, PHOTO, odd.photoId).takenAt))).toBeLessThanOrEqual(
+      Date.now(),
+    );
+  });
+
+  it("addPhoto refuses a picture someone else uploaded", async () => {
+    const { host } = hostWith(rows());
+    const theirs = host.upload({ by: "usr_other" });
+    await expect(
+      host.runTool("addPhoto", { visitId: "vis_1", fileId: theirs }, { caller: CREW }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+  });
+
+  it("removePhoto takes back the caller's own photo and its picture, and no one else's", async () => {
+    const { host } = hostWith(rows());
+    const mine = await host.runTool<{ photoId: string }>(
+      "addPhoto",
+      { visitId: "vis_1", fileId: host.upload({ by: "usr_crew" }) },
+      { caller: CREW },
+    );
+    const office = { kind: "staff" as const, userId: "usr_office", name: "Office" };
+    const theirs = await host.runTool<{ photoId: string }>(
+      "addPhoto",
+      { visitId: "vis_1", fileId: host.upload({ by: "usr_office" }) },
+      { caller: office },
+    );
+    await host.runTool("removePhoto", { photoId: mine.photoId }, { caller: CREW });
+    expect(rowOf(host, PHOTO, mine.photoId)).toMatchObject({ state: "removed", picture: null });
+    // Sent again, nothing changes.
+    await host.runTool("removePhoto", { photoId: mine.photoId }, { caller: CREW });
+    await expect(
+      host.runTool("removePhoto", { photoId: theirs.photoId }, { caller: CREW }),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    const job = await host.runTool<{ photos: { id: string; mine: boolean }[] }>(
+      "myJob",
+      { jobId: "job_1" },
+      { caller: CREW },
+    );
+    expect(job.photos).toMatchObject([{ id: theirs.photoId, mine: false }]);
+  });
+});
+
 describe("lines", () => {
   it("addMaterial records what and how many, recorded by the caller; the same request once", async () => {
     const { host } = hostWith(base());
@@ -777,6 +877,45 @@ describe("lines", () => {
       caller: CREW,
     });
     expect(again).toEqual({ lineId: out.lineId, existing: true });
+  });
+
+  it("removeMaterial takes back the caller's own draft material, and no one else's", async () => {
+    const { host } = hostWith(base());
+    const add = (requestId: string, caller = CREW) =>
+      host.runTool<{ lineId: string }>(
+        "addMaterial",
+        { jobId: "job_1", description: "Double power point", quantity: 2, requestId },
+        { caller },
+      );
+    const mine = await add("req-mat-0002");
+    const job = await host.runTool<{
+      materials: { id: string; mine: boolean; state: string | null }[];
+    }>("myJob", { jobId: "job_1" }, { caller: CREW });
+    expect(job.materials).toEqual([
+      expect.objectContaining({ id: mine.lineId, mine: true, state: "draft" }),
+    ]);
+    await host.runTool("removeMaterial", { lineId: mine.lineId }, { caller: CREW });
+    expect(rowOf(host, LINE, mine.lineId)).toMatchObject({ state: "void", voidReason: "voided" });
+    // Sent again, nothing changes.
+    await host.runTool("removeMaterial", { lineId: mine.lineId }, { caller: CREW });
+    // Taken back, it is no longer among the job's materials.
+    const after = await host.runTool<{ materials: unknown[]; moreMaterials: boolean }>(
+      "myJob",
+      { jobId: "job_1" },
+      { caller: CREW },
+    );
+    expect(after).toMatchObject({ materials: [], moreMaterials: false });
+    // Someone else's, and one the office has approved, stay.
+    const theirs = await add("req-mat-0003", { ...CREW, userId: "usr_other", name: "Dale" });
+    await expect(
+      host.runTool("removeMaterial", { lineId: theirs.lineId }, { caller: CREW }),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    const approved = await add("req-mat-0004");
+    rowOf(host, LINE, approved.lineId).state = "approved";
+    await expect(
+      host.runTool("removeMaterial", { lineId: approved.lineId }, { caller: CREW }),
+    ).rejects.toMatchObject({ code: "conflict", details: { rule: "material_not_draft" } });
+    expect(rowOf(host, LINE, approved.lineId).state).toBe("approved");
   });
 
   it("addLine adds a priced draft; editLine replaces a draft by a corrected copy, once", async () => {
@@ -1137,5 +1276,242 @@ describe("the street address a maps app is given", () => {
     expect(streetLine("Shop 2B, 10 Sample Road")).toBe("10 Sample Road");
     expect(streetLine("Lot 14, Wattle Rise estate")).toBeNull();
     expect(streetLine(null)).toBeNull();
+  });
+});
+
+describe("work that is due again (test host)", () => {
+  const typed = (): Rows => ({
+    [VISIT_TYPE]: [
+      { id: "vt_1", name: "Electrical" },
+      { id: "vt_2", name: "Hot water service", dueAgainMonths: 12 },
+    ],
+  });
+
+  it("adds whole months, on the last day of a short one", () => {
+    expect(addMonths("2026-01-31T03:00:00.000Z", 1)).toBe("2026-02-28T03:00:00.000Z");
+    expect(addMonths("2028-02-29T00:00:00.000Z", 12)).toBe("2029-02-28T00:00:00.000Z");
+    expect(addMonths("2026-12-24T00:00:00.000Z", -12)).toBe("2025-12-24T00:00:00.000Z");
+    expect(addMonths("2026-11-30T00:00:00.000Z", 3)).toBe("2027-02-28T00:00:00.000Z");
+  });
+
+  it("notes a service for each paid job that came due, asking only about types with months", async () => {
+    const { host, calls } = hostWith(typed(), ({ sql }) => ({
+      rows:
+        sql === DUE_SQL
+          ? [{ id: "job_9", customer: "per_1", closed_at: "2025-12-20T02:00:00.000Z" }]
+          : [],
+    }));
+    const run = await host.runAutomation("servicesDue", {});
+    expect(run.error).toBeNull();
+    expect(run.undeclared).toEqual([]);
+    expect(run.value).toEqual({ due: 1, booked: 0, skipped: 0 });
+    expect(calls.filter((c) => c.sql === DUE_SQL).map((c) => (c.params as string[])[0])).toEqual([
+      "vt_2",
+    ]);
+    expect(rowsOf(host, SERVICE)).toEqual([
+      expect.objectContaining({
+        title: "Hot water service due",
+        customer: "per_1",
+        workType: "vt_2",
+        job: "job_9",
+        dueOn: "2026-12-20",
+      }),
+    ]);
+  });
+
+  it("a visit booked marks that customer's services booked, and one marked already is no fault", async () => {
+    const due = { [SERVICE]: [{ id: "srv_1", state: "due", customer: "per_1" }] };
+    const seed: Rows = {
+      [JOB]: [{ id: "job_2", title: "Service", customer: "per_1" }],
+      [VISIT]: [{ id: "vis_1", job: "job_2" }],
+      ...due,
+    };
+    const { host, calls } = hostWith(seed, () => ({ rows: [{ id: "srv_1" }] }));
+    const event = { record: { object: VISIT, id: "vis_1" } };
+    const run = await host.runAutomation("serviceBooked", event);
+    expect(run.error).toBeNull();
+    expect(run.undeclared).toEqual([]);
+    expect(run.value).toEqual({ booked: 1 });
+    expect(calls[0]?.params).toEqual(["per_1"]);
+    expect(rowOf(host, SERVICE, "srv_1").state).toBe("booked");
+
+    const raced = hostWith(seed, () => ({ rows: [{ id: "srv_1" }] }), {
+      "record.update": () => {
+        throw new ExtensionToolError("conflict", "Moved meanwhile", {});
+      },
+    });
+    const again = await raced.host.runAutomation("serviceBooked", event);
+    expect(again.error).toBeNull();
+    expect(again.value).toEqual({ booked: 0 });
+  });
+
+  it("keeps a deleted service as not needed, and leaves a booked one booked", async () => {
+    const kept = async (state: string) => {
+      const restored: unknown[] = [];
+      const { host } = hostWith({ [SERVICE]: [{ id: "srv_1", state }] }, undefined, {
+        "record.restore": (input) => restored.push(input),
+        ...(state === "due"
+          ? {}
+          : {
+              "record.update": () => {
+                throw new ExtensionToolError("conflict", "Moved meanwhile", {});
+              },
+            }),
+      });
+      const run = await host.runAutomation("serviceDeleted", {
+        record: { object: SERVICE, id: "srv_1" },
+      });
+      expect(run.error).toBeNull();
+      expect(run.undeclared).toEqual([]);
+      expect(restored).toEqual([{ object: SERVICE, id: "srv_1" }]);
+      return rowOf(host, SERVICE, "srv_1").state;
+    };
+    expect(await kept("due")).toBe("notNeeded");
+    expect(await kept("booked")).toBe("booked");
+  });
+
+  it("a service says what is due in its own words, and nobody writes them by hand", () => {
+    const { journeySignals, messageBlanks, objects } = hostWith().host.manifest;
+    expect(journeySignals?.serviceDue).toMatchObject({ object: "service", says: "title" });
+    expect(messageBlanks?.service?.blanks.type?.field).toBe("workType.name");
+    for (const field of ["title", "customer", "workType", "job", "dueOn"]) {
+      expect(objects.service?.fields[field]?.readOnly, field).toBe(true);
+    }
+  });
+});
+
+describe("a booking from the website", () => {
+  const booked = (sites: Rows[string] = [], job: Record<string, unknown> = {}): Rows => ({
+    [JOB]: [
+      {
+        id: "job_1",
+        title: "Book a plumber",
+        customer: "per_1",
+        source: "website",
+        addressGiven: " 4 Sample Rd, Newtown ",
+        ...job,
+      },
+    ],
+    [SITE]: sites,
+  });
+  const made = async (seed: Rows) => {
+    const { host } = hostWith(seed);
+    const run = await host.runAutomation("bookingSite", {
+      record: { object: JOB, id: "job_1" },
+    });
+    expect(run.error).toBeNull();
+    expect(run.undeclared).toEqual([]);
+    return { host, value: run.value };
+  };
+
+  it("makes the job's site from the address typed", async () => {
+    const { host, value } = await made(booked());
+    expect(value).toEqual({ made: true });
+    const [site] = rowsOf(host, SITE) as Record<string, unknown>[];
+    expect(site).toMatchObject({ line1: "4 Sample Rd, Newtown", customer: "per_1" });
+    expect(rowOf(host, JOB, "job_1").site).toBe(site?.id);
+  });
+
+  it("uses the site this customer already has there, and nobody else's", async () => {
+    const own = { id: "site_1", name: "Home", line1: "4 sample rd, newtown", customer: "per_1" };
+    const known = await made(booked([own]));
+    expect(known.value).toEqual({ made: false });
+    expect(rowOf(known.host, JOB, "job_1").site).toBe("site_1");
+    const other = await made(booked([{ ...own, customer: "per_2" }]));
+    expect(other.value).toEqual({ made: true });
+    expect(rowOf(other.host, JOB, "job_1").site).not.toBe("site_1");
+  });
+
+  it("knows a site the office made, its address in its parts, however the street is written", async () => {
+    const office = {
+      id: "site_1",
+      name: "Rental",
+      line1: "4 Sample Road",
+      suburb: "Newtown",
+      region: "NSW",
+      postcode: "2042",
+      customer: "per_1",
+    };
+    for (const addressGiven of [
+      "4 Sample Rd, Newtown",
+      "4 sample road newtown NSW 2042",
+      "4 Sample Rd",
+      "rental",
+    ]) {
+      const { host, value } = await made(booked([office], { addressGiven }));
+      expect(value, addressGiven).toEqual({ made: false });
+      expect(rowOf(host, JOB, "job_1").site, addressGiven).toBe("site_1");
+    }
+    // Another number, another suburb, or a flat at that address is another place.
+    for (const addressGiven of [
+      "14 Sample Rd, Newtown",
+      "4 Sample Rd, Enmore",
+      "2/4 Sample Rd, Newtown",
+    ]) {
+      const { host, value } = await made(booked([office], { addressGiven }));
+      expect(value, addressGiven).toEqual({ made: true });
+      expect(rowOf(host, JOB, "job_1").site, addressGiven).not.toBe("site_1");
+    }
+    const flat = await made(booked([{ ...office, line2: "Unit 2" }]));
+    expect(flat.value).toEqual({ made: true });
+  });
+
+  it("chooses no site where two of the customer's fit, and the one whose suburb was typed", async () => {
+    const two = [
+      { id: "site_1", name: "A", line1: "4 Sample Rd", suburb: "Newtown", customer: "per_1" },
+      { id: "site_2", name: "B", line1: "4 Sample Rd", suburb: "Enmore", customer: "per_1" },
+    ];
+    const unclear = await made(booked(two, { addressGiven: "4 Sample Rd" }));
+    expect(rowOf(unclear.host, JOB, "job_1").site ?? null).toBeNull();
+    expect(rowsOf(unclear.host, SITE)).toHaveLength(2);
+    const clear = await made(booked(two, { addressGiven: "4 Sample Rd, Enmore" }));
+    expect(rowOf(clear.host, JOB, "job_1").site).toBe("site_2");
+  });
+
+  it("leaves a site the office chose, and a booking with no address", async () => {
+    const chosen = await made(booked([], { site: "site_9" }));
+    expect(rowOf(chosen.host, JOB, "job_1").site).toBe("site_9");
+    const none = await made(booked([], { addressGiven: null }));
+    expect(rowsOf(none.host, SITE)).toEqual([]);
+  });
+});
+
+describe("which site a typed address is", () => {
+  const house = {
+    name: "4 Sample Rd",
+    line1: "4 Sample Rd",
+    line2: null,
+    suburb: "North Sydney",
+    region: "NSW",
+    postcode: "2060",
+    country: "AU",
+  };
+  const flat = { ...house, line2: "Unit 2" };
+
+  it.each(["4 Sample Rd", "4 sample road, North Sydney", "4 Sample Rd - North Sydney NSW 2060"])(
+    "is the house for %s",
+    (typed) => expect(isSiteTyped(typed, house)).toBe(true),
+  );
+
+  it.each(["4 Sample Rd, Sydney", "14 Sample Rd", "4 Sample Rd, Unit 2", "Sample Rd", "???"])(
+    "is not the house for %s",
+    (typed) => expect(isSiteTyped(typed, house)).toBe(false),
+  );
+
+  it("is a flat only where the flat was typed, though its site is named by its street line", () => {
+    expect(isSiteTyped("4 Sample Rd", flat)).toBe(false);
+    expect(isSiteTyped("4 Sample Rd, Unit 2, North Sydney", flat)).toBe(true);
+    expect(isSiteTyped("Unit 2, 4 Sample Rd", flat)).toBe(true);
+    expect(isSiteTyped("Unit 3, 4 Sample Rd", flat)).toBe(false);
+    expect(isSiteTyped("beach house", { ...flat, name: "Beach House" })).toBe(true);
+  });
+
+  it("does not take a site's name for its address where the two are different places", () => {
+    expect(isSiteTyped("12 Sample Rd", { ...house, name: "12 Sample Rd" })).toBe(false);
+    expect(isSiteTyped("Shop 3", { ...house, name: "Shop 3" })).toBe(true);
+  });
+
+  it("finds what an earlier try made, even from words with nothing to compare", () => {
+    expect(isSiteTyped("???", { name: "???", line1: "???" })).toBe(true);
   });
 });

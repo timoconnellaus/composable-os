@@ -47,7 +47,7 @@ Web. Paying for one class on a gym's site (stage 31a step 8, a drop-in): the wee
 
 ### bookings-native-check-in
 
-Native. The member's code to check in at the door, in the gym's app: a QR code that changes every 30 seconds, their next class today, and the PIN they can type at the tablet instead. [The block](/reference/blocks/bookings-native-check-in/).
+Native. The member's code to check in at the door (stage 96 step 9), opened from Account in the gym's app: the code to scan, its digits to type instead, and the way to the check-in PIN. [The block](/reference/blocks/bookings-native-check-in/).
 
 <img class="cos-screen cos-screen-native" src="/screens/bookings-native-check-in.png" alt="bookings-native-check-in, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
@@ -56,6 +56,12 @@ Native. The member's code to check in at the door, in the gym's app: a QR code t
 Native. The coach's class list in the gym's app (stage 31a step 9, decision 10): today's classes, and for the one picked, who is booked, ticked, not come and waiting, with a button to tick each name, untick it, or mark them as not come. [The block](/reference/blocks/bookings-native-class-list/).
 
 <img class="cos-screen cos-screen-native" src="/screens/bookings-native-class-list.png" alt="bookings-native-class-list, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
+
+### bookings-native-member-app
+
+Native. A gym's phone app for its members (agreed mock-up: .kim/mockups/gym/members-app-two-themes/the-members-app.html): the four tabs a member gets on the shared app shell (native-app). [The block](/reference/blocks/bookings-native-member-app/).
+
+<img class="cos-screen cos-screen-native" src="/screens/bookings-native-member-app.png" alt="bookings-native-member-app, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
 ### bookings-native-parts
 
@@ -71,7 +77,7 @@ Native. The timetable in the gym's app (stage 31a, decision 9; drawn by ClassesV
 
 ### bookings-parts
 
-Web. The parts the bookings screens share: the sheet a class opens in (this file), and the website's page, timetable and bookings at phone and desktop widths. [The block](/reference/blocks/bookings-parts/).
+Web. The parts the bookings screens share: the sheet a class opens in, and the website's page, timetable and bookings at phone and desktop widths. [The block](/reference/blocks/bookings-parts/).
 
 <img class="cos-screen" src="/screens/bookings-parts.png" alt="bookings-parts, drawn with dummy data" width="1024" height="1319" loading="lazy" decoding="async" />
 

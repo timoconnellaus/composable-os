@@ -42,7 +42,6 @@ import {
   type Prescription,
   type ProgramsHooks,
   pickerKey,
-  pickerTick,
   readAmount,
   relettered,
   restText,
@@ -67,6 +66,7 @@ import {
   BarChart2Icon,
   BookmarkIcon,
   ChevronDownIcon,
+  DumbbellIcon,
   EllipsisIcon,
   EyeIcon,
   FlagIcon,
@@ -98,7 +98,6 @@ import {
 } from "react";
 import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
-import { Checkbox } from "../ui-checkbox/checkbox.tsx";
 import {
   Dialog,
   DialogContent,
@@ -119,7 +118,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldError, FieldLabel, Form } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { Kbd } from "../ui-kbd/kbd.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui-popover/popover.tsx";
@@ -136,7 +135,9 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui-tooltip/tooltip.tsx";
 import { cn } from "../ui-utils/utils.ts";
+import { paletteWords } from "./add-palette.tsx";
 import type { Dragged, DropTarget } from "./class-reorder.tsx";
+import { PaletteBox, type PaletteResult } from "./palette-box.tsx";
 
 // --- What the session reads ------------------------------------------------------------------------
 
@@ -232,9 +233,8 @@ export interface ClassBuilderShown {
   /** "+ Add exercise" searching where the card goes, with what is typed. */
   adding?: AddTo;
   query?: string;
-  /** The full picker open, with these rows ticked (their keys: an exercise's id, `p:<id>`). */
+  /** The full picker open. */
   picker?: AddTo;
-  chosen?: string[];
   /** "+ Block" open, with this kind's tooltip shown. */
   kinds?: boolean;
   /** The Add box open, with this typed in it (stage 100). */
@@ -642,34 +642,32 @@ export function SessionBody({
             {session.blocks.length === 0 ? empty : null}
           </div>
         )}
-        <ExercisePicker
-          programs={programs}
-          progressions={progressions}
-          cardOf={services.cardOf}
-          recent={exercisesIn(layout)
-            .map((id) => lookup.exercise(id))
-            .filter((e): e is ExerciseInfo => Boolean(e))}
-          open={picker !== null}
-          onOpenChange={(o) => !o && setPicker(null)}
-          onAdd={(chosen) => {
-            if (!picker) return;
-            let next = session;
-            let to: AddTo = picker;
-            for (const c of chosen) {
-              next = withCard(next, to, c.item);
-              // After the first, the rest join the block the first went into.
-              if ("block" in to && to.block === "new") to = { block: next.blocks.length - 1 };
-              if ("replace" in to) to = { block: to.replace.block };
-            }
-            onSession(
-              next,
-              chosen.length === 1
-                ? changeWords.added(chosen[0]?.name ?? "")
-                : t("gym.programs.builder.nExercisesAdded", { n: chosen.length }),
-            );
-            setPicker(null);
-          }}
-        />
+        {picker !== null ? (
+          <ExercisePicker
+            programs={programs}
+            progressions={progressions}
+            cardOf={services.cardOf}
+            recent={exercisesIn(layout)
+              .map((id) => lookup.exercise(id))
+              .filter((e): e is ExerciseInfo => Boolean(e))}
+            onAdd={(item, name, more) => {
+              // The block the last one joined can be gone (an undo while the box stays open): the
+              // next one starts a block of its own.
+              const gone =
+                "block" in picker &&
+                typeof picker.block === "number" &&
+                !session.blocks[picker.block];
+              const to: AddTo = gone ? { block: "new" } : picker;
+              const next = withCard(session, to, item);
+              onSession(next, changeWords.added(name));
+              if (!more) setPicker(null);
+              // The next one joins the block this one went into.
+              else if ("replace" in to) setPicker({ block: to.replace.block });
+              else if (to.block === "new") setPicker({ block: next.blocks.length - 1 });
+            }}
+            onClose={() => setPicker(null)}
+          />
+        ) : null}
       </div>
     </ServicesContext>
   );
@@ -1485,7 +1483,6 @@ function NameDialog({
   }, [open, initial]);
   const save = async () => {
     const typed = name.trim();
-    if (!typed) return;
     const why = taken?.(typed) ?? null;
     if (why) {
       setProblem(why);
@@ -1504,32 +1501,43 @@ function NameDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md" data-testid="name-dialog">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
-        <Field data-invalid={problem ? true : undefined}>
-          <FieldLabel htmlFor="save-name">{t("gym.programs.name")}</FieldLabel>
-          <Input
-            id="save-name"
-            autoFocus
-            value={name}
-            aria-invalid={problem ? true : undefined}
-            onChange={(e) => {
-              setName(e.target.value);
-              setProblem(null);
-            }}
-            onKeyDown={(e) => e.key === "Enter" && void save()}
-          />
-          {problem ? <FieldError>{problem}</FieldError> : null}
-        </Field>
-        <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            {t("gym.programs.cancel")}
-          </Button>
-          <Button disabled={!name.trim() || pending} onClick={() => void save()}>
-            {t("gym.programs.save")}
-          </Button>
-        </DialogFooter>
+        <Form
+          className="contents"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+          </DialogHeader>
+          <Field
+            need="required"
+            missing={t("gym.programs.nameNeeded")}
+            data-invalid={problem ? true : undefined}
+          >
+            <FieldLabel htmlFor="save-name">{t("gym.programs.name")}</FieldLabel>
+            <Input
+              id="save-name"
+              autoFocus
+              value={name}
+              aria-invalid={problem ? true : undefined}
+              onChange={(e) => {
+                setName(e.target.value);
+                setProblem(null);
+              }}
+            />
+            {problem ? <FieldError>{problem}</FieldError> : null}
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+              {t("gym.programs.cancel")}
+            </Button>
+            <Button type="submit" disabled={pending}>
+              {t("gym.programs.save")}
+            </Button>
+          </DialogFooter>
+        </Form>
       </DialogContent>
     </Dialog>
   );
@@ -2403,178 +2411,184 @@ function ResultRow({
   );
 }
 
-type Chosen = { kind: "exercise" | "progression"; id: string; name: string; item: Item };
-const exerciseRow = (e: ExerciseInfo, cardOf: (e: ExerciseInfo) => Item): Chosen => ({
-  kind: "exercise",
-  id: e.id,
-  name: e.name,
-  item: cardOf(e),
-});
-const progressionRow = (p: ProgressionInfo): Chosen => ({
-  kind: "progression",
-  id: p.id,
-  name: p.name,
-  item: progressionCard(p),
-});
+/** What a row of the picker adds. */
+interface Choice extends PaletteResult {
+  add: Item | null;
+}
 
-/** The full picker: search, filter by kind, tick several, add them all. */
+/** How long the typing has paused before what is typed is searched for. */
+const SEARCH_PAUSE_MS = 200;
+
+/**
+ * Every exercise and progression to add, in the box blocks and sessions are added from (stage
+ * 100): what this program already uses first, then progressions, then the rest of the bank. The
+ * last row makes a new exercise with the name typed.
+ */
 function ExercisePicker({
   programs,
   progressions,
   cardOf,
   recent,
-  open,
-  onOpenChange,
   onAdd,
+  onClose,
 }: {
   programs: SessionHooks;
   progressions: readonly ProgressionInfo[];
   cardOf: (exercise: ExerciseInfo) => Item;
-  /** The exercises this program uses, shown first as Recent. */
+  /** The exercises this program uses, listed first. */
   recent: readonly ExerciseInfo[];
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onAdd: (chosen: Chosen[]) => void;
+  /** `more` keeps the box open for another. */
+  onAdd: (item: Item, name: string, more: boolean) => void;
+  onClose: () => void;
 }) {
-  const ticked = useShown().chosen;
   const [query, setQuery] = useState("");
+  const [asked, setAsked] = useState("");
   const [filter, setFilter] = useState("all");
-  const add = programs.useAddToBank();
-  const exercises = useFound(programs, query);
-  const [chosen, setChosen] = useState<Chosen[]>(() =>
-    ticked
-      ? [
-          ...recent.map((e) => exerciseRow(e, cardOf)),
-          ...progressions.map(progressionRow),
-          ...exercises.map((e) => exerciseRow(e, cardOf)),
-        ]
-          .filter((c) => ticked.includes(pickerKey(c)))
-          .reduce<Chosen[]>(
-            (was, c) => (was.some((x) => x.id === c.id && x.kind === c.kind) ? was : [...was, c]),
-            [],
-          )
-      : [],
-  );
-  const q = query.trim().toLowerCase();
+  const typed = query.trim();
+  const q = asked.toLowerCase();
+  useEffect(() => {
+    if (typed === asked) return undefined;
+    const timer = setTimeout(() => setAsked(typed), SEARCH_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [typed, asked]);
+  const make = programs.useAddToBank();
+  const found = programs.useBank(asked);
+  // What was found last stays while the next is asked for, so the list does not blink.
+  const last = useRef<ExerciseInfo[]>([]);
+  if (found.data) last.current = found.data.items.map(exerciseInfo);
+  else if (found.error) last.current = [];
+  const exercises = last.current;
+  const pending = asked !== typed || (!found.data && !found.error);
+  const used = recent.filter((e) => e.name.toLowerCase().includes(q));
+  const ladders = progressions.filter((p) => p.name.toLowerCase().includes(q));
   const types = [...new Set(exercises.map((e) => e.type).filter(isTrainingType))];
-  const shown = exercises.filter((e) => filter === "all" || e.type === filter);
-  const recentShown =
-    filter === "progressions"
-      ? []
-      : recent
-          .filter(
-            (e) => (filter === "all" || e.type === filter) && e.name.toLowerCase().includes(q),
-          )
-          .slice(0, 5);
-  const ladders =
-    filter === "all" || filter === "progressions"
-      ? progressions.filter((p) => !q || p.name.toLowerCase().includes(q))
-      : [];
-  const toggle = (c: Chosen) => setChosen((was) => pickerTick(was, c));
-  const row = (c: Chosen, facts: string, bars?: number, list = "") => (
-    <div key={`${list}${pickerKey(c)}`} className="flex min-h-14 items-center gap-3">
-      <span className="grid size-9 shrink-0 place-items-center rounded-full border border-border">
-        <PlayIcon className="size-3.5" aria-hidden />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex items-center gap-1.5 text-base font-semibold text-foreground">
-          {c.name}
-          {bars !== undefined ? <LinkIcon className="size-3.5" aria-hidden /> : null}
-        </span>
-        {facts ? <span className="text-sm text-muted-foreground">{facts}</span> : null}
-        {bars !== undefined ? <LevelBars count={bars} solid wide={false} /> : null}
-      </span>
-      <Checkbox
-        aria-label={c.name}
-        checked={chosen.some((x) => pickerKey(x) === pickerKey(c))}
-        onCheckedChange={() => toggle(c)}
-      />
-    </div>
+  const rowOf = (e: ExerciseInfo): Choice => ({
+    id: pickerKey({ kind: "exercise", id: e.id }),
+    name: e.name,
+    about: e.facts,
+    icon: DumbbellIcon,
+    kind: t("gym.programs.palette.exercise"),
+    add: cardOf(e),
+  });
+  // An exercise this program uses is listed once, in its first place.
+  const listed = [...used, ...exercises.filter((e) => !used.some((u) => u.id === e.id))].filter(
+    (e) => filter === "all" || e.type === filter,
   );
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        if (!o) {
-          setChosen([]);
-          setQuery("");
+  const usedShown = listed.filter((e) => used.includes(e));
+  const rows: Choice[] = [
+    ...(filter === "progressions" ? [] : usedShown.map(rowOf)),
+    ...(filter === "all" || filter === "progressions"
+      ? ladders.map((p) => ({
+          id: pickerKey({ kind: "progression", id: p.id }),
+          name: p.name,
+          about: "",
+          icon: LinkIcon,
+          kind: t("gym.programs.progression"),
+          add: progressionCard(p),
+        }))
+      : []),
+    ...(filter === "progressions" ? [] : listed.slice(usedShown.length).map(rowOf)),
+  ];
+  const exact = [...recent, ...exercises].some((e) => e.name.toLowerCase() === typed.toLowerCase());
+  const blank: Choice | null =
+    typed && !exact
+      ? {
+          id: "+",
+          name: typed,
+          about: "",
+          icon: PlusIcon,
+          kind: t("gym.programs.builder.newExercise"),
+          add: null,
         }
-        onOpenChange(o);
+      : null;
+  const add = async (row: Choice, more: boolean) => {
+    if (row.add) onAdd(row.add, row.name, more);
+    else {
+      if (make.isPending) return;
+      const made = await make.mutateAsync(row.name);
+      // The box was closed while the exercise was being made: it is in the bank, and nothing is
+      // added over what has been written since.
+      if (!open.current) return;
+      const info = { id: made.id, name: made.name, facts: "", type: null, measure: null };
+      act.current.onAdd(cardOf(info), made.name, more);
+    }
+    if (more) setQuery("");
+  };
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+  // Enter pressed before the results for what is typed were in: it adds the best of them when
+  // they are, never a row left from the search before.
+  const [early, setEarly] = useState<{ more: boolean } | null>(null);
+  const act = useRef({ rows, blank, add, onAdd, onClose });
+  act.current = { rows, blank, add, onAdd, onClose };
+  useEffect(() => {
+    if (pending || !early) return;
+    setEarly(null);
+    const first = act.current.rows[0] ?? act.current.blank;
+    if (first) void act.current.add(first, early.more);
+  }, [pending, early]);
+  // A press anywhere but the box closes it, and so does opening the Add box (⌘K).
+  useEffect(() => {
+    const away = (e: MouseEvent) => {
+      if (!(e.target as Element).closest?.("[data-palette]")) act.current.onClose();
+    };
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") act.current.onClose();
+    };
+    document.addEventListener("click", away, true);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("click", away, true);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
+  return (
+    <PaletteBox<Choice>
+      label={t("gym.programs.builder.searchExercises")}
+      placeholder={t("gym.programs.builder.searchExercises")}
+      words={paletteWords()}
+      query={query}
+      onQuery={(next) => {
+        setEarly(null);
+        setQuery(next);
       }}
+      results={rows}
+      typed={blank}
+      another
+      pending={pending}
+      onEarlyEnter={(more) => setEarly({ more })}
+      onAdd={(row, more) => void add(row, more)}
+      onClose={onClose}
     >
-      <DialogContent
-        className="flex max-h-[90vh] flex-col sm:max-w-xl"
-        data-testid="exercise-picker"
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        size="sm"
+        spacing={1}
+        className="flex-wrap px-3 py-2"
+        value={filter}
+        onValueChange={(v) => v && setFilter(v)}
+        // The keys are the filter's here, not the list's: Enter on one chooses it and adds nothing.
+        onKeyDown={(e) => {
+          if (e.key !== "Escape") e.stopPropagation();
+        }}
+        aria-label={t("gym.programs.builder.show")}
       >
-        <DialogHeader>
-          <DialogTitle>{t("gym.programs.builder.addExercises")}</DialogTitle>
-        </DialogHeader>
-        <Input
-          aria-label={t("gym.programs.builder.searchExercises")}
-          placeholder={t("gym.programs.builder.searchExercises")}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          spacing={1}
-          className="flex-wrap"
-          value={filter}
-          onValueChange={(v) => v && setFilter(v)}
-          aria-label={t("gym.programs.builder.show")}
-        >
-          <ToggleGroupItem value="all">{t("gym.programs.builder.all")}</ToggleGroupItem>
-          <ToggleGroupItem value="progressions">
-            {t("gym.programs.builder.progressions")}
+        <ToggleGroupItem value="all">{t("gym.programs.builder.all")}</ToggleGroupItem>
+        <ToggleGroupItem value="progressions">
+          {t("gym.programs.builder.progressions")}
+        </ToggleGroupItem>
+        {types.map((type) => (
+          <ToggleGroupItem key={type} value={type}>
+            {typeLabel(type)}
           </ToggleGroupItem>
-          {types.map((type) => (
-            <ToggleGroupItem key={type} value={type}>
-              {typeLabel(type)}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-        <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
-          {recentShown.length ? (
-            <>
-              <span className="px-1 pt-1 text-sm font-medium text-foreground">
-                {t("gym.programs.builder.recent")}
-              </span>
-              {recentShown.map((e) => row(exerciseRow(e, cardOf), e.facts, undefined, "recent:"))}
-              <span className="px-1 pt-3 text-sm font-medium text-foreground">
-                {t("gym.programs.builder.all")}
-              </span>
-            </>
-          ) : null}
-          {ladders.map((p) => row(progressionRow(p), "", p.levels.length))}
-          {filter !== "progressions"
-            ? shown.map((e) => row(exerciseRow(e, cardOf), e.facts))
-            : null}
-        </div>
-        <DialogFooter>
-          <Button
-            variant="outline"
-            disabled={!q || add.isPending}
-            onClick={async () => {
-              const made = await add.mutateAsync(query);
-              const e = { id: made.id, name: made.name, facts: "", type: null, measure: null };
-              toggle(exerciseRow(e, cardOf));
-            }}
-          >
-            {t("gym.programs.builder.newExercise")}
-          </Button>
-          <Button
-            disabled={!chosen.length}
-            onClick={() => {
-              onAdd(chosen);
-              setChosen([]);
-              setQuery("");
-            }}
-          >
-            {t("gym.programs.builder.addN", { n: chosen.length })}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        ))}
+      </ToggleGroup>
+    </PaletteBox>
   );
 }

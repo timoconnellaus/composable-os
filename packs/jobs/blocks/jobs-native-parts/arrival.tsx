@@ -1,4 +1,4 @@
-// The parts of the crew's app: the drive to the next visit with its arrival time (this file), the
+// The parts of the crew's app: the drive to the next visit with its arrival time, the
 // day's run, the next visit, and the app's frame and tabs.
 import { formatClock } from "@composable-os/client";
 import { t } from "@composable-os/pack-jobs/messages";

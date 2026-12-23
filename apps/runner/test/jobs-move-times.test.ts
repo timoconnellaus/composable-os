@@ -287,4 +287,99 @@ describe("the times a visit can move to", () => {
     const clear = await move(at(DAY1, "11:00"), true);
     expect(clear.warnings).toEqual([]);
   });
+  it("a moved visit keeps who moved it and from when; a tradie cannot move one", async () => {
+    // The visit was last left at 11:00 by the office.
+    await run("x.jobs.moveVisit", { visitId, starts: at(DAY1, "13:00") }, admin);
+    const visit = await run<{ values: Record<string, unknown> }>(
+      "record.get",
+      { object: "jobs.visit", id: visitId },
+      admin,
+    );
+    expect(visit.values).toMatchObject({ movedVia: "office", movedBy: admin.id });
+    expect(new Date(String(visit.values.movedFromStarts)).toISOString()).toBe(at(DAY1, "11:00"));
+    expect(new Date(String(visit.values.movedAt)).getTime()).toBeGreaterThan(Date.now() - 60_000);
+    // Moving is the office's: the crew's role holds no permission for it.
+    expect(
+      await refused(run("x.jobs.moveVisit", { visitId, starts: at(DAY1, "15:00") }, sam)),
+    ).toBe("forbidden");
+  });
+  it("a tradie moves their own visit only to an offered time, and the visit says who moved it", async () => {
+    const mine = (startsAt: string, user = sam) =>
+      run<{ starts: string; ends: string }>(
+        "x.jobs.moveMyVisit",
+        { visitId, starts: startsAt },
+        user,
+      );
+    const why = async (call: Promise<unknown>) => {
+      try {
+        await call;
+      } catch (error) {
+        const e = error as { details?: { details?: { rule?: string } } };
+        return e.details?.details?.rule;
+      }
+      throw new Error("expected a refusal");
+    };
+    // The visit was last left at 13:00 by the office.
+    // No way past the travel gap, someone away, or two places at once; never a time gone by.
+    expect(await why(mine(at(DAY1, "07:30")))).toBe("move_not_offered");
+    expect(await why(mine(at(DAY2, "10:00")))).toBe("move_not_offered");
+    expect(await why(mine(at(DAY1, "09:30")))).toBe("move_not_offered");
+    expect(await why(mine(new Date(Date.now() - 3_600_000).toISOString()))).toBe(
+      "move_not_offered",
+    );
+    expect(await why(mine(at(dayOn(40), "10:00")))).toBe("move_not_offered");
+    // Someone who is not on the visit does not find it.
+    const outsider = await crewMember("Oskar Example");
+    expect(await refused(mine(at(DAY1, "11:00"), outsider))).toBe("not_found");
+    // The business's own travel gap holds for a tradie: with 90 minutes, an hour after Sam's
+    // other visit is too close, and moveTimes no longer offers it.
+    const gap = (minutes: number | null) =>
+      run(
+        "extensionSettings.update",
+        { extension: "jobs", values: { travelGapMinutes: minutes } },
+        admin,
+      );
+    await gap(90);
+    expect(starts(await times(DAY1, sam))).not.toContain("11:00");
+    expect(await why(mine(at(DAY1, "11:00")))).toBe("move_not_offered");
+    await gap(null);
+    // A time moveTimes offers: the visit moves, its length kept, and says who moved it.
+    const offered = starts(await times(DAY1, sam));
+    expect(offered).toContain("11:00");
+    const moved = await mine(at(DAY1, "11:00"));
+    expect(moved).toMatchObject({ starts: at(DAY1, "11:00"), ends: at(DAY1, "12:30") });
+    const visit = await run<{ values: Record<string, unknown> }>(
+      "record.get",
+      { object: "jobs.visit", id: visitId },
+      admin,
+    );
+    expect(visit.values).toMatchObject({
+      movedVia: "phone",
+      movedBy: sam.id,
+      movedByName: "Sam Example",
+    });
+    expect(new Date(String(visit.values.movedFromStarts)).toISOString()).toBe(at(DAY1, "13:00"));
+    // The other tradie on it moved with it: their day shows the new time.
+    const day = await run<{ visits: { id: string; starts: string }[] }>(
+      "x.jobs.myVisits",
+      { days: 7 },
+      dale,
+    );
+    expect(new Date(String(day.visits.find((v) => v.id === visitId)?.starts)).toISOString()).toBe(
+      at(DAY1, "11:00"),
+    );
+    // The crew's own writes are still refused: only the tool moves a time.
+    expect(
+      await refused(
+        run(
+          "record.update",
+          { object: "jobs.visit", id: visitId, values: { starts: at(DAY1, "14:00") } },
+          sam,
+        ),
+      ),
+    ).toBe("forbidden");
+    // Once the visit has started it no longer moves from the phone.
+    await run("x.jobs.markOnTheWay", { visitId }, sam);
+    expect(await why(mine(at(DAY1, "14:00")))).toBe("visit_not_booked");
+  });
 });

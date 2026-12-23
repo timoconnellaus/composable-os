@@ -23,6 +23,7 @@ import type { z } from "@composable-os/sdk";
 import { type Pricing, pricingOf, urgentFirst } from "../pricing.ts";
 import type {
   addMaterial,
+  addPhoto,
   assignCrew,
   assignCrewTeam,
   bookDays,
@@ -30,14 +31,19 @@ import type {
   cancelVisit,
   crewDays,
   enquire,
+  jobQuote,
   jobSummary,
   markDone,
   markOnSite,
   markOnTheWay,
+  moveMyVisit,
   moveVisit,
   myJob,
   myVisits,
+  quoteFor,
   removeCrew,
+  removeMaterial,
+  removePhoto,
   visitsToArrange,
   writeWorkDone,
 } from "../tools.ts";
@@ -55,6 +61,11 @@ export interface ListedRecord {
   title?: string | null;
   values: Record<string, unknown>;
 }
+
+/** What a quote for a job says, before it is written (`x.jobs.quoteFor`). */
+export type QuoteForJob = z.output<(typeof quoteFor)["output"]>;
+/** A job's quote as it stands (`x.jobs.jobQuote`). */
+export type JobQuote = z.output<(typeof jobQuote)["output"]>;
 
 /** The operations this entry calls, as the generated client types them. */
 export type JobsOperations = {
@@ -87,12 +98,29 @@ export type JobsOperations = {
   };
   "settings.get": { kind: "query"; input: Record<string, never>; output: { baseCurrency: string } };
   "x.jobs.jobSummary": { kind: "query" } & Io<typeof jobSummary>;
+  "x.jobs.jobQuote": { kind: "query" } & Io<typeof jobQuote>;
+  "x.jobs.quoteFor": { kind: "query" } & Io<typeof quoteFor>;
+  /** Core's quote operations: a person writes and sends a quote as themselves, never a pack. */
+  "quote.create": {
+    kind: "mutation";
+    input: QuoteForJob["create"];
+    output: { id: string; version: number };
+  };
+  "quote.send": {
+    kind: "mutation";
+    input: { id: string; version: number };
+    output: {
+      id: string;
+      email?: { status: "sent" | "waiting" | "not_sent"; reason?: string | null };
+    };
+  };
   "x.jobs.enquire": { kind: "mutation" } & Io<typeof enquire>;
   "x.jobs.bookVisit": { kind: "mutation" } & Io<typeof bookVisit>;
   "x.jobs.bookDays": { kind: "mutation" } & Io<typeof bookDays>;
   "x.jobs.crewDays": { kind: "query" } & Io<typeof crewDays>;
   "x.jobs.visitsToArrange": { kind: "query" } & Io<typeof visitsToArrange>;
   "x.jobs.moveVisit": { kind: "mutation" } & Io<typeof moveVisit>;
+  "x.jobs.moveMyVisit": { kind: "mutation" } & Io<typeof moveMyVisit>;
   "x.jobs.cancelVisit": { kind: "mutation" } & Io<typeof cancelVisit>;
   "x.jobs.assignCrew": { kind: "mutation" } & Io<typeof assignCrew>;
   "x.jobs.assignCrewTeam": { kind: "mutation" } & Io<typeof assignCrewTeam>;
@@ -103,6 +131,9 @@ export type JobsOperations = {
   "x.jobs.markOnSite": { kind: "mutation" } & Io<typeof markOnSite>;
   "x.jobs.markDone": { kind: "mutation" } & Io<typeof markDone>;
   "x.jobs.addMaterial": { kind: "mutation" } & Io<typeof addMaterial>;
+  "x.jobs.removeMaterial": { kind: "mutation" } & Io<typeof removeMaterial>;
+  "x.jobs.addPhoto": { kind: "mutation" } & Io<typeof addPhoto>;
+  "x.jobs.removePhoto": { kind: "mutation" } & Io<typeof removePhoto>;
   "x.jobs.writeWorkDone": { kind: "mutation" } & Io<typeof writeWorkDone>;
 };
 
@@ -596,6 +627,10 @@ export const JOBS_HOOKS_CALL = {
   useJobStages: ["record.list"],
   useVisitTypes: ["record.list"],
   useJobSummary: ["x.jobs.jobSummary"],
+  useJobQuote: ["x.jobs.jobQuote"],
+  useQuoteFor: ["x.jobs.quoteFor"],
+  useCreateQuote: ["quote.create"],
+  useSendQuote: ["quote.send"],
   useEnquire: ["x.jobs.enquire"],
   useBookVisit: ["x.jobs.bookVisit"],
   useBookDays: ["x.jobs.bookDays"],
@@ -605,6 +640,7 @@ export const JOBS_HOOKS_CALL = {
   useCrews: ["record.list"],
   useCrewMembers: ["record.list"],
   useMoveVisit: ["x.jobs.moveVisit"],
+  useMoveMyVisit: ["x.jobs.moveMyVisit"],
   useCancelVisit: ["x.jobs.cancelVisit"],
   useAssignCrew: ["x.jobs.assignCrew"],
   useAssignCrewTeam: ["x.jobs.assignCrewTeam"],
@@ -615,6 +651,9 @@ export const JOBS_HOOKS_CALL = {
   useMarkOnSite: ["x.jobs.markOnSite"],
   useMarkDone: ["x.jobs.markDone"],
   useAddMaterial: ["x.jobs.addMaterial"],
+  useRemoveMaterial: ["x.jobs.removeMaterial"],
+  useAddPhoto: ["x.jobs.addPhoto"],
+  useRemovePhoto: ["x.jobs.removePhoto"],
   useWriteWorkDone: ["x.jobs.writeWorkDone"],
   useSettings: ["extensionSettings.list"],
   useSaveSettings: ["extensionSettings.update"],
@@ -664,6 +703,20 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
         enabled: Boolean(jobId),
       });
     },
+    /** A job's quote as it stands, and every quote about the job. */
+    useJobQuote(jobId: string) {
+      return useQuery(api.query("x.jobs.jobQuote", { jobId }));
+    },
+    /** What a quote for the job would say, while it has none: the input of `quote.create`. */
+    useQuoteFor(jobId: string, enabled = true) {
+      return useQuery({ ...api.query("x.jobs.quoteFor", { jobId }), enabled });
+    },
+    useCreateQuote() {
+      return useMutation(api.mutation("quote.create"));
+    },
+    useSendQuote() {
+      return useMutation(api.mutation("quote.send"));
+    },
     /** A new job, with its customer and site when they are new (the New job form). */
     useEnquire() {
       return useMutation(api.mutation("x.jobs.enquire"));
@@ -712,6 +765,10 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
     useMoveVisit() {
       return useMutation(api.mutation("x.jobs.moveVisit"));
     },
+    /** A tradie moves a visit they are on, to a time `moveTimes` offered. */
+    useMoveMyVisit() {
+      return useMutation(api.mutation("x.jobs.moveMyVisit"));
+    },
     /** Cancel a visit that has not happened (a booking's undo). */
     useCancelVisit() {
       return useMutation(api.mutation("x.jobs.cancelVisit"));
@@ -758,6 +815,18 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
     /** A part used on a job, as a line the office prices. */
     useAddMaterial() {
       return useMutation(api.mutation("x.jobs.addMaterial"));
+    },
+    /** Take back a part I recorded on a job by mistake, while the office has not approved it. */
+    useRemoveMaterial() {
+      return useMutation(api.mutation("x.jobs.removeMaterial"));
+    },
+    /** Put a picture I have just uploaded on a visit. Send `requestId`, the same again on a retry. */
+    useAddPhoto() {
+      return useMutation(api.mutation("x.jobs.addPhoto"));
+    },
+    /** Take a photo I added off a visit; its picture is deleted. */
+    useRemovePhoto() {
+      return useMutation(api.mutation("x.jobs.removePhoto"));
     },
     /** Jobs settings: the pack's settings, each with its value. */
     useSettings() {

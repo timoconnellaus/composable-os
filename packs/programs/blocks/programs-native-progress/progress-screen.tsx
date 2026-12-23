@@ -12,7 +12,9 @@ import {
   type ProgressOut,
   pastSessionsHook,
 } from "@composable-os/pack-programs/client";
+import { t } from "@composable-os/pack-programs/messages";
 import { useState } from "react";
+import { BackHeader } from "../native-base/back-header.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { ExerciseProgressView, type ExerciseProgressViewProps } from "./exercise-progress-view.tsx";
@@ -138,13 +140,14 @@ export function ProgressScreen({
   const gymToday = programs.useGymToday();
   const day = today ?? gymToday;
   // Not drawn until the gym's day is read: the week's sessions are counted on it.
-  if (!day) return <Loading />;
+  if (!day) return <Loading onBack={onBack} />;
   return <ProgressFor programs={programs} personId={personId} day={day} onBack={onBack} />;
 }
 
-function Loading() {
+function Loading({ onBack }: { onBack: () => void }) {
   return (
-    <Screen title="Progress">
+    <Screen>
+      <BackHeader back={t("gym.training.training")} onBack={onBack} title="Progress" />
       <Text tone="muted" accessibilityRole="progressbar">
         Loading…
       </Text>
@@ -179,7 +182,12 @@ function ProgressFor({
     );
   if (!progress.data || (exercise && history.error))
     return (
-      <Screen title="Progress">
+      <Screen>
+        <BackHeader
+          back={exercise ? "Progress" : t("gym.training.training")}
+          onBack={exercise ? () => setExercise(null) : onBack}
+          title={exercise ? "Exercise" : "Progress"}
+        />
         {progress.error || history.error ? (
           <Text tone="danger" accessibilityRole="alert">
             We could not load your progress. Check the connection and try again.

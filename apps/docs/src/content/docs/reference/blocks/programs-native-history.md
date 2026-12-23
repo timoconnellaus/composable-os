@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | native |
 | Pack | [programs](/packs/programs/screens/) |
 | Add it | `cos add programs-native-history` |
-| Files | `history-screen.tsx`, `LICENSE` |
+| Files | `history-screen.tsx`, `correct-set-view.tsx`, `history-view.tsx`, `past-session-view.tsx`, `LICENSE` |
 | Depends on | [native-base](/reference/blocks/native-base/) |
 | Packages | `@composable-os/pack-programs` |
 

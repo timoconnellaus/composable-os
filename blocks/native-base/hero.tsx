@@ -29,7 +29,13 @@ function HeroLook({ image = "none", rootPress, kicker, title, line, picture }: H
           <Text style={[styles.title, image === "picture" && styles.title2]}>{title}</Text>
           <Text style={[styles.line, image === "picture" && styles.line2]}>{line}</Text>
         </View>
-        <Icon icon={ChevronRight} tone="text" />
+        {image === "picture" ? (
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <ChevronRight size={24} strokeWidth={2} color={theme.color.onImage} />
+          </View>
+        ) : (
+          <Icon icon={ChevronRight} tone="onPrimary" />
+        )}
       </ImageBackground>
     </Pressable>
   );

@@ -1,10 +1,10 @@
 ---
 title: "programs-native-parts"
-description: "The parts of a member's progress photos in the app: a row of photos (this file) and one photo's tile."
+description: "The parts of a member's progress photos in the app: a row of photos and one photo's tile."
 editUrl: false
 ---
 
-The parts of a member's progress photos in the app: a row of photos (this file) and one photo's tile.
+The parts of a member's progress photos in the app: a row of photos and one photo's tile.
 
 <img class="cos-screen cos-screen-native" src="/screens/programs-native-parts.png" alt="programs-native-parts, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 

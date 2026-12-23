@@ -74,7 +74,7 @@ Native. A person's past sessions, for the mobile app (stage 41; its look stage 9
 
 ### programs-native-parts
 
-Native. The parts of a member's progress photos in the app: a row of photos (this file) and one photo's tile. [The block](/reference/blocks/programs-native-parts/).
+Native. The parts of a member's progress photos in the app: a row of photos and one photo's tile. [The block](/reference/blocks/programs-native-parts/).
 
 <img class="cos-screen cos-screen-native" src="/screens/programs-native-parts.png" alt="programs-native-parts, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
@@ -95,6 +95,12 @@ Native. One session to do, for the mobile app (stage 41; its look stage 96 step 
 Native. A member's training, for the mobile app (stage 41; its look stage 96 step 10): today's session said large (pressing it opens it, the app's navigation, `onOpen`), the rest of today's, the sessions still to come this week, and the way to their history and progress. [The block](/reference/blocks/programs-native-today/).
 
 <img class="cos-screen cos-screen-native" src="/screens/programs-native-today.png" alt="programs-native-today, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
+
+### programs-native-training
+
+Native. The Training tab of a gym's phone app (agreed mock-up: .kim/mockups/gym/members-app-two-themes/the-members-app.html): today's session first, and the session, the member's history and their progress opened from it, each over the whole phone. [The block](/reference/blocks/programs-native-training/).
+
+<img class="cos-screen cos-screen-native" src="/screens/programs-native-training.png" alt="programs-native-training, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
 ### programs-parts
 

@@ -8,9 +8,21 @@
     "x.jobs.markOnTheWay",
     "x.jobs.markOnSite",
     "x.jobs.markDone",
-    "x.jobs.writeWorkDone"
+    "x.jobs.writeWorkDone",
+    "x.jobs.myJob",
+    "x.jobs.addMaterial",
+    "x.jobs.removeMaterial",
+    "x.jobs.addPhoto"
   ],
-  "files": ["my-day.tsx", "visit.tsx", "directions.ts", "reach.ts", "LICENSE"],
+  "files": [
+    "my-day.tsx",
+    "visit.tsx",
+    "parts.tsx",
+    "photos.tsx",
+    "directions.ts",
+    "reach.ts",
+    "LICENSE"
+  ],
   "dependsOn": ["native-base"],
   "packages": {
     "@composable-os/client": "*",

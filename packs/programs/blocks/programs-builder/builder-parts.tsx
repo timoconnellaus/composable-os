@@ -1,7 +1,7 @@
 // The builder's hand-drawn places (redrawn as the sheet, 2026-12-12): one session of the open week
 // as a document edited where it stands. A block is a letter in the margin with a line down it
 // (Block); an exercise is a flat row (ExerciseRow) whose sets are a grid of cells typed into
-// (SetGrid, SheetCell), its links shown when it is pointed at or holds the focus; levels typed by
+// (SetGrid, SheetCell); levels typed by
 // the coach are a ladder of rows, each with its own sets (LevelLadder, LevelRow). An exercise is
 // added in place from the bank (AddingRow, PickerResult), moved by its grip, and copied to other
 // weeks from a panel under it (CopyPanel). In one person's program each exercise also shows where
@@ -884,14 +884,6 @@ function StandingCell({ name, standing }: { name: string; standing: Standing }) 
 
 // --- An exercise's row ------------------------------------------------------------------------------
 
-/**
- * A row's links and its grip and more button are drawn when the row is pointed at or holds the
- * focus. Their place is kept while they are not, so nothing under the pointer moves as it crosses
- * the sheet; a row with a menu or a panel open keeps them (`is-open`).
- */
-const QUIET =
-  "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 group-[.is-open]/row:opacity-100";
-
 /** A row's action as the design draws it: a quiet link under the name, a full press on a phone. */
 function RowLink({
   label,
@@ -909,7 +901,7 @@ function RowLink({
     </Button>
   ) : (
     <Button
-      className={cn("text-xs font-normal text-muted-foreground", QUIET)}
+      className="text-xs font-normal text-muted-foreground"
       variant="link"
       size="inline"
       onClick={onPress}
@@ -1043,9 +1035,9 @@ function ItemRow({
     <Popover open={copying} onOpenChange={setCopying}>
       <PopoverAnchor asChild>
         {/* The row is moved by dragging its grip onto another, or by Alt and an arrow key on it. */}
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: the grip inside is the control; this holds its drag, where it drops, and whether the row is pointed at */}
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: the grip inside is the control; this holds its drag and where it drops */}
         <div
-          className={cn("group/row relative self-stretch", open && "is-open")}
+          className="relative self-stretch"
           data-testid="item"
           data-label={item.label}
           draggable={armed}
@@ -1088,14 +1080,14 @@ function ItemRow({
             {...(detail ? { detail } : {})}
             gymProgramsMovePress={{
               "aria-label": t("gym.programs.moveName", { name: item.label }),
-              className: cn("w-8 shrink-0 h-8 cursor-grab touch-none", QUIET),
+              className: "w-8 shrink-0 h-8 cursor-grab touch-none",
               onPointerDown: () => setArmed(true),
               onPointerUp: () => setArmed(false),
               onKeyDown: keys,
             }}
             gymProgramsRowMorePress={{
               "aria-label": t("gym.programs.moreFor", { name: item.label }),
-              ...(compact ? {} : { className: cn("w-8 shrink-0 h-8", QUIET) }),
+              ...(compact ? {} : { className: "w-8 shrink-0 h-8" }),
               onClick: () => setMenu(true),
             }}
             sets={
@@ -1548,11 +1540,7 @@ function ProgressionItemRow({
     from === to ? String(from) : t("gym.programs.coversFromTo", { from, to });
   const title = item.name || progression?.name || t("gym.programs.progression");
   return (
-    <div
-      className={cn("group/row relative self-stretch", menu && "is-open")}
-      data-testid="item"
-      data-label={item.label}
-    >
+    <div className="relative self-stretch" data-testid="item" data-label={item.label}>
       <ProgressionRow
         className="self-stretch"
         {...(compact && !phone ? { breakpoint: "phone" as const } : {})}
@@ -1593,7 +1581,7 @@ function ProgressionItemRow({
         gymProgramsMovePress={{ className: "hidden" }}
         gymProgramsRowMorePress={{
           "aria-label": t("gym.programs.moreFor", { name: item.label }),
-          ...(compact ? {} : { className: cn("w-8 shrink-0 h-8", QUIET) }),
+          ...(compact ? {} : { className: "w-8 shrink-0 h-8" }),
           onClick: () => setMenu(true),
         }}
         links={

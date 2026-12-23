@@ -34,7 +34,7 @@ Declared as `stock: StockSpec` on an object. Declared by: [`shop.variant`](/pack
 
 A record's state moves stock: received adds, a write-off removes, a count sets (see StockMovesSpec, ADR 0681).
 
-Declared as `stockMoves: StockMovesSpec` on an object. Declared by: [`stockkeeping.countline`](/packs/stockkeeping/data-model/).
+Declared as `stockMoves: StockMovesSpec` on an object. Declared by: [`stockkeeping.use`](/packs/stockkeeping/data-model/), [`stockkeeping.putback`](/packs/stockkeeping/data-model/), [`stockkeeping.countline`](/packs/stockkeeping/data-model/).
 
 ## allowance
 
@@ -64,7 +64,7 @@ Declared as `healthNotes: HealthNotesSpec` on an object. Declared by: [`bookings
 
 A fixed state machine (see StatesSpec, ADR 0425). An object has stages or states, not both.
 
-Declared as `states: StatesSpec` on an object. Declared by: [`bookings.series`](/packs/bookings/data-model/), [`bookings.class`](/packs/bookings/data-model/), [`bookings.booking`](/packs/bookings/data-model/), [`bookings.appointment`](/packs/bookings/data-model/), [`courses.enrolment`](/packs/courses/data-model/), [`equipment.item`](/packs/equipment/data-model/), [`equipment.fault`](/packs/equipment/data-model/), [`equipment.plan`](/packs/equipment/data-model/), [`equipment.maintenance`](/packs/equipment/data-model/), [`feedback.comment`](/packs/feedback/data-model/), [`forms.form`](/packs/forms/data-model/), [`forms.submission`](/packs/forms/data-model/), [`jobs.visit`](/packs/jobs/data-model/), [`jobs.assignment`](/packs/jobs/data-model/), [`jobs.line`](/packs/jobs/data-model/), [`jobs.variation`](/packs/jobs/data-model/), [`jobs.labourtime`](/packs/jobs/data-model/), [`memberships.membership`](/packs/memberships/data-model/), [`memberships.pass`](/packs/memberships/data-model/), [`offers.discount`](/packs/offers/data-model/), [`programs.assignment`](/packs/programs/data-model/), [`programs.session`](/packs/programs/data-model/), [`reviews.ask`](/packs/reviews/data-model/), [`reviews.review`](/packs/reviews/data-model/), [`rostering.dutyseries`](/packs/rostering/data-model/), [`rostering.shift`](/packs/rostering/data-model/), [`shop.variant`](/packs/shop/data-model/), [`shop.shipment`](/packs/shop/data-model/), [`stockkeeping.stocktake`](/packs/stockkeeping/data-model/), [`ticketing.event`](/packs/ticketing/data-model/), [`ticketing.ticket`](/packs/ticketing/data-model/).
+Declared as `states: StatesSpec` on an object. Declared by: [`bookings.series`](/packs/bookings/data-model/), [`bookings.class`](/packs/bookings/data-model/), [`bookings.booking`](/packs/bookings/data-model/), [`bookings.appointment`](/packs/bookings/data-model/), [`courses.enrolment`](/packs/courses/data-model/), [`equipment.item`](/packs/equipment/data-model/), [`equipment.fault`](/packs/equipment/data-model/), [`equipment.plan`](/packs/equipment/data-model/), [`equipment.maintenance`](/packs/equipment/data-model/), [`feedback.comment`](/packs/feedback/data-model/), [`forms.form`](/packs/forms/data-model/), [`forms.submission`](/packs/forms/data-model/), [`jobs.visit`](/packs/jobs/data-model/), [`jobs.assignment`](/packs/jobs/data-model/), [`jobs.line`](/packs/jobs/data-model/), [`jobs.variation`](/packs/jobs/data-model/), [`jobs.service`](/packs/jobs/data-model/), [`jobs.labourtime`](/packs/jobs/data-model/), [`memberships.membership`](/packs/memberships/data-model/), [`memberships.pass`](/packs/memberships/data-model/), [`offers.discount`](/packs/offers/data-model/), [`programs.assignment`](/packs/programs/data-model/), [`programs.session`](/packs/programs/data-model/), [`reviews.ask`](/packs/reviews/data-model/), [`reviews.review`](/packs/reviews/data-model/), [`rostering.dutyseries`](/packs/rostering/data-model/), [`rostering.shift`](/packs/rostering/data-model/), [`shop.variant`](/packs/shop/data-model/), [`shop.shipment`](/packs/shop/data-model/), [`stockkeeping.stocktake`](/packs/stockkeeping/data-model/), [`stockkeeping.use`](/packs/stockkeeping/data-model/), [`stockkeeping.putback`](/packs/stockkeeping/data-model/), [`ticketing.event`](/packs/ticketing/data-model/), [`ticketing.ticket`](/packs/ticketing/data-model/).
 
 ## claims
 
@@ -76,7 +76,7 @@ Declared as `claims: ClaimsSpec` on an object. Declared by: [`bookings.booking`]
 
 Uniqueness among live records in some states (see UniqueSpec, ADR 0502): one active booking per Person per class. Refused by the database for every actor.
 
-Declared as `unique: readonly UniqueSpec[]` on an object. Declared by: [`bookings.stream`](/packs/bookings/data-model/), [`bookings.staffmember`](/packs/bookings/data-model/), [`bookings.booking`](/packs/bookings/data-model/), [`courses.review`](/packs/courses/data-model/), [`courses.progress`](/packs/courses/data-model/), [`equipment.item`](/packs/equipment/data-model/), [`equipment.fault`](/packs/equipment/data-model/), [`jobs.job`](/packs/jobs/data-model/), [`jobs.visit`](/packs/jobs/data-model/), [`jobs.assignment`](/packs/jobs/data-model/), [`jobs.line`](/packs/jobs/data-model/), [`jobs.variation`](/packs/jobs/data-model/), [`jobs.price`](/packs/jobs/data-model/), [`jobs.order`](/packs/jobs/data-model/), [`jobs.crewteam`](/packs/jobs/data-model/), [`jobs.crewmember`](/packs/jobs/data-model/), [`jobs.labourtime`](/packs/jobs/data-model/), [`pipelines.card`](/packs/pipelines/data-model/), [`pipelines.source`](/packs/pipelines/data-model/), [`programs.program`](/packs/programs/data-model/), [`programs.keydate`](/packs/programs/data-model/), [`programs.position`](/packs/programs/data-model/), [`programs.phase`](/packs/programs/data-model/), [`programs.libraryitem`](/packs/programs/data-model/), [`programs.log`](/packs/programs/data-model/), [`reviews.ask`](/packs/reviews/data-model/), [`rostering.dayoff`](/packs/rostering/data-model/), [`stockkeeping.holder`](/packs/stockkeeping/data-model/), [`stockkeeping.stocktake`](/packs/stockkeeping/data-model/), [`stockkeeping.countline`](/packs/stockkeeping/data-model/).
+Declared as `unique: readonly UniqueSpec[]` on an object. Declared by: [`bookings.stream`](/packs/bookings/data-model/), [`bookings.staffmember`](/packs/bookings/data-model/), [`bookings.booking`](/packs/bookings/data-model/), [`courses.review`](/packs/courses/data-model/), [`courses.progress`](/packs/courses/data-model/), [`equipment.item`](/packs/equipment/data-model/), [`equipment.fault`](/packs/equipment/data-model/), [`jobs.job`](/packs/jobs/data-model/), [`jobs.visit`](/packs/jobs/data-model/), [`jobs.assignment`](/packs/jobs/data-model/), [`jobs.photo`](/packs/jobs/data-model/), [`jobs.line`](/packs/jobs/data-model/), [`jobs.variation`](/packs/jobs/data-model/), [`jobs.price`](/packs/jobs/data-model/), [`jobs.order`](/packs/jobs/data-model/), [`jobs.service`](/packs/jobs/data-model/), [`jobs.crewteam`](/packs/jobs/data-model/), [`jobs.crewmember`](/packs/jobs/data-model/), [`jobs.labourtime`](/packs/jobs/data-model/), [`pipelines.card`](/packs/pipelines/data-model/), [`pipelines.source`](/packs/pipelines/data-model/), [`programs.program`](/packs/programs/data-model/), [`programs.keydate`](/packs/programs/data-model/), [`programs.position`](/packs/programs/data-model/), [`programs.phase`](/packs/programs/data-model/), [`programs.libraryitem`](/packs/programs/data-model/), [`programs.log`](/packs/programs/data-model/), [`reviews.ask`](/packs/reviews/data-model/), [`rostering.dayoff`](/packs/rostering/data-model/), [`stockkeeping.holder`](/packs/stockkeeping/data-model/), [`stockkeeping.stocktake`](/packs/stockkeeping/data-model/), [`stockkeeping.use`](/packs/stockkeeping/data-model/), [`stockkeeping.putback`](/packs/stockkeeping/data-model/), [`stockkeeping.countline`](/packs/stockkeeping/data-model/).
 
 ## recurring
 
@@ -101,6 +101,12 @@ Declared as `workedOn: WorkedOnSpec` on an object. Declared by: [`jobs.job`](/pa
 Its records are lines an invoice can take, once (see BillableSpec, ADR 0757): a job's lines. The host claims a record when it is put on a draft invoice, bills it when the invoice is issued and gives it back when the invoice is voided.
 
 Declared as `billable: BillableSpec` on an object. Declared by: [`jobs.line`](/packs/jobs/data-model/).
+
+## quoted
+
+A quote about the record changes it when the customer accepts (see QuotedSpec, ADR 1850): a job. The host sets the accepted fact and approves the lines the quote carried, in the acceptance's own batch.
+
+Declared as `quoted: QuotedSpec` on an object. Declared by: [`jobs.job`](/packs/jobs/data-model/).
 
 ## team
 
@@ -136,7 +142,7 @@ Declared as `calendarEntry: CalendarEntrySpec` on an object. Declared by: [`book
 
 The public-write door (see IntakeSpec, ADR 0720): a form the public answers, the submission the host makes from the answers, or another pack's record a form may also make. Only the host's `intake.submit` creates a submission; nothing else opens a write to the public.
 
-Declared as `intake: IntakeSpec` on an object. Declared by: [`forms.form`](/packs/forms/data-model/), [`forms.submission`](/packs/forms/data-model/).
+Declared as `intake: IntakeSpec` on an object. Declared by: [`forms.form`](/packs/forms/data-model/), [`forms.submission`](/packs/forms/data-model/), [`jobs.job`](/packs/jobs/data-model/).
 
 ## checklists
 

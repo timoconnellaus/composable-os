@@ -23,6 +23,7 @@ import type { MessageBlanksObjectSpec } from "./message-blanks.ts";
 import type { MineSpec } from "./mine.ts";
 import type { OccupiesSpec } from "./occupies.ts";
 import type { PartiesSpec } from "./parties.ts";
+import type { QuotedSpec } from "./quoted.ts";
 import type { RecurringScheduleSpec } from "./recurring.ts";
 import type { RoutineMailModule, RoutineMailSpec } from "./routine-mail.ts";
 import type { SellableSpec } from "./sellable.ts";
@@ -448,6 +449,12 @@ export interface ObjectSpec {
    * issued and gives it back when the invoice is voided.
    */
   billable?: BillableSpec;
+  /**
+   * A quote about the record changes it when the customer accepts (see QuotedSpec, ADR 1850): a
+   * job. The host sets the accepted fact and approves the lines the quote carried, in the
+   * acceptance's own batch.
+   */
+  quoted?: QuotedSpec;
   /**
    * Who on the staff looks after the Person a record is about (see TeamSpec, ADR 0831): the
    * accounts in its user fields while it is live. A pack role's `looksAfter` reaches records
@@ -1122,6 +1129,13 @@ export interface RoleSpec {
    * orders, agreements, history or other fields.
    */
   people?: "basics";
+  /**
+   * The role's holders upload a photo or PDF for one of this extension's tools to attach to a
+   * record through a file field (ADR 0834, amended 2026-12-23). Nothing else of files: never onto
+   * a note, no serve (what they uploaded they do not read back) and no delete. Only a pack with
+   * an object that has a file field declares it.
+   */
+  uploads?: true;
   /**
    * Objects whose records the role reaches only for the People its holder looks after (ADR
    * 0889), by object: its relation (one record) to `person`. Its holder looks after a Person
@@ -1940,6 +1954,12 @@ export interface ScreenSpec {
     as: string;
     /** The tab of the record page it is a section of: a tab key, as `RecordViewSpec.tab`. */
     tab: string;
+    /**
+     * Its place among the tab's sections, lower first (1 when left out, after the host's own
+     * summary or details at 0). Below 0 (to -100) it stands above them: what the person came to
+     * the record for.
+     */
+    order?: number;
   };
   /**
    * The screen is the page of this object's records (ADR 1260): a link to one of them, from

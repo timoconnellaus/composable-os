@@ -21,7 +21,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldError, FieldLabel, Form } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { CountryPicker, TimeZonePicker } from "@composable-os/ui/components/place-inputs";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
@@ -220,20 +220,28 @@ function StepCard({
         <CardTitle>{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-4">
-        {children}
-        <div className="flex flex-wrap justify-between gap-2 pt-2">
-          {onBack ? (
-            <Button variant="outline" onClick={onBack}>
-              Back
+      <CardContent>
+        <Form
+          className="grid gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onNext();
+          }}
+        >
+          {children}
+          <div className="flex flex-wrap justify-between gap-2 pt-2">
+            {onBack ? (
+              <Button type="button" variant="outline" onClick={onBack}>
+                Back
+              </Button>
+            ) : (
+              <span />
+            )}
+            <Button type="submit" disabled={busy} data-testid="setup-next">
+              {busy ? "Saving…" : nextLabel}
             </Button>
-          ) : (
-            <span />
-          )}
-          <Button onClick={onNext} disabled={busy} data-testid="setup-next">
-            {busy ? "Saving…" : nextLabel}
-          </Button>
-        </div>
+          </div>
+        </Form>
       </CardContent>
     </Card>
   );
@@ -294,10 +302,6 @@ function OrganisationStep({
 
   async function save() {
     const orgName = (name ?? current.orgName ?? "").trim();
-    if (!orgName) {
-      toast.error("Give your organisation a name");
-      return;
-    }
     try {
       await update.mutateAsync({
         orgName,
@@ -320,7 +324,7 @@ function OrganisationStep({
       onNext={save}
       busy={update.isPending}
     >
-      <Field className="grid gap-1.5">
+      <Field className="grid gap-1.5" need="required" missing="Add your organisation's name">
         <FieldLabel htmlFor="org-name">Organisation name</FieldLabel>
         <Input
           id="org-name"
@@ -347,7 +351,7 @@ function OrganisationStep({
             onChange={(e) => onFile(e.target.files?.[0])}
           />
           {shownLogo && (
-            <Button variant="ghost" size="sm" onClick={() => setLogo(null)}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setLogo(null)}>
               Remove
             </Button>
           )}
@@ -570,6 +574,7 @@ function SampleStep({
             {status.data?.sampleRecords} sample records installed
           </span>
           <Button
+            type="button"
             variant="outline"
             onClick={async () => {
               try {
@@ -586,6 +591,7 @@ function SampleStep({
         </div>
       ) : (
         <Button
+          type="button"
           variant="outline"
           className="w-fit"
           onClick={async () => {

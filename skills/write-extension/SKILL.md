@@ -347,6 +347,8 @@ extension declares it; it never implements it. Each behaviour the platform has i
   fields the host keeps trimmed, without invisible characters and in upper case on every write
   (and folds a list filter's value to match), so case and outer spaces never make a second one
   (ADR 0864). The stored and shown value becomes upper case: never fold a name or an address. Never check for a duplicate, or fold a value, in a tool instead.
+  Add `whenEmpty: "<field>"` to count only records where that field is empty, when one object holds
+  two kinds of record (Pipelines: one card per person, except a card kept for one record).
   See `UniqueSpec` in `packages/sdk/src/unique.ts` and ADR 0502.
 - **Windows and staff-only rules** on `states`: a move's `window: { from?, until? }` and
   `staffOnly: "<boolean field>"`, and the same on `states.create` for every create, bind
@@ -484,7 +486,7 @@ extension declares it; it never implements it. Each behaviour the platform has i
   form a link names by its address (`intake.open { object, slug }`); `{ role: "submission", form: "<relation to it>", version,
   answers: "<document field with ANSWERS_SCHEMA>", person, certainty: "<select: account, link,
   staff, address>", spam: "<a state the host creates it in>", via?, rating?, marketing?: "<a
-  boolean the host sets when a marketing consent line was ticked>" }` on its submission
+  boolean the host sets when a marketing consent line was answered yes>" }` on its submission
   (never with `customer`, `public` or `signedIn`); `{ role: "destination", person, fields: [<what
   a form may fill>], source? }` on a record another pack's form may make. The host's one door,
   `intake.submit` (tool-only: your tool calls it for your own form, with `intake.open` first for
@@ -740,7 +742,12 @@ the jobs on which it has a booked crew place, a week either side). Every field d
 and, when `through` takes its times from another record (`staffed.timesFrom`), that record's start
 and end too; and `through`'s `states.follows` may move a record out of the live states, never into
 them. Under the limit nothing else runs, so read what the role needs through your tools from the
-records it reaches. See Jobs: `roles.crew` in `packs/jobs/index.ts`.
+records it reaches. A holder cannot change a deciding field, with one declared exception: `retime:
+{ tools, by, at, aheadDays }` on the reach of `through` or of the record its times follow lets the
+named tools (yours, `humanOnly`, a write, under a permission the role holds) move the window's
+times when the holder calls them as a person, to a time ahead of now and inside `aheadDays`,
+writing the holder to `by` and the time to `at` (read-only fields) in the same write (ADR 1840).
+The tool decides which times are allowed. See Jobs: `roles.crew` in `packs/jobs/index.ts`.
 
 A shipped pack may also declare **device roles** (`deviceRoles`, `DeviceRoleSpec` in
 `contract.ts`, ADR 0781) for the business's own enrolled device, signed in as nobody (a check-in
@@ -790,7 +797,7 @@ calls, so the block shows its own state for that. A screen that saves through th
 writes rather than a tool (a course builder) is gated by `writes: ["<id>.<object>"]` instead: the
 viewer must be able to write that object. A record screen adds `record: { object: "person", as: "personId", tab: "overview" }` (one of
 the pack's objects, `person` or `organisation`) and is a section of that tab of the record page,
-leading it, given the record's id as that prop; with `place` too it is also in the menu, opened without a record. The block gets
+leading it after the host's own details (`order`, 1 when left out, places it among the sections; below 0 stands above the details), given the record's id as that prop; with `place` too it is also in the menu, opened without a record. The block gets
 the pack's hooks as the prop named for the pack and nothing else, so a screen whose block needs
 other props gets a small wrapper export that works them out (Bookings' `FrontDesk` around `Desk`).
 A runtime extension declaring `screens` is refused. See Bookings and Rostering: `screens`.
@@ -866,9 +873,18 @@ the last time each Person had each, in the write's batch, for every writer. A ru
 declaring `journeySignals` is refused. See Memberships, Bookings and Ticketing: `journeySignals`.
 Mark a signal `counted: true` when a business would count it ("visits in the last 2 weeks"): the
 host also keeps a tally per Person per day; `leaves: [...]` names the states whose entry from it
-takes one off (`attended` unticked back to `booked`). `day` names the date it is about, a date or
+takes one off (`attended` unticked back to `booked`). `says` names a text field of the object that
+says what happened in the record's own words ("Hot water service due"), shown on a card's history
+in place of the label. `startsOver: true` says each record is a matter of its own (a gutter clean
+due after a hot water service): a person's card already on the step that waits for it starts that
+step again, with its follow-ups. `sameRecord: true` says it is only about its own record (that
+service booked): a card another record of the object brought is not moved. `day` names the date it is about, a date or
 datetime of the object or `relation.field` one hop on (`class.startsAt`): the tally counts on that
 day, not the day it was written; left out, the write's clock.
+A quote and an invoice are the host's, and so are their signals: `quote.sent`, `quote.accepted`,
+`quote.declined`, `quote.withdrawn`, `quote.expired` and `invoice.paid`. Never declare your own copy of one.
+An object a quote is about (a job) that has stages waiting on "accepted" declares `quoted`
+(ADR 1850): the host sets its accepted fact and approves the lines quoted when the customer accepts.
 
 A **shipped pack** may declare the blanks a message about one of its records can hold
 (`messageBlanks`, `MessageBlanksObjectSpec` in `message-blanks.ts`, ADR 1471): `messageBlanks: {
@@ -879,7 +895,9 @@ a phone number or a link). `person` is the relation to the Person a record belon
 the object's customer field, and `parties` the party roles who may also be sent a message about it.
 A staff member writes the blank in a text as its label in braces (`{day of the visit}`); a screen
 that opens the chat from a record passes `about` to the `PersonTexts` block, and the host fills
-it. Never build a message's words in a tool or a block. A runtime extension declaring
+it. A pipeline step's follow-up may hold the blanks of the record whose signal brings cards to that
+step. `over` names the states in which nothing more is sent by itself about a record (a service
+marked not needed). Never build a message's words in a tool or a block. A runtime extension declaring
 `messageBlanks` is refused.
 
 ### Measures (shipped packs only)

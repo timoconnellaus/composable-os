@@ -3,22 +3,23 @@ import { t } from "@composable-os/pack-jobs/messages";
 import { AtWidth } from "@composable-os/ui/components/at-width";
 import { Button } from "@composable-os/ui/components/button";
 import { EmptyState } from "@composable-os/ui/components/empty-state";
-import { Field, FieldLabel } from "@composable-os/ui/components/field";
-import { Input } from "@composable-os/ui/components/input";
 import { ItemSheet } from "@composable-os/ui/components/item-sheet";
 import { PageCount } from "@composable-os/ui/components/page-header";
 import { PageHeader } from "@composable-os/ui/components/page-layout";
 import { QueueGroup, WorkRow } from "@composable-os/ui/components/queue";
+import { cn } from "@composable-os/ui/lib/utils";
+import { PlusIcon } from "lucide-react";
+import { type ComponentProps, type FormEvent, type ReactNode, useId } from "react";
+import { Field, FieldLabel, Form } from "../../../../blocks/ui-field/field";
+import { Input } from "../../../../blocks/ui-input/input";
 import {
   Select,
   SelectContent,
   SelectTrigger,
   SelectValue,
-} from "@composable-os/ui/components/select";
-import { cn } from "@composable-os/ui/lib/utils";
-import { PlusIcon } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+} from "../../../../blocks/ui-select/select";
 import { FieldPairPhone } from "../../../../packs/jobs/blocks/jobs-parts/field-pair-phone";
+import { PersonName } from "../../../../packs/jobs/blocks/jobs-parts/person-name";
 
 export interface AgenciesViewWorkRow {
   id: string;
@@ -50,7 +51,8 @@ export interface AgenciesViewProps {
   workRows2: AgenciesViewWorkRow2[];
   count2: number;
   buttonPress?: Partial<ComponentProps<typeof Button>>;
-  addPress?: Partial<ComponentProps<typeof Button>>;
+  /** Add was pressed and nothing the form needs is missing. */
+  onAdd?: () => void;
   cancelPress?: Partial<ComponentProps<typeof Button>>;
   agencyName: string;
   nameInput?: Partial<ComponentProps<typeof Input>>;
@@ -62,7 +64,8 @@ export interface AgenciesViewProps {
   currency: string;
   limitInput?: Partial<ComponentProps<typeof Input>>;
   accountsEmailInput?: Partial<ComponentProps<typeof Input>>;
-  pmInput?: Partial<ComponentProps<typeof Input>>;
+  pmFirstInput?: Partial<ComponentProps<typeof Input>>;
+  pmLastInput?: Partial<ComponentProps<typeof Input>>;
   pmMobileInput?: Partial<ComponentProps<typeof Input>>;
   pmEmailInput?: Partial<ComponentProps<typeof Input>>;
   placeholder: ComponentProps<typeof Input>["placeholder"];
@@ -80,7 +83,7 @@ export function AgenciesView({
   workRows2,
   count2,
   buttonPress,
-  addPress,
+  onAdd,
   cancelPress,
   agencyName,
   nameInput,
@@ -92,13 +95,19 @@ export function AgenciesView({
   currency,
   limitInput,
   accountsEmailInput,
-  pmInput,
+  pmFirstInput,
+  pmLastInput,
   pmMobileInput,
   pmEmailInput,
   placeholder,
   termsOptions,
   itemSheetOnOpenChange,
 }: AgenciesViewProps) {
+  const formId = useId();
+  const add = (event: FormEvent) => {
+    event.preventDefault();
+    onAdd?.();
+  };
   return (
     <div className="flex flex-col items-start">
       <>
@@ -254,7 +263,8 @@ export function AgenciesView({
                     className="h-9 self-stretch w-auto"
                     variant="default"
                     size="default"
-                    {...addPress}
+                    type="submit"
+                    form={`${formId}-1`}
                   >
                     {t("trade.agencies.form.add")}
                   </Button>
@@ -270,8 +280,18 @@ export function AgenciesView({
               }
             >
               {
-                <div className="flex flex-col gap-3 self-stretch">
-                  <Field className="self-stretch gap-1.5" orientation="vertical">
+                <Form
+                  id={`${formId}-1`}
+                  className="flex flex-col gap-3 self-stretch"
+                  noValidate
+                  onSubmit={add}
+                >
+                  <Field
+                    className="self-stretch gap-1.5"
+                    orientation="vertical"
+                    need="required"
+                    missing={t("trade.form.agencyName.missing")}
+                  >
                     {
                       <>
                         <FieldLabel>{t("trade.agencies.form.name")}</FieldLabel>
@@ -283,7 +303,7 @@ export function AgenciesView({
                       </>
                     }
                   </Field>
-                  <Field className="self-stretch gap-1.5" orientation="vertical">
+                  <Field className="self-stretch gap-1.5" orientation="vertical" need="optional">
                     {
                       <>
                         <FieldLabel>{t("trade.agencies.form.suburb")}</FieldLabel>
@@ -296,7 +316,12 @@ export function AgenciesView({
                     }
                   </Field>
                   <div className="flex gap-3 items-start self-stretch">
-                    <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
+                    <Field
+                      className="min-w-0 flex-1 gap-1.5"
+                      orientation="vertical"
+                      need="required"
+                      missing={t("trade.form.terms.missing")}
+                    >
                       {
                         <>
                           <FieldLabel>{t("trade.agencies.form.terms")}</FieldLabel>
@@ -311,7 +336,12 @@ export function AgenciesView({
                         </>
                       }
                     </Field>
-                    <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
+                    <Field
+                      className="min-w-0 flex-1 gap-1.5"
+                      orientation="vertical"
+                      need="required"
+                      missing={t("trade.form.limit.missing")}
+                    >
                       {
                         <>
                           <FieldLabel>{t("trade.agencies.form.limit")}</FieldLabel>
@@ -324,7 +354,12 @@ export function AgenciesView({
                       }
                     </Field>
                   </div>
-                  <Field className="self-stretch gap-1.5" orientation="vertical">
+                  <Field
+                    className="self-stretch gap-1.5"
+                    orientation="vertical"
+                    need="required"
+                    missing={t("trade.form.accountsEmail.missing")}
+                  >
                     {
                       <>
                         <FieldLabel>{t("trade.agencies.form.accountsEmail")}</FieldLabel>
@@ -336,20 +371,13 @@ export function AgenciesView({
                       </>
                     }
                   </Field>
-                  <Field className="self-stretch gap-1.5" orientation="vertical">
-                    {
-                      <>
-                        <FieldLabel>{t("trade.agencies.form.pm")}</FieldLabel>
-                        <Input
-                          className="h-9 self-stretch"
-                          placeholder={t("trade.agencies.form.pm.placeholder")}
-                          {...pmInput}
-                        />
-                      </>
-                    }
-                  </Field>
+                  <PersonName
+                    title={t("trade.agencies.form.pm")}
+                    firstInput={pmFirstInput}
+                    lastInput={pmLastInput}
+                  />
                   <div className="flex flex-col gap-3 items-start self-stretch">
-                    <Field className="self-stretch gap-1.5" orientation="vertical">
+                    <Field className="self-stretch gap-1.5" orientation="vertical" need="optional">
                       {
                         <>
                           <FieldLabel>{t("trade.agencies.form.pmMobile")}</FieldLabel>
@@ -361,7 +389,12 @@ export function AgenciesView({
                         </>
                       }
                     </Field>
-                    <Field className="self-stretch gap-1.5" orientation="vertical">
+                    <Field
+                      className="self-stretch gap-1.5"
+                      orientation="vertical"
+                      need="required"
+                      missing={t("trade.form.email.missing")}
+                    >
                       {
                         <>
                           <FieldLabel>{t("trade.agencies.form.pmEmail")}</FieldLabel>
@@ -374,7 +407,7 @@ export function AgenciesView({
                       }
                     </Field>
                   </div>
-                </div>
+                </Form>
               }
             </ItemSheet>
           </AtWidth>
@@ -389,7 +422,8 @@ export function AgenciesView({
                     className="h-11 self-stretch w-auto"
                     variant="default"
                     size="touch"
-                    {...addPress}
+                    type="submit"
+                    form={`${formId}-2`}
                   >
                     {t("trade.agencies.form.add")}
                   </Button>
@@ -405,8 +439,18 @@ export function AgenciesView({
               }
             >
               {
-                <div className="flex flex-col gap-3 self-stretch">
-                  <Field className="self-stretch gap-1.5" orientation="vertical">
+                <Form
+                  id={`${formId}-2`}
+                  className="flex flex-col gap-3 self-stretch"
+                  noValidate
+                  onSubmit={add}
+                >
+                  <Field
+                    className="self-stretch gap-1.5"
+                    orientation="vertical"
+                    need="required"
+                    missing={t("trade.form.agencyName.missing")}
+                  >
                     {
                       <>
                         <FieldLabel>{t("trade.agencies.form.name")}</FieldLabel>
@@ -418,7 +462,7 @@ export function AgenciesView({
                       </>
                     }
                   </Field>
-                  <Field className="self-stretch gap-1.5" orientation="vertical">
+                  <Field className="self-stretch gap-1.5" orientation="vertical" need="optional">
                     {
                       <>
                         <FieldLabel>{t("trade.agencies.form.suburb")}</FieldLabel>
@@ -431,7 +475,12 @@ export function AgenciesView({
                     }
                   </Field>
                   <div className="flex gap-3 items-start self-stretch">
-                    <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
+                    <Field
+                      className="min-w-0 flex-1 gap-1.5"
+                      orientation="vertical"
+                      need="required"
+                      missing={t("trade.form.terms.missing")}
+                    >
                       {
                         <>
                           <FieldLabel>{t("trade.agencies.form.terms")}</FieldLabel>
@@ -446,7 +495,12 @@ export function AgenciesView({
                         </>
                       }
                     </Field>
-                    <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
+                    <Field
+                      className="min-w-0 flex-1 gap-1.5"
+                      orientation="vertical"
+                      need="required"
+                      missing={t("trade.form.limit.missing")}
+                    >
                       {
                         <>
                           <FieldLabel>{t("trade.agencies.form.limit")}</FieldLabel>
@@ -459,7 +513,12 @@ export function AgenciesView({
                       }
                     </Field>
                   </div>
-                  <Field className="self-stretch gap-1.5" orientation="vertical">
+                  <Field
+                    className="self-stretch gap-1.5"
+                    orientation="vertical"
+                    need="required"
+                    missing={t("trade.form.accountsEmail.missing")}
+                  >
                     {
                       <>
                         <FieldLabel>{t("trade.agencies.form.accountsEmail")}</FieldLabel>
@@ -471,23 +530,21 @@ export function AgenciesView({
                       </>
                     }
                   </Field>
-                  <Field className="self-stretch gap-1.5" orientation="vertical">
-                    {
-                      <>
-                        <FieldLabel>{t("trade.agencies.form.pm")}</FieldLabel>
-                        <Input
-                          className="h-11 self-stretch"
-                          placeholder={t("trade.agencies.form.pm.placeholder")}
-                          {...pmInput}
-                        />
-                      </>
-                    }
-                  </Field>
+                  <PersonName
+                    title={t("trade.agencies.form.pm")}
+                    size="touch"
+                    firstInput={pmFirstInput}
+                    lastInput={pmLastInput}
+                  />
                   <FieldPairPhone
                     className="self-stretch *:self-stretch w-auto"
                     content={
                       <>
-                        <Field className="self-stretch gap-1.5" orientation="vertical">
+                        <Field
+                          className="self-stretch gap-1.5"
+                          orientation="vertical"
+                          need="optional"
+                        >
                           {
                             <>
                               <FieldLabel>{t("trade.agencies.form.pmMobile")}</FieldLabel>
@@ -499,7 +556,12 @@ export function AgenciesView({
                             </>
                           }
                         </Field>
-                        <Field className="self-stretch gap-1.5" orientation="vertical">
+                        <Field
+                          className="self-stretch gap-1.5"
+                          orientation="vertical"
+                          need="required"
+                          missing={t("trade.form.email.missing")}
+                        >
                           {
                             <>
                               <FieldLabel>{t("trade.agencies.form.pmEmail")}</FieldLabel>
@@ -514,7 +576,7 @@ export function AgenciesView({
                       </>
                     }
                   />
-                </div>
+                </Form>
               }
             </ItemSheet>
           </AtWidth>

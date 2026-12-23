@@ -1,6 +1,6 @@
 {
   "name": "Sam's day on the phone",
-  "description": "Sam presses Start driving: the tenant is texted, directions open in his maps app, and back in the app he presses Arrived, starts the visit and finishes it.",
+  "description": "Sam presses Start driving and the tenant is texted. The map icon beside the address opens directions in the maps app. Back in the app, Sam presses Arrived, starts the visit and finishes it.",
   "size": "phone",
   "steps": [
     {
@@ -8,7 +8,11 @@
     },
     {
       "click": "css:[data-k=\"0\"]",
-      "pause": 4000
+      "pause": 4500
+    },
+    {
+      "click": "css:[data-k=\"1\"]",
+      "pause": 3500
     },
     {
       "click": "css:[data-k=\"0\"]",
@@ -32,11 +36,11 @@
     }
   ],
   "video": {
-    "seconds": 35.8,
+    "seconds": 40.9,
     "w": 500,
     "h": 1080,
-    "recordedAt": "2026-12-22T06:41:59.863Z",
-    "flow": "503ae7113b2a4fabbbd351ba27e19895726423cd01d610c7b8e8167c124ac3a8",
+    "recordedAt": "2026-12-23T12:08:56.474Z",
+    "flow": "ad61b8823cd6e2c87ba515074348d72d347d981f12bf0a44fa0ff47e3b5c56a7",
     "files": {
       "mockups/shared/assets/3100e775e8616cd2.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
       "mockups/shared/css/768f035f1281b7e8.css": "768f035f1281b7e8125f97d89b49de3329d7947146477a1eb25e1e1dc5f02dff",
@@ -44,7 +48,7 @@
       "mockups/shared/css/a58bb3260c40fd39.css": "a58bb3260c40fd3910659a950907bcec57233de59a0cf97d53a42c2d6f02d729",
       "mockups/shared/css/f30ac0cd62291337.css": "f30ac0cd62291337ce55403f1dd019e7fe8b2456080b87130bb3aaca93e80780",
       "mockups/shared/css/fbc6e1fee7d550b5.css": "fbc6e1fee7d550b5bc485f8b329d9a246bf24bb18a4452a9aaf22860465f13e5",
-      "mockups/trade/walkthrough/04-the-crews-day-on-the-phone.html": "fbf0d0a154df57ebfe4a340ea64e09235db661df8849217821f914d6b5d28982"
+      "mockups/trade/walkthrough/04-the-crews-day-on-the-phone.html": "528231cf35b99c02178d78a77c6b7e0653a91f98c7b5206b929452d3d97fc6ad"
     }
   }
 }

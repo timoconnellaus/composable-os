@@ -69,7 +69,8 @@ test.describe("the call form", () => {
   test("sends in place with JavaScript", async ({ page }) => {
     await page.goto("/#call");
     const form = page.locator("form[data-form]");
-    await form.getByLabel("Your name").fill("Ada Lovelace");
+    await form.getByLabel("First name").fill("Ada");
+    await form.getByLabel("Last name").fill("Lovelace");
     await form.getByLabel("Work email").fill(`call-${randomUUID()}@example.com`);
     await form.getByLabel("Company").fill("Analytical Engines");
     await form.getByLabel("What you need").fill("Orders, roasting and deliveries in one place.");
@@ -373,7 +374,8 @@ test.describe("on a phone", () => {
     await expect(email).toHaveAttribute("type", "email");
     await expect(email).toHaveAttribute("autocomplete", "email");
     await expect(email).toHaveAttribute("autocapitalize", "off");
-    await expect(form.getByLabel("Your name")).toHaveAttribute("autocomplete", "name");
+    await expect(form.getByLabel("First name")).toHaveAttribute("autocomplete", "given-name");
+    await expect(form.getByLabel("Last name")).toHaveAttribute("autocomplete", "family-name");
     await expect(form.getByLabel("Company")).toHaveAttribute("autocomplete", "organization");
   });
 

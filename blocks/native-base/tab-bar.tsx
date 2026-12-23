@@ -1,5 +1,5 @@
 import { Pressable, SafeAreaView, StyleSheet, Text, View } from "react-native";
-import { Icon, type LucideIcon } from "./icon.tsx";
+import type { LucideIcon } from "./icon.tsx";
 import { theme } from "./theme.ts";
 
 export interface Tab<K extends string> {
@@ -10,7 +10,9 @@ export interface Tab<K extends string> {
 }
 
 /**
- * A bar of tabs along the bottom of the app. Each tab is at least 48 high (Apple asks 44pt,
+ * A bar of tabs along the bottom of the app, drawn on the app's chrome in the chrome's own
+ * colours (theme.ts: the background's until a brand gives the bar its own, so a brand's line for
+ * the open tab is always read on the ground it was chosen for). Each tab is at least 48 high (Apple asks 44pt,
  * Android 48dp), with its icon above its label when it has one. The space the phone keeps under
  * the bar (the home indicator, Android's navigation bar) is left clear: give `inset` from the
  * app's safe-area insets (`useSafeAreaInsets().bottom`), or React Native's SafeAreaView keeps it
@@ -51,7 +53,7 @@ export function TabBar<K extends string>({
 /** One tab of the bar (Native / Tab): its label, its icon above it when it has one. */
 export function TabBarTab({
   label,
-  icon,
+  icon: Glyph,
   current,
   onPress,
 }: {
@@ -70,7 +72,17 @@ export function TabBarTab({
       style={[styles.tab, selected ? styles.tabCurrent : null]}
       onPress={onPress}
     >
-      {icon ? <Icon icon={icon} size={24} tone={selected ? "primary" : "muted"} /> : null}
+      {Glyph ? (
+        // Beside its label it says nothing more, so a screen reader skips it. Drawn here, not
+        // with Icon: its colours are the chrome's, which no other icon takes.
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Glyph
+            size={24}
+            strokeWidth={2}
+            color={selected ? theme.color.chromeCurrent : theme.color.chromeMuted}
+          />
+        </View>
+      ) : null}
       <Text style={[styles.label, selected ? styles.current : null]}>{label}</Text>
     </Pressable>
   );
@@ -81,8 +93,8 @@ const styles = StyleSheet.create({
     // The bar spans its place, whatever the view that holds it aligns to.
     alignSelf: "stretch",
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: theme.color.border,
-    backgroundColor: theme.color.background,
+    borderTopColor: theme.color.chromeBorder,
+    backgroundColor: theme.color.chrome,
   },
   tabs: { flexDirection: "row" },
   tab: {
@@ -98,6 +110,10 @@ const styles = StyleSheet.create({
   },
   /** The tab shown: a line over it in the chrome's own colour, which a brand's bar may change. */
   tabCurrent: { borderTopColor: theme.color.chromeCurrent },
-  label: { fontSize: theme.font.small, color: theme.color.muted, fontFamily: theme.font.family },
+  label: {
+    fontSize: theme.font.small,
+    color: theme.color.chromeMuted,
+    fontFamily: theme.font.family,
+  },
   current: { color: theme.color.chromeCurrent, fontFamily: theme.font.family, fontWeight: "600" },
 });

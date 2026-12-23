@@ -1,11 +1,17 @@
 import { formatClock, formatDay } from "@composable-os/client";
+import {
+  type DayOffReason,
+  usuallyOffWords,
+  weekdayOf,
+} from "@composable-os/pack-rostering/client";
 import { t } from "@composable-os/pack-rostering/messages";
 import { PlusIcon } from "lucide-react";
-import { type ComponentProps, Fragment, type ReactNode } from "react";
+import { type ComponentProps, Fragment, type ReactNode, useId } from "react";
+import { Alert, AlertDescription } from "../ui-alert/alert.tsx";
 import { AtWidth } from "../ui-at-width/at-width.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { Field, FieldDescription, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldDescription, FieldLabel } from "../ui-field/field.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { DetailItem } from "../ui-record/record.tsx";
@@ -164,14 +170,15 @@ export interface RosterWeekViewProps {
   buttonPress?: Partial<ComponentProps<typeof Button>>;
   weekStart: string;
   day6: string;
-  day7: string;
   toggleGroupItems: RosterWeekViewToggleGroupItem[];
   crewWeeks2: RosterWeekViewCrewWeek2[];
   person: string;
+  /** Why the person does not usually work that day. */
+  reason: DayOffReason;
   toggleGroupItems2: RosterWeekViewToggleGroupItem2[];
   crewWeeks3: RosterWeekViewCrewWeek3[];
   description: string;
-  chooseAnotherDayPress?: Partial<ComponentProps<typeof Button>>;
+  addAnywayPress?: Partial<ComponentProps<typeof Button>>;
   cancelPress?: Partial<ComponentProps<typeof Button>>;
   who: string;
   whoSelect?: Partial<ComponentProps<typeof Select>>;
@@ -243,14 +250,14 @@ export function RosterWeekView({
   buttonPress,
   weekStart,
   day6,
-  day7,
   toggleGroupItems,
   crewWeeks2,
   person,
+  reason,
   toggleGroupItems2,
   crewWeeks3,
   description,
-  chooseAnotherDayPress,
+  addAnywayPress,
   cancelPress,
   who,
   whoSelect,
@@ -291,6 +298,7 @@ export function RosterWeekView({
   whereOptions,
   itemSheetOnOpenChange,
 }: RosterWeekViewProps) {
+  const warningId = useId();
   return (
     <div className="flex flex-col items-start">
       <>
@@ -765,10 +773,9 @@ export function RosterWeekView({
                       className="h-9 self-stretch w-auto"
                       variant="default"
                       size="default"
-                      disabled
-                      {...chooseAnotherDayPress}
+                      {...addAnywayPress}
                     >
-                      {t("trade.roster.form.chooseAnotherDay")}
+                      {t("trade.roster.form.addAnyway", { person })}
                     </Button>
                     <Button
                       className="h-9 self-stretch w-auto"
@@ -798,11 +805,7 @@ export function RosterWeekView({
                         </>
                       }
                     </Field>
-                    <Field
-                      className="self-stretch gap-1.5"
-                      orientation="vertical"
-                      data-invalid="true"
-                    >
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{t("trade.roster.form.day")}</FieldLabel>
@@ -810,7 +813,11 @@ export function RosterWeekView({
                             defaultValue={formatDay(day6, { weekday: "short", year: false })}
                             {...daySelect}
                           >
-                            <SelectTrigger className="h-9 self-stretch" size="default" aria-invalid>
+                            <SelectTrigger
+                              aria-describedby={warningId}
+                              className="h-9 self-stretch"
+                              size="default"
+                            >
                               <SelectValue>
                                 {daySelect?.value === undefined
                                   ? formatDay(day6, { weekday: "short", year: false })
@@ -819,12 +826,11 @@ export function RosterWeekView({
                             </SelectTrigger>
                             <SelectContent>{dayOptions}</SelectContent>
                           </Select>
-                          <FieldError className="self-stretch">
-                            {t("trade.roster.error.atTafe", {
-                              person,
-                              day: formatDay(day7, { weekday: "short", year: false }),
-                            })}
-                          </FieldError>
+                          <Alert id={warningId} variant="warning">
+                            <AlertDescription>
+                              {usuallyOffWords(person, weekdayOf(day6), reason)}
+                            </AlertDescription>
+                          </Alert>
                         </>
                       }
                     </Field>
@@ -916,10 +922,9 @@ export function RosterWeekView({
                       className="h-11 self-stretch w-auto"
                       variant="default"
                       size="touch"
-                      disabled
-                      {...chooseAnotherDayPress}
+                      {...addAnywayPress}
                     >
-                      {t("trade.roster.form.chooseAnotherDay")}
+                      {t("trade.roster.form.addAnyway", { person })}
                     </Button>
                     <Button
                       className="h-11 self-stretch w-auto"
@@ -949,11 +954,7 @@ export function RosterWeekView({
                         </>
                       }
                     </Field>
-                    <Field
-                      className="self-stretch gap-1.5"
-                      orientation="vertical"
-                      data-invalid="true"
-                    >
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{t("trade.roster.form.day")}</FieldLabel>
@@ -961,7 +962,11 @@ export function RosterWeekView({
                             defaultValue={formatDay(day4, { weekday: "short", year: false })}
                             {...daySelect}
                           >
-                            <SelectTrigger className="h-11 self-stretch" size="touch" aria-invalid>
+                            <SelectTrigger
+                              aria-describedby={warningId}
+                              className="h-11 self-stretch"
+                              size="touch"
+                            >
                               <SelectValue>
                                 {daySelect?.value === undefined
                                   ? formatDay(day4, { weekday: "short", year: false })
@@ -970,12 +975,11 @@ export function RosterWeekView({
                             </SelectTrigger>
                             <SelectContent>{dayOptions}</SelectContent>
                           </Select>
-                          <FieldError className="self-stretch">
-                            {t("trade.roster.error.atTafe", {
-                              person,
-                              day: formatDay(day6, { weekday: "short", year: false }),
-                            })}
-                          </FieldError>
+                          <Alert id={warningId} variant="warning">
+                            <AlertDescription>
+                              {usuallyOffWords(person, weekdayOf(day4), reason)}
+                            </AlertDescription>
+                          </Alert>
                         </>
                       }
                     </Field>

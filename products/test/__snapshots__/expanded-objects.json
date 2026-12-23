@@ -6249,7 +6249,7 @@
                           "type": "use"
                         },
                         "words": {
-                          "description": "The exact words beside the tick box, kept with every answer to this version",
+                          "description": "The exact words the person answers, kept with every answer to this version: beside a tick box, or above Yes and No for marketing",
                           "max": 1000,
                           "min": 1,
                           "multiline": true,
@@ -6694,7 +6694,7 @@
         "type": "boolean"
       },
       "destination": {
-        "description": "A record of another pack each answer also makes, named as <pack>.<object>. Only an installed pack whose record takes a form's answers can be named (none yet); never on an anonymous form.",
+        "description": "A record of another pack each answer also makes, named as <pack>.<object>. Only an installed pack whose record takes a form's answers can be named (a job: jobs.job); never on an anonymous form.",
         "label": "Also make",
         "type": "text"
       },
@@ -7057,7 +7057,7 @@
         "type": "number"
       },
       "marketing": {
-        "description": "They ticked a “keep me updated” line. The words they saw are the version's.",
+        "description": "They said yes to a “keep me updated” line. The words they saw are the version's.",
         "label": "Asked to hear from us",
         "type": "boolean"
       },
@@ -7798,7 +7798,7 @@
         "type": "datetime"
       },
       "acceptedAt": {
-        "description": "When the customer accepted the work. Set by the office's record of it (recordAcceptance) until quotes are built; the Accepted stage needs it.",
+        "description": "When the customer accepted the work: their quote, or the office's record of it (recordAcceptance). The Accepted stage needs it.",
         "label": "Accepted at",
         "readOnly": true,
         "type": "datetime"
@@ -7820,7 +7820,7 @@
         "type": "select"
       },
       "acceptedHow": {
-        "description": "What the office recorded (a signed paper estimate, a phone call).",
+        "description": "The quote's number, or what the office recorded (a signed paper estimate, a phone call).",
         "label": "How it was accepted",
         "readOnly": true,
         "type": "text"
@@ -7841,6 +7841,23 @@
         "label": "Invoiced at",
         "readOnly": true,
         "type": "datetime"
+      },
+      "source": {
+        "description": "Website: a booking form made the job. Empty for a job the office took. Set by the host.",
+        "label": "Came from",
+        "options": [
+          {
+            "label": "Website",
+            "value": "website"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "addressGiven": {
+        "description": "The address the customer typed on the booking form. The job's site is made from it.",
+        "label": "Address given",
+        "type": "text"
       },
       "requestKey": {
         "description": "Set by enquire: the same enquiry sent again finds this job.",
@@ -7882,6 +7899,16 @@
         "status"
       ]
     ],
+    "intake": {
+      "fields": [
+        "title",
+        "description",
+        "addressGiven"
+      ],
+      "person": "customer",
+      "role": "destination",
+      "source": "source"
+    },
     "label": "Job",
     "owner": "owner",
     "parties": {
@@ -7909,6 +7936,22 @@
       "order": 30
     },
     "plural": "Jobs",
+    "quoted": {
+      "acceptedAt": "acceptedAt",
+      "acceptedBy": {
+        "field": "acceptedBy",
+        "value": "quote"
+      },
+      "acceptedHow": "acceptedHow",
+      "lines": {
+        "from": "draft",
+        "object": "line",
+        "only": {
+          "field": "kind",
+          "value": "estimate"
+        }
+      }
+    },
     "stages": {
       "closedDate": "closedAt",
       "defaultGroupSetting": "defaultPipeline",
@@ -8080,6 +8123,14 @@
         ],
         "type": "select"
       },
+      "dueAgainMonths": {
+        "description": "For work a customer needs again (a yearly service): how long after the job is paid the next one is due. Empty: never.",
+        "label": "Due again after (months)",
+        "max": 120,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
       "doneBy": {
         "description": "Who does it, where it takes a licence or a ticket (Gasfitter). Words only: who is qualified for a visit type is kept with the roster.",
         "label": "Done by",
@@ -8174,6 +8225,46 @@
       "crewNotes": {
         "label": "Notes for the crew",
         "type": "longText"
+      },
+      "movedAt": {
+        "label": "Last moved",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "movedBy": {
+        "label": "Moved by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "movedByName": {
+        "label": "Moved by (name)",
+        "readOnly": true,
+        "type": "text"
+      },
+      "movedVia": {
+        "label": "Moved from",
+        "options": [
+          {
+            "label": "The office",
+            "value": "office"
+          },
+          {
+            "label": "The phone app",
+            "value": "phone"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "movedFromStarts": {
+        "label": "Was to start",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "movedFromEnds": {
+        "label": "Was to end",
+        "readOnly": true,
+        "type": "datetime"
       },
       "state": {
         "default": "booked",
@@ -8513,6 +8604,107 @@
       "title": "title"
     }
   },
+  "jobs.photo": {
+    "description": "A photo taken on a visit, kept on its job: the picture, who took it and when. Added by the pack's tool from the phone; read by the office with the job.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "readOnly": true,
+        "type": "text"
+      },
+      "job": {
+        "label": "Job",
+        "readOnly": true,
+        "to": "jobs.job",
+        "type": "relation"
+      },
+      "visit": {
+        "label": "Visit",
+        "readOnly": true,
+        "to": "jobs.visit",
+        "type": "relation"
+      },
+      "picture": {
+        "label": "Picture",
+        "readOnly": true,
+        "type": "file"
+      },
+      "takenBy": {
+        "label": "Taken by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "takenByName": {
+        "label": "Taken by (name)",
+        "readOnly": true,
+        "type": "text"
+      },
+      "takenAt": {
+        "label": "Taken",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "timeIs": {
+        "label": "Time is",
+        "options": [
+          {
+            "label": "When it was taken",
+            "value": "taken"
+          },
+          {
+            "label": "When it was sent",
+            "value": "sent"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "state": {
+        "default": "kept",
+        "label": "State",
+        "options": [
+          {
+            "label": "Kept",
+            "value": "kept"
+          },
+          {
+            "color": "gray",
+            "label": "Removed",
+            "value": "removed"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
+      },
+      "requestKey": {
+        "internal": true,
+        "label": "Request key",
+        "readOnly": true,
+        "type": "text"
+      }
+    },
+    "icon": "camera",
+    "indexes": [
+      [
+        "job",
+        "takenAt"
+      ],
+      [
+        "visit"
+      ]
+    ],
+    "label": "Job photo",
+    "navigation": "none",
+    "plural": "Job photos",
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "requestKey"
+        ]
+      }
+    ]
+  },
   "jobs.line": {
     "billable": {
       "billTo": {
@@ -8804,10 +8996,20 @@
             "host"
           ],
           "final": true,
-          "from": [
-            "draft",
-            "approved"
+          "from": "draft",
+          "to": "void",
+          "tools": [
+            "voidLine",
+            "editLine",
+            "removeMaterial"
+          ]
+        },
+        {
+          "by": [
+            "host"
           ],
+          "final": true,
+          "from": "approved",
           "to": "void",
           "tools": [
             "voidLine",
@@ -9184,6 +9386,111 @@
         "job"
       ],
       "suffix": "work order"
+    },
+    "titleField": "title",
+    "unique": [
+      {
+        "fields": [
+          "job"
+        ]
+      }
+    ]
+  },
+  "jobs.service": {
+    "description": "Work a customer had done that is due again (a yearly hot water service), counted from the job it was last done on. Booked once they have a visit for it, or have had it done since. Not needed when the office says so.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "readOnly": true,
+        "type": "text"
+      },
+      "customer": {
+        "label": "Customer",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "workType": {
+        "label": "Type of work",
+        "readOnly": true,
+        "to": "jobs.visittype",
+        "type": "relation"
+      },
+      "job": {
+        "label": "Last job",
+        "readOnly": true,
+        "to": "jobs.job",
+        "type": "relation"
+      },
+      "dueOn": {
+        "label": "Due",
+        "readOnly": true,
+        "type": "date"
+      },
+      "state": {
+        "default": "due",
+        "label": "State",
+        "options": [
+          {
+            "color": "orange",
+            "label": "Due",
+            "value": "due"
+          },
+          {
+            "color": "green",
+            "label": "Booked",
+            "value": "booked"
+          },
+          {
+            "color": "gray",
+            "label": "Not needed",
+            "value": "notNeeded"
+          }
+        ],
+        "type": "select"
+      }
+    },
+    "icon": "calendar-sync",
+    "indexes": [
+      [
+        "customer",
+        "state"
+      ],
+      [
+        "state"
+      ]
+    ],
+    "label": "Service due",
+    "navigation": "none",
+    "plural": "Services due",
+    "states": {
+      "create": {
+        "requires": [
+          "customer",
+          "workType",
+          "job"
+        ]
+      },
+      "field": "state",
+      "initial": "due",
+      "moves": [
+        {
+          "by": [
+            "staff"
+          ],
+          "final": true,
+          "from": "due",
+          "to": "booked"
+        },
+        {
+          "by": [
+            "staff"
+          ],
+          "final": true,
+          "from": "due",
+          "to": "notNeeded"
+        }
+      ]
     },
     "titleField": "title",
     "unique": [
@@ -11590,6 +11897,22 @@
         "description": "Who looks after a new card. Empty: whoever adds it, or no one.",
         "label": "New cards go to",
         "type": "user"
+      },
+      "oneCardFor": {
+        "default": "person",
+        "description": "Each person: one card however often something happens to them. Each record: a card for every quote (or whatever its first step waits for), so one person may have several. Such cards are added by themselves, never by hand.",
+        "label": "One card for",
+        "options": [
+          {
+            "label": "Each person",
+            "value": "person"
+          },
+          {
+            "label": "Each record",
+            "value": "record"
+          }
+        ],
+        "type": "select"
       }
     },
     "icon": "kanban",
@@ -11680,7 +12003,7 @@
     "titleField": "name"
   },
   "pipelines.card": {
-    "description": "One person on one pipeline: the step they are on, who looks after them and the last note. A person has one card on a pipeline; a card that ended and is moved back to a step is open again.",
+    "description": "One person on one pipeline: the step they are on, who looks after them and the last note. A person has one card on a pipeline, or one for each record where the pipeline says so; a card that ended and is moved back to a step is open again.",
     "fields": {
       "name": {
         "description": "Left blank, the person's name.",
@@ -11741,6 +12064,24 @@
         "label": "Last note",
         "type": "longText"
       },
+      "aboutObject": {
+        "description": "The kind of record that last moved the card by itself.",
+        "internal": true,
+        "label": "About (kind)",
+        "type": "text"
+      },
+      "aboutId": {
+        "description": "The record that last moved the card by itself.",
+        "internal": true,
+        "label": "About",
+        "type": "text"
+      },
+      "recordKey": {
+        "description": "The one record this card is for, on a pipeline with a card for each.",
+        "internal": true,
+        "label": "Card for",
+        "type": "text"
+      },
       "closedAt": {
         "label": "Ended",
         "readOnly": true,
@@ -11799,7 +12140,7 @@
         "type": "select"
       },
       "round": {
-        "description": "Goes up each time a card that ended is opened again.",
+        "description": "Goes up each time a card that ended is opened again, or its record is replaced.",
         "internal": true,
         "label": "Round",
         "min": 1,
@@ -11831,6 +12172,9 @@
       ]
     ],
     "label": "Card",
+    "live": [
+      "pipeline"
+    ],
     "owner": "owner",
     "plural": "Cards",
     "stages": {
@@ -11858,6 +12202,13 @@
         "fields": [
           "person",
           "pipeline"
+        ],
+        "whenEmpty": "recordKey"
+      },
+      {
+        "fields": [
+          "pipeline",
+          "recordKey"
         ]
       }
     ]
@@ -11992,6 +12343,14 @@
         "schema": {
           "root": {
             "fields": {
+              "oneCardFor": {
+                "optional": true,
+                "options": [
+                  "person",
+                  "record"
+                ],
+                "type": "choice"
+              },
               "steps": {
                 "max": 12,
                 "min": 1,
@@ -19185,6 +19544,249 @@
       {
         "fields": [
           "undoes"
+        ]
+      }
+    ]
+  },
+  "stockkeeping.use": {
+    "description": "Some of one part taken from one place and used (on a job, from a van). Made only by the pack's tools; being used takes it off the place.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "readOnly": true,
+        "type": "text"
+      },
+      "part": {
+        "label": "Part",
+        "readOnly": true,
+        "to": "stockkeeping.part",
+        "type": "relation"
+      },
+      "place": {
+        "label": "Place",
+        "readOnly": true,
+        "to": "stockkeeping.place",
+        "type": "relation"
+      },
+      "quantity": {
+        "label": "How many",
+        "min": 1,
+        "readOnly": true,
+        "type": "number"
+      },
+      "usedOn": {
+        "description": "What it was used on, in words: a job's address or number.",
+        "label": "Used on",
+        "readOnly": true,
+        "type": "text"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Being taken",
+            "value": "taking"
+          },
+          {
+            "label": "Used",
+            "value": "used"
+          }
+        ],
+        "type": "select"
+      },
+      "usedBy": {
+        "label": "Used by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "usedByName": {
+        "label": "Used by (name)",
+        "readOnly": true,
+        "type": "text"
+      },
+      "usedAt": {
+        "label": "Used",
+        "readOnly": true,
+        "type": "datetime"
+      },
+      "requestKey": {
+        "internal": true,
+        "label": "Request key",
+        "readOnly": true,
+        "type": "text"
+      }
+    },
+    "icon": "package-minus",
+    "indexes": [
+      [
+        "place",
+        "usedAt"
+      ],
+      [
+        "part"
+      ],
+      [
+        "usedBy",
+        "usedAt"
+      ]
+    ],
+    "label": "Part used",
+    "navigation": "none",
+    "plural": "Parts used",
+    "states": {
+      "create": {
+        "requires": [
+          "part",
+          "place",
+          "quantity"
+        ]
+      },
+      "field": "state",
+      "initial": "taking",
+      "moves": [
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "taking",
+          "to": "used",
+          "tools": [
+            "useMine"
+          ]
+        }
+      ]
+    },
+    "stockMoves": {
+      "kind": "used",
+      "move": "remove",
+      "note": "usedOn",
+      "on": "part",
+      "place": "place",
+      "quantity": "quantity",
+      "when": "used"
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "requestKey"
+        ]
+      }
+    ]
+  },
+  "stockkeeping.putback": {
+    "description": "A part used by mistake, put back where it came from. Made only by the pack's tool, once for a use; being put back adds it to the place again.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "readOnly": true,
+        "type": "text"
+      },
+      "use": {
+        "label": "Use",
+        "readOnly": true,
+        "to": "stockkeeping.use",
+        "type": "relation"
+      },
+      "part": {
+        "label": "Part",
+        "readOnly": true,
+        "to": "stockkeeping.part",
+        "type": "relation"
+      },
+      "place": {
+        "label": "Place",
+        "readOnly": true,
+        "to": "stockkeeping.place",
+        "type": "relation"
+      },
+      "quantity": {
+        "label": "How many",
+        "min": 1,
+        "readOnly": true,
+        "type": "number"
+      },
+      "state": {
+        "label": "State",
+        "options": [
+          {
+            "label": "Being put back",
+            "value": "putting"
+          },
+          {
+            "label": "Put back",
+            "value": "back"
+          }
+        ],
+        "type": "select"
+      },
+      "putBackBy": {
+        "label": "Put back by",
+        "readOnly": true,
+        "type": "user"
+      },
+      "putBackByName": {
+        "label": "Put back by (name)",
+        "readOnly": true,
+        "type": "text"
+      },
+      "putBackAt": {
+        "label": "Put back",
+        "readOnly": true,
+        "type": "datetime"
+      }
+    },
+    "icon": "package-plus",
+    "indexes": [
+      [
+        "use"
+      ],
+      [
+        "part"
+      ]
+    ],
+    "label": "Part put back",
+    "navigation": "none",
+    "plural": "Parts put back",
+    "states": {
+      "create": {
+        "requires": [
+          "use",
+          "part",
+          "place",
+          "quantity"
+        ]
+      },
+      "field": "state",
+      "initial": "putting",
+      "moves": [
+        {
+          "by": [
+            "host"
+          ],
+          "final": true,
+          "from": "putting",
+          "to": "back",
+          "tools": [
+            "putBackMine"
+          ]
+        }
+      ]
+    },
+    "stockMoves": {
+      "kind": "returned",
+      "move": "add",
+      "on": "part",
+      "place": "place",
+      "quantity": "quantity",
+      "when": "back"
+    },
+    "titleField": "name",
+    "unique": [
+      {
+        "fields": [
+          "use"
         ]
       }
     ]

@@ -2377,7 +2377,9 @@ journey can start or stop on: a record of one of its objects created, or enterin
 (`memberships.started`, `bookings.attended`). The host records, in the batch of the write that made
 it, the last time each Person had each signal (`core_person_signal`), with who stood behind that
 write and whether it was a bulk one; readable only as the Person is, in no view or export, gone
-with an erase (stage 53, ADR 0802).
+with an erase (stage 53, ADR 0802). The host declares its own for a quote and an invoice
+(`quote.sent`, `quote.accepted`, `quote.declined`, `quote.withdrawn`,
+`quote.expired`, `invoice.paid`).
 _Avoid_: event (Ticketing's), trigger (an automation's)
 
 **Measure**
@@ -3462,6 +3464,12 @@ off the draft gives it back; a void, or a credit note for the whole line, releas
 again). While on an invoice, the pack cannot void it (`on_invoice`).
 _Avoid_: claim for this outside invoices (a **claim** is places taken from a capacity)
 
+**Quoted** (record)
+A record that its customer accepts by accepting a quote about it, declared `quoted` by its object
+(a job, stage 104 step 18, ADR 1850). The host sets its accepted fact and approves the lines the
+quote carried, in the acceptance's own batch.
+_Avoid_: followed, synced
+
 **Void** (an invoice)
 A full credit note on an issued invoice nothing was paid on, issued at once: the invoice is `void`,
 its order cancelled and its places given back (`invoice.void`, ADR 0735).
@@ -3937,7 +3945,8 @@ The platform's one schema of a form's questions (`QUESTIONS_SCHEMA`, a document 
 items, each with a stable key, of the kinds text, email, phone, number, choice, date, rating,
 yes/no and consent line, and the non-questions heading and paragraph. An item may be shown only if
 one earlier choice or yes/no has a value (one level), and a question may map to the Person's name,
-email or phone or to a field of the form's destination. Answers are checked against one version
+email or phone or to a field of the form's destination. A question mapped to the name is drawn as two
+boxes, First name and Last name, and answered as one name. Answers are checked against one version
 (`checkAnswers`) and stored in the platform's answers schema; a fault names the question's key and
 never the value. No health, signature, payment or (yet) file kind.
 _Avoid_: form fields (a form's questions are not fields of an object), survey schema
@@ -3946,8 +3955,8 @@ _Avoid_: form fields (a form's questions are not fields of an object), survey sc
 The behaviour by which an object accepts records made by the public or customers through the
 host's one door, `intake.submit`: a **form** (what is answered: published questions, who may
 answer, when it is open), its **submission** (one set of answers to one version of a form, made only
-by the host, read only by staff) and a **destination** (another pack's record a form may also make,
-a Lead). Declared only by shipped packs. The one public write that is not a purchase.
+by the host, read only by staff) and a **destination** (another pack's record a form may also make:
+a job, named after the form where no answer names it). Declared only by shipped packs. The one public write that is not a purchase.
 _Avoid_: public create, form post
 
 **Submitter** (stage 29)
@@ -3996,7 +4005,8 @@ only by a person (`notSpam`); an AI may only suggest spam.
 _Avoid_: response, entry, lead (only for `leads.lead`), ticket (Ticketing's)
 
 **Consent line** (stage 29)
-A tick box on a form whose exact words are kept with the version. A ticked `marketing` line ("keep
+A line on a form that a person agrees to, whose exact words are kept with the version: a tick box, or
+Yes and No with neither chosen to start with when its purpose is `marketing`. A yes to a `marketing` line ("keep
 me updated") marks the submission (`marketing`), set only by the host and never by staff or an AI;
 the Forms pack lists them in "Asked to hear from us" until Notifications keeps a consent register.
 _Avoid_: opt-in flag, subscription (a paid plan's)
@@ -4289,8 +4299,8 @@ parts in the product's real theme, which the owner has passed. The view's file s
 _Avoid_: frame, design file
 
 **Board** (the Pipelines pack; a **card**, a **step**, a **move**)
-A business's own pipeline of people (`pipelines.pipeline`): **steps** it names and orders, and one
-open **card** per person on each. A **move** (`pipelines.move`) is a record naming the **signals**
+A business's own pipeline (`pipelines.pipeline`): **steps** it names and orders, and one **card**
+per person on each, or one per record (each quote), as the pipeline says when it is made. A **move** (`pipelines.move`) is a record naming the **signals**
 of other packs that count as one thing happening ("when they book a class"); a step names the move
 that brings a card to it. The pack ships no board, source or move: a product's setup makes the
 first ones and the business changes them (stage 103, ADR 1370). Not the Deals pack's **Pipeline**.
@@ -4300,7 +4310,8 @@ _Avoid_: funnel, lead stage
 A plan (`core_follow_up_plan`) is what the host does after something starts it (a card reaching a
 step): texts and staff tasks, each after a wait. A **follow-up** (`core_follow_up`) is one of them
 due for one person. A plan's texts are marketing unless a person marks the plan as about the
-person's own enquiry, quote or job; a marketing text goes only with a yes to **offers by text**.
+person's own enquiry, quote or job; a marketing text goes only with a yes to **offers by text**. One not
+sent because nobody had asked goes when they say yes, if their card is still on the step.
 A reply stops the rest unless the plan says otherwise (stage 103, ADR 1370).
 _Avoid_: sequence, drip, cadence
 
@@ -4314,7 +4325,10 @@ _Avoid_: blast, broadcast
 **Offers by text**
 A Person's yes or no to promotional texts on the **consent register** (`news_and_offers`, channel
 text), with the words they were shown: from a form's question, from staff's record, or from
-accepted terms while the business's setting allows it. A no or STOP always wins.
+accepted terms while the business's setting allows it. The newest no and STOP always win: a no on a
+form counts for everyone on file it names, signed in or not, while a yes from somebody the host
+could not confirm stays on the submission. Kept with where it came from ("“Free trial” form, not
+signed in").
 
 **Weekly limit**
 The most automatic texts one person gets in seven days, follow-ups and campaigns counted

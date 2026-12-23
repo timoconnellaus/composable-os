@@ -3,6 +3,6 @@
   "product": "tradies",
   "wrong": "Going over someone's hours was refused outright.",
   "lesson": "A limit on hours is a warning the office can override for that day.",
-  "status": "open",
-  "where": "trade/walkthrough/12-the-team.html and the roster on main follow it. The older trade/roster mockups of a refused shift still refuse outright."
+  "status": "done",
+  "where": "The roster warns and the office can go ahead for that day, on a day at TAFE too. The trade/roster mockups are drawn from it."
 }

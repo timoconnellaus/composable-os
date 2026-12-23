@@ -21,13 +21,18 @@ export type SignupInput = z.infer<typeof SignupInput>;
 /** The honeypot field: hidden from people, filled in by naive bots. */
 export const HONEYPOT = "website";
 
-/** Form fields to a plain object: empty strings are left out, so optional fields stay optional. */
+/**
+ * Form fields to a plain object: empty strings are left out, so optional fields stay optional. The
+ * form asks for a first and a last name in two boxes; they are kept joined, as `name`.
+ */
 export function formFields(form: FormData): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of form) {
     if (typeof value === "string" && value.trim() !== "") out[key] = value;
   }
-  return out;
+  const { first_name, last_name, ...fields } = out;
+  const name = [first_name?.trim(), last_name?.trim()].filter(Boolean).join(" ");
+  return name ? { ...fields, name } : fields;
 }
 
 /** Stores a submission. A repeat for the same email and kind updates it. */

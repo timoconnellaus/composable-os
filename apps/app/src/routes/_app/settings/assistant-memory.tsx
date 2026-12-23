@@ -21,7 +21,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import { Field, FieldLabel } from "@composable-os/ui/components/field";
+import { Field, FieldLabel, Form } from "@composable-os/ui/components/field";
 import {
   Select,
   SelectContent,
@@ -191,28 +191,31 @@ function Editor({
 }) {
   const [draft, setDraft] = useState(text);
   return (
-    <div className="grid gap-2">
-      <Textarea
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        maxLength={500}
-        aria-label="Line"
-        data-testid="memory-edit-text"
-      />
+    <Form
+      className="grid gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void onSave(draft.trim());
+      }}
+    >
+      <Field need="required" missing="Write the line">
+        <Textarea
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          maxLength={500}
+          aria-label="Line"
+          data-testid="memory-edit-text"
+        />
+      </Field>
       <div className="flex gap-2">
-        <Button
-          size="sm"
-          disabled={!draft.trim()}
-          onClick={() => void onSave(draft.trim())}
-          data-testid="memory-edit-save"
-        >
+        <Button type="submit" size="sm" data-testid="memory-edit-save">
           Save
         </Button>
-        <Button size="sm" variant="ghost" onClick={onCancel}>
+        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
       </div>
-    </div>
+    </Form>
   );
 }
 

@@ -3,13 +3,7 @@
   "pack": "bookings",
   "skin": "native",
   "operations": [],
-  "files": [
-    "check-in-code.tsx",
-    "gym-member-app.tsx",
-    "kiosk.tsx",
-    "assets/bee9d0edb11b05b0.png",
-    "LICENSE"
-  ],
+  "files": ["check-in-code.tsx", "kiosk.tsx", "assets/bee9d0edb11b05b0.png", "LICENSE"],
   "dependsOn": ["native-base"],
   "packages": {
     "lucide-react-native": "1.67.0"

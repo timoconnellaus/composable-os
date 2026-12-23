@@ -3,6 +3,6 @@
   "product": "gym",
   "wrong": "Renaming opened a separate box.",
   "lesson": "Rename something by double-clicking its name where it is, not in a separate box.",
-  "status": "open",
-  "where": "Sessions follow it. A program's name on main can still be changed only in its dialog, and the class mockups don't show it."
+  "status": "done",
+  "where": "Sessions and a program's name (packs/programs/blocks/programs-builder, #1089), and the gym/class-builder mockups are drawn from it."
 }

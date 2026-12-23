@@ -23,8 +23,9 @@ words a business starts with come from its product's setup, and the business cha
 
 ## Concepts
 
-- **Pipeline** (`pipelines.pipeline`): a board. Its name, its place in the list and who new cards
-  go to.
+- **Pipeline** (`pipelines.pipeline`): a board. Its name, its place in the list, who new cards
+  go to, and whether it has a card for each person or a card for each record (`oneCardFor`),
+  chosen when it is made. A board of quotes has a card for each quote.
 - **Step** (`pipelines.step`): a column of a pipeline, or one of the places a card ends (**Done**
   or **Dropped**). Each says what moves a card there (by hand, or one of the business's
   **moves**) and after how many days without contact a card on it is **quiet**.
@@ -34,8 +35,8 @@ words a business starts with come from its product's setup, and the business cha
   follow-ups. Making a pipeline from one copies it; the pipeline is then the business's.
 - **Card** (`pipelines.card`): one person on one pipeline. Its step, who looks after it, where
   the person came from, the last note, when it reached its step, what moved it there and when a
-  staff member last made contact. A person has one card per pipeline; a card that ended and
-  comes back to a step starts a new **round**.
+  staff member last made contact. A person has one card per pipeline (or one for each record,
+  where the pipeline says so); a card that ended and comes back to a step starts a new **round**.
 - **Source** (`pipelines.source`): how a person arrived (a website form, a walk-in, a phone
   call), whether staff add people from it or they arrive by themselves, and the step a new person
   from it starts on. A person's sources are kept on the person.
@@ -46,15 +47,25 @@ words a business starts with come from its product's setup, and the business cha
   closed date, and posts every move on the card and on the person.
 - The host refuses a second card for the same person on the same pipeline (ADR 0502). Adding an
   enquiry for someone already on the board moves the card they have.
+- On a pipeline with a card for each record, what happens to a record moves that record's card
+  only. Cards arrive by themselves; none is added by hand. A record that takes another's place (a
+  revised quote) takes its card too, which starts over. The card says what the record is about (the
+  job a quote prices) and its amount, which the host answers for any record (`record.brief`).
+- A pipeline is saved whole: its steps, what moves a card to each and its follow-ups under one
+  button. Taking out a step that has cards asks which step they move to first.
 - A new person is added with their card in one write, after the host's duplicate check: an email
   someone already holds is that person, and someone who may already be on file is shown before a
   second record is made.
 - What a step sends is not in this pack. A step's follow-ups (texts and staff tasks) are the
   host's: a person saves them, the host sends them, and the host decides who may be texted (ADR
   1370). The pack only tells the host which card reached which step, and that a card ended.
+- A step's text can hold a detail of the record that brought the card there (the type of service
+  that is due), where the pack that keeps the record offers one. The host fills it as the text is
+  sent. With nothing to fill it, the text is not sent and Follow-ups says why.
 - A card only moves forward by itself. Something that happens to a person moves their open card
   to the next step that names it. It starts a card only on a pipeline whose first step names it,
-  and brings back a card that ended only to that first step.
+  and brings back a card that ended only to that first step. Where a later step waits for only
+  some of what the first one waits for, this among it, the card starts on that later step.
 - A card is quiet when its step's days have passed since the latest of: it reached the step, a
   staff member logged a call, an email or a message, a staff member sent a text, or the person
   replied. A follow-up the host sent by itself does not count. Nothing moves or is sent because a
@@ -77,6 +88,8 @@ words a business starts with come from its product's setup, and the business cha
 6. **A campaign.** Staff choose a pipeline and a step, write one text and check each person: who
    it goes to, who is in a conversation already and who is left out with why. It goes only to
    people who said yes to offers by text and have not had the week's texts.
+7. **Someone says no.** On any form, signed in or not, or to staff: their marketing texts leave the
+   queue at once and are listed under Not sent, with where the no came from. The card shows it too.
 
 ## What is built
 
@@ -88,7 +101,8 @@ words a business starts with come from its product's setup, and the business cha
   however it was written; `signalled` moves a card when a journey signal a move names is
   recorded for its person.
 - Words a product replaces (`words.ts`): the board's title, the new-card button, the names of the
-  endings, the offers question and the line about terms.
+  endings, what a person is called ("customer"), what offers are called ("marketing"), the offers
+  question with its two answers, and the line about terms.
 
 - Screens: the board, Pipeline settings, Follow-ups and Campaigns.
 

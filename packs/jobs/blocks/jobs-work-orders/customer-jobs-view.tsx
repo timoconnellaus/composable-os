@@ -1,3 +1,4 @@
+// The list of a customer's jobs. A job with no name to show leaves the name and its dot out.
 import { t } from "@composable-os/pack-jobs/messages";
 import { PlusIcon } from "lucide-react";
 import type { ComponentProps } from "react";
@@ -98,7 +99,7 @@ export function CustomerJobsView({
                 hasFact2={false}
                 hasFact3
                 hasLine
-                hasName
+                hasName={!!workRow.name}
                 line={workRow.line}
                 name={workRow.name}
                 strongFact2={false}
