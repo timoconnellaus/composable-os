@@ -27,6 +27,8 @@ import {
   type MapsChoice,
   openDirections,
 } from "./directions.ts";
+import { type PartsOnAVisit, PartsRow, PartsUsedScreen } from "./parts.tsx";
+import { type PhotosOnAVisit, PhotosRow, PhotosScreen } from "./photos.tsx";
 import { reach } from "./reach.ts";
 
 type Hooks = Pick<
@@ -75,6 +77,9 @@ export function VisitScreen({
   total,
   zone,
   maps,
+  parts,
+  photos,
+  photosKept: photosMemory,
   onBack,
   onChanged,
 }: {
@@ -85,6 +90,12 @@ export function VisitScreen({
   total: number;
   zone: string;
   maps?: MapsChoice | undefined;
+  /** Given, the visit shows the parts used on its job, and adds one when the app has a picker. */
+  parts?: PartsOnAVisit | undefined;
+  /** Given, the visit shows its photos, and adds one when the app has a camera. */
+  photos?: PhotosOnAVisit | undefined;
+  /** The day's memory of this visit's pictures on their way. */
+  photosKept?: { current: unknown } | undefined;
   onBack: () => void;
   /** After a mark is saved: the day reads its visits again. */
   onChanged: () => unknown;
@@ -101,6 +112,11 @@ export function VisitScreen({
   const [finishRefusal, setFinishRefusal] = useState<string | null>(null);
   const [written, setWritten] = useState("");
   const [asking, setAsking] = useState(false);
+  const [onParts, setOnParts] = useState(false);
+  const [onPhotos, setOnPhotos] = useState(false);
+  // Pictures on their way to this visit: the day's when it gives one, so leaving the visit keeps them.
+  const own = useRef<unknown>(null);
+  const photosKept = photosMemory ?? own;
 
   const act = async (run: () => Promise<unknown>, refuse = setRefusal) => {
     if (running.current) return false;
@@ -180,6 +196,33 @@ export function VisitScreen({
   const said = stateWords(visit.state);
   const client = visit.client;
   const phone = client?.phone ?? null;
+  if (onParts && parts && visit.job) {
+    return (
+      <View style={styles.screen}>
+        <PartsUsedScreen
+          parts={parts}
+          jobId={visit.job.id}
+          usedOn={street ?? (address || undefined)}
+          onBack={() => setOnParts(false)}
+        />
+      </View>
+    );
+  }
+  if (onPhotos && photos && visit.job) {
+    return (
+      <View style={styles.screen}>
+        <PhotosScreen
+          photos={photos}
+          jobId={visit.job.id}
+          visitId={visit.id}
+          about={visit.job.title ?? visit.title ?? undefined}
+          zone={zone}
+          kept={photosKept}
+          onBack={() => setOnPhotos(false)}
+        />
+      </View>
+    );
+  }
   return (
     <View style={styles.screen}>
       <BackHeader
@@ -226,6 +269,18 @@ export function VisitScreen({
         ) : null}
       </View>
       {visit.crewNotes ? <Note title="Notes" words={visit.crewNotes} /> : null}
+      {parts && visit.job ? (
+        <PartsRow parts={parts} jobId={visit.job.id} onPress={() => setOnParts(true)} />
+      ) : null}
+      {photos && visit.job ? (
+        <PhotosRow
+          photos={photos}
+          jobId={visit.job.id}
+          visitId={visit.id}
+          kept={photosKept}
+          onPress={() => setOnPhotos(true)}
+        />
+      ) : null}
       {visit.state === "done" && visit.job?.workDone ? (
         <Note title="What was done" words={visit.job.workDone} />
       ) : null}

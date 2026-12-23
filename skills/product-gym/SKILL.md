@@ -140,6 +140,16 @@ procedures they must read). My shifts and To read are in no owner's menu.
 A member's page has six tabs: **Overview**, **Bookings**, **Training**, **Payments**, **Messages**,
 **Paperwork**. A supplier's page has its own five.
 
+The members' phone app has four tabs along the foot, on the platform's app shell (ADR 1790):
+**Training** (today's session, then the session, History and Progress over it), **Classes**,
+**Bookings** (with a way to Classes when nothing is booked) and **Account** (the shared account,
+with **Check-in code**, its PIN, and Sign out). The tabs are the Bookings pack's
+`bookings-native-member-app` with the Programs pack's `programs-native-training` passed in by the
+app. A class or a session takes the whole phone, with its own button along the foot. Each gym
+publishes its own branded app; the exercise video and the buzz after a rest or a timed set are
+that app's to give. Agreements are agreed to in Account; asking for them over a class being booked
+waits for its design.
+
 `absorbs`: Bookings' suggested place is the Timetable.
 
 `without`: a gym has no Suggested contacts (the companies a business emails with, grouped by
@@ -283,6 +293,8 @@ set-up screen is not built.
   `apps/app/src/components/today/get-started.tsx`; the rules are the host's (ADR 0167, amended
   2026-12-22).
 - `products/gym/demo/`: the demo gym (its class program and client programs in `training.ts`).
+  Its website's enquiry form keeps the name (asked as First name and Last name) and the email on
+  the person who sends it: an enquiry makes a new person, or joins the one with that email.
 - `products/gym/scenarios/`: scenario tests.
 - `products/released.json`: the release's packs per product; a pack a product drops is retired here.
 

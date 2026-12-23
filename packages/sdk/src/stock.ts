@@ -189,7 +189,7 @@ export type StockMove = (typeof STOCK_MOVES)[number];
 
 /** The ledger kinds each move may write; the first is the default. */
 export const STOCK_MOVE_KINDS = {
-  add: ["received"],
+  add: ["received", "returned"],
   remove: ["written_off", "used"],
   set: ["counted"],
 } as const satisfies Record<StockMove, readonly StockMovementKind[]>;
@@ -205,8 +205,8 @@ export const STOCK_MOVE_KINDS = {
  *   relation, one record, to another object of this extension with states): that record entering
  *   `when` moves the stock of every live record of this object pointing to it, in one batch (a
  *   count applied moves each of its lines). No declared move leaves `when`: stock moves once.
- * - `kind` is the ledger's kind: `received` for add; `written_off` (default) or `used` for
- *   remove; `counted` for set.
+ * - `kind` is the ledger's kind: `received` (default) or `returned` (a part put back) for add;
+ *   `written_off` (default) or `used` for remove; `counted` for set.
  * - `unitCost` (add only) is a number field of the cost of one, in minor units; `note` a text
  *   field the ledger keeps.
  * - Every declared move into `when` is by `["host"]`, with the `tools` (humanOnly or

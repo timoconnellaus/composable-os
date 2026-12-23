@@ -3,11 +3,13 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Icon } from "./icon.tsx";
 import { theme } from "./theme.ts";
+import { useBack } from "./use-back.ts";
 
 /**
  * The top of a screen opened from another: the way back, named for where it goes ("Van stock"),
  * then the title, an optional line that says which one this is, and one optional action across
- * from the way back. Put it first in a `Screen` that has no title of its own.
+ * from the way back. Put it first in a `Screen` that has no title of its own. Android's back does
+ * what the way back does.
  */
 export function BackHeader({
   back,
@@ -26,6 +28,7 @@ export function BackHeader({
   /** One control beside the title (the map button by a visit's address). */
   beside?: ReactNode;
 }) {
+  useBack(onBack);
   return (
     <View style={styles.header}>
       <View style={styles.top}>

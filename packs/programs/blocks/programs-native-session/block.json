@@ -8,7 +8,16 @@
     "x.programs.logRemove",
     "x.programs.sessionComplete"
   ],
-  "files": ["session-screen.tsx", "LICENSE"],
+  "files": [
+    "session-screen.tsx",
+    "done-view.tsx",
+    "exercise-view.tsx",
+    "finish-view.tsx",
+    "hold-view.tsx",
+    "session-view.tsx",
+    "set-view.tsx",
+    "LICENSE"
+  ],
   "dependsOn": ["native-base"],
   "packages": {
     "@composable-os/pack-programs": "*"

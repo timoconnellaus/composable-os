@@ -82,13 +82,6 @@ import {
 import { Alert, AlertAction, AlertTitle } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "../ui-dialog/dialog.tsx";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -177,7 +170,8 @@ export interface ProgramEdge {
   /** Sets carry kilograms. A class program's never do (ADR 1300). */
   loads: boolean;
   /**
-   * How a session's tab reads when it is not a number: a client's training day (`Mon`, `Monday`).
+   * How a session's tab reads when it is not a number: a client's training day, or the days
+   * a class runs it (`Mon`, `Monday`).
    * Null for a place with no day of its own; absent, every session is numbered.
    */
   tab?: ((index: number) => { short: string; long: string } | null) | undefined;
@@ -318,7 +312,9 @@ export function ProgramPage({
   const [pillMenu, setPillMenu] = useState<number | null>(start.pillMenu ?? null);
   const [naming, setNaming] = useState<number | null>(start.naming ?? null);
   const [publishing, setPublishing] = useState(start.publishing ?? false);
-  const [programName, setProgramName] = useState(false);
+  const [namingProgram, setNamingProgram] = useState(false);
+  // ⋯ → Program name opens the field once the menu has closed: an open menu keeps the focus.
+  const nameNext = useRef(false);
   const [said, setSaid] = useState<string | null>(null);
   /** Publish refused (a block with no exercises): shown where the status is until the next edit. */
   const [refused, setRefused] = useState<{ words: string; layout: Layout } | null>(null);
@@ -452,11 +448,15 @@ export function ProgramPage({
       setToast(changeWords.removed(name));
     },
   };
-  // Another week or session: nothing is half added there.
+  // Another week or session: nothing is half added there. A session just made opens the Add box, as
+  // a place to add a block does.
+  const addingTo = useRef(false);
   const placeKey = `${written}-${sessionIndex}-${mode}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the place is what changes it
   useEffect(() => {
     box.reset();
+    if (addingTo.current) openPalette(0);
+    addingTo.current = false;
   }, [placeKey]);
   // Where the next one goes is kept in view under the Add box.
   // biome-ignore lint/correctness/useExhaustiveDependencies: each add moves it
@@ -777,7 +777,17 @@ export function ProgramPage({
           <EllipsisIcon aria-hidden />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-80" data-testid="program-more">
+      <DropdownMenuContent
+        align="end"
+        className="w-80"
+        data-testid="program-more"
+        onCloseAutoFocus={(e) => {
+          if (!nameNext.current) return;
+          nameNext.current = false;
+          e.preventDefault();
+          setNamingProgram(true);
+        }}
+      >
         {edge.publish ? (
           <>
             <DropdownMenuLabel>{t("gym.programs.builder.versions")}</DropdownMenuLabel>
@@ -798,9 +808,15 @@ export function ProgramPage({
             <DropdownMenuSeparator />
           </>
         ) : null}
-        <DropdownMenuItem onSelect={() => setProgramName(true)}>
-          {t("gym.programs.programName")}
-        </DropdownMenuItem>
+        {isNew ? null : (
+          <DropdownMenuItem
+            onSelect={() => {
+              nameNext.current = true;
+            }}
+          >
+            {t("gym.programs.programName")}
+          </DropdownMenuItem>
+        )}
         {edge.menu}
         {session ? (
           <DropdownMenuSub>
@@ -1154,7 +1170,7 @@ export function ProgramPage({
           onClick={() => {
             edit(addSession(layout), changeWords.sessionAdded(pills.length + 1));
             setPlace({ week, session: pills.length });
-            setNaming(pills.length);
+            addingTo.current = true;
           }}
         >
           <PlusIcon aria-hidden />
@@ -1266,8 +1282,19 @@ export function ProgramPage({
         data-mode={mode}
       >
         <PageHeader
-          // A phone keeps the title on one line (The session, phone): cut short at its end.
-          title={phone ? <span className="block truncate">{heading}</span> : heading}
+          // The title stays on one line, cut short at its end; its tooltip has all of it.
+          title={
+            isNew ? (
+              heading
+            ) : (
+              <ProgramName
+                name={heading}
+                naming={namingProgram}
+                onNaming={setNamingProgram}
+                onName={rename}
+              />
+            )
+          }
           titleAddon={isNew ? null : status}
           back={
             <PageBack
@@ -1309,6 +1336,7 @@ export function ProgramPage({
           {mode === "whole" ? (
             <WholeProgram
               layout={layout}
+              days={edge.tab}
               phases={phases}
               onOpenSession={(w, s) => {
                 setPlace({ week: w, session: s });
@@ -1482,15 +1510,6 @@ export function ProgramPage({
         <span className="sr-only" aria-live="polite" data-testid="builder-said">
           {said ?? ""}
         </span>
-        <ProgramNameDialog
-          open={programName}
-          onOpenChange={setProgramName}
-          title={untitled ? "" : title}
-          onSave={(name) => {
-            rename(name);
-            setProgramName(false);
-          }}
-        />
       </div>
     </TooltipProvider>
   );
@@ -1828,42 +1847,49 @@ function SessionPill({
   );
 }
 
-/** The program's name (⋯ → Program name), a dialog of the shared parts. */
-function ProgramNameDialog({
-  open,
-  onOpenChange,
-  title,
-  onSave,
+/**
+ * The program's name in the header, changed where it stands: a double click, or ⋯ → Program
+ * name. Enter or leaving the field keeps what was typed, Escape puts the old name back.
+ */
+function ProgramName({
+  name,
+  naming,
+  onNaming,
+  onName,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  title: string;
-  onSave: (name: string) => void;
+  name: string;
+  naming: boolean;
+  onNaming: (naming: boolean) => void;
+  onName: (name: string) => void;
 }) {
-  const [name, setName] = useState(title);
-  useEffect(() => {
-    if (open) setName(title);
-  }, [open, title]);
+  const left = useRef(false);
+  if (!naming)
+    return (
+      // biome-ignore lint/a11y/noStaticElementInteractions: a double click is a shortcut; ⋯ → Program name does the same from the keyboard
+      <span
+        className="block min-w-0 max-w-full truncate"
+        title={name}
+        onDoubleClick={() => onNaming(true)}
+      >
+        {name}
+      </span>
+    );
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t("gym.programs.programName")}</DialogTitle>
-        </DialogHeader>
-        <Input
-          aria-label={t("gym.programs.programName")}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t("gym.programs.cancel")}
-          </Button>
-          <Button disabled={!name.trim()} onClick={() => onSave(name)}>
-            {t("gym.programs.save")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Input
+      autoFocus
+      className="h-9 w-96 max-w-full"
+      aria-label={t("gym.programs.programName")}
+      defaultValue={name}
+      onFocus={(e) => e.currentTarget.select()}
+      onBlur={(e) => {
+        if (!left.current) onName(e.target.value);
+        left.current = false;
+        onNaming(false);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") left.current = true;
+        if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
+      }}
+    />
   );
 }

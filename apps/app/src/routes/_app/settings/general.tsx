@@ -42,7 +42,7 @@ function currencyName(code: string): string {
 }
 
 function GeneralPage() {
-  const { isAdmin } = Route.useRouteContext();
+  const { isAdmin, ai } = Route.useRouteContext();
   const settings = useOp("settings.get", {});
   const update = useOpMutation("settings.update", { invalidates: ["settings."] });
   const [choice, setChoice] = useState<string | null>(null);
@@ -130,7 +130,7 @@ function GeneralPage() {
         )}
       </Card>
       <CountryCard isAdmin={isAdmin} />
-      <AssistantNameCard isAdmin={isAdmin} />
+      {ai && <AssistantNameCard isAdmin={isAdmin} />}
       {isAdmin && <SetupCard />}
       {isAdmin && <DemoDataCard />}
     </PageLayout>
@@ -252,6 +252,7 @@ function AssistantNameCard({ isAdmin }: { isAdmin: boolean }) {
  * organisation's name, time zone, country and currency.
  */
 function SetupCard() {
+  const { ai } = Route.useRouteContext();
   const navigate = useNavigate();
   const status = useOp("setup.status", {});
   const screen = status.data?.screen;
@@ -281,7 +282,7 @@ function SetupCard() {
         <CardTitle>Setup</CardTitle>
         <CardDescription>
           {status.data?.status === "completed"
-            ? "Setup is complete. Run it again to change the organisation, AI, policy or sample data."
+            ? `Setup is complete. Run it again to change the organisation, ${ai ? "AI, " : ""}policy or sample data.`
             : "Setup was skipped or is unfinished."}
         </CardDescription>
       </CardHeader>

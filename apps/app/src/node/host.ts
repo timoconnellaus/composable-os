@@ -44,6 +44,7 @@ import { type Held, processHeld } from "@composable-os/core/held";
 import { processRateLimits } from "@composable-os/core/rate-limits";
 import { servesManyClients } from "@composable-os/db/client-entries";
 import { runnerCallerProps } from "@composable-os/db/client-proofs";
+import { scopeEnvironment } from "@composable-os/db/job-scopes";
 import { createNotices } from "@composable-os/db/notices";
 import { pooledDatabase } from "@composable-os/db/postgres-fleet";
 import { s3Bucket } from "@composable-os/db/s3-bucket";
@@ -283,7 +284,9 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
     onError: (error) => console.error("cos-host: the listening connection:", error),
   });
   const sockets = servesHttp(settings.role) ? createLiveSockets() : null;
-  const threads = createAssistantHub();
+  // A client's environment as it is now, for what outlives its request (ADR 1800).
+  const current = (scope: string): Promise<object | null> => scopeEnvironment(env, scope);
+  const threads = createAssistantHub({ current });
   const env = {
     ...settings.vars,
     ...pendingBindings(),
@@ -293,7 +296,7 @@ export function startNodeHost(settings: HostSettings, parts: AppParts): NodeHost
     ...(sandbox?.checks ? { CHECKS: sandbox.checks } : {}),
     ...(sockets ? { LIVE_SOCKETS: sockets } : {}),
     ASSISTANT: threads,
-    BUILDER: createBuilderHub(),
+    BUILDER: createBuilderHub({ current }),
     HYPERDRIVE: database.binding,
   } as unknown as Env;
   const ctx = runnerContext(env, held);

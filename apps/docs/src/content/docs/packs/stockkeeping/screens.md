@@ -37,6 +37,12 @@ Native. Stocktakes on the phone (stage 105 step 4): the stocktakes not finished 
 
 <img class="cos-screen cos-screen-native" src="/screens/stockkeeping-native-stocktakes.png" alt="stockkeeping-native-stocktakes, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
+### stockkeeping-native-use-part
+
+Native. Using a part from the van, on the phone (the crew app's click-through, "Use a part and take photos"): the parts a place the person holds has, found by name, one pressed, how many set, and used. [The block](/reference/blocks/stockkeeping-native-use-part/).
+
+<img class="cos-screen cos-screen-native" src="/screens/stockkeeping-native-use-part.png" alt="stockkeeping-native-use-part, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
+
 ### stockkeeping-stock
 
 Web. Stock (stage 105 step 3): every part with how many each place holds and the total, a search, and one part opened beside the page to record its opening stock at a place or correct it. [The block](/reference/blocks/stockkeeping-stock/).

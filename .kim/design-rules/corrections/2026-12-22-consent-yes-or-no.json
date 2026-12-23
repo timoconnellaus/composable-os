@@ -3,7 +3,7 @@
   "product": "every",
   "wrong": "Marketing consent was a tick box.",
   "lesson": "Ask for marketing consent with Yes and No, neither chosen to start with. Never a tick box.",
-  "status": "open",
-  "where": "The Tradies mockups follow it, and so do the gym's on their own branch. The public forms on main still use a tick box (packages/sdk/src/questions.ts, packs/forms).",
+  "status": "done",
+  "where": "The mockups follow it, and so do forms on the web, the phone and their own page: a marketing line is asked with Yes and No (askedYesOrNo in packages/sdk/src/questions.ts, packs/forms).",
   "lostOnce": true
 }

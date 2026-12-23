@@ -34,7 +34,7 @@ const answers = z
   .describe(
     "The answers by question key: text, email, phone and date as strings (a date YYYY-MM-DD), " +
       "number and rating as numbers, a choice as a string or a list of strings, yes/no and a " +
-      "tick box as true or false. Leave out what was not answered.",
+      "consent line as true or false. Leave out what was not answered.",
   );
 const received = z.object({
   received: z
@@ -208,7 +208,7 @@ export const enter = defineTool({
     "Enter answers on someone's behalf (a phone call, a paper form) or fill in a staff form (an " +
     "incident report), for any published form. The submission is marked as entered by staff, " +
     "and the person is found or made from the email answered, filling only their empty " +
-    "fields. Staff cannot tick a 'keep me updated' line for someone: only the person can.",
+    "fields. Staff cannot say yes to a 'keep me updated' line for someone: only the person can.",
   input: z.object({ formId, answers }),
   output: received,
   risk: "write",

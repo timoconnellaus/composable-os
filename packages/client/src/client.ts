@@ -108,7 +108,7 @@ function liveOf(value: unknown): LiveAnswer | undefined {
 }
 
 /** Reads one response as the surface's envelope: the data, or the error it describes. */
-async function readEnvelope(response: {
+export async function readEnvelope(response: {
   status: number;
   text(): Promise<string>;
 }): Promise<Answer> {

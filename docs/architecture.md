@@ -1462,6 +1462,8 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   fallback (ADR 0154 amendment). Vectorize is not on the Node host: search there is full-text only
   until stage 71 moves search by meaning to pgvector.
 - **Bindings are optional** ([ADR 0156](adr/0156-optional-ai-bindings-and-local-stand-ins.md)):
+  `COS_AI=off` turns all of it off for a client or a fleet, on the server and on its screens
+  ([ADR 1800](adr/1800-a-switch-that-turns-ai-off.md); a live fleet is off unless a client says on).
   Without Bedrock (`AI_BEDROCK`) or a keyed provider, AI features say AI is not configured and
   search is full-text only. `core_vectors` is in every client's schema where the database has the
   `vector` extension (migration 1760); the box's Postgres image includes it. Locally `AI_FAKE_MODEL=true` answers
@@ -2878,7 +2880,7 @@ also opened by its address (`intake.open { slug }`, step 3), or an old address o
 change kept as a redirect, and a form that does not take the caller's answers is not found by it,
 naming the address and never the id. A form may name a number
 setting of its pack, one a person approves, as the deployment's hourly cap (`hourlyCap`); a
-submission may name a boolean the host sets when a `marketing` consent line was ticked
+submission may name a boolean the host sets when a `marketing` consent line was answered yes
 (`marketing`), host-only as its other evidence. The Forms pack (`packs/forms`, step 3,
 [ADR 0726](adr/0726-the-forms-pack-forms-submissions-and-who-reads-them.md)) is the first to
 declare it: a form with no public scope (the public reads it only through `intake.open`), a
@@ -3467,7 +3469,9 @@ travel only on the role's calls and the runs they start. A role a part of which 
 (`packages/core/src/operations/person-basics.ts`): anyone by name or email, and one person's name,
 email, primary phone, what they hold (the allowance holders, never a price) and bookings (the allowance
 spenders), their notes only for the People the holder looks after (stage 79 step 12, ADR 0436 as
-amended); nothing else of a Person.
+amended); nothing else of a Person. A role a part of which declares `uploads: true` (Jobs' crew) also
+reaches `file.checkUpload` and `file.upload`, for a waiting file of its holder's own that only a
+tool of its pack attaches to a record; it is served no file (ADR 0834, amended 2026-12-23).
 A role's `writes` ([ADR 1001](adr/1001-a-pack-role-that-makes-or-changes-records-itself.md)) names,
 by object of its pack, the records it makes or changes itself through the host's record operations:
 `where` values every such record holds, `create`, and `change` (`any` record holding `where`, those

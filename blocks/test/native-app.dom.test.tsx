@@ -2,14 +2,17 @@
 // The phone app's shell (blocks/native-app), used as a person uses it: sign in with an emailed
 // code, the product's first tab opens, another tab is pressed, and Sign out on the Account tab
 // ends the session and shows sign-in again.
-import { act, type ReactNode } from "react";
+import { act, type ReactNode, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type AppSession, AppShell } from "../native-app/app-shell.tsx";
 import { StaffAccount } from "../native-app/staff-account.tsx";
+import { BackHeader } from "../native-base/back-header.tsx";
+import { Button } from "../native-base/button.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
-import { appState, inputs } from "./react-native-shim.tsx";
+import { useWholeScreen } from "../native-base/whole-screen.ts";
+import { appState, inputs, Platform, phoneBack } from "./react-native-shim.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -22,6 +25,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   act(() => root.unmount());
+  Platform.OS = "web";
   el.remove();
 });
 const settle = () =>
@@ -81,6 +85,34 @@ const shell = (session: AppSession, cleared: { n: number }) => (
     ]}
   />
 );
+
+/** A tab whose screen opens another, which has a way back. */
+function Stock() {
+  const [part, setPart] = useState(false);
+  return part ? (
+    <BackHeader back="Van stock" title="Light switch" onBack={() => setPart(false)} />
+  ) : (
+    <Button label="Light switch" onPress={() => setPart(true)} />
+  );
+}
+
+/** A tab whose first screen keeps something, and opens a screen that takes the whole phone. */
+function Classes() {
+  const [opened, setOpened] = useState(false);
+  const [asked, setAsked] = useState(0);
+  useWholeScreen(opened);
+  return (
+    <Screen>
+      <Text>{`Asked ${asked}`}</Text>
+      <Button label="Ask" onPress={() => setAsked((n) => n + 1)} />
+      {opened ? (
+        <BackHeader back="Classes" title="Lift" onBack={() => setOpened(false)} />
+      ) : (
+        <Button label="Open Lift" onPress={() => setOpened(true)} />
+      )}
+    </Screen>
+  );
+}
 
 describe("the phone app's shell", () => {
   it("signs in with a code, opens the first tab, and signs out from Account", async () => {
@@ -210,5 +242,73 @@ describe("the phone app's shell", () => {
     await press("Van stock");
     expect(el.textContent).toContain("Van 1");
     expect(el.querySelectorAll("rn-scroll")).toHaveLength(1);
+  });
+
+  it("a tab opens another, and Android's back leaves a screen, then the tab, then the app", async () => {
+    Platform.OS = "android";
+    const back = async () => {
+      let heard = false;
+      await act(async () => {
+        heard = phoneBack();
+      });
+      await settle();
+      return heard;
+    };
+    const { session } = fakeSession(true);
+    await draw(
+      <AppShell
+        session={session}
+        onSignedOut={() => {}}
+        tabs={[
+          {
+            key: "day",
+            label: "My day",
+            render: ({ open }) => <Button label="See the van" onPress={() => open("stock")} />,
+          },
+          { key: "stock", label: "Van stock", render: () => <Stock /> },
+        ]}
+      />,
+    );
+    await press("See the van");
+    await press("Light switch");
+    expect(el.textContent).not.toContain("See the van");
+    expect(el.querySelector('[data-label="Back to Van stock"]')).not.toBeNull();
+    expect(await back()).toBe(true);
+    expect(el.querySelector('[data-label="Back to Van stock"]')).toBeNull();
+    expect(el.textContent).toContain("Light switch");
+    expect(await back()).toBe(true);
+    expect(el.textContent).toContain("See the van");
+    // On the first tab the phone answers it: out of the app.
+    expect(await back()).toBe(false);
+  });
+
+  it("a screen that takes the whole phone hides the tabs, and leaving it brings them back", async () => {
+    const { session } = fakeSession(true);
+    for (const inset of [undefined, 24]) {
+      await draw(
+        <AppShell
+          key={String(inset)}
+          session={session}
+          onSignedOut={() => {}}
+          {...(inset === undefined ? {} : { inset })}
+          tabs={[
+            { key: "classes", label: "Timetable", ownScreen: true, render: () => <Classes /> },
+            { key: "account", label: "Account", render: () => <Text>Your details</Text> },
+          ]}
+        />,
+      );
+      expect(el.textContent).toContain("Account");
+      await press("Ask");
+      await press("Open Lift");
+      expect(el.textContent).not.toContain("Account");
+      // The same screen all along: what it kept is still there.
+      expect(el.textContent).toContain("Asked 1");
+      await act(async () =>
+        el.querySelector<HTMLElement>('[data-label="Back to Classes"]')?.click(),
+      );
+      expect(el.textContent).toContain("Asked 1");
+      await press("Account");
+      expect(el.textContent).toContain("Your details");
+    }
   });
 });

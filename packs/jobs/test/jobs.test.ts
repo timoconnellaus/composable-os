@@ -755,6 +755,104 @@ describe("the crew's day", () => {
   });
 });
 
+describe("photos on a visit", () => {
+  const PHOTO = "jobs.photo";
+  const rows = () => ({
+    ...base(),
+    [VISIT]: [{ id: "vis_1", job: "job_1", state: "on_site" }],
+    [PLACE]: [{ id: "pl_1", visit: "vis_1", staff: "usr_crew", state: "booked" }],
+  });
+
+  it("addPhoto puts the caller's upload on the visit's job, once however often it is sent", async () => {
+    const { host } = hostWith(rows());
+    const fileId = host.upload({ by: "usr_crew" });
+    const input = { visitId: "vis_1", fileId, requestId: "req-photo-0001" };
+    const out = await host.runTool<{ photoId: string; existing: boolean }>("addPhoto", input, {
+      caller: CREW,
+    });
+    expect(out.existing).toBe(false);
+    expect(rowOf(host, PHOTO, out.photoId)).toMatchObject({
+      job: "job_1",
+      visit: "vis_1",
+      picture: fileId,
+      takenBy: "usr_crew",
+      takenByName: "Ari Crew",
+      state: "kept",
+    });
+    expect(host.files.get(fileId)?.attached).toMatchObject({ object: PHOTO, id: out.photoId });
+    expect(await host.runTool("addPhoto", input, { caller: CREW })).toEqual({
+      photoId: out.photoId,
+      existing: true,
+    });
+    const job = await host.runTool<{
+      photos: { id: string; visitId: string; mine: boolean; takenByName: string | null }[];
+      morePhotos: boolean;
+    }>("myJob", { jobId: "job_1" }, { caller: CREW });
+    expect(job.photos).toMatchObject([
+      { id: out.photoId, visitId: "vis_1", mine: true, takenByName: "Ari Crew" },
+    ]);
+    // When and by whom, never the picture.
+    expect(JSON.stringify(job.photos)).not.toContain(fileId);
+    expect(job.morePhotos).toBe(false);
+  });
+
+  it("addPhoto keeps the phone's time for a picture sent late, and its own for a time that cannot be", async () => {
+    const { host } = hostWith(rows());
+    const hourAgo = new Date(Date.now() - 3_600_000).toISOString();
+    const late = await host.runTool<{ photoId: string }>(
+      "addPhoto",
+      { visitId: "vis_1", fileId: host.upload({ by: "usr_crew" }), takenAt: hourAgo },
+      { caller: CREW },
+    );
+    expect(rowOf(host, PHOTO, late.photoId).takenAt).toBe(hourAgo);
+    const ahead = new Date(Date.now() + 86_400_000).toISOString();
+    const odd = await host.runTool<{ photoId: string }>(
+      "addPhoto",
+      { visitId: "vis_1", fileId: host.upload({ by: "usr_crew" }), takenAt: ahead },
+      { caller: CREW },
+    );
+    expect(Date.parse(String(rowOf(host, PHOTO, odd.photoId).takenAt))).toBeLessThanOrEqual(
+      Date.now(),
+    );
+  });
+
+  it("addPhoto refuses a picture someone else uploaded", async () => {
+    const { host } = hostWith(rows());
+    const theirs = host.upload({ by: "usr_other" });
+    await expect(
+      host.runTool("addPhoto", { visitId: "vis_1", fileId: theirs }, { caller: CREW }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+  });
+
+  it("removePhoto takes back the caller's own photo and its picture, and no one else's", async () => {
+    const { host } = hostWith(rows());
+    const mine = await host.runTool<{ photoId: string }>(
+      "addPhoto",
+      { visitId: "vis_1", fileId: host.upload({ by: "usr_crew" }) },
+      { caller: CREW },
+    );
+    const office = { kind: "staff" as const, userId: "usr_office", name: "Office" };
+    const theirs = await host.runTool<{ photoId: string }>(
+      "addPhoto",
+      { visitId: "vis_1", fileId: host.upload({ by: "usr_office" }) },
+      { caller: office },
+    );
+    await host.runTool("removePhoto", { photoId: mine.photoId }, { caller: CREW });
+    expect(rowOf(host, PHOTO, mine.photoId)).toMatchObject({ state: "removed", picture: null });
+    // Sent again, nothing changes.
+    await host.runTool("removePhoto", { photoId: mine.photoId }, { caller: CREW });
+    await expect(
+      host.runTool("removePhoto", { photoId: theirs.photoId }, { caller: CREW }),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    const job = await host.runTool<{ photos: { id: string; mine: boolean }[] }>(
+      "myJob",
+      { jobId: "job_1" },
+      { caller: CREW },
+    );
+    expect(job.photos).toMatchObject([{ id: theirs.photoId, mine: false }]);
+  });
+});
+
 describe("lines", () => {
   it("addMaterial records what and how many, recorded by the caller; the same request once", async () => {
     const { host } = hostWith(base());
@@ -777,6 +875,45 @@ describe("lines", () => {
       caller: CREW,
     });
     expect(again).toEqual({ lineId: out.lineId, existing: true });
+  });
+
+  it("removeMaterial takes back the caller's own draft material, and no one else's", async () => {
+    const { host } = hostWith(base());
+    const add = (requestId: string, caller = CREW) =>
+      host.runTool<{ lineId: string }>(
+        "addMaterial",
+        { jobId: "job_1", description: "Double power point", quantity: 2, requestId },
+        { caller },
+      );
+    const mine = await add("req-mat-0002");
+    const job = await host.runTool<{
+      materials: { id: string; mine: boolean; state: string | null }[];
+    }>("myJob", { jobId: "job_1" }, { caller: CREW });
+    expect(job.materials).toEqual([
+      expect.objectContaining({ id: mine.lineId, mine: true, state: "draft" }),
+    ]);
+    await host.runTool("removeMaterial", { lineId: mine.lineId }, { caller: CREW });
+    expect(rowOf(host, LINE, mine.lineId)).toMatchObject({ state: "void", voidReason: "voided" });
+    // Sent again, nothing changes.
+    await host.runTool("removeMaterial", { lineId: mine.lineId }, { caller: CREW });
+    // Taken back, it is no longer among the job's materials.
+    const after = await host.runTool<{ materials: unknown[]; moreMaterials: boolean }>(
+      "myJob",
+      { jobId: "job_1" },
+      { caller: CREW },
+    );
+    expect(after).toMatchObject({ materials: [], moreMaterials: false });
+    // Someone else's, and one the office has approved, stay.
+    const theirs = await add("req-mat-0003", { ...CREW, userId: "usr_other", name: "Dale" });
+    await expect(
+      host.runTool("removeMaterial", { lineId: theirs.lineId }, { caller: CREW }),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    const approved = await add("req-mat-0004");
+    rowOf(host, LINE, approved.lineId).state = "approved";
+    await expect(
+      host.runTool("removeMaterial", { lineId: approved.lineId }, { caller: CREW }),
+    ).rejects.toMatchObject({ code: "conflict", details: { rule: "material_not_draft" } });
+    expect(rowOf(host, LINE, approved.lineId).state).toBe("approved");
   });
 
   it("addLine adds a priced draft; editLine replaces a draft by a corrected copy, once", async () => {

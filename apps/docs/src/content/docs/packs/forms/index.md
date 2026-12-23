@@ -17,7 +17,8 @@ a trial"), a sign-up ("tell me when kids' classes start"), a survey of its membe
 a class, or a report its staff fill in. A visitor answers with no account and a member answers
 signed in. Every answer lands in one inbox, linked to the right Person, where staff work it: new,
 in hand, done, or spam. Nobody outside the business reads an answer, not even the person who sent
-it. A "keep me updated" tick is kept with the exact words the person saw.
+it. A "keep me updated" line is asked with Yes and No, neither chosen to start
+with, and the answer is kept with the exact words the person saw.
 
 It requires no other pack.
 
@@ -34,7 +35,7 @@ It requires no other pack.
   host is of them (signed in, personal link, entered by staff, or an unconfirmed address), and
   keeps the answers and the first rating.
 - **Inbox**: the submission's states, new, in hand, done and spam.
-- **Asked to hear from us**: a submission whose "keep me updated" line was ticked. The host marks
+- **Asked to hear from us**: a submission whose "keep me updated" line was answered Yes. The host marks
   it; the words are the version's.
 - **Personal link**: a link the host emails one Person to answer one form once, without signing
   in, often about one record (the class they came to: the submission's `about`). It works for a
@@ -127,8 +128,8 @@ Submissions, suggest the place `website`, which its settings are about too. Wher
    and sends the answers with `submit`. The answer is the same whether the host kept them, kept
    them as spam or dropped them.
 3. **Enter answers for someone.** Staff take a phone or paper enquiry, or fill in a staff form,
-   with `enter`; the submission is marked as entered by staff, and staff cannot tick "keep me
-   updated" for anyone.
+   with `enter`; the submission is marked as entered by staff, and staff cannot say yes to
+   "keep me updated" for anyone.
 4. **Work the inbox.** Staff move a submission with `move` (new, in hand, done), and mark spam
    with `markSpam` or take it back with `notSpam`.
 5. **A low rating.** When answers arrive with a rating at or under the form's level, the

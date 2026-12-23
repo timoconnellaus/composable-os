@@ -23,6 +23,7 @@ import type { z } from "@composable-os/sdk";
 import { type Pricing, pricingOf, urgentFirst } from "../pricing.ts";
 import type {
   addMaterial,
+  addPhoto,
   assignCrew,
   assignCrewTeam,
   bookDays,
@@ -38,6 +39,8 @@ import type {
   myJob,
   myVisits,
   removeCrew,
+  removeMaterial,
+  removePhoto,
   visitsToArrange,
   writeWorkDone,
 } from "../tools.ts";
@@ -103,6 +106,9 @@ export type JobsOperations = {
   "x.jobs.markOnSite": { kind: "mutation" } & Io<typeof markOnSite>;
   "x.jobs.markDone": { kind: "mutation" } & Io<typeof markDone>;
   "x.jobs.addMaterial": { kind: "mutation" } & Io<typeof addMaterial>;
+  "x.jobs.removeMaterial": { kind: "mutation" } & Io<typeof removeMaterial>;
+  "x.jobs.addPhoto": { kind: "mutation" } & Io<typeof addPhoto>;
+  "x.jobs.removePhoto": { kind: "mutation" } & Io<typeof removePhoto>;
   "x.jobs.writeWorkDone": { kind: "mutation" } & Io<typeof writeWorkDone>;
 };
 
@@ -615,6 +621,9 @@ export const JOBS_HOOKS_CALL = {
   useMarkOnSite: ["x.jobs.markOnSite"],
   useMarkDone: ["x.jobs.markDone"],
   useAddMaterial: ["x.jobs.addMaterial"],
+  useRemoveMaterial: ["x.jobs.removeMaterial"],
+  useAddPhoto: ["x.jobs.addPhoto"],
+  useRemovePhoto: ["x.jobs.removePhoto"],
   useWriteWorkDone: ["x.jobs.writeWorkDone"],
   useSettings: ["extensionSettings.list"],
   useSaveSettings: ["extensionSettings.update"],
@@ -758,6 +767,18 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
     /** A part used on a job, as a line the office prices. */
     useAddMaterial() {
       return useMutation(api.mutation("x.jobs.addMaterial"));
+    },
+    /** Take back a part I recorded on a job by mistake, while the office has not approved it. */
+    useRemoveMaterial() {
+      return useMutation(api.mutation("x.jobs.removeMaterial"));
+    },
+    /** Put a picture I have just uploaded on a visit. Send `requestId`, the same again on a retry. */
+    useAddPhoto() {
+      return useMutation(api.mutation("x.jobs.addPhoto"));
+    },
+    /** Take a photo I added off a visit; its picture is deleted. */
+    useRemovePhoto() {
+      return useMutation(api.mutation("x.jobs.removePhoto"));
     },
     /** Jobs settings: the pack's settings, each with its value. */
     useSettings() {

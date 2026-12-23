@@ -33,11 +33,13 @@ import { AlertTriangleIcon, LockIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PageLayout } from "#/components/layout/page-layout";
+import { onlyWithAi } from "#/lib/ai";
 import { formatDateTime } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/adjudicator")({
   staticData: { pageWidth: "narrow" },
+  beforeLoad: onlyWithAi,
   component: AdjudicatorPage,
 });
 

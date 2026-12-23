@@ -117,6 +117,10 @@ describe("a form's own page", () => {
     expect(html).toContain('data-show-q="before" data-show-is="yes"');
     // The business's words are text, never markup.
     expect(html).toContain("Keep me &lt;updated&gt;");
+    // Marketing is asked with Yes and No, neither chosen.
+    expect(html).toContain('type="radio" id="f-news-0" name="a.news" value="yes"');
+    expect(html).toContain('type="radio" id="f-news-1" name="a.news" value="no"');
+    expect(html).not.toMatch(/<input[^>]* checked/);
     expect(html).toContain('name="website" tabindex="-1"');
     expect(Object.fromEntries(hidden(html))).toMatchObject({
       _id: "rec_form",
@@ -190,11 +194,54 @@ describe("a form's own page", () => {
       input: {
         id: "rec_form",
         version: 2,
-        answers: { name: "Ada", email: "ada@example.com", before: false, news: false },
+        answers: { name: "Ada", email: "ada@example.com", before: false },
         via: "page",
         shown: "v1.shown",
         turnstileToken: "tt",
       },
+    });
+  });
+
+  it("asks for a name in two boxes and sends it as one name", async () => {
+    const named = form({
+      questions: {
+        items: [
+          {
+            kind: "text",
+            key: "name",
+            label: "Your name",
+            required: true,
+            map: { to: "person", field: "name" },
+          },
+          { kind: "email", key: "email", label: "Email", required: true },
+        ],
+      },
+    });
+    const { api, calls } = client(named);
+    const page = await (await get("/f/ask-about-a-trial", api)).text();
+    expect(page).toContain("<legend>Your name</legend>");
+    expect(page).toContain('<label for="f-name-0">First name</label>');
+    expect(page).toContain('<label for="f-name-1">Last name <span class="req">');
+    expect(page).toMatch(/id="f-name-0" name="a.name" required [^>]*autocomplete="given-name"/);
+    expect(page).toMatch(/id="f-name-1" name="a.name" autocomplete="family-name"/);
+    // Only a last name: the first is asked for, and what was typed is kept in its own box.
+    const refused = await post(
+      "/f/ask-about-a-trial",
+      [...hidden(page), ["a.name", ""], ["a.name", "Lovelace"], ["a.email", "ada@example.com"]],
+      api,
+    );
+    expect(refused.status).toBe(422);
+    const again = await refused.text();
+    expect(again).toContain('<a href="#f-name-0">Your name: Add a first name</a>');
+    expect(again).toMatch(/id="f-name-0"[^>]* aria-invalid="true"[^>]* value=""/);
+    expect(again).toMatch(/id="f-name-1"[^>]* value="Lovelace"/);
+    await post(
+      "/f/ask-about-a-trial",
+      [...hidden(page), ["a.name", "Ada "], ["a.name", "Lovelace"], ["a.email", "ada@example.com"]],
+      api,
+    );
+    expect(calls.at(-1)?.input).toMatchObject({
+      answers: { name: "Ada Lovelace", email: "ada@example.com" },
     });
   });
 
@@ -286,7 +333,7 @@ describe("a personal link's page (the security review of PR #458)", () => {
     expect(calls.at(-1)?.input).toEqual({
       id: "rec_form",
       version: 2,
-      answers: { name: "Ada", email: "ada@example.com", news: false },
+      answers: { name: "Ada", email: "ada@example.com" },
       link: TOKEN,
     });
   });
@@ -481,7 +528,15 @@ describe("the review of PR #461", () => {
   });
 
   it("a reload after a link's send shows the thanks: the host's stored reply answers", async () => {
-    const linked = form({ turnstile: false, shown: null });
+    // With a name in two boxes, which the replay must join as the first send did.
+    const items = form().questions.items.map((item) =>
+      item.key === "name" ? { ...item, map: { to: "person", field: "name" } } : item,
+    );
+    const linked = form({
+      turnstile: false,
+      shown: null,
+      questions: { items } as unknown as OpenedForm["questions"],
+    });
     const sent: { input: unknown; key: string | undefined }[] = [];
     let used = false;
     const api: FormPageClient = {
@@ -504,9 +559,11 @@ describe("the review of PR #461", () => {
     const fields: [string, string][] = [
       ...hidden(page),
       ["a.name", "Ada"],
+      ["a.name", "Lovelace"],
       ["a.email", "ada@example.com"],
     ];
     expect((await post("/form", fields, api)).status).toBe(200);
+    expect(sent[0]?.input).toMatchObject({ answers: { name: "Ada Lovelace" } });
     const again = await post("/form", fields, api);
     expect(again.status).toBe(200);
     expect(await again.text()).toContain("Your answers were sent");

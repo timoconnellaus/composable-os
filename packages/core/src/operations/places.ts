@@ -12,6 +12,7 @@ import { jsonColumn } from "@composable-os/db";
 import { CORE_PAGES, type CorePageId } from "@composable-os/products";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { z } from "zod";
+import { aiOff } from "../ai/switch.ts";
 import { extensionLabel } from "../extensions/label.ts";
 import { type AnyOperation, defineOperation } from "../operation.ts";
 import { loadStaffRights, personMayCall, type StaffRights } from "../pack-roles.ts";
@@ -395,6 +396,10 @@ export const placesMine = defineOperation({
     const business = buildSettings(menu, settings);
     // A role with nothing to change in Settings has no Settings entry (U15).
     const changes = business.some((place) => place.entries.some((e) => e.mayChange));
+    // AI turned off (ADR 1800): the assistant is in no menu, whoever's menu names it.
+    const ai = !aiOff(ctx.aiEnv ?? {});
+    const assistant = offers.get("assistant");
+    if (assistant && !ai) offers.set("assistant", { ...assistant, passes: false });
     const page = offers.get("settings");
     if (page && ctx.user.role !== "admin" && !changes)
       offers.set("settings", { ...page, passes: false });
@@ -406,8 +411,8 @@ export const placesMine = defineOperation({
       places,
       ...buildSlices(menu, places, business),
       settings: business,
-      platform: buildPlatform(menu, ctx.user.role === "admin" && rights.packRole === null),
-      leftOut: pagesLeftOut(menu),
+      platform: buildPlatform(menu, ctx.user.role === "admin" && rights.packRole === null, ai),
+      leftOut: pagesLeftOut(menu, ai),
     };
   },
 });

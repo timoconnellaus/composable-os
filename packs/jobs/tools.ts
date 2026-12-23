@@ -57,6 +57,7 @@ export const VISIT_TYPE = "jobs.visittype";
 export const VISIT = "jobs.visit";
 export const PLACE = "jobs.assignment";
 export const LINE = "jobs.line";
+export const PHOTO = "jobs.photo";
 export const VARIATION = "jobs.variation";
 export const PRICE = "jobs.price";
 export const ORDER = "jobs.order";
@@ -89,6 +90,11 @@ interface Page {
 
 const text = (value: unknown): string | null =>
   value === null || value === undefined || value === "" ? null : String(value);
+/** A user field's value as an id (it may be read as `{ id }`). */
+const idOf = (value: unknown): string | null =>
+  value && typeof value === "object" && "id" in value
+    ? text((value as { id: unknown }).id)
+    : text(value);
 const num = (value: unknown): number | null =>
   value === null || value === undefined || value === "" ? null : Number(value);
 const id = z.string().min(1).max(64);
@@ -2484,7 +2490,9 @@ export const myVisits = defineTool({
 export const myJob = defineTool({
   description:
     "A job as the crew sees it: its title and description, the site's address and hazards, " +
-    "its visits, the materials recorded on it and its variations. Quantities, never prices. " +
+    "its visits, the materials recorded on it (not those taken back), its variations and when " +
+    "each photo on it was taken and by whom. " +
+    "Quantities, never prices. " +
     "Read-only.",
   input: z.object({ jobId: id }),
   output: z.object({
@@ -2501,6 +2509,8 @@ export const myJob = defineTool({
         unit: z.string().nullable(),
         state: z.enum(LINE_STATES).nullable(),
         recordedByName: z.string().nullable(),
+        itemCode: z.string().nullable(),
+        mine: z.boolean().describe("The caller recorded it"),
       }),
     ),
     variations: z.array(
@@ -2510,16 +2520,29 @@ export const myJob = defineTool({
         state: z.enum(VARIATION_STATES).nullable(),
       }),
     ),
+    photos: z
+      .array(
+        z.object({
+          id: z.string(),
+          visitId: z.string().nullable(),
+          takenAt: z.string().nullable(),
+          takenByName: z.string().nullable(),
+          mine: z.boolean().describe("The caller took it"),
+        }),
+      )
+      .describe("The newest 50 photos on the job: when and by whom, never the picture"),
+    morePhotos: z.boolean().describe("More photos than the newest 50 shown"),
+    moreMaterials: z.boolean().describe("More materials than the newest 50 shown"),
     truncated: z.boolean().describe("More visits, materials or variations than shown (50 each)"),
   }),
   risk: "read",
   permission: [CREW, MANAGE],
   async handler(input, ctx) {
-    staffOf(ctx);
+    const caller = staffOf(ctx);
     // Under the crew role, the host answers not found for a job the caller is not on.
     const job = await get(ctx, JOB, input.jobId);
     const siteId = text(job.values.site);
-    const [site, visits, materials, variations] = await Promise.all([
+    const [site, visits, materials, variations, photos] = await Promise.all([
       siteId ? get(ctx, SITE, siteId) : Promise.resolve(null),
       ctx.ops.call<Page>("record.list", {
         object: VISIT,
@@ -2533,14 +2556,28 @@ export const myJob = defineTool({
           and: [
             { field: "job", op: "eq", value: job.id },
             { field: "kind", op: "eq", value: "material" },
+            // One taken back is not on the job: it neither shows nor counts to the 50.
+            { field: "state", op: "neq", value: "void" },
           ],
         },
-        sort: { field: "createdAt", direction: "asc" },
+        // The newest 50, so what was just recorded is there on a long job.
+        sort: { field: "createdAt", direction: "desc" },
         limit: SUMMARY_LIMIT + 1,
       }),
       ctx.ops.call<Page>("record.list", {
         object: VARIATION,
         filter: { field: "job", op: "eq", value: job.id },
+        sort: { field: "createdAt", direction: "desc" },
+        limit: SUMMARY_LIMIT + 1,
+      }),
+      ctx.ops.call<Page>("record.list", {
+        object: PHOTO,
+        filter: {
+          and: [
+            { field: "job", op: "eq", value: job.id },
+            { field: "state", op: "neq", value: "removed" },
+          ],
+        },
         sort: { field: "createdAt", direction: "desc" },
         limit: SUMMARY_LIMIT + 1,
       }),
@@ -2551,19 +2588,36 @@ export const myJob = defineTool({
       description: text(job.values.description),
       site: site ? siteOut(site) : null,
       visits: visits.items.slice(0, SUMMARY_LIMIT).map(visitOf),
-      materials: materials.items.slice(0, SUMMARY_LIMIT).map((l) => ({
-        id: l.id,
-        description: text(l.values.description),
-        quantity: num(l.values.quantity),
-        unit: text(l.values.unit),
-        state: (text(l.values.state) as (typeof LINE_STATES)[number] | null) ?? null,
-        recordedByName: text(l.values.recordedByName),
-      })),
+      materials: materials.items
+        .slice(0, SUMMARY_LIMIT)
+        .reverse()
+        .map((l) => ({
+          id: l.id,
+          description: text(l.values.description),
+          quantity: num(l.values.quantity),
+          unit: text(l.values.unit),
+          state: (text(l.values.state) as (typeof LINE_STATES)[number] | null) ?? null,
+          recordedByName: text(l.values.recordedByName),
+          itemCode: text(l.values.itemCode),
+          mine: idOf(l.values.recordedBy) === caller.userId,
+        })),
       variations: variations.items.slice(0, SUMMARY_LIMIT).map((x) => ({
         id: x.id,
         title: text(x.values.title),
         state: (text(x.values.state) as (typeof VARIATION_STATES)[number] | null) ?? null,
       })),
+      photos: photos.items
+        .slice(0, SUMMARY_LIMIT)
+        .reverse()
+        .map((p) => ({
+          id: p.id,
+          visitId: idOf(p.values.visit),
+          takenAt: text(p.values.takenAt),
+          takenByName: text(p.values.takenByName),
+          mine: idOf(p.values.takenBy) === caller.userId,
+        })),
+      morePhotos: photos.items.length > SUMMARY_LIMIT,
+      moreMaterials: materials.items.length > SUMMARY_LIMIT,
       truncated: [visits, materials, variations].some((p) => p.items.length > SUMMARY_LIMIT),
     };
   },
@@ -2630,7 +2684,7 @@ export const addMaterial = defineTool({
     jobId: id,
     description: words(200),
     quantity: z.number().min(0).max(1_000_000),
-    unit: z.string().trim().max(20).optional(),
+    unit: z.string().trim().max(60).optional(),
     itemCode: z.string().trim().max(100).optional(),
     requestId,
   }),
@@ -2649,6 +2703,155 @@ export const addMaterial = defineTool({
       recordedBy: caller.userId,
       recordedByName: caller.name,
     });
+  },
+});
+
+export const removeMaterial = defineTool({
+  description:
+    "Takes back a material you recorded on a job by mistake, while it is still a draft the " +
+    "office has not approved: the line is voided. Refused for a line someone else recorded " +
+    "(the office voids those with voidLine) and for one approved or on an invoice. A person's " +
+    "own act.",
+  input: z.object({ lineId: id }),
+  output: z.object({ lineId: z.string() }),
+  risk: "write",
+  permission: [CREW, MANAGE],
+  // Leaving draft is a person's act (the line's states): their own, in person.
+  humanOnly: true,
+  async handler(input, ctx) {
+    const caller = staffOf(ctx);
+    const line = await get(ctx, LINE, input.lineId);
+    if (text(line.values.kind) !== "material") {
+      throw new OpsCallError("invalid_input", "This line is not a material");
+    }
+    // As adding one is: under the crew role, the host answers not found for a job the caller
+    // is no longer on.
+    await get(ctx, JOB, idOf(line.values.job) ?? "");
+    if (idOf(line.values.recordedBy) !== caller.userId) {
+      throw new OpsCallError("forbidden", "Someone else recorded this material");
+    }
+    const state = text(line.values.state) ?? "draft";
+    if (state === "void") return { lineId: line.id };
+    if (state !== "draft") {
+      throw refuse(
+        "material_not_draft",
+        "The office has approved this material: ask them to change it",
+      );
+    }
+    await ctx.ops.call<HostRecord>("record.update", {
+      object: LINE,
+      id: line.id,
+      from: "draft",
+      values: { state: "void", voidReason: "voided" },
+    });
+    return { lineId: line.id };
+  },
+});
+
+/** The most photos kept on one visit. */
+const PHOTOS_A_VISIT = 100;
+const PHOTO_TAKEN_WITHIN_MS = 30 * 24 * 60 * 60 * 1000;
+
+export const addPhoto = defineTool({
+  description:
+    "Adds a photo to a visit: a picture you have just uploaded (its file id), kept on the " +
+    "visit's job. By someone with a place on the visit, or the office. Pass requestId to make " +
+    "it safe to send again. A person's own act.",
+  input: z.object({
+    visitId: id,
+    fileId: z.string().trim().min(5).max(64).describe("The upload's id, from the upload route"),
+    takenAt: z
+      .string()
+      .datetime({ offset: true })
+      .optional()
+      .describe("When the picture was taken, if the phone knows; within the last 30 days"),
+    requestId,
+  }),
+  output: z.object({ photoId: z.string(), existing: z.boolean() }),
+  risk: "write",
+  permission: [CREW, MANAGE],
+  // Only a person attaches what they uploaded (ADR 0834).
+  humanOnly: true,
+  async handler(input, ctx) {
+    const caller = staffOf(ctx);
+    // Under the crew role, the host answers not found for a visit the caller is not on.
+    const visit = await get(ctx, VISIT, input.visitId);
+    const key = input.requestId ? `photo:${visit.id}:${input.requestId}` : null;
+    const found = key ? await byKey(ctx, PHOTO, key) : null;
+    if (found) return { photoId: found.id, existing: true };
+    const held = await ctx.ops.call<{ items: HostRecord[] }>("record.list", {
+      object: PHOTO,
+      filter: {
+        and: [
+          { field: "visit", op: "eq", value: visit.id },
+          { field: "state", op: "eq", value: "kept" },
+        ],
+      },
+      limit: PHOTOS_A_VISIT,
+    });
+    if (held.items.length >= PHOTOS_A_VISIT) {
+      throw new OpsCallError("conflict", `A visit holds at most ${PHOTOS_A_VISIT} photos`, {
+        rule: "photos_full",
+      });
+    }
+    // The phone's time for a picture sent late, when it is a time this could have been taken.
+    const now = Date.now();
+    const said = input.takenAt ? Date.parse(input.takenAt) : Number.NaN;
+    const takenAt = said <= now && said > now - PHOTO_TAKEN_WITHIN_MS ? said : now;
+    try {
+      const made = await ctx.ops.call<HostRecord>("record.create", {
+        object: PHOTO,
+        values: {
+          name: "Photo",
+          job: idOf(visit.values.job),
+          visit: visit.id,
+          picture: input.fileId,
+          takenBy: caller.userId,
+          takenByName: caller.name,
+          takenAt: new Date(takenAt).toISOString(),
+          state: "kept",
+          ...(key ? { requestKey: key } : {}),
+        },
+      });
+      return { photoId: made.id, existing: false };
+    } catch (error) {
+      // The same request landing twice at once: the other made it, with the key or the file.
+      if (key) {
+        const again = await byKey(ctx, PHOTO, key);
+        if (again) return { photoId: again.id, existing: true };
+      }
+      throw error;
+    }
+  },
+});
+
+export const removePhoto = defineTool({
+  description:
+    "Takes a photo you added off a visit: its picture is deleted and the photo no longer " +
+    "shows on the job. Refused for a photo someone else took (the office removes those). A " +
+    "person's own act.",
+  input: z.object({ photoId: id }),
+  output: z.object({ photoId: z.string() }),
+  risk: "write",
+  permission: [CREW, MANAGE],
+  humanOnly: true,
+  async handler(input, ctx) {
+    const caller = staffOf(ctx);
+    const photo = await get(ctx, PHOTO, input.photoId);
+    // As adding one is: under the crew role, not found for a visit the caller is not on.
+    await get(ctx, VISIT, idOf(photo.values.visit) ?? "");
+    if (idOf(photo.values.takenBy) !== caller.userId) {
+      throw new OpsCallError("forbidden", "Someone else took this photo");
+    }
+    // Sent again after it went: nothing changes.
+    if (text(photo.values.state) === "removed") return { photoId: photo.id };
+    // Emptying the file field deletes the picture in the same write (ADR 0834).
+    await ctx.ops.call<HostRecord>("record.update", {
+      object: PHOTO,
+      id: photo.id,
+      values: { picture: null, state: "removed" },
+    });
+    return { photoId: photo.id };
   },
 });
 

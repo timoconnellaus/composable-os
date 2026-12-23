@@ -288,7 +288,7 @@
     },
     {
       "name": "access.mine",
-      "description": "What the signed-in person may do, for a screen to offer only that: which of the named pack tools (`x.<pack>.<tool>`) they may call, and for each named object whether they may add a record and which of the given records they may change and publish. Decided as their own calls would be. Empty for anyone but a person on the staff. Read-only.",
+      "description": "What the signed-in person may do, for a screen to offer only that: which of the named pack tools (`x.<pack>.<tool>`) they may call, and for each named object whether they may add a record and which of the given records they may change and publish. Decided as their own calls would be. Also whether AI is on for this deployment. Empty for anyone but a person on the staff. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -345,6 +345,9 @@
               "type": "string"
             }
           },
+          "ai": {
+            "type": "boolean"
+          },
           "records": {
             "type": "array",
             "items": {
@@ -381,6 +384,7 @@
         },
         "required": [
           "operations",
+          "ai",
           "records"
         ],
         "additionalProperties": false
@@ -137448,7 +137452,7 @@
     },
     {
       "name": "x.forms.enter",
-      "description": "Enter answers on someone's behalf (a phone call, a paper form) or fill in a staff form (an incident report), for any published form. The submission is marked as entered by staff, and the person is found or made from the email answered, filling only their empty fields. Staff cannot tick a 'keep me updated' line for someone: only the person can. (Extension tool from Forms 0.1.0.)",
+      "description": "Enter answers on someone's behalf (a phone call, a paper form) or fill in a staff form (an incident report), for any published form. The submission is marked as entered by staff, and the person is found or made from the email answered, filling only their empty fields. Staff cannot say yes to a 'keep me updated' line for someone: only the person can. (Extension tool from Forms 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -137468,7 +137472,7 @@
               "type": "string",
               "maxLength": 40
             },
-            "description": "The answers by question key: text, email, phone and date as strings (a date YYYY-MM-DD), number and rating as numbers, a choice as a string or a list of strings, yes/no and a tick box as true or false. Leave out what was not answered.",
+            "description": "The answers by question key: text, email, phone and date as strings (a date YYYY-MM-DD), number and rating as numbers, a choice as a string or a list of strings, yes/no and a consent line as true or false. Leave out what was not answered.",
             "type": "object",
             "properties": {},
             "additionalProperties": {}
@@ -138201,7 +138205,7 @@
           },
           "unit": {
             "type": "string",
-            "maxLength": 20
+            "maxLength": 60
           },
           "itemCode": {
             "type": "string",
@@ -138233,6 +138237,85 @@
         },
         "required": [
           "lineId",
+          "existing"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.crewDays",
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
+        "x.jobs.jobSummary",
+        "x.jobs.jobTime",
+        "x.jobs.moveTimes",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
+      ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.addPhoto",
+      "description": "Adds a photo to a visit: a picture you have just uploaded (its file id), kept on the visit's job. By someone with a place on the visit, or the office. Pass requestId to make it safe to send again. A person's own act. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "visitId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "fileId": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 64,
+            "description": "The upload's id, from the upload route"
+          },
+          "takenAt": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              }
+            ],
+            "description": "When the picture was taken, if the phone knows; within the last 30 days"
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "description": "A key the caller makes once per action and sends again on a retry (a phone with poor signal): the same request finds what the first made instead of making it twice"
+          }
+        },
+        "required": [
+          "visitId",
+          "fileId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "photoId": {
+            "type": "string"
+          },
+          "existing": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "photoId",
           "existing"
         ],
         "additionalProperties": false
@@ -142089,7 +142172,7 @@
     },
     {
       "name": "x.jobs.myJob",
-      "description": "A job as the crew sees it: its title and description, the site's address and hazards, its visits, the materials recorded on it and its variations. Quantities, never prices. Read-only. (Extension tool from Jobs 0.1.0.)",
+      "description": "A job as the crew sees it: its title and description, the site's address and hazards, its visits, the materials recorded on it (not those taken back), its variations and when each photo on it was taken and by whom. Quantities, never prices. Read-only. (Extension tool from Jobs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -142306,6 +142389,16 @@
                     "string",
                     "null"
                   ]
+                },
+                "itemCode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "mine": {
+                  "type": "boolean",
+                  "description": "The caller recorded it"
                 }
               },
               "required": [
@@ -142314,7 +142407,9 @@
                 "quantity",
                 "unit",
                 "state",
-                "recordedByName"
+                "recordedByName",
+                "itemCode",
+                "mine"
               ],
               "additionalProperties": false
             }
@@ -142358,6 +142453,56 @@
               "additionalProperties": false
             }
           },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "visitId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "takenAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "takenByName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "mine": {
+                  "type": "boolean",
+                  "description": "The caller took it"
+                }
+              },
+              "required": [
+                "id",
+                "visitId",
+                "takenAt",
+                "takenByName",
+                "mine"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The newest 50 photos on the job: when and by whom, never the picture"
+          },
+          "morePhotos": {
+            "type": "boolean",
+            "description": "More photos than the newest 50 shown"
+          },
+          "moreMaterials": {
+            "type": "boolean",
+            "description": "More materials than the newest 50 shown"
+          },
           "truncated": {
             "type": "boolean",
             "description": "More visits, materials or variations than shown (50 each)"
@@ -142371,6 +142516,9 @@
           "visits",
           "materials",
           "variations",
+          "photos",
+          "morePhotos",
+          "moreMaterials",
           "truncated"
         ],
         "additionalProperties": false
@@ -143196,6 +143344,106 @@
         "required": [
           "placeId",
           "state"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.crewDays",
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
+        "x.jobs.jobSummary",
+        "x.jobs.jobTime",
+        "x.jobs.moveTimes",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
+      ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.removeMaterial",
+      "description": "Takes back a material you recorded on a job by mistake, while it is still a draft the office has not approved: the line is voided. Refused for a line someone else recorded (the office voids those with voidLine) and for one approved or on an invoice. A person's own act. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "lineId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lineId"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.jobs.crewDays",
+        "x.jobs.exportUnbilled",
+        "x.jobs.jobPrice",
+        "x.jobs.jobQuote",
+        "x.jobs.jobSummary",
+        "x.jobs.jobTime",
+        "x.jobs.moveTimes",
+        "x.jobs.myJob",
+        "x.jobs.myVisits",
+        "x.jobs.quoteFor",
+        "x.jobs.unbilled",
+        "x.jobs.visitsToArrange"
+      ],
+      "pack": "jobs"
+    },
+    {
+      "name": "x.jobs.removePhoto",
+      "description": "Takes a photo you added off a visit: its picture is deleted and the photo no longer shows on the job. Refused for a photo someone else took (the office removes those). A person's own act. (Extension tool from Jobs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "photoId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "photoId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "photoId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "photoId"
         ],
         "additionalProperties": false
       },
@@ -175119,6 +175367,57 @@
       "pack": "stockkeeping"
     },
     {
+      "name": "x.stockkeeping.putBackMine",
+      "description": "Puts back a part you took off your place by mistake, within 10 minutes of using it: the host adds it to the place again, by a ledger row of its own. Once for a use; sent again, nothing changes. Refused for a use that is not yours, and once you no longer hold the place. A person's own act. (Extension tool from Stock 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "useId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "useId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "putBackId": {
+            "type": "string"
+          },
+          "onHand": {
+            "type": "number",
+            "description": "What the place has of the part now"
+          }
+        },
+        "required": [
+          "putBackId",
+          "onHand"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.places",
+        "x.stockkeeping.stockAt",
+        "x.stockkeeping.stockList",
+        "x.stockkeeping.stocktake",
+        "x.stockkeeping.stocktakes"
+      ],
+      "pack": "stockkeeping"
+    },
+    {
       "name": "x.stockkeeping.startStocktake",
       "description": "Starts a stocktake of one stock place (the warehouse, a van). A place has one stocktake not finished at a time: a second is refused, naming who started the first and when. Changes no stock: counting and finishing do the rest. A person's act: an assistant's call waits for one. (Extension tool from Stock 0.1.0.)",
       "risk": "write",
@@ -175896,6 +176195,91 @@
         },
         "required": [
           "stocktakeId"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.stockkeeping.myPlaces",
+        "x.stockkeeping.myStockAt",
+        "x.stockkeeping.myStocktake",
+        "x.stockkeeping.places",
+        "x.stockkeeping.stockAt",
+        "x.stockkeeping.stockList",
+        "x.stockkeeping.stocktake",
+        "x.stockkeeping.stocktakes"
+      ],
+      "pack": "stockkeeping"
+    },
+    {
+      "name": "x.stockkeeping.useMine",
+      "description": "Takes some of one part off a stock place you hold (your van) because you used it: the host takes it off the place as the use is made. usedOn says what it was used on, in words (a job's address). Refused for a place you do not hold, and for more than the place has. Safe to send twice (requestId): a use already made is answered as it was made, so read quantity, which is what came off the place. A person's own act. (Extension tool from Stock 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "placeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "partId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000,
+            "description": "Whole units, one or more"
+          },
+          "usedOn": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "description": "A key made once for this use where it was pressed: sent again, nothing changes"
+          }
+        },
+        "required": [
+          "placeId",
+          "partId",
+          "quantity",
+          "requestId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "useId": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "How many came off the place: the first call's, if this one asked for another"
+          },
+          "onHand": {
+            "type": "number",
+            "description": "What the place has of the part now"
+          },
+          "putBackUntil": {
+            "type": "string",
+            "description": "Until when putBackMine takes it back (ISO)"
+          }
+        },
+        "required": [
+          "useId",
+          "quantity",
+          "onHand",
+          "putBackUntil"
         ],
         "additionalProperties": false
       },

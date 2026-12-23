@@ -99,7 +99,7 @@ describe("the birthday is picked, never typed", () => {
     expect(field(c)?.getAttribute("data-role")).toBe("button");
     expect(field(c)?.getAttribute("data-label")).toBe("Birthday, 14 March");
     expect(c.textContent).not.toContain("Month (1 to 12)");
-    expect(c.querySelectorAll("rn-input").length).toBe(4); // the four details, no number boxes
+    expect(c.querySelectorAll("rn-input").length).toBe(3); // the three details, no number boxes
   });
 
   it("reads Not set with none saved (example 1)", async () => {

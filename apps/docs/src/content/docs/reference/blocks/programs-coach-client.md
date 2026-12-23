@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [programs](/packs/programs/screens/) |
 | Add it | `cos add programs-coach-client` |
-| Files | `coach-client.tsx`, `LICENSE` |
+| Files | `coach-client.tsx`, `client-session-view.tsx`, `coach-client-view.tsx`, `log-set-view.tsx`, `LICENSE` |
 | Depends on | [programs-session](/reference/blocks/programs-session/), [programs-progress](/reference/blocks/programs-progress/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [programs-parts](/reference/blocks/programs-parts/), [ui-at-width](/reference/blocks/ui-at-width/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-queue](/reference/blocks/ui-queue/), [ui-record](/reference/blocks/ui-record/), [ui-set-line](/reference/blocks/ui-set-line/), [ui-sheet](/reference/blocks/ui-sheet/) |
 | Packages | `@composable-os/pack-programs` |
 

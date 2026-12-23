@@ -32,7 +32,7 @@ From a tool: which of these records (of an object that declares who holds access
 
 ## access.mine
 
-What the signed-in person may do, for a screen to offer only that: which of the named pack tools (`x.<pack>.<tool>`) they may call, and for each named object whether they may add a record and which of the given records they may change and publish. Decided as their own calls would be. Empty for anyone but a person on the staff. Read-only.
+What the signed-in person may do, for a screen to offer only that: which of the named pack tools (`x.<pack>.<tool>`) they may call, and for each named object whether they may add a record and which of the given records they may change and publish. Decided as their own calls would be. Also whether AI is on for this deployment. Empty for anyone but a person on the staff. Read-only.
 
 |  |  |
 | --- | --- |
@@ -55,6 +55,7 @@ What the signed-in person may do, for a screen to offer only that: which of the 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `operations` | array of string | yes |   |   |
+| `ai` | boolean | yes |   |   |
 | `records` | array of object | yes |   |   |
 | `records[].object` | string | yes |   |   |
 | `records[].create` | boolean | yes |   |   |

@@ -100,6 +100,9 @@ export const Image = (props: Props) => {
   const source = props.source as { uri?: string } | undefined;
   return createElement("rn-image", { "data-uri": source?.uri ?? "" });
 };
+/** A picture with things drawn over it. */
+export const ImageBackground = (props: Props) => <Host name="view" props={props} />;
+
 /** Each text field last drawn, by its label as a screen reader says it: typing into it. */
 export const inputs = new Map<string, (text: string) => void>();
 /** The labels of the text fields the caret was put in, in order. */
@@ -150,6 +153,15 @@ export const AppState = {
   addEventListener(_event: "change", fn: (state: string) => void) {
     appStateHeard.add(fn);
     return { remove: () => void appStateHeard.delete(fn) };
+  },
+};
+/** Android's back: `phoneBack()` presses it, the last to ask told first; false leaves the app. */
+const backHeard: (() => boolean)[] = [];
+export const phoneBack = () => backHeard.toReversed().some((heard) => heard());
+export const BackHandler = {
+  addEventListener(_event: "hardwareBackPress", fn: () => boolean) {
+    backHeard.push(fn);
+    return { remove: () => void backHeard.splice(backHeard.indexOf(fn), 1) };
   },
 };
 export const Alert = { alert: (..._args: unknown[]) => {} };

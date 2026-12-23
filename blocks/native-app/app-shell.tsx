@@ -5,14 +5,16 @@
 // The app passes in its session (the template's `hostSession` or `staffSession`). Signing out is
 // the session's; the shell then forgets which tab was open and shows sign-in again, and the app
 // clears what it kept in memory (`onSignedOut`). A session the host ended (a removed account) is
-// noticed when the app comes back to the front or a tab is pressed.
+// noticed when the app comes back to the front or a tab is opened.
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { AppState, StyleSheet, View } from "react-native";
+import { AppState, SafeAreaView, StyleSheet, View } from "react-native";
 import type { LucideIcon } from "../native-base/icon.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { TabBar } from "../native-base/tab-bar.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
+import { useBack } from "../native-base/use-back.ts";
+import { WholeScreen } from "../native-base/whole-screen.ts";
 import { type SignInActions, SignInScreen } from "../native-sign-in/sign-in-screen.tsx";
 
 /** What the shell needs of the app's session. */
@@ -22,11 +24,13 @@ export interface AppSession extends SignInActions {
 }
 
 /** What a tab's screen is handed. */
-export interface AppTabContext {
+export interface AppTabContext<K extends string = string> {
   /** The email this phone signed in with: seen at sign-in, or kept by the app (`email`). */
   email: string | null;
   /** Signs out of this phone. Rejects when the phone could not forget the account. */
   signOut: () => Promise<void>;
+  /** Opens another tab, for a way there from this one ("See classes" with nothing booked). */
+  open: (key: K) => void;
 }
 
 export interface AppTab<K extends string> {
@@ -34,7 +38,7 @@ export interface AppTab<K extends string> {
   label: string;
   icon?: LucideIcon;
   /** The tab's screen: drawn inside the shell's scrolling, padded screen. */
-  render: (context: AppTabContext) => ReactNode;
+  render: (context: AppTabContext<K>) => ReactNode;
   /** True for a block that draws its own `Screen`: the shell then adds none around it. */
   ownScreen?: boolean;
 }
@@ -48,7 +52,10 @@ export function AppShell<K extends string>({
   onSignedOut,
 }: {
   session: AppSession;
-  /** The product's tabs, the first one opening first. At least one. */
+  /**
+   * The product's tabs, the first one opening first. At least one. Make them once (`useMemo`):
+   * which tab is first stays the same while the app is open.
+   */
   tabs: readonly [AppTab<K>, ...AppTab<K>[]];
   /** The height the phone keeps under the tab bar, when the app knows it. */
   inset?: number;
@@ -114,6 +121,26 @@ export function AppShell<K extends string>({
     return () => watch.remove();
   }, [signedIn, look]);
 
+  const open = useCallback(
+    (key: K) => {
+      setCurrent(key);
+      look();
+    },
+    [look],
+  );
+
+  // Android's back, on a tab's own first screen: to the first tab, and from there out of the app
+  // (the phone's own answer). A screen opened from another hears it first (`BackHeader`).
+  useBack(signedIn && current !== first ? () => setCurrent(first) : null);
+
+  // The screens opened from a tab that take the whole phone (`useWholeScreen`), counted: the tab
+  // bar is hidden while there is one.
+  const [whole, setWhole] = useState(0);
+  const hideTabs = useCallback(() => {
+    setWhole((n) => n + 1);
+    return () => setWhole((n) => n - 1);
+  }, []);
+
   if (signedIn === null) {
     return (
       <Screen>
@@ -143,25 +170,27 @@ export function AppShell<K extends string>({
     );
   }
   const tab = tabs.find((t) => t.key === current) ?? tabs[0];
-  const drawn = tab.render({ email: email ?? kept ?? null, signOut });
+  const drawn = tab.render({ email: email ?? kept ?? null, signOut, open });
+  const tabBar = tabs.length > 1 && whole === 0;
+  // The space the phone keeps at the foot, which the tab bar leaves clear when it is there.
+  const foot = !tabBar && inset !== undefined ? { paddingBottom: inset } : null;
   return (
-    <View style={styles.app}>
+    <View style={[styles.app, foot]}>
       {/* Keyed by tab: each tab starts at its top, with its own state. */}
-      {tab.ownScreen ? (
-        <View key={tab.key} style={styles.own}>
-          {drawn}
-        </View>
-      ) : (
-        <Screen key={tab.key}>{drawn}</Screen>
-      )}
-      {tabs.length > 1 ? (
+      <WholeScreen value={hideTabs}>
+        {tab.ownScreen ? (
+          <SafeAreaView key={tab.key} style={styles.own}>
+            {drawn}
+          </SafeAreaView>
+        ) : (
+          <Screen key={tab.key}>{drawn}</Screen>
+        )}
+      </WholeScreen>
+      {tabBar ? (
         <TabBar
           tabs={tabs.map(({ key, label, icon }) => ({ key, label, ...(icon ? { icon } : {}) }))}
           current={tab.key}
-          onChange={(key) => {
-            setCurrent(key);
-            look();
-          }}
+          onChange={open}
           {...(inset === undefined ? {} : { inset })}
         />
       ) : null}
@@ -171,5 +200,5 @@ export function AppShell<K extends string>({
 
 const styles = StyleSheet.create({
   app: { flex: 1, backgroundColor: theme.color.background },
-  own: { flex: 1 },
+  own: { flex: 1, backgroundColor: theme.color.background },
 });

@@ -3937,7 +3937,8 @@ The platform's one schema of a form's questions (`QUESTIONS_SCHEMA`, a document 
 items, each with a stable key, of the kinds text, email, phone, number, choice, date, rating,
 yes/no and consent line, and the non-questions heading and paragraph. An item may be shown only if
 one earlier choice or yes/no has a value (one level), and a question may map to the Person's name,
-email or phone or to a field of the form's destination. Answers are checked against one version
+email or phone or to a field of the form's destination. A question mapped to the name is drawn as two
+boxes, First name and Last name, and answered as one name. Answers are checked against one version
 (`checkAnswers`) and stored in the platform's answers schema; a fault names the question's key and
 never the value. No health, signature, payment or (yet) file kind.
 _Avoid_: form fields (a form's questions are not fields of an object), survey schema
@@ -3996,7 +3997,8 @@ only by a person (`notSpam`); an AI may only suggest spam.
 _Avoid_: response, entry, lead (only for `leads.lead`), ticket (Ticketing's)
 
 **Consent line** (stage 29)
-A tick box on a form whose exact words are kept with the version. A ticked `marketing` line ("keep
+A line on a form that a person agrees to, whose exact words are kept with the version: a tick box, or
+Yes and No with neither chosen to start with when its purpose is `marketing`. A yes to a `marketing` line ("keep
 me updated") marks the submission (`marketing`), set only by the host and never by staff or an AI;
 the Forms pack lists them in "Asked to hear from us" until Notifications keeps a consent register.
 _Avoid_: opt-in flag, subscription (a paid plan's)

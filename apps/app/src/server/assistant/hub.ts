@@ -67,9 +67,18 @@ export interface ThreadEntry {
   remote: { turn: number; seq: number; reading: boolean; again: boolean } | null;
 }
 
+/**
+ * A scope's environment as the registry has it now, or null while it is not served. What outlives
+ * its request (an open socket, a waiting message) asks it, because the environment it was made
+ * with keeps the settings of that moment (ADR 1800).
+ */
+export type CurrentEnvironment = (scope: string) => Promise<object | null>;
+
 export interface AssistantHub {
   /** This process's name in notices. */
   readonly id: string;
+  /** Given by the host (src/node/host.ts); absent, a scope's environment never changes. */
+  readonly current?: CurrentEnvironment | undefined;
   /** The thread, as this process holds it (made on first use). */
   entry(scope: string, userId: string): ThreadEntry;
   /** A window's socket for the thread; forgotten when it closes. */
@@ -113,7 +122,9 @@ function shareable(frame: ThreadServerFrame): boolean {
 export { shareable as shareableFrame };
 
 /** The process's threads. */
-export function createAssistantHub(options: { id?: string } = {}): AssistantHub {
+export function createAssistantHub(
+  options: { id?: string; current?: CurrentEnvironment } = {},
+): AssistantHub {
   const id = options.id ?? `p${Math.random().toString(36).slice(2, 10)}`;
   const entries = new Map<string, ThreadEntry>();
 
@@ -186,6 +197,7 @@ export function createAssistantHub(options: { id?: string } = {}): AssistantHub 
 
   return {
     id,
+    current: options.current,
     entry,
     attach(scope, userId, socket, db) {
       const found = entry(scope, userId);

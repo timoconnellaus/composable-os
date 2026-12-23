@@ -52,6 +52,9 @@ roster as everyone's shifts.
 - **Line** (`jobs.line`): something quoted, added, used or owed: an **estimate**, **variation**,
   **material** or **labour** line, with a quantity, unit, unit price, cost and tax code. Draft,
   approved, billed or void. A line on an invoice names it (**invoice**, set by the host).
+- **Photo** (`jobs.photo`): a picture taken on a visit, kept on the visit's job: who took it and
+  when, and the picture as a record file (ADR 0834). Kept, or removed by the person who took it,
+  which deletes the picture.
 - **Variation** (`jobs.variation`): a change to agreed work (why, who asked, its lines), proposed,
   then approved, declined or withdrawn.
 - **Rate** (`jobs.rate`): a charge-out rate per hour (seeded Standard, After hours, Apprentice,
@@ -182,8 +185,13 @@ roster as everyone's shifts.
    `travelGapMinutes`, 30 to start) clear either side of a visit at another site. `moveVisit`
    says what a move goes against, and with `onlyIfClear` refuses it instead.
 4. **A day on site.** The crew reads `myVisits` and `myJob`, marks the visit with `markOnTheWay`,
-   `markOnSite` and `markDone` (or `markMissed`), records materials with `addMaterial` and proposes
-   extra work with `proposeVariation`. On the phone (`jobs-native-my-day`) the day lists the
+   `markOnSite` and `markDone` (or `markMissed`), records materials with `addMaterial` (taking
+   back their own draft with `removeMaterial`) and proposes extra work with `proposeVariation`.
+   A visit's Parts used lists the job's materials (the newest 50, without those taken back); where the app has the Stock pack's picker, a
+   part chosen from the van is recorded on the job as it comes off the van (ADR 1810). A visit's
+   Photos takes a picture or chooses some from the phone, sends each to the host and puts it on
+   the visit with `addPhoto` (`removePhoto` takes back one's own); the crew reads when a photo was
+   taken and by whom, and the office sees the picture (ADR 0834, amended 2026-12-23). On the phone (`jobs-native-my-day`) the day lists the
    visits; a visit has one main button, Start driving, then Start visit, then Finish visit, which
    asks what was done. Once on the way, a map button opens directions to the site's street
    address (no unit; a lot has none); a site's Getting in note says how to find it. Finish visit
@@ -215,7 +223,7 @@ beside its job; crews and
 their members, and a job booked for whole days (one visit a day, one bar); and the
 tools `enquire`, `jobSummary`, `recordAcceptance`, `bookVisit`, `bookDays`, `visitsToArrange`, `moveTimes`, `moveVisit`,
 `cancelVisit`, `assignCrew`, `removeCrew`, `myVisits`, `myJob`, `markOnTheWay`, `markOnSite`,
-`markDone`, `markMissed`, `addMaterial`, `addLine`, `editLine`, `approveLine`, `voidLine`,
+`markDone`, `markMissed`, `addMaterial`, `removeMaterial`, `addPhoto`, `removePhoto`, `addLine`, `editLine`, `approveLine`, `voidLine`,
 `proposeVariation`, `approveVariation`, `declineVariation`, `withdrawVariation`, `writeWorkDone`,
 `startApproval`, `startSignOff`, `unbilled` and `exportUnbilled`; `importJob` and `importVisit`,
 which bring in a job and a visit already booked from another system by its key (stage 132); time on a job (ADR 1384): a job

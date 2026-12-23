@@ -8,6 +8,7 @@ import {
   addWeek,
   blockFacts,
   cardSummary,
+  classDays,
   columnsToOffer,
   copyOfProgression,
   fillDown,
@@ -22,7 +23,6 @@ import {
   newClassLayout,
   nextRuns,
   pickerKey,
-  pickerTick,
   publishChanges,
   pushEdit,
   readAmount,
@@ -447,18 +447,26 @@ describe("a progression's levels (decision 51)", () => {
 });
 
 describe("the exercise picker (issue #910)", () => {
-  it("an exercise under both Recent and All is one choice, added once", () => {
-    type Row = { kind: "exercise" | "progression"; id: string; list: string };
-    const fromRecent: Row = { kind: "exercise", id: "ex_hollow", list: "recent" };
-    const fromAll: Row = { kind: "exercise", id: "ex_hollow", list: "all" };
-    const ladder: Row = { kind: "progression", id: "ex_hollow", list: "all" };
-    expect(pickerKey(fromRecent)).toBe(pickerKey(fromAll));
-    const once = pickerTick([], fromRecent);
-    // Ticked under Recent, it shows ticked under All, and pressing it there unticks it.
-    expect(once.some((r) => pickerKey(r) === pickerKey(fromAll))).toBe(true);
-    expect(pickerTick(once, fromAll)).toEqual([]);
-    // A progression of the same id is another choice.
-    expect(pickerTick(once, ladder)).toEqual([fromRecent, ladder]);
+  it("an exercise is one row wherever it is listed, and a progression of its id another", () => {
+    const exercise = { kind: "exercise", id: "ex_hollow" } as const;
+    expect(pickerKey({ ...exercise })).toBe(pickerKey(exercise));
+    expect(pickerKey({ kind: "progression", id: "ex_hollow" })).not.toBe(pickerKey(exercise));
+  });
+});
+
+describe("a class's days on its sessions", () => {
+  const weekly = [
+    { weekdays: ["thu"], number: 2 },
+    { weekdays: ["tue"], number: 1 },
+    { weekdays: ["sat", "tue"], number: 1 },
+  ];
+  it("names a session by the days its class runs it, Monday first, each day once", () => {
+    expect(classDays(weekly, 0)).toEqual({ short: "Tue, Sat", long: "Tuesday, Saturday" });
+    expect(classDays(weekly, 1)).toEqual({ short: "Thu", long: "Thursday" });
+  });
+  it("a session no weekly class runs has no day", () => {
+    expect(classDays(weekly, 2)).toBeNull();
+    expect(classDays([], 0)).toBeNull();
   });
 });
 

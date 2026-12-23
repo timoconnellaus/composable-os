@@ -103,13 +103,16 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "shop.item": "New item | name, category, whereSold",
   "shop.shipment": { none: "made by the host when an order is paid" },
   "shop.variant": "New variant | item, name, price",
+  "jobs.photo": { none: "added from the phone on a visit, with its picture (addPhoto)" },
   "stockkeeping.countline": { none: "made by counting a part in a stocktake (the count tools)" },
   "stockkeeping.holder": "New place holder | place, staff",
   "stockkeeping.part": "New part | name, code, unit",
   "stockkeeping.place": "New stock place | name, kind",
+  "stockkeeping.putback": { none: "made by putting back a part used by mistake (putBackMine)" },
   "stockkeeping.stocktake": {
     none: "started with the startStocktake tool, which holds a place to one at a time",
   },
+  "stockkeeping.use": { none: "made by taking a part off a place as it is used (useMine)" },
   "signage.slide": {
     none: "added on the Slides screen through slideCreate, which checks its HTML",
   },
