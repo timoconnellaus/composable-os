@@ -84,6 +84,8 @@ export function AgreementStep({
   // one as they are recorded, and the screen does not move meanwhile.
   const [saving, setSaving] = useState<Step[] | null>(null);
   const [recorded, setRecorded] = useState<readonly string[]>([]);
+  // The booking is being tried again with nothing left to agree to.
+  const [trying, setTrying] = useState(false);
   // What is due may have been read before the host refused the booking: it is read again first.
   const [read, setRead] = useState<RefusedDocument[] | null>(null);
   const refetch = useRef(due.refetch);
@@ -107,14 +109,31 @@ export function AgreementStep({
       ? dueForRefusal(due.data.people, documents).filter((s) => !recorded.includes(keyOf(s)))
       : null);
   const title = documents[0]?.title ?? "";
+  async function tryAgain() {
+    if (trying) return;
+    setTrying(true);
+    try {
+      await onAgreed();
+    } finally {
+      setTrying(false);
+    }
+  }
   if (!steps?.length) {
     const loading = due.isPending || read !== documents;
     return (
       <Page
-        head={<BackHeader back={back} onBack={onBack} title={title} />}
+        head={
+          <BackHeader
+            back={back}
+            onBack={() => {
+              if (!trying) onBack();
+            }}
+            title={title}
+          />
+        }
         foot={
           loading ? null : steps ? (
-            <Button size="large" label="Try again" onPress={() => void onAgreed()} />
+            <Button size="large" label="Try again" busy={trying} onPress={() => void tryAgain()} />
           ) : (
             <Button size="large" label="Try again" onPress={() => void due.refetch?.()} />
           )
@@ -212,8 +231,9 @@ export function AgreementStep({
     setDrafts((kept) =>
       Object.fromEntries(Object.entries(kept).filter(([each]) => !done.includes(each))),
     );
-    await Promise.resolve(due.refetch?.()).catch(() => undefined);
+    // What went wrong is said now: with no connection, reading what is due again takes a while.
     setSaving(null);
+    void Promise.resolve(due.refetch?.()).catch(() => undefined);
   }
 
   return (
@@ -315,7 +335,11 @@ function Document({
         />
       }
     >
-      {error ? <Banner tone="attention" message={error} /> : null}
+      {error ? (
+        <View accessibilityRole="alert" accessibilityLiveRegion="assertive">
+          <Banner tone="attention" message={error} />
+        </View>
+      ) : null}
       <View
         // Nothing given changes while it is being recorded.
         pointerEvents={busy ? "none" : "auto"}
@@ -381,22 +405,32 @@ function Page({
   scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
   onHeight?: (height: number) => void;
 }) {
+  // How far down the phone the page starts (under the status bar): the keyboard is measured from
+  // the top of the phone, and the page only within what holds it.
+  const outer = useRef<ComponentRef<typeof View>>(null);
+  const [from, setFrom] = useState(0);
   return (
-    <KeyboardAvoidingView behavior="padding" style={styles.page}>
-      <SafeAreaView style={styles.view}>
-        <ScrollView
-          ref={scrollRef}
-          onLayout={(e) => onHeight?.(e.nativeEvent.layout.height)}
-          scrollEnabled={!still}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.content}
-        >
-          {head}
-          {children}
-        </ScrollView>
-      </SafeAreaView>
-      {foot ? <ActionBar actions={foot} /> : null}
-    </KeyboardAvoidingView>
+    <View
+      ref={outer}
+      style={styles.page}
+      onLayout={() => outer.current?.measureInWindow?.((_x, y) => setFrom(y || 0))}
+    >
+      <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={from} style={styles.page}>
+        <SafeAreaView style={styles.view}>
+          <ScrollView
+            ref={scrollRef}
+            onLayout={(e) => onHeight?.(e.nativeEvent.layout.height)}
+            scrollEnabled={!still}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.content}
+          >
+            {head}
+            {children}
+          </ScrollView>
+        </SafeAreaView>
+        {foot ? <ActionBar actions={foot} /> : null}
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 

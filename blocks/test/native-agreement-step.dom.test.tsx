@@ -23,12 +23,17 @@ let accepted: AgreeInput[];
 let refuse: Error | null;
 let left: number;
 let agreedTo: number;
+// How long reading what is due again takes, and the booking tried again.
+let reading: () => Promise<void>;
+let booking: () => Promise<void> | void;
 beforeEach(() => {
   inputs.clear();
   accepted = [];
   refuse = null;
   left = 0;
   agreedTo = 0;
+  reading = async () => {};
+  booking = () => {};
   el = document.createElement("div");
   root = createRoot(el);
 });
@@ -64,7 +69,7 @@ async function draw({ canAgree = true, child = false } = {}) {
       ],
     },
     isPending: false,
-    refetch: async () => {},
+    refetch: () => reading(),
   });
   const accept = () => ({
     mutateAsync: async (input: AgreeInput) => {
@@ -89,6 +94,7 @@ async function draw({ canAgree = true, child = false } = {}) {
         submitLabel="Agree and book class"
         onAgreed={() => {
           agreedTo += 1;
+          return booking();
         }}
       />,
     ),
@@ -236,6 +242,38 @@ it("a member under 18 is told who can agree for them, with nothing to fill in", 
   expect(said()).toContain("A parent or guardian needs to agree to this for you");
   expect(said()).not.toContain("1 of 2");
   expect(el.querySelectorAll("rn-input")).toHaveLength(0);
+  await press("Evening Spin");
+  expect(left).toBe(1);
+});
+
+it("with no connection, what went wrong is said at once and the way back works", async () => {
+  await draw();
+  await fillWaiver();
+  await press("Agree");
+  await fillHealth();
+  refuse = new Error("no signal");
+  reading = () => new Promise(() => {});
+  await press("Agree and book class");
+  expect(el.querySelector('[data-role="alert"]')?.textContent).toBeTruthy();
+  await press("Evening Spin");
+  expect(left).toBe(1);
+});
+
+it("nothing left to agree to: the booking is tried again once, and stays until its answer", async () => {
+  accepted = [waiver, healthForm].map((v) => ({ versionId: v.id }) as AgreeInput);
+  let answer = () => {};
+  booking = () =>
+    new Promise<void>((done) => {
+      answer = done;
+    });
+  await draw();
+  await press("Try again");
+  for (const node of el.querySelectorAll<HTMLElement>("rn-pressable")) {
+    await act(async () => node.click());
+  }
+  expect(agreedTo).toBe(1);
+  expect(left).toBe(0);
+  await act(async () => answer());
   await press("Evening Spin");
   expect(left).toBe(1);
 });

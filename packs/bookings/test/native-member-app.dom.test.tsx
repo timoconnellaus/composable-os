@@ -395,6 +395,30 @@ describe("the gym's phone app", () => {
       saysNo("Undo");
     });
 
+    it("asked for after the member went back to the list: said there, and nothing opens", async () => {
+      const host = gym();
+      const answers = { ...host.answers };
+      let refuse = () => {};
+      const slow = new Promise<void>((done) => {
+        refuse = done;
+      });
+      const book = answers["x.bookings.book"] as unknown as (input: unknown) => unknown;
+      answers["x.bookings.book"] = (async (input: unknown) => {
+        await slow;
+        return book(input);
+      }) as never;
+      await open(answers, undefined, host.agreements);
+      await press("Classes");
+      await press(spin);
+      await press("Book class");
+      expect(await back()).toBe(true);
+      await act(async () => refuse());
+      await settle();
+      says("Something must be agreed to first: Membership terms.");
+      says("Morning HIIT");
+      saysNo("Agree and book class");
+    });
+
     it("Android's back leaves the document for the class, with nothing agreed to", async () => {
       const host = gym();
       await toClass(host);

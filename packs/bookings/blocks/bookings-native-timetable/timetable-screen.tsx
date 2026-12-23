@@ -48,7 +48,7 @@ import {
   waitlistPlace,
 } from "@composable-os/pack-bookings/client";
 import { t } from "@composable-os/pack-bookings/messages";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { AgreementStep } from "../native-agree/agreement-step.tsx";
 import { Button } from "../native-base/button.tsx";
@@ -149,6 +149,9 @@ type Asked = { classId: string; bookingId: string } & (
 /** What was pressed on a class: "Book class" or "Join the waitlist". */
 type Press = "book" | "join";
 
+/** The child a class is booked for; null for the member. */
+type Who = { id: string; name: string } | null;
+
 export function TimetableScreen({
   bookings,
   agreements,
@@ -181,13 +184,17 @@ export function TimetableScreen({
   // The class opened (its own page), and what waits there for the member's yes.
   const [openId, setOpenId] = useState<string | null>(null);
   const [asked, setAsked] = useState<Asked | null>(null);
-  // What the host said must be agreed to first, for which class, and what was pressed there.
+  // What the host said must be agreed to first, for which class and person, and what was pressed.
   const [due, setDue] = useState<{
     klass: TimetableClass;
     documents: RefusedDocument[];
     press: Press;
+    who: Who;
   } | null>(null);
-  const forPerson = chosen ? { id: chosen.personId, name: chosen.name } : null;
+  const forPerson: Who = chosen ? { id: chosen.personId, name: chosen.name } : null;
+  // What is on the screen now, for an answer that comes in later.
+  const now = useRef({ openId, personId });
+  now.current = { openId, personId };
 
   useEffect(() => {
     if (!notice) return;
@@ -210,17 +217,19 @@ export function TimetableScreen({
 
   /**
    * Books, or joins the waitlist of a full class. `agreed` once what was asked first is agreed to:
-   * the step stays, its button busy, until the answer is in.
+   * the step stays, its button busy, until the answer is in. `who` is who it was pressed for.
    */
-  async function bookIt(klass: TimetableClass, press: Press, agreed = false) {
+  async function bookIt(klass: TimetableClass, press: Press, who: Who, agreed = false) {
     const name = klass.title ?? "Class";
-    const refused = async (text: string) => {
+    const refused = async (text: string, answered = true) => {
       if (!agreed) {
         refuse(klass.id, text);
         return;
       }
-      // The class's page comes back as it is now: full, when that is why.
-      await reload().catch(() => undefined);
+      // The class's page comes back as it is now: full, when that is why. With no answer from the
+      // host, that is not waited for.
+      const reloaded = reload().catch(() => undefined);
+      if (answered) await reloaded;
       setProblem({ classId: klass.id, text, agreed });
       setDue(null);
     };
@@ -230,18 +239,22 @@ export function TimetableScreen({
       outcome = await withAgreements(() =>
         book.mutateAsync({
           classId: klass.id,
-          ...(forPerson ? { forPersonId: forPerson.id } : {}),
+          ...(who ? { forPersonId: who.id } : {}),
           ...(agreed && press === "book" ? { waitlist: false } : {}),
         }),
       );
     } catch (error) {
       await refused(
         purchaseErrorWords(error) ?? "We could not book that just now. Try again soon.",
+        false,
       );
       return;
     }
     if (outcome.kind === "due") {
-      if (agreements) setDue({ klass, documents: outcome.documents, press });
+      // Only while the class is still open, for the same person: a late answer never takes over
+      // what the member has moved on to.
+      const here = now.current.openId === klass.id && now.current.personId === (who?.id ?? null);
+      if (agreements && here) setDue({ klass, documents: outcome.documents, press, who });
       else {
         await refused(
           `Something must be agreed to first: ${outcome.documents.map((d) => d.title).join(", ")}.`,
@@ -268,7 +281,7 @@ export function TimetableScreen({
       close(klass.id);
       setNotice({
         message: t("gym.bookings.bookedNamed", {
-          className: forPerson ? `${name} for ${forPerson.name}` : name,
+          className: who ? `${name} for ${who.name}` : name,
           when: startsLabel(klass),
         }),
         undo: { bookingId: result.bookingId, classId: klass.id },
@@ -424,7 +437,7 @@ export function TimetableScreen({
       label: t("gym.app.class.bookClass"),
       // Until the member's own bookings are read, a class of theirs would look unbooked.
       busy: book.isPending || mine.isPending,
-      onPress: () => void bookIt(klass, "book"),
+      onPress: () => void bookIt(klass, "book", forPerson),
     };
     if (waiting) {
       return {
@@ -452,7 +465,7 @@ export function TimetableScreen({
           {
             label: t("gym.app.class.joinWaitlist"),
             busy: book.isPending || mine.isPending,
-            onPress: () => void bookIt(klass, "join"),
+            onPress: () => void bookIt(klass, "join", forPerson),
           },
         ],
       };
@@ -517,7 +530,7 @@ export function TimetableScreen({
           due.press === "join" ? "gym.app.agree.andJoinWaitlist" : "gym.app.agree.andBook",
         )}
         guardianLine={t("gym.app.agree.guardianLine")}
-        onAgreed={() => bookIt(due.klass, due.press, true)}
+        onAgreed={() => bookIt(due.klass, due.press, due.who, true)}
       />
     );
 
