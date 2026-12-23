@@ -152,5 +152,14 @@ export const AppState = {
     return { remove: () => void appStateHeard.delete(fn) };
   },
 };
+/** Android's back: `phoneBack()` presses it, the last to ask told first; false leaves the app. */
+const backHeard: (() => boolean)[] = [];
+export const phoneBack = () => backHeard.toReversed().some((heard) => heard());
+export const BackHandler = {
+  addEventListener(_event: "hardwareBackPress", fn: () => boolean) {
+    backHeard.push(fn);
+    return { remove: () => void backHeard.splice(backHeard.indexOf(fn), 1) };
+  },
+};
 export const Alert = { alert: (..._args: unknown[]) => {} };
 export const PanResponder = { create: () => ({ panHandlers: {} }) };

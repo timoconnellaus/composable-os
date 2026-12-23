@@ -39,6 +39,10 @@ would leave Tradies to write a second one.
    another pack's block; the app joins them.
 7. **What is kept on the phone is given by the app** (a storage shaped like AsyncStorage), never
    reached for by a block.
+8. **A tab can open another, and Android's back works** (added 2026-12-23). A tab's screen is
+   handed `open(key)`, for a way to another tab from inside one ("See classes" on a gym's
+   Bookings with nothing booked). Android's back does what the way back on screen does
+   (`BackHeader`), then goes to the first tab, then out of the app.
 
 ## Not decided here
 
