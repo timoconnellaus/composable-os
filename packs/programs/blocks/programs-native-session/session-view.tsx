@@ -47,6 +47,8 @@ export interface SessionViewProps {
   rest?: { clock: string; share: number; actions: RestBarAction[] } | null;
   /** What could not be done at the last press ("Some sets are not saved yet…"). */
   problem?: string | null;
+  /** The finish is on its way to the host: the button waits. */
+  finishing?: boolean;
   trainingBack: () => void;
   finishPress: () => void;
 }
@@ -58,6 +60,7 @@ export function SessionView({
   blocks,
   rest,
   problem,
+  finishing = false,
   trainingBack,
   finishPress,
 }: SessionViewProps) {
@@ -112,6 +115,7 @@ export function SessionView({
             label={t("gym.training.finishSession")}
             quiet
             size="large"
+            busy={finishing}
             onPress={finishPress}
           />
         }

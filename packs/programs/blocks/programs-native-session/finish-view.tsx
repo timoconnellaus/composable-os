@@ -8,6 +8,7 @@ import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
 import { GroupHeading } from "../native-base/group-heading.tsx";
 import { List } from "../native-base/list.tsx";
+import { Banner } from "../native-base/notice.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Screen } from "../native-base/screen.tsx";
 
@@ -22,6 +23,10 @@ export interface FinishViewProps {
   rows: FinishViewRow[];
   /** "19 of 22 sets done · 43 min". */
   line: string;
+  /** What could not be done at the last press ("Some sets are not saved yet…"). */
+  problem?: string | null;
+  /** The finish is on its way to the host: the buttons wait. */
+  finishing?: boolean;
   sessionBack: () => void;
   keepGoingPress: () => void;
   finishAnywayPress: () => void;
@@ -30,6 +35,8 @@ export interface FinishViewProps {
 export function FinishView({
   rows,
   line,
+  problem,
+  finishing = false,
   sessionBack,
   keepGoingPress,
   finishAnywayPress,
@@ -43,6 +50,7 @@ export function FinishView({
             onBack={sessionBack}
             title={t("gym.training.finish")}
           />
+          {problem ? <Banner tone="attention" message={problem} /> : null}
           <GroupHeading
             tone="default"
             label={t("gym.training.notDone")}
@@ -61,11 +69,17 @@ export function FinishView({
         line={line}
         actions={
           <>
-            <Button label={t("gym.training.keepGoing")} size="large" onPress={keepGoingPress} />
+            <Button
+              label={t("gym.training.keepGoing")}
+              size="large"
+              disabled={finishing}
+              onPress={keepGoingPress}
+            />
             <Button
               label={t("gym.training.finishAnyway")}
               quiet
               size="large"
+              busy={finishing}
               onPress={finishAnywayPress}
             />
           </>

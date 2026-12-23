@@ -145,7 +145,7 @@ export function sessionProps(
     onBack?: () => void;
     onFinish: () => void;
   },
-): Omit<SessionViewProps, "rest" | "problem"> {
+): Omit<SessionViewProps, "rest" | "problem" | "finishing"> {
   const steps = stepsOf(plan, state);
   return {
     line: [session.programTitle, session.classTypeName, formatDay(session.date)]
@@ -157,7 +157,7 @@ export function sessionProps(
       const rows = block.items.flatMap((item) => {
         const chosen = levelOf(state, item.label);
         // An item with levels and none chosen: its levels, to choose the one taken.
-        if (item.kind === "levels" && chosen === undefined)
+        if (item.kind === "levels" && chosen == null)
           return item.levels.map((l) => ({
             id: `${item.label}|level ${l.level}`,
             exerciseName: levelLabel(l),
@@ -244,6 +244,8 @@ export function SessionScreen({
   // The longest the rest in hand has been, for its bar: a rest given more time fills from there.
   const [restLength, setRestLength] = useState(0);
   const [finished, setFinished] = useState(false);
+  // A finish on its way to the host: its buttons wait, so it is not pressed twice or walked past.
+  const [finishing, setFinishing] = useState(false);
   // The exercise whose demo video is playing, and those whose video could not be loaded.
   const [playing, setPlaying] = useState<string | null>(null);
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
@@ -391,28 +393,45 @@ export function SessionScreen({
     setAt({ on: "session" });
   };
 
+  /** Why the sets could not all be saved: a set the host refused, named, else no connection. */
+  const notSaved = (): string => {
+    for (const step of steps)
+      for (let n = 1; n <= step.targets.length; n += 1) {
+        const row = setRow(log.getState(), step.item, step.exercise, n);
+        if (row.error)
+          return `${nameOf(step.exercise)}, set ${n} was not saved: ${row.error} Open it and log it again.`;
+      }
+    return "Some sets are not saved yet. They are sent when the connection is back.";
+  };
+
   const finish = async (anyway: boolean) => {
+    if (finishing) return;
     setSaid(null);
     if (notTicked(state).length && !anyway) {
       setAt({ on: "finish" });
       return;
     }
-    if (!(await log.flush())) {
-      setSaid("Some sets are not saved yet. They are sent when the connection is back.");
-      return;
-    }
-    if (session.kind === "personal") {
-      try {
-        await mark.mutateAsync({ sessionId, state: "done" });
-        detail.refetch?.();
-      } catch (e) {
-        setSaid((e as { message?: string }).message ?? "We could not mark the session done.");
+    setFinishing(true);
+    try {
+      if (!(await log.flush())) {
+        setSaid(notSaved());
         return;
       }
+      if (session.kind === "personal") {
+        try {
+          await mark.mutateAsync({ sessionId, state: "done" });
+          detail.refetch?.();
+        } catch (e) {
+          setSaid((e as { message?: string }).message ?? "We could not mark the session done.");
+          return;
+        }
+      }
+      // Finished: nothing counts any more (a hold left running on another exercise).
+      log.setRunning(nothingRunning);
+      setFinished(true);
+    } finally {
+      setFinishing(false);
     }
-    // Finished: nothing counts any more (a hold left running on another exercise).
-    log.setRunning(nothingRunning);
-    setFinished(true);
   };
 
   if (finished || session.state === "done")
@@ -435,6 +454,8 @@ export function SessionScreen({
             onFinish: () => void finish(true),
           },
         )}
+        problem={said}
+        finishing={finishing}
       />
     );
 
@@ -443,7 +464,10 @@ export function SessionScreen({
     return (
       <SessionView
         {...sessionProps(data, {
-          onOpen: (i) => setAt({ on: "exercise", step: i }),
+          onOpen: (i) => {
+            setSaid(null);
+            setAt({ on: "exercise", step: i });
+          },
           onLevel: (item, level) => log.dispatch({ type: "level", item, level }),
           onBack,
           onFinish: () => void finish(false),
@@ -451,6 +475,7 @@ export function SessionScreen({
         // A rest counts on here too, while a set is still to do.
         rest={progress.done < progress.planned ? restBar : null}
         problem={said}
+        finishing={finishing}
       />
     );
 
@@ -621,13 +646,21 @@ export function SessionScreen({
   return (
     <ExerciseView
       exerciseName={nameOf(step.exercise)}
-      sessionLine={said ?? sessionLine}
+      sessionLine={sessionLine}
       sessionBack={toSession}
       waiting={waiting && state.failure && !refused ? waiting : 0}
       demo={demo}
       sets={sets}
       rest={nextSet && !refused ? restBar : null}
-      saveAgain={refused ? { setNumber: refused.setNumber, onPress: () => void log.flush() } : null}
+      saveAgain={
+        refused
+          ? {
+              setNumber: refused.setNumber,
+              // Logged again, as a press on its row does: a refused set is off the queue.
+              onPress: () => tick(refused.setNumber, refused.target),
+            }
+          : null
+      }
       nextName={following ? nameOf(following.exercise) : null}
       nextPress={onNext}
     />
@@ -664,7 +697,12 @@ export function setProps(
   return {
     exerciseName,
     setNumber,
-    planned: describeSet(target),
+    // What was set to do, without the rest after it or its tempo.
+    planned: describeSet({
+      ...target,
+      rest: undefined,
+      ...("tempo" in target ? { tempo: undefined } : {}),
+    }),
     fields: [
       {
         label: count === "reps" ? "Reps" : "Seconds",
@@ -710,7 +748,7 @@ function finishProps(
     onKeepGoing,
     onFinish,
   }: { onBack: () => void; onKeepGoing: () => void; onFinish: () => void },
-): FinishViewProps {
+): Omit<FinishViewProps, "problem" | "finishing"> {
   return {
     rows: notTicked(state).map((n) => ({
       id: `${n.item}|${n.exercise}`,
