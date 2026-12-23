@@ -9,6 +9,7 @@
 //   written for somebody new and never for somebody on file: it stays on the submission, for staff
 //   to ask. Somebody new who gives a mobile that a person on file holds is not told apart from
 //   them, so that yes stays there too. A `marketing` line's yes is only ever on the submission.
+// - **A stop is the person's to lift.** A yes staff type into a form for them never lifts one.
 import type { Answers, Questions } from "@composable-os/sdk";
 import {
   allows,
@@ -18,6 +19,7 @@ import {
   choicesInForce,
   formReason,
   recordFromForm,
+  STOP_HOWS,
 } from "../contact/index.ts";
 import { mailboxKey } from "../customers/limits.ts";
 import { followUpsOnNo, followUpsOnYes } from "../follow-ups/index.ts";
@@ -73,10 +75,11 @@ export async function offersFromForm(ctx: HandlerContext, form: OffersFromForm):
   const { submitter } = form;
   // Typed by someone the host could not confirm is the person it names.
   const unconfirmed = submitter.certainty === "address";
-  // Whoever a confirmed answer is from is known; otherwise it is everyone the answers name.
+  // Who an answer is from may be known, and still have a second record: a no is for everyone the
+  // answers name, and a yes only ever for the person themselves (below).
   const onFile = new Set<string>();
   if (submitter.personId && !submitter.created) onFile.add(submitter.personId);
-  if (unconfirmed || !submitter.personId) {
+  if (unconfirmed || noWords || offers?.yes === false) {
     if (form.given.email) {
       const key = mailboxKey(form.given.email);
       for (const holder of (await peopleAtAddresses(ctx.db, [key])).get(key) ?? []) {
@@ -125,6 +128,12 @@ export async function offersFromForm(ctx: HandlerContext, form: OffersFromForm):
   if (!offers?.yes || form.spam || form.guarded || !submitter.personId) return;
   if (unconfirmed && onFile.size) return;
   if (!submitter.created && (await hasLiveGuardian(ctx.db, submitter.personId))) return;
+  if (form.asker === "staff") {
+    const now = (await choicesInForce(ctx.db, [submitter.personId]))
+      .get(submitter.personId)
+      ?.get(choiceKey("text", "news_and_offers"));
+    if (now && !allows(now.value) && STOP_HOWS.has(now.how)) return;
+  }
   ctx.write(
     await recordFromForm(ctx.db, {
       personId: submitter.personId,

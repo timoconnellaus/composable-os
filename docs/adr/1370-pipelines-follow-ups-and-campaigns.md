@@ -260,7 +260,8 @@ owner's decision: marketing after someone says no isn't acceptable. For every pr
   who shares it) or the mobile typed. Signed in or not, on a personal link, and also when the
   answers are kept as spam. Somebody can end another person's marketing texts this way. That
   costs a question to put right; the other mistake texts someone who said no. A no or a stop already
-  in force stays as it is.
+  in force stays as it is. A record in the Trash is not on file: one restored later has the answer it
+  went there with.
 - **A yes from an unconfirmed address never counts for somebody on file**: it turns nothing on,
   renews nothing, and stays on the submission for staff to ask about. Nor does it count for a new
   person whose mobile somebody on file already has.
@@ -274,4 +275,4 @@ owner's decision: marketing after someone says no isn't acceptable. For every pr
   signed in" where nothing confirmed who typed it. `contact.offers` and `followUp.list` give it
   as `from`; the job, the card and the Follow-ups list show it.
 - Staff may change an answer after asking (the "Change answer" button), but never lift a stop, which
-  is the person's own.
+  is the person's own. Nor does a yes staff type into a form for them: it stays on the submission.

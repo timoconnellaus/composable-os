@@ -1111,6 +1111,12 @@ describe("the newest no to marketing wins, whoever typed it", () => {
     );
   const latest = async (personId: string, channel = "text") =>
     (await register(personId, channel)).at(-1);
+  const submitAsStaff = (form: string, answers: Record<string, unknown>) =>
+    invoke(
+      "intake.submit",
+      { object: FORM, id: form, answers },
+      { ...asStaffTool(), clock: () => later(1) },
+    );
 
   it("a no from an unsigned form that gives their address ends the yes on file", async () => {
     const form = await makeForm({ title: "Book a plumber", questions: asked() });
@@ -1221,6 +1227,77 @@ describe("the newest no to marketing wins, whoever typed it", () => {
     expect(await latest(p.id)).toMatchObject({ value: "yes", reason: "“Free trial” form" });
     expect((await send(me, form, { email: p.email, offers: false })).ok).toBe(true);
     expect(await latest(p.id)).toMatchObject({ value: "no", reason: "“Free trial” form" });
+  });
+
+  it("a no from somebody known counts for their second record too: signed in, by staff or on their link", async () => {
+    const form = await makeForm({ questions: asked() });
+    const second = async () => {
+      const number = mobile();
+      return { p: await onFile("yes", number), twin: await onFile("yes", number), number };
+    };
+    const a = await second();
+    const customerId = unique("cus").toLowerCase();
+    const now = new Date().toISOString();
+    await rawSql.run(
+      "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
+      customerId,
+      a.p.id,
+      a.p.email,
+      now,
+      now,
+    );
+    const me: CustomerPrincipal = { kind: "customer", customerId, personId: a.p.id };
+    await send(me, form, { email: a.p.email, phone: a.number, offers: false });
+    expect(await latest(a.p.id)).toMatchObject({ value: "no" });
+    expect(await latest(a.twin.id)).toMatchObject({ value: "no" });
+
+    const b = await second();
+    await submitAsStaff(form, { email: b.p.email, phone: b.number, offers: false });
+    expect(await latest(b.p.id)).toMatchObject({ value: "no", how: "staff_on_request" });
+    expect(await latest(b.twin.id)).toMatchObject({ value: "no", how: "staff_on_request" });
+
+    const c = await second();
+    const linked = await makeForm({ answeredBy: "links", questions: asked() });
+    const made = await ensureLink(db.query, {
+      personId: c.p.id,
+      formObject: FORM,
+      formId: linked,
+      recordObject: "bookings.booking",
+      recordId: unique("rec_b"),
+      madeFor: unique("feedback:run"),
+      days: 7,
+      now,
+    });
+    if ("refused" in made) throw new Error("no link");
+    const sent = await call(
+      "intake.submit",
+      {
+        object: FORM,
+        id: linked,
+        link: await linkToken(db.query, made.id, c.p.id, now),
+        answers: { email: c.p.email, phone: c.number, offers: false },
+      },
+      asCaller(PUBLIC, later(5000)),
+    );
+    expect(sent.ok).toBe(true);
+    expect(await latest(c.p.id)).toMatchObject({ value: "no" });
+    expect(await latest(c.twin.id)).toMatchObject({ value: "no" });
+  });
+
+  it("a yes staff type into a form never lifts a stop, and lifts a plain no", async () => {
+    const form = await makeForm({ questions: asked() });
+    const p = await onFile(null);
+    await rawSql.run(
+      "INSERT INTO core_contact_choice (id, person_id, channel, scope, value, how, at) VALUES (?, ?, 'text', 'news_and_offers', 'no', 'stop_reply', ?)",
+      unique("cch"),
+      p.id,
+      new Date(clockMs).toISOString(),
+    );
+    await submitAsStaff(form, { email: p.email, offers: true });
+    expect(await register(p.id)).toMatchObject([{ how: "stop_reply" }]);
+    const q = await onFile("no");
+    await submitAsStaff(form, { email: q.email, offers: true });
+    expect(await latest(q.id)).toMatchObject({ value: "yes", how: "staff_on_request" });
   });
 
   it("no to 'keep me updated', which names no channel, is a no on every channel", async () => {
