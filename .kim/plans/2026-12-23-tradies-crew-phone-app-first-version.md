@@ -1,7 +1,10 @@
 # The crew's phone app: the smallest first version
 
-Written 2026-12-23 for the owner. Drawings and a plan only; nothing is built until he has seen
-them. Made-up names throughout.
+Written 2026-12-23 for the owner. Made-up names throughout. Changed the same evening on his
+decision: "no- app right away". It is a real phone app from the start, not a website on the home
+screen first. He has approved the drawings of sign in, start and finish a visit, parts and photos,
+count the van, and directions as redrawn; the build of those has started. The two Move visit
+screens are drawn and not yet seen by him, so they are not built.
 
 ## What is drawn
 
@@ -110,68 +113,139 @@ Read first: `.kim/plans/2026-12-22-gym-phone-app-from-the-old-apps.md` and its p
   Google accounts, for the reasons the gym plan gives (Apple 4.2.6, Google's repetitive-content
   rule).
 
-One thing in the gym plan would block this. It recommends the shell live "with the Gym product".
-For Tradies to reuse it, the shell has to be the platform's and take a product's tabs. That
-question is still open with the owner in the gym plan; this plan asks for the shared answer.
+The gym plan recommended the shell live "with the Gym product". For Tradies to reuse it, the
+shell is the platform's and takes a product's tabs. The owner has not answered this one; it is
+easy to change, so this plan goes with the shared shell and records it here (2026-12-23).
+
+Who writes what, agreed on 2026-12-23 with the session building the gym members' screens (the
+owner to confirm):
+
+- **That session:** the shared phone parts it added in `blocks/native-base` (rest bar, timer
+  dial, number tile, set card, video strip, done mark) and the Programs phone screens.
+- **This session:** the Jobs and Stock phone screens, and the app shell, built once as the
+  platform's. The gym's tabs go on it when its screens are ready.
+- A new shared part the crew screens need is named to that session before it is written, and is
+  listed as code-only with the mock-up it was agreed in (ADR 1770).
 
 What is already built for the crew, as native blocks no app runs yet: My day
 (`jobs-native-my-day`), the trade app's tab bar (`jobs-native-parts`), van stock and the holder's
 stocktake (`stockkeeping-native-*`).
 
-## Is an app-store app needed by mid-January?
+## A real phone app from the start
 
-No, and it would not make the date. The website on the phone's home screen does the job to begin
-with.
+Decided by the owner on 2026-12-23. The website on the home screen is no longer the first
+version. What "Directions to a visit" above says about a home-screen website stands only as
+the fallback.
 
-Why a store app will not make mid-January:
+### The shell
 
-- The shared app shell is not built and where it lives is not decided.
-- A business new to Apple needs a D-U-N-S number and enrolment, one to three weeks, before
-  anything can be uploaded; then review. The rest of store publishing (stage 63 steps 4 to 9) is
-  not built.
-- A crew has iPhones and Androids. A file handed round covers Android only.
+One app shell, the platform's, in the release (`packages/phone-app`): sign in by emailed code,
+the tab bar, the Account tab, saves that wait for signal, and the screen a signed-out or
+refused account sees. A product gives it its tabs and screens. The client template's phone app
+becomes a few lines that start the shell with the product's tabs, so a business's own repository
+holds its name, icon, colours and store ids and no screens (the owner's "share screens" of
+2026-12-22).
 
-What the website on the home screen does well enough: every screen drawn here. Sign in, the day,
-a visit, start and finish, parts, photos through the phone's camera, the address opening the
-phone's maps, the phone number opening a call, moving a visit, counting the van. No account to
-open, nothing to review, and a fix reaches every phone at once.
+What is already there to build it from:
 
-What it does worse, said plainly:
+- Staff sign-in by emailed code for a phone (`staffSession` in the template, ADR 0455), which no
+  app uses yet, and the shared sign-in screen (`blocks/native-sign-in`).
+- A typed client that holds only the crew role's operations (`mobile.roles: ["jobs.crew"]`,
+  ADR 0451).
+- The tab bar and the other shared phone parts (`blocks/native-base`).
+- The save queue (`createOutbox`, ADR 1388). Only the van count uses it. No app gives it storage
+  on the phone, and nothing sends by itself when signal comes back.
+- App settings, `cos app check`, the build workflow and the Android upload (stage 63 steps 1 to
+  3), never tried on a real store account.
 
-- **No signal.** Nothing on the website waits for signal today. (A count that waits on the phone
-  and sends later is built for the phone app's screens only.) Without that work, a count, a start
-  or finish, a part or a photo fails in a basement or a roof space.
-- **No notifications.** "The office added a visit" has to be a text. Texts on booking are already
-  on the first-customer list.
-- **Photos one at a time through the browser**, and a big photo on a weak signal is slow.
-- **It looks like a website until it is added to the home screen**, which each tradie does by
-  hand, once.
-
-The recommendation: the website first, at phone width, for mid-January. The store app follows on
-the shared shell, with the same operations and the same pictures, when the gym's is through the
-stores. Nothing built for the website is thrown away except the screens' web skin.
-
-## What would have to be built (not started)
+### The build, in order
 
 | # | Piece | State today |
 | --- | --- | --- |
-| 1 | My day and a visit for the crew, as web screens at phone width | Native blocks only. `myVisits`, `myJob` and the mark tools exist |
-| 2 | Finish visit with what was done | `markDone` and `writeWorkDone` exist; no crew screen |
-| 3 | Parts picked from the van's list, coming off the van, with Undo | Not built. `addMaterial` takes typed words and a number and does not touch stock. Found in the stock check of 2026-12-23 |
-| 4 | Photos on a visit | Files can be uploaded and attached by staff (`file.upload`). Jobs has no photo tool and a crew account's right to add one is not checked |
-| 5 | Move my visit | Drawn and with the owner (`move-my-visit`); the build waits for his answer |
-| 6 | The van's count for its holder, on the web | `myStocktake` and `countMine` exist and are tested; the holder's screens are native only |
-| 7 | Add to the home screen: name, icon, opens without the browser's bars | Not built |
-| 8 | Counts, start, finish, parts and photos held with no signal, on the website | Not built. Counts are held in the phone app's screens only |
-| 9 | The crew role lands on My day, not the office's menu | To check |
-| 10 | Directions: the map button once on the way, the iPhone's maps choice kept on the phone, Getting in on a visit | Not built on the web. The phone app's My day has Start driving; a site has an address and hazards (`myVisits`), and whether its access note reaches the crew is to check |
+| 1 | The shell: sign in, tabs, Account, signed out | Not built. The template app signs customers in and has two hand-made tabs |
+| 2 | My day as a list of the day's visits, and the visit screen with Start driving, Start visit, Finish visit and what was done | The built screen shows one visit and has the three marks. No list, no visit screen, no "what was done" |
+| 3 | Directions: the map button once on the way, Android's default, the iPhone's choice kept on the phone and changed in Account, Getting in, no address | Not built. The day's read gives the address as one line with the unit in it and no access note: the host changes first |
+| 4 | Van stock and the van's count | Built and tested as phone screens, with counts that wait for signal. Goes on the shell as its tab |
+| 5 | Parts used, picked from the van's list, coming off the van, with Undo | Not built. `addMaterial` takes typed words and does not touch stock: a new tool in the host first |
+| 6 | Photos on a visit | Not built. No pack role can upload a file today: a change to the platform first, then a place on the visit to keep them, then the phone's camera |
+| 7 | Marks, parts and photos waiting for signal | Not built: the mark tools take no request id yet |
+| 8 | A build a phone can install: Android first, then iPhone | The workflow exists; no app has been through it |
 
-Pieces 1, 2, 6, 7, 9 and 10 are the mid-January version. Pieces 3 and 4 are what make it worth a
-tradie's while; 3 is also what keeps the van's numbers right between stocktakes. Piece 8 can
-follow.
+Pieces 1 to 4 are a usable first build: sign in, the day, a visit start to finish, directions,
+the van's count. Pieces 5 and 6 each need host work that has its own review, so they follow in
+their own pull requests. Move visit waits for the owner to see its drawings.
+
+### Getting it onto phones
+
+Read on 2026-12-23. Each business publishes its own app in its own accounts (stage 63 decision
+2; Apple's guideline 4.2.6).
+
+**Android, no store.** A signed file is sent to each phone and installed by hand. No account,
+no review, no fee. An update is a new file. This is the quickest way onto an Android phone.
+
+**Android, Google Play.** US$25 once. An organisation account needs a D-U-N-S number, which
+Google says can take up to 30 days to get, then identity checks of "a few days". Internal
+testing goes to a small list of testers by email. A public listing is reviewed, "usually seven
+days or less".
+<https://support.google.com/googleplay/android-developer/answer/13628312>,
+<https://support.google.com/googleplay/android-developer/answer/14151465>
+
+**iPhone.** There is no file to hand round. An iPhone takes the app only through Apple.
+
+- An Apple developer account for an organisation is US$99 a year and needs the legal entity, a
+  D-U-N-S number, a website on its own domain and someone who can sign. Apple says the D-U-N-S
+  number can take up to 5 business days from Dun & Bradstreet and up to 2 more to reach Apple.
+  Apple gives no time for the enrolment itself; people report from a day to several weeks.
+  <https://developer.apple.com/help/account/membership/D-U-N-S/>,
+  <https://developer.apple.com/help/account/membership/program-enrollment/>
+- TestFlight, staff of the account: up to 100 people who are users of the account get each
+  build. Apple's pages send only a build shared with outside testers to review.
+  <https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/>
+- TestFlight, outside testers (how a crew would normally get it): the first build is reviewed.
+  Apple gives no time; people report one to three days, sometimes longer. A build lasts 90 days.
+  <https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/>
+- The App Store itself: Apple says 90% of submissions are reviewed in under 24 hours, and that
+  reviews are slower from 23 to 27 December.
+  <https://developer.apple.com/news/?id=uijoypq9>
+
+### Only the owner, or the business, can do
+
+1. Say which phones the crew carry: how many iPhones, how many Androids.
+2. An Apple developer account for the business, in its legal name: D-U-N-S, enrolment, the fee,
+   Apple's terms. If the owner has an Apple developer account of his own, say so: a test build
+   could reach the crew's iPhones through it weeks sooner, as testers, while the business enrols.
+3. A Google Play organisation account, only when a store listing is wanted. Not needed for the
+   file sent to Android phones.
+4. The app's name under the icon, and the icon.
+5. A person makes the signing keys (Android now; Apple's in the account) and puts them where the
+   build reads them. Never in a repository.
+6. A yes to each release, and to any store submission.
+7. A host for the business with email set up, and each tradie invited: sign-in by code needs
+   both.
+8. A real iPhone to try it on. The owner's Android phone covers Android.
+
+### Mid-January, honestly
+
+- **Androids: likely.** Pieces 1 to 4 on the crew's Android phones as a file sent to them, if
+  the host for the business is up and the owner can try a build on his phone in the first week
+  of January.
+- **iPhones: only if an Apple account already exists.** With the owner's own account, or the
+  business's if it has one, a TestFlight build by mid-January is realistic. Starting the
+  business's enrolment today, over Christmas, mid-January is unlikely.
+- **Parts off the van and photos:** started, each behind host work and its review. Not promised
+  for the first build.
+- **No signal:** counts wait for signal from the first build. Start, finish, parts and photos do
+  not until piece 7.
+
+**The fallback.** The same screens run in a browser (they are drawn that way for review today).
+For a tradie whose iPhone cannot have the app yet, the same app is served as a web page at phone
+width, signed in the same way: no camera roll, no waiting for signal, and it needs a deploy,
+which is the owner's call. Otherwise the office marks that tradie's visits from the Schedule.
+The first build goes to Androids either way.
 
 ## For the owner
 
-1. Is the website on the home screen the right start, with the store app to follow?
-2. Should the phone app shell be the platform's, shared by Gym and Tradies?
-3. Are these the right first screens, and is Van stock rightly in?
+1. Which phones do the crew carry?
+2. Is there an Apple developer account already: the business's, or yours?
+3. One shell for Gym and Tradies, the platform's: this plan goes ahead on yes.
+4. Van stock is in the first build. Say if it should not be.
