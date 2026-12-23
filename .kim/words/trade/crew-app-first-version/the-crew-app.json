@@ -16,6 +16,21 @@
       "at": "2026-12-23T03:22:18.193Z",
       "note": "Script only: the new-time list and the refusal now follow the visit being moved; no words changed.",
       "unchanged": true
+    },
+    {
+      "hash": "da563956bb751fff31f06569c0e5a1adce9413f5751611a542897d2f470feec5",
+      "at": "2026-12-23T03:54:59.899Z",
+      "note": "Directions added. Checked the new words against ux-writing and the agreed walkthrough drawing ('Open directions in', 'Directions', 'Getting in'). Changed the line under the maps choice from 'Asked once. Change it in Settings.' to 'You can change this in Account.', since the choice lives on the Account tab here."
+    },
+    {
+      "hash": "9690774ffa98ae05afb06616e975bf9da95833cc92bfd85b6fbd8b5e73f16a56",
+      "at": "2026-12-23T04:49:10.479Z",
+      "note": "Move visit redrawn as a screen that offers only times that work. New words checked against ux-writing and the app's terms: 'Times that work', 'No time works on Thursday 5 March.', 'Go to Friday 6 March', 'Someone else just booked that time. Choose another.', 'Choose a time'. Changed the customer line from 'is not told about the move' to 'won't get a text about this. Ring first', which says what to do. A tradie is never told why a day has no time, so nobody's leave is shown."
+    },
+    {
+      "hash": "fa07fec37817261d78725198b90ca444929596c820c3826ab3e5d80af7b049d5",
+      "at": "2026-12-23T04:53:34.508Z",
+      "note": "Directions redrawn on the owner's review: Start driving is the one button before driving and stays in the app; a map button by the address (screen-reader label 'Open directions in maps') opens the maps app once on the way. The visible 'Directions' buttons are gone and the address is plain text. No other words changed."
     }
   ]
 }

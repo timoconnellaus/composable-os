@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createSessionLog,
+  demoVideoOf,
   emptyLog,
   exerciseDone,
   holdSeconds,
@@ -541,5 +542,38 @@ describe("the rest and a timed set keep time while the phone is locked", () => {
     stop();
     expect(log.getRunning().hold).toEqual(holding.hold);
     expect(holdSeconds(log.getRunning(), start + 30_000)).toBe(30);
+  });
+});
+
+describe("an exercise's demo video", () => {
+  const pike = {
+    id: "rec_pike",
+    name: "Pike compression",
+    video: "https://videos.example/pike.m3u8",
+  };
+  const none = new Set<string>();
+
+  it("gives the app's player the address and the exercise's name", () => {
+    expect(demoVideoOf(pike, none, () => {})).toMatchObject({
+      uri: "https://videos.example/pike.m3u8",
+      title: "Pike compression",
+    });
+    expect(demoVideoOf({ ...pike, name: null }, none, () => {})?.title).toBe("Exercise");
+  });
+
+  it("offers none for an exercise with no video, or an address a phone cannot open", () => {
+    expect(demoVideoOf(undefined, none, () => {})).toBeNull();
+    for (const video of [null, "", "  ", "pike.mp4", "file:///pike.mp4", "javascript:alert(1)"]) {
+      expect(demoVideoOf({ ...pike, video }, none, () => {})).toBeNull();
+    }
+  });
+
+  it("drops a video the player could not load, and only that exercise's", () => {
+    const failed: string[] = [];
+    const demo = demoVideoOf(pike, none, (id) => failed.push(id));
+    demo?.onError();
+    expect(failed).toEqual(["rec_pike"]);
+    expect(demoVideoOf(pike, new Set(failed), () => {})).toBeNull();
+    expect(demoVideoOf({ ...pike, id: "rec_row" }, new Set(failed), () => {})).not.toBeNull();
   });
 });

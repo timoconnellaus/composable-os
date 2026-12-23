@@ -5,6 +5,17 @@ The screens of every app, drawn in [FigCraft](https://storyteller.ai) before the
 A frame the owner has agreed is the design its screen must match (U33 in
 [`docs/ui-rules.md`](../docs/ui-rules.md), ADR 1120).
 
+**Since 2026-12-23 (the owner, ADR 1770) no new frame is drawn.** A new or changed screen is built
+from the mock-up the owner agreed, its view written by hand from the shared parts. What is here
+stays as the record of the screens drawn before, and still holds the views generated from it:
+
+- A view that carries `@generated` markers is checked against its frame by `pnpm lint`
+  (`tools/gen.mjs --check`). A PR that changes such a screen removes the markers from that file
+  and the screen's entry in `frames.json`, names the agreed mock-up at the head of the file, and
+  writes the view by hand. A region is never edited with its marker left on.
+- A new shared part needs no component in the library: list it in `parts-checks.json` under
+  `codeOnly`, with the mock-up it was agreed in.
+
 | Here | What it holds |
 | --- | --- |
 | `library.figcraft` | The one library ("Composable OS library"): the variables, the text styles, every shared part of [`packages/ui`](../packages/ui/README.md), the staff app's own frame and pattern parts, and the phone apps' parts. Web pages: Foundations, Components, App shell, Patterns, Components · Dark. Phone pages, each named `Native · …`: Foundations, Components (`packages/blocks/native-base`: Text, Button, Row, List, Field, DatePickerField, EmptyState, Tab, TabBar, Screen, Sheet), Patterns (the Tradies phone app's designed-not-built parts), Device, Dark, and Map and run (`MapBase`, `VanMarker`, `StopPin`, `DepotMarker`, `PullUpSheet`, `MessageDraft`, `RunStop`, `DriveLeg`, `StripCard`, coloured by the `map/*` roles). A phone component is named `Native / <name>`, since five names are in both (Button, Field, EmptyState, Sheet, MessageDraft) |

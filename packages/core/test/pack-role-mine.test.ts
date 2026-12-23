@@ -360,6 +360,29 @@ describe("a call carrying the limit (a tool run the account started)", () => {
     }
   });
 
+  it("asks whether a record's people can work only by a record it reaches (ADR 1780)", async () => {
+    const limit = await limitOf(crew);
+    const hold = (input: unknown) =>
+      holdRoleMine(db.query, limit, "staffing.fit", input, Date.now());
+    await expect(
+      hold({ together: { object: VISIT, id: visits.tomorrow } }),
+    ).resolves.toBeUndefined();
+    await expect(hold({ together: { object: VISIT, id: visits.theirs } })).rejects.toMatchObject({
+      code: "not_found",
+    });
+    for (const input of [
+      { accounts: [crew.id] },
+      { accounts: [crew.id], together: { object: VISIT, id: visits.tomorrow } },
+      { together: { object: NOTE, id: "x" } },
+      {},
+    ]) {
+      await expect(hold(input), JSON.stringify(input)).rejects.toMatchObject({
+        code: "forbidden",
+        details: { rule: "role_mine" },
+      });
+    }
+  });
+
   it("a member's call without it is not limited", async () => {
     const got = (await invokeByName(
       "record.get",

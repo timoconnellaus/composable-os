@@ -851,5 +851,35 @@ export function notTickedText(
   return parts.length ? parts.join("; ") : null;
 }
 
+// --- An exercise's demo video ---------------------------------------------------------------------
+
+/**
+ * What the app's own player is given to show an exercise's demo video in a session. The player is
+ * the app's (for example `expo-video`), so the session block needs no device package.
+ */
+export interface DemoVideoProps {
+  /** The video's web address, as the exercise bank holds it. */
+  uri: string;
+  /** The exercise's name, for the player's label. */
+  title: string;
+  /** The player could not load or play the video: the session carries on without it. */
+  onError: () => void;
+}
+
+/**
+ * The demo video a session offers for an exercise, or none: the exercise has no video, its
+ * address is not a web address a phone can open, or the player said it could not load (`failed`,
+ * the ids of the exercises whose video did). The session is the same without it.
+ */
+export function demoVideoOf(
+  exercise: { id: string; name: string | null; video: string | null } | undefined,
+  failed: ReadonlySet<string>,
+  onError: (exerciseId: string) => void,
+): DemoVideoProps | null {
+  const uri = exercise?.video?.trim();
+  if (!exercise || !uri || !/^https?:\/\/\S+$/i.test(uri) || failed.has(exercise.id)) return null;
+  return { uri, title: exercise.name ?? "Exercise", onError: () => onError(exercise.id) };
+}
+
 /** The efforts a set offers to tap (RPE in halves, the hard end). */
 export const EFFORTS = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10] as const;
